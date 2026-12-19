@@ -21,7 +21,7 @@ const HORIZONS = [
   { id: "5y", label: "5 Jahre" },
 ];
 
-const ROLES: Record<string, string> = { owner: "Eigentümer", admin: "Administrator", viewer: "Nur lesen" };
+const ROLES: Record<string, string> = { owner: "Eigentümer", admin: "Administrator", user: "Nutzer", viewer: "Nur lesen" };
 
 function ProfilePanel() {
   const q = useApi<Profile>("/v1/me");
@@ -40,6 +40,7 @@ function ProfilePanel() {
           items={[
             { label: "Benutzername", value: p.username },
             { label: "Rolle", value: ROLES[p.role] ?? p.role },
+            { label: "E-Mail bestätigt", value: p.email_verified ? "ja" : "nein" },
             { label: "Letzte Anmeldung", value: fmtDateTime(p.last_login_at) },
             { label: "Passwort geändert", value: fmtDateTime(p.password_changed_at) },
           ]}
@@ -52,8 +53,8 @@ function ProfilePanel() {
             setMsg(null);
             setErr(null);
             try {
-              await api("/v1/me", { method: "PUT", body: { email: email.trim() || null } });
-              setMsg("Gespeichert");
+              const r = await api<{ pending_email?: boolean; message?: string }>("/v1/me", { method: "PUT", body: { email: email.trim() || null } });
+              setMsg(r?.pending_email ? (r.message ?? "Bestätigungslink an die neue Adresse gesendet.") : "Gespeichert");
               void q.refetch();
             } catch (e2) {
               setErr(validationText(e2));
@@ -62,7 +63,12 @@ function ProfilePanel() {
             }
           }}
         >
-          <Field label="E-Mail-Adresse (optional)" htmlFor="me-email" hint="Nur für Benachrichtigungen, falls E-Mail-Versand eingerichtet ist." error={err ?? undefined}>
+          <Field
+            label="E-Mail-Adresse"
+            htmlFor="me-email"
+            hint="Für Bestätigungslinks, Passwort-Zurücksetzen und Alarme. Eine neue Adresse gilt erst nach Bestätigung."
+            error={err ?? undefined}
+          >
             <Input id="me-email" type="email" autoComplete="email" className="max-w-sm" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <div className="flex items-center gap-2">
@@ -72,7 +78,7 @@ function ProfilePanel() {
             <span role="status" className="text-xs text-up">{msg ?? ""}</span>
           </div>
         </form>
-        <p className="text-xs text-faint">Benutzername ändern oder weitere Konten anlegen: nur per Kommandozeile durch den Betreiber.</p>
+        <p className="text-xs text-faint">Der Benutzername kann nicht geändert werden.</p>
       </div>
     </Panel>
   );

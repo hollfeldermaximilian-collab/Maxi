@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Tabs, type TabItem } from "@/components/ui/Tabs";
 import { Toggle } from "@/components/ui/Toggle";
 import { useSourcePrefs } from "@/lib/prefs";
+import { useViewer } from "@/lib/session";
 
 import { ClusterList } from "./ClusterList";
 import { CompanyGraph } from "./CompanyGraph";
@@ -27,7 +28,9 @@ export function NewsView() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const tab = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as string) : "feed";
+  // Cluster, Trends, Graph, Stimmung und Quellen beruhen auf Bewertungen/KI → nur Eigentümer/Admin
+  const tabs = useViewer() === "owner" ? TABS : TABS.filter((t) => t.id === "feed");
+  const tab = tabs.some((t) => t.id === params.get("tab")) ? (params.get("tab") as string) : "feed";
   const topic = params.get("thema");
   const { showSources, setShowSources } = useSourcePrefs();
   return (
@@ -39,7 +42,7 @@ export function NewsView() {
       />
       <Tabs
         ariaLabel="Nachrichtenbereiche"
-        tabs={TABS}
+        tabs={tabs}
         value={tab}
         onChange={(id) => router.replace(`${pathname}?tab=${id}`, { scroll: false })}
       />

@@ -3,9 +3,10 @@
 import { Download, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { Badge, Button, DataTable, Empty, ErrorState, Field, Input, InstrumentLink, Loading, PageHeader, Panel, Select, Toggle, type Column } from "@/components/ui";
+import { Badge, Button, DataTable, Empty, ErrorState, Field, Input, InstrumentLink, Loading, PageHeader, Panel, Select, SignInToSave, Toggle, useCanSave, type Column } from "@/components/ui";
 import { api, ApiError, buildUrl, errorMessage, useApi, useApiMutation } from "@/lib/api";
 import { fmtCompact, fmtNumber, fmtPct } from "@/lib/format";
+import { useViewer } from "@/lib/session";
 import type { Paged, SavedScreen, ScreenerDefinition, ScreenerField, ScreenerFieldsResponse, ScreenerFilter, ScreenerParse, ScreenerRow, ScreenerRunResponse } from "@/lib/types/strategy";
 
 const OP_LABEL: Record<string, string> = { "<": "<", "<=": "≤", ">": ">", ">=": "≥", "=": "=", "!=": "≠", between: "zwischen", in: "in", contains: "enthält" };
@@ -56,7 +57,10 @@ function FilterRow({ f, fields, onChange, onRemove }: { f: ScreenerFilter; field
 
 export function ScreenerView() {
   const meta = useApi<ScreenerFieldsResponse>("/v1/screener/fields");
-  const saved = useApi<Paged<SavedScreen>>("/v1/screener/saved", { query: { limit: 100 } });
+  const viewer = useViewer();
+  const owner = viewer === "owner";
+  const { canSave } = useCanSave();
+  const saved = useApi<Paged<SavedScreen>>("/v1/screener/saved", { query: { limit: 100 }, enabled: canSave });
   const [defn, setDefn] = useState<ScreenerDefinition>(EMPTY);
   const [applied, setApplied] = useState<ScreenerDefinition | null>(null);
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
@@ -126,7 +130,7 @@ export function ScreenerView() {
   return (
     <div className="space-y-4">
       <PageHeader title="Screener" subtitle="Filtern Sie Aktien, ETFs und Krypto nach Kurs-, Score-, Technik- und Fundamentaldaten." />
-      <Panel title="In natürlicher Sprache" actions={<Toggle checked={useAi} onChange={setUseAi} label="KI-Vorschlag" description="nur wenn konfiguriert" />}>
+      <Panel title="In natürlicher Sprache" actions={owner ? <Toggle checked={useAi} onChange={setUseAi} label="KI-Vorschlag" description="nur wenn konfiguriert" /> : null}>
         <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (nlText.trim()) parse(); }}>
           <Input className="min-w-64 flex-1" value={nlText} maxLength={500} onChange={(e) => setNlText(e.target.value)} placeholder="z. B. DAX-Werte mit RSI unter 30 und Dividendenrendite über 3 %" aria-label="Suchanfrage" />
           <Button type="submit" loading={parsing} disabled={!nlText.trim()}><Sparkles className="size-4" aria-hidden />Interpretieren</Button>
@@ -169,8 +173,11 @@ export function ScreenerView() {
             <Field label="Anlageklasse"><Select value={defn.universe.asset_class ?? ""} options={[{ value: "", label: "– alle –" }, ...meta.data!.asset_classes.map((m) => ({ value: m, label: m }))]} onChange={(e) => setDefn({ ...defn, universe: { ...defn.universe, asset_class: e.target.value || null } })} /></Field>
             <Field label="Sortierung">
               <div className="flex gap-1">
-                <Select value={defn.sort?.field ?? ""} options={[{ value: "", label: "Gesamtscore" }, ...fields.filter((f) => f.type === "number").map((f) => ({ value: f.key, label: f.label }))]} onChange={(e) => setDefn({ ...defn, sort: e.target.value ? { field: e.target.value, dir: defn.sort?.dir ?? "desc" } : null })} />
-                <Select className="w-24" value={defn.sort?.dir ?? "desc"} options={[{ value: "desc", label: "absteigend" }, { value: "asc", label: "aufsteigend" }]} onChange={(e) => setDefn({ ...defn, sort: { field: defn.sort?.field ?? "score_total", dir: e.target.value as "asc" | "desc" } })} />
+                <Select value={defn.sort?.field ?? ""} options={[{ value: "", label: owner ? "Gesamtscore" : "Standard" }, ...fields.filter((f) => f.type === "number").map((f) => ({ value: f.key, label: f.label }))]} onChange={(e) => setDefn({ ...defn, sort: e.target.value ? { field: e.target.value, dir: defn.sort?.dir ?? "desc" } : null })} />
+                <Select className="w-24" value={defn.sort?.dir ?? "desc"} options={[{ value: "desc", label: "absteigend" }, { value: "asc", label: "aufsteigend" }]} onChange={(e) => {
+                  const field = defn.sort?.field ?? (owner ? "score_total" : null);
+                  setDefn({ ...defn, sort: field ? { field, dir: e.target.value as "asc" | "desc" } : null });
+                }} />
               </div>
             </Field>
           </div>
@@ -184,7 +191,8 @@ export function ScreenerView() {
           <ul className="mt-3 space-y-0.5 text-xs text-faint">{meta.data!.notes.map((n) => <li key={n}>{n}</li>)}</ul>
         </Panel>
         <Panel title="Gespeicherte Screens">
-          <ul className="space-y-1 text-sm">
+          {!canSave ? <SignInToSave /> : null}
+          <ul className="space-y-1 text-sm" hidden={!canSave}>
             {saved.data?.items.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-1">
                 <button type="button" className="truncate text-left hover:underline" title={s.description.join(" · ")} onClick={() => { setDefn(s.definition); setCursors([null]); run(s.definition); }}>{s.name}</button>
@@ -193,7 +201,7 @@ export function ScreenerView() {
             ))}
             {!saved.data?.items.length && <li className="text-muted">Noch keine.</li>}
           </ul>
-          <div className="mt-3 flex gap-1">
+          <div className="mt-3 flex gap-1" hidden={!canSave}>
             <Input value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="Name" aria-label="Name des Screens" maxLength={128} />
             <Button size="sm" variant="secondary" disabled={!saveName.trim()} loading={saveM.isPending} onClick={async () => {
               try {

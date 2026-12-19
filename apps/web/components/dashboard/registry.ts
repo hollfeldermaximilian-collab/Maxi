@@ -11,6 +11,8 @@ import { modules as portfolio } from "@/components/portfolio/dashboard";
 import { modules as ranking } from "@/components/ranking/dashboard";
 import { modules as strategy } from "@/components/strategy/dashboard";
 
+import type { Access } from "@/lib/access";
+
 import type { DashboardModule } from "./types";
 
 export const AREAS: { area: string; label: string; modules: DashboardModule[] }[] = [
@@ -35,4 +37,16 @@ export function allModules(): DashboardModule[] {
     }
   }
   return out;
+}
+
+/** Wer welches Modul sieht (Spiegel der Backend-Rechte, docs/KONTEN.md). Unbekannte Module: nur Eigentümer. */
+const OWNER_MODULES = ["ai.", "ranking.", "strategy.", "macro-bericht", "news.trends"];
+const USER_MODULES = ["alerts.", "portfolio-"];
+const PUBLIC_MODULES = ["markets.", "macro-termine", "macro-regime", "macro-stimmung", "news.important"];
+
+export function moduleAccess(id: string): Access {
+  if (OWNER_MODULES.some((p) => id.startsWith(p))) return "owner";
+  if (USER_MODULES.some((p) => id.startsWith(p))) return "user";
+  if (PUBLIC_MODULES.some((p) => id.startsWith(p))) return "public";
+  return "owner";
 }

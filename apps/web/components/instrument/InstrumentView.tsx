@@ -20,6 +20,7 @@ import { Panel } from "@/components/ui/Panel";
 import { Empty, ErrorState, Loading } from "@/components/ui/States";
 import { Tabs } from "@/components/ui/Tabs";
 import { fmtCompact, fmtDate, fmtDateTime, fmtNumber, fmtPrice } from "@/lib/format";
+import { useViewer } from "@/lib/session";
 import type { InstrumentDetail } from "@/lib/types/instrument";
 
 import { FundamentalTab } from "./FundamentalTab";
@@ -92,6 +93,9 @@ export function InstrumentView({ id }: { id: number }) {
 }
 
 function Overview({ d }: { d: InstrumentDetail }) {
+  // Score, Ideen und KI-Analysen nur für Eigentümer/Admin; Position nur mit Konto (docs/KONTEN.md)
+  const viewer = useViewer();
+  const owner = viewer === "owner";
   const q = d.quote;
   const ccy = q?.currency ?? d.currency;
   return (
@@ -113,12 +117,14 @@ function Overview({ d }: { d: InstrumentDetail }) {
         />
         {q?.quality_flags?.length ? <p className="mt-2 text-xs text-warn">Datenhinweise: {q.quality_flags.join(", ")}</p> : null}
       </Panel>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <InstrumentScore instrumentId={d.id} />
-        <InstrumentPosition instrumentId={d.id} />
-      </div>
-      <InstrumentIdeas instrumentId={d.id} />
-      <InstrumentAnalyses instrumentId={d.id} />
+      {owner || viewer === "user" ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {owner ? <InstrumentScore instrumentId={d.id} /> : null}
+          <InstrumentPosition instrumentId={d.id} />
+        </div>
+      ) : null}
+      {owner ? <InstrumentIdeas instrumentId={d.id} /> : null}
+      {owner ? <InstrumentAnalyses instrumentId={d.id} /> : null}
       <div className="grid gap-6 lg:grid-cols-2">
         <InstrumentNews instrumentId={d.id} />
         <InstrumentEvents instrumentId={d.id} />

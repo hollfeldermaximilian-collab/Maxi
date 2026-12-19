@@ -55,7 +55,7 @@ export function GlobalBanners() {
           <p>
             <strong className="font-medium">Impressum unvollständig:</strong> Pflichtangaben des Betreibers fehlen. Vor der Veröffentlichung
             IMPRESSUM_* setzen oder unter{" "}
-            <Link href="/einstellungen?tab=rechtliches" className="font-medium text-accent underline underline-offset-2">
+            <Link href="/einstellungen?tab=persoenlich" className="font-medium text-accent underline underline-offset-2">
               Einstellungen › Rechtliches
             </Link>{" "}
             eintragen.

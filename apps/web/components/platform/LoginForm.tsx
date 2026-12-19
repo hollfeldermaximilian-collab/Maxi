@@ -1,7 +1,7 @@
 "use client";
 /**
- * Anmeldung (Pflichtenheft Kap. 18): Passwort → zweiter Faktor (TOTP oder Wiederherstellungscode).
- * Keine öffentliche Registrierung – Konten entstehen nur per CLI (`python -m mi_api.cli create-owner`).
+ * Anmeldung (Pflichtenheft Kap. 18): Benutzername oder E-Mail + Passwort → ggf. zweiter Faktor
+ * (TOTP oder Wiederherstellungscode). Registrierung unter /registrieren; der Eigentümer entsteht per CLI.
  */
 import { KeyRound, Lock, ShieldAlert } from "lucide-react";
 import Link from "next/link";
@@ -35,7 +35,7 @@ function describe(e: unknown, step: "passwort" | "totp"): string {
   if (e.status === 0) return "Keine Verbindung zum Server.";
   if (e.status === 423) return lockMessage(e);
   if (e.status === 429) return "Zu viele Versuche in kurzer Zeit – bitte eine Minute warten.";
-  if (step === "passwort" && e.status === 401) return "Benutzername oder Passwort ist falsch.";
+  if (step === "passwort" && e.status === 401) return "Benutzername/E-Mail oder Passwort ist falsch.";
   if (step === "totp" && e.code === "code_ungueltig") return "Code ungültig oder bereits verwendet. Uhrzeit des Geräts prüfen.";
   return e.message;
 }
@@ -127,7 +127,7 @@ export function LoginForm() {
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-2">
           <Lock className="size-5 text-accent" aria-hidden />
-          <h1 className="text-lg font-semibold tracking-tight">Sharevane</h1>
+          <h1 className="text-lg font-semibold tracking-tight">Anmelden bei Sharevane</h1>
         </div>
 
         {step === "laden" ? (
@@ -138,8 +138,8 @@ export function LoginForm() {
 
         {step === "passwort" ? (
           <form onSubmit={submitPassword} className="flex flex-col gap-4" noValidate>
-            <p className="text-sm text-muted">Privater Zugang. Bitte mit Benutzername und Passwort anmelden.</p>
-            <Field label="Benutzername" htmlFor="login-user">
+            <p className="text-sm text-muted">Mit Benutzername oder E-Mail-Adresse und Passwort anmelden.</p>
+            <Field label="Benutzername oder E-Mail" htmlFor="login-user">
               <Input
                 ref={userRef}
                 id="login-user"
@@ -167,6 +167,9 @@ export function LoginForm() {
             <Button type="submit" variant="primary" loading={busy} disabled={!username.trim() || !password}>
               Anmelden
             </Button>
+            <Link href="/passwort-vergessen" className="text-xs text-accent underline-offset-2 hover:underline">
+              Passwort vergessen?
+            </Link>
           </form>
         ) : null}
 
@@ -246,9 +249,16 @@ export function LoginForm() {
           </div>
         ) : null}
 
-        <p className="mt-10 text-xs leading-relaxed text-faint">
-          Kein Konto? Eine öffentliche Registrierung gibt es nicht. Passwort vergessen: Zurücksetzen nur durch den
-          Betreiber per Kommandozeile.
+        <p className="mt-10 text-xs leading-relaxed text-muted">
+          Kein Konto?{" "}
+          <Link href="/registrieren" className="text-accent underline-offset-2 hover:underline">
+            Jetzt registrieren
+          </Link>{" "}
+          · Ohne Konto können Sie alle öffentlichen Seiten{" "}
+          <Link href="/" className="text-accent underline-offset-2 hover:underline">
+            lesen
+          </Link>
+          .
         </p>
         <nav aria-label="Rechtliches" className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           <Link href="/rechtliches/impressum" className="hover:text-fg">

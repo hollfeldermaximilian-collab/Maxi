@@ -58,8 +58,8 @@ export function useMultiples(id: number, enabled = true) {
   return useApi<Multiples>(enabled ? `/v1/analytics/multiples/${id}` : null);
 }
 
-export function useDcfModels(id: number) {
-  return useApi<Page<DcfModelRow>>("/v1/analytics/dcf/models", { query: { instrument_id: id } });
+export function useDcfModels(id: number, enabled = true) {
+  return useApi<Page<DcfModelRow>>("/v1/analytics/dcf/models", { query: { instrument_id: id }, enabled });
 }
 
 export function useCompare(ids: number[], range: string) {
