@@ -4,12 +4,11 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import func, select
-
 from mi.models import Idea, IdeaVersion, Prediction, Ranking, StreamEvent, utcnow
 from mi.models_ranking import IdeaStatusEvent
 from mi.scoring import engine, ideas, predictions, rankings
 from mi.scoring.read import latest_ranking
+from sqlalchemy import func, select
 
 GOOD = [90, 85, 80, 78, 76, 74, 72, 71, 70.5, 70.2, 70.1, 95]
 

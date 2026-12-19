@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, Plus, Trash2 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Badge, Button, Dialog, Empty, ErrorState, Field, Input, Loading, PageHeader, Select, Tabs } from "@/components/ui";
 import { buildUrl, errorMessage, keyMatches, useApi, useApiMutation } from "@/lib/api";
@@ -61,10 +61,6 @@ export function PortfolioView() {
     }
     router.replace(`${pathname}?${sp.toString()}`, { scroll: false });
   };
-
-  useEffect(() => {
-    if (neu === "transaktion" && selectedId) setTxOpen(true);
-  }, [neu, selectedId]);
 
   const detail = useApi<PortfolioDetail>(selectedId ? `/v1/portfolio/${selectedId}` : null, { refetchInterval: 60_000 });
   useStream(["portfolio"], (ev) => {
@@ -131,7 +127,7 @@ export function PortfolioView() {
               <TransactionsSection
                 portfolioId={d.id}
                 baseCurrency={ccy}
-                formOpen={txOpen}
+                formOpen={txOpen || neu === "transaktion"}
                 setFormOpen={(v) => {
                   setTxOpen(v);
                   if (!v && neu) setParam({ neu: null, instrument: null });

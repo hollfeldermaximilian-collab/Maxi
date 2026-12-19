@@ -15,16 +15,15 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from typing import AsyncIterator
+from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
-from starlette.concurrency import run_in_threadpool
-
 from mi import bus
 from mi.data import read
 from mi.db import session_scope
 from mi.util import clean, iso
+from starlette.concurrency import run_in_threadpool
 
 from ..deps import current_user
 from ..errors import ApiError

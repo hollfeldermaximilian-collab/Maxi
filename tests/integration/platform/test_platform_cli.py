@@ -1,10 +1,9 @@
 import pytest
-from sqlalchemy import select
-
 from mi.db import session_scope
 from mi.models import User
 from mi.platform.security import verify_password
 from mi_api import cli
+from sqlalchemy import select
 
 
 def test_create_owner_once(engine, monkeypatch):

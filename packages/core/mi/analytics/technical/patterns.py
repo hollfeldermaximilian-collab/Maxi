@@ -4,11 +4,10 @@ Jeder Treffer trägt `candidate: True`, eine Konfidenz 0..1 und eine Beschreibun
 """
 from __future__ import annotations
 
-from ..fmt import de, pc  # noqa: F401
-
 import numpy as np
 import pandas as pd
 
+from ..fmt import de, pc  # noqa: F401
 from .levels import swings
 
 

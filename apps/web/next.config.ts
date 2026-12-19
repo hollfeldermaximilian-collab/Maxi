@@ -11,6 +11,9 @@ const config: NextConfig = {
   compress: false, // SSE-Stream nicht puffern
   poweredByHeader: false,
   reactStrictMode: true,
+  // next dev soll keine AGENTS.md im Projekt anlegen oder pflegen.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API_INTERNAL_URL}/:path*` }];
   },

@@ -1,8 +1,6 @@
 """Technik-Dienste: Snapshot, Einstiegsstatus, Faktor-Score, Chart-Overlays, Signalpersistenz."""
 from __future__ import annotations
 
-from ..fmt import de, pc  # noqa: F401
-
 import math
 from datetime import datetime, timedelta, timezone
 
@@ -15,6 +13,7 @@ from ...data import read
 from ...models import Signal, utcnow
 from ...scoring.types import FactorScore
 from ...util import clean
+from ..fmt import de, pc  # noqa: F401
 from . import levels, timeframes
 from .params import LIB_VERSION, resolve
 from .signals import compute_indicators, detect
@@ -275,15 +274,15 @@ def overlays(db: Session, iid: int, timeframe: str = "1d", params: dict | None =
     times = [_unix(t) for t in df.index[mask]]
 
     def line(s: pd.Series):
-        return [{"time": t, "value": _f(v)} for t, v in zip(times, s[mask]) if _f(v) is not None]
+        return [{"time": t, "value": _f(v)} for t, v in zip(times, s[mask], strict=False) if _f(v) is not None]
 
     series: dict = {k: line(v) for k, v in iv.items() if isinstance(v, pd.Series) and (k.startswith(("sma", "ema")) or k in ("rsi", "atr", "momentum", "vwap"))}
     bb = iv["bb"][mask]
     series["bollinger"] = [{"time": t, "upper": _f(u), "mid": _f(m), "lower": _f(lo)}
-                           for t, u, m, lo in zip(times, bb["upper"], bb["mid"], bb["lower"]) if _f(m) is not None]
+                           for t, u, m, lo in zip(times, bb["upper"], bb["mid"], bb["lower"], strict=False) if _f(m) is not None]
     md = iv["macd"][mask]
     series["macd"] = [{"time": t, "macd": _f(a), "signal": _f(b), "hist": _f(c)}
-                      for t, a, b, c in zip(times, md["macd"], md["signal"], md["hist"]) if _f(a) is not None]
+                      for t, a, b, c in zip(times, md["macd"], md["signal"], md["hist"], strict=False) if _f(a) is not None]
     return clean({"timeframe": tf, "available": True, "lib_version": LIB_VERSION, "params": p, "series": series})
 
 

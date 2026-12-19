@@ -1,6 +1,7 @@
 "use client";
 /** Daten: DSGVO-Export (ZIP/JSON) und Löschung mit Passwortbestätigung. */
 import { Download, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { Button, Dialog, Field, Input, Panel, Segmented } from "@/components/ui";
@@ -45,6 +46,7 @@ function ExportPanel() {
 }
 
 function DeletePanel() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<"daten" | "konto">("daten");
   const [password, setPassword] = useState("");
@@ -67,7 +69,7 @@ function DeletePanel() {
     try {
       await api("/v1/me/delete", { method: "POST", body: { password, confirm: confirm.trim(), scope } });
       if (scope === "konto") {
-        window.location.assign("/login");
+        router.replace("/login");
         return;
       }
       close();

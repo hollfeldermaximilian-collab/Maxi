@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
-
 from mi.models import Alert, Portfolio, Transaction
-from mi.portfolio import insights, read as pread
+from mi.portfolio import insights
+from mi.portfolio import read as pread
 from mi.risk import checks
 from mi.risk.metrics import returns_stats, risk_quality_factor
 from mi.scoring.types import FactorScore

@@ -211,9 +211,9 @@ def parse_rows(db: Session, portfolio: Portfolio, text: str, delimiter: str, map
     for n, r in enumerate(raw_rows, start=2):  # Zeile 1 = Kopf
         errs: list[str] = []
 
-        def g(field: str) -> str | None:
+        def g(field: str, row: dict = r) -> str | None:
             col = mapping.get(field)
-            return r.get(col) if col else None
+            return row.get(col) if col else None
 
         try:
             ds = (g("date") or "").strip()

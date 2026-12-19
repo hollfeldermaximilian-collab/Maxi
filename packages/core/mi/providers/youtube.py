@@ -151,6 +151,8 @@ def _item(video_id: str, sn: dict, stats: dict | None = None, lang: str | None =
         "source_key": f"youtube:{ch}" if ch else None, "author": sn.get("channelTitle") or sn.get("videoOwnerChannelTitle"),
         "language": _lang(sn) or lang, "media_type": "video", "provider": NAME, "license": LICENSE,
         "metrics": metrics, "video_id": video_id, "channel_id": ch,
+        "channel_title": sn.get("channelTitle") or sn.get("videoOwnerChannelTitle"),
+        "description": strip_html(sn.get("description")),
         "live": sn.get("liveBroadcastContent") in ("live", "upcoming"),
     }
 

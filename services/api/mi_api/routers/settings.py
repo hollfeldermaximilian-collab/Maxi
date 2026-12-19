@@ -13,13 +13,12 @@ import copy
 from typing import Any, Literal
 
 from fastapi import APIRouter, Body, Depends, Request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
-from sqlalchemy.orm import Session
-
 from mi import settings_store
 from mi.models import User
 from mi.platform import defaults as _defaults  # noqa: F401  (registriert "legal")
 from mi.platform.audit import audit
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from sqlalchemy.orm import Session
 
 from ..deps import client_ip, current_user, get_db, require_admin
 from ..errors import ApiError
@@ -218,7 +217,7 @@ class SocialSources(BaseModel):
         return list(dict.fromkeys(out))
 
     @model_validator(mode="after")
-    def _extras(self) -> "SocialSources":
+    def _extras(self) -> SocialSources:
         for k, v in (self.model_extra or {}).items():
             if isinstance(v, str) and len(v) > 2000:
                 raise ValueError(f"{k}: Text zu lang")

@@ -129,6 +129,8 @@ jobs:
       DATA_DIR: ${{ runner.temp }}/mi-data
       PUBLIC_BASE_URL: http://127.0.0.1:3000
       COOKIE_SECURE: "false"
+      # Nur für den E2E-Lauf: Owner ohne zweiten Faktor (2FA-Abläufe prüfen die API-Integrationstests).
+      REQUIRE_2FA: "false"
       E2E_USERNAME: e2e-owner
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
     steps:

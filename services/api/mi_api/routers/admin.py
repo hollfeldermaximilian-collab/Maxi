@@ -11,9 +11,6 @@ from datetime import timedelta
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import case, func, inspect, select, text
-from sqlalchemy.orm import Session
-
 from mi import settings_store
 from mi.config import get_settings
 from mi.data import read
@@ -35,6 +32,8 @@ from mi.models import (
 from mi.platform import budget
 from mi.platform.policy import app_version, require_2fa
 from mi.util import iso
+from sqlalchemy import case, func, inspect, select, text
+from sqlalchemy.orm import Session
 
 from ..deps import get_db, require_admin
 from ..pagination import Page
@@ -138,7 +137,8 @@ def backup_status() -> dict:
     except (OSError, ValueError):
         return {"status": "unlesbar", "message": "Backup-Statusdatei ist nicht lesbar."}
     allowed = {"finished_at", "started_at", "file", "size_bytes", "encrypted", "status", "duration_s",
-               "restore_test_at", "restore_test_ok", "retention_days", "error"}
+               "restore_test_at", "restore_test_ok", "retention_days", "error", "sha256", "failed_at",
+               "restore_test_file", "keep", "kind"}
     info = {k: v for k, v in data.items() if k in allowed}
     info.setdefault("status", "ok")
     return info

@@ -4,7 +4,6 @@ from __future__ import annotations
 import math
 
 import pytest
-
 from mi import settings_store
 from mi.models import ModelVersion
 from mi.scoring import engine, factors, weights
@@ -143,9 +142,8 @@ def test_latest_flag_and_read(db, rh, monkeypatch):
     engine.compute_score(db, inst)
     out = latest_score(db, inst.id)
     assert out["total"] == 65.0
-    from sqlalchemy import func, select
-
     from mi.models import Score
+    from sqlalchemy import func, select
     assert db.scalar(select(func.count()).select_from(Score).where(Score.instrument_id == inst.id,
                                                                    Score.is_latest.is_(True))) == 1
 

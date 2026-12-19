@@ -5,7 +5,6 @@ from datetime import timedelta
 
 import numpy as np
 import pytest
-
 from mi.models import Idea, IdeaVersion, Prediction, utcnow
 from mi.models_ranking import ImmutableHistoryError
 from mi.scoring import predictions as P

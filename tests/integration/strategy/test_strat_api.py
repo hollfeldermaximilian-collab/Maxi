@@ -79,10 +79,9 @@ def test_strategy_backtest_promote_rollback_flow(client, db, helpers):
 
 
 def test_async_backtest_via_job(client, db, helpers):
+    import mi.strategy.jobs  # noqa: F401  (registriert Jobs)
     from mi.db import session_scope
     from mi.jobs import REGISTRY
-
-    import mi.strategy.jobs  # noqa: F401  (registriert Jobs)
 
     _, _, cfg = _seed(db, helpers)
     r = client.post("/v1/backtests", json={"config": cfg, "force_async": True})

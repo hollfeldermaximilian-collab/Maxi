@@ -34,7 +34,7 @@ function Section({ s, sources }: { s: ReportSection; sources: Report["sources"] 
       })),
     [s.columns],
   );
-  const rows = useMemo(() => s.rows.map((r, i) => ({ ...r, __k: `${s.key}-${i}` })), [s.rows, s.key]);
+  const rows = useMemo<Record<string, unknown>[]>(() => s.rows.map((r, i) => ({ ...r, __k: `${s.key}-${i}` })), [s.rows, s.key]);
   const own = useMemo(() => {
     const ids = new Set(s.source_ids);
     return sources.filter((x) => ids.has(x.id));
@@ -52,7 +52,7 @@ function Section({ s, sources }: { s: ReportSection; sources: Report["sources"] 
         <KeyValue columns={3} items={s.facts.map((f) => ({ label: f.label, value: factValue(f.value, f.unit), hint: f.hint ?? undefined }))} />
       ) : null}
       {s.rows.length && s.columns.length ? (
-        <DataTable dense columns={cols} rows={rows} rowKey={(r) => String(r.__k)} />
+        <DataTable<Record<string, unknown>> dense caption={s.title} columns={cols} rows={rows} rowKey={(r) => String(r.__k)} />
       ) : null}
       {s.note ? <p className="text-xs text-faint">{s.note}</p> : null}
       {own.length ? <SourceList sources={toSources(own)} title={`Quellen zu „${s.title}“`} /> : null}

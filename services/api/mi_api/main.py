@@ -10,7 +10,6 @@ import importlib
 import logging
 
 from fastapi import FastAPI
-
 from mi.config import get_settings
 
 from . import errors

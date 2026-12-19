@@ -9,13 +9,10 @@ Alle Prozentwerte als Dezimalzahl (0,08 = 8 %).
 """
 from __future__ import annotations
 
-from ..fmt import de, pc  # noqa: F401
-
 import math
 from datetime import datetime, timedelta
 
 import numpy as np
-import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -23,6 +20,7 @@ from ... import settings_store
 from ...data import read
 from ...models import CorporateAction, Instrument
 from ...util import clean
+from ..fmt import de, pc  # noqa: F401
 from .data import load
 from .service import _price_context, classify, compute_ratios
 

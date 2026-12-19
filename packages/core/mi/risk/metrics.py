@@ -123,7 +123,7 @@ def _avg_turnover(df: pd.DataFrame, days: int = 20) -> float | None:
 
 
 def _piecewise(x: float, points: list[tuple[float, float]]) -> float:
-    xs, ys = zip(*points)
+    xs, ys = zip(*points, strict=False)
     return float(np.interp(x, xs, ys))
 
 

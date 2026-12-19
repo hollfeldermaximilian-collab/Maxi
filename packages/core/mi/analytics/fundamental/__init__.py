@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from .data import LABELS, FundamentalData, canonical, load
-from .dcf import DcfError, beta, compute as dcf, defaults as dcf_defaults, explain, multiples
+from .dcf import DcfError, beta, explain, multiples
+from .dcf import compute as dcf
+from .dcf import defaults as dcf_defaults
 from .service import classify, compute_ratios, factor_scores, snapshot
 
 __all__ = ["snapshot", "factor_scores", "dcf", "dcf_defaults", "multiples", "explain", "DcfError", "beta",

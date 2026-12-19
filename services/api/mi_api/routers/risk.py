@@ -5,13 +5,12 @@ from typing import Literal
 
 import numpy as np
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
-
 from mi.models import Instrument, Portfolio, User
 from mi.risk import montecarlo, portfolio_risk, stress
 from mi.risk.metrics import instrument_risk, risk_quality_factor
 from mi.util import clean
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from ..deps import current_user, get_db
 from ..errors import ApiError, not_found

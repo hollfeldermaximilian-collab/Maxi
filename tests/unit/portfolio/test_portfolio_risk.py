@@ -4,7 +4,6 @@ import math
 import numpy as np
 import pandas as pd
 import pytest
-
 from mi.risk import montecarlo, stress
 from mi.risk.metrics import hhi, max_drawdown, returns_stats, var_cvar
 

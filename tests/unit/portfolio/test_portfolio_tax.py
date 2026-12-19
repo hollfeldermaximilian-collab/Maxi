@@ -3,7 +3,6 @@ from datetime import date, datetime
 from decimal import Decimal as Dec
 
 import pytest
-
 from mi.models import Portfolio, Transaction
 from mi.portfolio import tax
 from mi.testing import make_bars, make_instrument, make_owner

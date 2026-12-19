@@ -103,7 +103,9 @@ def parse_profile(rows) -> dict | None:
 # FMP-Feld -> (Kennzahl, Einheitstyp)
 _INCOME = {"revenue": "revenue", "grossProfit": "gross_profit", "operatingIncome": "operating_income",
            "ebitda": "ebitda", "netIncome": "net_income", "eps": "eps_basic", "epsDiluted": "eps_diluted",
-           "epsdiluted": "eps_diluted", "weightedAverageShsOutDil": "shares_diluted"}
+           "epsdiluted": "eps_diluted", "weightedAverageShsOutDil": "shares_diluted",
+           "incomeBeforeTax": "pretax_income", "incomeTaxExpense": "income_tax", "interestExpense": "interest_expense",
+           "depreciationAndAmortization": "depreciation"}
 _BALANCE = {"totalAssets": "total_assets", "totalLiabilities": "total_liabilities",
             "totalStockholdersEquity": "total_equity", "cashAndCashEquivalents": "cash", "totalDebt": "total_debt",
             "netDebt": "net_debt"}

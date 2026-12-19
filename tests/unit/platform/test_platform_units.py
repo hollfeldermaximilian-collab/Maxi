@@ -2,7 +2,6 @@ import time
 
 import pyotp
 import pytest
-
 from mi.platform import budget, policy, totp
 from mi.platform.audit import _mask
 from mi.platform.security import hash_password, password_problems, verify_password

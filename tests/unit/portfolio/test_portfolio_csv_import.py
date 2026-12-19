@@ -3,11 +3,10 @@ from datetime import datetime
 from decimal import Decimal as Dec
 
 import pytest
-from sqlalchemy import func, select
-
 from mi.models import Portfolio, Transaction
 from mi.portfolio import csv_import as ci
 from mi.testing import make_bars, make_instrument, make_owner
+from sqlalchemy import func, select
 
 GERMAN = (
     "Datum;Typ;ISIN;Stück;Kurs;Gebühren;Währung\n"

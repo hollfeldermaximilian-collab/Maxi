@@ -1,7 +1,7 @@
 "use client";
 /** Hilfen für Einstellungs- und Admin-Seiten (F-PLATFORM). */
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { api, ApiError, buildUrl, useApi, type QueryParams } from "@/lib/api";
 import { isAdmin, useSession } from "@/lib/session";
@@ -11,14 +11,14 @@ import type { SettingResponse } from "@/lib/types/platform";
 export function useSetting<T>(key: string) {
   const qc = useQueryClient();
   const q = useApi<SettingResponse<T>>(`/v1/settings/${key}`);
-  const [draft, setDraft] = useState<T | null>(null);
+  const [edited, setDraft] = useState<T | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
-  useEffect(() => {
-    if (q.data && draft === null) setDraft(structuredClone(q.data.value));
-  }, [q.data, draft]);
+  // Entwurf = lokale Änderungen, sonst eine Kopie des Serverstands (ohne setState im Effekt).
+  const base = useMemo(() => (q.data ? structuredClone(q.data.value) : null), [q.data]);
+  const draft = edited ?? base;
 
   const refresh = useCallback(async () => {
     await qc.invalidateQueries({ predicate: (x) => typeof x.queryKey[0] === "string" && (x.queryKey[0] as string).startsWith("/v1/settings") });

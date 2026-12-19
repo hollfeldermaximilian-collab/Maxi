@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import random
+import re
 import threading
 import time
 from collections import defaultdict
@@ -29,9 +30,19 @@ log = logging.getLogger("providers")
 USER_AGENT = "MarketIntelligence/1.0 (self-hosted, private use)"
 
 
+_SECRET_RE = re.compile(r"(?i)((?:api_?key|apikey|key|token|access_token|client_secret|secret)=)[^&\s'\"]+")
+_BEARER_RE = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+")
+
+
+def mask_secrets(text: str) -> str:
+    """Schlüssel in URLs/Fehlertexten unkenntlich machen (nie in Logs, Ausnahmen oder API-Antworten)."""
+    return _BEARER_RE.sub(r"\1***", _SECRET_RE.sub(r"\1***", text or ""))
+
+
 class ProviderError(Exception):
     def __init__(self, provider: str, message: str, status: int | None = None, retryable: bool = False,
                  retry_after: float | None = None):
+        message = mask_secrets(str(message))
         super().__init__(f"{provider}: {message}")
         self.provider = provider
         self.message = message

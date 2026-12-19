@@ -141,8 +141,8 @@ def test_engine_sort_universe_and_csv(db):
 
 def test_engine_technical_fields(db, helpers):
     inst = make_instrument(db, "TECH.DE")
-    from mi.util import utcnow
     import pandas as pd
+    from mi.util import utcnow
 
     start = (pd.Timestamp(utcnow().date()) - pd.offsets.BDay(299)).date().isoformat()
     helpers.add_bars(db, inst, [100 * (0.99 ** i) for i in range(300)], start=start)

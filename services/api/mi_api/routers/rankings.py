@@ -20,7 +20,7 @@ from mi import settings_store
 from mi.jobs import enqueue
 from mi.models import Instrument, ModelVersion, Ranking, User, utcnow
 from mi.platform.audit import audit
-from mi.scoring import engine, read, rankings, weights
+from mi.scoring import engine, rankings, read, weights
 from mi.scoring.lists import LIST_KINDS, LIST_LABELS, RULES
 from mi.scoring.types import FACTOR_LABELS, FACTORS
 from mi.util import clean

@@ -4,7 +4,6 @@ from __future__ import annotations
 from datetime import datetime
 
 import pytest
-
 from mi.analytics import fundamental as F
 from mi.instruments.testing import make_fundamentals
 from mi.testing import make_bars, make_instrument, make_quote

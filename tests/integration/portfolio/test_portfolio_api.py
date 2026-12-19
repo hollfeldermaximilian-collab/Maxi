@@ -1,8 +1,7 @@
 """Portfolio- und Risiko-API: Referenzportfolio centgenau, Import, Steuer, Risiko, Eigentum."""
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import numpy as np
-
 from mi.db import session_scope
 from mi.models import Portfolio, utcnow
 from mi.testing import make_bars, make_instrument, make_owner, make_quote

@@ -2,7 +2,7 @@
 delistete Titel, Liquidität, point-in-time Fundamentaldaten, Survivorship-Warnung."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 
 import pandas as pd
 import pytest

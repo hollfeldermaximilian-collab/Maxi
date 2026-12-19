@@ -4,7 +4,7 @@
  * zusätzlicher Quellen (YouTube-Kanäle/Suchbegriffe, Podcasts/Blogs/Newsletter, Reddit).
  */
 import { Plus, Search, Trash2 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -310,13 +310,10 @@ function SocialSourcesEditor() {
     invalidate: ["/v1/settings/social_sources", "/v1/news/sources/feeds"],
   });
 
-  useEffect(() => {
-    if (s.data && draft === null) setDraft({ ...EMPTY_SOCIAL, ...s.data.value });
-  }, [s.data, draft]);
-
-  if (s.isLoading || (!draft && !s.error)) return <Loading rows={3} />;
+  const current = draft ?? (s.data ? { ...EMPTY_SOCIAL, ...s.data.value } : null);
+  if (s.isLoading || (!current && !s.error)) return <Loading rows={3} />;
   if (s.error) return <ErrorState error={s.error} retry={() => s.refetch()} />;
-  const d = draft as SocialSources;
+  const d = current as SocialSources;
   const set = (patch: Partial<SocialSources>) => setDraft({ ...d, ...patch });
   const dirty = JSON.stringify(d) !== JSON.stringify({ ...EMPTY_SOCIAL, ...s.data?.value });
 

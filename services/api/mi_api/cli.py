@@ -14,14 +14,13 @@ import getpass
 import os
 import sys
 
-from sqlalchemy import delete, select
-
 from mi.db import create_all, session_scope
 from mi.models import RecoveryCode, User, UserSession, utcnow
 from mi.platform.audit import audit
 from mi.platform.security import hash_password, password_problems
+from sqlalchemy import delete, select
 
-PASSWORD_ENV = "MI_OWNER_PASSWORD"
+PASSWORD_ENV = "MI_OWNER_PASSWORD"  # noqa: S105 – Name der Umgebungsvariable, kein Passwort
 
 
 def _read_password(username: str) -> str:

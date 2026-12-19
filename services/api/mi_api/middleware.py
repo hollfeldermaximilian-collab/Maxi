@@ -10,9 +10,8 @@ import time
 import uuid
 
 from fastapi import FastAPI
-from starlette.concurrency import run_in_threadpool
-
 from mi.config import get_settings
+from starlette.concurrency import run_in_threadpool
 
 log = logging.getLogger("mi_api.access")
 

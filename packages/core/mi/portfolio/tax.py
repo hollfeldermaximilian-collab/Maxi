@@ -37,7 +37,7 @@ from sqlalchemy.orm import Session
 from ..data import read
 from ..models import Instrument, Portfolio, utcnow
 from ..models_portfolio import TaxRule
-from .ledger import D, ZERO, LedgerResult, Realization, run
+from .ledger import ZERO, D, LedgerResult, Realization, run
 from .service import load_transactions
 
 BMF = "BMF-Schreiben zum Basiszins für die Vorabpauschale"

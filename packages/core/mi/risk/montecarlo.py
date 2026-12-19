@@ -99,7 +99,7 @@ def simulate(
             fan_vals.append(holdings.sum(axis=1).copy())
     final = holdings.sum(axis=1)
     qs = {f"p{q}": float(np.percentile(final, q)) for q in QUANTILES}
-    fan = [{"day": t, **{f"p{q}": float(np.percentile(v, q)) for q in QUANTILES}} for t, v in zip(fan_t, fan_vals)]
+    fan = [{"day": t, **{f"p{q}": float(np.percentile(v, q)) for q in QUANTILES}} for t, v in zip(fan_t, fan_vals, strict=False)]
     hist_counts, edges = np.histogram(final, bins=40)
     return {
         "paths": paths, "horizon_days": horizon_days, "seed": seed, "method": method, "rebalancing": rebalancing,

@@ -4,7 +4,6 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
-
 from mi.db import session_scope
 from mi.models import Prediction, utcnow
 from mi.scoring import engine as score_engine

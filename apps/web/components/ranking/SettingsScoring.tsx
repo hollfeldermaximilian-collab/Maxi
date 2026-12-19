@@ -1,6 +1,6 @@
 "use client";
 /** Slot /einstellungen: Score-Gewichte und Coverage-Schwelle; jede Änderung erzeugt eine neue Modellversion. */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -19,8 +19,8 @@ export function SettingsScoring() {
   const admin = isAdmin(session);
   const w = useApi<WeightsResponse>("/v1/scores/weights");
   const v = useApi<{ items: ScoreVersion[] }>("/v1/scores/versions");
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  const [cov, setCov] = useState("70");
+  const [draftEdit, setDraft] = useState<Record<string, string> | null>(null);
+  const [covEdit, setCov] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const m = useApiMutation<{ weights: Record<string, number>; min_coverage: number; note?: string }, { version: string; created: boolean }>(
     "PUT",
@@ -28,11 +28,12 @@ export function SettingsScoring() {
     { invalidate: ["/v1/scores", "/v1/rankings"] },
   );
 
-  useEffect(() => {
-    if (!w.data) return;
-    setDraft(Object.fromEntries(Object.entries(w.data.weights).map(([k, x]) => [k, String(x)])));
-    setCov(String(Math.round(w.data.min_coverage * 100)));
-  }, [w.data]);
+  // Ohne eigene Änderung gilt der Serverstand (nach dem Speichern neu geladen).
+  const draft = useMemo<Record<string, string>>(
+    () => draftEdit ?? (w.data ? Object.fromEntries(Object.entries(w.data.weights).map(([k, x]) => [k, String(x)])) : {}),
+    [draftEdit, w.data],
+  );
+  const cov = covEdit ?? (w.data ? String(Math.round(w.data.min_coverage * 100)) : "70");
 
   const parsed = useMemo(() => {
     const out: Record<string, number> = {};
@@ -98,7 +99,7 @@ export function SettingsScoring() {
                     className="num h-9"
                     value={draft[f.key] ?? ""}
                     disabled={!admin}
-                    onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
+                    onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
                   />
                 </Field>
               );

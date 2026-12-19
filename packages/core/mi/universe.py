@@ -254,7 +254,7 @@ def build_universe() -> list[dict]:
         ex, cur, region = _stock_exchange(sym)
         add(sym, name=name, kind="etf", exchange=ex, currency=cur, country=country, region=region,
             sector=None, meta={"category": cat})
-    for sym, name, country, ex, role in INDICES:
+    for sym, name, country, ex, _role in INDICES:
         add(sym, name=name, kind="index", exchange=ex, currency=None, country=country,
             region=None, meta={"headline": sym in HEADLINE_INDICES})
     for sym, name, country, ex in VOLATILITY:

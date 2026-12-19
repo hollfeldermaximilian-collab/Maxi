@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from ..data import read
 from ..models import Instrument, Portfolio, utcnow
-from .ledger import D, ZERO, Ledger, Tx, sort_key
+from .ledger import ZERO, Ledger, sort_key
 from .service import load_transactions
 
 

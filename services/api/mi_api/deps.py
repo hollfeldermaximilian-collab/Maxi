@@ -17,15 +17,14 @@ import hmac
 import threading
 import time
 from collections import defaultdict
-from typing import Callable
+from collections.abc import Callable
 
 from fastapi import Depends, Request
-from sqlalchemy.orm import Session
-
 from mi.db import get_db  # noqa: F401  (re-export)
 from mi.models import User
 from mi.platform.policy import TWO_FA_EXEMPT_EXACT, TWO_FA_EXEMPT_PREFIXES, require_2fa
 from mi.platform.security import CSRF_HEADER, SESSION_COOKIE, resolve_session
+from sqlalchemy.orm import Session
 
 from .errors import ApiError
 

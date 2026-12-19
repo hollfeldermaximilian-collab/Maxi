@@ -1,7 +1,7 @@
 "use client";
 import { RefreshCw } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -148,18 +148,17 @@ export function AnalysesView() {
   const [component, setComponent] = useState(params.get("component") ?? "");
   const [status, setStatus] = useState("veroeffentlicht");
   const [mode, setMode] = useState("");
-  const [pages, setPages] = useState<AnalysisSummary[][]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [more, setMore] = useState<{ key: string; pages: AnalysisSummary[][]; cursor: string | null }>({ key: "", pages: [], cursor: null });
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const st = useApi<LlmStatus>("/v1/analyses/status");
   const query = { component, status, mode, instrument_id: instrumentId, limit: 30 };
   const list = useApi<AnalysisList>("/v1/analyses", { query, refetchInterval: 60_000 });
 
-  useEffect(() => {
-    setPages([]);
-    setCursor(null);
-  }, [component, status, mode, instrumentId]);
+  // Nachgeladene Seiten gelten nur für die aktuelle Filterkombination.
+  const filterKey = `${component}|${status}|${mode}|${instrumentId}`;
+  const pages = more.key === filterKey ? more.pages : [];
+  const cursor = more.key === filterKey ? more.cursor : null;
 
   const select = useCallback(
     (id: number | null) => {
@@ -178,8 +177,7 @@ export function AnalysesView() {
     setMoreError(null);
     try {
       const res = await api<AnalysisList>("/v1/analyses", { query: { ...query, cursor: next } });
-      setPages((p) => [...p, res.items]);
-      setCursor(res.next_cursor);
+      setMore({ key: filterKey, pages: [...pages, res.items], cursor: res.next_cursor });
     } catch (e) {
       setMoreError(errorMessage(e));
     } finally {

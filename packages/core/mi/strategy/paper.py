@@ -9,9 +9,10 @@
 """
 from __future__ import annotations
 
+import logging
 import math
 from datetime import timedelta
-from decimal import ROUND_DOWN, Decimal
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -21,6 +22,8 @@ from ..data import read
 from ..models import Idea, IdeaVersion, Instrument, Portfolio, Quote, Transaction, utcnow
 from ..models_strategy import PaperAccount, PaperOrder
 from ..util import iso
+
+log = logging.getLogger(__name__)
 
 DEFAULTS = {
     "spread_bps": 10.0,  # nur ohne Bid/Ask
@@ -441,8 +444,8 @@ def _size(capital: float, risk_fraction: float, entry: float, stop: float, targe
             for key in ("shares", "quantity", "stueck", "units"):
                 if isinstance(res, dict) and res.get(key) is not None:
                     return float(res[key])
-        except Exception:
-            pass
+        except Exception as exc:  # z. B. Lotgröße < 1 (Krypto) → lokale Formel
+            log.debug("position_size nicht anwendbar: %s", exc)
     return position_size_local(capital, risk_fraction, entry, stop, lot)
 
 

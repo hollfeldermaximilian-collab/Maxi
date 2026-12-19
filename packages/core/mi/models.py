@@ -481,7 +481,7 @@ class Ranking(Base):
     market_context: Mapped[dict] = mapped_column(JSON, default=dict)
     locked: Mapped[bool] = mapped_column(Boolean, default=False)  # bei kritischer Datenveraltung gesperrt
     lock_reason: Mapped[str | None] = mapped_column(String(255))
-    entries: Mapped[list["RankingEntry"]] = relationship(back_populates="ranking", cascade="all, delete-orphan",
+    entries: Mapped[list[RankingEntry]] = relationship(back_populates="ranking", cascade="all, delete-orphan",
                                                           order_by="RankingEntry.rank")
 
 
@@ -509,7 +509,7 @@ class Idea(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     current_version: Mapped[int] = mapped_column(Integer, default=1)
-    versions: Mapped[list["IdeaVersion"]] = relationship(back_populates="idea", cascade="all, delete-orphan",
+    versions: Mapped[list[IdeaVersion]] = relationship(back_populates="idea", cascade="all, delete-orphan",
                                                          order_by="IdeaVersion.version")
 
 
@@ -560,7 +560,7 @@ class Portfolio(Base):
     tax_profile: Mapped[dict] = mapped_column(JSON, default=dict)  # Kirchensteuer, Pauschbetrag, Verlusttöpfe …
     note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-    transactions: Mapped[list["Transaction"]] = relationship(back_populates="portfolio", cascade="all, delete-orphan")
+    transactions: Mapped[list[Transaction]] = relationship(back_populates="portfolio", cascade="all, delete-orphan")
 
 
 class ImportBatch(Base):
@@ -623,7 +623,7 @@ class Watchlist(Base):
     name: Mapped[str] = mapped_column(String(128))
     position: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-    items: Mapped[list["WatchlistItem"]] = relationship(back_populates="watchlist", cascade="all, delete-orphan")
+    items: Mapped[list[WatchlistItem]] = relationship(back_populates="watchlist", cascade="all, delete-orphan")
 
 
 class WatchlistItem(Base):

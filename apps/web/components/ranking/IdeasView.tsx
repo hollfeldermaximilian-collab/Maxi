@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Disclaimer } from "@/components/ui/Disclaimer";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -58,15 +58,13 @@ function TopToday() {
 
 /** Seite „Investmentideen“ (Kap. 09/10/16). */
 export function IdeasView() {
-  const [tab, setTab] = useState<TabId>("top10");
-  const [idea, setIdea] = useState<number | null>(null);
-  useEffect(() => {
+  // Die App-Shell rendert Seiten erst nach der Sitzungsprüfung im Browser,
+  // daher kann der Startzustand direkt aus der URL gelesen werden.
+  const [tab, setTab] = useState<TabId>(() => {
     const u = readUrl();
-    if (u.idea) {
-      setIdea(u.idea);
-      setTab(u.tab ?? "ideen");
-    } else if (u.tab) setTab(u.tab);
-  }, []);
+    return u.idea ? (u.tab ?? "ideen") : (u.tab ?? "top10");
+  });
+  const [idea, setIdea] = useState<number | null>(() => readUrl().idea);
   const change = (t: string) => {
     setTab(t as TabId);
     writeUrl(t as TabId, null);

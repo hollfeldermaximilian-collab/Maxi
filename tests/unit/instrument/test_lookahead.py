@@ -2,12 +2,11 @@
 unvollständige oder zukünftige Kerzen sind nie bestätigte Signale."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import numpy as np
 import pandas as pd
 import pytest
-
 from mi.analytics import technical as ta
 from mi.analytics.technical import timeframes as tfm
 

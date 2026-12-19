@@ -66,7 +66,7 @@ def clean(obj: Any) -> Any:
     if callable(item):
         try:
             return clean(item())
-        except Exception:  # pragma: no cover
+        except Exception:  # noqa: S110  # pragma: no cover – Rückfall auf str(obj)
             pass
     return str(obj)
 

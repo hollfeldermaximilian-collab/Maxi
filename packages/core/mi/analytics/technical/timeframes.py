@@ -108,7 +108,7 @@ def aggregate(df: pd.DataFrame, tf: str, mic: str | None = None, now: datetime |
             opens = sess["open"].to_numpy(dtype="datetime64[ns]")
             closes = sess["close"].to_numpy(dtype="datetime64[ns]")
             pos = np.searchsorted(opens, idx.to_numpy(dtype="datetime64[ns]"), side="right") - 1
-            for ts, p in zip(idx, pos):
+            for ts, p in zip(idx, pos, strict=False):
                 if p < 0:
                     starts.append(ts.floor("D"))
                     ends.append(ts.floor("D") + timedelta(days=1))
@@ -153,7 +153,7 @@ def aggregate(df: pd.DataFrame, tf: str, mic: str | None = None, now: datetime |
             closes = sess.set_index("session")["close"]
             sess_idx = pd.DatetimeIndex(closes.index)
             new_ends = []
-            for s, e in zip(starts, ends):
+            for s, e in zip(starts, ends, strict=False):
                 mask = (sess_idx >= pd.Timestamp(s)) & (sess_idx < pd.Timestamp(e))
                 new_ends.append(closes[mask].max().to_pydatetime() if mask.any() else e)
             ends = new_ends

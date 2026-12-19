@@ -86,7 +86,7 @@ def make_quote(db: Session, inst: Instrument, price: float, reference_close: flo
     return q
 
 
-def make_owner(db: Session, username: str = "owner", password: str = "Sehr-Sicheres-Passwort-1") -> User:
+def make_owner(db: Session, username: str = "owner", password: str = "Sehr-Sicheres-Passwort-1") -> User:  # noqa: S107
     from .platform.security import hash_password
 
     u = User(username=username, password_hash=hash_password(password), role="owner", password_changed_at=utcnow())

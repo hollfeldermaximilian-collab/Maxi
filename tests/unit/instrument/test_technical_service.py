@@ -6,11 +6,10 @@ from datetime import datetime, timedelta
 import numpy as np
 import pandas as pd
 import pytest
-from sqlalchemy import func, select
-
 from mi.analytics import technical as ta
 from mi.models import Signal
 from mi.testing import make_bars, make_instrument
+from sqlalchemy import func, select
 
 from .test_indicators import series
 

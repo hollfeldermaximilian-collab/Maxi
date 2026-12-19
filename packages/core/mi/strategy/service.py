@@ -14,6 +14,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import logging
 import time
 
 import pandas as pd
@@ -27,6 +28,8 @@ from ..platform.audit import audit
 from ..util import clean, iso
 from . import backtest, rules, validation
 from .indicators import lib_signature
+
+log = logging.getLogger(__name__)
 
 SYNC_LIMIT = 120_000  # Instrument-Tage × Varianten, bis zu denen synchron gerechnet wird
 COMPARISON_KEYS = ("universe", "start", "end", "benchmark_instrument_id", "costs", "initial_capital",
@@ -118,8 +121,8 @@ def execute_run(db: Session, run_id: int) -> BacktestRun:
     db.flush()
     try:
         bus.publish(db, "jobs", {"kind": "backtest", "run_id": run.id, "status": run.status})
-    except Exception:  # Stream ist optional
-        pass
+    except Exception as exc:  # Stream ist optional
+        log.debug("Bus-Meldung fehlgeschlagen: %s", exc)
     return run
 
 

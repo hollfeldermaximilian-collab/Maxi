@@ -32,6 +32,19 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _all_job_modules_loaded():
+    """Alle Jobmodule vor dem ersten Test importieren.
+
+    Einige Tests isolieren die globale Job-Registry (leeren und danach wiederherstellen).
+    Würde ein Jobmodul erst *während* eines solchen Tests importiert, gingen seine
+    Registrierungen beim Wiederherstellen verloren – Python importiert es kein zweites Mal.
+    """
+    from mi.ops.registry import load_job_modules
+
+    load_job_modules()
+
+
 @pytest.fixture()
 def engine(tmp_path):
     from mi import db as mdb
@@ -66,7 +79,6 @@ def _app():
 @pytest.fixture()
 def anon(engine):
     from fastapi.testclient import TestClient
-
     from mi_api.deps import limiter
 
     limiter.reset()
@@ -88,7 +100,6 @@ def owner(engine):
 @pytest.fixture()
 def client(engine, owner):
     from fastapi.testclient import TestClient
-
     from mi.db import session_scope
     from mi.models import User
     from mi.platform.security import CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, create_session

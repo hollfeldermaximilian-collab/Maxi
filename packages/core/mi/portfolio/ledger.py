@@ -27,10 +27,11 @@ umgerechnet mit `fx_rate` (Basiswährung je Einheit der Transaktionswährung, 1 
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any, Iterable
+from typing import Any
 
 ZERO = Decimal(0)
 CENT = Decimal("0.01")
@@ -76,7 +77,7 @@ class Tx:
     id: int | None = None
 
     @classmethod
-    def from_row(cls, r: Any) -> "Tx":
+    def from_row(cls, r: Any) -> Tx:
         return cls(kind=r.kind, executed_at=r.executed_at, instrument_id=r.instrument_id, quantity=D(r.quantity),
                    price=D(r.price), amount=None if r.amount is None else D(r.amount), fees=D(r.fees),
                    taxes=D(r.taxes), currency=r.currency or "EUR", fx_rate=D(r.fx_rate or 1),

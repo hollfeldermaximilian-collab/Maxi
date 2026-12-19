@@ -5,14 +5,13 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 import pytest
-from sqlalchemy import func, select
-
 from mi.analytics.compare import compare
+from mi.instruments.testing import make_fundamentals
 from mi.jobs import REGISTRY, Cron, Every, OnEvent
 from mi.models import Bar, Signal
 from mi.models_instrument import FundamentalSnapshot, TechnicalSnapshot
-from mi.instruments.testing import make_fundamentals
 from mi.testing import make_bars, make_instrument, make_quote
+from sqlalchemy import func, select
 
 
 def test_compare_normalizes_to_100_with_adj_close(db):
@@ -85,7 +84,7 @@ def test_daily_job_idempotent_and_snapshots(db):
     ctx = Ctx(db)
     r1 = jobs.signals_daily(ctx, {})
     n1 = db.scalar(select(func.count()).select_from(Signal))
-    r2 = jobs.signals_daily(ctx, {})
+    jobs.signals_daily(ctx, {})
     n2 = db.scalar(select(func.count()).select_from(Signal))
     assert r1["instruments"] == 1 and not r1["errors"] and n1 == n2
     assert db.get(TechnicalSnapshot, (inst.id, "1d")) is not None

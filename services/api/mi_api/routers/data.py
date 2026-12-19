@@ -234,7 +234,7 @@ def quarantine_resolve(qid: int, body: Resolve, request: Request, db: Session = 
     except KeyError:
         raise not_found("Quarantäne-Eintrag") from None
     audit(db, "data.quarantine_resolve", user_id=user.id, target=str(qid), ip=client_ip(request),
-          action=body.action)
+          decision=body.action)
     db.commit()
     return clean(res)
 
@@ -393,11 +393,12 @@ def add_instrument(body: AddInstrument, request: Request, db: Session = Depends(
         mic = "FX"
     elif ac == "crypto":
         mic = "CRYPTO"
-    ensure_venues(db, {mic} if mic else None)
     from mi.models import Venue
 
     if mic and db.get(Venue, mic) is None:
-        mic = None
+        ensure_venues(db, {mic})
+        if db.get(Venue, mic) is None:  # kein Börsenkalender für diese MIC
+            mic = None
     spec = {"ticker": ticker, "name": found["name"], "asset_class": ac, "mic": mic,
             "currency": (found.get("currency") or "").upper() or None, "country": found.get("country"),
             "region": None, "sector": found.get("sector"), "memberships": ["Eigene"],
@@ -407,11 +408,6 @@ def add_instrument(body: AddInstrument, request: Request, db: Session = Depends(
     inst, _ = ensure_instrument(db, spec)
     if found.get("profile"):
         store.upsert_profile(db, inst, found["profile"], found["provider"])
-    uni = dict(settings_store.get("universe") or {})
-    custom = [c for c in (uni.get("custom") or []) if isinstance(c, dict) and c.get("ticker") != ticker]
-    custom.append({k: spec[k] for k in ("ticker", "name", "asset_class", "mic", "currency", "symbols")})
-    uni["custom"] = custom
-    settings_store.put("universe", uni)
     job = None
     if body.backfill:
         from mi.data.jobs import request_backfill
@@ -419,6 +415,12 @@ def add_instrument(body: AddInstrument, request: Request, db: Session = Depends(
         job = request_backfill(db, inst.id)
     audit(db, "data.instrument_add", user_id=user.id, target=ticker, ip=client_ip(request), provider=found["provider"])
     db.commit()
+    # erst nach dem Commit: settings_store schreibt über eine eigene Verbindung (SQLite-Sperre)
+    uni = dict(settings_store.get("universe") or {})
+    custom = [c for c in (uni.get("custom") or []) if isinstance(c, dict) and c.get("ticker") != ticker]
+    custom.append({k: spec[k] for k in ("ticker", "name", "asset_class", "mic", "currency", "symbols")})
+    uni["custom"] = custom
+    settings_store.put("universe", uni)
     return clean({"status": "angelegt", "instrument_id": inst.id, "ticker": inst.ticker, "asset_class": ac,
                   "mic": mic, "source": found["provider"], "backfill_job_id": job.id if job else None,
                   "unofficial": registry.license_for(found["provider"]) == "unofficial"})

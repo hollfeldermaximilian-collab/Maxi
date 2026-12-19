@@ -239,7 +239,7 @@ def check_system(run: _Run, cfg: dict) -> None:
                     title=f"Job endgültig fehlgeschlagen: {j.name}",
                     message=(f"Der Job „{j.name}“ ist nach {j.attempts} Versuchen in die Dead-Letter-Queue gelaufen. "
                              f"Letzter Fehler: {(j.last_error or 'unbekannt')[:200]}"),
-                    dedupe_key=f"job_dead:{j.id}", data={"job_id": j.id, "check": "dead_job"})
+                    dedupe_key=f"job_dead:{j.name}", data={"job_id": j.id, "check": "dead_job"})
     if dead:
         run.state["last_dead_job_id"] = max(j.id for j in dead)
     last_q = run.state.get("last_quarantine_id")

@@ -79,7 +79,7 @@ def portfolio_risk(db: Session, portfolio: Portfolio) -> dict:
             if port_var > 0:
                 mctr = (cov @ w) * w / port_var
                 contributions = [{"instrument_id": i, "ticker": next(r["ticker"] for r in valued if r["instrument_id"] == i),
-                                  "weight": float(wi), "risk_contribution": float(c)} for i, wi, c in zip(cols, w, mctr)]
+                                  "weight": float(wi), "risk_contribution": float(c)} for i, wi, c in zip(cols, w, mctr, strict=False)]
         else:
             warnings.append("Zu wenig gemeinsame Kurshistorie (mind. 30 Tage) für Portfolio-Kennzahlen")
     # Liquidität

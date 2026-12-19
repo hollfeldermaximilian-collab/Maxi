@@ -4,7 +4,6 @@ from decimal import Decimal as Dec
 
 import numpy as np
 import pytest
-
 from mi.models import Portfolio, Transaction, utcnow
 from mi.portfolio import performance, service
 from mi.testing import make_bars, make_instrument, make_owner, make_quote

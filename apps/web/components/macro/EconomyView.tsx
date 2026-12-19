@@ -140,7 +140,7 @@ function Indicators({ data }: { data: MacroDashboard }) {
       </p>
       {data.groups.map((g) => (
         <Panel key={g.category} title={g.label}>
-          <DataTable dense columns={cols} rows={g.series} rowKey="series_id" onRowClick={(s) => setSelected(s.series_id)} />
+          <DataTable dense caption={`${g.label} – Indikatoren`} columns={cols} rows={g.series} rowKey="series_id" onRowClick={(s) => setSelected(s.series_id)} />
         </Panel>
       ))}
       {data.markets.map((m) => (

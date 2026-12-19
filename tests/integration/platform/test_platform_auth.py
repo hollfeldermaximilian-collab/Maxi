@@ -1,10 +1,8 @@
 import time
 
 import pyotp
-
 from mi.db import session_scope
 from mi.models import AuditEvent, User
-
 
 
 def test_login_ok_sets_secure_cookies(login, anon):

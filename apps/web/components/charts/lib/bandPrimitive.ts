@@ -77,6 +77,11 @@ export class BandFill implements ISeriesPrimitive<Time> {
     const chart = this.chart;
     const series = this.series;
     if (!chart || !series) return;
+    // ausgeblendete Serie → keine Fläche
+    if (!series.options().visible) {
+      this.view.segs = [];
+      return;
+    }
     const ts = chart.timeScale();
     const segs: Seg[] = [];
     let cur: Seg = [];

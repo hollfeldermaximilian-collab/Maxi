@@ -24,13 +24,13 @@ export function SaveBar({
   dirty?: boolean;
   label?: string;
 }) {
-  const [showSaved, setShowSaved] = useState(false);
+  const [hiddenFor, setHiddenFor] = useState<number | null>(null);
   useEffect(() => {
     if (!savedAt) return;
-    setShowSaved(true);
-    const t = setTimeout(() => setShowSaved(false), 4000);
+    const t = setTimeout(() => setHiddenFor(savedAt), 4000);
     return () => clearTimeout(t);
   }, [savedAt]);
+  const showSaved = savedAt !== null && hiddenFor !== savedAt;
   return (
     <div className="flex flex-col gap-2 pt-2">
       {error ? (

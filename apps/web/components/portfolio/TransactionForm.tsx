@@ -1,6 +1,6 @@
 "use client";
 /** Erfassung/Bearbeitung einer Transaktion (Kauf, Verkauf, Dividende, Ein-/Auszahlung, Gebühr, Zinsen, Split, Steuer, Devisen). */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Button, Dialog, Field, Input, Select, Textarea, Toggle } from "@/components/ui";
 import { ApiError, errorMessage, useApiMutation } from "@/lib/api";
@@ -36,51 +36,29 @@ export function TransactionForm({
   initial?: Transaction | null;
   presetInstrument?: Inst | null;
 }) {
-  const [kind, setKind] = useState<TxKind>("buy");
-  const [when, setWhen] = useState(nowLocalInput());
-  const [inst, setInst] = useState<Inst | null>(null);
-  const [qty, setQty] = useState("");
-  const [price, setPrice] = useState("");
-  const [amount, setAmount] = useState("");
-  const [fees, setFees] = useState("");
-  const [taxes, setTaxes] = useState("");
-  const [currency, setCurrency] = useState("");
-  const [fx, setFx] = useState("");
-  const [split, setSplit] = useState("");
-  const [note, setNote] = useState("");
+  // Formular wird nur im geöffneten Zustand gerendert (key je Eintrag) → Startwerte direkt aus den Props
+  const init = initial;
+  const [kind, setKind] = useState<TxKind>(init?.kind ?? "buy");
+  const [when, setWhen] = useState(init ? toLocal(init.executed_at) : nowLocalInput());
+  const [inst, setInst] = useState<Inst | null>(
+    init?.instrument_id ? { id: init.instrument_id, ticker: init.ticker ?? String(init.instrument_id), name: init.name } : (presetInstrument ?? null),
+  );
+  const [qty, setQty] = useState(init && init.quantity !== "0" ? init.quantity : "");
+  const [price, setPrice] = useState(init && Number(init.price) !== 0 ? init.price : "");
+  const [amount, setAmount] = useState(init?.amount ?? "");
+  const [fees, setFees] = useState(init && Number(init.fees) !== 0 ? init.fees : "");
+  const [taxes, setTaxes] = useState(init && Number(init.taxes) !== 0 ? init.taxes : "");
+  const [currency, setCurrency] = useState(init?.currency ?? "");
+  const [fx, setFx] = useState(init && init.currency !== baseCurrency ? init.fx_rate : "");
+  const [split, setSplit] = useState(init?.split_ratio ?? "");
+  const [note, setNote] = useState(init?.note ?? "");
   const [allowDup, setAllowDup] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    if (initial) {
-      setKind(initial.kind);
-      setWhen(toLocal(initial.executed_at));
-      setInst(initial.instrument_id ? { id: initial.instrument_id, ticker: initial.ticker ?? String(initial.instrument_id), name: initial.name } : null);
-      setQty(initial.quantity === "0" ? "" : initial.quantity);
-      setPrice(Number(initial.price) === 0 ? "" : initial.price);
-      setAmount(initial.amount ?? "");
-      setFees(Number(initial.fees) === 0 ? "" : initial.fees);
-      setTaxes(Number(initial.taxes) === 0 ? "" : initial.taxes);
-      setCurrency(initial.currency);
-      setFx(initial.currency === baseCurrency ? "" : initial.fx_rate);
-      setSplit(initial.split_ratio ?? "");
-      setNote(initial.note ?? "");
-    } else {
-      setKind("buy");
-      setWhen(nowLocalInput());
-      setInst(presetInstrument ?? null);
-      setQty("");
-      setPrice("");
-      setAmount("");
-      setFees("");
-      setTaxes("");
-      setCurrency("");
-      setFx("");
-      setSplit("");
-      setNote("");
-    }
-    setAllowDup(false);
-  }, [open, initial, presetInstrument, baseCurrency]);
+  // Vorbelegtes Instrument kann nachgeladen werden (?instrument=ID)
+  const [presetSeen, setPresetSeen] = useState<number | null>(presetInstrument?.id ?? null);
+  if (!init && presetInstrument && presetInstrument.id !== presetSeen) {
+    setPresetSeen(presetInstrument.id);
+    setInst(presetInstrument);
+  }
 
   const effCurrency = (currency || (NEEDS_INSTRUMENT.includes(kind) && kind !== "split" ? inst?.currency : null) || baseCurrency).toUpperCase();
   const foreign = effCurrency !== baseCurrency.toUpperCase();

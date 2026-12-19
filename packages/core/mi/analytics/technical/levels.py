@@ -6,10 +6,10 @@ relativ zum Auswertungszeitpunkt.
 """
 from __future__ import annotations
 
-from ..fmt import de, pc  # noqa: F401
-
 import numpy as np
 import pandas as pd
+
+from ..fmt import de, pc  # noqa: F401
 
 FIB_RATIOS = [0.0, 0.236, 0.382, 0.5, 0.618, 0.786, 1.0]
 INTRADAY_INTERVALS = {"1m", "5m", "15m", "30m", "1h"}
@@ -144,7 +144,7 @@ def volume_profile(df: pd.DataFrame, interval: str, bins: int = 24, value_area: 
         return {"available": False, "reason": "Keine Preisspanne."}
     edges = np.linspace(lo, hi, bins + 1)
     vol = np.zeros(bins)
-    for h, low, v in zip(d["high"].astype(float), d["low"].astype(float), d["volume"].astype(float)):
+    for h, low, v in zip(d["high"].astype(float), d["low"].astype(float), d["volume"].astype(float), strict=False):
         # Volumen gleichmäßig über die Spanne der Kerze verteilen
         lo_i = max(0, int(np.searchsorted(edges, low, side="right") - 1))
         hi_i = min(bins - 1, int(np.searchsorted(edges, h, side="right") - 1))

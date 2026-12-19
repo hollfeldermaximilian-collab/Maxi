@@ -1,8 +1,6 @@
 """Fundamentalanalyse (Kap. 06): Kennzahlen mit Provenienz, Verhältniszahlen, Faktor-Scores."""
 from __future__ import annotations
 
-from ..fmt import de, pc  # noqa: F401
-
 import math
 from datetime import datetime
 
@@ -13,6 +11,7 @@ from ...data import read
 from ...models import CompanyProfile, utcnow
 from ...scoring.types import FactorScore
 from ...util import clean
+from ..fmt import de, pc  # noqa: F401
 from .data import LABELS, PROVIDER_RATIOS, FundamentalData, Point, load
 
 BANK_WORDS = ("bank", "banken", "kreditinstitut")
@@ -223,7 +222,7 @@ def compute_ratios(fd: FundamentalData, ctx: dict, kind: str = "general") -> dic
                                        note=f"{pos} von {len(nis[-10:])} Geschäftsjahren")
     revs = fd.series("revenue")
     if len(revs) >= 4:
-        g = [(b.value / a.value - 1) * 100 for a, b in zip(revs[:-1], revs[1:]) if a.value > 0]
+        g = [(b.value / a.value - 1) * 100 for a, b in zip(revs[:-1], revs[1:], strict=False) if a.value > 0]
         out["revenue_growth_volatility"] = _ratio("Schwankung des Umsatzwachstums", float(np.std(g)) if len(g) >= 3 else None,
                                                   "Pp.", note=None if len(g) >= 3 else "zu wenig Historie")
     # Branchenspezifisch (nur wenn Daten vorhanden)

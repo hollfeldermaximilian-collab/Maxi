@@ -139,14 +139,10 @@ def archive_ranking(db: Session, ranking: Ranking, *, now: datetime | None = Non
         if price is None or inst is None:
             continue
         bench = benchmark_for(db, inst)
-        sc_total = None
-        try:
-            from .read import latest_score_row
+        from .read import latest_score_row
 
-            row = latest_score_row(db, e.instrument_id)
-            sc_total = row.total if row else None
-        except Exception:
-            pass
+        row = latest_score_row(db, e.instrument_id)
+        sc_total = row.total if row else None
         exp = {"direction": "underperform" if ranking.list_kind == "verschlechterung" else "outperform",
                "list_kind": ranking.list_kind, "rank": e.rank, "rank_score": e.rank_score,
                "ranking_id": ranking.id, "score_total": sc_total, "score_bucket": _score_bucket(sc_total)}

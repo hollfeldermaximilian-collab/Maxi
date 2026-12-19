@@ -8,11 +8,10 @@ Alle Berechnungen sind kausal: das Signal auf Kerze i nutzt nur Daten bis einsch
 """
 from __future__ import annotations
 
-from ..fmt import de, pc  # noqa: F401
-
 import numpy as np
 import pandas as pd
 
+from ..fmt import de, pc  # noqa: F401
 from . import indicators as ind
 from . import levels, patterns
 
@@ -199,7 +198,7 @@ def divergences(df: pd.DataFrame, rsi: pd.Series, p: dict, warmup: int, lookback
     out = []
     for kind_sw, kind, direction in (("low", "divergence_bull", 1), ("high", "divergence_bear", -1)):
         pts = [s for s in sw if s["kind"] == kind_sw]
-        for a, b in zip(pts, pts[1:]):
+        for a, b in zip(pts, pts[1:], strict=False):
             ia, ib = a["i"] + first, b["i"] + first
             c = ib + k
             if c < n - scan or c >= n or ib - ia > lookback:

@@ -8,7 +8,6 @@ from mi.models import User, Watchlist
 from mi.testing import make_instrument, make_quote
 
 
-
 def _events(text: str) -> list[dict]:
     out = []
     for block in text.strip().split("\n\n"):
@@ -49,9 +48,8 @@ def test_stream_resync_when_too_old(client):
     with session_scope() as s:
         for i in range(5):
             bus.publish(s, "system", {"i": i})
-        from sqlalchemy import delete
-
         from mi.models import StreamEvent
+        from sqlalchemy import delete
         s.execute(delete(StreamEvent).where(StreamEvent.seq <= 3))
     evs = _events(client.get("/v1/stream?channels=system&since=1&once=true").text)
     assert evs[0]["event"] == "resync" and evs[1]["event"] == "snapshot"

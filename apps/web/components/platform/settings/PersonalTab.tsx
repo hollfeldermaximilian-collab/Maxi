@@ -1,6 +1,6 @@
 "use client";
 /** Persönliches: Profil, Anlegerprofil (Präferenzen) und Impressumsangaben. */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Button, ErrorState, Field, Input, KeyValue, Loading, Panel, Segmented, Textarea } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
@@ -25,16 +25,14 @@ const ROLES: Record<string, string> = { owner: "Eigentümer", admin: "Administra
 
 function ProfilePanel() {
   const q = useApi<Profile>("/v1/me");
-  const [email, setEmail] = useState("");
+  const [emailEdit, setEmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => {
-    if (q.data) setEmail(q.data.email ?? "");
-  }, [q.data]);
   if (q.isPending) return <Panel title="Profil"><Loading rows={3} /></Panel>;
   if (q.isError) return <Panel title="Profil"><ErrorState error={q.error} retry={() => void q.refetch()} /></Panel>;
   const p = q.data;
+  const email = emailEdit ?? p.email ?? "";
   return (
     <Panel title="Profil">
       <div className="flex max-w-2xl flex-col gap-4 pb-4">
@@ -82,13 +80,10 @@ function ProfilePanel() {
 
 function InvestorPanel() {
   const { prefs, loaded, remote, setPref } = usePrefs();
-  const [notes, setNotes] = useState("");
+  const [notesEdit, setNotes] = useState<string | null>(null);
   const [notesSaved, setNotesSaved] = useState(false);
-  useEffect(() => {
-    if (loaded) setNotes(typeof prefs.notes === "string" ? prefs.notes : "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded]);
   if (!loaded) return <Panel title="Anlegerprofil"><Loading rows={3} /></Panel>;
+  const notes = notesEdit ?? (typeof prefs.notes === "string" ? prefs.notes : "");
   const risk = (prefs.risk_tolerance as string | null) ?? "";
   const horizons = Array.isArray(prefs.horizons) ? (prefs.horizons as string[]) : [];
   const sectors = Array.isArray(prefs.preferred_sectors) ? (prefs.preferred_sectors as string[]) : [];
