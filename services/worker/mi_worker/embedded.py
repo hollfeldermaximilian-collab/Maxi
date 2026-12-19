@@ -33,5 +33,5 @@ def attach(app: FastAPI) -> None:
             w.stop()
             state["thread"].join(timeout=40)
 
-    app.add_event_handler("startup", _start)
-    app.add_event_handler("shutdown", _stop)
+    app.router.add_event_handler("startup", _start)
+    app.router.add_event_handler("shutdown", _stop)
