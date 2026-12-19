@@ -70,7 +70,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
         {collapsed ? null : (
           <Link href="/" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
             <Logo />
-            Market Intelligence
+            Sharevane
           </Link>
         )}
         <button
@@ -91,10 +91,14 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
 }
 
 export function Logo({ className }: { className?: string }) {
+  // Wetterfahne: Mast, steigender Pfeil, Nabe – „Sharevane“
   return (
     <svg viewBox="0 0 24 24" className={cn("size-5", className)} aria-hidden>
       <rect x="1" y="1" width="22" height="22" rx="5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M5 16l4-5 3 3 4-6 3 4" fill="none" stroke="var(--mi-up)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M12 19V10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M5.5 13 18 6.8" stroke="var(--mi-up)" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M14.6 6.3 18 6.8 16.6 9.9" fill="none" stroke="var(--mi-up)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="12" cy="9.6" r="1.5" fill="currentColor" />
     </svg>
   );
 }

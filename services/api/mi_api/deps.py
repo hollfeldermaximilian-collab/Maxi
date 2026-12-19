@@ -68,6 +68,25 @@ def current_user(request: Request, sess=Depends(current_session), db: Session = 
     return user
 
 
+def optional_user(request: Request, db: Session = Depends(get_db)) -> User | None:
+    """Für öffentlich lesbare Routen: angemeldeter Nutzer oder None (Besucher ohne Konto).
+
+    Wirft nie 401. Eine Sitzung zählt nur mit abgeschlossenem zweiten Faktor. Nur für
+    lesende Methoden gedacht – zustandsändernde Routen verlangen weiterhin `current_user`
+    (inkl. CSRF-Prüfung).
+    """
+    sess = resolve_session(db, request.cookies.get(SESSION_COOKIE))
+    if sess is None or not sess.mfa_passed:
+        return None
+    user = db.get(User, sess.user_id)
+    if user is None:
+        return None
+    db.commit()  # last_seen/idle-Verlängerung sichern
+    request.state.user_id = user.id
+    request.state.session_id = sess.id
+    return user
+
+
 def require_role(*roles: str) -> Callable[[User], User]:
     def dep(user: User = Depends(current_user)) -> User:
         if user.role not in roles:

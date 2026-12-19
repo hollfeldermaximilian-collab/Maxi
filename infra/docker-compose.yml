@@ -1,4 +1,4 @@
-# Market Intelligence – privater Betrieb (Single-User, NICHT öffentlich).
+# Sharevane – privater Betrieb (Single-User, NICHT öffentlich).
 #
 #   cp .env.example .env   # Werte setzen (mind. POSTGRES_PASSWORD, BACKUP_PASSPHRASE, MI_DOMAIN)
 #   docker compose -f infra/docker-compose.yml --env-file .env up -d --build
@@ -6,7 +6,7 @@
 # Netz: Datenbank und Redis hängen nur am internen Netz "data" (kein Internet, keine Ports).
 # Nach außen lauscht ausschließlich Caddy – standardmäßig nur auf 127.0.0.1 bzw. der in
 # MI_BIND_ADDRESS gesetzten privaten/VPN-Adresse (z. B. Tailscale-IP). Siehe docs/BETRIEB.md.
-name: market-intelligence
+name: sharevane
 
 x-app-env: &app-env
   APP_ENV: production
@@ -19,7 +19,7 @@ x-app-env: &app-env
   RUN_WORKER_IN_API: "false"
 
 x-app: &app
-  image: ${MI_IMAGE_API:-market-intelligence/api:latest}
+  image: ${MI_IMAGE_API:-sharevane/api:latest}
   build:
     context: ..
     dockerfile: infra/docker/Dockerfile.api
@@ -128,7 +128,7 @@ services:
       start_period: 30s
 
   web:
-    image: ${MI_IMAGE_WEB:-market-intelligence/web:latest}
+    image: ${MI_IMAGE_WEB:-sharevane/web:latest}
     build:
       context: ..
       dockerfile: infra/docker/Dockerfile.web
@@ -173,7 +173,7 @@ services:
       retries: 3
 
   backup:
-    image: ${MI_IMAGE_BACKUP:-market-intelligence/backup:latest}
+    image: ${MI_IMAGE_BACKUP:-sharevane/backup:latest}
     build:
       context: ..
       dockerfile: infra/docker/Dockerfile.backup

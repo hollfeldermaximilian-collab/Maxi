@@ -8,7 +8,7 @@ export default function DatenschutzPage() {
     <article>
       <h1>Datenschutzhinweise</h1>
       <p className="text-muted">
-        Diese Hinweise beschreiben, welche Daten das private Werkzeug „Market Intelligence“ verarbeitet. Verantwortlich
+        Diese Hinweise beschreiben, welche Daten das private Werkzeug „Sharevane“ verarbeitet. Verantwortlich
         ist der im <Link href="/rechtliches/impressum" className="text-accent hover:underline">Impressum</Link> genannte
         Betreiber. Bei rein persönlicher Nutzung kann die Haushaltsausnahme (Art. 2 Abs. 2 lit. c DSGVO) greifen; die
         folgenden Angaben gelten unabhängig davon als Transparenzinformation.

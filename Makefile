@@ -1,4 +1,4 @@
-# Market Intelligence – Entwickler- und Betriebsbefehle.  `make help` listet alles.
+# Sharevane – Entwickler- und Betriebsbefehle.  `make help` listet alles.
 SHELL := /bin/bash
 PY    ?= .venv/bin/python
 WEB   := apps/web

@@ -1,4 +1,4 @@
-# Reverse Proxy für Market Intelligence (privat, Single-User).
+# Reverse Proxy für Sharevane (privat, Single-User).
 #   MI_DOMAIN         Hostname, unter dem die Seite erreichbar ist (Standard: localhost)
 #   MI_TLS            "internal" (Standard; eigene Caddy-CA, Zertifikat einmalig vertrauen)
 #                     oder eine E-Mail-Adresse für ACME (nur mit echter, privater DNS-Zone/VPN sinnvoll)

@@ -6,7 +6,7 @@ export const SESSION = {
   mfa_required: false,
   user: { id: 1, username: "testnutzer", role: "owner", totp_enabled: true },
   csrf_token: "test",
-  app: { name: "Market Intelligence", version: "0.0.0-test", demo_mode: true, require_2fa_setup: false },
+  app: { name: "Sharevane", version: "0.0.0-test", demo_mode: true, require_2fa_setup: false },
 };
 
 export type MockState = { prefs: Record<string, unknown>; puts: number };

@@ -10,7 +10,7 @@ export default function NutzungsbedingungenPage() {
 
       <h2>1. Privates Werkzeug</h2>
       <p>
-        Market Intelligence ist ein privates Analysewerkzeug für den Eigentümer und von ihm ausdrücklich berechtigte
+        Sharevane ist ein privates Analysewerkzeug für den Eigentümer und von ihm ausdrücklich berechtigte
         Personen. Es gibt keine öffentliche Registrierung. Zugangsdaten und Wiederherstellungscodes sind geheim zu
         halten; Zugänge dürfen nicht weitergegeben werden.
       </p>

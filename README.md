@@ -1,4 +1,4 @@
-# Market Intelligence
+# Sharevane
 
 Private Markt- und Investmentplattform für **eine Person**. Sie ist nicht öffentlich, hat keine Registrierung und gibt keine Anlageberatung.
 Die Plattform sammelt Marktdaten aus rechtmäßig nutzbaren Quellen, rechnet nachvollziehbar und zeigt zu jedem Wert Quelle und

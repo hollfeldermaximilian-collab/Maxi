@@ -27,7 +27,7 @@ def _healthcheck() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="mi_worker", description="Market-Intelligence-Worker")
+    p = argparse.ArgumentParser(prog="mi_worker", description="Sharevane-Worker")
     p.add_argument("--once", action="store_true", help="einen Durchlauf ausführen und beenden")
     p.add_argument("--queues", help="nur diese Queues (Komma-getrennt)")
     p.add_argument("--no-scheduler", action="store_true", help="keine Zeitpläne auswerten")

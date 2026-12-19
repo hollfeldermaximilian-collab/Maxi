@@ -1,4 +1,4 @@
-# CI für Market Intelligence (Kap. 18/19): Lint, Typen, Tests, Migration, Web, E2E, Sicherheit.
+# CI für Sharevane (Kap. 18/19): Lint, Typen, Tests, Migration, Web, E2E, Sicherheit.
 # Keine Geheimnisse nötig: Tests laufen mit Fixtures; Live-Tests (MI_LIVE_TESTS) sind hier aus.
 name: CI
 

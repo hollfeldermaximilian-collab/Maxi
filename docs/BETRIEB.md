@@ -1,4 +1,4 @@
-# Betrieb – Market Intelligence
+# Betrieb – Sharevane
 
 Anleitung für neue Betreiber: von einem leeren Server bis „Quelle konfiguriert, echte Daten mit
 Zeitstempel sichtbar“. Die Plattform ist **privat und für eine Person gedacht**. Sie wird nicht
@@ -24,7 +24,7 @@ Zeitstempel sichtbar“. Die Plattform ist **privat und für eine Person gedacht
 ## 2. Installation (Docker, empfohlen)
 
 ```bash
-git clone <repo> market-intelligence && cd market-intelligence
+git clone <repo> sharevane && cd sharevane
 cp .env.example .env && chmod 600 .env
 ```
 

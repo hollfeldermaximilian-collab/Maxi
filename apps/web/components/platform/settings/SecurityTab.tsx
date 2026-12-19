@@ -132,7 +132,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
         >
           <Copy aria-hidden className="size-4" /> {copied ? "Kopiert" : "Kopieren"}
         </Button>
-        <Button variant="secondary" size="sm" onClick={() => saveText("market-intelligence-wiederherstellungscodes.txt", text + "\n")}>
+        <Button variant="secondary" size="sm" onClick={() => saveText("sharevane-wiederherstellungscodes.txt", text + "\n")}>
           <Download aria-hidden className="size-4" /> Als Textdatei speichern
         </Button>
       </div>

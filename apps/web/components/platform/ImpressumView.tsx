@@ -61,7 +61,7 @@ export function ImpressumView() {
 
       <h2>Art des Angebots</h2>
       <p>
-        Market Intelligence ist ein privates, zugangsgeschütztes Analysewerkzeug für einen einzelnen Eigentümer. Es
+        Sharevane ist ein privates, zugangsgeschütztes Analysewerkzeug für einen einzelnen Eigentümer. Es
         richtet sich nicht an die Öffentlichkeit, bietet keine Registrierung an und erbringt keine Anlageberatung,
         Anlagevermittlung oder sonstige Finanzdienstleistung.
       </p>

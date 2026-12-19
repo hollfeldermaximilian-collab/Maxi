@@ -13,7 +13,7 @@ export default function RisikohinweisePage() {
 
       <h2>Keine Anlageberatung, keine Finanzdienstleistung</h2>
       <p>
-        Market Intelligence ist ein privates Werkzeug. Es erbringt keine Anlageberatung, Anlagevermittlung,
+        Sharevane ist ein privates Werkzeug. Es erbringt keine Anlageberatung, Anlagevermittlung,
         Finanzportfolioverwaltung oder sonstige Wertpapierdienstleistung im Sinne der Finanzmarktrichtlinie MiFID II
         bzw. des Wertpapierinstitutsgesetzes und des Kreditwesengesetzes und verfügt über keine Erlaubnis der
         Bundesanstalt für Finanzdienstleistungsaufsicht (BaFin). Die Inhalte berücksichtigen weder die persönlichen

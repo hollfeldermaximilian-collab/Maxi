@@ -9,11 +9,11 @@ import { Providers } from "./providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Market Intelligence", template: "%s · Market Intelligence" },
+  title: { default: "Sharevane", template: "%s · Sharevane" },
   description: "Privates Markt-Intelligence-Terminal",
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
   referrer: "no-referrer",
 };
 
