@@ -12,6 +12,7 @@ import { Empty, ErrorState, Loading } from "@/components/ui/States";
 import { Toggle } from "@/components/ui/Toggle";
 import { useApi } from "@/lib/api";
 import { fmtNumber } from "@/lib/format";
+import { isRestricted } from "@/lib/live";
 import type { Page, QuoteView } from "@/lib/types/core";
 import type { InstrumentListItem, Range, SeriesPoint } from "@/lib/types/instrument";
 
@@ -36,7 +37,7 @@ function line(id: string, label: string, pts: SeriesPoint[] | undefined, extra?:
 /** Kurschart mit Zeiträumen, Overlays, synchronen Unterfenstern (RSI/MACD), Vergleich, Niveaus und Export. */
 /** Live-Kurs → Tick für die letzte Kerze (nur mit Kurszeit und Wert; ohne Lizenz nie). */
 function toLiveTick(q: QuoteView | null | undefined) {
-  if (!q || q.restricted || q.price == null || !q.freshness?.event_time) return null;
+  if (!q || isRestricted(q) || q.price == null || !q.freshness?.event_time) return null;
   const t = Math.floor(Date.parse(q.freshness.event_time) / 1000);
   if (!Number.isFinite(t)) return null;
   return { t, price: q.price, dayOpen: q.open, dayHigh: q.day_high, dayLow: q.day_low };

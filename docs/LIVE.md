@@ -2,7 +2,7 @@
 
 Kurse, Charts und Datenstatus aktualisieren sich im Browser ohne Neuladen. Grundsatz bleibt:
 **kein erfundener Wert, kein „Live“ ohne Quelle**. Was nicht aktuell ist, wird als verzögert, veraltet oder
-„Keine Anzeigelizenz“ markiert, nie überdeckt.
+„Nur mit lizenzierter Datenquelle verfügbar“ (`nicht_lizenziert`) markiert, nie überdeckt.
 
 ```
 Anbieter-WebSocket ──► Worker: Stream-Dienst ──► LiveAggregator (1×/s) ──► quotes + 1-Min-Kerzen + Ereignisbus
@@ -72,8 +72,11 @@ Fehler ohne Geheimnisse).
     Ereignisse (`user_id`). Ereignisse ohne `user_id` gehen nur an Inhaber/Admin.
   * Unbekannte Kanäle → 422.
   * Fehlt 2FA, obwohl sie Pflicht ist, gilt man als Besucher.
-* **Lizenz-Schranke:** Kurse aus Quellen ohne Anzeigelizenz werden für Besucher geschwärzt: Stammdaten bleiben,
-  alle Werte sind `null`, `restricted: true`, Status `keine_lizenz` mit Hinweis. Kein Ersatzwert.
+* **Lizenz-Schranke:** Kurse aus Quellen ohne Anzeigelizenz werden für Nicht-Privilegierte geschwärzt, in Snapshot,
+  REST und Live-Ereignis über dieselbe Funktion (`live_access.redact_payload`, die `mi.data.licensing.redact_quote_payload`
+  nutzt, sobald vorhanden). Stammdaten bleiben, alle Werte sind `null`, `restricted: true`, Status `nicht_lizenziert`
+  mit Hinweis. Kein Ersatzwert. Als Ereignis geht die geschwärzte Fassung nur beim **Wechsel** in den gesperrten
+  Zustand hinaus, nicht jede Sekunde.
 * **Je Instrument nur der neueste Stand:** Ein langsamer Client bekommt beim nächsten Senden den aktuellen Kurs
   statt einer Warteschlange alter Kurse. Andere Ereignisse stauen sich bis `STREAM_MAX_PENDING` (500), danach
   `resync` („rueckstau“) + frischer Snapshot.
@@ -151,7 +154,22 @@ synthetische Ereignisse). Ergebnisse siehe Abschnitt 6.
 
 ## 6. Lasttest-Ergebnis
 
-Siehe unten (wird bei jedem Lauf neu erzeugt, `--json` schreibt die Werte in eine Datei).
+Lauf vom 19.12.2026 im Entwicklungs-Container (4 Kerne, SQLite/WAL, 1 uvicorn-Prozess, Clients auf derselben
+Maschine): `python scripts/loadtest_stream.py --connections 300 --instruments 100 --ids-per-client 20 --duration 30`
+
+| Messgröße | Wert |
+|---|---|
+| Verbindungen aufgebaut / fehlgeschlagen | 300 / 0 (Snapshot nach p50 20 ms, p95 30 ms) |
+| Ereignisse veröffentlicht | 3 100 (100 Instrumente × 1/s, ein Commit je Sekunde, p50 13 ms) |
+| Zustellungen | 186 000 von 186 000 erwartet (100 %), 0 resync, 0 Fehler |
+| Latenz Veröffentlichung → Client | p50 160 ms, p95 275 ms, p99 290 ms, max 302 ms |
+| DB-Abfragen des Verteilers | 3,9/s, unabhängig von der Zahl der Verbindungen (max. 203 ms bei Schreibsperre) |
+| API-Prozess | CPU Ø 4,7 %, Spitze 24 %, Speicher max. 246 MB |
+
+Die Latenz ergibt sich im Wesentlichen aus dem Abfragetakt (0,25 s). Ein Kurs ist damit spätestens etwa
+0,3 s nach dem Schreiben im Browser, zusätzlich zur Sekunden-Bündelung im Worker. Für PostgreSQL und den
+Ziel-Server sollte der Lauf vor dem Start wiederholt werden (`--base-url`/`--database-url` nur gegen eine
+Test-Instanz).
 
 ## 7. Offene Punkte
 

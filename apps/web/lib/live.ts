@@ -18,7 +18,7 @@ const LABELS: Record<FreshnessStatus, string> = {
   veraltet: "Veraltet",
   keine_quelle: "Keine Quelle",
   demo: "Demo-Daten",
-  keine_lizenz: "Keine Anzeigelizenz",
+  nicht_lizenziert: "Nur mit lizenzierter Datenquelle verfügbar",
 };
 
 export function ageSeconds(eventTime: string | null | undefined, nowMs: number): number | null {
@@ -60,4 +60,9 @@ export function fmtAgo(seconds: number | null | undefined): string {
 export function flashOf(prev: number | null | undefined, next: number | null | undefined): "up" | "down" | null {
   if (prev == null || next == null || !Number.isFinite(prev) || !Number.isFinite(next) || prev === next) return null;
   return next > prev ? "up" : "down";
+}
+
+/** Kurs für diesen Betrachter gesperrt (fehlende Anzeigelizenz): Werte nie anzeigen oder ersetzen. */
+export function isRestricted(q: { restricted?: boolean; freshness?: { status?: string } | null } | null | undefined): boolean {
+  return !!q && (q.restricted === true || q.freshness?.status === "nicht_lizenziert");
 }

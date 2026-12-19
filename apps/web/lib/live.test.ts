@@ -34,7 +34,7 @@ describe("effectiveFreshness", () => {
     expect(effectiveFreshness(f("verzoegert", 15), T0 + 26 * 60_000)?.status).toBe("veraltet");
   });
   it("ändert Schlusskurs, Demo, fehlende Quelle/Lizenz nicht", () => {
-    for (const s of ["schluss", "demo", "keine_lizenz"] as const) {
+    for (const s of ["schluss", "demo", "nicht_lizenziert"] as const) {
       expect(effectiveFreshness(f(s), T0 + 86_400_000)?.status).toBe(s);
     }
     expect(effectiveFreshness(null, T0)).toBeNull();

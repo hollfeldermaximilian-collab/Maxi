@@ -70,7 +70,7 @@ export function FreshnessBadge({ freshness, compact = false, className }: { fres
       tone = "text-accent";
       icon = <FlaskConical className="size-3" />;
       break;
-    case "keine_lizenz":
+    case "nicht_lizenziert":
       tone = "text-faint";
       icon = <ShieldOff className="size-3" />;
       break;

@@ -21,6 +21,7 @@ import { Panel } from "@/components/ui/Panel";
 import { Empty, ErrorState, Loading } from "@/components/ui/States";
 import { Tabs } from "@/components/ui/Tabs";
 import { fmtCompact, fmtDate, fmtDateTime, fmtNumber, fmtPrice } from "@/lib/format";
+import { isRestricted } from "@/lib/live";
 import { useLiveQuote } from "@/lib/stream";
 import { mergeQuote } from "@/lib/stream-core";
 import type { QuoteView } from "@/lib/types/core";
@@ -87,7 +88,7 @@ export function InstrumentView({ id }: { id: number }) {
             <Change value={quote?.change} kind="abs" />
             <Change value={quote?.change_pct} />
             <FreshnessBadge freshness={quote?.freshness} />
-            {quote?.restricted && quote.freshness?.hint ? <span className="text-xs text-muted">{quote.freshness.hint}</span> : null}
+            {isRestricted(quote) && quote?.freshness?.hint ? <span className="text-xs text-muted">{quote.freshness.hint}</span> : null}
             <Badge tone={d.market_state.is_open ? "positive" : "neutral"}>{STATE_LABELS[d.market_state.state] ?? d.market_state.state}</Badge>
             {d.memberships.map((m) => <Badge key={m}>{m}</Badge>)}
           </div>

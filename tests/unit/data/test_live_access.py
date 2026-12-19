@@ -89,8 +89,13 @@ def test_subscriber_filters_ids_license_and_channels(monkeypatch):
     sub.offer(_ev(4, "alerts", {"id": 1}))  # Kanal nicht abonniert/erlaubt
     sub.offer(_ev(5, "system", {"type": "bericht"}))  # nicht öffentlich
     sub.offer(_ev(6, "system", {"type": "daten_status", "audience": "public"}))
-    ids = [int(c.split("id: ")[1].split("\n")[0]) for c in sub.take()]
-    assert ids == [1, 6]
+    chunks = sub.take()
+    ids = [int(c.split("id: ")[1].split("\n")[0]) for c in chunks]
+    # seq 3 (gleiches Instrument, jetzt ohne Anzeigelizenz) ersetzt seq 1 – nur geschwärzt, ohne Wert
+    assert ids == [3, 6]
+    assert '"restricted":true' in chunks[0] and '"price":null' in chunks[0]
+    sub.offer(_ev(7, "quotes", _quote("yahoo_public", "unofficial", iid=5)))  # weiterhin gesperrt → nichts
+    assert sub.take() == []
 
 
 def test_subscriber_overflow_then_resync_flag():

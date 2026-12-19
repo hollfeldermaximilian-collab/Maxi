@@ -7,7 +7,8 @@ GET /v1/stream?channels=quotes,system&ids=1,2,3&since=<seq>
   Kanäle nur mit eigener `user_id`. Eigentümer/Admin: alles. Nicht erlaubte Kanäle werden still
   ausgelassen; der Snapshot nennt die tatsächlich gelieferten (`channels`).
 * Kurse nur aus Quellen mit Anzeigelizenz (mi.data.licensing). Ohne Lizenz enthält der Snapshot einen
-  geschwärzten Eintrag (`restricted: true`, Status `keine_lizenz`), Ereignisse entfallen – nie erfunden.
+  geschwärzten Eintrag (`restricted: true`, Status `nicht_lizenziert`), als Ereignis nur beim Wechsel in den
+  gesperrten Zustand – Werte werden nie übertragen.
 * Erstes Ereignis `event: snapshot` – {"seq", "quotes", "channels", "viewer", "data_status"}. Beim
   Reconnect (Last-Event-ID oder since) werden verpasste Ereignisse nachgeliefert (Kurse je Instrument
   nur im neuesten Stand); ist die Lücke zu groß oder die Aufbewahrung überschritten, folgt `resync`
@@ -126,13 +127,14 @@ def _catch_up(db: Session, sub: Subscriber, since: int, until: int, hub: StreamH
         events = [Event.build(int(r.seq), r.channel, r.ts, r.payload) for r in rows if int(r.seq) <= until]
     out: OrderedDict = OrderedDict()
     for ev in events:
-        if not sub.wants(ev):
+        chunk = sub.chunk_for(ev)  # Kanalrechte, data.user_id, Lizenz-Schranke
+        if chunk is None:
             continue
         if ev.channel == "quotes" and ev.instrument_id is not None:
             out.pop(("q", ev.instrument_id), None)  # nur der neueste Stand, an seiner Position
-            out[("q", ev.instrument_id)] = ev.chunk
+            out[("q", ev.instrument_id)] = chunk
         else:
-            out[("e", ev.seq)] = ev.chunk
+            out[("e", ev.seq)] = chunk
     return list(out.values())
 
 

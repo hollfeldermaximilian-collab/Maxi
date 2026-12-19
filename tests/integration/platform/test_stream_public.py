@@ -3,11 +3,11 @@ import asyncio
 import json
 
 from mi import bus
+from mi.data.live_access import Viewer
 from mi.db import session_scope
 from mi.testing import make_instrument, make_quote
 from mi_api.routers.stream import hub_stream
 from mi_api.streamhub import StreamHub, Subscriber
-from mi.data.live_access import Viewer
 
 
 def _events(text: str) -> list[dict]:
@@ -45,19 +45,24 @@ def test_visitor_gets_public_channels_and_redacted_unlicensed_quotes(anon, monke
     assert data["channels"] == ["quotes", "system"] and data["viewer"] == "besucher"
     assert data["quotes"][str(a)]["price"] == 50.0
     red = data["quotes"][str(b)]
-    assert red["restricted"] is True and red["price"] is None and red["freshness"]["status"] == "keine_lizenz"
+    assert red["restricted"] is True and red["price"] is None and red["freshness"]["status"] == "nicht_lizenziert"
     assert data["data_status"]["status"] == "unbekannt"
     seq0 = data["seq"]
     with session_scope() as s:
         q_ok = bus.publish(s, "quotes", {"instrument_id": a, "price": 51.0,
                                          "freshness": {"provider": "synthetic", "license": "demo"}})
-        bus.publish(s, "quotes", {"instrument_id": b, "price": 101.0,
-                                  "freshness": {"provider": "yahoo_public", "license": "unofficial"}})
+        q_red = bus.publish(s, "quotes", {"instrument_id": b, "price": 101.0,
+                                          "freshness": {"provider": "yahoo_public", "license": "unofficial"}})
         bus.publish(s, "alerts", {"id": 1, "title": "privat"})
+        bus.publish(s, "alerts", {"id": 2, "title": "fremd", "user_id": 99})
         bus.publish(s, "system", {"type": "bericht"})
         pub = bus.publish(s, "system", {"type": "daten_status", "audience": "public", "status": "ok"})
     r = anon.get(f"/v1/stream?channels=quotes,alerts,system&ids={a},{b}&once=true&since={seq0}")
-    assert [int(e["id"]) for e in _events(r.text)] == [q_ok, pub]
+    evs = _events(r.text)
+    assert [int(e["id"]) for e in evs] == [q_ok, q_red, pub]
+    red_ev = evs[1]["data"]["data"]  # unlizenziert: nur geschwärzt, Wert wird nie übertragen
+    assert red_ev["restricted"] is True and red_ev["price"] is None and "101" not in r.text
+    assert red_ev["freshness"]["status"] == "nicht_lizenziert"
 
 
 def test_snapshot_carries_sse_id_for_native_resume(anon):
@@ -162,6 +167,45 @@ def test_hub_delivers_live_events_to_many_subscribers(engine):
             await g.aclose()
         assert hub.snapshot_stats()["subscribers"] == 0 and not hub.by_ip
         assert hub.stats["polls"] >= 1 and hub.stats["errors"] == 0
+        if hub._task:
+            hub._task.cancel()
+
+    asyncio.run(scenario())
+
+
+def test_hub_redacts_unlicensed_quotes_once_and_filters_private_by_user(engine):
+    a, b = _two_quotes()
+
+    async def scenario():
+        hub = StreamHub(poll_seconds=0.02)
+        member = Viewer(user_id=7, role="user")
+        owner = Viewer(user_id=1, role="owner")
+        subs = [Subscriber(viewer=v, channels={"quotes", "alerts"}, ids={a, b}) for v in (member, owner)]
+        gens = [hub_stream(None, hub, v, s, [a, b], None) for v, s in zip((member, owner), subs, strict=True)]
+        for g in gens:
+            await g.__anext__()
+
+        def publish(price):
+            with session_scope() as s:
+                bus.publish(s, "quotes", {"instrument_id": b, "price": price,
+                                          "freshness": {"provider": "yahoo_public", "license": "unofficial"}})
+
+        await asyncio.to_thread(publish, 101.0)
+        m1 = await _collect(gens[0], 1)
+        await asyncio.to_thread(publish, 102.0)  # weiterhin gesperrt → für das Mitglied nichts Neues
+        with session_scope() as s:
+            bus.publish(s, "alerts", {"id": 1, "user_id": 7, "title": "eigener Alarm"})
+            bus.publish(s, "alerts", {"id": 2, "user_id": 8, "title": "fremder Alarm"})
+            bus.publish(s, "alerts", {"id": 3, "title": "Systemalarm"})
+        m2 = await _collect(gens[0], 1)
+        o = await _collect(gens[1], 2)  # Eigentümer las noch nicht: 101 durch 102 ersetzt (neuester Stand)
+        assert m1[0]["data"]["data"]["restricted"] is True and m1[0]["data"]["data"]["price"] is None
+        assert [(e["data"]["channel"], e["data"]["data"].get("id")) for e in m2] == [("alerts", 1)]
+        assert [e["data"]["data"].get("price") for e in o if e["data"]["channel"] == "quotes"] == [102.0]
+        # persönliche Alarme anderer Nutzer gehen auch an den Eigentümer nicht; ohne user_id = Eigentümer
+        assert [e["data"]["data"]["id"] for e in o if e["data"]["channel"] == "alerts"] == [3]
+        for g in gens:
+            await g.aclose()
         if hub._task:
             hub._task.cancel()
 

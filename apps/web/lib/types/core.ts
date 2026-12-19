@@ -1,7 +1,7 @@
 /** Gemeinsame Typen (Vertrag docs/CONTRACTS.md §6). */
 
-/** "keine_lizenz": Quelle ohne Anzeigelizenz für diesen Nutzer – Werte werden nicht übertragen. */
-export type FreshnessStatus = "live" | "verzoegert" | "schluss" | "veraltet" | "keine_quelle" | "demo" | "keine_lizenz";
+/** "nicht_lizenziert": Quelle ohne Anzeigelizenz für diesen Nutzer – Werte werden nicht übertragen (Vertrag mit mi.data.licensing). */
+export type FreshnessStatus = "live" | "verzoegert" | "schluss" | "veraltet" | "keine_quelle" | "demo" | "nicht_lizenziert";
 
 export type Freshness = {
   status: FreshnessStatus;

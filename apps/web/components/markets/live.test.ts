@@ -21,11 +21,16 @@ describe("mergeLive", () => {
   });
   it("entfernt Werte ohne Anzeigelizenz statt sie zu ersetzen", () => {
     const row = { instrument_id: 1, price: 100, change: 1, change_pct: 1, reference_close: 99, seq: 9, freshness: fr("schluss") };
-    const live = { instrument_id: 1, price: null, restricted: true, seq: 10, freshness: fr("keine_lizenz") } as never;
+    const live = { instrument_id: 1, price: null, restricted: true, seq: 10, freshness: fr("nicht_lizenziert") } as never;
     const out = mergeLive(row, live);
     expect(out.price).toBeNull();
     expect(out.change).toBeNull();
     expect(out.change_pct).toBeNull();
-    expect(out.freshness).toEqual(fr("keine_lizenz"));
+    expect(out.freshness).toEqual(fr("nicht_lizenziert"));
+  });
+  it("erkennt gesperrte Kurse auch nur am Status (zentrale Schwärzung ohne restricted-Flag)", () => {
+    const row = { instrument_id: 1, price: 100, reference_close: 99, seq: 9, freshness: fr("schluss") };
+    const live = { instrument_id: 1, freshness: fr("nicht_lizenziert") } as never;
+    expect(mergeLive(row, live).price).toBeNull();
   });
 });

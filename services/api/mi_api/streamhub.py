@@ -22,7 +22,7 @@ from collections import Counter, OrderedDict, deque
 from dataclasses import dataclass, field
 
 from mi import bus
-from mi.data.live_access import PRIVATE_CHANNELS, Viewer, event_visible, quote_visible
+from mi.data.live_access import PRIVATE_CHANNELS, Viewer, event_visible, quote_visible, redact_payload
 from mi.db import session_scope
 from mi.util import clean, iso
 from starlette.concurrency import run_in_threadpool
@@ -79,6 +79,7 @@ class Event:
     chunk: str
     instrument_id: int | None = None
     quote_public: bool = True  # Besucher/Mitglieder dürfen den Kurs sehen (Lizenz)
+    redacted_chunk: str | None = None  # geschwärzte Fassung für Nicht-Privilegierte (nur wenn nicht öffentlich)
 
     @classmethod
     def build(cls, seq: int, channel: str, ts, payload: dict | None) -> Event:
@@ -88,11 +89,16 @@ class Event:
             iid = int(iid) if iid is not None else None
         except (TypeError, ValueError):
             iid = None
-        chunk = sse({"seq": seq, "channel": channel, "ts": iso(ts) if ts is not None else None, "data": payload},
-                    id_=seq)
+        ts_iso = iso(ts) if ts is not None else None
+        chunk = sse({"seq": seq, "channel": channel, "ts": ts_iso, "data": payload}, id_=seq)
         if channel == "quotes":  # Sichtbarkeit vorab berechnet; Nutzdaten nur noch als Chunk (spart Speicher)
+            public = quote_visible(None, payload)
+            redacted = None
+            if not public:  # Schranke für alle Nicht-Privilegierten gleich (Besucher wie Mitglieder)
+                redacted = sse({"seq": seq, "channel": channel, "ts": ts_iso, "data": redact_payload(payload, None)},
+                               id_=seq)
             return cls(seq=seq, channel=channel, payload={}, chunk=chunk, instrument_id=iid,
-                       quote_public=quote_visible(None, payload))
+                       quote_public=public, redacted_chunk=redacted)
         return cls(seq=seq, channel=channel, payload=payload, chunk=chunk)
 
 
@@ -109,20 +115,41 @@ class Subscriber:
     sent: int = 0
     _wake: asyncio.Event = field(default_factory=asyncio.Event)
     _others: int = 0
+    _redacted: set = field(default_factory=set)  # Instrumente, deren gesperrter Zustand schon gemeldet ist
 
     def wants(self, ev: Event) -> bool:
         if ev.channel not in self.channels:
             return False
         if ev.channel == "quotes":
-            if self.ids and (ev.instrument_id is None or ev.instrument_id not in self.ids):
-                return False
-            return self.viewer.privileged or ev.quote_public
+            return not (self.ids and (ev.instrument_id is None or ev.instrument_id not in self.ids))
         if ev.channel in PRIVATE_CHANNELS or ev.channel == "system":
+            # private Kanäle: nur Ereignisse mit eigener data.user_id (ohne user_id nur Inhaber/Admin)
             return event_visible(self.viewer, ev.channel, ev.payload)
         return True
 
+    def chunk_for(self, ev: Event) -> str | None:
+        """Was dieser Abonnent von `ev` bekommt (None = nichts).
+
+        Kurse ohne Anzeigelizenz gehen an Nicht-Privilegierte nur geschwärzt und nur beim Wechsel in den
+        gesperrten Zustand (keine sekündlichen Leer-Ereignisse); Werte werden nie übertragen.
+        """
+        if not self.wants(ev):
+            return None
+        if ev.channel != "quotes" or self.viewer.privileged or ev.quote_public:
+            if ev.instrument_id is not None:
+                self._redacted.discard(ev.instrument_id)
+            return ev.chunk
+        if ev.redacted_chunk is None or ev.instrument_id in self._redacted:
+            return None
+        if ev.instrument_id is not None:
+            self._redacted.add(ev.instrument_id)
+        return ev.redacted_chunk
+
     def offer(self, ev: Event) -> None:
-        if self.overflow or not self.wants(ev):
+        if self.overflow:
+            return
+        chunk = self.chunk_for(ev)
+        if chunk is None:
             return
         if ev.channel == "quotes" and ev.instrument_id is not None:
             key = ("q", ev.instrument_id)
@@ -137,7 +164,7 @@ class Subscriber:
                 self.pending.clear()
                 self._wake.set()
                 return
-        self.pending[key] = ev.chunk
+        self.pending[key] = chunk
         self._wake.set()
 
     def take(self) -> list[str]:

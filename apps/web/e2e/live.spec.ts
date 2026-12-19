@@ -1,7 +1,7 @@
 /**
  * Live-Aktualisierung im Browser (synthetische Daten, keine Marktdaten):
  * Stream-Snapshot → Ereignis aktualisiert den Kurs im Kopf sofort, Veraltet-Hinweis des Wächters,
- * und „Keine Anzeigelizenz“ zeigt einen Hinweis statt eines Kurses.
+ * und eine Quelle ohne Anzeigelizenz zeigt einen Hinweis statt eines Kurses.
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
@@ -153,12 +153,12 @@ test.describe("Live-Aktualisierung", () => {
       open: null,
       market_state: null,
       restricted: true,
-      freshness: { status: "keine_lizenz", label: "Keine Anzeigelizenz", provider: null, license: null, event_time: null, received_at: null, delay_minutes: null, age_seconds: null, unofficial: false, market_state: null, hint },
+      freshness: { status: "nicht_lizenziert", label: "Nur mit lizenzierter Datenquelle verfügbar", provider: null, license: null, event_time: null, received_at: null, delay_minutes: null, age_seconds: null, unofficial: false, market_state: null, hint },
     };
     await setup(page, baseURL as string, quote(100, 10), () => [snapshot({ seq: 12, quotes: { "1": restricted } })]);
     await page.goto("/instrumente/1");
     await expect(page.getByText(hint).first()).toBeVisible();
-    await expect(page.getByText("Keine Anzeigelizenz").first()).toBeVisible();
+    await expect(page.getByText("Nur mit lizenzierter Datenquelle verfügbar").first()).toBeVisible();
     await expect(page.getByText("100,00", { exact: false })).toHaveCount(0);
   });
 });
