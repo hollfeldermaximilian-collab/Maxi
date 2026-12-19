@@ -11,8 +11,9 @@ from __future__ import annotations
 import logging
 from collections import defaultdict
 from collections.abc import Callable
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -304,10 +305,26 @@ def _fetch_daily(db: Session, provider: str, inst: Instrument, start: date,
         from ..providers import yahoo_public as y
 
         days = (end - start).days
+        if inst.asset_class == "fx" and days <= FX_HOURLY_MAX_DAYS:
+            rng_h = "5d" if days <= 4 else "1mo" if days <= 29 else "3mo" if days <= 89 else "6mo" if days <= 179 \
+                else "1y"
+            res = y.chart(s, range_=rng_h, interval="1h", events=False)
+            return fx_daily_from_hourly(res.get("bars") or []), [], (res.get("meta") or {}).get("currency")
         rng = "5d" if days <= 5 else "1mo" if days <= 30 else "6mo" if days <= 180 else "1y" if days <= 366 else \
             "2y" if days <= 731 else "5y" if days <= 1830 else "10y" if days <= 3660 else "max"
         res = y.chart(s, range_=rng, interval="1d", events=True)
         ccy = (res.get("meta") or {}).get("currency")
+        res["bars"] = yahoo_daily_dates(res.get("bars") or [], (res.get("meta") or {}).get("exchangeTimezoneName"))
+        if inst.asset_class == "fx":
+            # Historie aus Tageskerzen (Schluss = Folgeeröffnung), jüngster Monat exakt aus Stundenkerzen
+            # (die letzte Tageskerze hat keine Folgekerze und trüge sonst den Kurs vom Tagesbeginn als Schluss).
+            merged = {b["ts"]: b for b in fx_close_from_next_open(res["bars"])}
+            try:
+                recent = y.chart(s, range_="1mo", interval="1h", events=False).get("bars") or []
+                merged.update({b["ts"]: b for b in fx_daily_from_hourly(recent)})
+            except Exception as exc:  # noqa: BLE001 – ohne Stundenkerzen bleibt die Tagesreihe
+                log.info("Devisen-Stundenkerzen %s nicht verfügbar: %s", s, exc)
+            res["bars"] = [merged[k] for k in sorted(merged)]
         major, factor = currency_factor(ccy)
         actions = [{"kind": "dividend", "ex_date": d["date"].date(), "value": d["amount"] / factor,
                     "currency": major} for d in res.get("dividends") or []
@@ -345,9 +362,9 @@ def _fetch_daily(db: Session, provider: str, inst: Instrument, start: date,
         from ..providers import coingecko
 
         # ≥ 91 Tage → Tagesauflösung. Punkte um 00:00 UTC sind der Schluss des Vortags.
-        days = max(91, (utcnow().date() - start).days + 1)
-        pts = coingecko.market_chart(s, days if days <= 365 else "max",
-                                     inst.currency.lower() if inst.currency else "eur")
+        # Die öffentliche/Demo-API liefert höchstens 365 Tage ("max" → HTTP 401); längere Historie nur mit Pro-Tarif.
+        days = min(365, max(91, (utcnow().date() - start).days + 1))
+        pts = coingecko.market_chart(s, days, inst.currency.lower() if inst.currency else "eur")
         for p in pts:
             t = p["ts"]
             if t.hour == 0 and t.minute == 0 and t.second == 0:
@@ -356,6 +373,88 @@ def _fetch_daily(db: Session, provider: str, inst: Instrument, start: date,
                 p["complete"] = False
         return pts, [], None
     return [], [], None
+
+
+# ============================================================== Tageskerzen: Anbieter-Eigenheiten
+FX_DAY_CUT_UTC = 22  # Devisen-Handelstag endet 22:00 UTC (New-York-Schluss, wie calendar.session_close_utc("FX"))
+FX_HOURLY_MAX_DAYS = 365  # bis hierhin Devisen-Tageskerzen aus Stundenkerzen (Yahoo: 1h höchstens ~730 Tage)
+
+
+def yahoo_daily_dates(bars: list[dict], exchange_tz: str | None) -> list[dict]:
+    """Yahoo-Tageskerzen tragen den Sitzungsbeginn in der Börsenzeitzone *des Anbieters* als Zeitstempel
+    (Futures: 00:00 New York = 05:00 UTC). Das Handelsdatum muss in dieser Zeitzone bestimmt werden –
+    in der Zeitzone des Handelsplatzes (CME: Chicago) läge 00:00 New York auf dem Vortag."""
+    if not exchange_tz:
+        return bars
+    try:
+        z = ZoneInfo(exchange_tz)
+    except Exception:  # noqa: BLE001 – unbekannte Zeitzone: Anbieterwerte unverändert
+        return bars
+    out = []
+    for b in bars:
+        t = b.get("ts")
+        if t is None:
+            continue
+        aware = t if t.tzinfo is not None else t.replace(tzinfo=timezone.utc)
+        d = aware.astimezone(z).date()
+        out.append({**b, "ts": datetime(d.year, d.month, d.day)})
+    return out
+
+
+def fx_daily_from_hourly(hourly: list[dict], now: datetime | None = None) -> list[dict]:
+    """Devisen-Tageskerzen aus Stundenkerzen (Handelstag D = [D-1 22:00, D 22:00) UTC, nur Mo–Fr).
+
+    Grund: Yahoo-Tageskerzen für Devisen haben als "Schluss" den Kurs vom Tagesbeginn (00:00 London) –
+    nachgewiesen gegen Stundenkerzen und EZB-Referenzkurse (docs/DATENABGLEICH.md)."""
+    now = now or utcnow()
+    days: dict[date, dict] = {}
+    for b in sorted((x for x in hourly if x.get("ts") is not None and x.get("close") is not None),
+                    key=lambda x: x["ts"]):
+        t = b["ts"].astimezone(timezone.utc).replace(tzinfo=None) if b["ts"].tzinfo else b["ts"]
+        d = (t + timedelta(hours=24 - FX_DAY_CUT_UTC)).date()
+        if d.weekday() >= 5:
+            continue  # Wochenende: keine Devisensitzung (vereinzelte Nachzügler-Ticks)
+        hi = b.get("high") if b.get("high") is not None else b["close"]
+        lo = b.get("low") if b.get("low") is not None else b["close"]
+        op = b.get("open") if b.get("open") is not None else b["close"]
+        g = days.get(d)
+        if g is None:
+            days[d] = {"ts": datetime(d.year, d.month, d.day), "open": op, "high": max(hi, op, b["close"]),
+                       "low": min(lo, op, b["close"]), "close": b["close"], "adj_close": None, "volume": None}
+        else:
+            g["high"] = max(g["high"], hi, b["close"])
+            g["low"] = min(g["low"], lo, b["close"])
+            g["close"] = b["close"]
+    out = []
+    for d in sorted(days):
+        bar = days[d]
+        cut = datetime(d.year, d.month, d.day, FX_DAY_CUT_UTC)
+        if cut > now:
+            bar["complete"] = False
+        out.append(bar)
+    return out
+
+
+def fx_close_from_next_open(bars: list[dict]) -> list[dict]:
+    """Ältere Devisen-Historie (nur Tageskerzen verfügbar): Schluss von D = Eröffnung der Folgekerze
+    (= Kurs um 00:00 London, ≈ New-York-Schluss von D); Wochenend-Kerzen dienen nur als Folgekerze."""
+    rows = sorted((b for b in bars if b.get("ts") is not None), key=lambda x: x["ts"])
+    out = []
+    for i, b in enumerate(rows):
+        if b["ts"].weekday() >= 5:
+            continue
+        nxt = rows[i + 1] if i + 1 < len(rows) else None
+        x = dict(b)
+        if nxt is not None and nxt.get("open") is not None:
+            x["close"] = nxt["open"]
+            x["adj_close"] = None
+        # Hoch/Tief der Anbieterkerze umfassen Eröffnung/Schluss nicht immer (Zeitpunkte verschieden):
+        # Spanne auf die tatsächlich gehandelten Kurse dieser Kerze erweitern.
+        vals = [v for v in (x.get("open"), x.get("high"), x.get("low"), x.get("close")) if v is not None]
+        if vals:
+            x["high"], x["low"] = max(vals), min(vals)
+        out.append(x)
+    return out
 
 
 def update_daily_bars(db: Session, inst: Instrument, *, start: date | None = None, end: date | None = None,

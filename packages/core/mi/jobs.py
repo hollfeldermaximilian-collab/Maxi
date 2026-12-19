@@ -38,6 +38,7 @@ log = logging.getLogger(__name__)
 JOB_MODULES = [
     "mi.ops.jobs",
     "mi.data.jobs",
+    "mi.data.reconcile",
     "mi.markets.jobs",
     "mi.instruments.jobs",
     "mi.scoring.jobs",

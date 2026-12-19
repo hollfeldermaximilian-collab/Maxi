@@ -55,7 +55,19 @@ def parse_markets(rows) -> list[dict]:
     out = []
     for r in rows or []:
         price = num(r.get("current_price"))
+        # Veränderung 24 h: Prozentwert in der Zielwährung ist maßgeblich. Das absolute Feld price_change_24h ist
+        # bei vs_currency ≠ usd die umgerechnete USD-Veränderung und passt nicht zum Prozentwert (gemessen:
+        # BTC/EUR 7,60 % aus price_change_24h vs. 7,98 % laut Prozentfeld, Yahoo BTC-EUR 7,96 %).
+        pct = num(r.get("price_change_percentage_24h_in_currency"))
+        if pct is None:
+            pct = num(r.get("price_change_percentage_24h"))
         chg = num(r.get("price_change_24h"))
+        ref = None
+        if price is not None and pct is not None and pct > -100.0:
+            ref = price / (1.0 + pct / 100.0)
+            chg = price - ref
+        elif price is not None and chg is not None:
+            ref = price - chg
         if price is None or not r.get("id"):
             continue
         out.append({
@@ -65,9 +77,9 @@ def parse_markets(rows) -> list[dict]:
             "image": r.get("image"),
             "price": price,
             "change": chg,
-            "change_pct": num(r.get("price_change_percentage_24h")),
+            "change_pct": pct,
             # Referenz = Kurs vor 24 h (Kryptomärkte haben keinen Börsenschluss)
-            "reference_close": (price - chg) if chg is not None else None,
+            "reference_close": ref,
             "change_1h": num(r.get("price_change_percentage_1h_in_currency")),
             "change_7d": num(r.get("price_change_percentage_7d_in_currency")),
             "change_30d": num(r.get("price_change_percentage_30d_in_currency")),
