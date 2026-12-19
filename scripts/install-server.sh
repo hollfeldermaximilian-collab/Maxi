@@ -106,11 +106,19 @@ if [ "$NONINTERACTIVE" = 0 ] && { exec 3<>/dev/tty; } 2>/dev/null; then
   exec 3>&-
 fi
 
+# Eingaben verwerfen, die vor der Frage aufgelaufen sind (Tippen oder Terminal-Antworten während langer Schritte)
+flush_tty() {
+  [ -n "$TTY" ] || return 0
+  local _junk
+  while IFS= read -r -s -t 0.2 -n 4096 _junk < "$TTY"; do :; done 2>/dev/null || true
+}
+
 # ask VAR "Frage" "Standard" – setzt VAR (vorbelegte Werte werden nicht erneut abgefragt)
 ask() {
   local __var="$1" prompt="$2" def="${3:-}" ans=""
   if [ -n "${!__var:-}" ]; then return 0; fi
   if [ -z "$TTY" ]; then printf -v "$__var" '%s' "$def"; return 0; fi
+  flush_tty
   if [ -n "$def" ]; then printf '    %s [%s]: ' "$prompt" "$def" > "$TTY"; else printf '    %s: ' "$prompt" > "$TTY"; fi
   IFS= read -r ans < "$TTY" || ans=""
   printf -v "$__var" '%s' "${ans:-$def}"
@@ -120,6 +128,7 @@ ask() {
 ask_secret() {
   local __var="$1" prompt="$2" ans=""
   if [ -n "${!__var:-}" ] || [ -z "$TTY" ]; then return 0; fi
+  flush_tty
   printf '    %s: ' "$prompt" > "$TTY"
   IFS= read -rs ans < "$TTY" || ans=""
   printf '\n' > "$TTY"
@@ -130,6 +139,7 @@ ask_secret() {
 confirm() {
   local prompt="$1" def="${2:-n}" ans=""
   if [ -z "$TTY" ]; then [ "$def" = "j" ]; return; fi
+  flush_tty
   printf '    %s [%s]: ' "$prompt" "$([ "$def" = j ] && echo "J/n" || echo "j/N")" > "$TTY"
   IFS= read -r ans < "$TTY" || ans=""
   ans="${ans:-$def}"
@@ -476,9 +486,18 @@ fi
 if [ "$HAS_OWNER" = 1 ]; then
   ok "Eigentümer-Konto existiert bereits"
 else
-  ask OWNER_USERNAME "Benutzername für dein Admin-Konto" "admin"
-  [[ "$OWNER_USERNAME" =~ ^[A-Za-z0-9._-]{3,64}$ ]] || die "Benutzername: 3–64 Zeichen (Buchstaben, Ziffern, . _ -)."
-  ask OWNER_EMAIL "E-Mail des Admin-Kontos (optional)" "$ACME_EMAIL"
+  while :; do
+    ask OWNER_USERNAME "Benutzername für dein Admin-Konto" "admin"
+    [[ "$OWNER_USERNAME" =~ ^[A-Za-z0-9._-]{3,64}$ ]] || { [ -n "$TTY" ] || die "Benutzername: 3–64 Zeichen (Buchstaben, Ziffern, . _ -)."; warn "Benutzername: 3–64 Zeichen (Buchstaben, Ziffern, . _ -)."; OWNER_USERNAME=""; continue; }
+    if [ -n "$TTY" ] && ! confirm "Admin-Konto mit dem Benutzernamen '$OWNER_USERNAME' anlegen?" j; then OWNER_USERNAME=""; continue; fi
+    break
+  done
+  while :; do
+    ask OWNER_EMAIL "E-Mail des Admin-Kontos (optional)" "$ACME_EMAIL"
+    [ -z "$OWNER_EMAIL" ] || valid_email "$OWNER_EMAIL" && break
+    [ -n "$TTY" ] || die "Ungültige E-Mail-Adresse: $OWNER_EMAIL"
+    warn "Ungültige E-Mail-Adresse: $OWNER_EMAIL"; OWNER_EMAIL=""
+  done
   if [ "$DRY_RUN" = 1 ]; then
     printf '    [dry-run] Eigentümer %s anlegen (Passwort verdeckt abfragen)\n' "$OWNER_USERNAME"
   else
