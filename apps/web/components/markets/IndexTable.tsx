@@ -21,7 +21,8 @@ function DataTime({ row }: { row: HeadlineRow }) {
   );
 }
 
-/** Leitindizes: Instrument, Handelsplatz, Währung, Kurs, Veränderung ggü. Referenzschluss, Marktstatus, Datenzeit. */
+/** Leitindizes: Instrument (mit Handelsplatz), Währung, Kurs, Veränderung ggü. Referenzschluss, Marktstatus, Datenzeit.
+ *  `dense` (Übersicht, halbe Breite): ohne Währung und absolute Veränderung. */
 export function IndexTable({ rows, loading, dense = false }: { rows: HeadlineRow[]; loading?: boolean; dense?: boolean }) {
   const columns: Column<HeadlineRow>[] = [
     {
@@ -29,7 +30,12 @@ export function IndexTable({ rows, loading, dense = false }: { rows: HeadlineRow
       header: "Index",
       cell: (r) =>
         r.instrument_id ? (
-          <InstrumentLink id={r.instrument_id} ticker={r.display_name ?? r.code} name={r.venue ?? undefined} />
+          <InstrumentLink
+            id={r.instrument_id}
+            ticker={r.display_name ?? r.code}
+            name={r.venue ?? undefined}
+            nameClassName="hidden sm:inline"
+          />
         ) : (
           <div>
             <div className="text-fg">{r.display_name ?? r.name ?? r.code}</div>
@@ -38,7 +44,6 @@ export function IndexTable({ rows, loading, dense = false }: { rows: HeadlineRow
         ),
       sortValue: (r) => r.display_name ?? r.code,
     },
-    { key: "venue", header: "Handelsplatz", cell: (r) => <span className="text-muted">{r.venue ?? r.market?.mic ?? "–"}</span>, hideBelow: "lg" },
     { key: "ccy", header: "Währung", cell: (r) => <span className="text-muted">{r.currency ?? "Punkte"}</span>, hideBelow: "lg" },
     {
       key: "price",
@@ -72,7 +77,7 @@ export function IndexTable({ rows, loading, dense = false }: { rows: HeadlineRow
   return (
     <DataTable
       caption="Leitindizes mit Veränderung gegenüber dem Referenzschluss"
-      columns={columns}
+      columns={dense ? columns.filter((c) => c.key !== "ccy" && c.key !== "chg") : columns}
       rows={rows}
       rowKey={(r) => r.code}
       loading={loading}

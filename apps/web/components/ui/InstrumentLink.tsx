@@ -2,7 +2,20 @@ import Link from "next/link";
 
 import { cn } from "@/lib/cn";
 
-export function InstrumentLink({ id, ticker, name, className }: { id: number; ticker: string; name?: string | null; className?: string }) {
+export function InstrumentLink({
+  id,
+  ticker,
+  name,
+  className,
+  nameClassName,
+}: {
+  id: number;
+  ticker: string;
+  name?: string | null;
+  className?: string;
+  /** z. B. "hidden sm:inline", um den Zusatz auf schmalen Bildschirmen auszublenden. */
+  nameClassName?: string;
+}) {
   return (
     <Link
       href={`/instrumente/${id}`}
@@ -10,7 +23,7 @@ export function InstrumentLink({ id, ticker, name, className }: { id: number; ti
       title={name ? `${ticker} – ${name}` : ticker}
     >
       <span className="shrink-0 font-medium text-fg group-hover:underline group-hover:underline-offset-2">{ticker}</span>
-      {name ? <span className="truncate text-xs text-muted">{name}</span> : null}
+      {name ? <span className={cn("truncate text-xs text-muted", nameClassName)}>{name}</span> : null}
     </Link>
   );
 }

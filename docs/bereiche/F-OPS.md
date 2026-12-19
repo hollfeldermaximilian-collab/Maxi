@@ -105,10 +105,9 @@ Pflichtenheft Kap. 05, 17, 18 und 19. Betreiberanleitung: [docs/BETRIEB.md](../B
   `dl-cdn.alpinelinux.org` gesperrt, deshalb schlägt `apt-get` bzw. `apk` fehl. Images gebaut und
   gestartet werden also erst in der CI bzw. beim Betreiber. Geprüft wurden Compose-Konfiguration,
   Caddyfile und Dockerfile-Lint.
-* **Erstmigration fehlt** (gehört dem Koordinator): `scripts/migration_check.sh` und der CI-Job
-  `migrations` scheitern bis dahin mit Exit 3. Das TimescaleDB-Snippet für die Hypertables steht in
-  `migrations/README.md`.
-* `apscheduler` fehlt in `pyproject.toml`, ist aber in `.venv` vorhanden (siehe Request).
+* ~~Erstmigration fehlt~~ – erledigt bei der Integration: `migrations/versions/20261219_0001_erstmigration.py`
+  inkl. TimescaleDB-Hypertable; Round-Trip und `alembic check` gegen PostgreSQL 16 bestanden.
+* ~~`apscheduler` fehlt in `pyproject.toml`~~ – erledigt.
 * Timeouts sind „weich“: Ein hängender Thread läuft weiter, sein Ergebnis wird jedoch verworfen und der
   Job erneut eingeplant. Harte Abbrüche wären nur mit Prozess-Isolation möglich.
 * Mit SQLite können Heartbeat-Schreibvorgänge kurz auf Job-Transaktionen warten. Für den Betrieb gilt

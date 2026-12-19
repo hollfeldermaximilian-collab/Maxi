@@ -22,7 +22,7 @@ export function Panel({
   return (
     <section id={id} aria-labelledby={title ? headingId : undefined} className={cn("min-w-0 border-t border-line", className)}>
       {title || actions ? (
-        <div className="flex min-h-10 items-center justify-between gap-3 py-2.5">
+        <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5">
           {title ? (
             <h2 id={headingId} className="truncate text-sm font-medium text-fg">
               {title}
@@ -30,7 +30,8 @@ export function Panel({
           ) : (
             <span />
           )}
-          {actions ? <div className="flex shrink-0 items-center gap-2 text-sm">{actions}</div> : null}
+          {/* Aktionen brechen auf schmalen Bildschirmen um, statt die Seite zu verbreitern. */}
+          {actions ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm">{actions}</div> : null}
         </div>
       ) : null}
       <div className={cn(!title && !actions && "pt-3")}>{children}</div>

@@ -102,6 +102,8 @@ test.describe("Echte Instanz", () => {
     await page.goto("/aktien");
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     const link = page.locator('main a[href^="/instrumente/"]').first();
+    // Die Liste lädt nach der Überschrift; bis zu 15 s auf den ersten Eintrag warten.
+    await link.waitFor({ timeout: 15_000 }).catch(() => undefined);
     test.skip((await link.count()) === 0, "Noch keine Instrumente in der Datenbank");
     await link.click();
     await expect(page).toHaveURL(/\/instrumente\/\d+/);

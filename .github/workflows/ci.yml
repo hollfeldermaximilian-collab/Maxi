@@ -220,3 +220,16 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker:
+    name: Docker-Images bauen (Compose)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose-Konfiguration prüfen und alle Images bauen
+        run: |
+          cp .env.example .env
+          sed -i 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci-only-not-secret/; s/^BACKUP_PASSPHRASE=.*/BACKUP_PASSPHRASE=ci-only-not-secret/' .env
+          docker compose -f infra/docker-compose.yml --env-file .env config --quiet
+          docker compose -f infra/docker-compose.yml --env-file .env build
