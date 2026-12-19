@@ -53,6 +53,9 @@ def main(argv: list[str] | None = None) -> int:
 
         create_all()
     load_store_secrets()
+    from mi.platform.private import apply_private_defaults
+
+    apply_private_defaults()  # private Seite: Yahoo Finance einmalig einschalten (idempotent)
     from mi.ops.registry import load_job_modules
 
     from .runner import Worker

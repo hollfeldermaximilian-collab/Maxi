@@ -34,8 +34,15 @@ def _env_flag(name: str, default: bool) -> bool:
     return raw.strip().lower() not in {"0", "false", "no", "off", "nein"}
 
 
+def private_mode() -> bool:
+    """Env PRIVATE_MODE (Standard: an): private Seite, Zugang nur mit Börsenpass. Bei jedem Aufruf gelesen."""
+    return _env_flag("PRIVATE_MODE", bool(get_settings().PRIVATE_MODE))
+
+
 def registration_open() -> bool:
-    """Env REGISTRATION_OPEN (Standard: an). Wird bei jedem Aufruf gelesen."""
+    """Env REGISTRATION_OPEN (Standard: an; im privaten Modus immer zu). Wird bei jedem Aufruf gelesen."""
+    if private_mode():
+        return False
     return _env_flag("REGISTRATION_OPEN", bool(get_settings().REGISTRATION_OPEN))
 
 
@@ -70,4 +77,5 @@ def app_info(require_setup: bool) -> dict:
     reg = registration_status()
     return {"name": st.APP_NAME, "version": app_version(), "demo_mode": bool(st.DEMO_MODE),
             "require_2fa_setup": require_setup, "registration_open": reg["open"],
-            "registration_reason": reg["reason"], "legal_complete": legal_complete()}
+            "registration_reason": reg["reason"], "legal_complete": legal_complete(),
+            "private": private_mode()}

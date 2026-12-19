@@ -9,6 +9,9 @@
 #   malinpaulainvestieren restart [dienst]    Dienste neu starten
 #   malinpaulainvestieren update              neue Version einspielen (scripts/update-server.sh)
 #   malinpaulainvestieren backup …            Sicherungen (scripts/backup-server.sh, z. B. malinpaulainvestieren backup jetzt)
+#   malinpaulainvestieren codes               Börsenpass-Codes anzeigen (beim ersten Mal entstehen 10 Stück)
+#   malinpaulainvestieren codes --neu 3 --name Jonas   weitere Codes erzeugen
+#   malinpaulainvestieren codes --sperren 4   Code Nr. 4 sperren (das Gerät verliert sofort den Zugang)
 #   malinpaulainvestieren <compose-befehl>    z. B. malinpaulainvestieren ps, malinpaulainvestieren exec api …
 set -euo pipefail
 self="$(readlink -f "${BASH_SOURCE[0]}")"
@@ -21,5 +24,6 @@ case "${1:-hilfe}" in
   logs) shift; compose logs -f --tail 100 "$@" ;;
   update) shift; exec bash "$DIR/scripts/update-server.sh" "$@" ;;
   backup) shift; exec bash "$DIR/scripts/backup-server.sh" "$@" ;;
+  codes) shift; compose exec api python -m mi_api.cli codes "$@" ;;
   *) compose "$@" ;;
 esac

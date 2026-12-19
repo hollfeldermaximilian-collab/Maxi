@@ -130,14 +130,15 @@ function UserMenu({ onLogout }: { onLogout: () => void }) {
     <div ref={ref} className="relative">
       <button type="button" className={iconBtn} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <User className="size-4" aria-hidden />
-        <span className="hidden max-w-28 truncate text-xs lg:inline">{session?.user?.username ?? "Konto"}</span>
+        <span className="hidden max-w-28 truncate text-xs lg:inline">{session?.user?.display_name ?? session?.user?.username ?? "Konto"}</span>
         <ChevronDown className="size-3" aria-hidden />
       </button>
       {open ? (
         <div role="menu" className="absolute right-0 top-full z-50 mt-1 w-52 rounded-md border border-line bg-bg p-1 shadow-lg motion-safe:animate-fade-in">
           <div className="border-b border-line px-2 py-1.5 text-xs text-muted">
-            Angemeldet als <span className="text-fg">{session?.user?.username ?? "–"}</span>
+            Angemeldet als <span className="text-fg">{session?.user?.display_name ?? session?.user?.username ?? "–"}</span>
             {isAdmin(session) ? <span className="block text-faint">{session?.user?.role === "owner" ? "Eigentümer" : "Administrator"}</span> : null}
+            {session?.user?.guest ? <span className="block text-faint">Gast mit Börsenpass</span> : null}
           </div>
           <Link role="menuitem" href="/einstellungen" onClick={() => setOpen(false)} className={menuItem}>
             <Settings className="size-4" aria-hidden /> Einstellungen
@@ -152,6 +153,12 @@ function UserMenu({ onLogout }: { onLogout: () => void }) {
             type="button"
             onClick={() => {
               setOpen(false);
+              // Gäste: Der Börsenpass ist verbraucht – nach dem Abmelden braucht dieses Gerät einen neuen.
+              if (
+                session?.user?.guest &&
+                !window.confirm("Wenn du dich abmeldest, kommst du nur mit einem neuen Börsenpass wieder hinein. Wirklich abmelden?")
+              )
+                return;
               onLogout();
             }}
             className={cn(menuItem, "w-full")}

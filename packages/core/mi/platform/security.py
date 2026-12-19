@@ -70,11 +70,26 @@ def token_hash(token: str) -> str:
 
 
 def session_limits(role: str | None) -> tuple[timedelta, timedelta]:
-    """(Höchstdauer, Leerlauf) einer Sitzung: Eigentümer/Admin kurz, registrierte Nutzer länger."""
+    """(Höchstdauer, Leerlauf) einer Sitzung: Eigentümer/Admin kurz, registrierte Nutzer länger.
+
+    Privater Modus: Gäste mit Börsenpass behalten ihr Gerät `GUEST_SESSION_DAYS` lang (gleitend, siehe
+    `sliding`) – sonst wäre der Einmal-Code nach einer Pause verloren."""
+    from .policy import private_mode
+
     st = get_settings()
     if role in ("owner", "admin"):
         return timedelta(days=st.SESSION_DAYS), timedelta(minutes=st.SESSION_IDLE_MINUTES)
+    if private_mode():
+        d = timedelta(days=st.GUEST_SESSION_DAYS)
+        return d, d
     return timedelta(days=st.USER_SESSION_DAYS), timedelta(minutes=st.USER_SESSION_IDLE_MINUTES)
+
+
+def sliding(role: str | None) -> bool:
+    """Verlängert sich die Höchstdauer bei Nutzung? Nur für Gast-Geräte im privaten Modus."""
+    from .policy import private_mode
+
+    return role not in ("owner", "admin") and private_mode()
 
 
 def create_session(db: Session, user: User, ip: str | None, user_agent: str | None,
@@ -110,8 +125,12 @@ def resolve_session(db: Session, token: str | None, touch: bool = True) -> UserS
         return None
     if touch and (now - sess.last_seen_at).total_seconds() > 30:
         user = db.get(User, sess.user_id)
+        role = user.role if user else None
+        max_age, idle = session_limits(role)
         sess.last_seen_at = now
-        sess.idle_expires_at = min(now + session_limits(user.role if user else None)[1], sess.expires_at)
+        if sliding(role):
+            sess.expires_at = max(sess.expires_at, now + max_age)
+        sess.idle_expires_at = min(now + idle, sess.expires_at)
     return sess
 
 

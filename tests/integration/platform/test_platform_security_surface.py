@@ -11,7 +11,7 @@ PUBLIC = {
     ("POST", "/v1/auth/login"), ("POST", "/v1/auth/totp"), ("GET", "/v1/auth/session"),
     ("POST", "/v1/auth/logout"), ("GET", "/v1/auth/legal"), ("GET", "/v1/auth/registration"),
     ("POST", "/v1/auth/register"), ("POST", "/v1/auth/verify-email"), ("POST", "/v1/auth/password/forgot"),
-    ("POST", "/v1/auth/password/reset"),
+    ("POST", "/v1/auth/password/reset"), ("POST", "/v1/auth/code"),  # Börsenpass einlösen (privat)
     # Öffentlich lesbare Fachseiten (Lizenz-Schranke greift in der Leseschicht)
     ("GET", "/v1/search"),
     ("GET", "/v1/markets"), ("GET", "/v1/markets/universes"), ("GET", "/v1/markets/heatmap"),
@@ -21,6 +21,7 @@ PUBLIC = {
     ("GET", "/v1/instruments"), ("GET", "/v1/instruments/facets"), ("GET", "/v1/instruments/{iid}"),
     ("GET", "/v1/instruments/{iid}/bars"), ("GET", "/v1/instruments/{iid}/technicals"),
     ("GET", "/v1/instruments/{iid}/signals"), ("GET", "/v1/instruments/{iid}/fundamentals"),
+    ("GET", "/v1/instruments/{iid}/quellen-check"),  # öffentlich nur als gesperrter Block (ohne Bewertungen)
     ("POST", "/v1/analytics/dcf"), ("GET", "/v1/analytics/dcf/defaults/{iid}"),
     ("GET", "/v1/analytics/multiples/{iid}"), ("GET", "/v1/analytics/compare"),
     ("GET", "/v1/news"), ("GET", "/v1/news/{news_id}"),

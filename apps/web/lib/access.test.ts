@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { mobilePrimary, navFor, NAV, visibleNav, SECONDARY, lockedForVisitor } from "@/components/shell/nav";
 import { moduleAccess } from "@/components/dashboard/registry";
 
-import { accessFor, allows, viewerOf } from "./access";
+import { accessFor, allows, CODE_PATH, entryUrl, isOpenPath, viewerOf } from "./access";
 
 describe("Zugriffsstufen", () => {
   it("ordnet Seiten zu", () => {
@@ -18,6 +18,21 @@ describe("Zugriffsstufen", () => {
     expect(accessFor("/ki-analysen")).toBe("owner");
     expect(accessFor("/admin")).toBe("owner");
     expect(accessFor("/ideenwerkstatt")).toBe("public");
+  });
+  it("private Seite: ohne Sitzung nur Börsenpass, Inhaber-Anmeldung und Rechtstexte", () => {
+    expect(CODE_PATH).toBe("/zugang");
+    for (const p of ["/zugang", "/login", "/rechtliches/impressum", "/rechtliches/quellen", "/passwort-vergessen"]) {
+      expect(isOpenPath(p, true)).toBe(true);
+    }
+    for (const p of ["/", "/aktien", "/instrumente/5", "/registrieren", "/zugangscodes", "/einstellungen"]) {
+      expect(isOpenPath(p, true)).toBe(false);
+    }
+    expect(entryUrl("/aktien", true)).toBe("/zugang?next=%2Faktien");
+    expect(entryUrl("/", true)).toBe("/zugang");
+    // öffentliche Seite wie bisher
+    expect(isOpenPath("/aktien", false)).toBe(true);
+    expect(isOpenPath("/watchlists", false)).toBe(false);
+    expect(entryUrl("/watchlists", false)).toBe("/login?next=%2Fwatchlists");
   });
   it("leitet die Rolle aus der Sitzung ab", () => {
     expect(viewerOf(null)).toBe("besucher");

@@ -7,8 +7,10 @@ import { SettingsNotifications } from "@/components/alerts/SettingsNotifications
 import { SettingsTax } from "@/components/portfolio/SettingsTax";
 import { SettingsScoring } from "@/components/ranking/SettingsScoring";
 import { PageHeader, Tabs, type TabItem } from "@/components/ui";
+import { PRIVATE_SITE } from "@/lib/access";
 import { isAdmin, useSession } from "@/lib/session";
 
+import { AccessCodesTab } from "./settings/AccessCodesTab";
 import { AiBudgetTab } from "./settings/AiBudgetTab";
 import { AppearanceTab } from "./settings/AppearanceTab";
 import { DataTab } from "./settings/DataTab";
@@ -42,7 +44,11 @@ const USER_TABS: SettingsTab[] = [
   { id: "daten", label: "Datenexport & Konto löschen", render: () => <DataTab /> },
 ];
 
+/** Gäste der privaten Seite (Börsenpass): kein Passwort, keine E-Mail – nur Darstellung. */
+const GUEST_TABS: SettingsTab[] = [{ id: "darstellung", label: "Darstellung", render: () => <AppearanceTab /> }];
+
 const TABS: SettingsTab[] = [
+  ...(PRIVATE_SITE ? [{ id: "zugang", label: "Zugangscodes", render: () => <AccessCodesTab /> }] : []),
   { id: "sicherheit", label: "Sicherheit", render: () => <SecurityTab /> },
   { id: "darstellung", label: "Darstellung", render: () => <AppearanceTab /> },
   { id: "quellen", label: "Quellen & Seriosität", render: () => <SourcesTab /> },
@@ -60,7 +66,8 @@ export function SettingsView() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname() ?? "/einstellungen";
-  const tabs = isAdmin(useSession()) ? TABS : USER_TABS;
+  const session = useSession();
+  const tabs = isAdmin(session) ? TABS : session?.user?.guest ? GUEST_TABS : USER_TABS;
   const requested = params.get("tab") ?? tabs[0].id;
   const active = tabs.find((t) => t.id === requested) ?? tabs[0];
 

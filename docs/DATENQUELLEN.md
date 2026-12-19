@@ -80,6 +80,22 @@ Rangfolge bei Widersprüchen: licensed > public > unofficial; gleichrangige Wide
   (kein Live-Status ohne Quelle). Yahoo kann bewusst per `ENABLE_YAHOO_PUBLIC=true` bzw. Schalter freigegeben
   werden; Kurse sind dann als „inoffiziell“ markiert.
 
+## Private Seite: Yahoo Finance, Nachrichten und Quellen-Check
+
+* Im privaten Modus schaltet `mi.platform.private.apply_private_defaults()` einmalig `providers.yahoo_public` ein
+  (Stufe 1) und legt zwei geprüfte YouTube-Kanäle von Nachrichtensendern (CNBC Television, Bloomberg Television – mit
+  Namensprüfung des Feeds) sowie die Wirtschaftsfeeds von FAZ, SPIEGEL und n-tv an (Stufe 2). Alles bleibt in den
+  Einstellungen abschaltbar und wird danach nicht erneut eingeschaltet.
+* Job `news.yahoo` (alle 10 Min., je Wert höchstens alle 30 Min., ≤ 20 Abrufe je Lauf): Yahoo-Suche mit Nachrichten je
+  Aktie (Watchlist/Portfolio zuerst). Gespeichert werden nur Titel, Herausgeber, Zeit, Link. Bewertet wird der
+  **Herausgeber** (`source_key = domain:<Herausgeber>`), nicht der Yahoo-Link: Agentur > Zeitung/Fachmedium >
+  Pressemitteilung (Firmenangabe) > Blog (Meinung).
+* `GET /v1/instruments/{id}/quellen-check` (`mi.news.quellencheck`): bis zu drei seriöse, voneinander unabhängige
+  Quellen der letzten 14 Tage (Agentur, Zeitung, Fachmedium, offizielle Stelle; Seriosität hoch/mittel; je Herausgeber
+  eine Meldung), mit Gründen der Einordnung, Hinweisen zum Hinterfragen, Bestätigung durch andere Herausgeber,
+  getrennt davon Firmenangaben und Meinungen (Blogs, Videos), sowie die Kursquelle mit Link zu Yahoo Finance.
+  Öffentlich (ohne `PRIVATE_MODE`) nur für den Inhaber.
+
 ## Priorität und Rückfall
 Reihenfolgen je Segment in `data.quote_priority` / `bars_priority` / `fundamentals_priority` (Standard
 Fundamentaldaten: SEC → FMP → Finnhub → Alpha Vantage). Rückfall nur bei kompatibler Semantik und Lizenz:

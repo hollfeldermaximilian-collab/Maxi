@@ -4,6 +4,58 @@
  */
 
 export interface paths {
+    "/v1/access-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Codes */
+        get: operations["list_codes_v1_access_codes_get"];
+        put?: never;
+        /** Create Codes */
+        post: operations["create_codes_v1_access_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/access-codes/{code_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename */
+        patch: operations["rename_v1_access_codes__code_id__patch"];
+        trace?: never;
+    };
+    "/v1/access-codes/{code_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke */
+        post: operations["revoke_v1_access_codes__code_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/alerts": {
         parameters: {
             query?: never;
@@ -904,6 +956,26 @@ export interface paths {
         put?: never;
         /** Post Message */
         post: operations["post_message_v1_assistant_threads__thread_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redeem Code
+         * @description Börsenpass einlösen (nur privater Modus): verbraucht den Code und merkt dieses Gerät.
+         */
+        post: operations["redeem_code_v1_auth_code_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1854,6 +1926,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/instruments/{iid}/quellen-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Source Check
+         * @description Bis zu drei seriöse, unabhängige Quellen zum Wert – mit Seriositätseinordnung und Links zum Nachlesen.
+         */
+        get: operations["get_source_check_v1_instruments__iid__quellen_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/instruments/{iid}/signals": {
         parameters: {
             query?: never;
@@ -2036,7 +2128,10 @@ export interface paths {
         };
         /**
          * Get Analysis
-         * @description Letzte veröffentlichte (regelbasierte) Marktanalyse mit Fakten und Evidenz.
+         * @description Letzte veröffentlichte (regelbasierte) Gesamtmarkt-Analyse: Bereiche, Fakten, Quellen je Fakt.
+         *
+         *     Die Lizenz-Schranke wirkt je Fakt (siehe `mi.markets.analysis.analysis_view`): Besucher sehen alle
+         *     Angaben aus öffentlich anzeigbaren Quellen; ausgeblendete Angaben werden je Bereich gezählt.
          */
         get: operations["get_analysis_v1_markets_analysis_get"];
         put?: never;
@@ -4074,6 +4169,16 @@ export interface components {
                 [key: string]: string;
             } | null;
         };
+        /** CreateBody */
+        CreateBody: {
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /** Label */
+            label?: string | null;
+        };
         /** DashboardPrefs */
         DashboardPrefs: {
             /** Hidden */
@@ -4286,6 +4391,11 @@ export interface components {
             /** Thesis */
             thesis?: string | null;
         };
+        /** LabelBody */
+        LabelBody: {
+            /** Label */
+            label?: string | null;
+        };
         /** LoginBody */
         LoginBody: {
             /** Password */
@@ -4483,6 +4593,14 @@ export interface components {
              * @default false
              */
             use_ai: boolean;
+        };
+        /** PassCodeBody */
+        PassCodeBody: {
+            /**
+             * Code
+             * @description Börsenpass, z. B. MPI-7K3Q-9XWD-2HFA
+             */
+            code: string;
         };
         /** PasswordBody */
         PasswordBody: {
@@ -5010,6 +5128,125 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_codes_v1_access_codes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    create_codes_v1_access_codes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_v1_access_codes__code_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_v1_access_codes__code_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_alert_stats_v1_admin_alerts_get: {
         parameters: {
             query?: never;
@@ -6683,6 +6920,39 @@ export interface operations {
             };
         };
     };
+    redeem_code_v1_auth_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PassCodeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     legal_info_v1_auth_legal_get: {
         parameters: {
             query?: never;
@@ -8264,6 +8534,39 @@ export interface operations {
     get_fundamentals_v1_instruments__iid__fundamentals_get: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                iid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_check_v1_instruments__iid__quellen_check_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
             header?: never;
             path: {
                 iid: number;

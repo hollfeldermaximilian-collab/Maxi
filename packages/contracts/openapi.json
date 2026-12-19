@@ -246,6 +246,31 @@
         "title": "CommitIn",
         "type": "object"
       },
+      "CreateBody": {
+        "properties": {
+          "count": {
+            "default": 1,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "title": "CreateBody",
+        "type": "object"
+      },
       "DashboardPrefs": {
         "additionalProperties": true,
         "properties": {
@@ -1040,6 +1065,24 @@
         "title": "JournalPatch",
         "type": "object"
       },
+      "LabelBody": {
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "title": "LabelBody",
+        "type": "object"
+      },
       "LoginBody": {
         "properties": {
           "password": {
@@ -1635,6 +1678,22 @@
           "query"
         ],
         "title": "ParseIn",
+        "type": "object"
+      },
+      "PassCodeBody": {
+        "properties": {
+          "code": {
+            "description": "Börsenpass, z. B. MPI-7K3Q-9XWD-2HFA",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "PassCodeBody",
         "type": "object"
       },
       "PasswordBody": {
@@ -3462,6 +3521,152 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/access-codes": {
+      "get": {
+        "operationId": "list_codes_v1_access_codes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Codes",
+        "tags": [
+          "Börsenpass"
+        ]
+      },
+      "post": {
+        "operationId": "create_codes_v1_access_codes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Codes",
+        "tags": [
+          "Börsenpass"
+        ]
+      }
+    },
+    "/v1/access-codes/{code_id}": {
+      "patch": {
+        "operationId": "rename_v1_access_codes__code_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code_id",
+            "required": true,
+            "schema": {
+              "title": "Code Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename",
+        "tags": [
+          "Börsenpass"
+        ]
+      }
+    },
+    "/v1/access-codes/{code_id}/revoke": {
+      "post": {
+        "operationId": "revoke_v1_access_codes__code_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code_id",
+            "required": true,
+            "schema": {
+              "title": "Code Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke",
+        "tags": [
+          "Börsenpass"
+        ]
+      }
+    },
     "/v1/admin/alerts": {
       "get": {
         "operationId": "get_alert_stats_v1_admin_alerts_get",
@@ -5851,6 +6056,46 @@
         "summary": "Post Message",
         "tags": [
           "KI-Assistent"
+        ]
+      }
+    },
+    "/v1/auth/code": {
+      "post": {
+        "description": "Börsenpass einlösen (nur privater Modus): verbraucht den Code und merkt dieses Gerät.",
+        "operationId": "redeem_code_v1_auth_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassCodeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Redeem Code",
+        "tags": [
+          "Anmeldung"
         ]
       }
     },
@@ -8305,6 +8550,59 @@
         ]
       }
     },
+    "/v1/instruments/{iid}/quellen-check": {
+      "get": {
+        "description": "Bis zu drei seriöse, unabhängige Quellen zum Wert – mit Seriositätseinordnung und Links zum Nachlesen.",
+        "operationId": "get_source_check_v1_instruments__iid__quellen_check_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "iid",
+            "required": true,
+            "schema": {
+              "title": "Iid",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 14,
+              "maximum": 60,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Source Check",
+        "tags": [
+          "Instrumente"
+        ]
+      }
+    },
     "/v1/instruments/{iid}/signals": {
       "get": {
         "operationId": "get_signals_v1_instruments__iid__signals_get",
@@ -8825,7 +9123,7 @@
     },
     "/v1/markets/analysis": {
       "get": {
-        "description": "Letzte veröffentlichte (regelbasierte) Marktanalyse mit Fakten und Evidenz.",
+        "description": "Letzte veröffentlichte (regelbasierte) Gesamtmarkt-Analyse: Bereiche, Fakten, Quellen je Fakt.\n\nDie Lizenz-Schranke wirkt je Fakt (siehe `mi.markets.analysis.analysis_view`): Besucher sehen alle\nAngaben aus öffentlich anzeigbaren Quellen; ausgeblendete Angaben werden je Bereich gezählt.",
         "operationId": "get_analysis_v1_markets_analysis_get",
         "responses": {
           "200": {

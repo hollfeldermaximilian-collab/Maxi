@@ -7,6 +7,7 @@ import { InstrumentActions } from "@/components/alerts/InstrumentActions";
 import { InstrumentProvenance } from "@/components/data/InstrumentProvenance";
 import { InstrumentEvents } from "@/components/macro/InstrumentEvents";
 import { InstrumentNews } from "@/components/news/InstrumentNews";
+import { SourceCheck } from "@/components/news/SourceCheck";
 import { InstrumentPosition } from "@/components/portfolio/InstrumentPosition";
 import { InstrumentIdeas } from "@/components/ranking/InstrumentIdeas";
 import { InstrumentScore } from "@/components/ranking/InstrumentScore";
@@ -141,6 +142,7 @@ function Overview({ d, q }: { d: InstrumentDetail; q: QuoteView | null }) {
       ) : null}
       {owner ? <InstrumentIdeas instrumentId={d.id} /> : null}
       {owner ? <InstrumentAnalyses instrumentId={d.id} /> : null}
+      <SourceCheck instrumentId={d.id} />
       <div className="grid gap-6 lg:grid-cols-2">
         <InstrumentNews instrumentId={d.id} />
         <InstrumentEvents instrumentId={d.id} />

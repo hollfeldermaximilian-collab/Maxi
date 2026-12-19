@@ -23,6 +23,7 @@ ROUTER_MODULES = [
     "me",  # F-PLATFORM: /me (Profil, Einstellungen, Export, Löschung)
     "settings",  # F-PLATFORM: /settings/*
     "admin",  # F-PLATFORM: /admin/*
+    "access",  # Privat: /access-codes (Börsenpass-Verwaltung, nur Inhaber)
     "stream",  # F-PLATFORM: /stream (SSE)
     "search",  # F-DATA: /search
     "data",  # F-DATA: /data/* (Quellen, Entitlements, Quarantäne, Provenienz)
@@ -82,6 +83,13 @@ def create_app() -> FastAPI:
         startup_check()
 
     app.router.on_startup.append(_legal_check)
+
+    def _private_defaults() -> None:  # private Seite: Yahoo Finance einmalig einschalten
+        from mi.platform.private import apply_private_defaults
+
+        apply_private_defaults()
+
+    app.router.on_startup.append(_private_defaults)
     if st.RUN_WORKER_IN_API:  # pragma: no cover - Betriebsoption
         try:
             from mi_worker.embedded import attach  # F-OPS

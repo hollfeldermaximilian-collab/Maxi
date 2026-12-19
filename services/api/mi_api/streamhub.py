@@ -135,7 +135,7 @@ class Subscriber:
         """
         if not self.wants(ev):
             return None
-        if ev.channel != "quotes" or self.viewer.privileged or ev.quote_public:
+        if ev.channel != "quotes" or self.viewer.full_data or ev.quote_public:
             if ev.instrument_id is not None:
                 self._redacted.discard(ev.instrument_id)
             return ev.chunk

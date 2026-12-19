@@ -35,3 +35,25 @@ class AccountToken(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     used_at: Mapped[datetime | None] = mapped_column(DateTime)
     meta: Mapped[dict] = mapped_column(JSON, default=dict)  # z. B. bestätigte E-Mail-Adresse
+
+
+class AccessCode(Base):
+    """Börsenpass: Einmal-Zugangscode für die private Seite (nur der Inhaber vergibt ihn).
+
+    * `code_hash` – HMAC-SHA256 des normalisierten Codes (Suche beim Einlösen).
+    * `code_enc`  – verschlüsselter Klartext (Fernet), damit der Inhaber freie Codes erneut anzeigen und
+      kopieren kann. Wird beim Einlösen bzw. Sperren gelöscht – danach existiert der Code nirgends mehr.
+    * Ein Code = eine Person = ein Gerät: Beim Einlösen entsteht ein Gastkonto mit einer langen Sitzung
+      (Gerät gemerkt). Sperren beendet diese Sitzung sofort.
+    """
+    __tablename__ = "access_codes"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    code_enc: Mapped[str | None] = mapped_column(String(255))
+    hint: Mapped[str] = mapped_column(String(8))  # letzte 4 Zeichen, zum Wiedererkennen
+    label: Mapped[str | None] = mapped_column(String(64))  # z. B. „Jonas“ (vom Inhaber vergeben)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    created_by: Mapped[int | None] = mapped_column(Integer)
+    redeemed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime)

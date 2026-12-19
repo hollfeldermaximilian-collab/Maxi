@@ -2,6 +2,7 @@
 
 * `news.ingest`   – Quellen abrufen (RSS, Finnhub, YouTube, Podcasts, Reddit), je Quelle eigenes Intervall
 * `news.company`  – Finnhub-Unternehmensnachrichten für Watchlist/Portfolio
+* `news.yahoo`    – Yahoo-Finance-Nachrichten je Aktie (private Seite; Herausgeber werden einzeln bewertet)
 * `news.analyze`  – Deduplizierung/Cluster, Klassifikation, Relevanz, Seriosität, Entitäten, Alarme
 * `news.trends`   – Trend Scout (Themen-Wachstum, neue Themen ohne Codeänderung)
 * `news.graph`    – Unternehmensgraph: Finnhub-Peers, gemeinsame Nennungen (unbestätigt)
@@ -44,6 +45,21 @@ def company(ctx: JobContext, payload: dict) -> dict:
                 idem_key=f"news.analyze@company:{utcnow().strftime('%Y-%m-%dT%H:%M')}")
     res.pop("new_ids", None)
     return res | {"watch": len(ids)}
+
+
+@job("news.yahoo", queue="io", schedule=Every(seconds=600), timeout=300, max_attempts=2, provider="yahoo_public",
+     description="Yahoo-Finance-Nachrichten je Aktie (Watchlist/Portfolio zuerst, dann rotierend alle Aktien)")
+def yahoo_news(ctx: JobContext, payload: dict) -> dict:
+    from . import yahoo
+
+    watch = watch_set(ctx.db)
+    ids = sorted(set(yahoo.default_universe(ctx.db)) | watch)
+    res = yahoo.company_news(ctx.db, ids, priority=watch)
+    if res.get("new"):
+        enqueue(ctx.db, "news.analyze", {"reason": "yahoo"},
+                idem_key=f"news.analyze@yahoo:{utcnow().strftime('%Y-%m-%dT%H:%M')}")
+    res.pop("new_ids", None)
+    return res | {"werte": len(ids), "watch": len(watch)}
 
 
 @job("news.analyze", queue="analysis", schedule=Every(seconds=300, setting="news_analysis"), timeout=600,

@@ -7,6 +7,9 @@
     python -m mi_api.cli list-users
     python -m mi_api.cli init-db                            # nur Entwicklung/Demo (Betrieb: alembic upgrade head)
     python -m mi_api.cli seed-instruments                   # Instrumentenstamm anlegen (idempotent)
+    python -m mi_api.cli codes                              # Börsenpass-Codes zeigen (legt die 10 Start-Codes an)
+    python -m mi_api.cli codes --neu 3 --name Jonas         # weitere Codes erzeugen
+    python -m mi_api.cli codes --sperren 4                  # Code Nr. 4 sperren (Gerät wird abgemeldet)
 """
 from __future__ import annotations
 
@@ -148,6 +151,43 @@ def cmd_seed_instruments(args) -> int:
     return 0
 
 
+def cmd_codes(args) -> int:
+    """Börsenpass-Codes anzeigen, erzeugen oder sperren (private Seite)."""
+    from mi.platform import access_codes
+
+    with session_scope() as db:
+        if args.sperren is not None:
+            from mi.models_platform import AccessCode
+
+            row = db.get(AccessCode, args.sperren)
+            if row is None:
+                print(f"Code Nr. {args.sperren} gibt es nicht.", file=sys.stderr)
+                return 1
+            ended = access_codes.revoke(db, row)
+            audit(db, "code.revoke", target=f"code:{row.id}", sessions=ended, via="cli")
+            print(f"Code Nr. {row.id} gesperrt" + (f" – {ended} Gerät abgemeldet." if ended else "."))
+            return 0
+        created = access_codes.ensure_start_codes(db)
+        if created:
+            audit(db, "code.start", count=created, via="cli")
+            print(f"{created} Start-Codes angelegt.")
+        if args.neu:
+            made = access_codes.create_codes(db, args.neu, label=args.name)
+            audit(db, "code.create", count=len(made), via="cli")
+            print(f"{len(made)} neue Codes angelegt.")
+        rows = access_codes.list_codes(db)
+        status_text = {"frei": "frei", "eingeloest": "eingelöst", "gesperrt": "gesperrt"}
+        print(f"\n{access_codes.NAME} – {len(rows)} Codes (jeder Code funktioniert genau einmal, auf einem Gerät)\n")
+        for r in rows:
+            v = access_codes.view(db, r)
+            shown = v["code"] or f"…{r.hint}"
+            extra = ""
+            if v["device"]:
+                extra = f"  Gerät: {v['device']['name']}, zuletzt {v['device']['last_seen_at'] or '–'}"
+            print(f"  Nr. {r.id:>3}  {shown:<20} {status_text[v['status']]:<10} {r.label or ''}{extra}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m mi_api.cli", description="malinpaulainvestieren – Verwaltung")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -169,6 +209,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("init-db", help="Tabellen und Instrumentenstamm anlegen (Entwicklung)").set_defaults(fn=cmd_init_db)
     sub.add_parser("seed-instruments", help="Instrumentenstamm anlegen (idempotent)").set_defaults(
         fn=cmd_seed_instruments)
+    k = sub.add_parser("codes", help="Börsenpass-Codes zeigen/erzeugen/sperren")
+    k.add_argument("--neu", type=int, default=0, help="so viele neue Codes erzeugen (1–20)")
+    k.add_argument("--name", default=None, help="Name für die neuen Codes, z. B. Jonas")
+    k.add_argument("--sperren", type=int, default=None, metavar="NR", help="Code mit dieser Nummer sperren")
+    k.set_defaults(fn=cmd_codes)
     args = p.parse_args(argv)
     return int(args.fn(args) or 0)
 

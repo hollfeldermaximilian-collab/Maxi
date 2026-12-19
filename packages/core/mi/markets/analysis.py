@@ -123,7 +123,7 @@ def _source_visible(s: dict) -> bool:
 
 def _derived_ok(sources: list[dict]) -> bool:
     """Berechnungen aus lizenzierten Kursdaten brauchen das "Derived Data"-Recht."""
-    if licensing.viewer_privileged():
+    if licensing.viewer_sees_all_data():
         return True
     for s in sources:
         if s.get("kind") != "quote" or s.get("license") in ("demo", licensing.PUBLIC_DOMAIN):
@@ -135,7 +135,7 @@ def _derived_ok(sources: list[dict]) -> bool:
 
 def visible(sources: list[dict], derived: bool) -> bool:
     if not sources:
-        return licensing.viewer_privileged()
+        return licensing.viewer_sees_all_data()
     if not all(_source_visible(s) for s in sources):
         return False
     return _derived_ok(sources) if derived else True

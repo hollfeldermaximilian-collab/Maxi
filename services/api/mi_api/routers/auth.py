@@ -8,6 +8,10 @@ Alle übrigen Routen verlangen `current_user`.
 Jeder darf sich registrieren (Rolle "user", Schalter REGISTRATION_OPEN, nur mit E-Mail-Versand).
 Der Eigentümer wird weiterhin ausschließlich per CLI angelegt. Antworten verraten nie, ob eine
 E-Mail-Adresse bereits registriert ist.
+
+Private Seite (PRIVATE_MODE, Standard): keine Registrierung; die Passwort-Anmeldung gilt nur für
+Inhaber/Admin. Gäste kommen ausschließlich mit einem Börsenpass hinein: POST /auth/code löst den
+Einmal-Code ein und merkt das Gerät (lange, gleitende Sitzung im HttpOnly-Cookie).
 """
 from __future__ import annotations
 
@@ -19,7 +23,7 @@ from mi import settings_store
 from mi.config import get_settings
 from mi.models import RecoveryCode, User, UserSession, utcnow
 from mi.models_platform import UserSecurity
-from mi.platform import accounts, legal, totp
+from mi.platform import access_codes, accounts, legal, totp
 from mi.platform import defaults as _defaults  # noqa: F401  (registriert "legal")
 from mi.platform.audit import audit
 from mi.platform.mail import MailError
@@ -30,6 +34,7 @@ from mi.platform.policy import (
     app_info,
     is_privileged_role,
     lock_duration,
+    private_mode,
     require_2fa,
 )
 from mi.platform.security import (
@@ -90,7 +95,8 @@ def _cookie_max_age(user: User | None = None) -> int:
     return int(session_limits(user.role)[0].total_seconds())
 
 
-def _session_payload(user: User | None, sess: UserSession | None) -> dict:
+def _session_payload(user: User | None, sess: UserSession | None, guest=None) -> dict:
+    """`guest` = Börsenpass (AccessCode) des Gastkontos, falls es eines ist."""
     if user is None or sess is None:
         return {"authenticated": False, "mfa_required": False, "user": None, "csrf_token": None,
                 "app": app_info(False)}
@@ -100,7 +106,9 @@ def _session_payload(user: User | None, sess: UserSession | None) -> dict:
         "mfa_required": not sess.mfa_passed,
         "user": {"id": user.id, "username": user.username, "role": user.role,
                  "totp_enabled": bool(user.totp_enabled),
-                 "email_verified": bool(user.email_verified_at) or is_privileged_role(user.role)}
+                 "email_verified": bool(user.email_verified_at) or is_privileged_role(user.role) or guest is not None,
+                 "guest": guest is not None,
+                 "display_name": (guest.label if guest is not None and guest.label else None) or user.username}
         if sess.mfa_passed else None,
         "csrf_token": sess.csrf_token,
         "app": app_info(setup and bool(sess.mfa_passed)),
@@ -178,6 +186,10 @@ def _register_failure(db: Session, user: User) -> None:
 
 
 # --------------------------------------------------------------------------- Modelle
+class PassCodeBody(BaseModel):
+    code: str = Field(min_length=1, max_length=64, description="Börsenpass, z. B. MPI-7K3Q-9XWD-2HFA")
+
+
 class LoginBody(BaseModel):
     username: str = Field(min_length=1, max_length=254, description="Benutzername oder E-Mail-Adresse")
     password: str = Field(min_length=1, max_length=1024)
@@ -249,6 +261,11 @@ def login(body: LoginBody, request: Request, response: Response, db: Session = D
             raise ApiError(423, "gesperrt", "Zu viele Fehlversuche – Konto vorübergehend gesperrt",
                            {"locked_until": iso(user.locked_until)})
         raise ApiError(401, "anmeldung_fehlgeschlagen", "Benutzername/E-Mail oder Passwort falsch")
+    if private_mode() and not is_privileged_role(user.role):
+        # Private Seite: Passwort-Anmeldung nur für den Inhaber – gleiche Antwort wie bei falschem Passwort
+        audit(db, "login.privat_abgelehnt", user_id=user.id, ip=ip)
+        db.commit()
+        raise ApiError(401, "anmeldung_fehlgeschlagen", "Benutzername/E-Mail oder Passwort falsch")
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(body.password)
     user.failed_logins = 0
@@ -307,14 +324,43 @@ def totp_verify(body: TotpBody, request: Request, response: Response, db: Sessio
     return out
 
 
+@router.post("/code", dependencies=[Depends(rate_limit("code", 5, 60)), Depends(rate_limit("code_h", 30, 3600))])
+def redeem_code(body: PassCodeBody, request: Request, response: Response, db: Session = Depends(get_db)):
+    """Börsenpass einlösen (nur privater Modus): verbraucht den Code und merkt dieses Gerät."""
+    ip = client_ip(request)
+    if not private_mode():
+        raise ApiError(404, "nicht_gefunden", "Nicht gefunden")
+    found = access_codes.redeem(db, body.code)
+    if found is None:
+        audit(db, "code.fail", ip=ip)
+        db.commit()
+        raise ApiError(401, "code_ungueltig", "Dieser Börsenpass ist ungültig oder wurde schon benutzt.")
+    row, user = found
+    token, sess = create_session(db, user, ip, request.headers.get("user-agent"), mfa_passed=True)
+    audit(db, "code.ok", user_id=user.id, ip=ip, target=f"code:{row.id}")
+    _set_cookies(response, token, sess.csrf_token, _cookie_max_age(user))
+    db.commit()
+    return _session_payload(user, sess, guest=row)
+
+
 @router.get("/session")
-def session_info(request: Request, db: Session = Depends(get_db)):
-    sess = resolve_session(db, request.cookies.get(SESSION_COOKIE))
+def session_info(request: Request, response: Response, db: Session = Depends(get_db)):
+    token = request.cookies.get(SESSION_COOKIE)
+    sess = resolve_session(db, token)
     if sess is None:
         return _session_payload(None, None)
     user = db.get(User, sess.user_id)
+    if user is None or (sess.mfa_passed and not access_codes.session_allowed(db, user)):
+        # Privat: altes Konto ohne Börsenpass oder gesperrter Code – wie abgemeldet behandeln
+        _clear_cookies(response)
+        db.commit()
+        return _session_payload(None, None)
+    guest = access_codes.guest_code(db, user) if private_mode() else None
+    if guest is not None and token:
+        # Gerät gemerkt: Cookie bei jeder Nutzung erneuern (gleitend wie die Sitzung)
+        _set_cookies(response, token, sess.csrf_token, _cookie_max_age(user))
     db.commit()
-    return _session_payload(user, sess)
+    return _session_payload(user, sess, guest=guest)
 
 
 @router.post("/logout")

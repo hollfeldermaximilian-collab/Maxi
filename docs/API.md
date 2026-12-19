@@ -9,6 +9,8 @@ nur mit gültiger Sitzung erreichbar.
 
 * **Anmeldung:** `POST /v1/auth/login` setzt das Cookie `mi_session` (HttpOnly, SameSite=Strict, Secure bei HTTPS) und
   `mi_csrf`. Danach ggf. `POST /v1/auth/totp` mit dem Bestätigungscode. Es gibt keine Registrierung, der Owner wird per CLI angelegt.
+  Private Seite (`PRIVATE_MODE`, Standard): Passwort-Anmeldung nur für Inhaber/Admin; Gäste lösen einmalig einen Börsenpass
+  ein (`POST /v1/auth/code`). Ohne gültige Sitzung antworten alle Routen außer `/v1/auth/*` und `/v1/system/health` mit 401.
 * **CSRF:** Jede ändernde Anfrage (POST/PUT/PATCH/DELETE) sendet den Header `X-CSRF-Token` mit dem Wert des Cookies `mi_csrf`.
 * **Fehlerformat:** `{"error": {"code": "…", "message": "…", "details": {…}}}`. Die Meldung ist deutsch, der Code maschinenlesbar.
 * **Paginierung:** `?limit=…&cursor=…` → `{"items": [...], "next_cursor": "…" | null, "total": n}`.
@@ -61,6 +63,15 @@ nur mit gültiger Sitzung erreichbar.
 | GET | `/v1/admin/system` | API, Worker-Heartbeats, Warteschlangen, fehlgeschlagene Jobs |
 | GET | `/v1/admin/usage` | Usage |
 | GET | `/v1/admin/users` | Nutzerzahlen, Registrierungen je Tag, aktive Sitzungen, gesperrte Konten |
+
+### access-codes (nur Inhaber)
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| GET | `/v1/access-codes` | Börsenpässe auflisten (legt beim ersten Aufruf die Start-Codes an) |
+| POST | `/v1/access-codes` | Neue Börsenpässe erzeugen (`count` 1–20, `label`) |
+| PATCH | `/v1/access-codes/{id}` | Bezeichnung ändern |
+| POST | `/v1/access-codes/{id}/revoke` | Pass sperren und Sitzungen des Geräts beenden |
 
 ### alerts
 
@@ -125,6 +136,7 @@ nur mit gültiger Sitzung erreichbar.
 
 | Methode | Pfad | Beschreibung |
 |---|---|---|
+| POST | `/v1/auth/code` | Börsenpass einlösen (nur private Seite; einmalig, merkt das Gerät) |
 | GET | `/v1/auth/legal` | Legal Info |
 | POST | `/v1/auth/login` | Login |
 | POST | `/v1/auth/logout` | Logout |
@@ -209,6 +221,7 @@ nur mit gültiger Sitzung erreichbar.
 | GET | `/v1/instruments/{iid}` | Get Instrument |
 | GET | `/v1/instruments/{iid}/bars` | Get Bars |
 | GET | `/v1/instruments/{iid}/fundamentals` | Get Fundamentals |
+| GET | `/v1/instruments/{iid}/quellen-check` | Bis zu drei seriöse, unabhängige Quellen mit Seriositätseinordnung |
 | GET | `/v1/instruments/{iid}/signals` | Get Signals |
 | GET | `/v1/instruments/{iid}/technicals` | Get Technicals |
 

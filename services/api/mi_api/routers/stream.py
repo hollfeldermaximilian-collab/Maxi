@@ -29,10 +29,12 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from mi import bus
 from mi.data import read, watchdog
+from mi.data.licensing import data_role, is_privileged
 from mi.data.live_access import Viewer, allowed_channels, quote_for
 from mi.db import get_db, session_scope
 from mi.models import AppSetting, User
-from mi.platform.policy import require_2fa
+from mi.platform.access_codes import session_allowed
+from mi.platform.policy import private_mode, require_2fa
 from mi.platform.security import SESSION_COOKIE, resolve_session
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -77,9 +79,9 @@ def viewer_of(user: User | None) -> Viewer:
     if user is None:
         return Viewer()
     role = user.role
-    if require_2fa() and not user.totp_enabled:
+    if require_2fa() and not user.totp_enabled and is_privileged(role):
         role = None  # Einrichtung des zweiten Faktors offen → keine erweiterten Rechte
-    return Viewer(user_id=user.id, role=role)
+    return Viewer(user_id=user.id, role=data_role(role, private_mode()))
 
 
 def _resolve_viewer(token: str | None) -> Viewer:
@@ -90,11 +92,14 @@ def _resolve_viewer(token: str | None) -> Viewer:
         sess = resolve_session(db, token)
         if sess is None or not sess.mfa_passed:
             return Viewer()
-        return viewer_of(db.get(User, sess.user_id))
+        user = db.get(User, sess.user_id)
+        if user is None or not session_allowed(db, user):
+            return Viewer()
+        return viewer_of(user)
 
 
 def _role(viewer: Viewer) -> str | None:
-    return viewer.role if viewer.privileged else None
+    return viewer.role if viewer.full_data else None
 
 
 def _snapshot(db: Session, viewer: Viewer, channels: set[str], ids: list[int], seq: int) -> str:

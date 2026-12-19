@@ -25,7 +25,14 @@ from collections.abc import Callable
 from fastapi import Depends, Request
 from mi.db import get_db  # noqa: F401  (re-export)
 from mi.models import User
-from mi.platform.policy import TWO_FA_EXEMPT_EXACT, TWO_FA_EXEMPT_PREFIXES, is_privileged_role, require_2fa
+from mi.platform.access_codes import is_guest, session_allowed
+from mi.platform.policy import (
+    TWO_FA_EXEMPT_EXACT,
+    TWO_FA_EXEMPT_PREFIXES,
+    is_privileged_role,
+    private_mode,
+    require_2fa,
+)
 from mi.platform.security import CSRF_HEADER, SESSION_COOKIE, resolve_session
 from sqlalchemy.orm import Session
 
@@ -59,7 +66,7 @@ def current_session(request: Request, db: Session = Depends(get_db)):
 
 def current_user(request: Request, sess=Depends(current_session), db: Session = Depends(get_db)) -> User:
     user = db.get(User, sess.user_id)
-    if user is None:
+    if user is None or not session_allowed(db, user):
         raise ApiError(401, "nicht_angemeldet", "Anmeldung erforderlich")
     path = request.url.path
     exempt = path in TWO_FA_EXEMPT_EXACT or path.startswith(TWO_FA_EXEMPT_PREFIXES)
@@ -82,7 +89,7 @@ def optional_user(request: Request, db: Session = Depends(get_db)) -> User | Non
     if sess is None or not sess.mfa_passed:
         return None
     user = db.get(User, sess.user_id)
-    if user is None:
+    if user is None or not session_allowed(db, user):
         return None
     db.commit()  # last_seen/idle-Verlängerung sichern
     request.state.user_id = user.id
@@ -102,7 +109,7 @@ def optional_user_csrf(request: Request, db: Session = Depends(get_db)) -> User 
         if not sent or not hmac.compare_digest(sent, sess.csrf_token):
             raise ApiError(403, "csrf", "CSRF-Prüfung fehlgeschlagen")
     user = db.get(User, sess.user_id)
-    if user is None:
+    if user is None or not session_allowed(db, user):
         return None
     db.commit()
     request.state.user_id = user.id
@@ -110,19 +117,23 @@ def optional_user_csrf(request: Request, db: Session = Depends(get_db)) -> User 
     return user
 
 
-def require_verified(user: User = Depends(current_user)) -> User:
-    """Persönliche Daten speichern: angemeldet UND E-Mail-Adresse bestätigt."""
-    if not is_privileged_role(user.role) and user.email_verified_at is None:
+def require_verified(user: User = Depends(current_user), db: Session = Depends(get_db)) -> User:
+    """Persönliche Daten speichern: angemeldet UND E-Mail-Adresse bestätigt (Gäste der privaten Seite
+    haben keine E-Mail-Adresse – sie hat der Inhaber per Börsenpass eingeladen)."""
+    if is_privileged_role(user.role) or (private_mode() and is_guest(db, user)):
+        return user
+    if user.email_verified_at is None:
         raise ApiError(403, "email_unbestaetigt",
                        "Bitte zuerst die E-Mail-Adresse bestätigen (Link in der Willkommens-E-Mail)")
     return user
 
 
-def require_verified_writes(request: Request, user: User = Depends(current_user)) -> User:
+def require_verified_writes(request: Request, user: User = Depends(current_user),
+                            db: Session = Depends(get_db)) -> User:
     """Router-Abhängigkeit für persönliche Bereiche: Lesen mit jeder Sitzung, Speichern
     (POST/PUT/PATCH/DELETE) nur mit bestätigter E-Mail-Adresse."""
     if request.method not in SAFE_METHODS:
-        return require_verified(user)
+        return require_verified(user, db)
     return user
 
 

@@ -3,9 +3,17 @@ import { expect, test } from "@playwright/test";
 import { mockApi } from "./mock";
 
 test.describe("Web-Shell", () => {
-  test("ohne Sitzungs-Cookie → Anmeldung", async ({ page }) => {
+  test("ohne Sitzungs-Cookie → Börsenpass (private Seite)", async ({ page }) => {
     await page.goto("/portfolio");
-    await expect(page).toHaveURL(/\/login\?next=%2Fportfolio/);
+    await expect(page).toHaveURL(/\/zugang\?next=%2Fportfolio/);
+    await expect(page.getByRole("heading", { name: "Börsenpass" })).toBeVisible();
+    // kein Benutzername/Passwort für Gäste
+    await expect(page.getByLabel("Benutzername")).toHaveCount(0);
+  });
+
+  test("Inhaber-Anmeldung bleibt unter /login erreichbar", async ({ page }) => {
+    await page.goto("/login");
+    await expect(page.getByLabel("Benutzername")).toBeVisible();
   });
 
   test("Übersicht mit Navigation, Demo-Hinweis und Seitentitel", async ({ page, baseURL }) => {

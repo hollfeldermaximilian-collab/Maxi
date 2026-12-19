@@ -13,7 +13,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from mi import settings_store
-from mi.data.licensing import viewer_privileged
+from mi.data.licensing import viewer_sees_all_data
 from mi.jobs import enqueue
 from mi.models import Instrument, News, NewsCluster, User, utcnow
 from mi.models_news import GRAPH_RELATIONS, GraphEdge, NewsSource, NewsTheme, NewsThemeObservation
@@ -83,7 +83,7 @@ def list_news(
     collapse: bool = Query(False, description="Je Ereigniscluster nur die relevanteste Meldung"),
     db: Session = Depends(get_db),
 ):
-    if not viewer_privileged():  # Bewertungen sind Eigentümerfunktionen – Filter darauf ignorieren
+    if not viewer_sees_all_data():  # öffentlich: Bewertungen sind Eigentümerfunktionen – Filter ignorieren
         info_type, min_relevance, min_credibility, cluster_id, collapse = None, None, None, None, False
     stmt = select(News)
     if instrument_id is not None:
@@ -136,7 +136,7 @@ def list_news(
             uniq.append(n)
         rows = uniq
     views = nread.views(db, rows)
-    if not viewer_privileged():
+    if not viewer_sees_all_data():
         views = [public_news_view(v) for v in views]
     out = page.result(views, total)
     out["filters"] = {"min_credibility_effective": floor,
@@ -435,7 +435,7 @@ def get_news(news_id: int, db: Session = Depends(get_db)):
     if n is None:
         raise not_found("Meldung")
     v = nread.views(db, [n])[0]
-    if not viewer_privileged():  # Besucher/Nutzer: nur Titel, Quelle, Zeit, Link
+    if not viewer_sees_all_data():  # öffentliche Besucher/Nutzer: nur Titel, Quelle, Zeit, Link
         return clean(public_news_view(v))
     rf = n.relevance_factors or {}
     v["relevance_factors_detail"] = {k: rf.get(k) for k in ("neuigkeit", "exposition", "glaubwuerdigkeit",

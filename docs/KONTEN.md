@@ -2,6 +2,23 @@
 
 Stand: 19.12.2026 · Migration `0002` (`migrations/versions/20261219_0002_konten.py`, down_revision `0001`)
 
+## Private Seite mit Börsenpass (`PRIVATE_MODE`, Standard: an)
+
+* **Ohne gültige Sitzung kein Zugang:** Die API antwortet außerhalb von `/v1/auth/*` und `/v1/system/health` mit 401;
+  die Oberfläche leitet jede Seite auf `/zugang` (Börsenpass-Eingabe). Es gibt kein Benutzername/Passwort-Feld.
+* **Inhaber:** meldet sich unter `/login` an („Inhaber-Anmeldung“, kein Link vom Börsenpass-Bildschirm). Passwort-
+  Anmeldung ist nur für Eigentümer/Admin möglich; Registrierung ist geschlossen; alte Nutzerkonten sind gesperrt.
+* **Börsenpass:** `MPI-XXXX-XXXX-XXXX` (12 Zeichen Crockford-Base32, ~60 Bit, `secrets`). Gespeichert als HMAC-SHA256,
+  verschlüsselt nur solange frei. Einlösen ist atomar und genau einmal möglich (`POST /v1/auth/code`, 5/min, 30/h je IP).
+  Es entsteht ein Gastzugang `gast-<id>` ohne Passwort und E-Mail; das Gerät wird über das Sitzungs-Cookie gemerkt
+  (`GUEST_SESSION_DAYS`, Standard 365, gleitend verlängert).
+* **Verwaltung (nur Inhaber):** Einstellungen › Zugangscodes oder `malinpaulainvestieren codes [--neu N] [--name X]
+  [--sperren NR]`. Beim ersten Öffnen entstehen `START_ACCESS_CODES` (10) Codes. Sperren beendet sofort alle Sitzungen
+  des Geräts.
+* **Gäste sehen alle Daten** (Rolle für die Lizenz-Schranke: `mitglied`), auch Yahoo-Kurse und den Quellen-Check;
+  Eigentümerfunktionen (Scores, Top 10, KI, Verwaltung) bleiben beim Inhaber.
+* Abschalten: `PRIVATE_MODE=false` (öffentliche Info-Seite wie zuvor) und `NEXT_PUBLIC_PRIVATE_SITE=0` beim Web-Build.
+
 ## Rollen und Zugriff
 
 | Bereich | Besucher | Nutzer (`user`) | Eigentümer/Admin |

@@ -148,6 +148,20 @@ CREDIBILITY_BY_DOMAIN: dict[str, float] = {
     "boerse.de": 0.55, "seekingalpha.com": 0.45, "fool.com": 0.4, "benzinga.com": 0.5, "yahoo.com": 0.6,
     "investing.com": 0.55, "businesswire.com": 0.8, "prnewswire.com": 0.75, "globenewswire.com": 0.75, "dgap.de": 0.85,
     "eqs-news.com": 0.85,
+    # Herausgeber, die Yahoo Finance bündelt (Einordnung, kein Wahrheitsurteil)
+    "afp.com": 0.9, "dpa-afx.de": 0.85, "barrons.com": 0.8, "morningstar.com": 0.75, "fortune.com": 0.7,
+    "nytimes.com": 0.8, "cnn.com": 0.7, "investopedia.com": 0.65, "kiplinger.com": 0.65, "investors.com": 0.6,
+    "businessinsider.com": 0.6, "qz.com": 0.6, "coindesk.com": 0.6, "thestreet.com": 0.55, "decrypt.co": 0.5,
+    "zacks.com": 0.45, "simplywall.st": 0.5, "tipranks.com": 0.45, "gurufocus.com": 0.45, "insidermonkey.com": 0.35,
+    "marketbeat.com": 0.4, "investorplace.com": 0.4, "n-tv.de": 0.7, "theglobeandmail.com": 0.75,
+    "foxbusiness.com": 0.6, "sherwood.news": 0.6, "stocktwits.com": 0.4, "telegraph.co.uk": 0.75,
+    "bbc.com": 0.8, "theguardian.com": 0.75, "mtnewswires.com": 0.75, "powermag.com": 0.6, "theinformation.com": 0.75, "axios.com": 0.7,
+    "247wallst.com": 0.4, "tikr.com": 0.4, "barchart.com": 0.45, "accesswire.com": 0.7, "newsfilecorp.com": 0.65,
+}
+# YouTube-Kanäle von Nachrichtensendern (Kanal-ID geprüft) – Video bleibt Video, aber redaktionell verantwortet
+NEWS_CHANNELS: dict[str, tuple[str, float]] = {
+    "UCrp_UI8XtuYfpiqluWLD7Lw": ("CNBC Television", 0.65),
+    "UCIALMKvObZNtJ6AmdCLP7Lg": ("Bloomberg Television", 0.65),
 }
 CREDIBILITY_BY_SOURCE: dict[str, float] = {
     "ezb pressemitteilungen": 1.0, "federal reserve": 1.0, "tagesschau wirtschaft": 0.85, "cnbc top news": 0.75,

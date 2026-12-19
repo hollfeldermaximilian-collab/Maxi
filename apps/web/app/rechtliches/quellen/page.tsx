@@ -61,10 +61,25 @@ export default function QuellenPage() {
           </li>
         ))}
       </ul>
-      <h2>Nachrichten</h2>
+      <h2>Private Seite: Yahoo Finance</h2>
       <p>
-        Nachrichten werden öffentlich nur mit Titel, Quelle, Zeitpunkt und Link zur Originalquelle angezeigt. Die Rechte
-        an den Inhalten liegen bei den jeweiligen Herausgebern.
+        Auf der privaten Seite (nur Inhaber und Gäste mit Börsenpass) sind Kurse, Kursverläufe und Meldungen von Yahoo
+        Finance die Hauptquelle. Genutzt werden nur öffentlich erreichbare Abfragen, nicht kommerziell und für einen
+        kleinen, eingeladenen Kreis. Es handelt sich um eine inoffizielle Quelle: Kurse können je nach Börse verzögert
+        sein und sind entsprechend gekennzeichnet. Daten: Yahoo Finance / jeweilige Börsen; Meldungen: die jeweils
+        genannten Herausgeber.
+      </p>
+      <h2>Nachrichten und Quellen-Check</h2>
+      <p>
+        Nachrichten werden nur mit Titel, Quelle, Zeitpunkt, kurzem Anriss und Link zur Originalquelle angezeigt. Die
+        Rechte an den Inhalten liegen bei den jeweiligen Herausgebern (z. B. Nachrichtenagenturen, Zeitungen,
+        Wirtschaftsredaktionen, YouTube-Kanäle von Nachrichtensendern).
+      </p>
+      <p>
+        Der Quellen-Check nennt je Wert bis zu drei seriöse, voneinander unabhängige Quellen zum Nachlesen. Die
+        Seriosität ist eine Einordnung nach Quellentyp, bekanntem Herausgeber, Autor, Interessenkonflikten, reißerischer
+        Sprache und Bestätigung durch andere Quellen – kein Wahrheitsurteil und keine Anlageberatung.
+        Pressemitteilungen gelten als Angaben des Unternehmens, Blogs, Videos und Foren als Meinung.
       </p>
     </article>
   );

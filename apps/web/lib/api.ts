@@ -16,7 +16,7 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-import { accessFor } from "./access";
+import { entryUrl, isOpenPath } from "./access";
 
 export type QueryParams = Record<string, string | number | boolean | null | undefined>;
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -62,13 +62,10 @@ export function buildUrl(path: string, query?: QueryParams): string {
 let redirecting = false;
 function redirectToLogin() {
   if (typeof window === "undefined" || redirecting) return;
-  if (window.location.pathname.startsWith("/login")) return;
-  if (accessFor(window.location.pathname) === "public") return;
+  if (isOpenPath(window.location.pathname)) return;
   redirecting = true;
-  const next = encodeURIComponent(window.location.pathname + window.location.search);
   // Vollständiges Neuladen beabsichtigt: verwirft allen Client-Zustand der abgelaufenen Sitzung.
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.assign(`/login?next=${next}`);
+  window.location.assign(entryUrl(window.location.pathname + window.location.search));
 }
 
 export async function api<T>(

@@ -9,6 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Button, Field, Input } from "@/components/ui";
+import { CODE_PATH, PRIVATE_SITE } from "@/lib/access";
 import { api, ApiError } from "@/lib/api";
 import { fmtDateTime, fmtTime } from "@/lib/format";
 import type { SessionInfo } from "@/lib/types/core";
@@ -18,7 +19,8 @@ type Step = "laden" | "passwort" | "totp" | "hinweis";
 
 /** Nur interne Pfade als Weiterleitungsziel (kein offener Redirect). */
 export function safeNext(raw: string | null): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\") || raw.startsWith("/login")) return "/";
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\") || raw.startsWith("/login") || raw.startsWith("/zugang"))
+    return "/";
   return raw;
 }
 
@@ -127,7 +129,9 @@ export function LoginForm() {
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-2">
           <Lock className="size-5 text-accent" aria-hidden />
-          <h1 className="text-lg font-semibold tracking-tight">Anmelden bei malinpaulainvestieren</h1>
+          <h1 className="text-lg font-semibold tracking-tight">
+            {PRIVATE_SITE ? "Inhaber-Anmeldung" : "Anmelden bei malinpaulainvestieren"}
+          </h1>
         </div>
 
         {step === "laden" ? (
@@ -249,17 +253,27 @@ export function LoginForm() {
           </div>
         ) : null}
 
-        <p className="mt-10 text-xs leading-relaxed text-muted">
-          Kein Konto?{" "}
-          <Link href="/registrieren" className="text-accent underline-offset-2 hover:underline">
-            Jetzt registrieren
-          </Link>{" "}
-          · Ohne Konto können Sie alle öffentlichen Seiten{" "}
-          <Link href="/" className="text-accent underline-offset-2 hover:underline">
-            lesen
-          </Link>
-          .
-        </p>
+        {PRIVATE_SITE ? (
+          <p className="mt-10 text-xs leading-relaxed text-muted">
+            Nur für den Inhaber. Gäste kommen mit ihrem{" "}
+            <Link href={CODE_PATH} className="text-accent underline-offset-2 hover:underline">
+              Börsenpass
+            </Link>{" "}
+            hinein.
+          </p>
+        ) : (
+          <p className="mt-10 text-xs leading-relaxed text-muted">
+            Kein Konto?{" "}
+            <Link href="/registrieren" className="text-accent underline-offset-2 hover:underline">
+              Jetzt registrieren
+            </Link>{" "}
+            · Ohne Konto können Sie alle öffentlichen Seiten{" "}
+            <Link href="/" className="text-accent underline-offset-2 hover:underline">
+              lesen
+            </Link>
+            .
+          </p>
+        )}
         <nav aria-label="Rechtliches" className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           <Link href="/rechtliches/impressum" className="hover:text-fg">
             Impressum

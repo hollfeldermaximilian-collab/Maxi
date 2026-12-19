@@ -6,6 +6,7 @@ from mi.analytics import fundamental, technical
 from mi.analytics.technical.params import DEFAULT_PARAMS
 from mi.data import licensing, read
 from mi.instruments import service
+from mi.news import quellencheck
 from mi.util import clean
 from sqlalchemy.orm import Session
 
@@ -118,3 +119,15 @@ def get_fundamentals(iid: int, db: Session = Depends(get_db)):
     else:
         snap["factor_scores"] = {}
     return clean(snap)
+
+
+@router.get("/{iid}/quellen-check")
+def get_source_check(iid: int, days: int = Query(quellencheck.WINDOW_DAYS, ge=1, le=60), db: Session = Depends(get_db)):
+    """Bis zu drei seriöse, unabhängige Quellen zum Wert – mit Seriositätseinordnung und Links zum Nachlesen."""
+    inst = _inst(db, iid)
+    if not licensing.viewer_sees_all_data():  # Seriositätsbewertungen nur auf der privaten Seite bzw. für den Inhaber
+        return {"instrument": {"id": inst.id, "ticker": inst.ticker, "name": inst.name}, "available": False,
+                **licensing.locked_block("Quellen-Check")}
+    out = quellencheck.check(db, inst, days=days)
+    out["available"] = True
+    return clean(out)

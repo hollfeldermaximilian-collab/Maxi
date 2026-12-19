@@ -33,6 +33,7 @@ from ..models import utcnow
 from ..models_news import NewsFeedState
 from . import config as news_config
 from .pipeline import ingest_items
+from .text import fold
 
 log = logging.getLogger(__name__)
 
@@ -176,6 +177,21 @@ def _yt_item(raw: dict) -> dict | None:
     return out
 
 
+class ChannelMismatch(ValueError):
+    pass
+
+
+def _expect_channel(fetch, expect: str) -> list[dict]:
+    """Schutz für vorbelegte Kanäle: Gehört der Feed nicht zum erwarteten Sender, wird nichts übernommen."""
+    rows = fetch()
+    want = fold(expect)
+    ok = [r for r in rows if want in fold(str(r.get("channel_title") or r.get("channel") or r.get("author")
+                                              or r.get("source") or ""))]
+    if rows and not ok:
+        raise ChannelMismatch(f"Kanal gehört nicht zu „{expect}“ – Einträge verworfen")
+    return ok
+
+
 def _youtube_specs() -> list[SourceSpec]:
     cfg = settings_store.get("social_sources") or {}
     channels = [c for c in (cfg.get("youtube_channels") or []) if isinstance(c, dict) and c.get("channel_id")]
@@ -197,6 +213,8 @@ def _youtube_specs() -> list[SourceSpec]:
             reason = "Adapter nicht verfügbar (mi.providers.youtube)"
         elif hasattr(mod, "channel_rss"):
             fetch = partial(mod.channel_rss, cid)
+            if c.get("expect"):
+                fetch = partial(_expect_channel, fetch, str(c["expect"]))
         elif has_key and hasattr(mod, "channel_videos"):
             fetch, interval = partial(mod.channel_videos, cid), INTERVALS["youtube_api"]
         else:

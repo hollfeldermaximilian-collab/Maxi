@@ -26,6 +26,9 @@ from contextvars import ContextVar
 PRIVILEGED_ROLES = frozenset({"owner", "admin", "system"})
 VISITOR = "besucher"
 SYSTEM = "system"
+# Privater Modus: eingeladener Gast (Börsenpass). Sieht – wie der Inhaber bei privater Nutzung – alle
+# Daten, hat aber KEINE Eigentümerfunktionen (Ideen, Rankings, KI, Verwaltung bleiben `viewer_privileged`).
+MEMBER = "mitglied"
 
 # Status für Werte, die der Betrachter mangels Lizenz nicht sehen darf (Vertrag mit dem Frontend)
 STATUS = "nicht_lizenziert"
@@ -67,9 +70,22 @@ def is_privileged(role: str | None) -> bool:
     return role in PRIVILEGED_ROLES
 
 
+def sees_all_data(role: str | None) -> bool:
+    """Alle Werte sehen (privat): Inhaber/Admin/System und eingeladene Gäste der privaten Seite."""
+    return is_privileged(role) or role == MEMBER
+
+
+def data_role(role: str | None, private: bool) -> str | None:
+    """Rolle für die Lizenz-Schranke: Im privaten Modus wird jede zugelassene Sitzung ohne
+    Verwaltungsrechte zum Gast (MEMBER) – die Seite ist dann nicht öffentlich."""
+    if role and private and not is_privileged(role):
+        return MEMBER
+    return role
+
+
 def can_view(role: str | None, provider: str | None, license: str | None = None) -> bool:
     """Darf ein Nutzer mit `role` (None/"besucher" = ohne Konto) einen Wert dieser Quelle sehen?"""
-    if is_privileged(role):
+    if sees_all_data(role):
         return True
     if license in ("demo", PUBLIC_DOMAIN):
         return True
@@ -85,7 +101,13 @@ def viewer_role() -> str:
 
 
 def viewer_privileged() -> bool:
+    """Eigentümer/Admin (bzw. System): Eigentümerfunktionen wie Scores, Rankings, KI."""
     return is_privileged(viewer_role())
+
+
+def viewer_sees_all_data() -> bool:
+    """Alle Datenwerte ohne Lizenz-Schranke (Inhaber und Gäste der privaten Seite)."""
+    return sees_all_data(viewer_role())
 
 
 def viewer_can(provider: str | None, license: str | None = None) -> bool:
@@ -113,7 +135,7 @@ def viewer_context(role: str | None) -> Iterator[None]:
 
 def allowed_providers_filter() -> frozenset[str] | None:
     """None = keine Einschränkung (privilegiert); sonst Menge erlaubter Anbieter (plus Demo-Lizenz)."""
-    if viewer_privileged():
+    if viewer_sees_all_data():
         return None
     return public_providers()
 
@@ -152,7 +174,7 @@ def is_locked(obj) -> bool:
 def macro_viewable(provider: str | None, series_license: str | None = "public", notes: str | None = None) -> bool:
     """Makroreihe für den Betrachter sichtbar? FRED wird je Reihe entschieden: nur gemeinfreie
     Reihen (Katalog-Lizenz "public" und kein Urheberrechtsvermerk in den FRED-Notizen)."""
-    if viewer_privileged():
+    if viewer_sees_all_data():
         return True
     p = (provider or "").lower()
     if p == "fred":
@@ -171,7 +193,7 @@ def derived_public() -> bool:
 
     Viele Datenlizenzen trennen Anzeige- und "Derived Data"-Rechte. Standard: aus; der Betreiber
     schaltet es mit PUBLIC_DISPLAY_DERIVED=true frei, wenn der Kursdatenvertrag das erlaubt."""
-    if viewer_privileged():
+    if viewer_sees_all_data():
         return True
     return os.environ.get("PUBLIC_DISPLAY_DERIVED", "").strip().lower() in {"1", "true", "yes", "ja", "on"}
 

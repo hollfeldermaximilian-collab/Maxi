@@ -20,7 +20,7 @@ from ..config import get_settings
 from ..models import User, UserSession, utcnow
 from ..models_platform import AccountToken
 from .mail import MailError, can_send, send_mail
-from .policy import registration_open
+from .policy import private_mode, registration_open
 from .security import token_hash
 
 # Bei inhaltlicher Änderung der Texte (apps/web/app/rechtliches/*) Version erhöhen
@@ -56,6 +56,8 @@ def username_problems(username: str) -> list[str]:
 
 def registration_status() -> dict:
     """{"open": bool, "reason": str | None} – geschlossen per Schalter oder ohne E-Mail-Versand."""
+    if private_mode():
+        return {"open": False, "reason": "Private Seite – Zugang nur mit einem Börsenpass vom Inhaber."}
     if not registration_open():
         return {"open": False, "reason": "Die Registrierung ist derzeit geschlossen."}
     if not can_send():

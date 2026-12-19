@@ -72,6 +72,10 @@ export type SessionUser = {
   totp_enabled: boolean;
   /** Eigentümer/Admin immer true; Nutzer erst nach Bestätigung der E-Mail-Adresse. */
   email_verified?: boolean;
+  /** Gast der privaten Seite (per Börsenpass hereingekommen, ohne Passwort und E-Mail). */
+  guest?: boolean;
+  /** Anzeigename: Name, den der Inhaber dem Börsenpass gegeben hat, sonst der Benutzername. */
+  display_name?: string;
 };
 
 export type SessionInfo = {
@@ -87,6 +91,7 @@ export type SessionInfo = {
     registration_open?: boolean;
     registration_reason?: string | null;
     legal_complete?: boolean;
+    private?: boolean;
   };
 };
 

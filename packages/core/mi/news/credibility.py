@@ -43,6 +43,8 @@ AGENCY_DOMAINS = {"reuters.com", "apnews.com", "dpa.com", "afp.com", "dpa-afx.de
 PR_DOMAINS = {"businesswire.com", "prnewswire.com", "globenewswire.com", "dgap.de", "eqs-news.com"}
 
 HIGH, MEDIUM = 70.0, 45.0
+# Quellenschlüssel von Aggregatoren für Herausgeber, die (noch) keiner Domain zugeordnet sind
+AGGREGATOR_KEYS = {"yahoo_public": "Yahoo Finance"}
 
 _CONFLICT = re.compile(
     r"\b(anzeige|werbung|werbelink|sponsored|gesponsert|sponsor\w*|in kooperation mit|paid partnership|affiliate\w*|"
@@ -143,7 +145,12 @@ def rate(db: Session, *, source_key: str | None, media_type: str | None, source:
     factors: list[dict] = []
     mt = media_type if media_type in MEDIA_TYPES else None
     known = mt is not None
-    host = _host(url) or (source_key[7:] if source_key and source_key.startswith("domain:") else "")
+    # Herausgeber-Domain aus dem Quellenschlüssel zuerst: Bei Aggregatoren (Yahoo Finance) zeigt der Link auf den
+    # Aggregator, bewertet wird aber der eigentliche Herausgeber (z. B. domain:reuters.com).
+    # Unbekannter Herausgeber über einen Aggregator (z. B. "yahoo_public:<Name>"): weder die Aggregator-Domain noch
+    # ein vermuteter Medientyp dürfen ihm Seriosität leihen.
+    via = next((name for p, name in AGGREGATOR_KEYS.items() if source_key and source_key.startswith(p + ":")), None)
+    host = "" if via else ((source_key[7:] if source_key and source_key.startswith("domain:") else "") or _host(url))
 
     # 1) Quellentyp (+ bekannte Domains)
     base = float(BASE_BY_TYPE.get(mt or "", 50))
@@ -157,9 +164,19 @@ def rate(db: Session, *, source_key: str | None, media_type: str | None, source:
     if domain_val is not None and mt in (None, "artikel", "fachmedium", "agentur", "offiziell", "pressemitteilung"):
         base = domain_val
         known = True
+    elif domain_val is not None and mt in ("blog", "newsletter"):
+        base = min(base, domain_val)  # bekannte Meinungsportale nie besser als ein Blog, schwache schlechter
+    if via:
+        base, known = min(base, 50.0), False
+    channel = lexicon.NEWS_CHANNELS.get(source_key[8:]) if source_key and source_key.startswith("youtube:") else None
+    if channel is not None and mt == "video":
+        base = max(base, channel[1] * 100)
+        known = True
     factors.append({"name": "quellentyp", "effect": round(base, 1),
                     "text": f"Quellentyp: {MEDIA_TYPE_LABELS.get(mt or '', 'unbekannt')}"
-                            + (f" ({host})" if domain_val is not None else "")})
+                            + (f" ({host})" if domain_val is not None else "")
+                            + (f" – Kanal des Nachrichtensenders {channel[0]}" if channel else "")
+                            + (f" – Herausgeber unbekannt (gefunden über {via})" if via else "")})
     score = base
 
     # 2) Transparenz

@@ -45,6 +45,10 @@ DEFAULT_RSS_FEEDS = [
     {"name": "MarketWatch", "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories", "lang": "en"},
     {"name": "EZB Pressemitteilungen", "url": "https://www.ecb.europa.eu/rss/press.html", "lang": "en"},
     {"name": "Federal Reserve", "url": "https://www.federalreserve.gov/feeds/press_all.xml", "lang": "en"},
+    # Wirtschaftsredaktionen (Internetberichte; Titel, Anriss, Link – Herausgeber-RSS)
+    {"name": "FAZ Wirtschaft", "url": "https://www.faz.net/rss/aktuell/wirtschaft/", "lang": "de"},
+    {"name": "SPIEGEL Wirtschaft", "url": "https://www.spiegel.de/wirtschaft/index.rss", "lang": "de"},
+    {"name": "n-tv Wirtschaft", "url": "https://www.n-tv.de/wirtschaft/rss", "lang": "de"},
 ]
 
 DEFAULTS: dict[str, Any] = {
@@ -110,7 +114,8 @@ DEFAULTS: dict[str, Any] = {
         "youtube": True,  # YouTube Data API v3 + Kanal-RSS (nur Metadaten/Beschreibungen)
         "podcasts": True,  # Podcast-/Blog-/Newsletter-RSS
         "reddit": False,  # optional, eigene API-Zugangsdaten nötig
-        "yahoo_public": settings.ENABLE_YAHOO_PUBLIC,  # inoffiziell, standardmäßig aus
+        # inoffiziell: öffentlich standardmäßig aus; auf der privaten Seite (PRIVATE_MODE) die Hauptquelle
+        "yahoo_public": bool(settings.ENABLE_YAHOO_PUBLIC or settings.PRIVATE_MODE),
     },
     # Monatsbudget in USD; bei "soft" werden teure Analysen reduziert, bei "hard" gestoppt.
     "budget": {

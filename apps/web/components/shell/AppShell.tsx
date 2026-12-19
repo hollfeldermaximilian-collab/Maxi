@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button";
-import { accessFor, allows, viewerOf } from "@/lib/access";
+import { accessFor, allows, entryUrl, PRIVATE_SITE, viewerOf } from "@/lib/access";
 import { api, ApiError, useApi } from "@/lib/api";
 import { useLocalStorage, useMediaQuery, writeLocal } from "@/lib/browser";
 import { SessionContext } from "@/lib/session";
@@ -73,13 +73,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const access = accessFor(pathname);
   const anonymous =
     (session.error instanceof ApiError && session.error.status === 401) || (info !== undefined && info !== null && !info.authenticated);
-  // Öffentliche Seiten bleiben für Besucher sichtbar; nur angefangene Zwei-Faktor-Anmeldungen und
-  // persönliche/Eigentümer-Seiten führen zur Anmeldung.
-  const unauth = anonymous && (access !== "public" || !!info?.mfa_required);
+  // Private Seite: ohne Sitzung immer zum Börsenpass. Öffentlich: Besucher sehen öffentliche Seiten;
+  // nur angefangene Zwei-Faktor-Anmeldungen und persönliche/Eigentümer-Seiten führen zur Anmeldung.
+  const unauth = anonymous && (PRIVATE_SITE || access !== "public" || !!info?.mfa_required);
   useEffect(() => {
     if (!unauth) return;
-    const next = encodeURIComponent(pathname + (typeof window !== "undefined" ? window.location.search : ""));
-    router.replace(info?.mfa_required ? `/login?step=totp&next=${next}` : `/login?next=${next}`);
+    const here = pathname + (typeof window !== "undefined" ? window.location.search : "");
+    router.replace(info?.mfa_required ? `/login?step=totp&next=${encodeURIComponent(here)}` : entryUrl(here));
   }, [unauth, info?.mfa_required, pathname, router]);
 
   const logout = useCallback(async () => {
@@ -98,7 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <FullScreen>
         <Logo className="size-8 motion-safe:animate-pulse-soft" />
         <p className="text-sm text-muted" role="status">
-          {unauth ? "Weiterleitung zur Anmeldung …" : "Sitzung wird geprüft …"}
+          {unauth ? (PRIVATE_SITE ? "Weiter zum Börsenpass …" : "Weiterleitung zur Anmeldung …") : "Sitzung wird geprüft …"}
         </p>
       </FullScreen>
     );

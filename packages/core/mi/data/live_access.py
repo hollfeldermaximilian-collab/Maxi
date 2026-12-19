@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import licensing
-from .licensing import can_view, is_privileged
+from .licensing import can_view, is_privileged, sees_all_data
 
 PUBLIC_CHANNELS = frozenset({"quotes", "system"})
 MEMBER_CHANNELS = PUBLIC_CHANNELS | {"news", "alerts", "portfolio", "jobs"}
@@ -37,6 +37,11 @@ class Viewer:
     @property
     def privileged(self) -> bool:
         return is_privileged(self.role)
+
+    @property
+    def full_data(self) -> bool:
+        """Alle Kurswerte ohne Lizenz-Schranke (Inhaber bzw. Gast der privaten Seite)."""
+        return sees_all_data(self.role)
 
     @property
     def member(self) -> bool:

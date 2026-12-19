@@ -41,8 +41,16 @@ class Settings(BaseSettings):
     USER_SESSION_IDLE_MINUTES: int = 4320  # 3 Tage
 
     # Öffentliche Registrierung (Konten mit Rolle "user"). Ohne SMTP bleibt sie geschlossen
-    # (außer APP_ENV=development/test: Bestätigungslinks landen dann im Log).
+    # (außer APP_ENV=development/test: Bestätigungslinks landen dann im Log). Im privaten Modus immer zu.
     REGISTRATION_OPEN: bool = True
+
+    # Private Seite (Standard): Ohne Anmeldung ist nichts erreichbar außer dem Code-Bildschirm,
+    # der Inhaber-Anmeldung und den Rechtstexten. Gäste kommen nur mit einem Börsenpass (Einmal-Code,
+    # vom Inhaber vergeben) hinein; das Gerät bleibt GUEST_SESSION_DAYS lang gemerkt (bei jeder
+    # Nutzung verlängert). Mit PRIVATE_MODE=false gilt wieder die öffentliche Seite mit Registrierung.
+    PRIVATE_MODE: bool = True
+    GUEST_SESSION_DAYS: int = 365
+    START_ACCESS_CODES: int = 10
 
     # Anbieterkennzeichnung (§ 5 DDG) – NIE im Code erfinden; leer = Warnung für den Admin
     IMPRESSUM_NAME: str | None = None
