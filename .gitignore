@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+data/
+!data/.gitkeep
+.env
+*.egg-info/
+build/
+node_modules/
+apps/web/.next*/
+apps/web/.shell-ready
+*.tsbuildinfo
+infra/backups/
