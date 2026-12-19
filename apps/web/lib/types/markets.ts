@@ -170,7 +170,7 @@ export type CryptoGlobal = {
 export type FxMatrix = { as_of: string; currencies: string[]; matrix: (number | null)[][]; pairs: AssetRow[]; note: string };
 
 export type MarketAnalysis = {
-  status: "ok" | "keine_analyse";
+  status: "ok" | "keine_analyse" | "nicht_lizenziert";
   reason?: string;
   analysis: {
     id: number;

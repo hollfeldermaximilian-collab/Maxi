@@ -1,5 +1,6 @@
 "use client";
 import { Badge } from "@/components/ui/Badge";
+import { isLicenseLocked, LicenseLocked } from "@/components/ui/Locked";
 import { Panel } from "@/components/ui/Panel";
 import { Empty, ErrorState, Loading } from "@/components/ui/States";
 import { fmtDateTime, fmtNumber } from "@/lib/format";
@@ -12,6 +13,7 @@ export function MarketAnalysisPanel({ compact = false }: { compact?: boolean }) 
   const body = (() => {
     if (q.isLoading) return <Loading rows={3} />;
     if (q.error) return <ErrorState error={q.error} retry={() => q.refetch()} />;
+    if (isLicenseLocked(q.data)) return <LicenseLocked reason="Die Marktanalyse beruht auf Kursdaten, deren Anzeige ohne lizenzierte Datenquelle nicht erlaubt ist." />;
     const a = q.data?.analysis;
     if (!a) return <Empty title="Noch keine Marktanalyse" hint={q.data?.reason} />;
     const facts = compact ? a.facts.slice(0, 4) : a.facts;

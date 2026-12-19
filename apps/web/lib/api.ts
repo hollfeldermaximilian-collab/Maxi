@@ -3,7 +3,8 @@
  * API-Client (Vertrag docs/CONTRACTS.md §6).
  * - path beginnt mit "/v1/…" und wird als "/api/v1/…" (gleiche Herkunft) aufgerufen.
  * - Zustandsändernde Anfragen senden X-CSRF-Token aus dem Cookie mi_csrf.
- * - 401 außerhalb von /v1/auth/* leitet zur Anmeldung weiter.
+ * - 401 außerhalb von /v1/auth/* leitet nur auf persönlichen bzw. Eigentümer-Seiten zur Anmeldung weiter;
+ *   öffentliche Seiten bleiben für Besucher sichtbar (der Fehler geht an den Aufrufer).
  * - Fehler kommen als ApiError({status, code, message, details}).
  */
 import {
@@ -14,6 +15,8 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
+
+import { accessFor } from "./access";
 
 export type QueryParams = Record<string, string | number | boolean | null | undefined>;
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -60,6 +63,7 @@ let redirecting = false;
 function redirectToLogin() {
   if (typeof window === "undefined" || redirecting) return;
   if (window.location.pathname.startsWith("/login")) return;
+  if (accessFor(window.location.pathname) === "public") return;
   redirecting = true;
   const next = encodeURIComponent(window.location.pathname + window.location.search);
   // Vollständiges Neuladen beabsichtigt: verwirft allen Client-Zustand der abgelaufenen Sitzung.

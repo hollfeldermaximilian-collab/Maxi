@@ -1,14 +1,14 @@
 "use client";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/cn";
-import { isAdmin, useSession } from "@/lib/session";
+import { useViewer } from "@/lib/session";
 
-import { isActive, NAV, SECONDARY, type NavItem } from "./nav";
+import { isActive, lockedForVisitor, navFor, SECONDARY, visibleNav, type NavItem } from "./nav";
 
-function NavLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: boolean; onNavigate?: () => void }) {
+function NavLink({ item, collapsed, locked = false, onNavigate }: { item: NavItem; collapsed: boolean; locked?: boolean; onNavigate?: () => void }) {
   const pathname = usePathname() ?? "/";
   const active = isActive(pathname, item.href);
   const Icon = item.icon;
@@ -17,7 +17,7 @@ function NavLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: bo
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      title={collapsed ? item.label : undefined}
+      title={locked ? `${item.label} – Anmeldung erforderlich` : collapsed ? item.label : undefined}
       className={cn(
         "group relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors duration-150",
         active ? "bg-surface-2 text-fg" : "text-muted hover:bg-surface hover:text-fg",
@@ -27,25 +27,31 @@ function NavLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: bo
       {active ? <span aria-hidden className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-accent" /> : null}
       <Icon className="size-4 shrink-0" aria-hidden />
       {collapsed ? <span className="sr-only">{item.label}</span> : <span className="truncate">{item.label}</span>}
+      {locked ? (
+        <>
+          {collapsed ? null : <Lock className="ml-auto size-3 shrink-0 text-faint" aria-hidden />}
+          <span className="sr-only"> (Anmeldung erforderlich)</span>
+        </>
+      ) : null}
     </Link>
   );
 }
 
 export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
-  const session = useSession();
-  const items = NAV.filter((n) => !n.adminOnly || isAdmin(session));
+  const viewer = useViewer();
+  const items = navFor(viewer);
   return (
     <>
       <ul className="flex flex-col gap-0.5">
         {items.map((n) => (
           <li key={n.href}>
-            <NavLink item={n} collapsed={collapsed} onNavigate={onNavigate} />
+            <NavLink item={n} collapsed={collapsed} locked={lockedForVisitor(n, viewer)} onNavigate={onNavigate} />
           </li>
         ))}
       </ul>
       <div className="my-3 border-t border-line" />
       <ul className="flex flex-col gap-0.5" aria-label="Weitere Seiten">
-        {SECONDARY.map((n) => (
+        {visibleNav(SECONDARY, viewer).map((n) => (
           <li key={n.href}>
             <NavLink item={n} collapsed={collapsed} onNavigate={onNavigate} />
           </li>

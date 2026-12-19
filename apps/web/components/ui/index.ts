@@ -10,6 +10,7 @@ export { FreshnessBadge } from "./FreshnessBadge";
 export { Input, inputClass } from "./Input";
 export { InstrumentLink } from "./InstrumentLink";
 export { KeyValue } from "./KeyValue";
+export { isLicenseLocked, LICENSE_LABEL, LICENSE_STATUS, LicenseLocked, SignInToSave, useCanSave } from "./Locked";
 export { PageHeader } from "./PageHeader";
 export { Panel } from "./Panel";
 export { ScoreBadge, ratingFor } from "./ScoreBadge";

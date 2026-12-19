@@ -1,6 +1,6 @@
 /** Gemeinsame Typen (Vertrag docs/CONTRACTS.md §6). */
 
-export type FreshnessStatus = "live" | "verzoegert" | "schluss" | "veraltet" | "keine_quelle" | "demo";
+export type FreshnessStatus = "live" | "verzoegert" | "schluss" | "veraltet" | "keine_quelle" | "demo" | "nicht_lizenziert";
 
 export type Freshness = {
   status: FreshnessStatus;
@@ -51,14 +51,29 @@ export type StreamEvent = { seq: number; channel: string; ts: string; data: any 
 
 export type ApiErrorBody = { error: { code: string; message: string; details?: unknown } };
 
-export type SessionUser = { id: number; username: string; role: "owner" | "admin" | "viewer" | string; totp_enabled: boolean };
+export type SessionUser = {
+  id: number;
+  username: string;
+  role: "owner" | "admin" | "user" | string;
+  totp_enabled: boolean;
+  /** Eigentümer/Admin immer true; Nutzer erst nach Bestätigung der E-Mail-Adresse. */
+  email_verified?: boolean;
+};
 
 export type SessionInfo = {
   authenticated: boolean;
   mfa_required?: boolean;
   user: SessionUser | null;
   csrf_token?: string | null;
-  app?: { name?: string; version?: string; demo_mode?: boolean; require_2fa_setup?: boolean };
+  app?: {
+    name?: string;
+    version?: string;
+    demo_mode?: boolean;
+    require_2fa_setup?: boolean;
+    registration_open?: boolean;
+    registration_reason?: string | null;
+    legal_complete?: boolean;
+  };
 };
 
 export type NotConfiguredBody = { status: "nicht_konfiguriert"; reason: string; action?: string };

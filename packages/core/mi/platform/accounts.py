@@ -113,10 +113,10 @@ def send_verification(db: Session, user: User, email: str | None = None) -> str:
     raw = issue_token(db, user, "verify", VERIFY_TTL, {"email": to})
     link = f"{base_url()}/email-bestaetigen?token={raw}"
     text = (f"Hallo {user.username},\n\n"
-            f"bitte bestätige deine E-Mail-Adresse für Sharevane, indem du diesen Link öffnest:\n\n{link}\n\n"
+            f"bitte bestätigen Sie Ihre E-Mail-Adresse für Sharevane, indem Sie diesen Link öffnen:\n\n{link}\n\n"
             "Der Link ist 24 Stunden gültig und kann nur einmal verwendet werden.\n"
-            "Erst nach der Bestätigung kannst du Watchlists, Portfolios und Alarme speichern.\n\n"
-            "Falls du dich nicht registriert hast, ignoriere diese E-Mail – ohne Bestätigung wird "
+            "Erst nach der Bestätigung können Sie Watchlists, Portfolios und Alarme speichern.\n\n"
+            "Falls Sie sich nicht registriert haben, ignorieren Sie diese E-Mail – ohne Bestätigung wird "
             "das Konto nicht freigeschaltet.\n")
     return send_mail(to, "Sharevane: E-Mail-Adresse bestätigen", text)
 
@@ -127,8 +127,8 @@ def send_reset(db: Session, user: User) -> str:
     raw = issue_token(db, user, "reset", RESET_TTL)
     link = f"{base_url()}/passwort-zuruecksetzen?token={raw}"
     text = (f"Hallo {user.username},\n\n"
-            f"für dein Sharevane-Konto wurde das Zurücksetzen des Passworts angefordert:\n\n{link}\n\n"
+            f"für Ihr Sharevane-Konto wurde das Zurücksetzen des Passworts angefordert:\n\n{link}\n\n"
             "Der Link ist 1 Stunde gültig und kann nur einmal verwendet werden. Nach dem Zurücksetzen "
             "werden alle angemeldeten Geräte abgemeldet.\n\n"
-            "Falls du das nicht warst, ignoriere diese E-Mail – dein Passwort bleibt unverändert.\n")
+            "Falls Sie das nicht waren, ignorieren Sie diese E-Mail – Ihr Passwort bleibt unverändert.\n")
     return send_mail(user.email, "Sharevane: Passwort zurücksetzen", text)

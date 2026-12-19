@@ -402,11 +402,11 @@ def register(body: RegisterBody, request: Request, db: Session = Depends(get_db)
         try:
             from mi.platform.mail import send_mail
 
-            send_mail(email, "Sharevane: Registrierungsversuch mit deiner E-Mail-Adresse",
-                      "Hallo,\n\nmit deiner E-Mail-Adresse wurde versucht, ein weiteres Sharevane-Konto "
-                      "anzulegen. Du hast bereits ein Konto. Falls du dein Passwort vergessen hast, nutze "
+            send_mail(email, "Sharevane: Registrierungsversuch mit Ihrer E-Mail-Adresse",
+                      "Guten Tag,\n\nmit Ihrer E-Mail-Adresse wurde versucht, ein weiteres Sharevane-Konto "
+                      "anzulegen. Sie haben bereits ein Konto. Falls Sie Ihr Passwort vergessen haben, nutzen Sie "
                       f"„Passwort vergessen“ auf {accounts.base_url()}/passwort-vergessen.\n\n"
-                      "Warst du das nicht, kannst du diese E-Mail ignorieren.\n")
+                      "Waren Sie das nicht, können Sie diese E-Mail ignorieren.\n")
         except MailError:
             pass
         return {"ok": True, "message": _GENERIC_REGISTER}
@@ -449,7 +449,7 @@ def verify_email(body: TokenBody, request: Request, db: Session = Depends(get_db
     user.email_verified_at = utcnow()
     audit(db, "verify.ok", user_id=user.id, ip=client_ip(request), email_changed=changed)
     db.commit()
-    return {"ok": True, "message": "E-Mail-Adresse bestätigt. Du kannst jetzt Daten speichern."}
+    return {"ok": True, "message": "E-Mail-Adresse bestätigt. Sie können jetzt Daten speichern."}
 
 
 @router.post("/resend-verification", dependencies=[Depends(rate_limit("verify_resend", 3, 600))])

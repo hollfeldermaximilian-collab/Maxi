@@ -25,8 +25,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-/** `short`: Kurzlabel für die mobile Leiste. */
-export type NavItem = { href: string; label: string; short?: string; icon: LucideIcon; keywords?: string; adminOnly?: boolean };
+import { accessFor, allows, type Access, type Viewer } from "@/lib/access";
+
+/** `short`: Kurzlabel für die mobile Leiste. `access` wird aus dem Pfad abgeleitet (lib/access.ts). */
+export type NavItem = { href: string; label: string; short?: string; icon: LucideIcon; keywords?: string };
 
 /** Hauptnavigation – Reihenfolge exakt nach Pflichtenheft Kap. 02. */
 export const NAV: NavItem[] = [
@@ -49,7 +51,7 @@ export const NAV: NavItem[] = [
   { href: "/assistent", label: "Assistent", icon: Bot, keywords: "chat frage ki" },
   { href: "/alerts", label: "Alerts", icon: Bell, keywords: "alarme warnungen benachrichtigungen" },
   { href: "/einstellungen", label: "Einstellungen", icon: Settings, keywords: "konto sicherheit schlüssel quellen" },
-  { href: "/admin", label: "Admin", icon: ShieldCheck, keywords: "betrieb jobs datenquellen kosten", adminOnly: true },
+  { href: "/admin", label: "Admin", icon: ShieldCheck, keywords: "betrieb jobs datenquellen kosten" },
 ];
 
 /** Sekundärlinks (nicht Teil der Pflicht-Navigation). */
@@ -59,8 +61,34 @@ export const SECONDARY: NavItem[] = [
   { href: "/rechtliches/risikohinweise", label: "Rechtliches", icon: Activity, keywords: "impressum datenschutz risikohinweise nutzungsbedingungen" },
 ];
 
-/** Untere Leiste auf dem Telefon (5 Kernziele; „Mehr“ öffnet die volle Navigation). */
+/** Untere Leiste auf dem Telefon (5 Kernziele; „Mehr“ öffnet die volle Navigation). Nicht erlaubte Ziele
+ * werden der Reihe nach durch MOBILE_FALLBACK ersetzt. */
 export const MOBILE_PRIMARY = ["/", "/maerkte", "/ideen", "/portfolio"];
+const MOBILE_FALLBACK = ["/aktien", "/nachrichten", "/watchlists"];
+
+export function navAccess(item: NavItem): Access {
+  return accessFor(item.href.split("?")[0]);
+}
+
+/** Einträge, die die Rolle sehen darf. Eigentümer-Bereiche sind für alle anderen unsichtbar. */
+export function visibleNav(items: NavItem[], viewer: Viewer): NavItem[] {
+  return items.filter((n) => allows(viewer, navAccess(n)));
+}
+
+/** Persönliche Einträge, die Besucher sehen, aber erst nach Anmeldung nutzen können. */
+export function lockedForVisitor(item: NavItem, viewer: Viewer): boolean {
+  return viewer === "besucher" && navAccess(item) === "user";
+}
+
+/** Navigation je Rolle: Besucher sehen öffentliche Seiten und – gekennzeichnet – die persönlichen. */
+export function navFor(viewer: Viewer): NavItem[] {
+  return NAV.filter((n) => navAccess(n) !== "owner" || viewer === "owner");
+}
+
+export function mobilePrimary(viewer: Viewer): string[] {
+  const fallback = MOBILE_FALLBACK.filter((h) => allows(viewer, accessFor(h)) && !MOBILE_PRIMARY.includes(h));
+  return MOBILE_PRIMARY.map((h) => (allows(viewer, accessFor(h)) ? h : fallback.shift() ?? null)).filter((h): h is string => !!h);
+}
 
 export function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
