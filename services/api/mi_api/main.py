@@ -73,6 +73,15 @@ def create_app() -> FastAPI:
             raise
         app.include_router(mod.router, prefix="/v1")
         app.state.routers_loaded.append(name)
+
+    def _legal_check() -> None:  # F-KONTEN: fehlende Impressumsangaben beim Start melden
+        try:
+            from mi.platform.legal import startup_check
+        except ImportError:  # pragma: no cover
+            return
+        startup_check()
+
+    app.router.on_startup.append(_legal_check)
     if st.RUN_WORKER_IN_API:  # pragma: no cover - Betriebsoption
         try:
             from mi_worker.embedded import attach  # F-OPS

@@ -23,11 +23,11 @@ from mi.util import clean
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ..deps import current_user, get_db
+from ..deps import current_user, get_db, require_admin
 from ..errors import ApiError, not_found
 from ..pagination import Page
 
-router = APIRouter(tags=["Berichte"], dependencies=[Depends(current_user)])
+router = APIRouter(tags=["Berichte"], dependencies=[Depends(require_admin)])
 
 
 def _show_sources(user: User) -> bool:

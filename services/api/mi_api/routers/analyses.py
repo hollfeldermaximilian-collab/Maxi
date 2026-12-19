@@ -28,11 +28,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..deps import current_user, get_db, require_admin
+from ..deps import get_db, require_admin
 from ..errors import ApiError, not_found
 from ..pagination import Page
 
-router = APIRouter(prefix="/analyses", tags=["KI-Analysen"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/analyses", tags=["KI-Analysen"], dependencies=[Depends(require_admin)])
 
 STATUSES = {"veroeffentlicht", "blockiert"}
 

@@ -1,4 +1,4 @@
-import { AlertTriangle, Clock, FlaskConical, Moon, Unplug } from "lucide-react";
+import { AlertTriangle, Clock, FlaskConical, Lock, Moon, Unplug } from "lucide-react";
 
 import { fmtAge, fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -59,6 +59,11 @@ export function FreshnessBadge({ freshness, compact = false, className }: { fres
     case "demo":
       tone = "text-accent";
       icon = <FlaskConical className="size-3" />;
+      break;
+    case "nicht_lizenziert":
+      // Quelle ohne Anzeigerecht für diese Rolle: keine Werte, keine Zeitangaben
+      tone = "text-faint";
+      icon = <Lock className="size-3" />;
       break;
     default:
       tone = "text-faint";

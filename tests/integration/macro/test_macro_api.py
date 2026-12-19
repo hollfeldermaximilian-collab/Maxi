@@ -26,10 +26,14 @@ class _Ctx:
         pass
 
 
-def test_routes_require_login(anon):
+def test_public_routes_and_owner_reports(anon):
     for path in ("/v1/macro/series", "/v1/macro/dashboard", "/v1/macro/regime", "/v1/sentiment",
-                 "/v1/institutional", "/v1/calendar", "/v1/reports"):
-        assert anon.get(path).status_code == 401, path
+                 "/v1/institutional", "/v1/calendar"):
+        assert anon.get(path).status_code == 200, path
+    assert anon.get("/v1/reports").status_code == 401
+    # Regime/Stimmung sind aus Kursdaten abgeleitet → für Besucher gesperrt (kein Ersatzwert)
+    assert anon.get("/v1/macro/regime").json()["status"] == "nicht_lizenziert"
+    assert anon.get("/v1/sentiment").json()["index"] is None
 
 
 def test_series_catalogue_and_detail_with_vintages(client):

@@ -24,11 +24,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..deps import current_user, get_db, rate_limit
+from ..deps import current_user, get_db, rate_limit, require_admin
 from ..errors import ApiError, not_found
 from ..pagination import Page
 
-router = APIRouter(tags=["Strategien"], dependencies=[Depends(current_user)])
+router = APIRouter(tags=["Strategien"], dependencies=[Depends(require_admin)])
 
 DISCLAIMER = ("Backtest-Ergebnisse sind hypothetisch und keine Garantie für künftige Ergebnisse. "
               "Keine Anlageberatung.")

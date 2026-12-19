@@ -1,0 +1,14 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import { ForgotPasswordForm } from "@/components/platform/AccountForms";
+
+export const metadata: Metadata = { title: "Passwort vergessen" };
+
+export default function Page() {
+  return (
+    <Suspense fallback={null}>
+      <ForgotPasswordForm />
+    </Suspense>
+  );
+}

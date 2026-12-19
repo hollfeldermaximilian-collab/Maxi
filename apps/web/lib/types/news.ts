@@ -83,6 +83,8 @@ export type NewsItem = {
   cluster_id: number | null;
   cluster_size: number | null;
   flags: { injection_verdacht: boolean; zeitstempel_unplausibel: string | null };
+  /** Öffentliche Sicht für Besucher/Nutzer: nur Titel, Quelle, Zeit und Link (keine KI-Felder, Bewertungen). */
+  restricted?: boolean;
 };
 
 export type NewsDetail = NewsItem & {

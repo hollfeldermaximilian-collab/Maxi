@@ -13,6 +13,7 @@ export const STATUS_LABEL: Record<string, { label: string; tone: BadgeTone }> = 
   fehler: { label: "Abruffehler", tone: "negative" },
   nicht_verfuegbar: { label: "nicht verfügbar", tone: "warning" },
   veraltet: { label: "veraltet", tone: "warning" },
+  nicht_lizenziert: { label: "ohne Lizenz", tone: "neutral" },
 };
 
 export function StatusBadge({ status }: { status: string | null | undefined }) {

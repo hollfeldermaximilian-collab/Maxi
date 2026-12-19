@@ -10,6 +10,7 @@ import pandas as pd
 from sqlalchemy.orm import Session
 
 from ..data import read
+from ..data.licensing import redact_quote
 from ..models import Portfolio, Quote, utcnow
 from ..portfolio import service
 from . import montecarlo, stress
@@ -85,7 +86,7 @@ def portfolio_risk(db: Session, portfolio: Portfolio) -> dict:
     # Liquidität
     liq = []
     for r in valued:
-        q = db.get(Quote, r["instrument_id"])
+        q = redact_quote(db.get(Quote, r["instrument_id"]))
         days = liquidity_days(float(r["market_value"]), q.avg_volume_20d if q else None,
                               float(r["price"]) if r["price"] is not None else None,
                               float(r["fx_rate"]) if r["fx_rate"] is not None else 1.0)

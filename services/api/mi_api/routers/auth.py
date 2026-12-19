@@ -1,8 +1,13 @@
 """Anmeldung, Zwei-Faktor, Passwort und Sitzungen (Kap. 18).
 
 Öffentlich (ohne vollständige Sitzung): POST /auth/login, POST /auth/totp, GET /auth/session,
-POST /auth/logout, GET /auth/legal. Alle übrigen Routen verlangen `current_user`.
-Es gibt keine öffentliche Registrierung – der Eigentümer wird per CLI angelegt.
+POST /auth/logout, GET /auth/legal, GET /auth/registration, POST /auth/register,
+POST /auth/verify-email, POST /auth/password/forgot, POST /auth/password/reset.
+Alle übrigen Routen verlangen `current_user`.
+
+Jeder darf sich registrieren (Rolle "user", Schalter REGISTRATION_OPEN, nur mit E-Mail-Versand).
+Der Eigentümer wird weiterhin ausschließlich per CLI angelegt. Antworten verraten nie, ob eine
+E-Mail-Adresse bereits registriert ist.
 """
 from __future__ import annotations
 
@@ -14,10 +19,19 @@ from mi import settings_store
 from mi.config import get_settings
 from mi.models import RecoveryCode, User, UserSession, utcnow
 from mi.models_platform import UserSecurity
+from mi.platform import accounts, legal, totp
 from mi.platform import defaults as _defaults  # noqa: F401  (registriert "legal")
-from mi.platform import totp
 from mi.platform.audit import audit
-from mi.platform.policy import MAX_FAILED_BEFORE_LOCK, PENDING_MFA_MINUTES, app_info, lock_duration, require_2fa
+from mi.platform.mail import MailError
+from mi.platform.policy import (
+    MAX_FAILED_BEFORE_LOCK,
+    PENDING_MFA_MINUTES,
+    ROLE_USER,
+    app_info,
+    is_privileged_role,
+    lock_duration,
+    require_2fa,
+)
 from mi.platform.security import (
     CSRF_COOKIE,
     CSRF_HEADER,
@@ -28,12 +42,13 @@ from mi.platform.security import (
     password_problems,
     resolve_session,
     revoke_session,
+    session_limits,
     token_hash,
     verify_password,
 )
 from mi.util import iso
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from ..deps import client_ip, current_session, current_user, get_db, rate_limit
@@ -69,20 +84,24 @@ def _clear_cookies(response: Response) -> None:
         response.delete_cookie(name, path="/", secure=secure, httponly=http_only, samesite="strict")
 
 
-def _cookie_max_age() -> int:
-    return int(timedelta(days=get_settings().SESSION_DAYS).total_seconds())
+def _cookie_max_age(user: User | None = None) -> int:
+    if user is None:
+        return int(timedelta(days=get_settings().SESSION_DAYS).total_seconds())
+    return int(session_limits(user.role)[0].total_seconds())
 
 
 def _session_payload(user: User | None, sess: UserSession | None) -> dict:
     if user is None or sess is None:
         return {"authenticated": False, "mfa_required": False, "user": None, "csrf_token": None,
                 "app": app_info(False)}
-    setup = require_2fa() and not user.totp_enabled
+    setup = require_2fa() and is_privileged_role(user.role) and not user.totp_enabled
     return {
         "authenticated": bool(sess.mfa_passed),
         "mfa_required": not sess.mfa_passed,
         "user": {"id": user.id, "username": user.username, "role": user.role,
-                 "totp_enabled": bool(user.totp_enabled)} if sess.mfa_passed else None,
+                 "totp_enabled": bool(user.totp_enabled),
+                 "email_verified": bool(user.email_verified_at) or is_privileged_role(user.role)}
+        if sess.mfa_passed else None,
         "csrf_token": sess.csrf_token,
         "app": app_info(setup and bool(sess.mfa_passed)),
     }
@@ -105,7 +124,7 @@ def _rotate(db: Session, response: Response, old: UserSession, user: User, reque
     """Neue Sitzung nach Rechteänderung (Schutz gegen Session Fixation)."""
     revoke_session(db, old.id)
     token, sess = create_session(db, user, client_ip(request), request.headers.get("user-agent"), mfa_passed=True)
-    _set_cookies(response, token, sess.csrf_token, _cookie_max_age())
+    _set_cookies(response, token, sess.csrf_token, _cookie_max_age(user))
     return sess
 
 
@@ -160,8 +179,30 @@ def _register_failure(db: Session, user: User) -> None:
 
 # --------------------------------------------------------------------------- Modelle
 class LoginBody(BaseModel):
-    username: str = Field(min_length=1, max_length=64)
+    username: str = Field(min_length=1, max_length=254, description="Benutzername oder E-Mail-Adresse")
     password: str = Field(min_length=1, max_length=1024)
+
+
+class RegisterBody(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=1024)
+    accept_terms: bool = Field(description="Zustimmung zu den Nutzungsbedingungen")
+    accept_privacy: bool = Field(description="Kenntnisnahme der Datenschutzhinweise")
+    website: str | None = Field(default=None, max_length=200, description="Nicht ausfüllen (Spamschutz)")
+
+
+class TokenBody(BaseModel):
+    token: str = Field(min_length=10, max_length=128)
+
+
+class ForgotBody(BaseModel):
+    login: str = Field(min_length=1, max_length=254, description="Benutzername oder E-Mail-Adresse")
+
+
+class ResetBody(BaseModel):
+    token: str = Field(min_length=10, max_length=128)
+    new_password: str = Field(min_length=1, max_length=1024)
 
 
 class TotpBody(BaseModel):
@@ -188,12 +229,12 @@ class DisableTotpBody(BaseModel):
 def login(body: LoginBody, request: Request, response: Response, db: Session = Depends(get_db)):
     ip = client_ip(request)
     now = utcnow()
-    user = db.scalar(select(User).where(User.username == body.username.strip()))
+    user = _find_login(db, body.username)
     if user is None:
         verify_password(_DUMMY_HASH, body.password)
-        audit(db, "login.fail", target=body.username[:64], ip=ip, reason="unbekannt")
+        audit(db, "login.fail", ip=ip, reason="unbekannt")
         db.commit()
-        raise ApiError(401, "anmeldung_fehlgeschlagen", "Benutzername oder Passwort falsch")
+        raise ApiError(401, "anmeldung_fehlgeschlagen", "Benutzername/E-Mail oder Passwort falsch")
     if user.locked_until and user.locked_until > now:
         verify_password(_DUMMY_HASH, body.password)
         audit(db, "login.locked", user_id=user.id, ip=ip)
@@ -207,7 +248,7 @@ def login(body: LoginBody, request: Request, response: Response, db: Session = D
         if user.locked_until and user.locked_until > now:
             raise ApiError(423, "gesperrt", "Zu viele Fehlversuche – Konto vorübergehend gesperrt",
                            {"locked_until": iso(user.locked_until)})
-        raise ApiError(401, "anmeldung_fehlgeschlagen", "Benutzername oder Passwort falsch")
+        raise ApiError(401, "anmeldung_fehlgeschlagen", "Benutzername/E-Mail oder Passwort falsch")
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(body.password)
     user.failed_logins = 0
@@ -223,7 +264,7 @@ def login(body: LoginBody, request: Request, response: Response, db: Session = D
     else:
         user.last_login_at = now
         audit(db, "login.ok", user_id=user.id, ip=ip, mfa=False)
-        max_age = _cookie_max_age()
+        max_age = _cookie_max_age(user)
     _set_cookies(response, token, sess.csrf_token, max_age)
     db.commit()
     return _session_payload(user, sess)
@@ -290,9 +331,193 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
 
 @router.get("/legal")
 def legal_info():
-    """Angaben für das Impressum (vom Betreiber eingetragen, öffentlich lesbar)."""
-    data = settings_store.get("legal") or {}
-    return {k: (v or "") for k, v in data.items() if k in _defaults.LEGAL_DEFAULTS}
+    """Angaben für das Impressum (vom Betreiber eingetragen bzw. IMPRESSUM_*, öffentlich lesbar).
+
+    `complete` = Pflichtangaben vorhanden; es werden nie Angaben ergänzt oder erfunden."""
+    data = legal.operator()
+    miss = legal.missing()
+    return {**data, "complete": not miss, "missing": [legal.LABELS[k] for k in miss]}
+
+
+# --------------------------------------------------------------------------- Registrierung
+def _find_login(db: Session, login_name: str) -> User | None:
+    value = login_name.strip()
+    if "@" in value:
+        email = accounts.normalize_email(value)
+        return db.scalar(select(User).where(User.email == email)) if email else None
+    return db.scalar(select(User).where(User.username == value))
+
+
+_GENERIC_REGISTER = ("Fast geschafft: Falls die Angaben gültig sind, haben wir eine E-Mail mit einem "
+                     "Bestätigungslink an die angegebene Adresse gesendet (24 Stunden gültig).")
+
+
+@router.get("/registration")
+def registration_info():
+    """Ist die Registrierung offen? Versionen der zuzustimmenden Texte."""
+    st = accounts.registration_status()
+    from mi.platform.security import MIN_PASSWORD_LENGTH
+
+    return {**st, "terms_version": accounts.TERMS_VERSION, "privacy_version": accounts.PRIVACY_VERSION,
+            "password_min_length": MIN_PASSWORD_LENGTH}
+
+
+@router.post("/register", status_code=202,
+             dependencies=[Depends(rate_limit("register", 5, 3600)), Depends(rate_limit("register_burst", 2, 60))])
+def register(body: RegisterBody, request: Request, db: Session = Depends(get_db)):
+    """Neues Konto (Rolle "user"). Antwort ist bei neuer und bereits registrierter E-Mail gleich."""
+    ip = client_ip(request)
+    st = accounts.registration_status()
+    if not st["open"]:
+        raise ApiError(403, "registrierung_geschlossen", st["reason"] or "Registrierung geschlossen")
+    if body.website:  # Honeypot: Bots füllen versteckte Felder – gleiche Antwort, nichts angelegt
+        audit(db, "register.honeypot", ip=ip)
+        db.commit()
+        return {"ok": True, "message": _GENERIC_REGISTER}
+    if not body.accept_terms or not body.accept_privacy:
+        raise ApiError(422, "zustimmung_fehlt",
+                       "Bitte den Nutzungsbedingungen zustimmen und die Datenschutzhinweise bestätigen")
+    username = body.username.strip()
+    email = accounts.normalize_email(body.email) or ""
+    problems: dict[str, list[str]] = {}
+    if accounts.username_problems(username):
+        problems["username"] = accounts.username_problems(username)
+    if not accounts.email_valid(email):
+        problems["email"] = ["Bitte eine gültige E-Mail-Adresse angeben"]
+    pw = password_problems(body.password, username)
+    if email and email.split("@")[0] and len(email.split("@")[0]) >= 4 and email.split("@")[0] in body.password.lower():
+        pw.append("Darf die E-Mail-Adresse nicht enthalten")
+    if pw:
+        problems["password"] = pw
+    if problems:
+        raise ApiError(422, "validierung", "Bitte die Eingaben prüfen", problems)
+    if db.scalar(select(User.id).where(func.lower(User.username) == username.lower())) is not None:
+        raise ApiError(409, "benutzername_vergeben", "Dieser Benutzername ist bereits vergeben")
+    existing = db.scalar(select(User).where(User.email == email))
+    if existing is not None:
+        # Keine Kontenaufzählung: gleiche Antwort; Inhaber der Adresse wird informiert
+        hash_password(body.password)  # gleiche Laufzeit wie bei neuem Konto
+        audit(db, "register.email_exists", user_id=existing.id, ip=ip)
+        db.commit()
+        try:
+            from mi.platform.mail import send_mail
+
+            send_mail(email, "Sharevane: Registrierungsversuch mit Ihrer E-Mail-Adresse",
+                      "Guten Tag,\n\nmit Ihrer E-Mail-Adresse wurde versucht, ein weiteres Sharevane-Konto "
+                      "anzulegen. Sie haben bereits ein Konto. Falls Sie Ihr Passwort vergessen haben, nutzen Sie "
+                      f"„Passwort vergessen“ auf {accounts.base_url()}/passwort-vergessen.\n\n"
+                      "Waren Sie das nicht, können Sie diese E-Mail ignorieren.\n")
+        except MailError:
+            pass
+        return {"ok": True, "message": _GENERIC_REGISTER}
+    now = utcnow()
+    user = User(username=username, email=email, password_hash=hash_password(body.password), role=ROLE_USER,
+                totp_enabled=False, prefs={}, failed_logins=0, password_changed_at=now,
+                terms_version=accounts.TERMS_VERSION, privacy_version=accounts.PRIVACY_VERSION, consented_at=now)
+    db.add(user)
+    db.flush()
+    audit(db, "register", user_id=user.id, ip=ip, terms_version=accounts.TERMS_VERSION,
+          privacy_version=accounts.PRIVACY_VERSION)
+    try:
+        channel = accounts.send_verification(db, user)
+    except MailError:
+        db.rollback()
+        raise ApiError(503, "mail_fehler", "Die Bestätigungs-E-Mail konnte nicht gesendet werden – "
+                                          "bitte später erneut versuchen") from None
+    audit(db, "verify.sent", user_id=user.id, ip=ip, channel=channel)
+    db.commit()
+    return {"ok": True, "message": _GENERIC_REGISTER}
+
+
+@router.post("/verify-email", dependencies=[Depends(rate_limit("verify", 20, 300))])
+def verify_email(body: TokenBody, request: Request, db: Session = Depends(get_db)):
+    tok = accounts.consume_token(db, body.token, "verify")
+    if tok is None:
+        db.rollback()
+        raise ApiError(400, "link_ungueltig", "Der Link ist ungültig, abgelaufen oder wurde bereits verwendet")
+    user = db.get(User, tok.user_id)
+    new = accounts.normalize_email((tok.meta or {}).get("email"))
+    if user is None or not new:
+        db.commit()
+        raise ApiError(400, "link_ungueltig", "Der Link ist ungültig")
+    changed = new != user.email
+    if changed:  # Adressänderung: erst jetzt übernehmen – sofern die Adresse noch frei ist
+        if db.scalar(select(User.id).where(User.email == new, User.id != user.id)) is not None:
+            db.commit()
+            raise ApiError(400, "link_ungueltig", "Diese E-Mail-Adresse kann nicht mehr übernommen werden")
+        user.email = new
+    user.email_verified_at = utcnow()
+    audit(db, "verify.ok", user_id=user.id, ip=client_ip(request), email_changed=changed)
+    db.commit()
+    return {"ok": True, "message": "E-Mail-Adresse bestätigt. Sie können jetzt Daten speichern."}
+
+
+@router.post("/resend-verification", dependencies=[Depends(rate_limit("verify_resend", 3, 600))])
+def resend_verification(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    user = db.get(User, user.id)
+    if user.email_verified_at is not None:
+        return {"ok": True, "message": "Die E-Mail-Adresse ist bereits bestätigt."}
+    if not user.email:
+        raise ApiError(409, "keine_email", "Bitte zuerst eine E-Mail-Adresse im Profil hinterlegen")
+    try:
+        channel = accounts.send_verification(db, user)
+    except MailError:
+        db.rollback()
+        raise ApiError(503, "mail_fehler", "E-Mail konnte nicht gesendet werden – bitte später erneut versuchen") from None
+    audit(db, "verify.sent", user_id=user.id, ip=client_ip(request), channel=channel)
+    db.commit()
+    return {"ok": True, "message": "Bestätigungslink gesendet (24 Stunden gültig)."}
+
+
+_GENERIC_FORGOT = ("Falls ein Konto mit diesen Angaben existiert, haben wir einen Link zum Zurücksetzen an die "
+                   "hinterlegte E-Mail-Adresse gesendet (1 Stunde gültig).")
+
+
+@router.post("/password/forgot", status_code=202,
+             dependencies=[Depends(rate_limit("forgot", 5, 900))])
+def password_forgot(body: ForgotBody, request: Request, db: Session = Depends(get_db)):
+    """Link zum Zurücksetzen anfordern – Antwort immer gleich (keine Kontenaufzählung)."""
+    ip = client_ip(request)
+    user = _find_login(db, body.login)
+    if user is not None and user.email:
+        try:
+            channel = accounts.send_reset(db, user)
+            audit(db, "password.reset_requested", user_id=user.id, ip=ip, channel=channel)
+        except MailError:
+            db.rollback()
+            audit(db, "password.reset_mail_failed", user_id=user.id, ip=ip)
+    else:
+        audit(db, "password.reset_requested", ip=ip, reason="unbekannt")
+    db.commit()
+    return {"ok": True, "message": _GENERIC_FORGOT}
+
+
+@router.post("/password/reset", dependencies=[Depends(rate_limit("reset", 10, 900))])
+def password_reset(body: ResetBody, request: Request, response: Response, db: Session = Depends(get_db)):
+    tok = accounts.consume_token(db, body.token, "reset")
+    if tok is None:
+        db.rollback()
+        raise ApiError(400, "link_ungueltig", "Der Link ist ungültig, abgelaufen oder wurde bereits verwendet")
+    user = db.get(User, tok.user_id)
+    if user is None:
+        db.rollback()
+        raise ApiError(400, "link_ungueltig", "Der Link ist ungültig")
+    problems = password_problems(body.new_password, user.username)
+    if problems:
+        db.rollback()  # Token bleibt gültig, damit ein besseres Passwort gewählt werden kann
+        raise ApiError(422, "passwort_schwach", "Passwort erfüllt die Richtlinie nicht", problems)
+    user.password_hash = hash_password(body.new_password)
+    user.password_changed_at = utcnow()
+    user.failed_logins = 0
+    user.locked_until = None
+    if user.email and user.email_verified_at is None:
+        user.email_verified_at = utcnow()  # Zugriff auf das Postfach ist nachgewiesen
+    revoked = accounts.revoke_all_sessions(db, user.id)
+    audit(db, "password.reset", user_id=user.id, ip=client_ip(request), sessions_revoked=revoked)
+    db.commit()
+    _clear_cookies(response)
+    return {"ok": True, "sessions_revoked": revoked,
+            "message": "Passwort geändert. Alle Geräte wurden abgemeldet – bitte neu anmelden."}
 
 
 # --------------------------------------------------------------------------- angemeldete Routen
@@ -335,7 +560,7 @@ def password_policy():
 @router.get("/totp/status")
 def totp_status(user: User = Depends(current_user), db: Session = Depends(get_db)):
     sec = db.get(UserSecurity, user.id)
-    return {"enabled": bool(user.totp_enabled), "required": require_2fa(),
+    return {"enabled": bool(user.totp_enabled), "required": require_2fa() and is_privileged_role(user.role),
             "recovery_codes_remaining": _remaining_codes(db, user.id) if user.totp_enabled else 0,
             "recovery_generated_at": iso(sec.recovery_generated_at) if sec else None,
             "pending_setup": bool(sec and sec.totp_pending_secret)}
@@ -413,7 +638,7 @@ def totp_disable(body: DisableTotpBody, request: Request, user: User = Depends(c
     db.execute(delete(RecoveryCode).where(RecoveryCode.user_id == user.id))
     audit(db, "totp.disabled", user_id=user.id, ip=client_ip(request))
     db.commit()
-    return {"enabled": False, "required": require_2fa()}
+    return {"enabled": False, "required": require_2fa() and is_privileged_role(user.role)}
 
 
 @router.post("/recovery-codes", dependencies=[Depends(rate_limit("totp", 10, 60))])

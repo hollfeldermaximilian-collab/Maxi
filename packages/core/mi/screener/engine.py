@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..data import read
+from ..data.licensing import viewer_privileged
 from ..models import Instrument, Score
 from ..strategy import indicators as ind
 from ..util import utcnow
@@ -101,6 +102,8 @@ def _quote_values(ctx: _Ctx, inst: Instrument, q: dict | None, notes: dict) -> d
 
 def _latest_scores(db: Session, ids: list[int]) -> dict[int, Score]:
     out: dict[int, Score] = {}
+    if not viewer_privileged():  # Scores/Rankings nur für Eigentümer/Admin
+        return out
     for i in range(0, len(ids), 500):
         chunk = ids[i:i + 500]
         for s in db.scalars(select(Score).where(Score.instrument_id.in_(chunk), Score.is_latest.is_(True))

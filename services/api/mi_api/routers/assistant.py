@@ -32,10 +32,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..deps import current_user, get_db, rate_limit
+from ..deps import current_user, get_db, rate_limit, require_admin
 from ..errors import ApiError, not_found
 
-router = APIRouter(prefix="/assistant", tags=["KI-Assistent"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/assistant", tags=["KI-Assistent"], dependencies=[Depends(require_admin)])
 
 
 class ThreadIn(BaseModel):

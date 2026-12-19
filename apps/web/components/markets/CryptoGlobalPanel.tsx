@@ -1,6 +1,7 @@
 "use client";
 import { BarChart } from "@/components/charts/BarChart";
 import { Badge } from "@/components/ui/Badge";
+import { isLicenseLocked, LicenseLocked } from "@/components/ui/Locked";
 import { Panel } from "@/components/ui/Panel";
 import { Stat } from "@/components/ui/Stat";
 import { NotConfigured, ErrorState, Loading } from "@/components/ui/States";
@@ -17,6 +18,7 @@ export function CryptoGlobalPanel() {
   let body;
   if (q.isLoading) body = <Loading rows={3} />;
   else if (q.error) body = <ErrorState error={q.error} retry={() => q.refetch()} />;
+  else if (isLicenseLocked(d)) body = <LicenseLocked />;
   else if (!d || d.status === "keine_quelle" || !d.source)
     body = <NotConfigured reason={d?.reason ?? "Keine globalen Krypto-Kennzahlen vorhanden."} href="/einstellungen" />;
   else {

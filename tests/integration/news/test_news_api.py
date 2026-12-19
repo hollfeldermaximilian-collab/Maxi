@@ -3,7 +3,9 @@ from __future__ import annotations
 
 
 def test_all_routes_require_login(anon):
-    for path in ("/v1/news", "/v1/news/1", "/v1/news/clusters", "/v1/news/sentiment", "/v1/news/sources",
+    assert anon.get("/v1/news").status_code == 200  # Liste öffentlich (nur Titel/Quelle/Zeit/Link)
+    assert anon.get("/v1/news/1").status_code == 404
+    for path in ("/v1/news/clusters", "/v1/news/sentiment", "/v1/news/sources",
                  "/v1/news/sources/feeds", "/v1/trends", "/v1/trends/1", "/v1/graph/1"):
         assert anon.get(path).status_code == 401, path
     assert anon.post("/v1/graph/edges", json={}).status_code in (401, 403)

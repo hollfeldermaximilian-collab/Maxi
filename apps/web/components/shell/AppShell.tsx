@@ -1,9 +1,11 @@
 "use client";
 import { RotateCw } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button";
+import { accessFor, allows, viewerOf } from "@/lib/access";
 import { api, ApiError, useApi } from "@/lib/api";
 import { useLocalStorage, useMediaQuery, writeLocal } from "@/lib/browser";
 import { SessionContext } from "@/lib/session";
@@ -20,6 +22,19 @@ const COLLAPSE_KEY = "mi-sidebar-collapsed";
 
 function FullScreen({ children }: { children: ReactNode }) {
   return <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-6 text-center">{children}</div>;
+}
+
+function NotAvailable() {
+  return (
+    <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
+      <p className="num text-4xl font-semibold text-muted">404</p>
+      <h1 className="text-base font-semibold">Seite nicht gefunden</h1>
+      <p className="max-w-sm text-sm text-muted">Die angeforderte Seite existiert nicht oder wurde verschoben.</p>
+      <Link href="/" className="text-sm text-accent underline-offset-2 hover:underline">
+        Zur Übersicht
+      </Link>
+    </div>
+  );
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -55,8 +70,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   const info = session.data;
-  const unauth =
+  const access = accessFor(pathname);
+  const anonymous =
     (session.error instanceof ApiError && session.error.status === 401) || (info !== undefined && info !== null && !info.authenticated);
+  // Öffentliche Seiten bleiben für Besucher sichtbar; nur angefangene Zwei-Faktor-Anmeldungen und
+  // persönliche/Eigentümer-Seiten führen zur Anmeldung.
+  const unauth = anonymous && (access !== "public" || !!info?.mfa_required);
   useEffect(() => {
     if (!unauth) return;
     const next = encodeURIComponent(pathname + (typeof window !== "undefined" ? window.location.search : ""));
@@ -71,7 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
     // Vollständiges Neuladen beabsichtigt: verwirft Abfrage-Cache und Live-Verbindung.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/login");
+    window.location.assign("/");
   }, []);
 
   if (session.isPending || unauth) {
@@ -84,7 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </FullScreen>
     );
   }
-  if (session.isError && !info) {
+  if (session.isError && !info && !anonymous) {
     const e = session.error;
     return (
       <FullScreen>
@@ -102,8 +121,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
+  const sessionValue: SessionInfo = info ?? { authenticated: false, user: null };
+  // Eigentümer-Bereiche sind für alle anderen unsichtbar (wie 404), persönliche brauchen ein Konto.
+  const forbidden = !allows(viewerOf(sessionValue), access);
+
   return (
-    <SessionContext.Provider value={info ?? null}>
+    <SessionContext.Provider value={sessionValue}>
       <a
         href="#inhalt"
         className="sr-only-focusable fixed left-2 top-2 z-[60] rounded bg-fg px-3 py-1.5 text-sm text-bg"
@@ -116,7 +139,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Topbar onSearch={() => setPaletteOpen(true)} onMenu={() => setDrawerOpen(true)} onLogout={logout} />
           <GlobalBanners />
           <main id="inhalt" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 pb-24 pt-4 outline-none sm:px-6 sm:pt-6 md:pb-10">
-            {children}
+            {forbidden ? <NotAvailable /> : children}
           </main>
         </div>
       </div>

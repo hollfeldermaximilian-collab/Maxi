@@ -10,7 +10,9 @@ import { Panel } from "@/components/ui/Panel";
 import { Select } from "@/components/ui/Select";
 import { Empty } from "@/components/ui/States";
 import { cn } from "@/lib/cn";
+import { allows } from "@/lib/access";
 import { usePrefs } from "@/lib/prefs";
+import { useViewer } from "@/lib/session";
 
 import {
   EMPTY_PREFS,
@@ -27,7 +29,7 @@ import {
   type LayoutPrefs,
 } from "./layout";
 import { ModuleBoundary } from "./ModuleBoundary";
-import { AREAS, allModules } from "./registry";
+import { AREAS, allModules, moduleAccess } from "./registry";
 import type { DashboardModule } from "./types";
 
 function areaOf(id: string): string {
@@ -38,7 +40,9 @@ export function Dashboard() {
   const router = useRouter();
   const params = useSearchParams();
   const { prefs: allPrefs, setPref } = usePrefs();
-  const all = useMemo(() => allModules(), []);
+  const viewer = useViewer();
+  // Öffentliche Startseite ohne Top 10, Ideen, KI und persönliche Module
+  const all = useMemo(() => allModules().filter((m) => allows(viewer, moduleAccess(m.id))), [viewer]);
   const saved = useMemo(() => sanitizePrefs(allPrefs.dashboard ?? EMPTY_PREFS), [allPrefs.dashboard]);
   const [editingState, setEditing] = useState(false);
   const editing = editingState || params.get("anpassen") === "1";
@@ -57,7 +61,13 @@ export function Dashboard() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Übersicht"
-        subtitle="Märkte, Ideen, Portfolio und Warnungen auf einen Blick. Alle Werte mit Quelle und Datenzeitpunkt."
+        subtitle={
+          viewer === "owner"
+            ? "Märkte, Ideen, Portfolio und Warnungen auf einen Blick. Alle Werte mit Quelle und Datenzeitpunkt."
+            : viewer === "user"
+              ? "Märkte sowie Ihre Watchlists, Portfolios und Alarme auf einen Blick. Alle Werte mit Quelle und Datenzeitpunkt."
+              : "Märkte, Wirtschaft und Nachrichten auf einen Blick. Alle Werte mit Quelle und Datenzeitpunkt."
+        }
         actions={
           <Button variant={editing ? "primary" : "secondary"} size="sm" onClick={() => (editing ? finishEditing() : setEditing(true))} aria-pressed={editing}>
             <LayoutGrid aria-hidden /> {editing ? "Fertig" : "Anpassen"}

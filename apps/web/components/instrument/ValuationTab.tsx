@@ -10,6 +10,7 @@ import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { InstrumentLink } from "@/components/ui/InstrumentLink";
 import { KeyValue } from "@/components/ui/KeyValue";
+import { SignInToSave, useCanSave } from "@/components/ui/Locked";
 import { Panel } from "@/components/ui/Panel";
 import { Empty, ErrorState, Loading } from "@/components/ui/States";
 import { errorMessage, useApiMutation } from "@/lib/api";
@@ -80,7 +81,8 @@ const FIELDS: { key: string; label: string; hint?: string }[] = [
 export function ValuationTab({ instrumentId }: { instrumentId: number }) {
   const defaults = useDcfDefaults(instrumentId);
   const multiples = useMultiples(instrumentId);
-  const models = useDcfModels(instrumentId);
+  const { canSave } = useCanSave();
+  const models = useDcfModels(instrumentId, canSave);
   const run = useApiMutation<DcfInputs, DcfResult>("POST", "/v1/analytics/dcf");
   const save = useApiMutation<{ instrument_id: number; name: string; inputs: DcfInputs }, unknown>("POST", "/v1/analytics/dcf/models", { invalidate: ["/v1/analytics/dcf/models"] });
   const del = useApiMutation<number, unknown>("DELETE", (id) => `/v1/analytics/dcf/models/${id}`, { invalidate: ["/v1/analytics/dcf/models"] });
@@ -134,7 +136,9 @@ export function ValuationTab({ instrumentId }: { instrumentId: number }) {
           </Panel>
           {result ? <DcfResultView r={result} /> : null}
           <Panel title="Modell speichern">
+            {!canSave ? <SignInToSave /> : null}
             <form
+              hidden={!canSave}
               className="flex flex-wrap items-end gap-2"
               onSubmit={(e) => {
                 e.preventDefault();

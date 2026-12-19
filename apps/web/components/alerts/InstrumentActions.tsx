@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { SignInToSave, useCanSave } from "@/components/ui/Locked";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { errorMessage, useApi, useApiMutation } from "@/lib/api";
@@ -19,7 +20,14 @@ import { parseNum, ruleSummary } from "./shared";
 
 const INVALIDATE = ["/v1/watchlists", "/v1/alerts"];
 
+/** Besucher sehen statt der Knöpfe einen Anmeldehinweis; unbestätigte Konten einen Bestätigungshinweis. */
 export function InstrumentActions({ instrumentId }: { instrumentId: number }) {
+  const { canSave } = useCanSave();
+  if (!canSave) return <SignInToSave />;
+  return <PersonalActions instrumentId={instrumentId} />;
+}
+
+function PersonalActions({ instrumentId }: { instrumentId: number }) {
   const containing = useApi<{ items: ContainingItem[] }>(`/v1/watchlists/containing/${instrumentId}`);
   const rules = useApi<{ items: RuleView[] }>("/v1/alerts/rules", { query: { instrument_id: instrumentId } });
   const inst = useApi<{ id: number; ticker: string; name: string; quote?: QuoteView | null }>(`/v1/instruments/${instrumentId}`);

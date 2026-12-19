@@ -762,7 +762,9 @@ export interface paths {
         };
         /**
          * Legal Info
-         * @description Angaben für das Impressum (vom Betreiber eingetragen, öffentlich lesbar).
+         * @description Angaben für das Impressum (vom Betreiber eingetragen bzw. IMPRESSUM_*, öffentlich lesbar).
+         *
+         *     `complete` = Pflichtangaben vorhanden; es werden nie Angaben ergänzt oder erfunden.
          */
         get: operations["legal_info_v1_auth_legal_get"];
         put?: never;
@@ -824,6 +826,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Password Forgot
+         * @description Link zum Zurücksetzen anfordern – Antwort immer gleich (keine Kontenaufzählung).
+         */
+        post: operations["password_forgot_v1_auth_password_forgot_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/password/policy": {
         parameters: {
             query?: never;
@@ -835,6 +857,23 @@ export interface paths {
         get: operations["password_policy_v1_auth_password_policy_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Password Reset */
+        post: operations["password_reset_v1_auth_password_reset_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -855,6 +894,63 @@ export interface paths {
          * @description Neue Wiederherstellungscodes (Passwort + aktueller TOTP-Code erforderlich).
          */
         post: operations["regenerate_recovery_codes_v1_auth_recovery_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register
+         * @description Neues Konto (Rolle "user"). Antwort ist bei neuer und bereits registrierter E-Mail gleich.
+         */
+        post: operations["register_v1_auth_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Registration Info
+         * @description Ist die Registrierung offen? Versionen der zuzustimmenden Texte.
+         */
+        get: operations["registration_info_v1_auth_registration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resend Verification */
+        post: operations["resend_verification_v1_auth_resend_verification_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1008,6 +1104,23 @@ export interface paths {
         get: operations["totp_status_v1_auth_totp_status_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify Email */
+        post: operations["verify_email_v1_auth_verify_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1990,7 +2103,11 @@ export interface paths {
         };
         /** Me */
         get: operations["me_v1_me_get"];
-        /** Update Me */
+        /**
+         * Update Me
+         * @description E-Mail ändern. Eigentümer/Admin: sofort. Registrierte Nutzer: neue Adresse wird erst nach
+         *     Bestätigung per Link übernommen (Antwort verrät nicht, ob die Adresse schon vergeben ist).
+         */
         put: operations["update_me_v1_me_put"];
         post?: never;
         delete?: never;
@@ -2011,7 +2128,8 @@ export interface paths {
         /**
          * Delete Me
          * @description Löschung nach DSGVO. scope="daten": persönliche Daten (Portfolios, Watchlists, Alarme, Journal,
-         *     Präferenzen); scope="konto": zusätzlich das Konto selbst (Neuanlage nur per CLI).
+         *     Präferenzen); scope="konto": zusätzlich das Konto selbst. Das Eigentümerkonto kann nicht
+         *     selbst gelöscht werden (nur per CLI), damit die Seite nicht verwaist.
          */
         post: operations["delete_me_v1_me_delete_post"];
         delete?: never;
@@ -3073,6 +3191,8 @@ export interface paths {
         /**
          * Parse
          * @description Natürliche Sprache → Filterstruktur (Vorschlag, muss vor Ausführung bestätigt werden).
+         *
+         *     KI-Übersetzung (`use_ai`) nur für Eigentümer/Admin; sonst regelbasiert.
          */
         post: operations["parse_v1_screener_parse_post"];
         delete?: never;
@@ -4056,6 +4176,14 @@ export interface components {
             /** Valid To */
             valid_to?: string | null;
         };
+        /** ForgotBody */
+        ForgotBody: {
+            /**
+             * Login
+             * @description Benutzername oder E-Mail-Adresse
+             */
+            login: string;
+        };
         /** GenerateBody */
         GenerateBody: {
             /** Date */
@@ -4124,7 +4252,10 @@ export interface components {
         LoginBody: {
             /** Password */
             password: string;
-            /** Username */
+            /**
+             * Username
+             * @description Benutzername oder E-Mail-Adresse
+             */
             username: string;
         };
         /** ManualEvent */
@@ -4443,6 +4574,37 @@ export interface components {
              */
             target: "ingest" | "calendar" | "institutional" | "regime" | "sentiment";
         };
+        /** RegisterBody */
+        RegisterBody: {
+            /**
+             * Accept Privacy
+             * @description Kenntnisnahme der Datenschutzhinweise
+             */
+            accept_privacy: boolean;
+            /**
+             * Accept Terms
+             * @description Zustimmung zu den Nutzungsbedingungen
+             */
+            accept_terms: boolean;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /** Username */
+            username: string;
+            /**
+             * Website
+             * @description Nicht ausfüllen (Spamschutz)
+             */
+            website?: string | null;
+        };
+        /** ResetBody */
+        ResetBody: {
+            /** New Password */
+            new_password: string;
+            /** Token */
+            token: string;
+        };
         /** Resolve */
         Resolve: {
             /**
@@ -4733,6 +4895,11 @@ export interface components {
         ThreadIn: {
             /** Title */
             title?: string | null;
+        };
+        /** TokenBody */
+        TokenBody: {
+            /** Token */
+            token: string;
         };
         /** TotpBody */
         TotpBody: {
@@ -6398,6 +6565,39 @@ export interface operations {
             };
         };
     };
+    password_forgot_v1_auth_password_forgot_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     password_policy_v1_auth_password_policy_get: {
         parameters: {
             query?: never;
@@ -6414,6 +6614,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    password_reset_v1_auth_password_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6447,6 +6680,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_v1_auth_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    registration_info_v1_auth_registration_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    resend_verification_v1_auth_resend_verification_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
@@ -6677,6 +6983,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    verify_email_v1_auth_verify_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

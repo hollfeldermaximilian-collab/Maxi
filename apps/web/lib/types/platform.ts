@@ -40,6 +40,11 @@ export type Profile = {
   created_at: string | null;
   last_login_at: string | null;
   password_changed_at: string | null;
+  email_verified?: boolean;
+  email_verified_at?: string | null;
+  terms_version?: string | null;
+  privacy_version?: string | null;
+  consented_at?: string | null;
 };
 
 export type SecretStatus = { name: string; set: boolean; origin: "oberflaeche" | "umgebung" | null; hint: string | null };

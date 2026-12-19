@@ -5,14 +5,18 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { cn } from "@/lib/cn";
+import { useViewer } from "@/lib/session";
 
-import { isActive, MOBILE_PRIMARY, NAV } from "./nav";
+import { isActive, mobilePrimary, NAV } from "./nav";
 import { Logo, NavList } from "./Sidebar";
 
 /** Untere Leiste (Telefon) mit 4 Kernzielen + „Mehr“. */
 export function MobileBottomBar({ onMore }: { onMore: () => void }) {
   const pathname = usePathname() ?? "/";
-  const items = MOBILE_PRIMARY.map((h) => NAV.find((n) => n.href === h)!).filter(Boolean);
+  const viewer = useViewer();
+  const items = mobilePrimary(viewer)
+    .map((h) => NAV.find((n) => n.href === h))
+    .filter((n): n is (typeof NAV)[number] => !!n);
   return (
     <nav
       aria-label="Schnellnavigation"

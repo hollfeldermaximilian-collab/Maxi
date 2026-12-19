@@ -25,6 +25,7 @@ const STATUS_LABEL: Record<string, string> = {
   veraltet: "veraltet",
   keine_quelle: "ohne Quelle",
   demo: "Demo",
+  nicht_lizenziert: "ohne Lizenz",
 };
 
 function FreshnessSummary({ summary }: { summary: Record<string, number> }) {

@@ -9,7 +9,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 
-import { api, ApiError } from "./api";
+import { api } from "./api";
 
 export type Prefs = Record<string, unknown>;
 const LS_KEY = "mi-prefs";
@@ -58,8 +58,8 @@ export function usePrefs(): {
         const prefs = { ...readLocal(), ...unwrapPrefs(res) };
         writeLocal(prefs);
         return { prefs, remote: true };
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 401) throw e;
+      } catch {
+        // Besucher (401) und Serverfehler: nur lokal gespeicherte Vorlieben dieses Browsers
         return { prefs: readLocal(), remote: false };
       }
     },

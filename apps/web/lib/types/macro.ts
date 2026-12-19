@@ -50,7 +50,8 @@ export type YieldCurve = {
 export type RegimeDriver = { name: string; value: number | null; unit: string | null; effect: string; text: string; source: string | null };
 
 export type Regime = {
-  regime: string;
+  regime: string | null;
+  status?: string;
   label?: string;
   probabilities: Record<string, number> | null;
   overlays?: Record<string, number | null>;
@@ -76,6 +77,8 @@ export type SentimentComponent = {
 };
 
 export type Sentiment = {
+  status?: string;
+  reason?: string;
   index: {
     value: number | null;
     label: string | null;

@@ -25,10 +25,10 @@ from mi.util import clean
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ..deps import current_user, get_db, require_admin
+from ..deps import get_db, optional_user, require_admin
 from ..errors import ApiError, not_found
 
-router = APIRouter(tags=["Kalender"], dependencies=[Depends(current_user)])
+router = APIRouter(tags=["Kalender"], dependencies=[Depends(optional_user)])
 
 
 def _tz(tz: str | None) -> str:

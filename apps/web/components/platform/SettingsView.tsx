@@ -7,6 +7,7 @@ import { SettingsNotifications } from "@/components/alerts/SettingsNotifications
 import { SettingsTax } from "@/components/portfolio/SettingsTax";
 import { SettingsScoring } from "@/components/ranking/SettingsScoring";
 import { PageHeader, Tabs, type TabItem } from "@/components/ui";
+import { isAdmin, useSession } from "@/lib/session";
 
 import { AiBudgetTab } from "./settings/AiBudgetTab";
 import { AppearanceTab } from "./settings/AppearanceTab";
@@ -16,6 +17,7 @@ import { KeysTab } from "./settings/KeysTab";
 import { PersonalTab } from "./settings/PersonalTab";
 import { SecurityTab } from "./settings/SecurityTab";
 import { SourcesTab } from "./settings/SourcesTab";
+import { UserNotificationsTab } from "./settings/UserNotificationsTab";
 
 /** Slot eines anderen Bereichs; liefert er (noch) nichts, erscheint ein Hinweis statt einer leeren Fläche. */
 function Slot({ children }: { children: ReactNode }) {
@@ -29,7 +31,18 @@ function Slot({ children }: { children: ReactNode }) {
   );
 }
 
-const TABS: (TabItem & { render: () => ReactNode })[] = [
+type SettingsTab = TabItem & { render: () => ReactNode };
+
+/** Registrierte Nutzer: nur eigene Einstellungen (Profil, Sicherheit, Darstellung, Benachrichtigungen, Daten). */
+const USER_TABS: SettingsTab[] = [
+  { id: "persoenlich", label: "Profil", render: () => <PersonalTab /> },
+  { id: "sicherheit", label: "Sicherheit", render: () => <SecurityTab /> },
+  { id: "darstellung", label: "Darstellung", render: () => <AppearanceTab /> },
+  { id: "benachrichtigungen", label: "Benachrichtigungen", render: () => <UserNotificationsTab /> },
+  { id: "daten", label: "Datenexport & Konto löschen", render: () => <DataTab /> },
+];
+
+const TABS: SettingsTab[] = [
   { id: "sicherheit", label: "Sicherheit", render: () => <SecurityTab /> },
   { id: "darstellung", label: "Darstellung", render: () => <AppearanceTab /> },
   { id: "quellen", label: "Quellen & Seriosität", render: () => <SourcesTab /> },
@@ -47,15 +60,16 @@ export function SettingsView() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname() ?? "/einstellungen";
-  const requested = params.get("tab") ?? "sicherheit";
-  const active = TABS.find((t) => t.id === requested) ?? TABS[0];
+  const tabs = isAdmin(useSession()) ? TABS : USER_TABS;
+  const requested = params.get("tab") ?? tabs[0].id;
+  const active = tabs.find((t) => t.id === requested) ?? tabs[0];
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Einstellungen" subtitle="Konto, Sicherheit, Datenquellen und persönliche Vorlieben" />
+      <PageHeader title="Einstellungen" subtitle="Konto, Sicherheit und persönliche Vorlieben" />
       <Tabs
         ariaLabel="Einstellungsbereiche"
-        tabs={TABS.map(({ id, label }) => ({ id, label }))}
+        tabs={tabs.map(({ id, label }) => ({ id, label }))}
         value={active.id}
         onChange={(id) => router.replace(`${pathname}?tab=${id}`, { scroll: false })}
       />

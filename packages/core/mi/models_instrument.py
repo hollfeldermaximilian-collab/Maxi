@@ -34,7 +34,7 @@ class DcfModel(Base):
     __tablename__ = "dcf_models"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id", ondelete="CASCADE"), index=True)
-    user_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(128))
     note: Mapped[str | None] = mapped_column(Text)
     inputs: Mapped[dict] = mapped_column(JSON, default=dict)

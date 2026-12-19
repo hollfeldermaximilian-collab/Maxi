@@ -84,6 +84,8 @@ RULE_KINDS: dict[str, dict[str, Any]] = {
 }
 
 QUOTE_KINDS = {"price_cross", "pct_move", "volume_spike"}
+# Für registrierte Nutzer (Rolle "user"): keine Score-/Nachrichtenbewertungs-/Datenqualitätsregeln
+USER_RULE_KINDS = {"price_cross", "pct_move", "volume_spike", "technical_signal", "earnings_reminder"}
 
 
 @dataclass
@@ -649,11 +651,19 @@ def evaluate_all(db: Session, now: datetime | None = None, instrument_ids: list[
     q = select(AlertRule).where(AlertRule.active.is_(True))
     if instrument_ids:
         q = q.where(AlertRule.instrument_id.in_(instrument_ids))
+    from ..data.licensing import viewer_context
+    from ..models import User
+
     counts = {"rules": 0, "alerts": 0, "errors": 0, "data_issues": 0}
+    roles: dict[int, str | None] = {}
     for rule in list(db.scalars(q.order_by(AlertRule.id))):
         counts["rules"] += 1
+        if rule.user_id not in roles:
+            u = db.get(User, rule.user_id)
+            roles[rule.user_id] = u.role if u is not None else None
         try:
-            with db.begin_nested():
+            # Lizenz-Schranke: Regeln werten nur Daten aus, die das Konto auch sehen darf
+            with db.begin_nested(), viewer_context(roles[rule.user_id]):
                 alert = evaluate_rule(db, rule, now)
                 if alert is not None:
                     counts["alerts"] += 1

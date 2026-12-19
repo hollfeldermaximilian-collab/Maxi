@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from ..data import read
+from ..data import licensing, read
 from ..models import utcnow
 from ..util import iso
 from . import catalog, regime, sentiment
@@ -35,15 +35,21 @@ def build(db: Session) -> dict:
         qs = read.quotes(db, [i.id for i in insts])
         markets.append({"asset_class": cls, "label": {"commodity": "Rohstoffe", "fx": "Devisen"}[cls],
                         "quotes": [qs[i.id] for i in insts if i.id in qs]})
-    try:
-        reg = regime.current(db)
-    except Exception as exc:  # pragma: no cover - darf die Seite nicht verhindern
-        reg = {"regime": "unbestimmt", "reason": str(exc)[:200]}
-    try:
-        sent = sentiment.current(db)
-    except Exception as exc:  # pragma: no cover
-        sent = {"index": None, "reason": str(exc)[:200]}
-    counts = {"ok": 0, "keine_daten": 0, "fehler": 0, "nicht_verfuegbar": 0}
+    if not licensing.derived_public():  # abgeleitet aus Kursdaten → Lizenz-Schranke
+        reg = {"regime": None, **licensing.locked_block("Marktregime")}
+        sent = {"index": None, **licensing.locked_block("Stimmungsradar")}
+    else:
+        try:
+            with licensing.viewer_context(licensing.SYSTEM):  # Momentaufnahmen nie aus gefilterten Daten
+                reg = regime.current(db)
+        except Exception as exc:  # pragma: no cover - darf die Seite nicht verhindern
+            reg = {"regime": "unbestimmt", "reason": str(exc)[:200]}
+        try:
+            with licensing.viewer_context(licensing.SYSTEM):
+                sent = sentiment.current(db)
+        except Exception as exc:  # pragma: no cover
+            sent = {"index": None, "reason": str(exc)[:200]}
+    counts = {"ok": 0, "keine_daten": 0, "fehler": 0, "nicht_verfuegbar": 0, licensing.STATUS: 0}
     for g in ordered:
         for s in g["series"]:
             counts[s["status"]] = counts.get(s["status"], 0) + 1

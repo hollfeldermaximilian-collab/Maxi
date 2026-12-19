@@ -15,6 +15,7 @@ import { Field } from "@/components/ui/Field";
 import { FreshnessBadge } from "@/components/ui/FreshnessBadge";
 import { Input } from "@/components/ui/Input";
 import { KeyValue } from "@/components/ui/KeyValue";
+import { isLicenseLocked, LicenseLocked } from "@/components/ui/Locked";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { Empty, ErrorState, Loading } from "@/components/ui/States";
@@ -257,6 +258,8 @@ export function CurvePanel({ curve, compact = false }: { curve: YieldCurve; comp
           </p>
           <p className="text-xs text-faint">Eine inverse Kurve war historisch ein Rezessionsindikator – keine Prognose.</p>
         </div>
+      ) : isLicenseLocked(curve) ? (
+        <LicenseLocked />
       ) : (
         <Empty title="Keine Zinsdaten" hint="Die Renditereihen wurden noch nicht geladen." />
       )}
@@ -265,7 +268,14 @@ export function CurvePanel({ curve, compact = false }: { curve: YieldCurve; comp
 }
 
 // --------------------------------------------------------------------------- Regime / Stimmung
+const DERIVED_REASON =
+  "Abgeleitete Kennzahlen aus Kursdaten werden öffentlich erst angezeigt, wenn die Lizenz der Datenquelle das erlaubt.";
+
 export function RegimePanel({ regime, compact = false }: { regime: Regime; compact?: boolean }) {
+  if (isLicenseLocked(regime)) {
+    const locked = <LicenseLocked reason={DERIVED_REASON} />;
+    return compact ? locked : <Panel title="Marktregime">{locked}</Panel>;
+  }
   const labels = regime.labels ?? {};
   const probs = regime.probabilities ?? {};
   const bars = Object.entries(probs)
@@ -275,7 +285,7 @@ export function RegimePanel({ regime, compact = false }: { regime: Regime; compa
   const body = (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={REGIME_TONE[regime.regime] ?? "neutral"}>{regime.label ?? labels[regime.regime] ?? regime.regime}</Badge>
+        <Badge tone={REGIME_TONE[regime.regime ?? ""] ?? "neutral"}>{regime.label ?? labels[regime.regime ?? ""] ?? regime.regime}</Badge>
         {regime.uncertainty !== undefined ? (
           <span className="text-xs text-muted">
             Unsicherheit {regime.uncertainty_label} ({fmtShare(regime.uncertainty)}) · Datenabdeckung {fmtShare(regime.coverage)}
@@ -310,6 +320,7 @@ export function RegimePanel({ regime, compact = false }: { regime: Regime; compa
 }
 
 export function SentimentGauge({ sentiment, size = 200 }: { sentiment: Sentiment; size?: number }) {
+  if (isLicenseLocked(sentiment)) return <LicenseLocked reason={DERIVED_REASON} />;
   return (
     <Gauge
       value={sentiment.index?.value ?? null}
@@ -322,6 +333,12 @@ export function SentimentGauge({ sentiment, size = 200 }: { sentiment: Sentiment
 }
 
 function SentimentPanel({ sentiment }: { sentiment: Sentiment }) {
+  if (isLicenseLocked(sentiment))
+    return (
+      <Panel title="Stimmungsradar (Eigenbau)">
+        <LicenseLocked reason={DERIVED_REASON} />
+      </Panel>
+    );
   const comps = Object.entries(sentiment.index?.components ?? {});
   const ra = sentiment.risk_appetite;
   const hist = sentiment.history ?? [];

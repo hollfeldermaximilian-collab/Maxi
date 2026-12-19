@@ -1,7 +1,6 @@
 "use client";
 /** Daten: DSGVO-Export (ZIP/JSON) und Löschung mit Passwortbestätigung. */
 import { Download, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { Button, Dialog, Field, Input, Panel, Segmented } from "@/components/ui";
@@ -46,7 +45,6 @@ function ExportPanel() {
 }
 
 function DeletePanel() {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<"daten" | "konto">("daten");
   const [password, setPassword] = useState("");
@@ -69,7 +67,9 @@ function DeletePanel() {
     try {
       await api("/v1/me/delete", { method: "POST", body: { password, confirm: confirm.trim(), scope } });
       if (scope === "konto") {
-        router.replace("/login");
+        // Vollständiges Neuladen: verwirft Sitzung und Abfrage-Cache des gelöschten Kontos
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign("/");
         return;
       }
       close();
@@ -89,8 +89,8 @@ function DeletePanel() {
         <p className="text-sm text-muted">
           <strong className="text-fg">Persönliche Daten löschen</strong> entfernt Portfolios, Transaktionen, Watchlists,
           Alarme, Notizen und Präferenzen; das Konto bleibt bestehen. <strong className="text-fg">Konto löschen</strong>{" "}
-          entfernt zusätzlich das Konto selbst – eine Neuanlage ist dann nur per Kommandozeile möglich.
-          Beim Löschen des Kontos werden Sicherheitsprotokolle anonymisiert. Vorher einen Export erstellen.
+          entfernt zusätzlich das Konto selbst (Art. 17 DSGVO). Beim Löschen des Kontos werden Sicherheitsprotokolle
+          anonymisiert. Vorher einen Export erstellen (Art. 20 DSGVO).
         </p>
         {done ? <p role="status" className="text-sm text-up">{done}</p> : null}
         <div>

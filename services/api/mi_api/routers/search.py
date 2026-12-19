@@ -10,6 +10,7 @@ import re
 
 from fastapi import APIRouter, Depends, Query
 from mi.data import read
+from mi.data.licensing import viewer_privileged
 from mi.data.validate import valid_isin
 from mi.models import Instrument
 from mi.providers import registry
@@ -17,10 +18,10 @@ from mi.util import clean
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..deps import current_user, get_db, rate_limit
+from ..deps import get_db, optional_user, rate_limit
 from ..errors import ApiError
 
-router = APIRouter(prefix="/search", tags=["Suche"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/search", tags=["Suche"], dependencies=[Depends(optional_user)])
 
 ASSET_CLASSES = {"stock", "etf", "fund", "index", "crypto", "commodity", "fx", "bond", "rate", "volatility"}
 
@@ -74,7 +75,7 @@ def search(q: str = Query(..., min_length=1, max_length=64), limit: int = Query(
                       "freshness": (qv.get("freshness") or {}).get("status"),
                       "demo": bool((i.meta or {}).get("demo"))})
     result = {"query": q, "items": items, "isin_valid": valid_isin(q.upper()) if len(q) == 12 else None}
-    if remote:
+    if remote and viewer_privileged():  # Anbietersuche kostet Kontingent → nur Eigentümer/Admin
         result["remote"] = remote_search(db, q, {i.ticker.upper() for _, i in hits})
     return clean(result)
 

@@ -78,8 +78,8 @@ def test_delete_data_and_account(client, owner, password):
     assert client.post("/v1/me/delete", json={"password": password, "confirm": "nein"}).status_code == 400
     r = client.post("/v1/me/delete", json={"password": password, "confirm": "LÖSCHEN", "scope": "daten"})
     assert r.status_code == 200 and r.json()["deleted"].get("watchlists") == 1
+    # Das Eigentümerkonto kann nicht über die Oberfläche gelöscht werden (nur per CLI)
     r = client.post("/v1/me/delete", json={"password": password, "confirm": "LÖSCHEN", "scope": "konto"})
-    assert r.status_code == 200
+    assert r.status_code == 409
     with session_scope() as s:
-        assert s.query(User).count() == 0
-    assert client.get("/v1/me").status_code == 401
+        assert s.query(User).count() == 1

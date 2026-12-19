@@ -24,10 +24,13 @@ def _seed(intraday: bool = False) -> dict:
         return {"a": a.id, "b": b.id, "c": c.id}
 
 
-def test_requires_login(anon):
-    assert anon.get("/v1/instruments").status_code == 401
-    assert anon.get("/v1/instruments/1/bars").status_code == 401
-    assert anon.post("/v1/analytics/dcf", json={}).status_code in (401, 403)
+def test_public_read_but_models_personal(anon):
+    # Instrumente/Charts/DCF-Rechner öffentlich; gespeicherte DCF-Modelle nur mit Konto
+    assert anon.get("/v1/instruments").status_code == 200
+    assert anon.get("/v1/instruments/1/bars").status_code == 404
+    assert anon.post("/v1/analytics/dcf", json={}).status_code == 422
+    assert anon.get("/v1/analytics/dcf/models").status_code == 401
+    assert anon.post("/v1/analytics/dcf/models", json={}).status_code in (401, 403)
 
 
 def test_list_filters_and_freshness(client):

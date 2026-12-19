@@ -9,10 +9,10 @@ from mi.util import clean
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ..deps import current_user, get_db
+from ..deps import current_user, get_db, require_verified_writes
 from ..errors import ApiError, not_found
 
-router = APIRouter(prefix="/watchlists", tags=["Watchlists"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/watchlists", tags=["Watchlists"], dependencies=[Depends(require_verified_writes)])
 
 
 class Options(BaseModel):

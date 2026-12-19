@@ -32,8 +32,11 @@ def test_search_ticker_isin_name_fuzzy(client, seeded):
     assert r.json()["items"] and all(i["asset_class"] == "fx" for i in r.json()["items"])
 
 
-def test_search_requires_login(anon):
-    assert anon.get("/v1/search", params={"q": "SAP"}).status_code == 401
+def test_search_public_but_remote_owner_only(anon):
+    # Suche ist öffentlich (Besucher); Anbietersuche (Kontingent) nur für Eigentümer/Admin
+    r = anon.get("/v1/search", params={"q": "SAP", "remote": True})
+    assert r.status_code == 200 and "remote" not in r.json()
+    assert anon.get("/v1/data/sources").status_code == 401
 
 
 def test_sources_never_expose_secret_values(client):

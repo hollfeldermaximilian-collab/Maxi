@@ -1,13 +1,14 @@
 "use client";
-import { Bell, Book, BookOpenCheck, ChevronDown, LogOut, Menu, Monitor, Moon, Search, Settings, ShieldCheck, Sun, User } from "lucide-react";
+import { Bell, Book, BookOpenCheck, ChevronDown, LogIn, LogOut, Menu, Monitor, Moon, Search, Settings, ShieldCheck, Sun, User } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { ApiError, useApi } from "@/lib/api";
 import { useIsMac } from "@/lib/browser";
 import { cn } from "@/lib/cn";
 import { useSourcePrefs } from "@/lib/prefs";
-import { isAdmin, useSession } from "@/lib/session";
+import { isAdmin, isLoggedIn, useSession } from "@/lib/session";
 import { useStream, useStreamStatus } from "@/lib/stream";
 import { useThemePref, type ThemePref } from "@/lib/theme";
 
@@ -129,6 +130,7 @@ function UserMenu({ onLogout }: { onLogout: () => void }) {
         <div role="menu" className="absolute right-0 top-full z-50 mt-1 w-52 rounded-md border border-line bg-bg p-1 shadow-lg motion-safe:animate-fade-in">
           <div className="border-b border-line px-2 py-1.5 text-xs text-muted">
             Angemeldet als <span className="text-fg">{session?.user?.username ?? "–"}</span>
+            {isAdmin(session) ? <span className="block text-faint">{session?.user?.role === "owner" ? "Eigentümer" : "Administrator"}</span> : null}
           </div>
           <Link role="menuitem" href="/einstellungen" onClick={() => setOpen(false)} className={menuItem}>
             <Settings className="size-4" aria-hidden /> Einstellungen
@@ -156,8 +158,29 @@ function UserMenu({ onLogout }: { onLogout: () => void }) {
 }
 const menuItem = "flex h-8 items-center gap-2 rounded px-2 text-sm text-fg hover:bg-surface-2";
 
+/** Besucher: Anmelden / Registrieren (Rückkehr zur aktuellen Seite nach der Anmeldung). */
+function VisitorActions() {
+  const pathname = usePathname() ?? "/";
+  const next = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname)}`;
+  return (
+    <div className="ml-1 flex items-center gap-1">
+      <Link href={`/login${next}`} className={cn(iconBtn, "text-fg")}>
+        <LogIn className="size-4" aria-hidden />
+        <span className="text-xs">Anmelden</span>
+      </Link>
+      <Link
+        href="/registrieren"
+        className="hidden h-8 items-center rounded-md border border-fg bg-fg px-2.5 text-xs font-medium text-bg transition-opacity duration-150 hover:opacity-90 sm:inline-flex"
+      >
+        Registrieren
+      </Link>
+    </div>
+  );
+}
+
 export function Topbar({ onSearch, onMenu, onLogout }: { onSearch: () => void; onMenu: () => void; onLogout: () => void }) {
   const mac = useIsMac();
+  const loggedIn = isLoggedIn(useSession());
   return (
     <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-line bg-bg/95 px-3 backdrop-blur sm:px-4">
       <button type="button" onClick={onMenu} className={cn(iconBtn, "md:hidden")} aria-label="Navigation öffnen">
@@ -179,9 +202,9 @@ export function Topbar({ onSearch, onMenu, onLogout }: { onSearch: () => void; o
       <div className="ml-auto flex items-center gap-0.5">
         <StreamIndicator />
         <SourcesToggle />
-        <AlertsBell />
+        {loggedIn ? <AlertsBell /> : null}
         <ThemeToggle />
-        <UserMenu onLogout={onLogout} />
+        {loggedIn ? <UserMenu onLogout={onLogout} /> : <VisitorActions />}
       </div>
     </header>
   );

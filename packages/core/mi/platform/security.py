@@ -69,9 +69,17 @@ def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def session_limits(role: str | None) -> tuple[timedelta, timedelta]:
+    """(Höchstdauer, Leerlauf) einer Sitzung: Eigentümer/Admin kurz, registrierte Nutzer länger."""
+    st = get_settings()
+    if role in ("owner", "admin"):
+        return timedelta(days=st.SESSION_DAYS), timedelta(minutes=st.SESSION_IDLE_MINUTES)
+    return timedelta(days=st.USER_SESSION_DAYS), timedelta(minutes=st.USER_SESSION_IDLE_MINUTES)
+
+
 def create_session(db: Session, user: User, ip: str | None, user_agent: str | None,
                    mfa_passed: bool) -> tuple[str, UserSession]:
-    st = get_settings()
+    max_age, idle = session_limits(user.role)
     token = secrets.token_urlsafe(32)
     now = utcnow()
     sess = UserSession(
@@ -79,8 +87,8 @@ def create_session(db: Session, user: User, ip: str | None, user_agent: str | No
         user_id=user.id,
         csrf_token=secrets.token_urlsafe(24),
         created_at=now,
-        expires_at=now + timedelta(days=st.SESSION_DAYS),
-        idle_expires_at=now + timedelta(minutes=st.SESSION_IDLE_MINUTES),
+        expires_at=now + max_age,
+        idle_expires_at=now + idle,
         last_seen_at=now,
         ip=ip,
         user_agent=(user_agent or "")[:255],
@@ -101,8 +109,9 @@ def resolve_session(db: Session, token: str | None, touch: bool = True) -> UserS
     if sess.expires_at <= now or sess.idle_expires_at <= now:
         return None
     if touch and (now - sess.last_seen_at).total_seconds() > 30:
+        user = db.get(User, sess.user_id)
         sess.last_seen_at = now
-        sess.idle_expires_at = now + timedelta(minutes=get_settings().SESSION_IDLE_MINUTES)
+        sess.idle_expires_at = min(now + session_limits(user.role if user else None)[1], sess.expires_at)
     return sess
 
 

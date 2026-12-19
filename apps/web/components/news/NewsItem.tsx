@@ -66,8 +66,37 @@ function Pct({ v }: { v: number | null | undefined }) {
   );
 }
 
+/** Öffentliche Zeile: Titel, Quelle, Zeit und Link – Zusammenfassungen und Bewertungen nur für den Eigentümer. */
+function PublicNewsRow({ n, showInstruments }: { n: NewsItem; showInstruments: boolean }) {
+  const when = n.published_at ?? n.received_at;
+  return (
+    <article className="py-2.5" aria-labelledby={`news-${n.id}-t`}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+        <time dateTime={when ?? undefined} title={fmtDateTime(when)} className="num">
+          {fmtRelative(when)}
+        </time>
+        {n.source ? <span>{n.source}</span> : null}
+        {n.media_type ? <Badge>{n.media_type_label}</Badge> : null}
+      </div>
+      <h3 id={`news-${n.id}-t`} className="mt-1 text-sm font-medium text-fg">
+        <a href={n.url} target="_blank" rel="noopener noreferrer nofollow" className="hover:underline">
+          {n.title}
+        </a>
+      </h3>
+      {showInstruments && n.instruments?.length ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          {n.instruments.slice(0, 5).map((i) => (
+            <InstrumentLink key={i.id} id={i.id} ticker={i.ticker} name={null} />
+          ))}
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
 export function NewsItemRow({ n, dense = false, showInstruments = true }: { n: NewsItem; dense?: boolean; showInstruments?: boolean }) {
   const [open, setOpen] = useState(false);
+  if (n.restricted) return <PublicNewsRow n={n} showInstruments={showInstruments} />;
   const info = n.info_type ? INFO_TYPE_META[n.info_type] : null;
   const s = sentimentText(n.sentiment);
   const when = n.published_at ?? n.received_at;

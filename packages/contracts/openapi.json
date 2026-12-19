@@ -791,6 +791,22 @@
         "title": "EdgeIn",
         "type": "object"
       },
+      "ForgotBody": {
+        "properties": {
+          "login": {
+            "description": "Benutzername oder E-Mail-Adresse",
+            "maxLength": 254,
+            "minLength": 1,
+            "title": "Login",
+            "type": "string"
+          }
+        },
+        "required": [
+          "login"
+        ],
+        "title": "ForgotBody",
+        "type": "object"
+      },
       "GenerateBody": {
         "properties": {
           "date": {
@@ -1077,7 +1093,8 @@
             "type": "string"
           },
           "username": {
-            "maxLength": 64,
+            "description": "Benutzername oder E-Mail-Adresse",
+            "maxLength": 254,
             "minLength": 1,
             "title": "Username",
             "type": "string"
@@ -2113,6 +2130,82 @@
         "title": "RefreshBody",
         "type": "object"
       },
+      "RegisterBody": {
+        "properties": {
+          "accept_privacy": {
+            "description": "Kenntnisnahme der Datenschutzhinweise",
+            "title": "Accept Privacy",
+            "type": "boolean"
+          },
+          "accept_terms": {
+            "description": "Zustimmung zu den Nutzungsbedingungen",
+            "title": "Accept Terms",
+            "type": "boolean"
+          },
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nicht ausfüllen (Spamschutz)",
+            "title": "Website"
+          }
+        },
+        "required": [
+          "username",
+          "email",
+          "password",
+          "accept_terms",
+          "accept_privacy"
+        ],
+        "title": "RegisterBody",
+        "type": "object"
+      },
+      "ResetBody": {
+        "properties": {
+          "new_password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "New Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 128,
+            "minLength": 10,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "ResetBody",
+        "type": "object"
+      },
       "Resolve": {
         "additionalProperties": false,
         "properties": {
@@ -3089,6 +3182,21 @@
           }
         },
         "title": "ThreadIn",
+        "type": "object"
+      },
+      "TokenBody": {
+        "properties": {
+          "token": {
+            "maxLength": 128,
+            "minLength": 10,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "TokenBody",
         "type": "object"
       },
       "TotpBody": {
@@ -5533,7 +5641,7 @@
     },
     "/v1/auth/legal": {
       "get": {
-        "description": "Angaben für das Impressum (vom Betreiber eingetragen, öffentlich lesbar).",
+        "description": "Angaben für das Impressum (vom Betreiber eingetragen bzw. IMPRESSUM_*, öffentlich lesbar).\n\n`complete` = Pflichtangaben vorhanden; es werden nie Angaben ergänzt oder erfunden.",
         "operationId": "legal_info_v1_auth_legal_get",
         "responses": {
           "200": {
@@ -5648,6 +5756,46 @@
         ]
       }
     },
+    "/v1/auth/password/forgot": {
+      "post": {
+        "description": "Link zum Zurücksetzen anfordern – Antwort immer gleich (keine Kontenaufzählung).",
+        "operationId": "password_forgot_v1_auth_password_forgot_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Password Forgot",
+        "tags": [
+          "Anmeldung"
+        ]
+      }
+    },
     "/v1/auth/password/policy": {
       "get": {
         "operationId": "password_policy_v1_auth_password_policy_get",
@@ -5662,6 +5810,45 @@
           }
         },
         "summary": "Password Policy",
+        "tags": [
+          "Anmeldung"
+        ]
+      }
+    },
+    "/v1/auth/password/reset": {
+      "post": {
+        "operationId": "password_reset_v1_auth_password_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Password Reset",
         "tags": [
           "Anmeldung"
         ]
@@ -5702,6 +5889,85 @@
           }
         },
         "summary": "Regenerate Recovery Codes",
+        "tags": [
+          "Anmeldung"
+        ]
+      }
+    },
+    "/v1/auth/register": {
+      "post": {
+        "description": "Neues Konto (Rolle \"user\"). Antwort ist bei neuer und bereits registrierter E-Mail gleich.",
+        "operationId": "register_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register",
+        "tags": [
+          "Anmeldung"
+        ]
+      }
+    },
+    "/v1/auth/registration": {
+      "get": {
+        "description": "Ist die Registrierung offen? Versionen der zuzustimmenden Texte.",
+        "operationId": "registration_info_v1_auth_registration_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Registration Info",
+        "tags": [
+          "Anmeldung"
+        ]
+      }
+    },
+    "/v1/auth/resend-verification": {
+      "post": {
+        "operationId": "resend_verification_v1_auth_resend_verification_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Resend Verification",
         "tags": [
           "Anmeldung"
         ]
@@ -5954,6 +6220,45 @@
           }
         },
         "summary": "Totp Status",
+        "tags": [
+          "Anmeldung"
+        ]
+      }
+    },
+    "/v1/auth/verify-email": {
+      "post": {
+        "operationId": "verify_email_v1_auth_verify_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Email",
         "tags": [
           "Anmeldung"
         ]
@@ -8917,6 +9222,7 @@
         ]
       },
       "put": {
+        "description": "E-Mail ändern. Eigentümer/Admin: sofort. Registrierte Nutzer: neue Adresse wird erst nach\nBestätigung per Link übernommen (Antwort verrät nicht, ob die Adresse schon vergeben ist).",
         "operationId": "update_me_v1_me_put",
         "requestBody": {
           "content": {
@@ -8956,7 +9262,7 @@
     },
     "/v1/me/delete": {
       "post": {
-        "description": "Löschung nach DSGVO. scope=\"daten\": persönliche Daten (Portfolios, Watchlists, Alarme, Journal,\nPräferenzen); scope=\"konto\": zusätzlich das Konto selbst (Neuanlage nur per CLI).",
+        "description": "Löschung nach DSGVO. scope=\"daten\": persönliche Daten (Portfolios, Watchlists, Alarme, Journal,\nPräferenzen); scope=\"konto\": zusätzlich das Konto selbst. Das Eigentümerkonto kann nicht\nselbst gelöscht werden (nur per CLI), damit die Seite nicht verwaist.",
         "operationId": "delete_me_v1_me_delete_post",
         "requestBody": {
           "content": {
@@ -12689,7 +12995,7 @@
     },
     "/v1/screener/parse": {
       "post": {
-        "description": "Natürliche Sprache → Filterstruktur (Vorschlag, muss vor Ausführung bestätigt werden).",
+        "description": "Natürliche Sprache → Filterstruktur (Vorschlag, muss vor Ausführung bestätigt werden).\n\nKI-Übersetzung (`use_ai`) nur für Eigentümer/Admin; sonst regelbasiert.",
         "operationId": "parse_v1_screener_parse_post",
         "requestBody": {
           "content": {

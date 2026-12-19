@@ -5,6 +5,7 @@ import {
   BookOpen,
   Bot,
   LayoutGrid,
+  LogIn,
   LogOut,
   Moon,
   Plus,
@@ -12,6 +13,7 @@ import {
   Search,
   SlidersHorizontal,
   Sun,
+  UserPlus,
   type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -20,11 +22,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useApi } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useSourcePrefs } from "@/lib/prefs";
-import { isAdmin, useSession } from "@/lib/session";
+import { useViewer } from "@/lib/session";
 import { useThemePref } from "@/lib/theme";
 import type { SearchItem } from "@/lib/types/core";
 
-import { NAV, SECONDARY } from "./nav";
+import { navFor, SECONDARY, visibleNav } from "./nav";
 
 const ASSET_LABELS: Record<string, string> = {
   stock: "Aktie",
@@ -72,7 +74,7 @@ type Action = { id: string; label: string; icon: LucideIcon; keywords?: string; 
 
 export function CommandPalette({ open, onOpenChange, onLogout }: { open: boolean; onOpenChange: (o: boolean) => void; onLogout: () => void }) {
   const router = useRouter();
-  const session = useSession();
+  const viewer = useViewer();
   const [query, setQuery] = useState("");
   const q = useDebounced(query.trim(), 180);
   const { showSources, setShowSources } = useSourcePrefs();
@@ -97,9 +99,18 @@ export function CommandPalette({ open, onOpenChange, onLogout }: { open: boolean
     router.push(href);
   };
 
+  const personal: Action[] =
+    viewer === "besucher"
+      ? [
+          { id: "login", label: "Anmelden", icon: LogIn, keywords: "login einloggen konto", run: () => go("/login") },
+          { id: "register", label: "Registrieren", icon: UserPlus, keywords: "konto erstellen anmelden neu", run: () => go("/registrieren") },
+        ]
+      : [
+          { id: "tx", label: "Transaktion erfassen", icon: Plus, keywords: "kauf verkauf buchung portfolio", run: () => go("/portfolio?neu=transaktion") },
+          { id: "alert", label: "Alarm anlegen", icon: Bell, keywords: "alert kursalarm regel", run: () => go("/alerts?neu=regel") },
+        ];
   const actions: Action[] = [
-    { id: "tx", label: "Transaktion erfassen", icon: Plus, keywords: "kauf verkauf buchung portfolio", run: () => go("/portfolio?neu=transaktion") },
-    { id: "alert", label: "Alarm anlegen", icon: Bell, keywords: "alert kursalarm regel", run: () => go("/alerts?neu=regel") },
+    ...personal,
     { id: "compare", label: "Instrumente vergleichen", icon: Scale, keywords: "vergleich", run: () => go("/vergleich") },
     { id: "screener", label: "Screener öffnen", icon: SlidersHorizontal, keywords: "filter", run: () => go("/screener") },
     {
@@ -122,20 +133,24 @@ export function CommandPalette({ open, onOpenChange, onLogout }: { open: boolean
         onOpenChange(false);
       },
     },
-    { id: "layout", label: "Übersicht anpassen", icon: LayoutGrid, keywords: "dashboard module anordnen", run: () => go("/?anpassen=1") },
-    {
-      id: "logout",
-      label: "Abmelden",
-      icon: LogOut,
-      keywords: "logout",
-      run: () => {
-        onOpenChange(false);
-        onLogout();
-      },
-    },
+    ...(viewer === "besucher"
+      ? []
+      : [
+          { id: "layout", label: "Übersicht anpassen", icon: LayoutGrid, keywords: "dashboard module anordnen", run: () => go("/?anpassen=1") },
+          {
+            id: "logout",
+            label: "Abmelden",
+            icon: LogOut,
+            keywords: "logout",
+            run: () => {
+              onOpenChange(false);
+              onLogout();
+            },
+          },
+        ]),
   ];
 
-  const navItems = [...NAV.filter((n) => !n.adminOnly || isAdmin(session)), ...SECONDARY].filter((n) => matches(query, n.label, n.keywords));
+  const navItems = [...navFor(viewer), ...visibleNav(SECONDARY, viewer)].filter((n) => matches(query, n.label, n.keywords));
   const actionItems = actions.filter((a) => matches(query, a.label, a.keywords));
 
   return (
@@ -181,7 +196,7 @@ export function CommandPalette({ open, onOpenChange, onLogout }: { open: boolean
           </Command.Group>
         ) : null}
 
-        {query.trim().length >= 3 ? (
+        {query.trim().length >= 3 && viewer === "owner" ? (
           <Command.Group heading="Assistent" className={groupCls}>
             <Command.Item value="ask-assistant" onSelect={() => go(`/assistent?q=${encodeURIComponent(query.trim())}`)} className={itemCls}>
               <Bot className="size-4 text-muted" aria-hidden />

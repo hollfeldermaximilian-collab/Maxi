@@ -84,11 +84,22 @@ def _count_subs(db: Session) -> int:
     return len(list(db.scalars(select(PushSubscription.id))))
 
 
-def recipient_email(db: Session) -> str | None:
+def recipient_email(db: Session, alert: Alert | None = None) -> str | None:
+    """Empfänger: Alarme eines registrierten Nutzers gehen NUR an dessen bestätigte Adresse
+    (und nur, wenn er E-Mail-Benachrichtigungen nicht abgeschaltet hat). System-/Eigentümer-
+    alarme an die konfigurierte Adresse bzw. die des Eigentümers."""
+    user = db.get(User, alert.user_id) if alert is not None and alert.user_id is not None else None
+    if user is not None and user.role not in ("owner", "admin"):
+        prefs = (user.prefs or {}).get("notifications") or {}
+        if prefs.get("email") is False or not user.email or user.email_verified_at is None:
+            return None
+        return user.email
     cfg = delivery_settings()
     to = (cfg.get("email") or {}).get("to")
     if to:
         return str(to)
+    if user is not None and user.email:
+        return user.email
     owner = db.scalar(select(User).where(User.role == "owner").order_by(User.id).limit(1))
     return owner.email if owner and owner.email else None
 
@@ -206,7 +217,7 @@ def render_text(db: Session, alert: Alert) -> tuple[str, str]:
 
 def send_email(db: Session, alert: Alert, delivery: AlertDelivery) -> None:
     smtp = smtp_config()
-    to = recipient_email(db)
+    to = recipient_email(db, alert)
     if not smtp["host"] or not smtp["from"] or not to:
         raise DeliveryError("E-Mail nicht konfiguriert (SMTP-Server, Absender oder Empfänger fehlt)", permanent=True)
     subject, text = render_text(db, alert)
@@ -243,6 +254,8 @@ def send_push(db: Session, alert: Alert, delivery: AlertDelivery) -> None:
     q = select(PushSubscription)
     if alert.user_id is not None:
         q = q.where(PushSubscription.user_id == alert.user_id)
+    else:  # System-/Datenalarme nur an Geräte von Eigentümer/Admin
+        q = q.join(User, User.id == PushSubscription.user_id).where(User.role.in_(("owner", "admin")))
     subs = list(db.scalars(q))
     if not subs:
         raise DeliveryError("Kein Browser für Push angemeldet", permanent=True)
@@ -402,7 +415,7 @@ def send_test(db: Session, user_id: int | None, channels: list[str] | None = Non
         from .. import bus
 
         bus.publish(db, "alerts", {"id": alert.id, "category": "system", "kind": "test", "priority": "normal",
-                                   "title": alert.title, "instrument_id": None})
+                                   "title": alert.title, "instrument_id": None, "user_id": alert.user_id})
     except Exception:  # pragma: no cover
         log.debug("Bus-Ereignis für Testnachricht nicht veröffentlicht", exc_info=True)
     return alert, rows

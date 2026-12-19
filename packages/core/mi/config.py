@@ -36,6 +36,20 @@ class Settings(BaseSettings):
     RUN_WORKER_IN_API: bool = False
     WORKER_CONCURRENCY: int = 4
     SESSION_IDLE_MINUTES: int = 120
+    # Sitzungen registrierter Nutzer (Rolle "user"): länger, da ohne Verwaltungsrechte
+    USER_SESSION_DAYS: int = 30
+    USER_SESSION_IDLE_MINUTES: int = 4320  # 3 Tage
+
+    # Öffentliche Registrierung (Konten mit Rolle "user"). Ohne SMTP bleibt sie geschlossen
+    # (außer APP_ENV=development/test: Bestätigungslinks landen dann im Log).
+    REGISTRATION_OPEN: bool = True
+
+    # Anbieterkennzeichnung (§ 5 DDG) – NIE im Code erfinden; leer = Warnung für den Admin
+    IMPRESSUM_NAME: str | None = None
+    IMPRESSUM_ANSCHRIFT: str | None = None
+    IMPRESSUM_EMAIL: str | None = None
+    IMPRESSUM_TELEFON: str | None = None
+    IMPRESSUM_VERANTWORTLICH: str | None = None  # § 18 Abs. 2 MStV
 
     # Datenanbieter (Schlüssel können auch in der Oberfläche hinterlegt werden)
     ANTHROPIC_API_KEY: str | None = None

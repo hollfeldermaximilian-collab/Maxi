@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from ..deps import client_ip, current_user, require_admin
+from ..deps import client_ip, require_admin
 from ..errors import ApiError, not_found
 from ..pagination import Page
 
@@ -55,18 +55,18 @@ def health(db: Session = Depends(get_db)):
 
 
 # --------------------------------------------------------------------------- Metriken
-@router.get("/metrics", dependencies=[Depends(current_user)])
+@router.get("/metrics", dependencies=[Depends(require_admin)])
 def metrics_json(db: Session = Depends(get_db)):
     return ops_metrics.collect(db)
 
 
-@router.get("/metrics/prometheus", response_class=PlainTextResponse, dependencies=[Depends(current_user)])
+@router.get("/metrics/prometheus", response_class=PlainTextResponse, dependencies=[Depends(require_admin)])
 def metrics_prometheus(db: Session = Depends(get_db)):
     return PlainTextResponse(ops_metrics.prometheus(ops_metrics.collect(db)),
                              media_type="text/plain; version=0.0.4; charset=utf-8")
 
 
-@router.get("/workers", dependencies=[Depends(current_user)])
+@router.get("/workers", dependencies=[Depends(require_admin)])
 def list_workers(db: Session = Depends(get_db)):
     return {"items": ops_metrics.workers(db)}
 
@@ -205,7 +205,7 @@ def resume_schedule(name: str, request: Request, user: User = Depends(require_ad
 
 
 # --------------------------------------------------------------------------- Circuit Breaker
-@router.get("/circuits", dependencies=[Depends(current_user)])
+@router.get("/circuits", dependencies=[Depends(require_admin)])
 def list_circuits():
     return {"items": all_states()}
 
