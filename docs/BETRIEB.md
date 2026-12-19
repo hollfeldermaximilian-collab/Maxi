@@ -157,9 +157,15 @@ Neuer Server: Repository und `.env` mit derselben `BACKUP_PASSPHRASE` anlegen un
 | Gesamtstatus | `GET /api/v1/system/health` (ohne Anmeldung): `ok` oder `degraded`; HTTP 503, wenn die DB fehlt |
 | Kennzahlen | **Admin › Betrieb** bzw. `GET /api/v1/system/metrics`: Datenalter je Anlageklasse und Anbieter, Queue-Lag, Fehlerquote, p50/p95-Laufzeiten, Kosten/Budget, Circuit Breaker |
 | Prometheus | `GET /api/v1/system/metrics/prometheus` (angemeldet; Sitzungs-Cookie) |
-| Dead-Letter | Jobs, die alle Versuche erschöpft haben, erzeugen einen System-Alert („Job endgültig fehlgeschlagen“). Unter Admin › Betrieb lassen sie sich mit „Erneut versuchen“ wiederholen |
+| Dead-Letter | Jobs, die alle Versuche erschöpft haben, erzeugen einen System-Alert („Job endgültig fehlgeschlagen“). Admin › Betrieb zeigt sie an; wiederholt werden sie per `python -m mi_api.ops_cli jobs-retry ID` |
+| Datenabgleich | **Admin › Datenabgleich** (`GET /api/v1/admin/reconcile`): stündlicher Abgleich mit FRED, EZB und CoinGecko/Yahoo sowie interne Konsistenz, siehe [DATENABGLEICH.md](DATENABGLEICH.md) |
 | Container | `docker compose … ps` zeigt Healthchecks für db, redis, api, worker (`python -m mi_worker --healthcheck`), web, caddy und backup |
 | Logs | `docker compose … logs -f api worker` (JSON; Rotation 10 MB × 5) |
+
+Der Admin-Bereich ist **nur lesend**. Ändernde Betriebsaktionen laufen ausschließlich über die Betriebs-CLI
+(im API-Container: `docker compose … exec api python -m mi_api.ops_cli --help`):
+`jobs-retry`, `jobs-run`, `schedule-pause`/`schedule-resume`, `circuit-reset`, `quarantine-resolve`,
+`source-enable`/`source-disable`, `instrument-add` und `reconcile`. Jede Aktion wird im Audit-Protokoll vermerkt.
 
 Wartungsjobs des Workers: `ops.prune_stream` (alle 5 min, Live-Ereignisse älter als 6 h),
 `ops.cleanup_jobs` (stündlich; erledigte Jobs nach 7, fehlgeschlagene nach 30 Tagen) und

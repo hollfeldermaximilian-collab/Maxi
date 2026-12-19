@@ -26,14 +26,14 @@ widersprüchliche/unplausible Werte gehen in die Quarantäne und fließen nicht 
 |---|---|---|
 | GET | `/v1/search?q=&limit=&asset_class=&remote=` | Ticker/ISIN/Name, Präfix und unscharf (Tippfehler); `remote=true` fragt aktive Anbieter-Suchen |
 | GET | `/v1/data/sources` | Anbieter mit Entitlements, aktiv/konfiguriert, Schlüssel nur „gesetzt“+Herkunft, Nutzung heute/7 T., 429-Zähler, Circuit, YouTube-Kontingent |
-| PUT | `/v1/data/sources/{name}` | `{enabled}` – Quelle an/aus (X/Twitter: 409 nicht implementiert) |
+| – | (entfernt) | Quelle an/aus nur noch per `python -m mi_api.ops_cli source-enable|source-disable NAME` (Admin-Bereich nur lesend) |
 | GET | `/v1/data/entitlements` | Matrix Anbieter × Datenart |
 | GET/PUT | `/v1/data/config` | Prioritäten, Overrides, Top-N Krypto, Backfill-Jahre, YouTube-Tageskontingent, Demo-Modus (validiert) |
 | GET | `/v1/data/quarantine?status=open|resolved|all&instrument_id=&kind=` | Quarantäne (Seiten) |
-| POST | `/v1/data/quarantine/{id}/resolve` | `{action: accept|reject, note}` |
+| – | (entfernt) | Quarantäne entscheiden nur per `python -m mi_api.ops_cli quarantine-resolve ID accept|reject` |
 | GET | `/v1/data/instruments/{id}/provenance` | Kursquelle, Lizenz, Verzögerung, Kerzenbestände, Symbole, Kapitalmaßnahmen, offene Quarantäne |
 | GET | `/v1/data/status` | Instrumente, Frische-Verteilung, offene Quarantäne, aktive Quellen |
-| POST | `/v1/data/instruments` | `{symbol, provider?, asset_class?, backfill}` – nur nach Bestätigung durch eine aktive Quelle (sonst 422), Börsencode → MIC, Backfill wird eingereiht |
+| – | (entfernt) | Instrument anlegen nur per `python -m mi_api.ops_cli instrument-add SYMBOL` – nur nach Bestätigung durch eine aktive Quelle (sonst 422), Börsencode → MIC, Backfill wird eingereiht |
 | POST | `/v1/data/backfill/{id}?years=` | Backfill einreihen |
 | GET | `/v1/data/social/youtube/channels?q=` | Kanal per @Handle/ID/URL (1 Einheit) oder Suche (100 Einheiten) |
 | POST | `/v1/data/social/test` | Quelle testen (YouTube-Kanal, Podcast-/RSS-Feed, Subreddit) |

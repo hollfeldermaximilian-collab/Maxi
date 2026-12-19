@@ -1,7 +1,9 @@
 "use client";
 /**
  * Admin-Bereich (Pflichtenheft Kap. 18): eigene Übersicht (Quellen, Schlüsselstatus, Quoten, Kosten, Budget,
- * Datenalter, Jobs, DB, Backups, Fehler, Modelle, Analysequalität, Alarme, Audit) + Slots anderer Bereiche.
+ * Datenalter, Jobs, DB, Backups, Fehler, Modelle, Analysequalität, Alarme, Audit), Datenabgleich mit dem Markt,
+ * Aktualität/Datenqualität, Nutzer/Sicherheit + Slots anderer Bereiche.
+ * Nur lesend: ausschließlich GET-Abfragen; Betriebsaktionen laufen über `python -m mi_api.ops_cli`.
  */
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -9,6 +11,7 @@ import { useState, type ReactNode } from "react";
 import { AdminAiQuality } from "@/components/ai/AdminAiQuality";
 import { AdminDataSources } from "@/components/data/AdminDataSources";
 import { AdminOperations } from "@/components/ops/AdminOperations";
+import { AdminFreshness, AdminReconcile, AdminUsersSecurity } from "@/components/platform/AdminControl";
 import {
   Badge,
   Button,
@@ -196,7 +199,7 @@ function OverviewTab({ o }: { o: AdminOverview }) {
           ]}
         />
       </Panel>
-      <Panel title="Intervalle" actions={<a href="/einstellungen?tab=intervalle" className="text-xs text-accent hover:underline">Ändern</a>}>
+      <Panel title="Intervalle">
         <KeyValue columns={3} items={Object.entries(o.intervals).map(([k, v]) => ({ label: k, value: `${fmtNumber(v, 0)} s` }))} />
       </Panel>
     </div>
@@ -445,9 +448,12 @@ function AuditTab() {
 
 const TABS = [
   { id: "uebersicht", label: "Übersicht" },
+  { id: "abgleich", label: "Datenabgleich" },
+  { id: "aktualitaet", label: "Aktualität & Qualität" },
   { id: "quellen", label: "Datenquellen" },
   { id: "betrieb", label: "Betrieb" },
   { id: "ki", label: "KI-Qualität" },
+  { id: "nutzer", label: "Nutzer & Sicherheit" },
   { id: "audit", label: "Audit" },
 ];
 
@@ -473,7 +479,7 @@ export function AdminView() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Admin"
-        subtitle="Betrieb, Datenquellen, Kosten und Qualität"
+        subtitle="Kontrolle von Betrieb, Daten, Kosten und Qualität – nur lesend"
         meta={q.data ? `Stand ${fmtDateTime(q.data.generated_at)} · Version ${q.data.app.version}` : undefined}
       />
       {q.isPending ? (
@@ -486,9 +492,12 @@ export function AdminView() {
           <Tabs ariaLabel="Admin-Bereiche" tabs={TABS} value={tab} onChange={(id) => router.replace(`${pathname}?tab=${id}`, { scroll: false })} />
           <div role="tabpanel" aria-labelledby={`tab-${tab}`} className="pt-2">
             {tab === "uebersicht" ? <OverviewTab o={q.data} /> : null}
+            {tab === "abgleich" ? <AdminReconcile /> : null}
+            {tab === "aktualitaet" ? <AdminFreshness /> : null}
+            {tab === "nutzer" ? <AdminUsersSecurity /> : null}
             {tab === "quellen" ? (
               <div className="flex flex-col gap-6">
-                <Panel title="Quellen, Schlüsselstatus und Quoten" actions={<a href="/einstellungen?tab=datenquellen" className="text-xs text-accent hover:underline">Schlüssel verwalten</a>}>
+                <Panel title="Quellen, Schlüsselstatus und Quoten">
                   <SourcesTable rows={q.data.sources} />
                 </Panel>
                 <Slot>
