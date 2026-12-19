@@ -141,7 +141,7 @@ services:
     environment:
       <<: *app-env
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
-    command: ["python", "-m", "mi_worker"]
+    command: ["python", "-m", "mi_worker", "--no-stream"]  # Live-Stream läuft in worker-stream
     volumes:
       - app_data:/data
     # "edge" nur für ausgehende Verbindungen zu Datenanbietern (keine Ports veröffentlicht)
@@ -170,7 +170,7 @@ services:
       <<: *app-env
       STREAM_IDLE_SECONDS: ${STREAM_IDLE_SECONDS:-300}
     entrypoint: ["/usr/local/bin/stream-loop.sh"]
-    command: ["python", "-m", "mi_worker", "stream"]
+    command: ["python", "-m", "mi_worker", "--stream-only"]
     volumes:
       - app_data:/data
     networks: [data, edge]

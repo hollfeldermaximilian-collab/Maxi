@@ -54,7 +54,7 @@ def test_unlicensed_quote_is_redacted_never_invented(monkeypatch):
     red = quote_for(None, yahoo)
     assert red["restricted"] is True and red["freshness"]["status"] == RESTRICTED_STATUS
     assert all(red[f] is None for f in ("price", "change", "change_pct", "bid", "ask", "volume"))
-    assert red["ticker"] == "SAP.DE" and red["freshness"]["provider"] is None
+    assert red["ticker"] == "SAP.DE"  # Quelle darf genannt werden (Lizenz-Hinweis), Werte nie
     assert quote_for("owner", yahoo) is yahoo
     # privater Tarif ohne Freigabe: ebenfalls nur für den Eigentümer
     assert quote_for(None, _quote("twelvedata", "commercial"))["restricted"] is True

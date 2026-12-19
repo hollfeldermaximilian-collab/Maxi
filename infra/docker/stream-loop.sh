@@ -1,5 +1,5 @@
 #!/bin/sh
-# Hält den Live-Kursdienst (`python -m mi_worker stream`) am Laufen, ohne Neustart-Schleifen:
+# Hält den Live-Kursdienst (`python -m mi_worker --stream-only`) am Laufen, ohne Neustart-Schleifen:
 #   Exit 0  – kein Kursschlüssel hinterlegt bzw. sauber beendet → nach STREAM_IDLE_SECONDS erneut prüfen
 #   Exit 2  – Befehl in dieser Version nicht vorhanden → ebenfalls ruhig warten
 #   sonst   – Fehler → nach kurzer Pause neu starten (wachsende Wartezeit, höchstens 5 Minuten)
