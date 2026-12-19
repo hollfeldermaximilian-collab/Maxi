@@ -1,0 +1,175 @@
+@import "tailwindcss";
+
+/*
+ * Design-Tokens (Pflichtenheft Kap. 02, docs/CONTRACTS.md §6)
+ * Dunkel ist Standard. Hellmodus: weißer Hintergrund, dunklere, kontrastreiche Statusfarben.
+ * Klassen: bg-bg bg-surface bg-surface-2 border-line text-fg text-muted text-faint
+ *          text-up/bg-up text-down/bg-down text-accent/bg-accent text-warn/bg-warn
+ * Hinweis: text-faint ist im Dunkelmodus #858585 statt #6B6B6B, weil #6B6B6B auf #090909
+ * nur 3,7:1 Kontrast hat (WCAG AA verlangt 4,5:1 für normalen Text).
+ */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --mi-bg: #090909;
+  --mi-surface: #111111;
+  --mi-surface-2: #171717;
+  --mi-line: #262626;
+  --mi-line-strong: #3a3a3a;
+  --mi-fg: #f5f5f5;
+  --mi-muted: #a0a0a0;
+  --mi-faint: #858585;
+  --mi-up: #22c55e;
+  --mi-down: #ef4444;
+  --mi-accent: #3b82f6;
+  --mi-warn: #f59e0b;
+  --mi-up-soft: rgb(34 197 94 / 0.12);
+  --mi-down-soft: rgb(239 68 68 / 0.12);
+  --mi-accent-soft: rgb(59 130 246 / 0.14);
+  --mi-warn-soft: rgb(245 158 11 / 0.12);
+  --mi-overlay: rgb(0 0 0 / 0.6);
+  --mi-focus: #60a5fa;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --mi-bg: #ffffff;
+  --mi-surface: #f7f7f7;
+  --mi-surface-2: #eeeeee;
+  --mi-line: #e0e0e0;
+  --mi-line-strong: #c8c8c8;
+  --mi-fg: #0a0a0a;
+  --mi-muted: #525252;
+  --mi-faint: #6b6b6b;
+  --mi-up: #15803d;
+  --mi-down: #b91c1c;
+  --mi-accent: #1d4ed8;
+  --mi-warn: #b45309;
+  --mi-up-soft: rgb(21 128 61 / 0.1);
+  --mi-down-soft: rgb(185 28 28 / 0.08);
+  --mi-accent-soft: rgb(29 78 216 / 0.08);
+  --mi-warn-soft: rgb(180 83 9 / 0.1);
+  --mi-overlay: rgb(0 0 0 / 0.35);
+  --mi-focus: #1d4ed8;
+}
+
+@theme inline {
+  --color-bg: var(--mi-bg);
+  --color-surface: var(--mi-surface);
+  --color-surface-2: var(--mi-surface-2);
+  --color-line: var(--mi-line);
+  --color-line-strong: var(--mi-line-strong);
+  --color-fg: var(--mi-fg);
+  --color-muted: var(--mi-muted);
+  --color-faint: var(--mi-faint);
+  --color-up: var(--mi-up);
+  --color-down: var(--mi-down);
+  --color-accent: var(--mi-accent);
+  --color-warn: var(--mi-warn);
+  --color-up-soft: var(--mi-up-soft);
+  --color-down-soft: var(--mi-down-soft);
+  --color-accent-soft: var(--mi-accent-soft);
+  --color-warn-soft: var(--mi-warn-soft);
+  --color-overlay: var(--mi-overlay);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --animate-fade-in: mi-fade-in 180ms ease-out;
+  --animate-slide-in: mi-slide-in 200ms ease-out;
+  --animate-pulse-soft: mi-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes mi-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes mi-slide-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes mi-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@layer base {
+  html {
+    background: var(--mi-bg);
+    color: var(--mi-fg);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "cv11" 1;
+    background: var(--mi-bg);
+    color: var(--mi-fg);
+    min-height: 100dvh;
+  }
+  *,
+  ::before,
+  ::after {
+    border-color: var(--mi-line);
+  }
+  :focus-visible {
+    outline: 2px solid var(--mi-focus);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  ::selection {
+    background: var(--mi-accent-soft);
+  }
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+  }
+  /* dezente Scrollleisten */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--mi-line-strong) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  white-space: nowrap;
+}
+
+@utility skeleton {
+  background: linear-gradient(90deg, var(--mi-surface) 0%, var(--mi-surface-2) 50%, var(--mi-surface) 100%);
+  background-size: 200% 100%;
+  animation: mi-pulse 1.6s ease-in-out infinite;
+  border-radius: 4px;
+}
+
+@utility sr-only-focusable {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  &:focus {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+  }
+}

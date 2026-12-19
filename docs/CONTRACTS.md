@@ -310,3 +310,34 @@ pywebpush, redis, psycopg, python-multipart, pytest, freezegun, respx, hypothesi
 Web: next 16.5, react 19.3, typescript 6, tailwindcss 4.3, @tanstack/react-query 5, lightweight-charts 5.4,
 d3-array/-hierarchy/-scale/-shape, lucide-react, clsx, cmdk, geist (Schriften), zod 4, vitest, @testing-library/react,
 jsdom, @playwright/test 1.63, eslint 9 + eslint-config-next.
+
+## 10. Nachtrag: Weitere Quellen (YouTube usw.), Seriosität, Quellenanzeige auf Wunsch
+
+Anforderung des Eigentümers: Informationen auch aus YouTube, Podcasts, Blogs/Newslettern, Foren beziehen,
+**nach Seriosität einordnen** und weitergeben; **Quellen nur anzeigen, wenn der Nutzer das will.**
+
+* **Rechtmäßige Zugänge:** YouTube Data API v3 (`YOUTUBE_API_KEY`; Metadaten: Titel, Beschreibung, Kanal,
+  Veröffentlichung, Aufrufe) und öffentliche Kanal-RSS-Feeds; **keine** Transkript-Scraper oder inoffiziellen
+  Endpunkte (Untertitel fremder Videos sind über die offizielle API nicht abrufbar → nur Titel/Beschreibung,
+  optional vom Nutzer eingefügtes Transkript). Podcasts/Blogs/Newsletter über RSS. Reddit nur über offizielle
+  API mit eigenen Zugangsdaten (optional, standardmäßig aus). X/Twitter: kostenpflichtige API → nicht
+  implementiert (Release-Manifest). Konfiguration in `settings_store` `social_sources`.
+* **Datenablage:** alles in `news` (Felder `provider` = youtube|podcast|reddit|rss…, `media_type`, `author`,
+  `source_key`, `credibility` 0–100, `credibility_label` hoch|mittel|niedrig|unbekannt, `credibility_factors`).
+* **Seriosität** (`mi/news/credibility.py`, F-NEWS): `rate(db, *, source_key, media_type, source, author=None,
+  text=None, url=None) -> dict(score, label, factors)`. Faktoren: Quellentyp (offiziell/Behörde/Unternehmen >
+  Agentur/etabliertes Wirtschaftsmedium > Fachmedium > Blog/Newsletter/Podcast > Video/Forum/Social),
+  Transparenz (Autor, Impressum), Interessenkonflikte (Werbung/Sponsoring/Affiliate/„Anzeige“, Eigenwerbung für
+  Kurse/Depots), Reißerischkeit (Clickbait-Sprache, Kursversprechen), Bestätigung durch seriöse Quellen
+  (Cluster), **Trefferbilanz** der Quelle (über Zeit: frühere Aussagen vs. Kursverlauf, aus `predictions`
+  mit `source="quelle"`), manuelle Übersteuerung (`credibility.overrides`). Social/Video/Forum-Inhalte sind
+  immer `meinung`/`geruecht`, bis eine seriöse Quelle bestätigt; unter `credibility.min_score_for_signals`
+  fließen sie nie in Scores, Alarme oder Ideen ein. Seriosität ist eine Einordnung, kein Wahrheitsurteil.
+* **Quellenanzeige auf Wunsch:** Quellen und Evidenz werden IMMER gespeichert und sind per API abrufbar
+  (Pflichtenheft Kap. 08). Die Oberfläche zeigt sie nur nach Nutzerwunsch: Benutzereinstellung
+  `GET/PUT /v1/me/prefs` Schlüssel `sources = {"show": false, "min_credibility": 0}` (Standard: ausgeblendet).
+  Web: `@/lib/prefs` → `useSourcePrefs(): {showSources: boolean; setShowSources(v): void; minCredibility: number}`;
+  `SourceList` zeigt bei `showSources=false` nur eine Schaltfläche „Quellen (n) anzeigen“ (pro Eintrag
+  aufklappbar). Neue UI-Komponente `CredibilityBadge({score, label})` – die Seriositätseinordnung ist auch
+  bei ausgeblendeten Quellen sichtbar. Globaler Schalter „Quellen anzeigen“ in Topbar/Einstellungen.
+  E-Mail/Push-Alarme und Berichte enthalten Quellenlinks nur bei `sources.show = true`.

@@ -1,0 +1,165 @@
+"""Verwaltungs-CLI (Kap. 18) – es gibt keine öffentliche Registrierung.
+
+    python -m mi_api.cli create-owner --username alice      # Passwort per Eingabe oder MI_OWNER_PASSWORD
+    python -m mi_api.cli reset-password --username alice
+    python -m mi_api.cli reset-2fa --username alice
+    python -m mi_api.cli revoke-sessions [--username alice | --all]
+    python -m mi_api.cli list-users
+    python -m mi_api.cli init-db                            # nur Entwicklung/Demo (Betrieb: alembic upgrade head)
+"""
+from __future__ import annotations
+
+import argparse
+import getpass
+import os
+import sys
+
+from sqlalchemy import delete, select
+
+from mi.db import create_all, session_scope
+from mi.models import RecoveryCode, User, UserSession, utcnow
+from mi.platform.audit import audit
+from mi.platform.security import hash_password, password_problems
+
+PASSWORD_ENV = "MI_OWNER_PASSWORD"
+
+
+def _read_password(username: str) -> str:
+    pw = os.environ.get(PASSWORD_ENV)
+    if pw:
+        problems = password_problems(pw, username)
+        if problems:
+            raise SystemExit("Passwort erfüllt die Richtlinie nicht: " + "; ".join(problems))
+        return pw
+    if not sys.stdin.isatty():
+        raise SystemExit(f"Kein Terminal: Passwort über die Umgebungsvariable {PASSWORD_ENV} übergeben.")
+    while True:
+        pw = getpass.getpass("Neues Passwort: ")
+        problems = password_problems(pw, username)
+        if problems:
+            print("Passwort erfüllt die Richtlinie nicht: " + "; ".join(problems), file=sys.stderr)
+            continue
+        if getpass.getpass("Passwort wiederholen: ") != pw:
+            print("Passwörter stimmen nicht überein.", file=sys.stderr)
+            continue
+        return pw
+
+
+def _user(s, username: str) -> User:
+    u = s.scalar(select(User).where(User.username == username))
+    if u is None:
+        raise SystemExit(f"Benutzer {username!r} existiert nicht.")
+    return u
+
+
+def _revoke(s, user_id: int | None) -> int:
+    q = select(UserSession).where(UserSession.revoked_at.is_(None))
+    if user_id is not None:
+        q = q.where(UserSession.user_id == user_id)
+    n = 0
+    for sess in s.scalars(q):
+        sess.revoked_at = utcnow()
+        n += 1
+    return n
+
+
+def cmd_create_owner(args) -> int:
+    username = args.username.strip()
+    if not username or len(username) > 64:
+        raise SystemExit("Ungültiger Benutzername.")
+    with session_scope() as s:
+        if s.scalar(select(User).where(User.role == "owner")) is not None:
+            raise SystemExit("Es existiert bereits ein Eigentümer – dieses Terminal ist für genau eine Person.")
+        if s.scalar(select(User).where(User.username == username)) is not None:
+            raise SystemExit("Benutzername ist bereits vergeben.")
+    pw = _read_password(username)
+    with session_scope() as s:
+        u = User(username=username, email=args.email, password_hash=hash_password(pw), role="owner",
+                 password_changed_at=utcnow(), prefs={})
+        s.add(u)
+        s.flush()
+        audit(s, "cli.create_owner", user_id=u.id, target=username)
+    print(f"Eigentümer {username!r} angelegt. Bitte nach der ersten Anmeldung die Zwei-Faktor-Anmeldung einrichten.")
+    return 0
+
+
+def cmd_reset_password(args) -> int:
+    with session_scope() as s:
+        _user(s, args.username)
+    pw = _read_password(args.username)
+    with session_scope() as s:
+        u = _user(s, args.username)
+        u.password_hash = hash_password(pw)
+        u.password_changed_at = utcnow()
+        u.failed_logins = 0
+        u.locked_until = None
+        n = _revoke(s, u.id)
+        audit(s, "cli.reset_password", user_id=u.id, sessions_revoked=n)
+    print(f"Passwort zurückgesetzt, {n} Sitzung(en) beendet.")
+    return 0
+
+
+def cmd_reset_2fa(args) -> int:
+    with session_scope() as s:
+        u = _user(s, args.username)
+        u.totp_enabled = False
+        u.totp_secret = None
+        s.execute(delete(RecoveryCode).where(RecoveryCode.user_id == u.id))
+        n = _revoke(s, u.id)
+        audit(s, "cli.reset_2fa", user_id=u.id, sessions_revoked=n)
+    print(f"Zwei-Faktor-Anmeldung deaktiviert, {n} Sitzung(en) beendet. Bitte nach der Anmeldung neu einrichten.")
+    return 0
+
+
+def cmd_revoke_sessions(args) -> int:
+    with session_scope() as s:
+        uid = None
+        if not args.all:
+            if not args.username:
+                raise SystemExit("--username oder --all angeben.")
+            uid = _user(s, args.username).id
+        n = _revoke(s, uid)
+        audit(s, "cli.revoke_sessions", user_id=uid, count=n)
+    print(f"{n} Sitzung(en) beendet.")
+    return 0
+
+
+def cmd_list_users(args) -> int:
+    with session_scope() as s:
+        for u in s.scalars(select(User).order_by(User.id)):
+            print(f"{u.id}\t{u.username}\t{u.role}\t2FA={'ja' if u.totp_enabled else 'nein'}\t"
+                  f"letzte Anmeldung={u.last_login_at or '–'}")
+    return 0
+
+
+def cmd_init_db(args) -> int:
+    create_all()
+    print("Tabellen angelegt (nur Entwicklung/Demo – im Betrieb: alembic upgrade head).")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="python -m mi_api.cli", description="Market Intelligence – Verwaltung")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("create-owner", help="Eigentümer anlegen (einmalig)")
+    c.add_argument("--username", required=True)
+    c.add_argument("--email", default=None)
+    c.set_defaults(fn=cmd_create_owner)
+    r = sub.add_parser("reset-password", help="Passwort zurücksetzen")
+    r.add_argument("--username", required=True)
+    r.set_defaults(fn=cmd_reset_password)
+    t = sub.add_parser("reset-2fa", help="Zwei-Faktor-Anmeldung zurücksetzen")
+    t.add_argument("--username", required=True)
+    t.set_defaults(fn=cmd_reset_2fa)
+    v = sub.add_parser("revoke-sessions", help="Sitzungen beenden")
+    v.add_argument("--username")
+    v.add_argument("--all", action="store_true")
+    v.set_defaults(fn=cmd_revoke_sessions)
+    sub.add_parser("list-users", help="Benutzer auflisten").set_defaults(fn=cmd_list_users)
+    sub.add_parser("init-db", help="Tabellen anlegen (Entwicklung)").set_defaults(fn=cmd_init_db)
+    args = p.parse_args(argv)
+    return int(args.fn(args) or 0)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

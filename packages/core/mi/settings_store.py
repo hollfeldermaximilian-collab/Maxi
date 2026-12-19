@@ -30,6 +30,9 @@ SECRET_NAMES = [
     "POLYGON_API_KEY",
     "FRED_API_KEY",
     "COINGECKO_API_KEY",
+    "YOUTUBE_API_KEY",
+    "REDDIT_CLIENT_ID",
+    "REDDIT_CLIENT_SECRET",
     "SEC_USER_AGENT",
     "SMTP_PASSWORD",
     "VAPID_PRIVATE_KEY",
@@ -104,6 +107,9 @@ DEFAULTS: dict[str, Any] = {
         "bundesbank": True,
         "sec": True,
         "rss": True,
+        "youtube": True,  # YouTube Data API v3 + Kanal-RSS (nur Metadaten/Beschreibungen)
+        "podcasts": True,  # Podcast-/Blog-/Newsletter-RSS
+        "reddit": False,  # optional, eigene API-Zugangsdaten nötig
         "yahoo_public": settings.ENABLE_YAHOO_PUBLIC,  # inoffiziell, standardmäßig aus
     },
     # Monatsbudget in USD; bei "soft" werden teure Analysen reduziert, bei "hard" gestoppt.
@@ -113,6 +119,19 @@ DEFAULTS: dict[str, Any] = {
         "categories": {"daten": 20.0, "ki": 30.0, "hosting": 10.0, "speicher": 0.0},
     },
     "rss_feeds": DEFAULT_RSS_FEEDS,
+    # Weitere Quellen (vom Nutzer gepflegt; nichts vorbelegt, was nicht geprüft ist)
+    "social_sources": {
+        "youtube_channels": [],  # [{"channel_id", "name", "note"}] – per Suche hinzufügbar
+        "youtube_queries": [],  # Suchbegriffe, z. B. ["DAX Analyse"]
+        "podcast_feeds": [],  # [{"name", "url", "lang"}]
+        "reddit_subreddits": [],  # ["wallstreetbetsGER", …] – nur mit Reddit-Zugang
+    },
+    # Seriosität: Schwellen und manuelle Übersteuerungen je Quelle
+    "credibility": {
+        "overrides": {},  # {"<source_key>": {"score": 0..100, "note": "..."}}
+        "min_score_for_signals": 40,  # darunter: nie in Scores/Alarme, nur sichtbar als Meinung
+        "min_score_for_feed": 0,
+    },
     "valuation": {"risk_free_rate": 0.025, "equity_risk_premium": 0.05, "terminal_growth": 0.02},
     "alerts": {
         "price_move_pct": 5.0,

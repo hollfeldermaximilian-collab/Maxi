@@ -1,0 +1,111 @@
+"""Sicherheits-Middleware (Kap. 18): Header, Request-IDs, Zugriffslog ohne Geheimnisse.
+
+Reine ASGI-Middleware (puffert keine Streams – wichtig für SSE).
+"""
+from __future__ import annotations
+
+import logging
+import re
+import time
+import uuid
+
+from fastapi import FastAPI
+from starlette.concurrency import run_in_threadpool
+
+from mi.config import get_settings
+
+log = logging.getLogger("mi_api.access")
+
+# Von FastAPI selbst bereitgestellte Doku-Routen – nur mit gültiger Sitzung
+PROTECTED_DOC_PATHS = ("/v1/docs", "/v1/openapi.json")
+_REQ_ID_RE = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
+API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+# Swagger-UI (nur angemeldet erreichbar) lädt Skripte vom CDN
+DOCS_CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https://fastapi.tiangolo.com; "
+            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+
+
+class SecurityMiddleware:
+    def __init__(self, app, secure: bool) -> None:
+        self.app = app
+        self.secure = secure
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = dict((k.decode("latin-1").lower(), v.decode("latin-1")) for k, v in scope.get("headers", []))
+        rid = headers.get("x-request-id", "")
+        if not _REQ_ID_RE.match(rid):
+            rid = uuid.uuid4().hex
+        scope.setdefault("state", {})["request_id"] = rid
+        path = scope.get("path", "")
+        method = scope.get("method", "")
+        started = time.perf_counter()
+        status_holder = {"status": 0}
+        if path.startswith(PROTECTED_DOC_PATHS) and not await run_in_threadpool(_has_session, headers.get("cookie", "")):
+            await _deny(send, rid)
+            return
+
+        async def send_wrapper(message):
+            if message["type"] == "http.response.start":
+                status_holder["status"] = message["status"]
+                raw = list(message.get("headers", []))
+                present = {k.decode("latin-1").lower() for k, _ in raw}
+
+                def add(name: str, value: str) -> None:
+                    if name.lower() not in present:
+                        raw.append((name.encode("latin-1"), value.encode("latin-1")))
+
+                add("X-Request-ID", rid)
+                add("X-Content-Type-Options", "nosniff")
+                add("X-Frame-Options", "DENY")
+                add("Referrer-Policy", "no-referrer")
+                add("X-Robots-Tag", "noindex, nofollow, noarchive")
+                add("Cross-Origin-Opener-Policy", "same-origin")
+                add("Cross-Origin-Resource-Policy", "same-origin")
+                add("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+                add("Content-Security-Policy", DOCS_CSP if path.startswith("/v1/docs") else API_CSP)
+                add("Cache-Control", "no-store")
+                if self.secure:
+                    add("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+                message = {**message, "headers": raw}
+                # Zugriffslog: nur Methode, Pfad (ohne Query), Status, Dauer, Request-ID – nie Cookies/Header/Bodies
+                log.info("%s %s %s %.1fms rid=%s", method, path, message["status"],
+                         (time.perf_counter() - started) * 1000, rid)
+            await send(message)
+
+        await self.app(scope, receive, send_wrapper)
+
+
+def _has_session(cookie_header: str) -> bool:
+    from http.cookies import SimpleCookie
+
+    from mi.db import session_scope
+    from mi.platform.security import SESSION_COOKIE, resolve_session
+
+    try:
+        jar = SimpleCookie()
+        jar.load(cookie_header)
+        token = jar[SESSION_COOKIE].value if SESSION_COOKIE in jar else None
+    except Exception:
+        return False
+    if not token:
+        return False
+    with session_scope() as db:
+        sess = resolve_session(db, token, touch=False)
+        return bool(sess and sess.mfa_passed)
+
+
+async def _deny(send, rid: str) -> None:
+    body = b'{"error":{"code":"nicht_angemeldet","message":"Anmeldung erforderlich","details":null}}'
+    await send({"type": "http.response.start", "status": 401, "headers": [
+        (b"content-type", b"application/json"), (b"content-length", str(len(body)).encode()),
+        (b"x-request-id", rid.encode()), (b"cache-control", b"no-store"), (b"x-content-type-options", b"nosniff"),
+        (b"x-robots-tag", b"noindex, nofollow, noarchive")]})
+    await send({"type": "http.response.body", "body": body})
+
+
+def install(app: FastAPI) -> None:
+    app.add_middleware(SecurityMiddleware, secure=get_settings().cookie_secure)

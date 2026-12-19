@@ -284,8 +284,15 @@ class News(Base):
     url: Mapped[str] = mapped_column(Text)
     title: Mapped[str] = mapped_column(Text)
     summary: Mapped[str | None] = mapped_column(Text)
-    source: Mapped[str | None] = mapped_column(String(128))  # Herausgeber
-    provider: Mapped[str | None] = mapped_column(String(32))  # Feed/API
+    source: Mapped[str | None] = mapped_column(String(128))  # Herausgeber / Kanal
+    source_key: Mapped[str | None] = mapped_column(String(160), index=True)  # z. B. "domain:reuters.com", "youtube:UC…"
+    provider: Mapped[str | None] = mapped_column(String(32))  # Feed/API: rss finnhub youtube podcast reddit …
+    media_type: Mapped[str | None] = mapped_column(String(16))
+    # offiziell pressemitteilung agentur artikel fachmedium blog newsletter podcast video forum social
+    author: Mapped[str | None] = mapped_column(String(160))
+    credibility: Mapped[float | None] = mapped_column(Float)  # Seriosität 0..100 (siehe mi.news.credibility)
+    credibility_label: Mapped[str | None] = mapped_column(String(16))  # hoch mittel niedrig unbekannt
+    credibility_factors: Mapped[dict] = mapped_column(JSON, default=dict)
     license: Mapped[str | None] = mapped_column(String(32))
     language: Mapped[str | None] = mapped_column(String(8))
     published_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)

@@ -1,0 +1,15 @@
+# Backup-Dienst: verschlüsselte pg_dump-Sicherungen + regelmäßiger Restore-Test.
+# Gleiches Image wie die Datenbank → pg_dump/pg_restore passen exakt zur Serverversion.
+ARG TIMESCALE_IMAGE=timescale/timescaledb:latest-pg16
+FROM ${TIMESCALE_IMAGE}
+RUN apk add --no-cache bash coreutils openssl jq tzdata \
+ && mkdir -p /backups && chown postgres:postgres /backups && chmod 755 /backups
+COPY scripts/_db_url.sh scripts/backup.sh scripts/restore.sh scripts/restore_test.sh /usr/local/bin/
+COPY infra/backup/backup-loop.sh /usr/local/bin/backup-loop.sh
+RUN chmod 755 /usr/local/bin/backup.sh /usr/local/bin/restore.sh /usr/local/bin/restore_test.sh /usr/local/bin/backup-loop.sh \
+ && chmod 644 /usr/local/bin/_db_url.sh
+USER postgres
+ENV BACKUP_DIR=/backups
+ENTRYPOINT []
+HEALTHCHECK --interval=5m --timeout=10s --start-period=1m --retries=3 CMD pgrep -f backup-loop.sh >/dev/null || exit 1
+CMD ["/usr/local/bin/backup-loop.sh"]

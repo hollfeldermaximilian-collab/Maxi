@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     POLYGON_API_KEY: str | None = None  # Massive/Polygon
     FRED_API_KEY: str | None = None  # optional; ohne Schlüssel nur fredgraph.csv
     COINGECKO_API_KEY: str | None = None  # Demo-Key optional
+    YOUTUBE_API_KEY: str | None = None  # YouTube Data API v3 (offiziell, Google Cloud Console)
+    REDDIT_CLIENT_ID: str | None = None  # Reddit-API (eigene App, nur lesend, optional)
+    REDDIT_CLIENT_SECRET: str | None = None
     SEC_USER_AGENT: str | None = None  # Pflicht für SEC EDGAR, z. B. "MI privat name@example.com"
     # Inoffizielle, öffentliche Yahoo-Chart-Endpunkte: KEINE Lizenz, nur private Nutzung,
     # standardmäßig aus und in der Oberfläche als "inoffiziell" gekennzeichnet.

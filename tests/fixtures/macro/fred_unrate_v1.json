@@ -1,0 +1,7 @@
+{"_hinweis": "Synthetische Testdaten im FRED-Format (keine echten Veröffentlichungen).",
+ "observations": [
+  {"date": "2026-07-01", "value": "4.1"},
+  {"date": "2026-08-01", "value": "4.2"},
+  {"date": "2026-09-01", "value": "4.2"},
+  {"date": "2026-10-01", "value": "4.3"}
+ ]}

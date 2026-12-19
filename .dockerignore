@@ -1,0 +1,26 @@
+# Build-Kontext klein und frei von Geheimnissen halten
+.git
+.github
+.env
+.env.*
+!.env.example
+data/
+**/__pycache__
+**/*.pyc
+.venv
+.mypy_cache
+.pytest_cache
+.ruff_cache
+*.egg-info
+apps/web/node_modules
+apps/web/.next
+apps/web/.next-*
+apps/web/test-results
+apps/web/playwright-report
+apps/web/tsconfig.tsbuildinfo
+docs/
+tests/
+**/*.dump.enc
+**/*.db
+**/*.db-wal
+**/*.db-shm

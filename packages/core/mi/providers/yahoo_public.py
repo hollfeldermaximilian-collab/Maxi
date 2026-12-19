@@ -5,6 +5,10 @@ Sie werden nur für die private, nicht-kommerzielle Nutzung eingesetzt, sind in
 den Einstellungen abschaltbar und werden niemals über zugriffsgeschützte
 Endpunkte (Crumb/Cookie) umgangen. Die Kurse sind je nach Börse verzögert; die
 Oberfläche zeigt stets den Kurszeitpunkt der Börse an.
+
+Opt-in: nur aktiv, wenn `providers.yahoo_public` eingeschaltet ist (Standard: aus). Alle Daten tragen
+die Lizenz "unofficial" und werden in der Oberfläche als inoffiziell gekennzeichnet; bei Konflikt mit
+einer lizenzierten Quelle gewinnt immer die lizenzierte.
 """
 from __future__ import annotations
 
@@ -17,11 +21,12 @@ from typing import Any
 from curl_cffi import requests as cr
 
 from ..util import from_ts, num
-from .base import ProviderError, RateLimiter, with_retries
+from .base import Disabled, ProviderError, RateLimited, RateLimiter, _retry_after, with_retries
 
 log = logging.getLogger("providers.yahoo")
 
 NAME = "yahoo_public"
+LICENSE = "unofficial"
 BASE = "https://query1.finance.yahoo.com"
 SPARK_BATCH = 20
 
@@ -37,11 +42,25 @@ def _session() -> cr.Session:
     return s
 
 
+def enabled() -> bool:
+    try:
+        from .. import settings_store
+
+        return settings_store.provider_enabled(NAME)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _get(path: str, params: dict[str, Any]) -> dict:
+    if not enabled():
+        raise Disabled(NAME)
+
     def call():
         _limiter.acquire()
         r = _session().get(BASE + path, params=params)
-        if r.status_code == 429 or r.status_code >= 500:
+        if r.status_code == 429:
+            raise RateLimited(NAME, retry_after=_retry_after(r.headers))
+        if r.status_code >= 500:
             raise ProviderError(NAME, f"HTTP {r.status_code}", r.status_code, retryable=True)
         if r.status_code == 404:
             raise ProviderError(NAME, "Symbol nicht gefunden", 404)
@@ -101,7 +120,25 @@ def _quote_from_meta(meta: dict, closes: list | None = None) -> dict:
         "market_state": _market_state(meta),
         "timezone": meta.get("exchangeTimezoneName"),
         "source": NAME,
+        "license": LICENSE,
     }
+
+
+def parse_spark(data: dict) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for item in ((data or {}).get("spark") or {}).get("result") or []:
+        sym = item.get("symbol")
+        resp = (item.get("response") or [None])[0]
+        if not sym or not resp:
+            continue
+        meta = resp.get("meta") or {}
+        q = _quote_from_meta(meta)
+        ts = resp.get("timestamp") or []
+        closes = ((resp.get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+        q["intraday"] = [(from_ts(t), num(c)) for t, c in zip(ts, closes, strict=False) if num(c) is not None]
+        q["symbol"] = sym
+        out[sym] = q
+    return out
 
 
 def spark(symbols: list[str], range_: str = "1d", interval: str = "5m") -> dict[str, dict]:
@@ -111,21 +148,12 @@ def spark(symbols: list[str], range_: str = "1d", interval: str = "5m") -> dict[
         batch = symbols[i:i + SPARK_BATCH]
         try:
             data = _get("/v7/finance/spark", {"symbols": ",".join(batch), "range": range_, "interval": interval})
+        except Disabled:
+            raise
         except ProviderError as exc:
             log.warning("spark-Batch fehlgeschlagen: %s", exc)
             continue
-        for item in (data.get("spark") or {}).get("result") or []:
-            sym = item.get("symbol")
-            resp = (item.get("response") or [None])[0]
-            if not sym or not resp:
-                continue
-            meta = resp.get("meta") or {}
-            q = _quote_from_meta(meta)
-            ts = resp.get("timestamp") or []
-            closes = ((resp.get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
-            q["intraday"] = [(from_ts(t), num(c)) for t, c in zip(ts, closes) if num(c) is not None]
-            q["symbol"] = sym
-            out[sym] = q
+        out.update(parse_spark(data))
     return out
 
 
@@ -134,8 +162,11 @@ def chart(symbol: str, range_: str = "1y", interval: str = "1d", events: bool = 
     params = {"range": range_, "interval": interval, "includePrePost": "false"}
     if events:
         params["events"] = "div,split"
-    data = _get(f"/v8/finance/chart/{symbol}", params)
-    chart_ = data.get("chart") or {}
+    return parse_chart(_get(f"/v8/finance/chart/{symbol}", params))
+
+
+def parse_chart(data: dict) -> dict:
+    chart_ = (data or {}).get("chart") or {}
     if chart_.get("error"):
         raise ProviderError(NAME, str(chart_["error"].get("description") or chart_["error"]))
     res = (chart_.get("result") or [None])[0]

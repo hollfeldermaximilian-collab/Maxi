@@ -7,6 +7,9 @@
   zustandsändernden Methoden (POST/PUT/PATCH/DELETE) das CSRF-Token
   (Header X-CSRF-Token == Sitzungs-csrf_token, Double-Submit über Cookie mi_csrf).
 * Router binden Schutz global ein: `router = APIRouter(dependencies=[Depends(current_user)])`.
+* 2FA-Pflicht (Env REQUIRE_2FA, Standard an): Solange kein TOTP eingerichtet ist, lehnt
+  `current_user` alle Pfade außer /v1/auth/*, /v1/me* und /v1/system/health mit
+  `zweiter_faktor_einrichten` ab.
 """
 from __future__ import annotations
 
@@ -21,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from mi.db import get_db  # noqa: F401  (re-export)
 from mi.models import User
+from mi.platform.policy import TWO_FA_EXEMPT_EXACT, TWO_FA_EXEMPT_PREFIXES, require_2fa
 from mi.platform.security import CSRF_HEADER, SESSION_COOKIE, resolve_session
 
 from .errors import ApiError
@@ -55,6 +59,11 @@ def current_user(request: Request, sess=Depends(current_session), db: Session = 
     user = db.get(User, sess.user_id)
     if user is None:
         raise ApiError(401, "nicht_angemeldet", "Anmeldung erforderlich")
+    path = request.url.path
+    exempt = path in TWO_FA_EXEMPT_EXACT or path.startswith(TWO_FA_EXEMPT_PREFIXES)
+    if require_2fa() and not user.totp_enabled and not exempt:
+        raise ApiError(403, "zweiter_faktor_einrichten",
+                       "Bitte zuerst die Zwei-Faktor-Anmeldung einrichten (Einstellungen › Sicherheit)")
     request.state.user_id = user.id
     request.state.session_id = sess.id
     return user

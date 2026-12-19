@@ -18,6 +18,7 @@ os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("DATA_DIR", str(ROOT / "data" / "test"))
 os.environ.setdefault("SECRET_KEY", "test-secret-key-nur-fuer-tests-0123456789")
 os.environ.setdefault("ENABLE_YAHOO_PUBLIC", "false")
+os.environ.setdefault("REQUIRE_2FA", "false")
 for p in ("packages/core", "services/api", "services/worker"):
     sys.path.insert(0, str(ROOT / p))
 

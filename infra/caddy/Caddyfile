@@ -1,0 +1,66 @@
+# Reverse Proxy für Market Intelligence (privat, Single-User).
+#   MI_DOMAIN         Hostname, unter dem die Seite erreichbar ist (Standard: localhost)
+#   MI_TLS            "internal" (Standard; eigene Caddy-CA, Zertifikat einmalig vertrauen)
+#                     oder eine E-Mail-Adresse für ACME (nur mit echter, privater DNS-Zone/VPN sinnvoll)
+#   MI_ALLOWED_CIDRS  zugelassene Quellnetze (privat + Tailscale 100.64.0.0/10); alles andere → 403
+# Empfohlen: Zugriff ausschließlich über VPN (Tailscale/WireGuard), Port nur an die VPN-Adresse binden.
+{
+	admin localhost:2019
+	# Caddy ist der Rand: eingehende X-Forwarded-For-Header werden NICHT vertraut (keine trusted_proxies).
+	log {
+		output stdout
+		format json
+	}
+}
+
+{$MI_DOMAIN:localhost} {
+	tls {$MI_TLS:internal}
+
+	@outside not remote_ip {$MI_ALLOWED_CIDRS:127.0.0.1/32 ::1/128 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 fd00::/8}
+	respond @outside "Forbidden" 403 {
+		close
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		-Server
+		-X-Powered-By
+	}
+
+	# Nicht indexieren (die Seite ist privat)
+	handle /robots.txt {
+		respond "User-agent: *
+Disallow: /
+" 200
+	}
+
+	# API: /api/* → api:8000 (Präfix wird entfernt, die API antwortet unter /v1/…)
+	handle_path /api/* {
+		reverse_proxy api:8000 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			transport http {
+				read_timeout 0
+			}
+		}
+	}
+
+	# Alles andere → Next.js (CSP setzt die Web-App selbst). Komprimierung nur hier,
+	# damit Server-Sent Events der API (/api/v1/stream) ungepuffert bleiben.
+	handle {
+		encode zstd gzip
+		reverse_proxy web:3000
+	}
+}
+
+# Plain HTTP nur zur Weiterleitung auf HTTPS
+http://{$MI_DOMAIN:localhost} {
+	redir https://{host}{uri} permanent
+}
