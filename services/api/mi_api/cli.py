@@ -188,6 +188,38 @@ def cmd_codes(args) -> int:
     return 0
 
 
+def cmd_kurse(args) -> int:
+    """Kurs-Prüfung: Ursache fehlender Kurse finden und sofort alle Kurse holen (private Seite)."""
+    from mi.data import kurscheck
+
+    if args.yahoo_an and kurscheck.enable_yahoo():
+        print("Yahoo Finance wurde eingeschaltet.")
+    with session_scope() as db:
+        before = kurscheck.diagnose(db)
+    print("\n".join(kurscheck.report(before)))
+    if args.nur_pruefen:
+        return 0 if not kurscheck.problems(before) else 1
+    if before["demo_mode"] or not before["yahoo_enabled"]:
+        print("\nKurse werden nicht geholt, solange das oben Gefundene nicht behoben ist.")
+        return 1
+    print("\nHole jetzt alle Kurse …")
+    with session_scope() as db:
+        res = kurscheck.catch_up(db, progress=lambda step, done, total: print(f"  {step}: {done} von {total}",
+                                                                              flush=True))
+    got = res["counts"].get("ok", 0)
+    fund = sum(v for k, v in res["fundamentals"].items() if k in ("inserted", "revised", "updated", "unchanged"))
+    print(f"Fertig: {got} Kurse gespeichert, {fund} Geschäftszahlen geprüft.")
+    for prov, err in res["errors"].items():
+        print(f"  Fehler bei {prov}: {err}")
+    if res.get("bars_job"):
+        print("Chartdaten werden jetzt im Hintergrund geladen (einige Minuten).")
+    with session_scope() as db:
+        after = kurscheck.diagnose(db, probe=False)
+    print(f"Werte mit Kurs jetzt: {after['with_price']} von {after['instruments']}, "
+          f"Marktkapitalisierung: {after['with_market_cap']} von {after['stocks']} Aktien. Seite im Browser neu laden.")
+    return 0 if after["with_price"] else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m mi_api.cli", description="malinpaulainvestieren – Verwaltung")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -209,6 +241,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("init-db", help="Tabellen und Instrumentenstamm anlegen (Entwicklung)").set_defaults(fn=cmd_init_db)
     sub.add_parser("seed-instruments", help="Instrumentenstamm anlegen (idempotent)").set_defaults(
         fn=cmd_seed_instruments)
+    q = sub.add_parser("kurse", help="Kurse prüfen und sofort alle Kurse holen")
+    q.add_argument("--nur-pruefen", action="store_true", help="nur prüfen, nichts abrufen")
+    q.add_argument("--yahoo-an", action="store_true", help="Yahoo Finance einschalten (falls ausgeschaltet)")
+    q.set_defaults(fn=cmd_kurse)
     k = sub.add_parser("codes", help="Börsenpass-Codes zeigen/erzeugen/sperren")
     k.add_argument("--neu", type=int, default=0, help="so viele neue Codes erzeugen (1–20)")
     k.add_argument("--name", default=None, help="Name für die neuen Codes, z. B. Jonas")

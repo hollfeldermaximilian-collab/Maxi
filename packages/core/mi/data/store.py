@@ -798,10 +798,34 @@ def refresh_derived(db: Session, inst: Instrument) -> dict:
                       .order_by(Fundamental.period_end.desc(), Fundamental.revision.desc()).limit(1))
         fresh = f is not None and f.value and f.period_end and (utcnow().date() - f.period_end).days <= 400
         if fresh and not any(str(x) == "market_cap_anbieter" for x in (q.quality_flags or [])):
-            q.market_cap = q.price * f.value
+            cap = q.price * f.value
+            # Aktienanzahl einer anderen Gattung (z. B. Berkshire: A-Aktien zum Kurs der B-Aktie) ergibt Unsinn –
+            # dann lieber keine Marktkapitalisierung als eine falsche
+            q.market_cap = cap if _cap_plausible(db, inst, cap, q.currency) else None
             out["market_cap"] = q.market_cap
     db.flush()
     return out
+
+
+MIN_CAP_TO_SALES = 0.02  # Marktkapitalisierung unter 2 % des Jahresumsatzes kommt bei börsennotierten Firmen nicht vor
+
+
+def _cap_plausible(db: Session, inst: Instrument, cap: float, ccy: str | None) -> bool:
+    """Grobe Plausibilität Kurs × Aktienanzahl gegen den letzten Jahresumsatz (Währung umgerechnet)."""
+    rev = db.scalar(select(Fundamental).where(Fundamental.instrument_id == inst.id, Fundamental.metric == "revenue",
+                                              Fundamental.period.like("FY%"))
+                    .order_by(Fundamental.period_end.desc(), Fundamental.revision.desc()).limit(1))
+    if rev is None or not rev.value or rev.value <= 0:
+        return True
+    sales = rev.value
+    if rev.unit and ccy and rev.unit.upper() != ccy.upper():
+        from .read import fx_rate
+
+        fx = fx_rate(db, rev.unit.upper(), ccy.upper())
+        if not fx:
+            return True  # ohne Devisenkurs keine Aussage
+        sales *= fx
+    return cap / sales >= MIN_CAP_TO_SALES
 
 
 # ============================================================== Abfragen für Admin/Provenienz

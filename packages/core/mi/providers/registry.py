@@ -175,7 +175,7 @@ PROVIDERS: dict[str, ProviderInfo] = {p.name: p for p in [
     ),
     ProviderInfo(
         name="yahoo_public", label="Yahoo Finance (inoffiziell)", key_secret=None, key_required=False,
-        data_types=(QUOTES, BARS_DAILY, BARS_INTRADAY, CORP_ACTIONS, SEARCH),
+        data_types=(QUOTES, BARS_DAILY, BARS_INTRADAY, CORP_ACTIONS, SEARCH, FUNDAMENTALS),
         asset_classes=("stock", "etf", "index", "fx", "commodity", "crypto", "rate", "volatility"),
         regions=("US", "EU", "DE", "UK", "ASIA", "GLOBAL"),
         delays={"US": 0, "default": CONSERVATIVE_DELAY},
@@ -185,7 +185,8 @@ PROVIDERS: dict[str, ProviderInfo] = {p.name: p for p in [
         usage_rights="INOFFIZIELL – keine Lizenz, keine Gewähr; nur private, nicht-kommerzielle Nutzung, "
                      "standardmäßig deaktiviert",
         docs_url="(keine offizielle Dokumentation)", host="query1.finance.yahoo.com", tested="live",
-        notes="Nur öffentliche chart/spark/search-Endpunkte; keine Crumb-/Cookie-geschützten Endpunkte.",
+        notes="Nur öffentliche chart/spark/search-Endpunkte und die Zeitreihen der Geschäftszahlen "
+              "(fundamentals-timeseries); keine Crumb-/Cookie-geschützten Endpunkte.",
     ),
     # ---------------------------------------------------------------- weitere Quellen (CONTRACTS §10)
     ProviderInfo(

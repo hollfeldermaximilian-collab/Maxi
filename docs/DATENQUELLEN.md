@@ -28,7 +28,7 @@ Rangfolge bei Widersprüchen: licensed > public > unofficial; gleichrangige Wide
 | YouTube | optional `YOUTUBE_API_KEY` | – | – | – | – | – | – | ✓ Videos (Metadaten) | – | Kanal-RSS ohne Schlüssel |
 | Podcasts/Blogs/Newsletter | – | – | – | – | – | – | – | ✓ (Feed-Metadaten) | – | – |
 | Reddit (optional, Standard aus) | `REDDIT_CLIENT_ID` + `REDDIT_CLIENT_SECRET` | – | – | – | – | – | – | ✓ Forum (nur lesend) | – | – |
-| Yahoo Finance (inoffiziell) | – (Opt-in `ENABLE_YAHOO_PUBLIC`) | US 0, sonst 15 | ✓ | ✓ (7–60 T.) | – | – | ✓ | – | – | Suche |
+| Yahoo Finance (inoffiziell) | – (Opt-in `ENABLE_YAHOO_PUBLIC`) | US 0, sonst 15 | ✓ | ✓ (7–60 T.) | ✓ (GuV/Bilanz/CF, Aktienanzahl) | – | ✓ | – | – | Suche |
 | X / Twitter | – | **kostenpflichtige API, nicht implementiert** | | | | | | | | |
 
 ## Details je Anbieter
@@ -86,6 +86,26 @@ Rangfolge bei Widersprüchen: licensed > public > unofficial; gleichrangige Wide
   (Stufe 1) und legt zwei geprüfte YouTube-Kanäle von Nachrichtensendern (CNBC Television, Bloomberg Television – mit
   Namensprüfung des Feeds) sowie die Wirtschaftsfeeds von FAZ, SPIEGEL und n-tv an (Stufe 2). Alles bleibt in den
   Einstellungen abschaltbar und wird danach nicht erneut eingeschaltet.
+* Stufe 3 ergänzt `yahoo_public` hinten in **gespeicherten** Prioritätslisten (`data.quote_priority`, `bars_priority`,
+  `fundamentals_priority`); die Standardwerte enthalten es bereits.
+* **Geschäftszahlen von Yahoo** (`yahoo_public.fundamentals`): öffentlicher Endpunkt
+  `/ws/fundamentals-timeseries/v1/finance/timeseries/{symbol}` – ohne Anmeldung, Cookie oder Crumb (geprüft). Jahres-
+  und Quartalswerte: Umsatz (`TotalRevenue`, ersatzweise `OperatingRevenue` – Yahoo liefert `TotalRevenue`, `EBITDA`
+  und EPS ohne Anmeldung derzeit leer), Brutto-/operatives Ergebnis, EBITDA (`NormalizedEBITDA`), Jahresüberschuss,
+  EBT, Steuern, Zinsaufwand, Abschreibungen, Aktienanzahl (`OrdinarySharesNumber`), Bilanz, Cashflow, Capex, FCF,
+  Dividenden. Perioden `FY<Jahr des GJ-Endes>` und `Q<n>-<GJ>` (GJ-Ende aus den Jahreswerten). Job `data.fundamentals`:
+  Werte mit Yahoo als erster Quelle in Stapeln zu 40, je Wert höchstens alle 20 Std. Bei mehreren Quellen gewinnt
+  die mit Einreichungsdatum (SEC).
+* **Marktkapitalisierung** = Kurs × jüngste Aktienanzahl (≤ 400 Tage, gleiche Währung wie das Instrument), nur wenn
+  sie mindestens 2 % des letzten Jahresumsatzes beträgt (`store._cap_plausible`, Währung umgerechnet). Fängt Firmen
+  mit mehreren Aktiengattungen ab (Berkshire: Yahoo zählt A-Aktien → B-Kurs × A-Anzahl wäre um den Faktor 1500 zu klein).
+* **Abrufstapel mit Yahoo**: Werte, deren erste Quelle Yahoo ist, werden nicht in den kleinen Stapeln der
+  Kontingent-Anbieter geholt (`ingest.pick_batch`): Kurse bis 400 je Lauf (20 je Anfrage), Kerzen 150 je Lauf beim
+  Erststart. Schlägt jede Yahoo-Anfrage eines Abrufs fehl, wird der Fehler gemeldet statt still leer zu bleiben.
+* **`malinpaulainvestieren kurse`** (Server): Prüfung in Klartext (Demo-Modus, Yahoo an/aus, Test-Abruf Apple, Werte
+  mit Kurs/Chartdaten/Marktkapitalisierung, letzte Läufe der Abrufjobs) und danach Sofortabruf: alle Kurse (≈ 10 s),
+  Geschäftszahlen aller Aktien (≈ 3 Min.), Chartdaten als Hintergrundjob. `--nur-pruefen` ändert nichts,
+  `--yahoo-an` schaltet Yahoo ein.
 * Job `news.yahoo` (alle 10 Min., je Wert höchstens alle 30 Min., ≤ 20 Abrufe je Lauf): Yahoo-Suche mit Nachrichten je
   Aktie (Watchlist/Portfolio zuerst). Gespeichert werden nur Titel, Herausgeber, Zeit, Link. Bewertet wird der
   **Herausgeber** (`source_key = domain:<Herausgeber>`), nicht der Yahoo-Link: Agentur > Zeitung/Fachmedium >

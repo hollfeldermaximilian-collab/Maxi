@@ -187,6 +187,11 @@ main() {
   fi
   [ ! -f "$INSTALL_DIR/infra/bin/sharevane" ] || run ln -sfn "$INSTALL_DIR/infra/bin/sharevane" /usr/local/bin/sharevane
   health_check
+  step "Kurse und Geschäftszahlen auffrischen"
+  # Holt sofort alle Kurse (und Geschäftszahlen, die älter als ~1 Tag sind), statt auf die Abrufintervalle zu warten.
+  # Nicht kritisch: Schlägt es fehl, holt der Abrufdienst alles in den nächsten Minuten selbst.
+  if run "${COMPOSE[@]}" exec -T api python -m mi_api.cli kurse; then ok "Kurse aktuell"
+  else warn "Sofortabruf nicht vollständig – Details: malinpaulainvestieren kurse --nur-pruefen"; fi
   run docker image prune -f
   printf '\n%s%sUpdate fertig.%s Bei Problemen: malinpaulainvestieren update --rollback\n' "$B" "$G" "$N"
 }

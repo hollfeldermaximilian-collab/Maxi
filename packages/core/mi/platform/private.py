@@ -8,6 +8,10 @@ wieder allein der Schalter in Einstellungen › Datenquellen: Wer Yahoo dort aus
 
 Stufe 2 legt zusätzlich zwei geprüfte YouTube-Kanäle von Nachrichtensendern an (öffentlicher Kanal-Feed,
 nur Titel/Beschreibung/Link). Auch sie lassen sich in den Einstellungen wieder entfernen.
+
+Stufe 3: Yahoo liefert jetzt auch Geschäftszahlen (Aktienanzahl → Marktkapitalisierung, Umsatz, Gewinn …).
+Wurden die Prioritätslisten früher in den Einstellungen gespeichert, fehlt Yahoo dort – es wird einmal hinten
+angefügt (nur in gespeicherten Listen; die Standardwerte enthalten es bereits).
 """
 from __future__ import annotations
 
@@ -20,7 +24,7 @@ from .policy import private_mode
 log = logging.getLogger("mi.platform.private")
 
 KEY = "private_setup"
-VERSION = 2
+VERSION = 3
 
 # Geprüfte YouTube-Kanäle von Nachrichtensendern (Kanal-ID nachgeschlagen). `expect`: Der Feed muss zu diesem
 # Sender gehören, sonst werden seine Einträge verworfen – eine falsche ID kann so nichts Fremdes einschleusen.
@@ -71,9 +75,41 @@ def apply_private_defaults() -> bool:
             state["rss_feeds"] = [f["name"] for f in new_feeds]
             log.info("Private Seite: %d YouTube-Nachrichtenkanäle, %d Wirtschaftsfeeds vorbelegt (einmalig)",
                      len(added), len(new_feeds))
+        if version < 3:  # Stufe 3: Yahoo in gespeicherten Prioritätslisten ergänzen (Kurse, Kerzen, Geschäftszahlen)
+            state["priorities_added"] = _add_yahoo_to_stored_priorities()
         state.update({"version": VERSION, "applied_at": utcnow().isoformat(timespec="seconds")})
         settings_store.put(KEY, state)
         return True
     except Exception:  # noqa: BLE001 – DB evtl. noch nicht migriert; nächster Start versucht es erneut
         log.warning("Private Grundeinstellungen nicht angewendet", exc_info=True)
         return False
+
+
+def _add_yahoo_to_stored_priorities() -> list[str]:
+    """Fügt "yahoo_public" hinten an gespeicherte Prioritätslisten an. Nur der gespeicherte Teil wird geändert –
+    Standardwerte bleiben Standardwerte (sonst würden spätere Verbesserungen der Vorgaben eingefroren)."""
+    from ..db import session_scope
+    from ..models import AppSetting
+
+    with session_scope() as db:
+        row = db.get(AppSetting, "data")
+        stored = dict(row.value) if row is not None and isinstance(row.value, dict) else None
+    if not stored:
+        return []
+    added: list[str] = []
+    for key in ("quote_priority", "bars_priority", "fundamentals_priority"):
+        val = stored.get(key)
+        if isinstance(val, list) and val and "yahoo_public" not in val:
+            stored[key] = [*val, "yahoo_public"]
+            added.append(key)
+        elif isinstance(val, dict):
+            segs = dict(val)
+            for seg, lst in val.items():
+                if isinstance(lst, list) and lst and "yahoo_public" not in lst:
+                    segs[seg] = [*lst, "yahoo_public"]
+                    added.append(f"{key}.{seg}")
+            stored[key] = segs
+    if added:
+        settings_store.put("data", stored)
+        log.info("Private Seite: Yahoo in gespeicherten Prioritätslisten ergänzt: %s", ", ".join(added))
+    return added

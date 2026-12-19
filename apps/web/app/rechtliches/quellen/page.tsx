@@ -46,9 +46,9 @@ export default function QuellenPage() {
     <article>
       <h1>Quellenangaben</h1>
       <p>
-        malinpaulainvestieren zeigt öffentlich nur Daten aus Quellen, deren Nutzungsbedingungen eine Anzeige erlauben. Werte aus
-        anderen Quellen erscheinen als „Nur mit lizenzierter Datenquelle verfügbar“ – es werden keine Ersatzwerte
-        angezeigt. Börsenkurse werden öffentlich erst angezeigt, wenn ein lizenzierter Kursanbieter angebunden ist.
+        malinpaulainvestieren zeigt öffentlich nur Daten aus Quellen, deren Nutzungsbedingungen eine Anzeige erlauben. Werte aus anderen
+        Quellen erscheinen als „Nur mit lizenzierter Datenquelle verfügbar“ – es werden keine Ersatzwerte angezeigt. Börsenkurse werden
+        öffentlich erst angezeigt, wenn ein lizenzierter Kursanbieter angebunden ist.
       </p>
       <h2>Datenquellen</h2>
       <ul>
@@ -63,23 +63,24 @@ export default function QuellenPage() {
       </ul>
       <h2>Private Seite: Yahoo Finance</h2>
       <p>
-        Auf der privaten Seite (nur Inhaber und Gäste mit Börsenpass) sind Kurse, Kursverläufe und Meldungen von Yahoo
-        Finance die Hauptquelle. Genutzt werden nur öffentlich erreichbare Abfragen, nicht kommerziell und für einen
-        kleinen, eingeladenen Kreis. Es handelt sich um eine inoffizielle Quelle: Kurse können je nach Börse verzögert
-        sein und sind entsprechend gekennzeichnet. Daten: Yahoo Finance / jeweilige Börsen; Meldungen: die jeweils
-        genannten Herausgeber.
+        Auf der privaten Seite (nur Inhaber und Gäste mit Börsenpass) sind Kurse, Kursverläufe, Geschäftszahlen (Umsatz, Gewinn, Bilanz,
+        Cashflow, Aktienanzahl) und Meldungen von Yahoo Finance die Hauptquelle. Genutzt werden nur öffentlich erreichbare Abfragen ohne
+        Anmeldung, nicht kommerziell und für einen kleinen, eingeladenen Kreis. Es handelt sich um eine inoffizielle Quelle: Kurse können je
+        nach Börse verzögert sein und sind entsprechend gekennzeichnet. Die Marktkapitalisierung wird aus Kurs × Aktienanzahl berechnet und
+        nur gezeigt, wenn sie zum Umsatz plausibel passt. Daten: Yahoo Finance / jeweilige Börsen und Unternehmensabschlüsse; Meldungen: die
+        jeweils genannten Herausgeber.
       </p>
       <h2>Nachrichten und Quellen-Check</h2>
       <p>
-        Nachrichten werden nur mit Titel, Quelle, Zeitpunkt, kurzem Anriss und Link zur Originalquelle angezeigt. Die
-        Rechte an den Inhalten liegen bei den jeweiligen Herausgebern (z. B. Nachrichtenagenturen, Zeitungen,
-        Wirtschaftsredaktionen, YouTube-Kanäle von Nachrichtensendern).
+        Nachrichten werden nur mit Titel, Quelle, Zeitpunkt, kurzem Anriss und Link zur Originalquelle angezeigt. Die Rechte an den Inhalten
+        liegen bei den jeweiligen Herausgebern (z. B. Nachrichtenagenturen, Zeitungen, Wirtschaftsredaktionen, YouTube-Kanäle von
+        Nachrichtensendern).
       </p>
       <p>
-        Der Quellen-Check nennt je Wert bis zu drei seriöse, voneinander unabhängige Quellen zum Nachlesen. Die
-        Seriosität ist eine Einordnung nach Quellentyp, bekanntem Herausgeber, Autor, Interessenkonflikten, reißerischer
-        Sprache und Bestätigung durch andere Quellen – kein Wahrheitsurteil und keine Anlageberatung.
-        Pressemitteilungen gelten als Angaben des Unternehmens, Blogs, Videos und Foren als Meinung.
+        Der Quellen-Check nennt je Wert bis zu drei seriöse, voneinander unabhängige Quellen zum Nachlesen. Die Seriosität ist eine
+        Einordnung nach Quellentyp, bekanntem Herausgeber, Autor, Interessenkonflikten, reißerischer Sprache und Bestätigung durch andere
+        Quellen – kein Wahrheitsurteil und keine Anlageberatung. Pressemitteilungen gelten als Angaben des Unternehmens, Blogs, Videos und
+        Foren als Meinung.
       </p>
     </article>
   );

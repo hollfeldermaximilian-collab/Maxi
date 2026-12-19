@@ -117,6 +117,10 @@ def compute_ratios(fd: FundamentalData, ctx: dict, kind: str = "general") -> dic
                            source=f"laut Anbieter {pr['pe_ttm'].provider or ''}".strip())
     elif ni is not None and ni <= 0:
         out["pe"] = _ratio("KGV", None, "x", note="KGV nicht sinnvoll (negatives Ergebnis)")
+    elif mcap and fx is not None and ni:
+        # ohne Ergebnis je Aktie (z. B. Yahoo ohne Anmeldung): gleichwertig Marktkapitalisierung / Jahresüberschuss
+        out["pe"] = _ratio("KGV", mcap / (ni * fx), "x", inputs=["Marktkapitalisierung", "Jahresüberschuss (TTM)"],
+                           note="berechnet aus Marktkapitalisierung und Jahresüberschuss")
     else:
         out["pe"] = _ratio("KGV", None, "x", note=ctx.get("fx_note") or "EPS oder Kurs fehlt")
     # KBV, KUV, EV/EBITDA, FCF-Rendite
@@ -245,6 +249,12 @@ def compute_ratios(fd: FundamentalData, ctx: dict, kind: str = "general") -> dic
     return {"ratios": out, "sector_specific": specific, "tax_rate": tax_rate}
 
 
+def _fundamentals_source_active() -> bool:
+    from ...providers import registry
+
+    return any(registry.FUNDAMENTALS in p.data_types and registry.active(name) for name, p in registry.PROVIDERS.items())
+
+
 def snapshot(db: Session, instrument_id: int, as_of: datetime | None = None) -> dict:
     inst = read.instrument(db, instrument_id)
     if inst is None:
@@ -254,9 +264,13 @@ def snapshot(db: Session, instrument_id: int, as_of: datetime | None = None) -> 
             "as_of": as_of or utcnow(), "currency": fd.currency}
     profile = _profile(db, inst)
     if not fd.annual and not fd.quarterly and not fd.ttm:
-        reason = ("Für diese Anlageklasse gibt es keine Unternehmenskennzahlen." if inst.asset_class not in ("stock",)
-                  else "Keine Fundamentaldaten vorhanden – Datenquelle mit Fundamentaldaten (z. B. FMP, Finnhub, "
-                       "Alpha Vantage, SEC EDGAR) in Einstellungen › Datenquellen konfigurieren.")
+        if inst.asset_class not in ("stock",):
+            reason = "Für diese Anlageklasse gibt es keine Unternehmenskennzahlen."
+        elif _fundamentals_source_active():
+            reason = "Noch keine Fundamentaldaten – sie kommen mit dem nächsten Abruf der Geschäftszahlen."
+        else:
+            reason = ("Keine Fundamentaldaten vorhanden – Datenquelle mit Fundamentaldaten (z. B. Yahoo, FMP, Finnhub, "
+                      "Alpha Vantage, SEC EDGAR) in Einstellungen › Datenquellen konfigurieren.")
         return clean({**base, "available": False, "reason": reason, "profile": profile})
     kind = classify(inst)
     ctx = _price_context(db, inst, fd)

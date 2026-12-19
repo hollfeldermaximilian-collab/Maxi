@@ -609,6 +609,10 @@ def _fetch_fundamentals(db: Session, provider: str, inst: Instrument) -> tuple[l
 
         prof, rows = alphavantage.overview(s)
         return rows, prof
+    if provider == "yahoo_public":
+        from ..providers import yahoo_public as y
+
+        return (y.fundamentals(s) if inst.asset_class == "stock" else []), None
     return [], None
 
 
@@ -750,6 +754,32 @@ def update_rates_reference(db: Session, *, days: int = 400, now: datetime | None
 # ============================================================== Hilfen für Jobs
 def rotate(db: Session, insts: list[Instrument], key: Callable[[Instrument], Any], n: int) -> list[Instrument]:
     return sorted(insts, key=key)[:max(1, n)]
+
+
+# Yahoo liefert 20 Kurse je Anfrage (spark) und ist auf 90 Anfragen/Minute gedrosselt: Instrumente, deren erste
+# Quelle Yahoo ist, brauchen nicht die kleinen Stapel der Anbieter mit Kontingent (z. B. 8 Anfragen/Minute).
+YAHOO_QUOTE_BATCH = 400
+YAHOO_BARS_BATCH = 150
+YAHOO_FUNDAMENTALS_BATCH = 40
+YAHOO_FUNDAMENTALS_EVERY = timedelta(hours=20)  # Geschäftszahlen ändern sich quartalsweise – höchstens ~1×/Tag
+
+
+def split_yahoo_first(insts: list[Instrument], kind: str, data_type: str) -> tuple[list[Instrument], list[Instrument]]:
+    """(Instrumente mit Yahoo als erster Quelle, übrige) – für die Stapelgröße der Abrufjobs."""
+    first, rest = [], []
+    for i in insts:
+        (first if candidates(kind, i, data_type)[:1] == ["yahoo_public"] else rest).append(i)
+    return first, rest
+
+
+def pick_batch(db: Session, insts: list[Instrument], key: Callable[[Instrument], Any], n: int, *, kind: str,
+               data_type: str, yahoo_n: int) -> list[Instrument]:
+    """Stapel für einen Abruflauf: kleine Rotation für Anbieter mit Kontingent, großer Stapel für Yahoo."""
+    yahoo, rest = split_yahoo_first(insts, kind, data_type)
+    out = rotate(db, rest, key, n) if rest else []
+    if yahoo:
+        out += rotate(db, yahoo, key, max(n, yahoo_n))
+    return out
 
 
 def quote_age_key(db: Session) -> Callable[[Instrument], Any]:

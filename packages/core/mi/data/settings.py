@@ -40,7 +40,7 @@ DEFAULTS: dict[str, Any] = {
         "volatility": ["yahoo_public"],
     },
     "intraday_priority": ["twelvedata", "polygon", "yahoo_public"],
-    "fundamentals_priority": ["sec", "fmp", "finnhub", "alphavantage"],
+    "fundamentals_priority": ["sec", "fmp", "finnhub", "alphavantage", "yahoo_public"],
     "profile_priority": ["fmp", "finnhub", "alphavantage", "polygon"],
     "corporate_actions_priority": ["polygon", "fmp", "yahoo_public"],
     # Quellenvergleich: maximale relative Abweichung zeitgleicher Kurse verschiedener Quellen

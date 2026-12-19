@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from ..jobs import Cron, Every, JobContext, OnEvent, enqueue, job
 from ..models import Instrument, Quote
+from ..providers import registry
 from ..providers.base import usage
 from ..util import utcnow
 from . import demo, ingest, read, store
@@ -86,7 +87,8 @@ def quotes_universe(ctx: JobContext, payload: dict) -> dict:
                 ms.last_close_utc and q.event_time < ms.last_close_utc - timedelta(minutes=1)):
             due.append(i)
     n = int(payload.get("batch") or cfg().get("universe_quote_batch") or 40)
-    batch = ingest.rotate(db, due, ingest.quote_age_key(db), n)
+    batch = ingest.pick_batch(db, due, ingest.quote_age_key(db), n, kind="quote", data_type=registry.QUOTES,
+                              yahoo_n=ingest.YAHOO_QUOTE_BATCH) if due else []
     res = _notify_alerts(ctx, ingest.refresh_quotes(db, batch, now=now))
     res["due"] = len(due)
     return res
@@ -125,7 +127,9 @@ def daily_bars(ctx: JobContext, payload: dict) -> dict:
     key = ingest.bars_age_key(db)
     without = sum(1 for i in insts if key(i) == datetime.min)  # noch ohne Historie → größerer Stapel
     n = int(payload.get("batch") or (60 if without > 25 else 25))
-    batch = ingest.rotate(db, insts, key, n)
+    # Yahoo-Kerzen: beim Erststart große Stapel, damit Charts und 52-Wochen-Werte nicht erst nach Stunden da sind
+    batch = ingest.pick_batch(db, insts, key, n, kind="bars", data_type=registry.BARS_DAILY,
+                              yahoo_n=ingest.YAHOO_BARS_BATCH if without > 25 else n) if insts else []
     out: dict = {"instruments": 0, "counts": {}, "errors": {}, "gaps": {}}
     for inst in batch:
         res = ingest.update_daily_bars(db, inst)
@@ -186,14 +190,19 @@ def intraday_bars(ctx: JobContext, payload: dict) -> dict:
 
 @job("data.fundamentals", queue="io", schedule=Every(seconds=150, setting="fundamentals"), timeout=600,
      max_attempts=2, priority=6, cost_category="daten",
-     description="Fundamentaldaten und Profile rotierend (SEC, FMP, Finnhub, Alpha Vantage)")
+     description="Fundamentaldaten und Profile rotierend (SEC, FMP, Finnhub, Alpha Vantage, Yahoo)")
 def fundamentals(ctx: JobContext, payload: dict) -> dict:
     if (s := _skip_demo()):
         return s
     db = ctx.db
     insts = [i for i in _real(db) if i.asset_class == "stock"]
     n = int(payload.get("batch") or cfg().get("fundamentals_batch") or 10)
-    batch = ingest.rotate(db, insts, ingest.fundamentals_age_key(), n)
+    key = ingest.fundamentals_age_key()
+    yahoo, rest = ingest.split_yahoo_first(insts, "fundamentals", registry.FUNDAMENTALS)
+    stale = utcnow() - ingest.YAHOO_FUNDAMENTALS_EVERY
+    yahoo = [i for i in yahoo if key(i) < stale]  # Yahoo-Werte: großer Stapel, aber nicht öfter als ~1×/Tag
+    batch = (ingest.rotate(db, rest, key, n) if rest else []) + (
+        ingest.rotate(db, yahoo, key, max(n, ingest.YAHOO_FUNDAMENTALS_BATCH)) if yahoo else [])
     out = {"instruments": 0, "counts": {}, "errors": {}, "not_configured": {}}
     for inst in batch:
         res = ingest.update_fundamentals(db, inst)
