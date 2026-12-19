@@ -8,7 +8,7 @@ export default function DatenschutzPage() {
     <article>
       <h1>Datenschutzhinweise</h1>
       <p className="text-muted">
-        Diese Hinweise beschreiben, welche Daten die Informationsseite „Malin Paula Investieren“ verarbeitet. Verantwortlich
+        Diese Hinweise beschreiben, welche Daten die Informationsseite „malinpaulainvestieren“ verarbeitet. Verantwortlich
         ist der im <Link href="/rechtliches/impressum" className="text-accent hover:underline">Impressum</Link> genannte
         Betreiber.
       </p>

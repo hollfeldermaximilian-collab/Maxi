@@ -94,9 +94,9 @@ def test_ingest_with_fixture_adapter_and_unavailable_series(db, monkeypatch):
     data = _load("ecb_hicp.json")["rows"]
     monkeypatch.setattr(ingest, "provider_enabled", lambda p: True)
     monkeypatch.setattr(ingest, "adapter", lambda p: (lambda key: data))
-    res = ingest.ingest(db, ["ECB:ICP/M.U2.N.000000.4.ANR", "NA:PMI_US"])
+    res = ingest.ingest(db, ["ECB:HICP/M.U2.N.000000.4D0.ANR", "NA:PMI_US"])
     by = {r["series_id"]: r for r in res["results"]}
-    assert by["ECB:ICP/M.U2.N.000000.4.ANR"]["status"] == "ok"
+    assert by["ECB:HICP/M.U2.N.000000.4D0.ANR"]["status"] == "ok"
     assert by["NA:PMI_US"]["status"] == "nicht_verfuegbar"
     assert res["new_observations"] == 3
 

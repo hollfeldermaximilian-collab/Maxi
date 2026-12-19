@@ -34,6 +34,7 @@ import { InstrumentChart } from "./InstrumentChart";
 import { ASSET_LABELS } from "./shared";
 import { TechnicalTab } from "./TechnicalTab";
 import { ValuationTab } from "./ValuationTab";
+import { providerName } from "@/lib/providers";
 
 const STATE_LABELS: Record<string, string> = {
   open: "Börse geöffnet",
@@ -192,7 +193,7 @@ function ProfileTab({ d }: { d: InstrumentDetail }) {
               </ul>
             ) : null}
             <p className="text-xs text-faint">
-              Qualitative Angaben laut {p.provider ?? "Datenanbieter"}, Stand {fmtDateTime(p.received_at)}. Keine eigene Bewertung des Managements.
+              Qualitative Angaben laut {providerName(p.provider) ?? "Datenanbieter"}, Stand {fmtDateTime(p.received_at)}. Keine eigene Bewertung des Managements.
             </p>
           </div>
         ) : (

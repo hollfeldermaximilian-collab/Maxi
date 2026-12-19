@@ -36,7 +36,7 @@ const columns: Column<MoverRow>[] = [
   { key: "p", header: "Kurs", align: "right", cell: (r) => <span className="num">{fmtPrice(r.price, r.currency)}</span>, sortValue: (r) => r.price },
   { key: "c", header: "Veränd.", align: "right", cell: (r) => <Change value={r.change_pct} />, sortValue: (r) => r.change_pct },
   { key: "v", header: "Ø Umsatz/Tag", align: "right", hideBelow: "sm", cell: (r) => <span className="num text-muted">{fmtCompact(r.turnover_eur)} €</span>, sortValue: (r) => r.turnover_eur },
-  { key: "f", header: "Daten", align: "right", hideBelow: "md", cell: (r) => <FreshnessBadge freshness={r.freshness} compact />, sortValue: (r) => r.freshness?.status },
+  { key: "f", header: "Daten", align: "right", hideBelow: "md", cell: (r) => <FreshnessBadge freshness={r.freshness} compact showProvider />, sortValue: (r) => r.freshness?.status },
 ];
 
 /** Top-Bewegungen mit Mindestliquidität (Ø-Tagesumsatz in EUR); veraltete Kurse werden nicht gelistet. */

@@ -149,7 +149,7 @@ def cmd_seed_instruments(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m mi_api.cli", description="Malin Paula Investieren – Verwaltung")
+    p = argparse.ArgumentParser(prog="python -m mi_api.cli", description="malinpaulainvestieren – Verwaltung")
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("create-owner", help="Eigentümer anlegen (einmalig)")
     c.add_argument("--username", required=True)

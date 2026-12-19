@@ -402,8 +402,8 @@ def register(body: RegisterBody, request: Request, db: Session = Depends(get_db)
         try:
             from mi.platform.mail import send_mail
 
-            send_mail(email, "Malin Paula Investieren: Registrierungsversuch mit Ihrer E-Mail-Adresse",
-                      "Guten Tag,\n\nmit Ihrer E-Mail-Adresse wurde versucht, ein weiteres Malin Paula Investieren-Konto "
+            send_mail(email, "malinpaulainvestieren: Registrierungsversuch mit Ihrer E-Mail-Adresse",
+                      "Guten Tag,\n\nmit Ihrer E-Mail-Adresse wurde versucht, ein weiteres malinpaulainvestieren-Konto "
                       "anzulegen. Sie haben bereits ein Konto. Falls Sie Ihr Passwort vergessen haben, nutzen Sie "
                       f"„Passwort vergessen“ auf {accounts.base_url()}/passwort-vergessen.\n\n"
                       "Waren Sie das nicht, können Sie diese E-Mail ignorieren.\n")

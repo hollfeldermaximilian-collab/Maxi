@@ -127,7 +127,7 @@ export function LoginForm() {
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-2">
           <Lock className="size-5 text-accent" aria-hidden />
-          <h1 className="text-lg font-semibold tracking-tight">Anmelden bei Malin Paula Investieren</h1>
+          <h1 className="text-lg font-semibold tracking-tight">Anmelden bei malinpaulainvestieren</h1>
         </div>
 
         {step === "laden" ? (

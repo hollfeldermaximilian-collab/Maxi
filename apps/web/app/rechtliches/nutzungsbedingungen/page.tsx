@@ -10,7 +10,7 @@ export default function NutzungsbedingungenPage() {
 
       <h2>1. Angebot</h2>
       <p>
-        Malin Paula Investieren ist eine Informationsseite über Aktien, Märkte und andere Anlagen. Die Inhalte können ohne Konto
+        malinpaulainvestieren ist eine Informationsseite über Aktien, Märkte und andere Anlagen. Die Inhalte können ohne Konto
         angesehen werden. Mit einem kostenlosen Konto lassen sich zusätzlich eigene Watchlists, Alarme und
         Einstellungen speichern. Zugangsdaten und Wiederherstellungscodes sind geheim zu halten; Konten dürfen nicht
         weitergegeben werden. Konten, die missbräuchlich genutzt werden, können gesperrt werden.

@@ -145,7 +145,9 @@ def test_market_analysis_created_and_deduplicated(db, quote):
     r = run_market_analysis(db, WED)
     assert r["created"] is True
     a = latest(db)
-    assert a.coverage == 0.2 and len(a.facts) >= 2 and all(f["evidence_ids"] for f in a.facts)
+    # Abdeckung = Anteil der Bereiche mit Daten (nur Aktien & Indizes von 7 Bereichen)
+    assert a.coverage == round(1 / 7, 3) and len(a.facts) >= 2 and all(f["evidence_ids"] for f in a.facts)
+    assert all(f["section"] == "aktien" and f["sources"] for f in a.facts)
     assert "1 von 2" in a.thesis and any("S&P 500" in m or "MDAX" in m for m in a.missing_data)
     assert run_market_analysis(db, WED)["created"] is False  # unverändert -> kein Duplikat
 

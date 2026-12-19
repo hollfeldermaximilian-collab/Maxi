@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Change } from "@/components/ui/Change";
 import { DataTable, type Column } from "@/components/ui/DataTable";
+import { MarketAnalysisPanel } from "@/components/markets/MarketAnalysisPanel";
 import { Disclaimer } from "@/components/ui/Disclaimer";
 import { FreshnessBadge } from "@/components/ui/FreshnessBadge";
 import { Input } from "@/components/ui/Input";
@@ -13,6 +14,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { ScoreBadge } from "@/components/ui/ScoreBadge";
 import { Select } from "@/components/ui/Select";
+import { SourceSummary } from "@/components/ui/SourceSummary";
 import { Empty, ErrorState } from "@/components/ui/States";
 import { Tabs } from "@/components/ui/Tabs";
 import { fmtCompact, fmtPrice } from "@/lib/format";
@@ -55,12 +57,13 @@ export function StocksView() {
     { key: "market_cap", header: "Marktkap.", align: "right", hideBelow: "md", cell: (r) => <span className="tabular-nums">{fmtCompact(r.market_cap)}</span>, sortValue: (r) => r.market_cap },
     { key: "sector", header: "Sektor", hideBelow: "lg", cell: (r) => <span className="text-muted">{r.sector ?? "–"}</span>, sortValue: (r) => r.sector },
     { key: "score", header: "Score", align: "right", hideBelow: "sm", cell: (r) => (r.score?.total != null ? <ScoreBadge score={r.score.total} rating={r.score.rating} /> : <span className="text-faint">–</span>), sortValue: (r) => r.score?.total ?? null },
-    { key: "freshness", header: "Stand", align: "right", hideBelow: "md", cell: (r) => <FreshnessBadge freshness={r.freshness} compact /> },
+    { key: "freshness", header: "Quelle / Stand", align: "right", cell: (r) => <FreshnessBadge freshness={r.freshness} compact showProvider /> },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader title="Aktien" subtitle="Aktien des Universums mit Kurs, Veränderung zum Referenzschluss, Score und Datenstand. Ein Klick öffnet die Detailanalyse." />
+      <MarketAnalysisPanel focus="aktien" title="Marktanalyse: Aktien, Zinsen, Konjunktur" />
       <Tabs tabs={tabs} value={membership} onChange={(v) => { setMembership(v); reset(); }} ariaLabel="Indexmitgliedschaft" />
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem_14rem]">
         <Input type="search" placeholder="Suche nach Name, Ticker oder ISIN" value={q} onChange={(e) => { setQ(e.target.value); reset(); }} aria-label="Aktien durchsuchen" />
@@ -71,10 +74,15 @@ export function StocksView() {
         title={membership || "Alle Aktien"}
         actions={list.data ? <span className="text-xs text-faint">{list.data.total ?? 0} Werte</span> : null}
         footer={
-          list.data && (list.data.next_cursor || cursors.length > 1) ? (
-            <div className="flex justify-end gap-2 py-2">
-              <Button size="sm" variant="secondary" disabled={cursors.length <= 1} onClick={() => setCursors((c) => c.slice(0, -1))}>Zurück</Button>
-              <Button size="sm" variant="secondary" disabled={!list.data.next_cursor} onClick={() => setCursors((c) => [...c, list.data!.next_cursor!])}>Weiter</Button>
+          list.data ? (
+            <div className="space-y-2">
+              <SourceSummary items={list.data.items.map((r) => r.freshness)} />
+              {list.data.next_cursor || cursors.length > 1 ? (
+                <div className="flex justify-end gap-2 py-2">
+                  <Button size="sm" variant="secondary" disabled={cursors.length <= 1} onClick={() => setCursors((c) => c.slice(0, -1))}>Zurück</Button>
+                  <Button size="sm" variant="secondary" disabled={!list.data.next_cursor} onClick={() => setCursors((c) => [...c, list.data!.next_cursor!])}>Weiter</Button>
+                </div>
+              ) : null}
             </div>
           ) : null
         }

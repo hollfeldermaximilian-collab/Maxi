@@ -61,7 +61,7 @@ export function ImpressumView() {
 
       <h2>Art des Angebots</h2>
       <p>
-        Malin Paula Investieren ist eine öffentlich zugängliche Informationsseite über Aktien und andere Anlagen. Über die Seite
+        malinpaulainvestieren ist eine öffentlich zugängliche Informationsseite über Aktien und andere Anlagen. Über die Seite
         kann nichts gekauft oder verkauft werden. Sie erbringt keine Anlageberatung, Anlagevermittlung oder sonstige
         Finanzdienstleistung.
       </p>

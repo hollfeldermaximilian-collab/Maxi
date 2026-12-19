@@ -162,10 +162,11 @@ main() {
     [ "$DRY_RUN" = 1 ] || chmod 600 "$ENV_FILE"
   fi
   ok "$added neue Einstellung(en) mit Standardwert ergänzt"
-  # Anzeigename: früherer Standard „Sharevane“ → „Malin Paula Investieren“ (selbst gewählte Namen bleiben)
-  if [ -f "$ENV_FILE" ] && grep -q '^APP_NAME="\{0,1\}Sharevane"\{0,1\}$' "$ENV_FILE"; then
-    if [ "$DRY_RUN" = 1 ]; then info "[dry-run] APP_NAME → Malin Paula Investieren"
-    else sed -i 's/^APP_NAME=.*$/APP_NAME="Malin Paula Investieren"/' "$ENV_FILE"; ok "Anzeigename: Malin Paula Investieren"; fi
+  # Anzeigename: frühere Standards „Sharevane“ / „Malin Paula Investieren“ → „malinpaulainvestieren“
+  # (selbst gewählte Namen bleiben)
+  if [ -f "$ENV_FILE" ] && grep -Eq '^APP_NAME="?(Sharevane|Malin Paula Investieren)"?$' "$ENV_FILE"; then
+    if [ "$DRY_RUN" = 1 ]; then info "[dry-run] APP_NAME → malinpaulainvestieren"
+    else sed -i 's/^APP_NAME=.*$/APP_NAME="malinpaulainvestieren"/' "$ENV_FILE"; ok "Anzeigename: malinpaulainvestieren"; fi
   fi
 
   step "Images bauen"

@@ -61,7 +61,7 @@ def test_series_catalogue_and_detail_with_vintages(client):
     assert old["points"][-1]["value"] == 4.3 and len(old["points"]) == 4
     assert client.get("/v1/macro/series/FRED:GIBTSNICHT").status_code == 404
     # ECB-Schlüssel enthalten Schrägstriche
-    assert client.get("/v1/macro/series/ECB:ICP/M.U2.N.000000.4.ANR").status_code == 200
+    assert client.get("/v1/macro/series/ECB:HICP/M.U2.N.000000.4D0.ANR").status_code == 200
 
 
 def test_dashboard_regime_sentiment_institutional(client):

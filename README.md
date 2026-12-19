@@ -1,4 +1,4 @@
-# Malin Paula Investieren
+# malinpaulainvestieren
 
 Öffentliche **Informationsseite** über Aktien, Märkte und andere Anlagen (malinpaulainvestieren.com). Jeder kann sie
 ansehen; mit einem kostenlosen Konto lassen sich Watchlists, Alarme und Einstellungen speichern. Über die Seite kann

@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 from sqlalchemy.orm import Session
 
-from ..data import freshness, read
+from ..data import freshness, licensing, read
 from ..data.calendar import market_state
 from ..models import Instrument, Quote, utcnow
 from ..util import num
@@ -153,7 +153,8 @@ def universe_members(db: Session, universe: str | None, asset_class: str | None 
 def row_view(db: Session, inst: Instrument, q: Quote | None, now: datetime | None = None) -> dict:
     """Kurszeile mit Referenzschluss und Aktualität (Vertrag QuoteView + Referenzangaben)."""
     view = read.quote_view(q, inst)
-    if now is not None:  # Aktualität konsistent zum Auswertungszeitpunkt bewerten
+    locked = view.get("freshness", {}).get("status") == licensing.STATUS
+    if now is not None and not locked:  # Aktualität konsistent zum Auswertungszeitpunkt bewerten
         view["freshness"] = freshness.assess(
             event_time=q.event_time if q else None, received_at=q.received_at if q else None,
             provider=q.provider if q else None, license=q.license if q else None,

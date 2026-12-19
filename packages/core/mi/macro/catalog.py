@@ -28,7 +28,9 @@ CATEGORIES = {
 
 FREQ_LABELS = {"d": "täglich", "w": "wöchentlich", "m": "monatlich", "q": "quartalsweise"}
 # Maximales Alter der jüngsten Bezugsperiode, bevor die Serie als veraltet gilt (Tage)
-FREQ_MAX_AGE_DAYS = {"d": 7, "w": 21, "m": 75, "q": 200}
+# Bezugsperiode = Periodenbeginn; Monatswerte erscheinen ca. 1–2 Monate nach Monatsende (z. B. Arbeitslosenquote
+# Oktober Anfang Dezember, November Anfang Januar), BIP-Schnellschätzung ca. 30 Tage nach Quartalsende.
+FREQ_MAX_AGE_DAYS = {"d": 7, "w": 21, "m": 105, "q": 230}
 # Perioden pro Jahr für Vorjahresvergleich
 PERIODS_PER_YEAR = {"m": 12, "q": 4, "w": 52}
 
@@ -74,20 +76,20 @@ SERIES: list[SeriesDef] = [
     _fred("CPILFESL", "Kerninflation USA (CPI ohne Energie und Nahrung)", "Index 1982–84=100", "m", "inflation", "yoy",
           "% ggü. Vorjahr"),
     _fred("PCEPILFE", "Kern-PCE-Preisindex USA", "Index 2017=100", "m", "inflation", "yoy", "% ggü. Vorjahr"),
-    _ecb("ICP/M.U2.N.000000.4.ANR", "Verbraucherpreise Euroraum (HVPI)", "% ggü. Vorjahr", "m", "inflation",
+    _ecb("HICP/M.U2.N.000000.4D0.ANR", "Verbraucherpreise Euroraum (HVPI)", "% ggü. Vorjahr", "m", "inflation",
          tags=("headline",)),
-    _ecb("ICP/M.U2.N.XEF000.4.ANR", "Kerninflation Euroraum (HVPI ohne Energie, Nahrung, Alkohol, Tabak)",
+    _ecb("HICP/M.U2.N.XEF000.4D0.ANR", "Kerninflation Euroraum (HVPI ohne Energie, Nahrung, Alkohol, Tabak)",
          "% ggü. Vorjahr", "m", "inflation"),
     # Arbeitsmarkt
     _fred("UNRATE", "Arbeitslosenquote USA", "%", "m", "labor", tags=("headline",)),
     _fred("PAYEMS", "Beschäftigte außerhalb der Landwirtschaft USA", "Tsd. Personen", "m", "labor", "diff",
           "Tsd. ggü. Vormonat"),
     _fred("ICSA", "Erstanträge auf Arbeitslosenhilfe USA", "Anzahl", "w", "labor"),
-    _ecb("LFSI/M.I9.S.UNEHRT.TOTAL0.15_74.T", "Arbeitslosenquote Euroraum", "%", "m", "labor", tags=("headline",)),
+    _ecb("LFSI/M.I10.S.UNEHRT.TOTAL0.15_74.T", "Arbeitslosenquote Euroraum", "%", "m", "labor", tags=("headline",)),
     # Wachstum
     _fred("GDPC1", "Reales BIP USA", "Mrd. USD (verkettet 2017)", "q", "growth", "yoy", "% ggü. Vorjahr",
           tags=("headline",)),
-    _ecb("MNA/Q.Y.I9.W2.S1.S1.B.B1GQ._Z._Z._Z.EUR.LR.GY", "Reales BIP Euroraum", "% ggü. Vorjahr", "q", "growth",
+    _ecb("MNA/Q.Y.I10.W2.S1.S1.B.B1GQ._Z._Z._Z.EUR.LR.GY", "Reales BIP Euroraum", "% ggü. Vorjahr", "q", "growth",
          tags=("headline",)),
     # Leitzinsen
     _fred("DFEDTARU", "Leitzins Fed (Obergrenze Zielspanne)", "%", "d", "rates", tags=("headline",)),

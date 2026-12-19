@@ -13,7 +13,7 @@ export default function RisikohinweisePage() {
 
       <h2>Keine Anlageberatung, keine Finanzdienstleistung</h2>
       <p>
-        Malin Paula Investieren ist eine reine Informationsseite über Aktien und andere Anlagen. Über die Seite kann nichts gekauft
+        malinpaulainvestieren ist eine reine Informationsseite über Aktien und andere Anlagen. Über die Seite kann nichts gekauft
         oder verkauft werden. Sie erbringt keine Anlageberatung, Anlagevermittlung,
         Finanzportfolioverwaltung oder sonstige Wertpapierdienstleistung im Sinne der Finanzmarktrichtlinie MiFID II
         bzw. des Wertpapierinstitutsgesetzes und des Kreditwesengesetzes und verfügt über keine Erlaubnis der

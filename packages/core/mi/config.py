@@ -17,7 +17,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
 
-    APP_NAME: str = "Malin Paula Investieren"
+    APP_NAME: str = "malinpaulainvestieren"
     APP_ENV: str = "production"  # production | development
     LOG_LEVEL: str = "INFO"
     TIMEZONE: str = "Europe/Berlin"

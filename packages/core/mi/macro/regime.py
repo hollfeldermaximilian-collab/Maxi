@@ -84,7 +84,7 @@ def gather_inputs(db: Session, as_of: date | None = None) -> dict:
     if br and br.get("pct_above_sma200") is not None:
         inp["breadth_200"] = br["pct_above_sma200"] / 100.0
     for key, sid in [("t10y2y", "FRED:T10Y2Y"), ("sahm", "FRED:SAHMREALTIME"), ("usrec", "FRED:USREC"),
-                     ("cpi_us", "FRED:CPIAUCSL"), ("hicp_ea", "ECB:ICP/M.U2.N.000000.4.ANR"),
+                     ("cpi_us", "FRED:CPIAUCSL"), ("hicp_ea", "ECB:HICP/M.U2.N.000000.4D0.ANR"),
                      ("baa10y", "FRED:BAA10Y"), ("nfci", "FRED:NFCI"), ("gdp_us", "FRED:GDPC1"),
                      ("unrate", "FRED:UNRATE")]:
         lv = mread.latest_value(db, sid, as_of=as_of)

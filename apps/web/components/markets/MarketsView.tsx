@@ -64,12 +64,11 @@ export function MarketsView() {
         }
       />
 
-      <div className="grid gap-8 xl:grid-cols-3">
-        <Panel title="Leitindizes" className="xl:col-span-2" footer={q.data ? <p className="text-xs text-faint">{q.data.note}</p> : null}>
-          {q.error ? <ErrorState error={q.error} retry={() => q.refetch()} /> : <IndexTable rows={headline} loading={q.isLoading} />}
-        </Panel>
-        <MarketAnalysisPanel />
-      </div>
+      <Panel title="Leitindizes" footer={q.data ? <p className="text-xs text-faint">{q.data.note}</p> : null}>
+        {q.error ? <ErrorState error={q.error} retry={() => q.refetch()} /> : <IndexTable rows={headline} loading={q.isLoading} />}
+      </Panel>
+
+      <MarketAnalysisPanel />
 
       {q.data && (q.data.other_indices.length || q.data.volatility.length) ? (
         <div className="grid gap-8 lg:grid-cols-2">

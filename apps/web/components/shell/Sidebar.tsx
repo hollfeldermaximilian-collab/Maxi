@@ -76,7 +76,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
         {collapsed ? null : (
           <Link href="/" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
             <Logo />
-            Malin Paula Investieren
+            malinpaulainvestieren
           </Link>
         )}
         <button

@@ -96,11 +96,15 @@ def get_crypto_global(db: Session = Depends(get_db)):
 
 @router.get("/analysis")
 def get_analysis(db: Session = Depends(get_db)):
-    """Letzte veröffentlichte (regelbasierte) Marktanalyse mit Fakten und Evidenz."""
-    if not licensing.derived_public():  # aus Kursdaten abgeleitet → Lizenz-Schranke
-        return {"analysis": None, **licensing.locked_block("Marktanalyse")}
+    """Letzte veröffentlichte (regelbasierte) Gesamtmarkt-Analyse: Bereiche, Fakten, Quellen je Fakt.
+
+    Die Lizenz-Schranke wirkt je Fakt (siehe `mi.markets.analysis.analysis_view`): Besucher sehen alle
+    Angaben aus öffentlich anzeigbaren Quellen; ausgeblendete Angaben werden je Bereich gezählt."""
     a = m_analysis.latest(db)
     if a is None:
-        return {"status": "keine_analyse", "reason": "Noch keine Marktanalyse – sie entsteht, sobald Indexkurse vorliegen.",
-                "analysis": None}
-    return clean({"status": "ok", "analysis": m_analysis.analysis_view(db, a)})
+        return {"status": "keine_analyse", "reason": "Noch keine Marktanalyse – sie entsteht, sobald die ersten "
+                "Daten (Zinsen, Inflation, Devisen, Kurse oder Nachrichten) vorliegen.", "analysis": None}
+    view = m_analysis.analysis_view(db, a)
+    if view is None:  # ältere Analyse ohne Quellen je Fakt
+        return {"analysis": None, **licensing.locked_block("Marktanalyse")}
+    return clean({"status": "ok", "analysis": view})

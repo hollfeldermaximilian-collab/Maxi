@@ -9,7 +9,7 @@ import { Providers } from "./providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Malin Paula Investieren", template: "%s · Malin Paula Investieren" },
+  title: { default: "malinpaulainvestieren", template: "%s · malinpaulainvestieren" },
   description: "Privates Markt-Intelligence-Terminal",
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   manifest: "/manifest.webmanifest",

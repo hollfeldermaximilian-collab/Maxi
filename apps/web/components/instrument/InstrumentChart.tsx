@@ -159,7 +159,7 @@ export function InstrumentChart({ instrumentId, ticker, currency, live }: { inst
           </span>
         ) : null}
         <span className="ml-auto flex items-center gap-2">
-          {bars.data?.freshness ? <FreshnessBadge freshness={bars.data.freshness} compact /> : null}
+          {bars.data?.freshness ? <FreshnessBadge freshness={bars.data.freshness} compact showProvider /> : null}
           <Button size="sm" variant="ghost" onClick={exportCsv} disabled={!bars.data?.items.length} title="Kerzen als CSV exportieren">
             <Download className="size-4" aria-hidden /> CSV
           </Button>

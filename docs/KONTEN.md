@@ -65,8 +65,15 @@ sehen Besucher und Nutzer deshalb keine Börsenkurse.
 | FRED | Gemeinfreie Reihen frei; urheberrechtlich geschützte Reihen nur nicht-kommerziell/privat → Entscheidung je Reihe über `SeriesDef.license` (VIXCLS, SAHMREALTIME, UMCSENT, BAA10Y gesperrt) | https://fred.stlouisfed.org/docs/api/terms_of_use.html |
 | CoinGecko | Demo-Plan mit Namensnennung; kommerzielle Nutzung erst mit bezahltem Plan → nicht im Standard | https://www.coingecko.com/en/api_terms |
 
-Abgeleitete Daten (Regime, Stimmung, Marktanalyse) bleiben für Besucher/Nutzer gesperrt, solange
-`PUBLIC_DISPLAY_DERIVED` nicht gesetzt ist, weil viele Datenlizenzen Anzeige- und „Derived Data“-Rechte trennen.
+Abgeleitete Daten aus lizenzierten Kursen (Regime, Stimmung, Berechnungen der Marktanalyse wie Marktbreite
+oder ETF-Gruppen) bleiben für Besucher/Nutzer gesperrt, solange `PUBLIC_DISPLAY_DERIVED` nicht gesetzt ist, weil
+viele Datenlizenzen Anzeige- und „Derived Data“-Rechte trennen.
+
+Die Gesamtmarkt-Analyse (`/v1/markets/analysis`, `mi.markets.sections`) ist öffentlich; die Schranke wirkt **je
+Fakt**: Jeder Fakt speichert seine Quellen (Anbieter, Lizenz, Datenzeit, Verweis). Besucher sehen Fakten aus EZB,
+Bundesbank, SEC, gemeinfreien FRED-Reihen und Nachrichtentitel; Fakten aus Quellen ohne öffentliches Anzeigerecht
+werden je Bereich gezählt („n nur mit Lizenz“) und nie durch Ersatzwerte ersetzt. Berechnungen nur aus EZB-Reihen
+(z. B. Zinskurve 10 J. − 2 J., realer Einlagesatz) sind öffentlich.
 
 ## Hinweise für die Live-Verteilung (Fork B)
 

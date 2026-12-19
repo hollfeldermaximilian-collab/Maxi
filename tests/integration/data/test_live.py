@@ -47,7 +47,7 @@ def test_live_ecb_reference_rates_and_series():
     fx = ecb.reference_rates(("USD", "GBP", "CHF"), last_n=3)
     assert {"EURUSD", "EURGBP", "EURCHF"} <= set(fx)
     assert 0.5 < fx["EURUSD"][-1]["value"] < 2.5
-    hicp = ecb.series("ICP/M.U2.N.000000.4.ANR", last_n=3)
+    hicp = ecb.series("HICP/M.U2.N.000000.4D0.ANR", last_n=3)
     assert hicp and -5 < hicp[-1]["value"] < 20
 
 

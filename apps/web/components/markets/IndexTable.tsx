@@ -12,7 +12,7 @@ function DataTime({ row }: { row: HeadlineRow }) {
   const f = row.freshness;
   return (
     <div className="flex flex-col items-end gap-0.5">
-      <FreshnessBadge freshness={f} compact />
+      <FreshnessBadge freshness={f} compact showProvider />
       <span className="num text-xs text-faint">
         {f?.event_time ? fmtTime(f.event_time) : "–"}
         {f?.delay_minutes ? ` · +${f.delay_minutes} Min.` : ""}

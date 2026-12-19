@@ -74,7 +74,7 @@ export function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => 
     >
       <div className="flex h-12 items-center justify-between border-b border-line px-3">
         <span className="flex items-center gap-2 text-sm font-semibold">
-          <Logo /> Malin Paula Investieren
+          <Logo /> malinpaulainvestieren
         </span>
         <button type="button" onClick={onClose} className="rounded p-1.5 text-muted hover:bg-surface-2" aria-label="Navigation schließen">
           <X className="size-4" aria-hidden />

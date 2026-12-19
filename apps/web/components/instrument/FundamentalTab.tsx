@@ -14,6 +14,7 @@ import type { FundamentalsResponse, MetricPoint } from "@/lib/types/instrument";
 
 import { useFundamentals } from "./hooks";
 import { RatioValue } from "./shared";
+import { providerName } from "@/lib/providers";
 
 const GROUPS: { title: string; keys: string[] }[] = [
   { title: "Bewertung", keys: ["market_cap", "pe", "pb", "ps", "ev", "ev_ebitda", "fcf_yield"] },
@@ -51,7 +52,7 @@ function FundamentalBody({ d }: { d: FundamentalsResponse }) {
     { key: "value", header: "Wert", align: "right", cell: (r) => <span className="tabular-nums">{r.unit === "shares" ? fmtCompact(r.value) : `${fmtCompact(r.value)} ${r.unit ?? ""}`}</span>, sortValue: (r) => r.value },
     { key: "period", header: "Periode", cell: (r) => r.period },
     { key: "filed_at", header: "Veröffentlicht", hideBelow: "md", cell: (r) => fmtDate(r.filed_at) },
-    { key: "provider", header: "Quelle", hideBelow: "sm", cell: (r) => <span className="text-muted">{r.provider ?? "–"}</span> },
+    { key: "provider", header: "Quelle", hideBelow: "sm", cell: (r) => <span className="text-muted">{providerName(r.provider) ?? "–"}</span> },
     { key: "flags", header: "", cell: (r) => (r.restated ? <Badge tone="warning" title="Wert wurde nachträglich korrigiert">korrigiert</Badge> : r.derived ? <Badge tone="info" title={r.note ?? "berechnet"}>berechnet</Badge> : null) },
   ];
   const series = (d.history?.[hist] ?? []).map((p) => ({ x: p.period_end ?? p.period, y: p.value }));
@@ -62,7 +63,7 @@ function FundamentalBody({ d }: { d: FundamentalsResponse }) {
         Berichtswährung {d.currency ?? "–"}
         {d.price_context?.price_currency && d.price_context.price_currency !== d.currency ? ` · Kurswährung ${d.price_context.price_currency} (Umrechnung zum aktuellen Devisenkurs)` : ""}
         {d.price_context?.price_basis && d.price_context.price_basis !== "Kurs" ? ` · Bewertung auf Basis ${d.price_context.price_basis}` : ""}
-        {d.kind_label && d.kind !== "general" ? ` · Branchentyp ${d.kind_label}` : ""} · letzte Veröffentlichung {fmtDate(d.latest_filing)} · Quellen {d.providers?.join(", ") || "–"}
+        {d.kind_label && d.kind !== "general" ? ` · Branchentyp ${d.kind_label}` : ""} · letzte Veröffentlichung {fmtDate(d.latest_filing)} · Quellen {d.providers?.map((p) => providerName(p) ?? p).join(", ") || "–"}
       </p>
       {d.factor_scores ? (
         <Panel title="Teilscores">

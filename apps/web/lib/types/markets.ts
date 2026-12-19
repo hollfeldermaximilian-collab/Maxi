@@ -169,6 +169,35 @@ export type CryptoGlobal = {
 
 export type FxMatrix = { as_of: string; currencies: string[]; matrix: (number | null)[][]; pairs: AssetRow[]; note: string };
 
+export type AnalysisSource = {
+  kind: "quote" | "macro" | "news" | "calc" | string | null;
+  provider: string | null;
+  provider_name: string;
+  label: string | null;
+  as_of: string | null;
+  url: string | null;
+  attribution?: string | null;
+};
+
+export type AnalysisFact = {
+  text: string;
+  kind: string;
+  derived?: boolean;
+  sources?: AnalysisSource[];
+  evidence_ids: number[];
+  evidence: { id: number; kind: string; ref: string; source: string; as_of: string | null }[];
+};
+
+export type AnalysisSection = {
+  key: "aktien" | "etf" | "zinsen" | "konjunktur" | "devisen" | "krypto" | "nachrichten" | string;
+  title: string;
+  summary: string | null;
+  facts: AnalysisFact[];
+  hidden: number;
+  hidden_reason: string | null;
+  missing: string[];
+};
+
 export type MarketAnalysis = {
   status: "ok" | "keine_analyse" | "nicht_lizenziert";
   reason?: string;
@@ -176,11 +205,15 @@ export type MarketAnalysis = {
     id: number;
     as_of: string;
     thesis: string | null;
-    facts: { text: string; kind: string; evidence_ids: number[]; evidence: { id: number; kind: string; ref: string; source: string; as_of: string | null }[] }[];
+    facts: AnalysisFact[];
+    sections?: AnalysisSection[];
+    sources?: AnalysisSource[];
+    hidden?: number;
     missing_data: string[];
     coverage: number | null;
     confidence: number | null;
     model_version: string | null;
     method: string | null;
+    assumptions?: string[];
   } | null;
 };

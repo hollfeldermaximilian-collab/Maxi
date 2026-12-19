@@ -35,8 +35,8 @@ def _seed():
 def test_public_for_visitors(anon):
     assert anon.get("/v1/markets").status_code == 200
     assert anon.get("/v1/markets/heatmap").status_code == 200
-    # Marktanalyse ist aus Kursdaten abgeleitet → ohne Freigabe gesperrt
-    assert anon.get("/v1/markets/analysis").json()["status"] == "nicht_lizenziert"
+    # Marktanalyse ist öffentlich; die Lizenz-Schranke wirkt je Fakt (Test in tests/unit/markets)
+    assert anon.get("/v1/markets/analysis").json()["status"] == "keine_analyse"
 
 
 def test_overview_and_lists(client):
@@ -78,7 +78,7 @@ def test_overview_and_lists(client):
     assert client.get("/v1/markets/fx/matrix", params={"currencies": "EU"}).status_code == 422
 
 
-def test_market_analysis_job_and_endpoint(client):
+def test_market_analysis_job_and_endpoint(client, anon):
     assert client.get("/v1/markets/analysis").json()["status"] == "keine_analyse"
     _seed()
     import mi.markets.jobs  # noqa: F401  (registriert Job)
@@ -90,3 +90,10 @@ def test_market_analysis_job_and_endpoint(client):
     body = client.get("/v1/markets/analysis").json()
     assert body["status"] == "ok" and body["analysis"]["facts"][0]["evidence"]
     assert body["analysis"]["method"] == "regelbasiert"
+    # Besucher: Demo-Daten sind synthetisch und dürfen gezeigt werden – mit sichtbarer Quellenangabe
+    pub = anon.get("/v1/markets/analysis").json()["analysis"]
+    keys = [s["key"] for s in pub["sections"]]
+    assert keys[:2] == ["aktien", "etf"] and "nachrichten" in keys
+    aktien = pub["sections"][0]
+    assert aktien["facts"] and aktien["facts"][0]["sources"][0]["provider_name"] == "Demo-Daten (synthetisch)"
+    assert any(s["provider"] == "synthetic" for s in pub["sources"])

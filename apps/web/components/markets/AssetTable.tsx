@@ -82,7 +82,7 @@ function columnsFor(variant: Variant): Column<AssetRow>[] {
     hideBelow: "md",
     cell: (r) => (r.sparkline?.filter((v) => v !== null).length > 1 ? <Sparkline values={r.sparkline} width={88} ariaLabel={`Verlauf 30 Tage ${r.name}`} /> : <span className="text-faint">–</span>),
   });
-  cols.push({ key: "f", header: "Daten", align: "right", cell: (r) => <FreshnessBadge freshness={r.freshness} compact />, sortValue: (r) => r.freshness?.status });
+  cols.push({ key: "f", header: "Quelle / Stand", align: "right", cell: (r) => <FreshnessBadge freshness={r.freshness} compact showProvider />, sortValue: (r) => r.freshness?.status });
   return cols;
 }
 

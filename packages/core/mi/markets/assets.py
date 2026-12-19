@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..data import read
+from ..data import licensing, read
 from ..models import AppSetting, Instrument, utcnow
 from ..util import num
 from .common import load_quotes, period_return, row_view
@@ -98,6 +98,8 @@ def crypto_global(db: Session) -> dict:
     if callable(fn):
         try:
             res = fn(db)
+            if res and res.get("status") == licensing.STATUS:  # Quelle ohne Anzeigerecht: keine Werte
+                return {"source": "anbieter", **res}
             if res:
                 return {"source": "anbieter", **_normalize_global(res)}
         except Exception:  # noqa: S110 - Fallback auf eigene Berechnung

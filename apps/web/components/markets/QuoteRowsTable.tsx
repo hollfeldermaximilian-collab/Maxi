@@ -19,7 +19,7 @@ const columns: Column<MarketRow>[] = [
     align: "right",
     cell: (r) => (
       <div className="flex flex-col items-end gap-0.5">
-        <FreshnessBadge freshness={r.freshness} compact />
+        <FreshnessBadge freshness={r.freshness} compact showProvider />
         <span className="num text-xs text-faint">{r.freshness?.event_time ? fmtTime(r.freshness.event_time) : "–"}</span>
       </div>
     ),

@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/ui/States";
 
 import { BreadthPanel } from "./BreadthPanel";
 import { IndexTable } from "./IndexTable";
+import { MarketAnalysisPanel } from "./MarketAnalysisPanel";
 import { MarketHeatmap } from "./MarketHeatmap";
 import { MarketHours } from "./MarketHours";
 import { MoversPanel } from "./MoversPanel";
@@ -57,11 +58,28 @@ function RotationModule() {
   return <SectorRotation compact />;
 }
 
+function AnalysisModule() {
+  return (
+    <div>
+      <MarketAnalysisPanel compact />
+      <More href="/maerkte" label="Ganze Marktanalyse mit allen Quellen" />
+    </div>
+  );
+}
+
 function HoursModule() {
   return <MarketHours compact />;
 }
 
 export const modules: DashboardModule[] = [
+  {
+    id: "markets.analysis",
+    title: "Marktanalyse",
+    description: "Regelbasierte Gesamtmarkt-Lage (Aktien, ETFs, Zinsen, Inflation, Devisen, Krypto, Nachrichten) – jede Aussage mit Quelle.",
+    size: "l",
+    defaultEnabled: true,
+    Component: AnalysisModule,
+  },
   {
     id: "markets.indices",
     title: "Leitindizes",
