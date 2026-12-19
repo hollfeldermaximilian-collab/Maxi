@@ -8,15 +8,22 @@ export default function DatenschutzPage() {
     <article>
       <h1>Datenschutzhinweise</h1>
       <p className="text-muted">
-        Diese Hinweise beschreiben, welche Daten das private Werkzeug „Sharevane“ verarbeitet. Verantwortlich
+        Diese Hinweise beschreiben, welche Daten die Informationsseite „Malin Paula Investieren“ verarbeitet. Verantwortlich
         ist der im <Link href="/rechtliches/impressum" className="text-accent hover:underline">Impressum</Link> genannte
-        Betreiber. Bei rein persönlicher Nutzung kann die Haushaltsausnahme (Art. 2 Abs. 2 lit. c DSGVO) greifen; die
-        folgenden Angaben gelten unabhängig davon als Transparenzinformation.
+        Betreiber.
       </p>
 
-      <h2>1. Konto und Anmeldung</h2>
+      <h2>1. Aufruf der Seite</h2>
+      <p>
+        Beim Aufruf verarbeitet der Server technisch notwendige Angaben (IP-Adresse, Zeitpunkt, aufgerufene Adresse,
+        Browserkennung), um die Seite auszuliefern und vor Angriffen zu schützen (Art. 6 Abs. 1 lit. f DSGVO). Die
+        Seite wird auf einem gemieteten Server eines Hosting-Anbieters betrieben, der im Auftrag des Betreibers tätig
+        ist. Es gibt kein Tracking, keine Analysewerkzeuge und keine Werbung.
+      </p>
+
+      <h2>2. Konto und Anmeldung (freiwillig)</h2>
       <ul>
-        <li>Benutzername, optional eine E-Mail-Adresse, Rolle, Zeitpunkt der letzten Anmeldung.</li>
+        <li>Benutzername, E-Mail-Adresse (zur Bestätigung des Kontos und zum Zurücksetzen des Passworts), Rolle, Zeitpunkt der letzten Anmeldung, Zeitpunkt der Zustimmung zu Nutzungsbedingungen und Datenschutzhinweisen.</li>
         <li>Passwort nur als Argon2id-Hash; der Klartext wird nicht gespeichert.</li>
         <li>Zwei-Faktor-Geheimnis verschlüsselt; Wiederherstellungscodes nur als Hash.</li>
         <li>
@@ -30,17 +37,17 @@ export default function DatenschutzPage() {
       </ul>
       <p>Zweck: Schutz des Zugangs und Nachvollziehbarkeit sicherheitsrelevanter Vorgänge (Art. 6 Abs. 1 lit. b und f DSGVO).</p>
 
-      <h2>2. Nutzungsdaten im Werkzeug</h2>
+      <h2>3. Gespeicherte Inhalte</h2>
       <p>
-        Selbst eingegebene Inhalte wie Portfolios, Transaktionen, Watchlists, Alarme, Notizen, Strategien und
-        Darstellungseinstellungen. Diese Daten liegen in der Datenbank des Betreibers und werden nicht an Dritte
+        Selbst gespeicherte Inhalte wie Watchlists, Alarme, Notizen, Musterdepots und Darstellungseinstellungen. Sie
+        sind nur für das eigene Konto sichtbar, liegen in der Datenbank des Betreibers und werden nicht an Dritte
         verkauft oder für Werbung genutzt.
       </p>
 
-      <h2>3. Cookies und lokaler Speicher</h2>
+      <h2>4. Cookies und lokaler Speicher</h2>
       <ul>
         <li>
-          <code>mi_session</code> – technisch notwendiges Sitzungs-Cookie (HttpOnly, SameSite=Strict).
+          <code>mi_session</code> – technisch notwendiges Sitzungs-Cookie nach der Anmeldung (HttpOnly, SameSite=Strict).
         </li>
         <li>
           <code>mi_csrf</code> – technisch notwendiges Cookie zum Schutz vor gefälschten Anfragen.
@@ -48,7 +55,7 @@ export default function DatenschutzPage() {
         <li>Lokaler Browserspeicher für Darstellung (z. B. Farbschema, Layout). Kein Tracking, keine Analysewerkzeuge, keine Werbe-Cookies.</li>
       </ul>
 
-      <h2>4. Externe Dienste</h2>
+      <h2>5. Externe Dienste</h2>
       <p>
         Markt-, Nachrichten- und Makrodaten werden serverseitig bei den in den Einstellungen aktivierten Anbietern
         abgerufen. Dabei werden API-Schlüssel des Betreibers verwendet; personenbezogene Nutzerdaten werden dafür nicht
@@ -58,13 +65,13 @@ export default function DatenschutzPage() {
         erhält der jeweilige Zustelldienst die Empfängeradresse bzw. Push-Kennung und den Nachrichtentext.
       </p>
 
-      <h2>5. Speicherdauer</h2>
+      <h2>6. Speicherdauer</h2>
       <p>
         Kontodaten bis zur Löschung des Kontos; abgelaufene Sitzungen und Protokolle nach den im Betrieb festgelegten
         Fristen. Sicherungen (Backups) werden gemäß der eingestellten Aufbewahrungsdauer überschrieben.
       </p>
 
-      <h2>6. Ihre Rechte</h2>
+      <h2>7. Ihre Rechte</h2>
       <p>
         Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO) sowie
         Beschwerde bei einer Datenschutzaufsichtsbehörde (Art. 77 DSGVO). Ein vollständiger Datenexport (ZIP/JSON) und

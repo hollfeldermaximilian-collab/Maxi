@@ -1,4 +1,4 @@
-"""Lizenz-Schranke für die öffentliche Anzeige (Sharevane online).
+"""Lizenz-Schranke für die öffentliche Anzeige (Malin Paula Investieren online).
 
 Grundsatz: Werte dürfen Besuchern und registrierten Nutzern nur gezeigt werden, wenn die
 Quelle die öffentliche Anzeige erlaubt. Inoffizielle Quellen (z. B. Yahoo, Lizenz

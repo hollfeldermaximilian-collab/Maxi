@@ -211,7 +211,7 @@ def render_text(db: Session, alert: Alert) -> tuple[str, str]:
     lines.append("")
     lines.append(f"Details: {st.PUBLIC_BASE_URL.rstrip('/')}/alerts?id={alert.id}")
     lines.append("")
-    lines.append("Automatische Benachrichtigung von Sharevane. Keine Anlageberatung.")
+    lines.append("Automatische Benachrichtigung von Malin Paula Investieren. Keine Anlageberatung.")
     return subject, "\n".join(lines)
 
 

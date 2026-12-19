@@ -1,8 +1,15 @@
-# Sharevane
+# Malin Paula Investieren
 
-Private Markt- und Investmentplattform für **eine Person**. Sie ist nicht öffentlich, hat keine Registrierung und gibt keine Anlageberatung.
-Die Plattform sammelt Marktdaten aus rechtmäßig nutzbaren Quellen, rechnet nachvollziehbar und zeigt zu jedem Wert Quelle und
-Zeitpunkt. Sie aktualisiert sich serverseitig, auch wenn kein Browser offen ist.
+Öffentliche **Informationsseite** über Aktien, Märkte und andere Anlagen (malinpaulainvestieren.com). Jeder kann sie
+ansehen; mit einem kostenlosen Konto lassen sich Watchlists, Alarme und Einstellungen speichern. Über die Seite kann
+nichts gekauft werden, und sie gibt keine Anlageberatung: Prognosen und Einordnungen sind Modellergebnisse, kein
+Versprechen. Die Plattform sammelt Marktdaten aus rechtmäßig nutzbaren Quellen, rechnet nachvollziehbar und zeigt zu
+jedem Wert Quelle und Zeitpunkt. Öffentlich angezeigt werden nur Daten, deren Lizenz das erlaubt.
+
+> Technischer Name in Docker, Pfaden und Befehlen bleibt `sharevane` (z. B. `/opt/sharevane`, `sharevane update`),
+> damit Daten-Volumes und Installation erhalten bleiben.
+
+Sie aktualisiert sich serverseitig, auch wenn kein Browser offen ist.
 
 > Keine Renditegarantie, keine echten Orders. Fehlt eine Quelle, steht dort „keine Quelle“. Es werden keine Daten erfunden.
 

@@ -13,7 +13,8 @@ export default function RisikohinweisePage() {
 
       <h2>Keine Anlageberatung, keine Finanzdienstleistung</h2>
       <p>
-        Sharevane ist ein privates Werkzeug. Es erbringt keine Anlageberatung, Anlagevermittlung,
+        Malin Paula Investieren ist eine reine Informationsseite über Aktien und andere Anlagen. Über die Seite kann nichts gekauft
+        oder verkauft werden. Sie erbringt keine Anlageberatung, Anlagevermittlung,
         Finanzportfolioverwaltung oder sonstige Wertpapierdienstleistung im Sinne der Finanzmarktrichtlinie MiFID II
         bzw. des Wertpapierinstitutsgesetzes und des Kreditwesengesetzes und verfügt über keine Erlaubnis der
         Bundesanstalt für Finanzdienstleistungsaufsicht (BaFin). Die Inhalte berücksichtigen weder die persönlichen
@@ -35,6 +36,7 @@ export default function RisikohinweisePage() {
       <h2>Grenzen der Analysen</h2>
       <ul>
         <li>Prognosen, Kursziele und Szenarien sind modellbasierte Spannen und keine Zusagen. Sie sind unsicher und können deutlich verfehlt werden.</li>
+        <li>Einordnungen wie „könnte man kaufen“ oder „interessant“ beschreiben das Ergebnis eines Modells. Sie sind kein Versprechen, dass ein Kurs steigt, und keine Aufforderung zum Kauf oder Verkauf.</li>
         <li>Ein Score oder Rang ist keine Erfolgswahrscheinlichkeit. Vergangene Wertentwicklungen sind kein verlässlicher Indikator für künftige Ergebnisse.</li>
         <li>Backtests sind hypothetisch und können Verzerrungen enthalten (z. B. Survivorship Bias, Look-ahead Bias, fehlende Kosten).</li>
         <li>KI-Auswertungen werden automatisiert erstellt und können Fehler, Auslassungen oder falsche Zusammenhänge enthalten.</li>
@@ -45,8 +47,9 @@ export default function RisikohinweisePage() {
 
       <h2>Marktmissbrauch</h2>
       <p>
-        Die Inhalte sind für den privaten Gebrauch bestimmt. Wer Anlageempfehlungen öffentlich verbreitet, unterliegt den
-        Anforderungen der Marktmissbrauchsverordnung (MAR), insbesondere zur objektiven Darstellung und Offenlegung von
+        Einschätzungen und Prognosen werden regelbasiert bzw. automatisiert erzeugt; Methode, Datenstand und Quellen
+        werden angegeben. Wer Inhalte weiterverbreitet, unterliegt gegebenenfalls eigenen Pflichten nach der
+        Marktmissbrauchsverordnung (MAR), insbesondere zur objektiven Darstellung und Offenlegung von
         Interessenkonflikten. Gerüchte dürfen nicht als Tatsachen verbreitet werden; Marktmanipulation und
         Insiderhandel sind verboten.
       </p>

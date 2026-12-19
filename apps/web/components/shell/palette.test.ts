@@ -14,9 +14,10 @@ describe("Befehlspalette", () => {
     expect(matches("markte", "Märkte")).toBe(true);
     expect(matches("", "egal")).toBe(true);
   });
-  it("Navigation hat 20 Einträge in Spezifikationsreihenfolge", () => {
-    expect(NAV).toHaveLength(20);
+  it("Navigation hat 18 Einträge; Einstellungen und Admin nur im Profilmenü", () => {
+    expect(NAV).toHaveLength(18);
     expect(NAV[0].label).toBe("Übersicht");
-    expect(NAV[19].label).toBe("Admin");
+    expect(NAV[17].label).toBe("Alerts");
+    expect(NAV.some((n) => n.href === "/einstellungen" || n.href === "/admin")).toBe(false);
   });
 });

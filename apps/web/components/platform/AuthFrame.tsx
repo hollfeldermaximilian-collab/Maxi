@@ -10,9 +10,9 @@ export function AuthFrame({ title, children, footer }: { title: string; children
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
-        <Link href="/" className="mb-8 flex items-center gap-2 text-sm font-semibold tracking-tight" aria-label="Sharevane – zur Startseite">
+        <Link href="/" className="mb-8 flex items-center gap-2 text-sm font-semibold tracking-tight" aria-label="Malin Paula Investieren – zur Startseite">
           <Logo className="size-6" />
-          Sharevane
+          Malin Paula Investieren
         </Link>
         <h1 className="mb-4 text-lg font-semibold tracking-tight">{title}</h1>
         {children}

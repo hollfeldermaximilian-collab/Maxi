@@ -49,7 +49,7 @@ ROUTER_MODULES = [
 def create_app() -> FastAPI:
     st = get_settings()
     app = FastAPI(
-        title="Sharevane API",
+        title="Malin Paula Investieren API",
         version="1.0.0",
         openapi_url="/v1/openapi.json",
         docs_url="/v1/docs",

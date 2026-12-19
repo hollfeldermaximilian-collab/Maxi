@@ -19,8 +19,6 @@ import {
   ListFilter,
   Newspaper,
   Scale,
-  Settings,
-  ShieldCheck,
   Star,
   type LucideIcon,
 } from "lucide-react";
@@ -30,7 +28,7 @@ import { accessFor, allows, type Access, type Viewer } from "@/lib/access";
 /** `short`: Kurzlabel für die mobile Leiste. `access` wird aus dem Pfad abgeleitet (lib/access.ts). */
 export type NavItem = { href: string; label: string; short?: string; icon: LucideIcon; keywords?: string };
 
-/** Hauptnavigation – Reihenfolge exakt nach Pflichtenheft Kap. 02. */
+/** Hauptnavigation. Einstellungen und Admin stehen bewusst nur im Profilmenü (Topbar → UserMenu). */
 export const NAV: NavItem[] = [
   { href: "/", label: "Übersicht", icon: LayoutDashboard, keywords: "dashboard start home" },
   { href: "/maerkte", label: "Märkte", icon: Globe2, keywords: "indizes heatmap marktbreite sektoren" },
@@ -50,8 +48,6 @@ export const NAV: NavItem[] = [
   { href: "/strategien", label: "Strategien", icon: FlaskConical, keywords: "backtest musterdepot paper" },
   { href: "/assistent", label: "Assistent", icon: Bot, keywords: "chat frage ki" },
   { href: "/alerts", label: "Alerts", icon: Bell, keywords: "alarme warnungen benachrichtigungen" },
-  { href: "/einstellungen", label: "Einstellungen", icon: Settings, keywords: "konto sicherheit schlüssel quellen" },
-  { href: "/admin", label: "Admin", icon: ShieldCheck, keywords: "betrieb jobs datenquellen kosten" },
 ];
 
 /** Sekundärlinks (nicht Teil der Pflicht-Navigation). */

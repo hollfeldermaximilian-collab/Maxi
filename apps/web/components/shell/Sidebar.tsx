@@ -76,7 +76,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
         {collapsed ? null : (
           <Link href="/" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
             <Logo />
-            Sharevane
+            Malin Paula Investieren
           </Link>
         )}
         <button
@@ -97,7 +97,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
 }
 
 export function Logo({ className }: { className?: string }) {
-  // Wetterfahne: Mast, steigender Pfeil, Nabe – „Sharevane“
+  // Wetterfahne: Mast, steigender Pfeil, Nabe
   return (
     <svg viewBox="0 0 24 24" className={cn("size-5", className)} aria-hidden>
       <rect x="1" y="1" width="22" height="22" rx="5" fill="none" stroke="currentColor" strokeWidth="1.5" />

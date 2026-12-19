@@ -162,6 +162,11 @@ main() {
     [ "$DRY_RUN" = 1 ] || chmod 600 "$ENV_FILE"
   fi
   ok "$added neue Einstellung(en) mit Standardwert ergänzt"
+  # Anzeigename: früherer Standard „Sharevane“ → „Malin Paula Investieren“ (selbst gewählte Namen bleiben)
+  if [ -f "$ENV_FILE" ] && grep -q '^APP_NAME="\{0,1\}Sharevane"\{0,1\}$' "$ENV_FILE"; then
+    if [ "$DRY_RUN" = 1 ]; then info "[dry-run] APP_NAME → Malin Paula Investieren"
+    else sed -i 's/^APP_NAME=.*$/APP_NAME="Malin Paula Investieren"/' "$ENV_FILE"; ok "Anzeigename: Malin Paula Investieren"; fi
+  fi
 
   step "Images bauen"
   run "${COMPOSE[@]}" pull --quiet db redis caddy

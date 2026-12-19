@@ -17,7 +17,7 @@ export default function LegalLayout({ children }: { children: ReactNode }) {
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <Link href="/" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg">
-            <ArrowLeft className="size-4" aria-hidden /> Sharevane
+            <ArrowLeft className="size-4" aria-hidden /> Malin Paula Investieren
           </Link>
           <nav aria-label="Rechtliches" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {PAGES.map((p) => (

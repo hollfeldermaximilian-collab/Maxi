@@ -61,14 +61,13 @@ export function ImpressumView() {
 
       <h2>Art des Angebots</h2>
       <p>
-        Sharevane ist ein privates, zugangsgeschütztes Analysewerkzeug für einen einzelnen Eigentümer. Es
-        richtet sich nicht an die Öffentlichkeit, bietet keine Registrierung an und erbringt keine Anlageberatung,
-        Anlagevermittlung oder sonstige Finanzdienstleistung.
+        Malin Paula Investieren ist eine öffentlich zugängliche Informationsseite über Aktien und andere Anlagen. Über die Seite
+        kann nichts gekauft oder verkauft werden. Sie erbringt keine Anlageberatung, Anlagevermittlung oder sonstige
+        Finanzdienstleistung.
       </p>
       <p className="text-xs text-faint">
-        Ob und in welchem Umfang eine Impressumspflicht besteht (z. B. nach § 5 Digitale-Dienste-Gesetz bei
-        geschäftsmäßigen, öffentlich zugänglichen Angeboten), hängt vom konkreten Betrieb ab und ist vom Betreiber
-        selbst zu prüfen.
+        Die Angaben oben stammen vom Betreiber (Einstellungen › Persönliches). Für ein öffentlich zugängliches
+        Angebot sind vollständige Anbieterangaben nach § 5 Digitale-Dienste-Gesetz erforderlich.
       </p>
     </article>
   );

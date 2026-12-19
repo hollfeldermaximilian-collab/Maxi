@@ -16,9 +16,9 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "Sharevane", body: event.data ? event.data.text() : "" };
+    data = { title: "Malin Paula Investieren", body: event.data ? event.data.text() : "" };
   }
-  const title = typeof data.title === "string" && data.title ? data.title : "Sharevane";
+  const title = typeof data.title === "string" && data.title ? data.title : "Malin Paula Investieren";
   const url = typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/alerts";
   const options = {
     body: typeof data.body === "string" ? data.body : "",

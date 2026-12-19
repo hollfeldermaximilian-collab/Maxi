@@ -40,7 +40,7 @@ export default function QuellenPage() {
     <article>
       <h1>Quellenangaben</h1>
       <p>
-        Sharevane zeigt öffentlich nur Daten aus Quellen, deren Nutzungsbedingungen eine Anzeige erlauben. Werte aus
+        Malin Paula Investieren zeigt öffentlich nur Daten aus Quellen, deren Nutzungsbedingungen eine Anzeige erlauben. Werte aus
         anderen Quellen erscheinen als „Nur mit lizenzierter Datenquelle verfügbar“ – es werden keine Ersatzwerte
         angezeigt. Börsenkurse werden öffentlich erst angezeigt, wenn ein lizenzierter Kursanbieter angebunden ist.
       </p>

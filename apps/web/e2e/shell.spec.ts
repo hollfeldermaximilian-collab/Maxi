@@ -16,11 +16,12 @@ test.describe("Web-Shell", () => {
     const width = page.viewportSize()?.width ?? 1440;
     if (width >= 768) {
       const nav = page.getByRole("complementary", { name: "Hauptnavigation" }).getByRole("navigation", { name: "Bereiche" });
-      await expect(nav.getByRole("link")).toHaveCount(23); // 20 Bereiche (inkl. Admin für Inhaber) + Berichte, Vergleich, Rechtliches
+      await expect(nav.getByRole("link")).toHaveCount(21); // 18 Bereiche + Berichte, Vergleich, Rechtliches
+      await expect(nav.getByRole("link", { name: "Einstellungen" })).toHaveCount(0); // nur im Profilmenü
     } else {
       await expect(page.getByRole("navigation", { name: "Schnellnavigation" })).toBeVisible();
       await page.getByRole("button", { name: "Mehr" }).click();
-      await expect(page.getByRole("dialog", { name: "Navigation" }).getByRole("link", { name: "Einstellungen" })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Navigation" }).getByRole("link", { name: "Nachrichten" })).toBeVisible();
     }
   });
 

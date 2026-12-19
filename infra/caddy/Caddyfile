@@ -1,4 +1,4 @@
-# Reverse Proxy für Sharevane – öffentlicher Betrieb mit automatischem HTTPS.
+# Reverse Proxy für Malin Paula Investieren – öffentlicher Betrieb mit automatischem HTTPS.
 #   MI_DOMAIN           Hauptadresse, z. B. malinpaulainvestieren.com (www.<Domain> leitet dorthin um)
 #   MI_TLS              E-Mail-Adresse für Let's Encrypt (Ablaufwarnungen); "internal" nur für Tests
 #   MI_ALLOWED_CIDRS    optionale Sperre auf Quellnetze (Standard: alle – öffentlich)
