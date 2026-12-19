@@ -1,66 +1,133 @@
-# Reverse Proxy für Sharevane (privat, Single-User).
-#   MI_DOMAIN         Hostname, unter dem die Seite erreichbar ist (Standard: localhost)
-#   MI_TLS            "internal" (Standard; eigene Caddy-CA, Zertifikat einmalig vertrauen)
-#                     oder eine E-Mail-Adresse für ACME (nur mit echter, privater DNS-Zone/VPN sinnvoll)
-#   MI_ALLOWED_CIDRS  zugelassene Quellnetze (privat + Tailscale 100.64.0.0/10); alles andere → 403
-# Empfohlen: Zugriff ausschließlich über VPN (Tailscale/WireGuard), Port nur an die VPN-Adresse binden.
+# Reverse Proxy für Sharevane – öffentlicher Betrieb mit automatischem HTTPS.
+#   MI_DOMAIN           Hauptadresse, z. B. malinpaulainvestieren.com (www.<Domain> leitet dorthin um)
+#   MI_TLS              E-Mail-Adresse für Let's Encrypt (Ablaufwarnungen); "internal" nur für Tests
+#   MI_ALLOWED_CIDRS    optionale Sperre auf Quellnetze (Standard: alle – öffentlich)
+#   MI_ROBOTS_TAG       X-Robots-Tag der Seiten (Standard "noindex, nofollow"; "all" = indexieren erlaubt)
+#   MI_ROBOTS_DISALLOW  robots.txt "Disallow:"-Pfad (Standard "/", für Indexierung z. B. "/api/")
+# Zeigt die Domain noch nicht auf den Server, startet Caddy trotzdem und holt das Zertifikat
+# automatisch, sobald der DNS-Eintrag stimmt. Bis dahin ist der Stand per http://<Server-IP>/
+# ansehbar (nur lesen; Anmeldung ist dort gesperrt, weil ohne HTTPS).
 {
 	admin localhost:2019
-	# Caddy ist der Rand: eingehende X-Forwarded-For-Header werden NICHT vertraut (keine trusted_proxies).
+	# Caddy ist der Rand: ohne trusted_proxies ersetzt Caddy X-Forwarded-For durch die echte Client-IP.
+	servers {
+		timeouts {
+			read_header 15s
+			read_body 60s
+			idle 5m
+		}
+	}
 	log {
 		output stdout
 		format json
 	}
 }
 
-{$MI_DOMAIN:localhost} {
-	tls {$MI_TLS:internal}
-
-	@outside not remote_ip {$MI_ALLOWED_CIDRS:127.0.0.1/32 ::1/128 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 fd00::/8}
-	respond @outside "Forbidden" 403 {
-		close
-	}
-
+(sicherheit) {
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
-		Referrer-Policy "no-referrer"
+		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
 		Cross-Origin-Opener-Policy "same-origin"
 		Cross-Origin-Resource-Policy "same-origin"
-		X-Robots-Tag "noindex, nofollow, noarchive"
 		-Server
 		-X-Powered-By
 	}
+}
 
-	# Nicht indexieren (die Seite ist privat)
-	handle /robots.txt {
-		respond "User-agent: *
-Disallow: /
-" 200
+(app) {
+	request_body {
+		max_size 10MB
 	}
 
-	# API: /api/* → api:8000 (Präfix wird entfernt, die API antwortet unter /v1/…)
-	handle_path /api/* {
-		reverse_proxy api:8000 {
-			flush_interval -1
-			header_up X-Real-IP {remote_host}
-			transport http {
-				read_timeout 0
+	# `route` hält die Reihenfolge exakt wie geschrieben ein (Sperren vor dem Weiterleiten).
+	route {
+		@sperre not remote_ip {$MI_ALLOWED_CIDRS:0.0.0.0/0 ::/0}
+		respond @sperre "Forbidden" 403 {
+			close
+		}
+
+		# API-Dokumentation öffentlich nicht ausliefern
+		@doku path /api/v1/docs /api/v1/docs/* /api/v1/openapi.json /api/v1/redoc
+		respond @doku 404
+
+		handle /robots.txt {
+			respond "User-agent: *
+Disallow: {$MI_ROBOTS_DISALLOW:/}
+" 200
+		}
+
+		# API: /api/* → api:8000 (Präfix wird entfernt, die API antwortet unter /v1/…).
+		# Live-Stream (SSE) ungepuffert; nur JSON wird komprimiert, Event-Streams nie.
+		handle_path /api/* {
+			encode {
+				gzip
+				zstd
+				match {
+					header Content-Type application/json*
+				}
+			}
+			reverse_proxy api:8000 {
+				flush_interval -1
+				header_up X-Real-IP {remote_host}
 			}
 		}
-	}
 
-	# Alles andere → Next.js (CSP setzt die Web-App selbst). Komprimierung nur hier,
-	# damit Server-Sent Events der API (/api/v1/stream) ungepuffert bleiben.
-	handle {
-		encode zstd gzip
-		reverse_proxy web:3000
+		# Alles andere → Next.js
+		handle {
+			encode zstd gzip
+			header {
+				Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; media-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+				X-Robots-Tag "{$MI_ROBOTS_TAG:noindex, nofollow}"
+			}
+			reverse_proxy web:3000
+		}
 	}
 }
 
-# Plain HTTP nur zur Weiterleitung auf HTTPS
-http://{$MI_DOMAIN:localhost} {
-	redir https://{host}{uri} permanent
+{$MI_DOMAIN} {
+	tls {$MI_TLS}
+	import sicherheit
+	import app
+}
+
+# www.<Domain> → <Domain>
+www.{$MI_DOMAIN} {
+	tls {$MI_TLS}
+	import sicherheit
+	redir https://{$MI_DOMAIN}{uri} permanent
+}
+
+# HTTP der Domain → HTTPS (ausdrücklich, damit der IP-Block unten das nicht verdeckt).
+# Let's-Encrypt-Prüfanfragen (/.well-known/acme-challenge/) beantwortet Caddy vorab selbst.
+http://{$MI_DOMAIN}, http://www.{$MI_DOMAIN} {
+	redir https://{$MI_DOMAIN}{uri} permanent
+}
+
+# Zugriff über die Server-IP bzw. einen noch nicht eingerichteten Namen (nur HTTP):
+# Ansehen ja, Anmelden/Registrieren/Ändern nein – Zugangsdaten nie unverschlüsselt.
+:80 {
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	route {
+		@aendern not method GET HEAD OPTIONS
+		respond @aendern "Nur ansehen: Anmelden und Ändern bitte über https://{$MI_DOMAIN}" 403
+		@doku path /api/v1/docs /api/v1/docs/* /api/v1/openapi.json /api/v1/redoc
+		respond @doku 404
+		handle_path /api/* {
+			reverse_proxy api:8000 {
+				flush_interval -1
+				header_up X-Real-IP {remote_host}
+			}
+		}
+		handle {
+			reverse_proxy web:3000
+		}
+	}
 }

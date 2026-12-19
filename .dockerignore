@@ -24,3 +24,6 @@ tests/
 **/*.db
 **/*.db-wal
 **/*.db-shm
+.claude/
+apps/web/preview/dist
+apps/web/preview/public/data

@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# Sharevane – neue Version auf dem Server einspielen (als root), ohne Datenverlust.
+#
+#   sharevane update                 (Kurzbefehl, nach der Installation vorhanden)
+#   bash /opt/sharevane/scripts/update-server.sh [Optionen]
+#
+# Ablauf: Sicherung der Datenbank → neuer Code (git pull bzw. --tarball) → fehlende Einstellungen
+# aus .env.production.example ergänzen (Geheimnisse bleiben unverändert) → Images bauen →
+# Datenbank migrieren → Dienste neu starten → Gesundheitsprüfung.
+# Geht etwas schief: `--rollback` setzt den Code auf den Stand vor dem letzten Update zurück.
+set -Eeuo pipefail
+
+INSTALL_DIR="${SV_DIR:-}"
+BRANCH=""
+TARBALL=""
+DRY_RUN=0
+SKIP_BACKUP=0
+ROLLBACK=0
+PREV_REV=""
+
+usage() {
+  cat <<'TXT'
+Sharevane – Update (als root)
+
+  bash scripts/update-server.sh [Optionen]
+
+Optionen:
+  --branch NAME      anderen Zweig einspielen (Standard: aktueller Zweig)
+  --tarball DATEI    Code aus einem hochgeladenen .tar.gz statt git
+  --dir PFAD         Installationsordner (Standard: Ordner dieses Skripts bzw. /opt/sharevane)
+  --skip-backup      keine Sicherung vor dem Update (nicht empfohlen)
+  --rollback         Code auf den Stand vor dem letzten Update zurücksetzen und neu starten
+  --dry-run          nur anzeigen, was passieren würde
+  -h, --help         diese Hilfe
+TXT
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --branch) BRANCH="${2:?}"; shift 2 ;;
+    --tarball) TARBALL="${2:?}"; shift 2 ;;
+    --dir) INSTALL_DIR="${2:?}"; shift 2 ;;
+    --skip-backup) SKIP_BACKUP=1; shift ;;
+    --rollback) ROLLBACK=1; shift ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 2 ;;
+  esac
+done
+
+if [ -t 1 ]; then B=$'\033[1m'; G=$'\033[32m'; Y=$'\033[33m'; R=$'\033[31m'; N=$'\033[0m'; else B=""; G=""; Y=""; R=""; N=""; fi
+STEP=0
+step() { STEP=$((STEP + 1)); printf '\n%s[%d] %s%s\n' "$B" "$STEP" "$*" "$N"; }
+info() { printf '    %s\n' "$*"; }
+ok() { printf '    %s✓%s %s\n' "$G" "$N" "$*"; }
+warn() { printf '    %s!%s %s\n' "$Y" "$N" "$*" >&2; }
+die() { printf '\n%sFehler:%s %s\n' "$R" "$N" "$*" >&2; exit 1; }
+# shellcheck disable=SC2154  # rc wird im Trap selbst gesetzt
+trap 'rc=$?; printf "\n%sAbbruch%s in Zeile %s (Exit %s).\n" "$R" "$N" "$LINENO" "$rc" >&2; [ -z "$PREV_REV" ] || printf "Zurück zur vorherigen Version: sharevane update --rollback\n" >&2' ERR
+run() {
+  if [ "$DRY_RUN" = 1 ]; then printf '    [dry-run] %s\n' "$*"; return 0; fi
+  "$@"
+}
+
+health_check() {
+  if [ "$DRY_RUN" = 1 ]; then info "[dry-run] Gesundheitsprüfung übersprungen"; return 0; fi
+  for _ in $(seq 1 40); do
+    if curl -fsS -m 5 -o /dev/null http://127.0.0.1/api/v1/system/health; then ok "Sharevane antwortet"; return 0; fi
+    sleep 3
+  done
+  warn "Sharevane antwortet nach 2 Minuten noch nicht. Zustand: sharevane status · Protokolle: sharevane logs api"
+  [ -z "$PREV_REV" ] || warn "Zurück zur vorherigen Version: sharevane update --rollback"
+  return 1
+}
+
+main() {
+  if [ -z "$INSTALL_DIR" ]; then
+    here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+    if [ -f "$here/infra/docker-compose.yml" ] && [ -f "$here/.env" ]; then INSTALL_DIR="$here"; else INSTALL_DIR=/opt/sharevane; fi
+  fi
+  ENV_FILE="$INSTALL_DIR/.env"
+  STATE_DIR="$INSTALL_DIR/.update"
+  COMPOSE=(docker compose -p sharevane -f "$INSTALL_DIR/infra/docker-compose.yml" --env-file "$ENV_FILE")
+
+  printf '%sSharevane – Update%s (%s)\n' "$B" "$N" "$INSTALL_DIR"
+  [ "$DRY_RUN" = 0 ] || info "Trockenlauf: es wird nichts verändert."
+  if [ "$(id -u)" != 0 ] && [ "$DRY_RUN" = 0 ]; then die "Bitte als root ausführen."; fi
+  [ -f "$INSTALL_DIR/infra/docker-compose.yml" ] || die "Keine Installation in $INSTALL_DIR gefunden (--dir angeben)."
+  [ -f "$ENV_FILE" ] || [ "$DRY_RUN" = 1 ] || die "$ENV_FILE fehlt – zuerst scripts/install-server.sh ausführen."
+  command -v docker >/dev/null 2>&1 || [ "$DRY_RUN" = 1 ] || die "Docker fehlt."
+  IS_GIT=0; [ ! -d "$INSTALL_DIR/.git" ] || IS_GIT=1
+
+  if [ "$ROLLBACK" = 1 ]; then
+    step "Zurück zur vorherigen Version"
+    [ "$IS_GIT" = 1 ] || die "Rollback geht nur bei einer Git-Installation. Bei --tarball das vorherige Archiv erneut einspielen."
+    prev="$(cat "$STATE_DIR/previous" 2>/dev/null || true)"
+    [ -n "$prev" ] || die "Kein vorheriger Stand gespeichert."
+    info "Code → ${prev:0:12}"
+    run git -C "$INSTALL_DIR" checkout --quiet --detach "$prev"
+    warn "Datenbank-Migrationen werden NICHT automatisch zurückgenommen. Startet die alte Version mit dem"
+    warn "neuen Schema nicht, die Sicherung von vor dem Update einspielen: sharevane backup liste"
+    run "${COMPOSE[@]}" build
+    run "${COMPOSE[@]}" up -d --remove-orphans
+    health_check
+    info "Für das nächste normale Update zurück auf den Zweig: git -C $INSTALL_DIR checkout main"
+    return 0
+  fi
+
+  [ "$IS_GIT" = 0 ] || PREV_REV="$(git -C "$INSTALL_DIR" rev-parse HEAD)"
+
+  step "Sicherung vor dem Update"
+  if [ "$SKIP_BACKUP" = 1 ]; then
+    warn "übersprungen (--skip-backup)"
+  elif [ "$DRY_RUN" = 0 ] && [ -z "$("${COMPOSE[@]}" ps -q --status running backup 2>/dev/null || true)" ]; then
+    warn "Sicherungsdienst läuft nicht – keine Sicherung vor dem Update möglich."
+  else
+    run "${COMPOSE[@]}" exec -T backup backup.sh
+    ok "Sicherung erstellt"
+  fi
+
+  step "Neuen Code holen"
+  if [ -n "$TARBALL" ]; then
+    [ -f "$TARBALL" ] || die "Archiv nicht gefunden: $TARBALL"
+    if tar -tzf "$TARBALL" | awk -F/ '{sub(/^\.\//, ""); if ($0 == "") next; t[$1] = 1; if (NF > 1) d = 1}
+        END {n = 0; for (k in t) n++; exit !(n == 1 && d)}'; then
+      run tar -xzf "$TARBALL" -C "$INSTALL_DIR" --strip-components=1 --exclude='*/.env'
+    else
+      run tar -xzf "$TARBALL" -C "$INSTALL_DIR" --exclude='.env' --exclude='./.env'
+    fi
+    ok "Archiv entpackt (.env bleibt unverändert)"
+  elif [ "$IS_GIT" = 1 ]; then
+    [ -z "$(git -C "$INSTALL_DIR" status --porcelain --untracked-files=no)" ] \
+      || die "Lokale Änderungen in $INSTALL_DIR – bitte prüfen (git -C $INSTALL_DIR status)."
+    cur="$(git -C "$INSTALL_DIR" symbolic-ref --quiet --short HEAD || echo main)"
+    BRANCH="${BRANCH:-$cur}"
+    run git -C "$INSTALL_DIR" fetch --quiet origin "$BRANCH"
+    run git -C "$INSTALL_DIR" checkout --quiet "$BRANCH"
+    run git -C "$INSTALL_DIR" merge --quiet --ff-only "origin/$BRANCH"
+    NEW_REV="$(git -C "$INSTALL_DIR" rev-parse HEAD)"
+    if [ "$NEW_REV" = "$PREV_REV" ]; then
+      ok "Code bereits aktuell (${NEW_REV:0:12}) – Dienste werden trotzdem neu gebaut und gestartet."
+    else
+      ok "${PREV_REV:0:12} → ${NEW_REV:0:12}"
+      git -C "$INSTALL_DIR" log --oneline --no-decorate "$PREV_REV..$NEW_REV" | head -n 15 | sed 's/^/      /' || true
+    fi
+    run install -m 0700 -d "$STATE_DIR"
+    [ "$DRY_RUN" = 1 ] || printf '%s\n' "$PREV_REV" > "$STATE_DIR/previous"
+  else
+    die "Keine Git-Installation – neue Version bitte mit --tarball DATEI einspielen."
+  fi
+
+  step "Einstellungen ergänzen"
+  added=0
+  if [ -f "$INSTALL_DIR/.env.production.example" ] && [ -f "$ENV_FILE" ]; then
+    while IFS= read -r line; do
+      key="${line%%=*}"
+      ! grep -q "^${key}=" "$ENV_FILE" || continue
+      case "$key" in *PASSWORD*|*SECRET*|*PASSPHRASE*) continue ;; esac  # Geheimnisse nie aus der Vorlage
+      if [ "$DRY_RUN" = 1 ]; then printf '    [dry-run] .env += %s\n' "$line"; else printf '%s\n' "$line" >> "$ENV_FILE"; fi
+      added=$((added + 1))
+    done < <(grep -E '^[A-Z][A-Z0-9_]*=' "$INSTALL_DIR/.env.production.example")
+    [ "$DRY_RUN" = 1 ] || chmod 600 "$ENV_FILE"
+  fi
+  ok "$added neue Einstellung(en) mit Standardwert ergänzt"
+
+  step "Images bauen"
+  run "${COMPOSE[@]}" pull --quiet db redis caddy
+  run "${COMPOSE[@]}" build --pull
+  ok "gebaut"
+
+  step "Datenbank migrieren"
+  run "${COMPOSE[@]}" up -d db redis
+  run "${COMPOSE[@]}" run --rm migrate
+  ok "Schema aktuell"
+
+  step "Dienste neu starten"
+  run "${COMPOSE[@]}" up -d --remove-orphans
+  [ ! -f "$INSTALL_DIR/infra/bin/sharevane" ] || run ln -sfn "$INSTALL_DIR/infra/bin/sharevane" /usr/local/bin/sharevane
+  health_check
+  run docker image prune -f
+  printf '\n%s%sUpdate fertig.%s Bei Problemen: sharevane update --rollback\n' "$B" "$G" "$N"
+}
+
+main < /dev/null

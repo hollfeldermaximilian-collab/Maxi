@@ -1,12 +1,19 @@
-# Sharevane – privater Betrieb (Single-User, NICHT öffentlich).
+# Sharevane – öffentlicher Betrieb auf einem eigenen Server (VPS, 4 GB RAM, 2 Kerne).
 #
-#   cp .env.example .env   # Werte setzen (mind. POSTGRES_PASSWORD, BACKUP_PASSPHRASE, MI_DOMAIN)
-#   docker compose -f infra/docker-compose.yml --env-file .env up -d --build
+#   Erstinstallation:  sudo bash scripts/install-server.sh      (siehe docs/INSTALLATION.md)
+#   Aktualisieren:     sudo bash scripts/update-server.sh
+#   Von Hand:          docker compose -f infra/docker-compose.yml --env-file .env up -d --build
 #
-# Netz: Datenbank und Redis hängen nur am internen Netz "data" (kein Internet, keine Ports).
-# Nach außen lauscht ausschließlich Caddy – standardmäßig nur auf 127.0.0.1 bzw. der in
-# MI_BIND_ADDRESS gesetzten privaten/VPN-Adresse (z. B. Tailscale-IP). Siehe docs/BETRIEB.md.
+# Netze:
+#   data  – intern (kein Internet, keine Ports): Datenbank, Redis, alle App-Dienste, Backup.
+#   edge  – Caddy ↔ API/Web; ausgehende Verbindungen der Worker zu Datenanbietern.
+# Nach außen lauscht ausschließlich Caddy auf 80/443 (HTTPS per Let's Encrypt).
+# Datenbank und Redis veröffentlichen KEINE Ports.
 name: sharevane
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
 
 x-app-env: &app-env
   APP_ENV: production
@@ -15,7 +22,8 @@ x-app-env: &app-env
   TZ: ${TIMEZONE:-Europe/Berlin}
   DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-mi}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt}@db:5432/${POSTGRES_DB:-mi}
   REDIS_URL: redis://redis:6379/0
-  PUBLIC_BASE_URL: https://${MI_DOMAIN:-localhost}
+  PUBLIC_BASE_URL: https://${MI_DOMAIN:?MI_DOMAIN fehlt}
+  COOKIE_SECURE: "true"
   RUN_WORKER_IN_API: "false"
 
 x-app: &app
@@ -33,9 +41,7 @@ x-app: &app
   security_opt:
     - no-new-privileges:true
   cap_drop: [ALL]
-  logging:
-    driver: json-file
-    options: { max-size: "10m", max-file: "5" }
+  logging: *logging
 
 services:
   db:
@@ -47,8 +53,19 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-mi}
       TZ: UTC
       TIMESCALEDB_TELEMETRY: "off"
-    command: ["postgres", "-c", "timescaledb.telemetry_level=off", "-c", "shared_buffers=256MB",
-              "-c", "max_connections=60", "-c", "log_min_duration_statement=2000"]
+      # timescaledb-tune (beim ersten Start) an das Speicherlimit unten anpassen
+      TS_TUNE_MEMORY: 1GB
+      TS_TUNE_NUM_CPUS: "2"
+    # Für 4 GB RAM ausgelegt. Verbindungen: API (2 Prozesse × 30) + Worker (30) + Stream (30) < 150.
+    command: ["postgres",
+              "-c", "timescaledb.telemetry_level=off",
+              "-c", "max_connections=150",
+              "-c", "shared_buffers=256MB",
+              "-c", "effective_cache_size=768MB",
+              "-c", "work_mem=4MB",
+              "-c", "maintenance_work_mem=64MB",
+              "-c", "log_min_duration_statement=2000",
+              "-c", "idle_in_transaction_session_timeout=300000"]
     volumes:
       - db_data:/var/lib/postgresql/data
     networks: [data]
@@ -57,26 +74,30 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 20s
+      start_period: 30s
     shm_size: 256mb
-    logging:
-      driver: json-file
-      options: { max-size: "10m", max-file: "3" }
+    mem_limit: 1g
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
 
   redis:
     image: ${REDIS_IMAGE:-redis:7-alpine}
     restart: unless-stopped
-    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb",
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "96mb",
               "--maxmemory-policy", "allkeys-lru", "--protected-mode", "no"]
     # Nur im internen Netz "data" erreichbar (keine Ports, kein Internet); enthält nur flüchtige Live-Ereignisse.
     networks: [data]
     read_only: true
+    user: "999:1000"
     security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 160m
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 3s
       retries: 5
+    logging: *logging
 
   # Einmalige Schema-Migration vor API/Worker (alembic upgrade head)
   migrate:
@@ -94,11 +115,21 @@ services:
 
   api:
     <<: *app
-    environment: *app-env
+    environment:
+      <<: *app-env
+      # Zwei Prozesse für viele gleichzeitige Live-Verbindungen (SSE); je Prozess ein Stream-Abfrager.
+      WEB_CONCURRENCY: ${API_WORKERS:-2}
+      # Weitergeleitete Client-Adressen/Schema nur von Caddy (feste Adresse im Netz "edge") übernehmen.
+      FORWARDED_ALLOW_IPS: 172.30.10.10
     volumes:
       - app_data:/data
       - backups:/data/backups:ro
-    networks: [data, edge]
+    networks:
+      data: {}
+      edge: {}
+    stop_grace_period: 30s
+    mem_limit: 768m
+    cpus: 1.5
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -116,6 +147,8 @@ services:
     # "edge" nur für ausgehende Verbindungen zu Datenanbietern (keine Ports veröffentlicht)
     networks: [data, edge]
     stop_grace_period: 40s
+    mem_limit: 768m
+    cpus: 1.5
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -126,6 +159,30 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+
+  # Live-Kurse über die WebSocket-Schnittstelle des Kursanbieters (`python -m mi_worker stream`).
+  # Ohne hinterlegten Kursschlüssel beendet sich der Dienst sauber; die Schleife prüft dann
+  # alle STREAM_IDLE_SECONDS erneut, sodass ein später in der Oberfläche eingetragener Schlüssel
+  # ohne Neustart von Hand wirksam wird.
+  worker-stream:
+    <<: *app
+    environment:
+      <<: *app-env
+      STREAM_IDLE_SECONDS: ${STREAM_IDLE_SECONDS:-300}
+    entrypoint: ["/usr/local/bin/stream-loop.sh"]
+    command: ["python", "-m", "mi_worker", "stream"]
+    volumes:
+      - app_data:/data
+    networks: [data, edge]
+    stop_grace_period: 20s
+    mem_limit: 320m
+    cpus: 0.75
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      disable: true
 
   web:
     image: ${MI_IMAGE_WEB:-sharevane/web:latest}
@@ -142,35 +199,46 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     networks: [edge]
+    mem_limit: 448m
+    cpus: 1.0
     depends_on:
       api: { condition: service_healthy }
+    logging: *logging
 
   caddy:
     image: ${CADDY_IMAGE:-caddy:2-alpine}
     restart: unless-stopped
     environment:
-      MI_DOMAIN: ${MI_DOMAIN:-localhost}
-      MI_TLS: ${MI_TLS:-internal}
-      MI_ALLOWED_CIDRS: ${MI_ALLOWED_CIDRS:-127.0.0.1/32 ::1/128 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 fd00::/8}
+      MI_DOMAIN: ${MI_DOMAIN:?MI_DOMAIN fehlt}
+      # E-Mail-Adresse für Let's Encrypt (Ablaufwarnungen). "internal" = eigene CA (nur Tests).
+      MI_TLS: ${MI_TLS:?MI_TLS fehlt (E-Mail für Let's Encrypt)}
+      MI_ALLOWED_CIDRS: ${MI_ALLOWED_CIDRS:-0.0.0.0/0 ::/0}
+      MI_ROBOTS_TAG: ${MI_ROBOTS_TAG:-noindex, nofollow}
+      MI_ROBOTS_DISALLOW: ${MI_ROBOTS_DISALLOW:-/}
     ports:
-      # Nur private Adresse/VPN-Adresse binden – niemals 0.0.0.0 auf einem öffentlichen Server.
-      - "${MI_BIND_ADDRESS:-127.0.0.1}:${MI_HTTPS_PORT:-443}:443"
-      - "${MI_BIND_ADDRESS:-127.0.0.1}:${MI_HTTP_PORT:-80}:80"
+      - "${MI_BIND_ADDRESS:-0.0.0.0}:${MI_HTTP_PORT:-80}:80"
+      - "${MI_BIND_ADDRESS:-0.0.0.0}:${MI_HTTPS_PORT:-443}:443"
+      - "${MI_BIND_ADDRESS:-0.0.0.0}:${MI_HTTPS_PORT:-443}:443/udp"   # HTTP/3
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    networks: [edge]
+    networks:
+      edge:
+        ipv4_address: 172.30.10.10
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 160m
     depends_on:
       api: { condition: service_healthy }
       web: { condition: service_started }
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
       interval: 30s
       timeout: 5s
       retries: 3
+    logging: *logging
 
   backup:
     image: ${MI_IMAGE_BACKUP:-sharevane/backup:latest}
@@ -188,17 +256,22 @@ services:
       RESTORE_TEST_WEEKDAY: ${RESTORE_TEST_WEEKDAY:-7}
       TZ: ${TIMEZONE:-Europe/Berlin}
     volumes:
-      # Für Offsite-Kopien z. B. per rsync/restic von diesem Volume oder einem Bind-Mount sichern.
+      # Für Kopien außer Haus z. B. per rsync/restic von diesem Volume sichern (docs/INSTALLATION.md).
       - backups:/backups
     networks: [data]
     security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
     depends_on:
       db: { condition: service_healthy }
+    logging: *logging
 
 networks:
   data:
     internal: true   # kein Internetzugang, keine veröffentlichten Ports
-  edge: {}
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24   # feste Adresse für Caddy (vertrauenswürdiger Proxy der API)
 
 volumes:
   db_data: {}
