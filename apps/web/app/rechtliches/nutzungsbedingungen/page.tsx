@@ -32,7 +32,7 @@ export default function NutzungsbedingungenPage() {
       <ul>
         <li>Daten stammen von Drittanbietern und können verzögert, unvollständig oder fehlerhaft sein. Datenstand und Quelle werden, soweit bekannt, angezeigt.</li>
         <li>Öffentlich angezeigt werden nur Daten, deren Lizenz eine Anzeige erlaubt (siehe <Link href="/rechtliches/quellen" className="text-accent hover:underline">Quellen</Link>). Angezeigte Daten dürfen nicht automatisiert abgerufen, weiterverbreitet oder weiterverkauft werden.</li>
-        <li>Inoffizielle Datenquellen sind standardmäßig deaktiviert und werden öffentlich nie angezeigt.</li>
+        <li>Datenquellen ohne Lizenzvertrag (z. B. Yahoo Finance) sind standardmäßig deaktiviert und werden öffentlich nie angezeigt.</li>
         <li>Inhalte aus sozialen Medien, Videos, Podcasts und Blogs gelten als Meinung. Die Seriositätseinordnung ist eine Einschätzung, keine Garantie für Richtigkeit.</li>
       </ul>
 

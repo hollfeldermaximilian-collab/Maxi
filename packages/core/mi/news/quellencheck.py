@@ -199,7 +199,7 @@ def price_source(db: Session, inst: Instrument) -> dict:
     if ysym:
         out["check_links"].append({"label": f"Yahoo Finance: {ysym}",
                                    "url": f"https://finance.yahoo.com/quote/{ysym}",
-                                   "note": "inoffizielle Quelle, Kurse teils verzögert"})
+                                   "note": "Kurse teils verzögert"})
     return out
 
 

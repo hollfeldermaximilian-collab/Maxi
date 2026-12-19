@@ -63,7 +63,8 @@ describe("Quellen-Check", () => {
     expect(screen.getByText(/Ebenfalls berichtet von: Handelsblatt/)).toBeTruthy();
     expect(screen.getByText("Angaben des Unternehmens")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Yahoo Finance: SIE.DE" }).getAttribute("href")).toBe("https://finance.yahoo.com/quote/SIE.DE");
-    expect(screen.getByText("Yahoo (inoffiziell)")).toBeTruthy();
+    expect(screen.getByText("Yahoo Finance")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/inoffiziell/i);
   });
 
   it("sagt ehrlich, wenn keine seriöse Quelle vorliegt", () => {

@@ -29,7 +29,7 @@ const PROVIDERS: Record<string, { label: string; text: string }> = {
   youtube: { label: "YouTube", text: "Video-Metadaten (siehe „Quellen & Seriosität“)" },
   podcasts: { label: "Podcasts/Blogs", text: "RSS-Feeds (siehe „Quellen & Seriosität“)" },
   reddit: { label: "Reddit", text: "Optional, eigene Zugangsdaten nötig" },
-  yahoo_public: { label: "Yahoo (inoffiziell)", text: "Inoffizielle Schnittstelle – nur auf eigenes Risiko, standardmäßig aus" },
+  yahoo_public: { label: "Yahoo Finance", text: "Kurse und Geschäftszahlen (ohne Schlüssel, nur private Nutzung)" },
 };
 
 const SECRETS: Record<string, string> = {

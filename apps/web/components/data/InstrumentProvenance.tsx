@@ -7,6 +7,7 @@ import Link from "next/link";
 
 import { useApi } from "@/lib/api";
 import { fmtDate, fmtDateTime, fmtNumber, fmtRelative } from "@/lib/format";
+import { qualityFlagLabels } from "@/lib/providers";
 import type { QuoteView } from "@/lib/types/core";
 import { Badge, DataTable, ErrorState, KeyValue, Loading, Panel } from "@/components/ui";
 
@@ -32,7 +33,7 @@ type Provenance = {
   quarantine_open: { id: number; kind: string; provider: string | null; reason: string }[];
 };
 
-const LICENSE: Record<string, string> = { licensed: "lizenziert", public: "öffentlich", unofficial: "inoffiziell", demo: "Demo" };
+const LICENSE: Record<string, string> = { licensed: "lizenziert", public: "öffentlich", unofficial: "ohne Lizenzvertrag (privat)", demo: "Demo" };
 const KIND: Record<string, string> = { split: "Split", dividend: "Dividende", ticker_change: "Tickerwechsel", spinoff: "Abspaltung" };
 const INTERVAL: Record<string, string> = { "1d": "Tageskerzen", "1h": "Stundenkerzen", "5m": "5-Min.-Kerzen", "15m": "15-Min.-Kerzen", "1m": "1-Min.-Kerzen" };
 
@@ -53,6 +54,7 @@ export function InstrumentProvenance({ instrumentId }: { instrumentId: number })
 
 function Body({ d }: { d: Provenance }) {
   const qs = d.quote_source;
+  const flagLabels = qualityFlagLabels(d.quote?.quality_flags);
   const barRows = Object.entries(d.bars).flatMap(([interval, list]) => list.map((b) => ({ interval, ...b })));
   return (
     <div className="space-y-4 text-sm">
@@ -64,10 +66,7 @@ function Body({ d }: { d: Provenance }) {
             {
               label: "Lizenz",
               value: (
-                <span className="flex items-center gap-2">
-                  {LICENSE[qs.license ?? ""] ?? qs.license ?? "–"}
-                  {qs.license === "unofficial" && <Badge tone="warning">inoffiziell</Badge>}
-                </span>
+                <span className="flex items-center gap-2">{LICENSE[qs.license ?? ""] ?? qs.license ?? "–"}</span>
               ),
             },
             { label: "Verzögerung", value: qs.delay_minutes === null ? "Tagesende" : qs.delay_minutes === 0 ? "Echtzeit" : `${qs.delay_minutes} Min.` },
@@ -79,11 +78,11 @@ function Body({ d }: { d: Provenance }) {
       ) : (
         <p className="text-muted">Kein Kurs vorhanden – es ist keine Quelle für dieses Instrument aktiv. Es wird kein Live-Status angezeigt.</p>
       )}
-      {d.quote && d.quote.quality_flags.length > 0 && (
+      {flagLabels.length > 0 && (
         <div className="flex flex-wrap gap-1" aria-label="Qualitätshinweise">
-          {d.quote.quality_flags.map((f) => (
-            <Badge key={f} tone={f.startsWith("konflikt") ? "negative" : "neutral"}>
-              {f.replaceAll("_", " ")}
+          {flagLabels.map((f) => (
+            <Badge key={f} tone={f === "Quellen weichen voneinander ab" ? "negative" : "neutral"}>
+              {f}
             </Badge>
           ))}
         </div>

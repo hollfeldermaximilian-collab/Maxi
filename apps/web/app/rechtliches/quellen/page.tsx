@@ -65,7 +65,7 @@ export default function QuellenPage() {
       <p>
         Auf der privaten Seite (nur Inhaber und Gäste mit Börsenpass) sind Kurse, Kursverläufe, Geschäftszahlen (Umsatz, Gewinn, Bilanz,
         Cashflow, Aktienanzahl) und Meldungen von Yahoo Finance die Hauptquelle. Genutzt werden nur öffentlich erreichbare Abfragen ohne
-        Anmeldung, nicht kommerziell und für einen kleinen, eingeladenen Kreis. Es handelt sich um eine inoffizielle Quelle: Kurse können je
+        Anmeldung, nicht kommerziell und für einen kleinen, eingeladenen Kreis. Einen Lizenzvertrag mit Yahoo gibt es dafür nicht: Kurse können je
         nach Börse verzögert sein und sind entsprechend gekennzeichnet. Die Marktkapitalisierung wird aus Kurs × Aktienanzahl berechnet und
         nur gezeigt, wenn sie zum Umsatz plausibel passt. Daten: Yahoo Finance / jeweilige Börsen und Unternehmensabschlüsse; Meldungen: die
         jeweils genannten Herausgeber.

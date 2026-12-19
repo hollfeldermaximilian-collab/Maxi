@@ -174,7 +174,7 @@ PROVIDERS: dict[str, ProviderInfo] = {p.name: p for p in [
         docs_url="https://www.rssboard.org/rss-specification", host="(je Feed)", tested="fixture",
     ),
     ProviderInfo(
-        name="yahoo_public", label="Yahoo Finance (inoffiziell)", key_secret=None, key_required=False,
+        name="yahoo_public", label="Yahoo Finance", key_secret=None, key_required=False,
         data_types=(QUOTES, BARS_DAILY, BARS_INTRADAY, CORP_ACTIONS, SEARCH, FUNDAMENTALS),
         asset_classes=("stock", "etf", "index", "fx", "commodity", "crypto", "rate", "volatility"),
         regions=("US", "EU", "DE", "UK", "ASIA", "GLOBAL"),
@@ -182,8 +182,8 @@ PROVIDERS: dict[str, ProviderInfo] = {p.name: p for p in [
         history="Tageskurse Jahrzehnte, Intraday 7–60 Tage",
         rate_limit="unbekannt; konservativ 90/Minute", per_minute=90, daily_limit=None, cost="kostenlos",
         license="unofficial",
-        usage_rights="INOFFIZIELL – keine Lizenz, keine Gewähr; nur private, nicht-kommerzielle Nutzung, "
-                     "standardmäßig deaktiviert",
+        usage_rights="Ohne Lizenzvertrag, keine Gewähr; nur private, nicht-kommerzielle Nutzung; "
+                     "standardmäßig deaktiviert, im privaten Betrieb eingeschaltet",
         docs_url="(keine offizielle Dokumentation)", host="query1.finance.yahoo.com", tested="live",
         notes="Nur öffentliche chart/spark/search-Endpunkte und die Zeitreihen der Geschäftszahlen "
               "(fundamentals-timeseries); keine Crumb-/Cookie-geschützten Endpunkte.",

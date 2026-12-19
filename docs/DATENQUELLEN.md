@@ -106,6 +106,9 @@ Rangfolge bei Widersprüchen: licensed > public > unofficial; gleichrangige Wide
   mit Kurs/Chartdaten/Marktkapitalisierung, letzte Läufe der Abrufjobs) und danach Sofortabruf: alle Kurse (≈ 10 s),
   Geschäftszahlen aller Aktien (≈ 3 Min.), Chartdaten als Hintergrundjob. `--nur-pruefen` ändert nichts,
   `--yahoo-an` schaltet Yahoo ein.
+* **Anzeige**: In der Oberfläche heißt die Quelle schlicht „Yahoo Finance“ – ohne Zusatz „inoffiziell“ und ohne
+  eigenes Abzeichen. Intern bleibt die Lizenz `unofficial` (Lizenzschranke, Qualitäts-Flag `inoffiziell`, das
+  `qualityFlagLabels` ausblendet). Der fehlende Lizenzvertrag steht nur unter Rechtliches › Quellen.
 * Job `news.yahoo` (alle 10 Min., je Wert höchstens alle 30 Min., ≤ 20 Abrufe je Lauf): Yahoo-Suche mit Nachrichten je
   Aktie (Watchlist/Portfolio zuerst). Gespeichert werden nur Titel, Herausgeber, Zeit, Link. Bewertet wird der
   **Herausgeber** (`source_key = domain:<Herausgeber>`), nicht der Yahoo-Link: Agentur > Zeitung/Fachmedium >

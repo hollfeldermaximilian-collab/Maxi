@@ -35,7 +35,7 @@ def add_quote_fact(db: Session, c: Collected, inst: Instrument) -> dict | None:
     if fr.get("status") == "veraltet":
         c.risks.append("Kursdaten sind veraltet – Aussagen beziehen sich auf den letzten gültigen Wert.")
     if fr.get("unofficial"):
-        c.risks.append("Kursquelle inoffiziell (keine Lizenz) – nur private Nutzung.")
+        c.risks.append("Kursquelle ohne Lizenzvertrag – Kurse können verzögert sein, keine Gewähr.")
     return qv
 
 

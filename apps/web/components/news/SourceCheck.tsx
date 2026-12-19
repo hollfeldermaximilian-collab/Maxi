@@ -198,7 +198,6 @@ export function SourceCheckBody({ d }: { d: SourceCheckResponse }) {
       {price ? (
         <p className="text-xs text-muted">
           Kursquelle: <span className="text-fg">{providerName(price.provider) ?? "noch kein Kurs gespeichert"}</span>
-          {price.unofficial && !(providerName(price.provider) ?? "").includes("inoffiziell") ? " (inoffiziell)" : ""}
           {price.delay_minutes ? `, ${price.delay_minutes} Min. verzögert` : ""}
           {price.as_of ? ` · Stand ${fmtDateTime(price.as_of)}` : ""}
           {price.check_links.map((l) => (

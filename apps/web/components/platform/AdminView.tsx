@@ -106,10 +106,7 @@ function SourcesTable({ rows }: { rows: AdminSource[] }) {
       key: "provider",
       header: "Anbieter",
       cell: (r) => (
-        <span className="flex items-center gap-1.5">
-          {r.provider}
-          {r.unofficial ? <Badge tone="warning">inoffiziell</Badge> : null}
-        </span>
+        <span className="flex items-center gap-1.5">{r.provider}</span>
       ),
       sortValue: (r) => r.provider,
     },

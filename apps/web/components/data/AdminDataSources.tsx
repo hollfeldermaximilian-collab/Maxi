@@ -91,7 +91,7 @@ type Status = {
 const LICENSE_LABEL: Record<string, string> = {
   licensed: "lizenziert",
   public: "öffentlich",
-  unofficial: "inoffiziell",
+  unofficial: "ohne Lizenzvertrag (privat)",
   demo: "Demo",
 };
 

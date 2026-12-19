@@ -19,7 +19,7 @@ _INFO: dict[str, tuple[str, str | None]] = {
     "finnhub": ("Finnhub", "https://finnhub.io"),
     "fmp": ("Financial Modeling Prep", "https://site.financialmodelingprep.com"),
     "alphavantage": ("Alpha Vantage", "https://www.alphavantage.co"),
-    "yahoo_public": ("Yahoo Finance (inoffiziell)", "https://finance.yahoo.com"),
+    "yahoo_public": ("Yahoo Finance", "https://finance.yahoo.com"),
     "synthetic": ("Demo-Daten (synthetisch)", None),
     "rss": ("Nachrichten-Feeds der Herausgeber", None),
     "berechnet": ("Eigene Berechnung aus den genannten Daten", None),

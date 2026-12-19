@@ -45,8 +45,7 @@ export function FreshnessBadge({ freshness, compact = false, showProvider = fals
     f.event_time ? `Datenzeit: ${fmtDateTime(f.event_time)}` : null,
     f.received_at ? `Empfangen: ${fmtDateTime(f.received_at)}` : null,
     f.delay_minutes ? `Verzögerung: ${f.delay_minutes} Min.` : null,
-    f.license ? `Lizenz: ${f.license}` : null,
-    f.unofficial ? "Inoffizielle Quelle ohne Lizenz – nur private Nutzung" : null,
+    f.license && !f.unofficial ? `Lizenz: ${f.license}` : null,
     f.hint ?? null,
     explain,
   ]
@@ -130,11 +129,6 @@ export function FreshnessBadge({ freshness, compact = false, showProvider = fals
         ) : (
           <span aria-hidden>{visibleLabel}</span>
         )}
-        {f.unofficial && !compact ? (
-          <span aria-hidden className="rounded border border-line px-1 text-[10px] text-muted">
-            inoffiziell
-          </span>
-        ) : null}
       </button>
       {open ? (
         <span

@@ -35,7 +35,7 @@ import { InstrumentChart } from "./InstrumentChart";
 import { ASSET_LABELS } from "./shared";
 import { TechnicalTab } from "./TechnicalTab";
 import { ValuationTab } from "./ValuationTab";
-import { providerName } from "@/lib/providers";
+import { providerName, qualityFlagLabels } from "@/lib/providers";
 
 const STATE_LABELS: Record<string, string> = {
   open: "Börse geöffnet",
@@ -133,6 +133,7 @@ function Overview({ d, q }: { d: InstrumentDetail; q: QuoteView | null }) {
   const viewer = useViewer();
   const owner = viewer === "owner";
   const ccy = q?.currency ?? d.currency;
+  const flagLabels = qualityFlagLabels(q?.quality_flags);
   return (
     <div className="space-y-6">
       <Panel title="Kursdaten">
@@ -175,7 +176,7 @@ function Overview({ d, q }: { d: InstrumentDetail; q: QuoteView | null }) {
             },
           ]}
         />
-        {q?.quality_flags?.length ? <p className="mt-2 text-xs text-warn">Datenhinweise: {q.quality_flags.join(", ")}</p> : null}
+        {flagLabels.length ? <p className="mt-2 text-xs text-warn">Datenhinweise: {flagLabels.join(", ")}</p> : null}
       </Panel>
       {owner || viewer === "user" ? (
         <div className="grid gap-6 lg:grid-cols-2">
