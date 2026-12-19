@@ -7,6 +7,7 @@ const PAGES = [
   { href: "/rechtliches/datenschutz", label: "Datenschutz" },
   { href: "/rechtliches/nutzungsbedingungen", label: "Nutzungsbedingungen" },
   { href: "/rechtliches/risikohinweise", label: "Risikohinweise" },
+  { href: "/rechtliches/quellen", label: "Quellenangaben" },
 ];
 
 /** Öffentliche Rechtstexte – ohne Anmeldung erreichbar, ohne App-Shell. */
