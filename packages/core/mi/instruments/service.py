@@ -35,11 +35,9 @@ def _now() -> datetime:
 
 
 def mic_of(inst: Instrument) -> str | None:
-    if inst.asset_class == "crypto":
-        return "CRYPTO"
-    if inst.asset_class == "fx":
-        return "FX"
-    return inst.mic
+    from ..data.calendar import calendar_mic_for
+
+    return calendar_mic_for(inst.asset_class, inst.mic)
 
 
 def _latest_scores(db: Session, ids: list[int]) -> dict[int, dict]:

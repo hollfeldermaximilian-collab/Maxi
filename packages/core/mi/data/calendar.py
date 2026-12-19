@@ -30,7 +30,24 @@ CALENDAR_ALIASES = {
     "XSWX": "XSWX", "XHEL": "XHEL", "XDUB": "XDUB", "XLIS": "XLIS", "XCSE": "XCSE", "XSTO": "XSTO",
     "XOSL": "XOSL", "XWBO": "XWBO", "XTKS": "XTKS", "XHKG": "XHKG", "XSHG": "XSHG", "XBOM": "XBOM",
     "XASX": "XASX", "XTSE": "XTSE", "CMES": "CMES", "XCBF": "XNYS", "IEPA": "IEPA",
+    "XCBF_RATES": "XCBF_RATES",
 }
+
+# Cboe-Zinsindizes (^IRX, ^FVX, ^TNX, ^TYX) werden nur 08:20–15:00 New York berechnet (Yahoo
+# currentTradingPeriod 13:20–20:00 UTC, Datenabgleich 19.12.2026) – nicht bis 16:00 wie die NYSE. Mit dem
+# NYSE-Kalender galten die letzten Werte nach Handelsschluss fälschlich als „veraltet“.
+RATE_INDEX_MIC = "XCBF_RATES"
+
+
+def calendar_mic_for(asset_class: str | None, mic: str | None) -> str | None:
+    """Kalender-MIC eines Instruments (Krypto 24/7, Devisen 24/5, Cboe-Zinsindizes mit eigenen Zeiten)."""
+    if asset_class == "crypto":
+        return "CRYPTO"
+    if asset_class == "fx":
+        return "FX"
+    if asset_class == "rate" and mic == "XCBF":
+        return RATE_INDEX_MIC
+    return mic
 
 
 @dataclass
@@ -52,10 +69,30 @@ class MarketState:
         return d
 
 
+def _register_custom() -> None:
+    import datetime as _dt
+
+    import exchange_calendars as xc
+    from exchange_calendars.exchange_calendar_xnys import XNYSExchangeCalendar
+
+    class CboeRateIndexCalendar(XNYSExchangeCalendar):
+        """Handelstage wie NYSE; Berechnung 08:20–15:00 ET, an verkürzten Tagen bis 14:00 ET (SIFMA)."""
+
+        name = RATE_INDEX_MIC
+        open_times = ((None, _dt.time(8, 20)),)
+        close_times = ((None, _dt.time(15, 0)),)
+        regular_early_close = _dt.time(14, 0)
+
+    if RATE_INDEX_MIC not in xc.get_calendar_names():
+        xc.register_calendar_type(RATE_INDEX_MIC, CboeRateIndexCalendar)
+
+
 @lru_cache(maxsize=64)
 def _cal(name: str):
     import exchange_calendars as xc
 
+    if name == RATE_INDEX_MIC:
+        _register_custom()
     return xc.get_calendar(name)
 
 

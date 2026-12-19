@@ -1,28 +1,26 @@
 "use client";
 /**
- * Admin: Datenquellen (F-DATA). Entitlements je Anbieter, Aktiv-Schalter, Nutzung, Circuit-Breaker,
- * Quarantäne (Freigeben/Verwerfen) und Instrument hinzufügen. Schlüsselwerte werden nie angezeigt –
- * nur „gesetzt“ und die Herkunft (Oberfläche/Umgebung); gepflegt werden sie unter Einstellungen.
+ * Admin: Datenquellen (F-DATA) – nur lesend. Entitlements je Anbieter, Aktivzustand, Nutzung, Circuit-Breaker
+ * und Quarantäne. Schlüsselwerte werden nie angezeigt – nur „gesetzt“ und die Herkunft (Oberfläche/Umgebung).
+ * Quellen schalten, Quarantäne entscheiden und Instrumente anlegen geschieht ausschließlich über die
+ * Betriebs-CLI (`python -m mi_api.ops_cli`).
  */
 import { useState } from "react";
 
-import { errorMessage, useApi, useApiMutation } from "@/lib/api";
+import { CliCommand } from "@/components/ops/AdminOperations";
+import { useApi } from "@/lib/api";
 import { fmtDateTime, fmtNumber, fmtRelative } from "@/lib/format";
 import type { Page } from "@/lib/types/core";
 import {
   Badge,
-  Button,
   type Column,
   DataTable,
   Empty,
   ErrorState,
-  Field,
-  Input,
   KeyValue,
   Loading,
   Panel,
   Segmented,
-  Toggle,
 } from "@/components/ui";
 
 type Usage = {
@@ -173,11 +171,6 @@ function SourceDetails({ s }: { s: Source }) {
 
 function Sources() {
   const q = useApi<SourcesResponse>("/v1/data/sources", { refetchInterval: 60_000 });
-  const toggle = useApiMutation<{ name: string; enabled: boolean }, Source>(
-    "PUT",
-    (b) => `/v1/data/sources/${encodeURIComponent(b.name)}`,
-    { invalidate: ["/v1/data"] },
-  );
   const [open, setOpen] = useState<string | null>(null);
 
   if (q.isLoading) return <Loading rows={6} />;
@@ -221,15 +214,9 @@ function Sources() {
     },
     {
       key: "enabled",
-      header: "Aktiv",
-      cell: (s) => (
-        <Toggle
-          checked={s.enabled}
-          disabled={!s.implemented || toggle.isPending}
-          onChange={(v) => toggle.mutate({ name: s.name, enabled: v })}
-          label={<span className="sr-only">{s.label} aktivieren</span>}
-        />
-      ),
+      header: "Eingeschaltet",
+      cell: (s) => (s.enabled ? <Badge tone="positive">ja</Badge> : <Badge tone="neutral">nein</Badge>),
+      sortValue: (s) => (s.enabled ? 0 : 1),
     },
   ];
 
@@ -238,7 +225,6 @@ function Sources() {
     <div className="space-y-3">
       {q.data?.demo_mode && <Badge tone="warning">Demo-Modus aktiv – echte Quellen pausieren</Badge>}
       <DataTable columns={columns} rows={rows} rowKey={(s) => s.name} dense caption="Datenquellen mit Entitlements und Nutzung" />
-      {toggle.error && <p className="text-sm text-down">{errorMessage(toggle.error)}</p>}
       {detail && (
         <Panel title={`Details: ${detail.label}`}>
           <SourceDetails s={detail} />
@@ -246,8 +232,9 @@ function Sources() {
       )}
       <p className="text-xs text-faint">
         Angaben laut öffentlicher Anbieterdokumentation; unbekannte Verzögerung gilt konservativ als {q.data?.conservative_delay_minutes ?? 15} Min.
-        Schlüssel werden unter Einstellungen gepflegt und hier nie angezeigt.
+        Schlüssel werden nie angezeigt.
       </p>
+      <CliCommand label="Quelle schalten (Kommandozeile):" command="python -m mi_api.ops_cli source-enable|source-disable NAME" />
     </div>
   );
 }
@@ -255,11 +242,6 @@ function Sources() {
 function Quarantine() {
   const [status, setStatus] = useState<"open" | "resolved">("open");
   const q = useApi<Page<QuarantineItem>>("/v1/data/quarantine", { query: { status, limit: 100 } });
-  const resolve = useApiMutation<{ id: number; action: "accept" | "reject" }, unknown>(
-    "POST",
-    (b) => `/v1/data/quarantine/${b.id}/resolve`,
-    { invalidate: ["/v1/data"] },
-  );
 
   const columns: Column<QuarantineItem>[] = [
     { key: "created", header: "Zeit", cell: (r) => <span className="text-muted">{fmtDateTime(r.created_at)}</span>, sortValue: (r) => r.created_at },
@@ -268,20 +250,7 @@ function Quarantine() {
     { key: "provider", header: "Quelle", cell: (r) => r.provider ?? "–", hideBelow: "md" },
     { key: "reason", header: "Grund", cell: (r) => <span className="break-words">{r.reason}</span> },
     status === "open"
-      ? {
-          key: "actions",
-          header: "Entscheidung",
-          cell: (r) => (
-            <span className="flex gap-1">
-              <Button size="sm" variant="secondary" disabled={resolve.isPending} onClick={() => resolve.mutate({ id: r.id, action: "accept" })}>
-                Übernehmen
-              </Button>
-              <Button size="sm" variant="ghost" disabled={resolve.isPending} onClick={() => resolve.mutate({ id: r.id, action: "reject" })}>
-                Verwerfen
-              </Button>
-            </span>
-          ),
-        }
+      ? { key: "id", header: "Nr.", align: "right", cell: (r) => <span className="font-mono text-xs">{r.id}</span>, hideBelow: "md" }
       : { key: "resolution", header: "Erledigt", cell: (r) => <span className="text-muted">{r.resolution ?? "–"}</span> },
   ];
 
@@ -309,39 +278,10 @@ function Quarantine() {
           empty={<Empty title={status === "open" ? "Keine offenen Einträge" : "Noch nichts erledigt"} hint="Widersprüchliche oder unplausible Werte landen hier und fließen nicht in Analysen ein." />}
         />
       )}
-      {resolve.error && <p className="text-sm text-down">{errorMessage(resolve.error)}</p>}
+      {status === "open" ? (
+        <CliCommand label="Entscheiden (Kommandozeile):" command="python -m mi_api.ops_cli quarantine-resolve NR accept|reject" />
+      ) : null}
     </div>
-  );
-}
-
-function AddInstrument() {
-  const [symbol, setSymbol] = useState("");
-  const add = useApiMutation<{ symbol: string }, { status: string; ticker: string; source?: string; unofficial?: boolean }>(
-    "POST",
-    "/v1/data/instruments",
-    { invalidate: ["/v1/data", "/v1/search"] },
-  );
-  return (
-    <form
-      className="flex flex-wrap items-end gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (symbol.trim()) add.mutate({ symbol: symbol.trim() });
-      }}
-    >
-      <Field label="Symbol" hint="Wird bei einer aktiven Quelle geprüft; ohne Bestätigung wird nichts angelegt.">
-        <Input value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="z. B. ASML.AS oder AAPL" maxLength={32} />
-      </Field>
-      <Button type="submit" loading={add.isPending} disabled={!symbol.trim()}>
-        Hinzufügen
-      </Button>
-      {add.data && (
-        <p className="w-full text-sm text-muted">
-          {add.data.status === "vorhanden" ? `${add.data.ticker} ist bereits vorhanden.` : `${add.data.ticker} angelegt (Quelle ${add.data.source}${add.data.unofficial ? ", inoffiziell" : ""}); Historie wird geladen.`}
-        </p>
-      )}
-      {add.error && <p className="w-full text-sm text-down">{errorMessage(add.error)}</p>}
-    </form>
   );
 }
 
@@ -375,7 +315,11 @@ export function AdminDataSources() {
         <Quarantine />
       </Panel>
       <Panel title="Instrument hinzufügen">
-        <AddInstrument />
+        <p className="mb-2 text-sm text-muted">
+          Der Admin-Bereich verändert keine Daten. Neue Instrumente werden nach Bestätigung durch eine aktive Quelle
+          über die Kommandozeile angelegt:
+        </p>
+        <CliCommand command="python -m mi_api.ops_cli instrument-add SYMBOL" />
       </Panel>
     </div>
   );

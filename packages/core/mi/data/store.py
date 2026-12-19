@@ -84,11 +84,9 @@ def region_key(inst: Instrument) -> str | None:
 
 
 def calendar_mic(inst: Instrument) -> str | None:
-    if inst.asset_class == "crypto":
-        return "CRYPTO"
-    if inst.asset_class == "fx":
-        return "FX"
-    return inst.mic
+    from .calendar import calendar_mic_for
+
+    return calendar_mic_for(inst.asset_class, inst.mic)
 
 
 def venue_tz(db: Session, inst: Instrument) -> str | None:

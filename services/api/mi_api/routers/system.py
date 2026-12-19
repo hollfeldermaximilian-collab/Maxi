@@ -1,29 +1,28 @@
 """Systemrouter (F-OPS): Gesundheit, Metriken, Jobs, Zeitpläne, Worker, Circuit Breaker.
 
 * GET /v1/system/health – ohne Anmeldung, nur Status (kein sensibler Inhalt).
-* Alles andere angemeldet; Verwaltung (Jobs, Zeitpläne, Breaker) nur für Admins.
+* Alles andere angemeldet; Betriebsansichten (Jobs, Zeitpläne, Breaker) nur für Admins und nur lesend.
+  Ändernde Betriebsaktionen laufen ausschließlich über `python -m mi_api.ops_cli`.
 """
 from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse, PlainTextResponse
 from mi import jobs as mjobs
 from mi.db import get_db
-from mi.models import Job, User, utcnow
+from mi.models import Job, utcnow
 from mi.models_ops import ScheduleState
 from mi.ops import config as ops_config
 from mi.ops import metrics as ops_metrics
 from mi.ops import registry
-from mi.ops.circuit import all_states, breaker
-from mi.platform.audit import audit
-from pydantic import BaseModel, Field
+from mi.ops.circuit import all_states
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from ..deps import client_ip, require_admin
-from ..errors import ApiError, not_found
+from ..deps import require_admin
+from ..errors import not_found
 from ..pagination import Page
 
 VERSION = "1.0.0"
@@ -118,34 +117,8 @@ def get_job(job_id: int, db: Session = Depends(get_db)):
     return _job_view(j, full=True)
 
 
-@router.post("/jobs/{job_id}/retry")
-def retry_job(job_id: int, request: Request, user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    j = db.get(Job, job_id)
-    if j is None:
-        raise not_found("Job")
-    if j.status not in ("dead", "failed"):
-        raise ApiError(409, "konflikt", "Nur Jobs im Dead-Letter bzw. fehlgeschlagene Jobs können wiederholt werden")
-    j.status, j.attempts, j.run_after, j.locked_by, j.finished_at = "queued", 0, utcnow(), None, None
-    audit(db, "job.retry", user_id=user.id, target=f"job:{j.id}", ip=client_ip(request), name=j.name)
-    db.commit()
-    return _job_view(j)
-
-
-class RunJobBody(BaseModel):
-    name: str = Field(min_length=1, max_length=64)
-    payload: dict = Field(default_factory=dict)
-
-
-@router.post("/jobs/run", status_code=202)
-def run_job(body: RunJobBody, request: Request, user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    registry.load_job_modules()
-    if body.name not in mjobs.REGISTRY:
-        raise ApiError(404, "nicht_gefunden", f"Unbekannter Job {body.name!r}")
-    now = utcnow()
-    j = mjobs.enqueue(db, body.name, body.payload, idem_key=f"{body.name}@manuell:{now.isoformat()}", priority=1)
-    audit(db, "job.run", user_id=user.id, target=body.name, ip=client_ip(request))
-    db.commit()
-    return {"job_id": j.id if j else None, "status": "queued"}
+# Ändernde Betriebsaktionen (wiederholen, starten, pausieren, Circuit zurücksetzen) gibt es nur über die
+# Betriebs-CLI `python -m mi_api.ops_cli` – der Admin-Bereich der Website ist nur lesend.
 
 
 # --------------------------------------------------------------------------- Zeitpläne
@@ -179,43 +152,10 @@ def list_schedules(db: Session = Depends(get_db)):
     return {"items": items}
 
 
-def _set_paused(name: str, paused: bool, user: User, request: Request, db: Session) -> dict:
-    registry.load_job_modules()
-    if name not in mjobs.REGISTRY:
-        raise not_found("Zeitplan")
-    st = db.get(ScheduleState, name)
-    if st is None:
-        st = ScheduleState(name=name)
-        db.add(st)
-    st.paused = paused
-    st.updated_at = utcnow()
-    audit(db, "schedule.pause" if paused else "schedule.resume", user_id=user.id, target=name, ip=client_ip(request))
-    db.commit()
-    return {"name": name, "paused": paused}
-
-
-@router.post("/schedules/{name}/pause")
-def pause_schedule(name: str, request: Request, user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    return _set_paused(name, True, user, request, db)
-
-
-@router.post("/schedules/{name}/resume")
-def resume_schedule(name: str, request: Request, user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    return _set_paused(name, False, user, request, db)
-
-
 # --------------------------------------------------------------------------- Circuit Breaker
 @router.get("/circuits", dependencies=[Depends(require_admin)])
 def list_circuits():
     return {"items": all_states()}
-
-
-@router.post("/circuits/{provider}/reset")
-def reset_circuit(provider: str, request: Request, user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    breaker(provider).reset()
-    audit(db, "circuit.reset", user_id=user.id, target=provider, ip=client_ip(request))
-    db.commit()
-    return breaker(provider).snapshot()
 
 
 # --------------------------------------------------------------------------- Dead-Letter (Kurzform)

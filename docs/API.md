@@ -47,12 +47,20 @@ nur mit gültiger Sitzung erreichbar.
 | GET | `/v1/admin/budget` | Get Budget |
 | GET | `/v1/admin/data-age` | Get Data Age |
 | GET | `/v1/admin/db` | Get Db Stats |
+| GET | `/v1/admin/freshness` | Aktualität je Anlageklasse, älteste Kurse, Instrumente ohne Daten |
 | GET | `/v1/admin/jobs` | Get Jobs |
 | GET | `/v1/admin/logs` | Logs |
 | GET | `/v1/admin/models` | Get Models |
 | GET | `/v1/admin/overview` | Overview |
+| GET | `/v1/admin/providers` | Datenquellen: Lizenz, öffentliche Anzeige, Schlüssel konfiguriert (ja/nein), Nutzung, letzter Erfolg |
+| GET | `/v1/admin/quality` | Datenqualität: quality_check, Quarantäne, Ausreißer |
+| GET | `/v1/admin/reconcile` | Datenabgleich: letzter/gewählter Lauf, Befunde, Prüfungen, Schwellen |
+| GET | `/v1/admin/reconcile/runs/{run_id}` | Datenabgleich: ein Lauf mit allen Befunden |
+| GET | `/v1/admin/security` | Fehlgeschlagene Anmeldungen, Sperren, Sicherheitsereignisse |
 | GET | `/v1/admin/sources` | Get Sources |
+| GET | `/v1/admin/system` | API, Worker-Heartbeats, Warteschlangen, fehlgeschlagene Jobs |
 | GET | `/v1/admin/usage` | Usage |
+| GET | `/v1/admin/users` | Nutzerzahlen, Registrierungen je Tag, aktive Sitzungen, gesperrte Konten |
 
 ### alerts
 
@@ -159,15 +167,12 @@ nur mit gültiger Sitzung erreichbar.
 | GET | `/v1/data/config` | Get Config |
 | PUT | `/v1/data/config` | Put Config |
 | GET | `/v1/data/entitlements` | Entitlements |
-| POST | `/v1/data/instruments` | Add Instrument |
 | GET | `/v1/data/instruments/{instrument_id}/provenance` | Provenance |
 | GET | `/v1/data/quarantine` | Quarantine List |
-| POST | `/v1/data/quarantine/{qid}/resolve` | Quarantine Resolve |
 | GET | `/v1/data/quotes/{instrument_id}/raw` | Quote Raw |
 | POST | `/v1/data/social/test` | Social Test |
 | GET | `/v1/data/social/youtube/channels` | Youtube Channels |
 | GET | `/v1/data/sources` | Sources |
-| PUT | `/v1/data/sources/{name}` | Toggle Source |
 | GET | `/v1/data/status` | Status |
 
 ### graph
@@ -418,14 +423,11 @@ nur mit gültiger Sitzung erreichbar.
 | Methode | Pfad | Beschreibung |
 |---|---|---|
 | GET | `/v1/system/circuits` | List Circuits |
-| POST | `/v1/system/circuits/{provider}/reset` | Reset Circuit |
 | GET | `/v1/system/dead-letter` | Dead Letter |
 | GET | `/v1/system/health` | Health |
 | GET | `/v1/system/jobs` | List Jobs |
 | GET | `/v1/system/jobs/registry` | Job Registry |
-| POST | `/v1/system/jobs/run` | Run Job |
 | GET | `/v1/system/jobs/{job_id}` | Get Job |
-| POST | `/v1/system/jobs/{job_id}/retry` | Retry Job |
 | GET | `/v1/system/metrics` | Metrics Json |
 | GET | `/v1/system/metrics/prometheus` | Metrics Prometheus |
 | GET | `/v1/system/schedules` | List Schedules |

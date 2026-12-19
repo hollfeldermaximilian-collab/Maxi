@@ -122,26 +122,6 @@ def entitlements():
     return clean({"data_types": [{"key": t, "label": DATA_TYPE_LABELS[t]} for t in types], "rows": rows})
 
 
-class SourceToggle(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    enabled: bool
-
-
-@router.put("/sources/{name}")
-def toggle_source(name: str, body: SourceToggle, request: Request, db: Session = Depends(get_db),
-                  user=Depends(require_admin)):
-    if name not in registry.PROVIDERS:
-        raise not_found("Datenquelle")
-    if not registry.implemented(name):
-        raise ApiError(409, "nicht_implementiert", "Diese Quelle ist nicht implementiert (kostenpflichtige API)")
-    provs = dict(settings_store.get("providers") or {})
-    provs[name] = bool(body.enabled)
-    settings_store.put("providers", provs)
-    audit(db, "data.source_toggle", user_id=user.id, target=name, ip=client_ip(request), enabled=body.enabled)
-    db.commit()
-    return clean(_source_row(name, _usage(db)))
-
-
 class DataConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     entitlement_overrides: dict[str, dict[str, Any]] | None = None
@@ -220,25 +200,6 @@ def quarantine_list(status: Literal["open", "resolved", "all"] = "open", instrum
     return clean(page.result(items, int(db.scalar(cnt) or 0)))
 
 
-class Resolve(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    action: Literal["accept", "reject"]
-    note: str | None = Field(default=None, max_length=200)
-
-
-@router.post("/quarantine/{qid}/resolve")
-def quarantine_resolve(qid: int, body: Resolve, request: Request, db: Session = Depends(get_db),
-                       user=Depends(require_admin)):
-    try:
-        res = store.resolve_quarantine(db, qid, body.action, body.note, user=getattr(user, "username", None))
-    except KeyError:
-        raise not_found("Quarantäne-Eintrag") from None
-    audit(db, "data.quarantine_resolve", user_id=user.id, target=str(qid), ip=client_ip(request),
-          decision=body.action)
-    db.commit()
-    return clean(res)
-
-
 # ------------------------------------------------------------------ Provenienz / Status
 @router.get("/instruments/{instrument_id}/provenance")
 def provenance(instrument_id: int, db: Session = Depends(get_db)):
@@ -278,14 +239,6 @@ EXCHANGE_WORDS = (("NASDAQ", "XNAS"), ("NEW YORK STOCK EXCHANGE", "XNYS"), ("NYS
                   ("HONG KONG", "XHKG"))
 TYPE_MAP = {"equity": "stock", "etf": "etf", "index": "index", "currency": "fx", "cryptocurrency": "crypto",
             "future": "commodity", "mutualfund": "fund", "common stock": "stock", "stock": "stock"}
-
-
-class AddInstrument(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    symbol: str = Field(min_length=1, max_length=32, pattern=r"^[A-Za-z0-9.^=\-/:]+$")
-    provider: str | None = None
-    asset_class: str | None = None
-    backfill: bool = True
 
 
 def mic_for_exchange(name: str | None) -> str | None:
@@ -372,18 +325,23 @@ def _lookup_one(p: str, symbol: str) -> dict | None:
     return None
 
 
-@router.post("/instruments", dependencies=[Depends(rate_limit("data_add", 20, 60))])
-def add_instrument(body: AddInstrument, request: Request, db: Session = Depends(get_db), user=Depends(require_admin)):
-    existing = read.instrument(db, body.symbol)
+def add_instrument(db: Session, symbol: str, *, provider: str | None = None, asset_class: str | None = None,
+                   backfill: bool = True, user_id: int | None = None) -> dict:
+    """Legt ein Instrument an, nachdem eine aktive Quelle das Symbol bestätigt hat.
+
+    Keine HTTP-Route: Der Admin-Bereich ist nur lesend; angelegt wird über
+    `python -m mi_api.ops_cli instrument-add SYMBOL`. Ohne Bestätigung durch eine Quelle wird nichts angelegt.
+    """
+    existing = read.instrument(db, symbol)
     if existing is not None:
         return clean({"status": "vorhanden", "instrument_id": existing.id, "ticker": existing.ticker})
-    found = lookup(body.symbol, body.provider)
+    found = lookup(symbol, provider)
     if not found or "ticker" not in found:
         raise ApiError(422, "nicht_gefunden_bei_quelle",
                        "Das Symbol wurde bei keiner aktiven Datenquelle gefunden – es wird nichts angelegt.",
                        (found or {}).get("errors"))
     ticker = found["ticker"]
-    ac = body.asset_class or found["asset_class"]
+    ac = asset_class or found["asset_class"]
     mic = found.get("mic")
     if not mic and ac in ("stock", "etf"):
         for suf, (m, _ccy) in SUFFIX_MIC.items():
@@ -409,11 +367,11 @@ def add_instrument(body: AddInstrument, request: Request, db: Session = Depends(
     if found.get("profile"):
         store.upsert_profile(db, inst, found["profile"], found["provider"])
     job = None
-    if body.backfill:
+    if backfill:
         from mi.data.jobs import request_backfill
 
         job = request_backfill(db, inst.id)
-    audit(db, "data.instrument_add", user_id=user.id, target=ticker, ip=client_ip(request), provider=found["provider"])
+    audit(db, "data.instrument_add", user_id=user_id, target=ticker, provider=found["provider"], via="cli")
     db.commit()
     # erst nach dem Commit: settings_store schreibt über eine eigene Verbindung (SQLite-Sperre)
     uni = dict(settings_store.get("universe") or {})

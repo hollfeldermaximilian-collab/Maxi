@@ -94,6 +94,15 @@ def _market_state(meta: dict, now: datetime | None = None) -> str | None:
     return None
 
 
+def _range_value(v: Any, price: float | None) -> float | None:
+    """Spannenwerte (Tageshoch/-tief, 52 Wochen): Yahoo liefert bei Zinsindizes (^TNX, ^IRX …) 0.0 als
+    Platzhalter. Ein exakter Nullwert bei von null verschiedenem Kurs gilt deshalb als "nicht geliefert"."""
+    x = num(v)
+    if x == 0.0 and price is not None and price != 0.0:
+        return None
+    return x
+
+
 def _quote_from_meta(meta: dict, closes: list | None = None) -> dict:
     price = num(meta.get("regularMarketPrice"))
     prev = num(meta.get("chartPreviousClose")) if meta.get("range") in ("1d", None) else None
@@ -111,11 +120,11 @@ def _quote_from_meta(meta: dict, closes: list | None = None) -> dict:
         "prev_close": prev,
         "change": change,
         "change_pct": change_pct,
-        "day_high": num(meta.get("regularMarketDayHigh")),
-        "day_low": num(meta.get("regularMarketDayLow")),
+        "day_high": _range_value(meta.get("regularMarketDayHigh"), price),
+        "day_low": _range_value(meta.get("regularMarketDayLow"), price),
         "volume": num(meta.get("regularMarketVolume")),
-        "high_52w": num(meta.get("fiftyTwoWeekHigh")),
-        "low_52w": num(meta.get("fiftyTwoWeekLow")),
+        "high_52w": _range_value(meta.get("fiftyTwoWeekHigh"), price),
+        "low_52w": _range_value(meta.get("fiftyTwoWeekLow"), price),
         "quote_time": from_ts(meta.get("regularMarketTime")),
         "market_state": _market_state(meta),
         "timezone": meta.get("exchangeTimezoneName"),

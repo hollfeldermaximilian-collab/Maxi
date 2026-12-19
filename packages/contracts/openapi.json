@@ -1,50 +1,6 @@
 {
   "components": {
     "schemas": {
-      "AddInstrument": {
-        "additionalProperties": false,
-        "properties": {
-          "asset_class": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Asset Class"
-          },
-          "backfill": {
-            "default": true,
-            "title": "Backfill",
-            "type": "boolean"
-          },
-          "provider": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider"
-          },
-          "symbol": {
-            "maxLength": 32,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9.^=\\-/:]+$",
-            "title": "Symbol",
-            "type": "string"
-          }
-        },
-        "required": [
-          "symbol"
-        ],
-        "title": "AddInstrument",
-        "type": "object"
-      },
       "Adjustment": {
         "properties": {
           "amount": {
@@ -2206,36 +2162,6 @@
         "title": "ResetBody",
         "type": "object"
       },
-      "Resolve": {
-        "additionalProperties": false,
-        "properties": {
-          "action": {
-            "enum": [
-              "accept",
-              "reject"
-            ],
-            "title": "Action",
-            "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          }
-        },
-        "required": [
-          "action"
-        ],
-        "title": "Resolve",
-        "type": "object"
-      },
       "RollbackIn": {
         "properties": {
           "confirm": {
@@ -2574,26 +2500,6 @@
         "title": "RunIn",
         "type": "object"
       },
-      "RunJobBody": {
-        "properties": {
-          "name": {
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "payload": {
-            "additionalProperties": true,
-            "title": "Payload",
-            "type": "object"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "RunJobBody",
-        "type": "object"
-      },
       "SaveModel": {
         "properties": {
           "inputs": {
@@ -2831,20 +2737,6 @@
           }
         },
         "title": "SourcePrefs",
-        "type": "object"
-      },
-      "SourceToggle": {
-        "additionalProperties": false,
-        "properties": {
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "enabled"
-        ],
-        "title": "SourceToggle",
         "type": "object"
       },
       "StatusIn": {
@@ -3759,6 +3651,26 @@
         ]
       }
     },
+    "/v1/admin/freshness": {
+      "get": {
+        "description": "Aktualität je Anlageklasse, älteste Kurse, Instrumente ohne Daten.",
+        "operationId": "get_freshness_v1_admin_freshness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Freshness",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/jobs": {
       "get": {
         "operationId": "get_jobs_v1_admin_jobs_get",
@@ -3907,6 +3819,245 @@
         ]
       }
     },
+    "/v1/admin/providers": {
+      "get": {
+        "description": "Datenquellen mit Lizenz, öffentlicher Anzeige, Schlüsselstatus (nur ja/nein), Nutzung und letztem Erfolg.",
+        "operationId": "get_providers_v1_admin_providers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Providers",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/quality": {
+      "get": {
+        "description": "Datenqualität: quality_check-Läufe, Quarantäne, Ausreißer.",
+        "operationId": "get_quality_v1_admin_quality_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Quality",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/reconcile": {
+      "get": {
+        "description": "Datenabgleich mit dem Markt: letzter (oder gewählter) Lauf, Befunde, Prüfungen und Schwellen.",
+        "operationId": "get_reconcile_v1_admin_reconcile_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(ok|hinweis|warnung|fehler)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "check",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 48,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Check"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_ok",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Ok",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 2000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Reconcile",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/reconcile/runs/{run_id}": {
+      "get": {
+        "operationId": "get_reconcile_run_v1_admin_reconcile_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_ok",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Ok",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Reconcile Run",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/security": {
+      "get": {
+        "description": "Fehlgeschlagene Anmeldungen, Sperren und sicherheitsrelevante Audit-Einträge.",
+        "operationId": "get_security_v1_admin_security_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 14,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Security",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/sources": {
       "get": {
         "operationId": "get_sources_v1_admin_sources_get",
@@ -3921,6 +4072,26 @@
           }
         },
         "summary": "Get Sources",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/system": {
+      "get": {
+        "description": "Systemstatus: API, Worker-Heartbeats, Warteschlangen, fehlgeschlagene/tote Jobs.",
+        "operationId": "get_system_v1_admin_system_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get System",
         "tags": [
           "Admin"
         ]
@@ -3964,6 +4135,50 @@
           }
         },
         "summary": "Usage",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/users": {
+      "get": {
+        "description": "Nutzerzahlen (ohne personenbezogene Details außer gesperrten Konten).",
+        "operationId": "get_users_v1_admin_users_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 366,
+              "minimum": 7,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Users",
         "tags": [
           "Admin"
         ]
@@ -6892,45 +7107,6 @@
         ]
       }
     },
-    "/v1/data/instruments": {
-      "post": {
-        "operationId": "add_instrument_v1_data_instruments_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddInstrument"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Add Instrument",
-        "tags": [
-          "Daten"
-        ]
-      }
-    },
     "/v1/data/instruments/{instrument_id}/provenance": {
       "get": {
         "operationId": "provenance_v1_data_instruments__instrument_id__provenance_get",
@@ -7077,56 +7253,6 @@
         ]
       }
     },
-    "/v1/data/quarantine/{qid}/resolve": {
-      "post": {
-        "operationId": "quarantine_resolve_v1_data_quarantine__qid__resolve_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "qid",
-            "required": true,
-            "schema": {
-              "title": "Qid",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Resolve"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Quarantine Resolve",
-        "tags": [
-          "Daten"
-        ]
-      }
-    },
     "/v1/data/quotes/{instrument_id}/raw": {
       "get": {
         "description": "Gespeicherter Kurs mit vollständiger Provenienz (Diagnose).",
@@ -7266,56 +7392,6 @@
           }
         },
         "summary": "Sources",
-        "tags": [
-          "Daten"
-        ]
-      }
-    },
-    "/v1/data/sources/{name}": {
-      "put": {
-        "operationId": "toggle_source_v1_data_sources__name__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SourceToggle"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Toggle Source",
         "tags": [
           "Daten"
         ]
@@ -14268,46 +14344,6 @@
         ]
       }
     },
-    "/v1/system/circuits/{provider}/reset": {
-      "post": {
-        "operationId": "reset_circuit_v1_system_circuits__provider__reset_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "provider",
-            "required": true,
-            "schema": {
-              "title": "Provider",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Reset Circuit",
-        "tags": [
-          "System"
-        ]
-      }
-    },
     "/v1/system/dead-letter": {
       "get": {
         "operationId": "dead_letter_v1_system_dead_letter_get",
@@ -14497,45 +14533,6 @@
         ]
       }
     },
-    "/v1/system/jobs/run": {
-      "post": {
-        "operationId": "run_job_v1_system_jobs_run_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RunJobBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Run Job",
-        "tags": [
-          "System"
-        ]
-      }
-    },
     "/v1/system/jobs/{job_id}": {
       "get": {
         "operationId": "get_job_v1_system_jobs__job_id__get",
@@ -14571,46 +14568,6 @@
           }
         },
         "summary": "Get Job",
-        "tags": [
-          "System"
-        ]
-      }
-    },
-    "/v1/system/jobs/{job_id}/retry": {
-      "post": {
-        "operationId": "retry_job_v1_system_jobs__job_id__retry_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "job_id",
-            "required": true,
-            "schema": {
-              "title": "Job Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Retry Job",
         "tags": [
           "System"
         ]
@@ -14670,86 +14627,6 @@
           }
         },
         "summary": "List Schedules",
-        "tags": [
-          "System"
-        ]
-      }
-    },
-    "/v1/system/schedules/{name}/pause": {
-      "post": {
-        "operationId": "pause_schedule_v1_system_schedules__name__pause_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Pause Schedule",
-        "tags": [
-          "System"
-        ]
-      }
-    },
-    "/v1/system/schedules/{name}/resume": {
-      "post": {
-        "operationId": "resume_schedule_v1_system_schedules__name__resume_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Resume Schedule",
         "tags": [
           "System"
         ]

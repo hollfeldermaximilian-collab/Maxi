@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Bar, Fundamental, Instrument, InstrumentSymbol, Quote, Venue
 from . import freshness, licensing
+from .calendar import calendar_mic_for
 
 BAR_COLUMNS = ["open", "high", "low", "close", "adj_close", "volume", "complete"]
 
@@ -80,11 +81,7 @@ def quote_view(q: Quote | None, inst: Instrument | None = None) -> dict:
     """JSON-sichere Kursdarstellung inkl. Aktualität (Vertrag für API/Frontend)."""
     if q is not None and (licensing.is_locked(q) or not licensing.viewer_can(q.provider, q.license)):
         return _locked_view(q, inst)
-    mic = inst.mic if inst else None
-    if inst is not None and inst.asset_class == "crypto":
-        mic = "CRYPTO"
-    elif inst is not None and inst.asset_class == "fx":
-        mic = "FX"
+    mic = calendar_mic_for(inst.asset_class, inst.mic) if inst else None
     fr = freshness.assess(
         event_time=q.event_time if q else None,
         received_at=q.received_at if q else None,
