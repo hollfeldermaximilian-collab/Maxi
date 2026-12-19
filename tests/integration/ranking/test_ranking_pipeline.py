@@ -188,3 +188,21 @@ def test_versions_immutable_in_pipeline(db, universe):
     with pytest.raises(ImmutableHistoryError):
         db.commit()
     db.rollback()
+
+
+def test_demo_mode_ranks_only_demo_instruments(db, rh, monkeypatch):
+    """Im Demo-Modus zählen nur Demo-Instrumente (echte Abrufe pausieren); sonst nie Demo-Instrumente."""
+    rh.isolate_optional(monkeypatch)
+    insts, table = rh.seed_universe(db, [90, 85, 80])
+    rh.install_factors(monkeypatch, table)
+    engine.compute_all(db)
+    insts[0].meta = {**(insts[0].meta or {}), "demo": True}
+    db.flush()
+    version = rankings.ensure_version(db).version
+
+    def ids() -> set[int]:
+        return {c.instrument_id for c in rankings.load_candidates(db, version)[0]}
+
+    assert ids() == {insts[1].id, insts[2].id}
+    monkeypatch.setattr(rankings, "demo_mode", lambda: True)
+    assert ids() == {insts[0].id}

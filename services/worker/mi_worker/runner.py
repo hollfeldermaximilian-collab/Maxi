@@ -47,6 +47,14 @@ from .scheduler import Scheduler
 
 log = logging.getLogger("mi_worker")
 
+# Attribute, die jeder LogRecord selbst belegt; `extra` darf sie nicht überschreiben (sonst KeyError).
+_RESERVED_LOG_KEYS = frozenset(logging.LogRecord("", 0, "", 0, "", None, None).__dict__) | {"message", "asctime"}
+
+
+def safe_log_fields(fields: dict[str, Any]) -> dict[str, Any]:
+    """Benennt Felder um, die mit reservierten LogRecord-Attributen kollidieren (z. B. `created`)."""
+    return {(f"feld_{k}" if k in _RESERVED_LOG_KEYS else k): v for k, v in fields.items()}
+
 VERSION = "1.0.0"
 
 
@@ -72,7 +80,7 @@ class Ctx:
         self.last_beat = time.monotonic()
 
     def log(self, msg: str, **fields: Any) -> None:
-        log.info(msg, extra={"job": self.name, "job_id": self.job_id, **fields})
+        log.info(msg, extra={"job": self.name, "job_id": self.job_id, **safe_log_fields(fields)})
 
 
 @dataclass

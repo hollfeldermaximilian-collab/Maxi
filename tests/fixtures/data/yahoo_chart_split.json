@@ -1,0 +1,10 @@
+{"chart": {"error": null, "result": [{
+ "meta": {"currency": "USD", "symbol": "TSTF", "exchangeName": "NMS", "instrumentType": "EQUITY", "regularMarketPrice": 101.0,
+          "chartPreviousClose": 400.0, "regularMarketTime": 1766005200, "exchangeTimezoneName": "America/New_York", "gmtoffset": -18000},
+ "timestamp": [1765549800, 1765809000, 1765895400, 1765981800, 1766068200],
+ "events": {"splits": {"1765809000": {"date": 1765809000, "numerator": 4, "denominator": 1, "splitRatio": "4:1"}},
+            "dividends": {"1765549800": {"amount": 0.24, "date": 1765549800}}},
+ "indicators": {"quote": [{"open": [398.0, 100.5, 101.0, null, 100.0], "high": [402.0, 101.5, 102.0, null, 101.5],
+                           "low": [396.0, 99.5, 100.0, null, 99.0], "close": [400.0, 101.0, 101.5, null, 101.0],
+                           "volume": [1000000, 4100000, 3900000, null, 4000000]}],
+                "adjclose": [{"adjclose": [100.0, 101.0, 101.5, null, 101.0]}]}}]}}

@@ -264,3 +264,16 @@ def test_heartbeat_row(engine, registry_sandbox):
     with session_scope() as s:
         hb = s.get(WorkerHeartbeat, "hb:1:z")
         assert hb is not None and hb.stopped_at is None
+
+
+def test_job_log_reserved_fields_do_not_crash(caplog):
+    """Regression: `ctx.log(..., created=...)` überschrieb LogRecord.created → KeyError, Berichtsjobs endeten tot."""
+    import logging
+
+    from mi_worker.runner import safe_log_fields
+
+    assert safe_log_fields({"created": 1, "name": "x", "kind": "morgen"}) == {
+        "feld_created": 1, "feld_name": "x", "kind": "morgen"}
+    with caplog.at_level(logging.INFO, logger="mi_worker"):
+        logging.getLogger("mi_worker").info("bericht", extra=safe_log_fields({"created": True}))
+    assert any(getattr(r, "feld_created", None) is True for r in caplog.records)

@@ -1,0 +1,5 @@
+{"cik": "777001", "name": "Beispiel Capital", "filings": {"recent": {
+  "accessionNumber": ["0000777001-26-000001", "0000777001-22-000004"],
+  "filingDate": ["2026-11-14", "2022-11-14"], "reportDate": ["2026-09-30", "2022-09-30"],
+  "acceptanceDateTime": ["2026-11-14T16:00:00.000Z", "2022-11-14T16:00:00.000Z"],
+  "form": ["13F-HR", "13F-HR"], "primaryDocument": ["primary_doc.xml", "primary_doc.xml"]}}}

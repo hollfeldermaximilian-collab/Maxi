@@ -58,12 +58,25 @@ RTO 4 h). Details: [docs/BETRIEB.md](docs/BETRIEB.md).
 ## Tests
 
 ```bash
-make test        # 602 Python-Tests + 68 Web-Unit-Tests
+make test        # 605 Python-Tests + 68 Web-Unit-Tests
 make lint typecheck
 make migration-check DATABASE_URL=postgresql+psycopg://…   # Migration hin, zurück, hin + Abgleich
 ```
 
 E2E (Playwright, 375/768/1440 px) gegen eine laufende Instanz: siehe [docs/TESTBERICHT.md](docs/TESTBERICHT.md).
+
+## Statische Vorschau (ohne Server)
+
+`apps/web/preview/` baut dieselben Seiten und Komponenten als statische Seite – zum Durchklicken ohne
+laufenden Server. Die API-Antworten stammen aus einer Aufzeichnung einer echten Instanz im **Demo-Modus**
+(`DEMO_MODE=true`, ausschließlich synthetische, als „Demo“ gekennzeichnete Kurse). Die Vorschau ist nur
+lesend (alles außer GET wird abgelehnt) und hat keine Live-Verbindung; ein Hinweisband sagt das auf jeder Seite.
+
+```bash
+# Aufzeichnung (JSON: {recorded_at, responses: {"/v1/…?query": {status, ct, body}}}) nach
+# apps/web/preview/public/data/snapshot.json legen, dann:
+cd apps/web && npm run preview:build     # Ergebnis: apps/web/preview/dist (relative Pfade, Hash-Routing)
+```
 
 ## Dokumentation
 

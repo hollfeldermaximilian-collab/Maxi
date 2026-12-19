@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<informationTable xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable">
+  <infoTable>
+    <nameOfIssuer>TESTFIRMA INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>999001109</cusip>
+    <value>1250000</value>
+    <shrsOrPrnAmt><sshPrnamt>5000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt>
+    <investmentDiscretion>SOLE</investmentDiscretion>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>BEISPIEL HOLDING</nameOfIssuer><titleOfClass>CL B</titleOfClass><cusip>999002207</cusip>
+    <value>400000</value>
+    <shrsOrPrnAmt><sshPrnamt>1000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt>
+    <putCall>Put</putCall>
+    <investmentDiscretion>DFND</investmentDiscretion>
+  </infoTable>
+</informationTable>

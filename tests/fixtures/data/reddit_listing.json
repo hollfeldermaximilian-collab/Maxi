@@ -1,0 +1,13 @@
+{"kind": "Listing", "data": {"after": "t3_x3", "children": [
+ {"kind": "t3", "data": {"id": "x1", "subreddit": "Finanzen", "title": "Diskussion: Leitzins", "selftext": "Was meint ihr?", "author": "nutzer_a",
+   "permalink": "/r/Finanzen/comments/x1/diskussion_leitzins/", "url": "https://www.reddit.com/r/Finanzen/comments/x1/diskussion_leitzins/",
+   "created_utc": 1766134800, "score": 120, "num_comments": 45, "upvote_ratio": 0.93, "stickied": false, "over_18": false, "is_self": true}},
+ {"kind": "t3", "data": {"id": "x2", "subreddit": "Finanzen", "title": "Täglicher Thread", "selftext": "", "author": "AutoModerator",
+   "permalink": "/r/Finanzen/comments/x2/", "url": "https://www.reddit.com/r/Finanzen/comments/x2/", "created_utc": 1766120000,
+   "score": 5, "num_comments": 300, "upvote_ratio": 0.8, "stickied": true, "over_18": false}},
+ {"kind": "t3", "data": {"id": "x3", "subreddit": "Finanzen", "title": "[entfernt]", "selftext": "[removed]", "author": "[deleted]",
+   "permalink": "/r/Finanzen/comments/x3/", "url": "https://www.reddit.com/r/Finanzen/comments/x3/", "created_utc": 1766110000,
+   "score": 1, "num_comments": 0, "upvote_ratio": 0.5, "stickied": false, "over_18": false, "removed_by_category": "moderator"}},
+ {"kind": "t3", "data": {"id": "x4", "subreddit": "Finanzen", "title": "Link zu Artikel", "selftext": "", "author": "nutzer_b",
+   "permalink": "/r/Finanzen/comments/x4/link/", "url": "https://www.example-news.de/artikel/123", "created_utc": 1766100000,
+   "score": 33, "num_comments": 12, "upvote_ratio": 0.88, "stickied": false, "over_18": false, "is_self": false}}]}}

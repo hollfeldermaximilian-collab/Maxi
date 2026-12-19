@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+ <channel>
+  <title>Pressemitteilungen Testbank</title>
+  <link>https://www.ecb.europa.eu/press/</link>
+  <item>
+   <title>Geldpolitische Beschlüsse &amp; Ausblick</title>
+   <link>https://www.ecb.europa.eu/press/pr/date/2026/html/test.de.html</link>
+   <description>&lt;p&gt;Der EZB-Rat hat &lt;b&gt;heute&lt;/b&gt; beschlossen …&lt;/p&gt;</description>
+   <pubDate>Thu, 18 Dec 2026 13:15:00 GMT</pubDate>
+   <dc:creator>Pressestelle</dc:creator>
+  </item>
+  <item>
+   <title>Eintrag ohne Datum</title>
+   <link>https://www.ecb.europa.eu/press/pr/date/2026/html/ohnedatum.html</link>
+   <description>Kein Datum</description>
+  </item>
+  <item>
+   <title>Eintrag aus der Zukunft</title>
+   <link>https://www.ecb.europa.eu/press/pr/date/2026/html/zukunft.html</link>
+   <pubDate>Fri, 01 Jan 2100 00:00:00 GMT</pubDate>
+  </item>
+  <item>
+   <title>Nur GUID</title>
+   <guid isPermaLink="true">https://www.ecb.europa.eu/press/pr/date/2026/html/guid.html</guid>
+   <pubDate>Wed, 17 Dec 2026 09:00:00 GMT</pubDate>
+  </item>
+  <item>
+   <description>Eintrag ohne Titel</description>
+   <link>https://www.ecb.europa.eu/press/x.html</link>
+  </item>
+ </channel>
+</rss>

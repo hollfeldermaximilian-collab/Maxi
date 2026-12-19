@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Market Intelligence – Vorschau</title>
+    <meta name="claude:search" content="Private Vorschau einer Börsen- und Finanzplattform zum Durchklicken: Märkte, Aktien, Krypto, Ideen mit Positionsrechner, Portfolio, Risiko, Strategien und Berichte. Schwarz-weißes Terminal-Design mit grünen und roten Akzenten und feinen Linien. Alle Kurse sind synthetische Demo-Daten, nur lesend." />
+    <meta name="robots" content="noindex, nofollow" />
+    <style>
+      html, body { margin: 0; background: #090909; color: #f5f5f5; }
+      html[data-theme="light"], html[data-theme="light"] body { background: #fff; color: #111; }
+      #boot { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+        font: 15px/1.5 ui-sans-serif, system-ui, sans-serif; text-align: center; padding: 24px; }
+      #boot strong { font-size: 18px; }
+      #boot span { color: #a0a0a0; font-size: 13px; }
+    </style>
+  </head>
+  <body class="bg-bg text-fg font-sans antialiased">
+    <div id="boot">
+      <strong>Market Intelligence</strong>
+      <span id="boot-status">Vorschau wird geladen …</span>
+      <span>Nur synthetische Demo-Daten · nur lesend</span>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

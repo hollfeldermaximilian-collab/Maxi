@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import bus, settings_store
+from ..data.settings import demo_mode
 from ..models import Instrument, Ranking, RankingEntry, Score, utcnow
 from .lists import LIST_KINDS, LIST_LABELS, RULES, Candidate, evaluate
 from .weights import ensure_version
@@ -61,6 +62,11 @@ def load_candidates(db: Session, score_version: str, *, now: datetime | None = N
     rows = db.execute(select(Score, Instrument).join(Instrument, Instrument.id == Score.instrument_id)
                       .where(Score.is_latest.is_(True), Instrument.active.is_(True))
                       .order_by(Instrument.id)).all()
+    # Demo-Modus: nur die synthetischen Demo-Instrumente ranken. Echte Abrufe pausieren dann, echte
+    # Instrumente hätten nie aktuelle Daten und würden die Listen dauerhaft wegen Veraltung sperren.
+    # Außerhalb des Demo-Modus werden Demo-Instrumente nie gerankt.
+    demo = demo_mode()
+    rows = [(s, i) for s, i in rows if bool((i.meta or {}).get("demo")) == demo]
     cands: list[Candidate] = []
     outdated = 0
     ids = [s.instrument_id for s, _ in rows]

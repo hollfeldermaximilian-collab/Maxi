@@ -1,0 +1,9 @@
+{"kind": "youtube#searchListResponse", "items": [
+ {"kind": "youtube#searchResult", "id": {"kind": "youtube#video", "videoId": "vid0000001"},
+  "snippet": {"publishedAt": "2026-12-18T15:00:00Z", "channelId": "UCtest000000000000000001", "title": "Zinsentscheid &amp; Märkte – Testvideo",
+   "description": "Beschreibung <b>mit</b> HTML", "channelTitle": "Testkanal Finanzen", "liveBroadcastContent": "none"}},
+ {"kind": "youtube#searchResult", "id": {"kind": "youtube#channel", "channelId": "UCtest000000000000000002"},
+  "snippet": {"publishedAt": "2020-01-01T00:00:00Z", "channelId": "UCtest000000000000000002", "title": "Ein Kanal", "description": "", "channelTitle": "Ein Kanal"}},
+ {"kind": "youtube#searchResult", "id": {"kind": "youtube#video", "videoId": "vid0000002"},
+  "snippet": {"publishedAt": "2026-12-19T09:00:00Z", "channelId": "UCtest000000000000000003", "title": "Live: Marktöffnung",
+   "description": "", "channelTitle": "Börsenkanal Test", "liveBroadcastContent": "live"}}]}

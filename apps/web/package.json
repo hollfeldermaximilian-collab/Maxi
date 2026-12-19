@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test --trace off",
-    "contracts": "openapi-typescript ../../packages/contracts/openapi.json -o ../../packages/contracts/api.d.ts"
+    "contracts": "openapi-typescript ../../packages/contracts/openapi.json -o ../../packages/contracts/api.d.ts",
+    "preview:build": "vite build --config preview/vite.config.mts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.9",

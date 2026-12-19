@@ -1,0 +1,7 @@
+{"items": [
+ {"snippet": {"publishedAt": "2026-12-19T08:00:00Z", "channelId": "UCtest000000000000000001", "title": "Wochenausblick", "description": "Text",
+   "channelTitle": "Testkanal Finanzen", "videoOwnerChannelId": "UCtest000000000000000001", "videoOwnerChannelTitle": "Testkanal Finanzen",
+   "resourceId": {"kind": "youtube#video", "videoId": "vid0000003"}},
+  "contentDetails": {"videoId": "vid0000003", "videoPublishedAt": "2026-12-18T20:00:00Z"}},
+ {"snippet": {"publishedAt": "2026-12-17T08:00:00Z", "title": "Private video", "description": "This video is private.",
+   "resourceId": {"kind": "youtube#video", "videoId": "vid0000004"}}, "contentDetails": {"videoId": "vid0000004"}}]}

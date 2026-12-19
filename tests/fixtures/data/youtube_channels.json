@@ -1,0 +1,4 @@
+{"items": [{"id": "UCtest000000000000000001", "snippet": {"title": "Testkanal Finanzen", "description": "Kanalbeschreibung", "customUrl": "@testkanal", "country": "DE", "publishedAt": "2015-03-01T10:00:00Z"},
+  "statistics": {"subscriberCount": "250000", "videoCount": "1200", "hiddenSubscriberCount": false},
+  "contentDetails": {"relatedPlaylists": {"uploads": "UUtest000000000000000001"}}},
+ {"id": "UCtest000000000000000009", "snippet": {"title": "Versteckte Abos"}, "statistics": {"hiddenSubscriberCount": true, "videoCount": "3"}, "contentDetails": {}}]}

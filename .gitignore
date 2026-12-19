@@ -4,13 +4,18 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
-data/
-!data/.gitkeep
+# Laufzeitdaten nur im Wurzelverzeichnis (nicht die Python-Pakete/Tests namens data)
+/data/*
+!/data/.gitkeep
 .env
 *.egg-info/
-build/
+/build/
 node_modules/
 apps/web/.next*/
 apps/web/.shell-ready
 *.tsbuildinfo
 infra/backups/
+
+# Statische Vorschau (Build und Demo-Aufzeichnung)
+apps/web/preview/dist/
+apps/web/preview/public/data/

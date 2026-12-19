@@ -7,8 +7,8 @@ Was hier nicht steht, gilt als nicht nachgewiesen. Offene Punkte stehen im [Rele
 
 | Prüfung | Ergebnis |
 |---|---|
-| Python-Tests (Unit + Integration), SQLite | **602 Tests, alle grün** (6 übersprungen: 4 Live-Tests ohne `MI_LIVE_TESTS=1`, 2 Postgres-Queue-Tests ohne `MI_TEST_PG_URL`) |
-| Dieselbe Suite gegen PostgreSQL 16 (`MI_TEST_DATABASE_URL`) | **alle grün** |
+| Python-Tests (Unit + Integration), SQLite | **605 Tests, alle grün** (6 übersprungen: 4 Live-Tests ohne `MI_LIVE_TESTS=1`, 2 Postgres-Queue-Tests ohne `MI_TEST_PG_URL`) |
+| Dieselbe Suite gegen PostgreSQL 16 (`MI_TEST_DATABASE_URL`) | **alle grün** (Stand 602 Tests; die 3 Regressionstests aus dem Nachtrag unten liefen nur gegen SQLite) |
 | Postgres-Queue (parallele Claims mit `SKIP LOCKED`) | **2/2 grün** |
 | Migration: upgrade → downgrade → upgrade → `alembic check` | **bestanden** (72 Tabellen, Modelle = Migration) |
 | ruff (Python-Lint) | **ohne Befund** |
@@ -86,3 +86,17 @@ cd apps/web && E2E_USERNAME=owner E2E_PASSWORD=… E2E_SCREENSHOTS=../../data/sc
 Die CI (`.github/workflows/ci.yml`) führt Lint, Typprüfung, Unit- und Integrationstests (SQLite und PostgreSQL), den
 Migrationstest, den Backup- und Restore-Test, E2E, einen Sicherheitsscan (pip-audit, bandit, npm audit, gitleaks) und
 den Image-Build aus.
+
+## Nachtrag: Befunde beim Bau der Vorschau (Demo-Modus)
+
+Beim Betrieb einer frischen Instanz im Demo-Modus fielen drei Fehler auf, die behoben und mit Tests abgesichert sind:
+
+| Befund | Ursache | Behebung / Test |
+|---|---|---|
+| Tagesberichte (Morgen/Mittag/Schluss) endeten als „dead“ | `ctx.log(…, created=…)` überschrieb das reservierte `LogRecord.created` → `KeyError` | Job-Logfelder werden umbenannt, wenn sie mit LogRecord-Attributen kollidieren (`safe_log_fields`); `tests/unit/ops/test_runner.py` |
+| Ranglisten im Demo-Modus dauerhaft gesperrt | echte Instrumente (Abrufe pausieren im Demo-Modus) zählten als veraltete Kandidaten | im Demo-Modus nur Demo-Instrumente ranken, sonst nie; `tests/integration/ranking/test_ranking_pipeline.py` |
+| Ranglisten im Demo-Modus leer | Demo-Aktien hatten nur Kursdaten (Abdeckung 25 % < 70 %) | synthetische, als `synthetic` gekennzeichnete Jahresabschlüsse für Demo-Aktien; `tests/unit/data/test_demo_fundamentals.py` |
+
+Die statische Vorschau (`apps/web/preview`, siehe README) wurde mit Playwright geprüft: 22 Seiten in 1440 und 375 px
+ohne Skriptfehler, ohne waagerechten Überlauf und ohne fehlende Aufzeichnungen.
+
