@@ -40,6 +40,8 @@ ignore = ["S101", "S311", "B008", "E501", "UP017"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "B"]
+# key_secret/TOKEN_URL sind Namen von Secrets bzw. öffentliche Endpunkte, keine Passwörter.
+"packages/core/mi/providers/*" = ["S105", "S106"]
 
 [tool.mypy]
 python_version = "3.12"

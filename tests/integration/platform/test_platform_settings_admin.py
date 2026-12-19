@@ -71,7 +71,7 @@ def test_admin_overview_shape(client):
     for key in ("sources", "budget", "jobs", "backup", "data_age", "analysis_quality", "alerts", "models", "intervals"):
         assert key in body
     assert body["backup"]["status"] in {"kein_backup", "ok", "unlesbar", "fehler"}
-    assert client.get("/v1/admin/db").json()["dialect"] == "sqlite"
+    assert client.get("/v1/admin/db").json()["dialect"] in {"sqlite", "postgresql"}
     assert "items" in client.get("/v1/admin/logs").json()
     assert client.get("/v1/admin/audit").status_code == 200
 

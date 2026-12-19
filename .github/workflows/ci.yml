@@ -44,6 +44,8 @@ jobs:
         run: mypy packages/core/mi services/api/mi_api services/worker/mi_worker
       - name: pytest (Unit + Integration, SQLite)
         run: pytest tests/unit tests/integration -q
+      - name: OpenAPI-Vertrag aktuell (packages/contracts)
+        run: python scripts/export_openapi.py --check
 
   migrations:
     name: Migrationen + Queue gegen PostgreSQL/TimescaleDB
@@ -78,6 +80,11 @@ jobs:
         run: |
           PGPASSWORD=ci-only-not-secret psql -h 127.0.0.1 -U mi -d mi -c "CREATE DATABASE mi_queue_test"
           pytest tests/integration/ops/test_postgres_queue.py -q
+      - name: Gesamte Testsuite gegen PostgreSQL
+        run: |
+          PGPASSWORD=ci-only-not-secret psql -h 127.0.0.1 -U mi -d mi -c "CREATE DATABASE mi_suite_test"
+          MI_TEST_DATABASE_URL=postgresql+psycopg://mi:ci-only-not-secret@127.0.0.1:5432/mi_suite_test \
+            pytest tests/unit tests/integration -q
       - name: Backup + Restore-Test (verschlüsselt)
         env:
           BACKUP_PASSPHRASE: ci-only-not-secret-passphrase

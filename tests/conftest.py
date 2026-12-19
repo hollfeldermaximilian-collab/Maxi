@@ -47,10 +47,23 @@ def _all_job_modules_loaded():
 
 @pytest.fixture()
 def engine(tmp_path):
+    """Frische Datenbank je Test: SQLite (Standard) oder – mit MI_TEST_DATABASE_URL – PostgreSQL.
+
+    Mit PostgreSQL wird das Schema `public` je Test neu angelegt (nur eine Wegwerf-Datenbank angeben!).
+    """
     from mi import db as mdb
     from mi import settings_store
 
-    eng = mdb.configure(f"sqlite:///{tmp_path / 'test.db'}")
+    pg_url = os.environ.get("MI_TEST_DATABASE_URL")
+    if pg_url:
+        from sqlalchemy import text
+
+        eng = mdb.configure(pg_url)
+        with eng.begin() as c:
+            c.execute(text("DROP SCHEMA public CASCADE"))
+            c.execute(text("CREATE SCHEMA public"))
+    else:
+        eng = mdb.configure(f"sqlite:///{tmp_path / 'test.db'}")
     mdb.create_all()
     settings_store.clear_cache()
     yield eng

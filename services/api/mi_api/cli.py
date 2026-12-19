@@ -6,6 +6,7 @@
     python -m mi_api.cli revoke-sessions [--username alice | --all]
     python -m mi_api.cli list-users
     python -m mi_api.cli init-db                            # nur Entwicklung/Demo (Betrieb: alembic upgrade head)
+    python -m mi_api.cli seed-instruments                   # Instrumentenstamm anlegen (idempotent)
 """
 from __future__ import annotations
 
@@ -134,6 +135,16 @@ def cmd_list_users(args) -> int:
 def cmd_init_db(args) -> int:
     create_all()
     print("Tabellen angelegt (nur Entwicklung/Demo – im Betrieb: alembic upgrade head).")
+    return cmd_seed_instruments(args)
+
+
+def cmd_seed_instruments(args) -> int:
+    """Handelsplätze und Instrumentenstamm anlegen (idempotent, ohne Kurse – die liefern die Datenjobs)."""
+    from mi.data.universe import ensure_instruments
+
+    with session_scope() as db:
+        res = ensure_instruments(db)
+    print("Instrumentenstamm: " + ", ".join(f"{k}={v}" for k, v in res.items() if isinstance(v, (int, str))))
     return 0
 
 
@@ -155,7 +166,9 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--all", action="store_true")
     v.set_defaults(fn=cmd_revoke_sessions)
     sub.add_parser("list-users", help="Benutzer auflisten").set_defaults(fn=cmd_list_users)
-    sub.add_parser("init-db", help="Tabellen anlegen (Entwicklung)").set_defaults(fn=cmd_init_db)
+    sub.add_parser("init-db", help="Tabellen und Instrumentenstamm anlegen (Entwicklung)").set_defaults(fn=cmd_init_db)
+    sub.add_parser("seed-instruments", help="Instrumentenstamm anlegen (idempotent)").set_defaults(
+        fn=cmd_seed_instruments)
     args = p.parse_args(argv)
     return int(args.fn(args) or 0)
 

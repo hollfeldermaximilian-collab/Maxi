@@ -7,7 +7,7 @@ LOCK  := flock /tmp/mi-heavy.lock
 
 .DEFAULT_GOAL := help
 .PHONY: help venv dev dev-api dev-worker dev-web owner test test-unit test-integration lint typecheck \
-        migrate migration migration-check backup restore-test e2e up down logs ps
+        migrate migration migration-check contracts backup restore-test e2e up down logs ps
 
 help: ## Diese Übersicht
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -61,6 +61,10 @@ migration: ## neue Migration erzeugen: make migration m="beschreibung"
 
 migration-check: ## upgrade head → downgrade base → upgrade head gegen DATABASE_URL
 	PATH="$(abspath .venv/bin):$$PATH" bash scripts/migration_check.sh
+
+contracts: ## OpenAPI-Schema und TypeScript-Typen nach packages/contracts schreiben
+	$(PY) scripts/export_openapi.py
+	cd $(WEB) && npm run contracts
 
 backup: ## verschlüsselte Sicherung (Docker: im backup-Container, sonst lokal; BACKUP_PASSPHRASE nötig)
 	@if [ -n "$$($(COMPOSE) ps -q backup 2>/dev/null)" ]; then $(COMPOSE) exec backup backup.sh; \
