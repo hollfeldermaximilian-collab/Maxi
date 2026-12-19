@@ -1,6 +1,7 @@
 /** Gemeinsame Typen (Vertrag docs/CONTRACTS.md §6). */
 
-export type FreshnessStatus = "live" | "verzoegert" | "schluss" | "veraltet" | "keine_quelle" | "demo";
+/** "keine_lizenz": Quelle ohne Anzeigelizenz für diesen Nutzer – Werte werden nicht übertragen. */
+export type FreshnessStatus = "live" | "verzoegert" | "schluss" | "veraltet" | "keine_quelle" | "demo" | "keine_lizenz";
 
 export type Freshness = {
   status: FreshnessStatus;
@@ -13,6 +14,8 @@ export type Freshness = {
   age_seconds: number | null;
   unofficial: boolean;
   market_state: string | null;
+  /** Erklärung für Besucher, z. B. bei fehlender Anzeigelizenz */
+  hint?: string | null;
 };
 
 export type QuoteView = {
@@ -41,6 +44,17 @@ export type QuoteView = {
   seq: number | null;
   quality_flags: string[];
   freshness: Freshness;
+  /** true: Werte wegen fehlender Anzeigelizenz entfernt (nie ersetzt oder erfunden) */
+  restricted?: boolean;
+};
+
+/** Veraltet-Wächter (GET /v1/stream/data-status, Snapshot `data_status`, System-Ereignis `daten_status`). */
+export type DataStatus = {
+  status: "ok" | "gestoert" | "keine_daten" | "waechter_aus" | "unbekannt";
+  message: string;
+  checked_at: string | null;
+  affected?: string[];
+  groups: { group: string; label: string; status: string; market: string | null; freshest: string | null; age_seconds: number | null }[];
 };
 
 export type Page<T> = { items: T[]; next_cursor: string | null; total: number | null };

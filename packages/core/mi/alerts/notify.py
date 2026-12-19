@@ -60,7 +60,8 @@ def raise_alert(
     db.add(alert)
     db.flush()
     bus.publish(db, "alerts", {"id": alert.id, "category": category, "kind": kind, "priority": priority,
-                                "title": alert.title, "instrument_id": instrument_id})
+                                "title": alert.title, "instrument_id": instrument_id,
+                                "user_id": user_id})  # Stream: private Alarme nur an ihren Nutzer
     _after_create(db, alert)
     return alert
 

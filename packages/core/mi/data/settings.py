@@ -60,6 +60,11 @@ DEFAULTS: dict[str, Any] = {
     "polygon_base_url": "https://api.polygon.io",
     "youtube_daily_units": 10_000,
     "venue_holiday_years": 2,
+    # Live-Stream (Worker, mi_worker.stream_service): auto | twelvedata | massive | aus
+    "stream_provider": "auto",
+    "stream_max_symbols": 100,  # gleichzeitig abonnierte Instrumente (Tarif-/Kreditgrenzen beachten)
+    "massive_realtime": False,  # Massive-Aktien: False = 15 min verzögerter Feed, True = Echtzeit (Tarif!)
+    "stream_bar_write_seconds": 10,  # laufende 1-Minuten-Kerze höchstens so oft speichern
 }
 
 try:

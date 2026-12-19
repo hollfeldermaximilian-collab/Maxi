@@ -6,6 +6,8 @@ from fastapi.routing import APIRoute
 PUBLIC = {
     ("POST", "/v1/auth/login"), ("POST", "/v1/auth/totp"), ("GET", "/v1/auth/session"),
     ("POST", "/v1/auth/logout"), ("GET", "/v1/auth/legal"),
+    # Live-Stream für Besucher (öffentliche Kanäle, Lizenz-Schranke; Tests: test_stream_public.py)
+    ("GET", "/v1/stream"), ("GET", "/v1/stream/quotes"), ("GET", "/v1/stream/data-status"),
 }
 PUBLIC_PREFIXES = ("/v1/system/health",)
 

@@ -1,0 +1,7 @@
+[{"ev":"status","status":"connected","message":"Connected Successfully"}]
+[{"ev":"status","status":"auth_success","message":"authenticated"}]
+[{"ev":"status","status":"success","message":"subscribed to: A.AAPL"}]
+[{"ev":"A","sym":"AAPL","v":2300,"av":15234000,"op":199.8,"vw":201.2,"o":201.1,"c":201.3,"h":201.35,"l":201.05,"a":200.9,"z":120,"s":1797431699000,"e":1797431700000}]
+[{"ev":"C","p":"EUR/USD","x":48,"a":1.1713,"b":1.1711,"t":1797417001000}]
+[{"ev":"XT","pair":"BTC-USD","p":87250.5,"t":1797417002000,"s":0.012,"c":[1],"i":"abc","x":1,"r":1797417002050}]
+[{"ev":"status","status":"auth_failed","message":"authentication failed"}]

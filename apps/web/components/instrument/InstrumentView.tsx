@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { InstrumentAnalyses } from "@/components/ai/InstrumentAnalyses";
 import { InstrumentActions } from "@/components/alerts/InstrumentActions";
@@ -15,11 +15,15 @@ import { Change } from "@/components/ui/Change";
 import { Disclaimer } from "@/components/ui/Disclaimer";
 import { FreshnessBadge } from "@/components/ui/FreshnessBadge";
 import { KeyValue } from "@/components/ui/KeyValue";
+import { LivePrice } from "@/components/ui/LivePrice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { Empty, ErrorState, Loading } from "@/components/ui/States";
 import { Tabs } from "@/components/ui/Tabs";
 import { fmtCompact, fmtDate, fmtDateTime, fmtNumber, fmtPrice } from "@/lib/format";
+import { useLiveQuote } from "@/lib/stream";
+import { mergeQuote } from "@/lib/stream-core";
+import type { QuoteView } from "@/lib/types/core";
 import type { InstrumentDetail } from "@/lib/types/instrument";
 
 import { FundamentalTab } from "./FundamentalTab";
@@ -39,9 +43,20 @@ const STATE_LABELS: Record<string, string> = {
   unknown: "Handelszeiten unbekannt",
 };
 
+/** REST-Kurs und Live-Kurs zusammenführen: der neuere (Sequenz/Kurszeit) gewinnt. */
+function useQuote(rest: QuoteView | null | undefined, id: number): QuoteView | null {
+  const live = useLiveQuote(Number.isFinite(id) ? id : null);
+  return useMemo(() => {
+    if (!rest) return live ?? null;
+    if (!live) return rest;
+    return mergeQuote({ [id]: rest }, live)[id] ?? rest;
+  }, [rest, live, id]);
+}
+
 export function InstrumentView({ id }: { id: number }) {
   const q = useInstrument(id);
   const [tab, setTab] = useState("ueberblick");
+  const quote = useQuote(q.data?.quote, id);
   if (!Number.isFinite(id)) return <Empty title="Ungültige Instrument-ID" />;
   if (q.isLoading) return <Loading rows={10} label="Instrument wird geladen …" />;
   if (q.error) {
@@ -60,7 +75,6 @@ export function InstrumentView({ id }: { id: number }) {
     ...(isStock ? [{ id: "fundamental", label: "Fundamental" }, { id: "bewertung", label: "Bewertung" }] : []),
     { id: "profil", label: "Profil" },
   ];
-  const quote = d.quote;
   const ccy = quote?.currency ?? d.currency;
   return (
     <div className="space-y-6">
@@ -69,19 +83,20 @@ export function InstrumentView({ id }: { id: number }) {
         subtitle={[d.ticker, d.isin, ASSET_LABELS[d.asset_class] ?? d.asset_class, d.venue?.name ?? d.mic, d.sector].filter(Boolean).join(" · ")}
         meta={
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <span className="text-2xl font-semibold tabular-nums">{fmtPrice(quote?.price, ccy)}</span>
+            <LivePrice value={quote?.price} currency={ccy} className="text-2xl font-semibold" />
             <Change value={quote?.change} kind="abs" />
             <Change value={quote?.change_pct} />
             <FreshnessBadge freshness={quote?.freshness} />
+            {quote?.restricted && quote.freshness?.hint ? <span className="text-xs text-muted">{quote.freshness.hint}</span> : null}
             <Badge tone={d.market_state.is_open ? "positive" : "neutral"}>{STATE_LABELS[d.market_state.state] ?? d.market_state.state}</Badge>
             {d.memberships.map((m) => <Badge key={m}>{m}</Badge>)}
           </div>
         }
         actions={<InstrumentActions instrumentId={d.id} />}
       />
-      <InstrumentChart instrumentId={d.id} ticker={d.ticker} currency={ccy} />
+      <InstrumentChart instrumentId={d.id} ticker={d.ticker} currency={ccy} live={quote} />
       <Tabs tabs={tabs} value={tab} onChange={setTab} ariaLabel="Analysebereiche" />
-      {tab === "ueberblick" ? <Overview d={d} /> : null}
+      {tab === "ueberblick" ? <Overview d={d} q={quote} /> : null}
       {tab === "technik" ? <TechnicalTab instrumentId={d.id} currency={ccy} /> : null}
       {tab === "fundamental" && isStock ? <FundamentalTab instrumentId={d.id} /> : null}
       {tab === "bewertung" && isStock ? <ValuationTab instrumentId={d.id} /> : null}
@@ -91,8 +106,7 @@ export function InstrumentView({ id }: { id: number }) {
   );
 }
 
-function Overview({ d }: { d: InstrumentDetail }) {
-  const q = d.quote;
+function Overview({ d, q }: { d: InstrumentDetail; q: QuoteView | null }) {
   const ccy = q?.currency ?? d.currency;
   return (
     <div className="space-y-6">

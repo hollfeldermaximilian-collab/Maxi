@@ -6,6 +6,8 @@ import { useOnline } from "@/lib/browser";
 import { useSession } from "@/lib/session";
 import { useStreamDegraded } from "@/lib/stream";
 
+import { DataStatusBanner } from "./DataStatusBanner";
+
 const bar = "flex items-start gap-2 border-b px-4 py-1.5 text-xs leading-5";
 const icon = "mt-[3px] size-3.5 shrink-0";
 
@@ -35,6 +37,7 @@ export function GlobalBanners() {
           <p>Live-Verbindung getrennt – Kurse werden nicht automatisch aktualisiert. Neuer Verbindungsversuch läuft.</p>
         </div>
       ) : null}
+      <DataStatusBanner />
       {session?.app?.require_2fa_setup ? (
         <div className={`${bar} border-warn/40 bg-warn-soft text-fg`} role="status">
           <KeyRound className={`${icon} text-warn`} aria-hidden />
