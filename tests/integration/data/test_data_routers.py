@@ -60,15 +60,30 @@ def test_entitlements_matrix(client):
     assert "US" in rows["finnhub"]["delays"]
 
 
-def test_toggle_source_and_not_implemented(client):
-    r = client.put("/v1/data/sources/coingecko", json={"enabled": False})
-    assert r.status_code == 200, r.text
-    assert r.json()["enabled"] is False
+def _cli(capsys, *argv):
+    """Betriebs-CLI ausführen → (Rückgabecode, JSON-Ausgabe oder Fehlertext)."""
+    import json
+
+    from mi_api import ops_cli
+
+    code = ops_cli.main(list(argv))
+    out = capsys.readouterr()
+    return code, (json.loads(out.out) if code == 0 else out.err)
+
+
+def test_toggle_source_and_not_implemented(client, capsys):
+    """Datenquellen werden nur über die Betriebs-CLI geschaltet; die Website zeigt den Zustand."""
+    code, res = _cli(capsys, "source-disable", "coingecko")
+    assert code == 0 and res["enabled"] is False
     from mi.providers import registry
 
     assert registry.enabled("coingecko") is False
-    assert client.put("/v1/data/sources/x_twitter", json={"enabled": True}).status_code == 409
-    assert client.put("/v1/data/sources/gibtsnicht", json={"enabled": True}).status_code == 404
+    row = next(r for r in client.get("/v1/data/sources").json()["items"] if r["name"] == "coingecko")
+    assert row["enabled"] is False
+    code, err = _cli(capsys, "source-enable", "x_twitter")
+    assert code == 2 and "nicht implementiert" in err
+    assert _cli(capsys, "source-enable", "gibtsnicht")[0] == 2
+    assert _cli(capsys, "source-enable", "coingecko")[1]["enabled"] is True
 
 
 def test_config_validation(client):
@@ -79,7 +94,7 @@ def test_config_validation(client):
     assert client.put("/v1/data/config", json={"crypto_top_n": 0}).status_code == 422
 
 
-def test_quarantine_list_and_resolve(client, seeded):
+def test_quarantine_list_and_resolve(client, seeded, capsys):
     from mi.data import read, store
     from mi.db import session_scope
 
@@ -92,11 +107,11 @@ def test_quarantine_list_and_resolve(client, seeded):
     assert r.status_code == 200
     data = r.json()
     assert data["total"] == 1 and data["items"][0]["ticker"] == "AAPL"
-    r = client.post(f"/v1/data/quarantine/{qid}/resolve", json={"action": "reject", "note": "falsch"})
-    assert r.status_code == 200, r.text
+    code, _ = _cli(capsys, "quarantine-resolve", str(qid), "reject", "--note", "falsch")
+    assert code == 0
     assert client.get("/v1/data/quarantine").json()["total"] == 0
     assert client.get("/v1/data/quarantine", params={"status": "resolved"}).json()["total"] == 1
-    assert client.post("/v1/data/quarantine/999999/resolve", json={"action": "accept"}).status_code == 404
+    assert _cli(capsys, "quarantine-resolve", "999999", "accept")[0] == 2
 
 
 def test_provenance_and_status(client, seeded):
@@ -115,17 +130,16 @@ def test_provenance_and_status(client, seeded):
     assert st["freshness"].get("keine_quelle", 0) == st["instruments"]
 
 
-def test_add_instrument_requires_source_confirmation(client, seeded):
+def test_add_instrument_requires_source_confirmation(client, seeded, capsys):
     # Keine aktive Quelle mit Symbolsuche (Yahoo aus, keine Schlüssel) → nichts anlegen
-    r = client.post("/v1/data/instruments", json={"symbol": "ZZZZ"})
-    assert r.status_code == 422
-    assert r.json()["error"]["code"] == "nicht_gefunden_bei_quelle"
+    code, err = _cli(capsys, "instrument-add", "ZZZZ")
+    assert code == 2 and "keiner aktiven Datenquelle" in err
     # Vorhandenes Instrument
-    r = client.post("/v1/data/instruments", json={"symbol": "AAPL"})
-    assert r.status_code == 200 and r.json()["status"] == "vorhanden"
+    code, res = _cli(capsys, "instrument-add", "AAPL")
+    assert code == 0 and res["status"] == "vorhanden"
 
 
-def test_add_instrument_via_provider(client, seeded, monkeypatch):
+def test_add_instrument_via_provider(client, seeded, monkeypatch, capsys):
     from mi_api.routers import data as data_router
 
     def fake_lookup(symbol, provider=None):
@@ -133,9 +147,8 @@ def test_add_instrument_via_provider(client, seeded, monkeypatch):
                 "currency": "EUR", "symbols": {"yahoo_public": "NOVO-B.CO"}, "provider": "yahoo_public"}
 
     monkeypatch.setattr(data_router, "lookup", fake_lookup)
-    r = client.post("/v1/data/instruments", json={"symbol": "NOVO-B.CO"})
-    assert r.status_code == 200, r.text
-    body = r.json()
+    code, body = _cli(capsys, "instrument-add", "NOVO-B.CO")
+    assert code == 0, body
     assert body["status"] == "angelegt" and body["mic"] == "XCSE" and body["unofficial"] is True
     assert body["backfill_job_id"]
     from mi import settings_store
@@ -160,4 +173,4 @@ def test_backfill_enqueues_job(client, seeded):
 
 
 def test_admin_endpoints_need_csrf(anon):
-    assert anon.put("/v1/data/sources/coingecko", json={"enabled": False}).status_code in (401, 403)
+    assert anon.put("/v1/data/config", json={"crypto_top_n": 30}).status_code in (401, 403)

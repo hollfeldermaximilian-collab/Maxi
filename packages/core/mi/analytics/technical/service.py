@@ -50,11 +50,9 @@ def _f(x) -> float | None:
 def _mic(inst) -> str | None:
     if inst is None:
         return None
-    if inst.asset_class == "crypto":
-        return "CRYPTO"
-    if inst.asset_class == "fx":
-        return "FX"
-    return inst.mic
+    from ...data.calendar import calendar_mic_for
+
+    return calendar_mic_for(inst.asset_class, inst.mic)
 
 
 def _session_keys(df: pd.DataFrame, mic: str | None) -> pd.Series:

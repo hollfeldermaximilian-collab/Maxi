@@ -31,36 +31,58 @@ def test_metrics_require_login(anon, client):
 
 
 def test_job_admin_flow(client, registry_sandbox):
+    """Ansehen über die API (nur lesend), Ändern ausschließlich über die Betriebs-CLI."""
+    from mi.ops import actions
+    from mi.ops.actions import ActionError
+
     mjobs.job("t.api", schedule=mjobs.Every(seconds=120))(lambda ctx, p: {})
-    r = client.post("/v1/system/jobs/run", json={"name": "t.api", "payload": {"a": 1}})
-    assert r.status_code == 202
-    jid = r.json()["job_id"]
-    assert client.post("/v1/system/jobs/run", json={"name": "gibt.es.nicht"}).status_code == 404
+    with session_scope() as s:
+        jid = actions.run_job(s, "t.api", {"a": 1})["job_id"]
+        with pytest.raises(ActionError):
+            actions.run_job(s, "gibt.es.nicht")
     with session_scope() as s:
         s.get(Job, jid).status = "dead"
     lst = client.get("/v1/system/jobs", params={"status": "dead"}).json()
     assert lst["total"] == 1 and lst["items"][0]["id"] == jid
-    assert client.post(f"/v1/system/jobs/{jid}/retry").json()["status"] == "queued"
-    assert client.post(f"/v1/system/jobs/{jid}/retry").status_code == 409
+    with session_scope() as s:
+        assert actions.retry_job(s, jid)["status"] == "queued"
+    with session_scope() as s, pytest.raises(ActionError):
+        actions.retry_job(s, jid)
     sched = client.get("/v1/system/schedules").json()["items"]
     assert any(x["name"] == "t.api" and x["next_run_at"] for x in sched)
-    assert client.post("/v1/system/schedules/t.api/pause").json()["paused"] is True
-    assert client.post("/v1/system/schedules/t.api/resume").json()["paused"] is False
+    with session_scope() as s:
+        assert actions.set_schedule_paused(s, "t.api", True)["paused"] is True
+    assert any(x["name"] == "t.api" and x["paused"] for x in client.get("/v1/system/schedules").json()["items"])
+    with session_scope() as s:
+        assert actions.set_schedule_paused(s, "t.api", False)["paused"] is False
     detail = client.get(f"/v1/system/jobs/{jid}").json()
     assert detail["payload"] == {"a": 1}
 
 
-def test_csrf_required_for_admin_mutations(client):
-    r = client.post("/v1/system/jobs/run", json={"name": "x"}, headers={"X-CSRF-Token": "falsch"})
-    assert r.status_code == 403
+@pytest.mark.parametrize(("method", "path"), [
+    ("post", "/v1/system/jobs/1/retry"),
+    ("post", "/v1/system/jobs/run"),
+    ("post", "/v1/system/schedules/t.api/pause"),
+    ("post", "/v1/system/schedules/t.api/resume"),
+    ("post", "/v1/system/circuits/x/reset"),
+    ("put", "/v1/data/sources/yahoo_public"),
+    ("post", "/v1/data/quarantine/1/resolve"),
+    ("post", "/v1/data/instruments"),
+])
+def test_admin_mutations_removed(client, method, path):
+    """Der Admin-Bereich ist nur lesend: ehemals ändernde Routen existieren nicht mehr (404/405)."""
+    r = getattr(client, method)(path, json={})
+    assert r.status_code in (404, 405)
 
 
 def test_circuit_reset(client):
-    from mi.ops import circuit
+    from mi.ops import actions, circuit
 
     cb = circuit.breaker("api-test-prov")
     for _ in range(6):
         cb.failure("x")
     assert any(c["provider"] == "api-test-prov" and c["state"] == "open" for c in client.get("/v1/system/circuits").json()["items"])
-    assert client.post("/v1/system/circuits/api-test-prov/reset").json()["state"] == "closed"
+    with session_scope() as s:
+        assert actions.reset_circuit(s, "api-test-prov")["state"] == "closed"
+    assert any(c["provider"] == "api-test-prov" and c["state"] == "closed" for c in client.get("/v1/system/circuits").json()["items"])
     circuit.reset_registry()

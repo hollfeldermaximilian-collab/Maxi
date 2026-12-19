@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..data import freshness
+from ..data.calendar import calendar_mic_for
 from ..models import ApiUsage, ErrorLog, Instrument, Job, Quote, utcnow
 from ..models_ops import WorkerHeartbeat
 
@@ -32,7 +33,7 @@ def data_age(db: Session, now: datetime | None = None) -> dict:
     by_class: dict[str, dict] = {}
     by_provider: dict[str, dict] = {}
     for ac, mic, ev, rec, prov, lic, delay in rows:
-        m = "CRYPTO" if ac == "crypto" else ("FX" if ac == "fx" else mic)
+        m = calendar_mic_for(ac, mic)
         fr = freshness.assess(event_time=ev, received_at=rec, provider=prov, license=lic, delay_minutes=delay,
                               mic=m, now=now)
         b = by_class.setdefault(ac, {"count": 0, "ages": [], "status": {}})

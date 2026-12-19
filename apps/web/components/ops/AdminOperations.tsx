@@ -1,14 +1,15 @@
 "use client";
 /**
- * Admin › Betrieb (F-OPS): Worker, Queue-Lag, Jobs, Dead-Letter mit Retry, Zeitpläne,
- * Circuit Breaker und Kennzahlen. Daten aus /v1/system/* (nur angemeldet, Aktionen nur Admin).
+ * Admin › Betrieb (F-OPS): Worker, Queue-Lag, Jobs, Dead-Letter, Zeitpläne, Circuit Breaker und Kennzahlen.
+ * Nur lesend: Daten aus /v1/system/* (GET). Ändernde Aktionen (wiederholen, starten, pausieren, zurücksetzen)
+ * gibt es ausschließlich über die Betriebs-CLI `python -m mi_api.ops_cli` – die Ansicht zeigt den passenden Befehl.
  * Live: Kanal "jobs" aktualisiert die Ansichten (gedrosselt), sonst Polling.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { Play, RefreshCw, RotateCcw, Pause, ChevronLeft, ChevronRight } from "lucide-react";
+import { RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
-import { useApi, useApiMutation, keyMatches, errorMessage } from "@/lib/api";
+import { useApi, keyMatches } from "@/lib/api";
 import { fmtAge, fmtDateTime, fmtNumber, fmtPct, fmtRelative } from "@/lib/format";
 import { useStream } from "@/lib/stream";
 import {
@@ -24,7 +25,6 @@ import {
   Select,
   Stat,
   Tabs,
-  Textarea,
   type BadgeTone,
   type Column,
 } from "@/components/ui";
@@ -209,6 +209,18 @@ function Pre({ value }: { value: unknown }) {
     </pre>
   );
 }
+
+/** Befehl der Betriebs-CLI (der Admin-Bereich selbst verändert nichts). */
+export function CliCommand({ command, label }: { command: string; label?: string }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted">
+      {label ? <span>{label}</span> : null}
+      <code className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-fg">{command}</code>
+    </span>
+  );
+}
+
+const CLI = "python -m mi_api.ops_cli";
 
 /** Aktualisiert alle /v1/system-Abfragen bei Job-Ereignissen (höchstens alle 3 s). */
 function useJobEventsRefresh() {
@@ -437,7 +449,6 @@ function JobsTab() {
   const [queue, setQueue] = useState("");
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [detail, setDetail] = useState<number | null>(null);
-  const [runOpen, setRunOpen] = useState(false);
   const cursor = cursors[cursors.length - 1];
   const jobs = useApi<JobPage>(`${SYSTEM}/jobs`, {
     query: { status: status || undefined, queue: queue || undefined, cursor: cursor ?? undefined, limit: 50 },
@@ -492,9 +503,7 @@ function JobsTab() {
           />
         </Field>
         <div className="ml-auto">
-          <Button variant="primary" size="sm" onClick={() => setRunOpen(true)} disabled={!registry.data?.items.length}>
-            <Play aria-hidden /> Job jetzt ausführen
-          </Button>
+          <CliCommand label="Job sofort starten (Kommandozeile):" command={`${CLI} jobs-run NAME`} />
         </div>
       </div>
       {jobs.isError ? (
@@ -529,30 +538,13 @@ function JobsTab() {
         </span>
       </div>
       <JobDetailDialog id={detail} onClose={() => setDetail(null)} />
-      <RunJobDialog open={runOpen} onClose={() => setRunOpen(false)} items={registry.data?.items ?? []} />
     </div>
   );
 }
 
-function RetryButton({ job, onDone }: { job: Pick<JobView, "id" | "status">; onDone?: () => void }) {
-  const retry = useApiMutation<void, JobView>("POST", `${SYSTEM}/jobs/${job.id}/retry`, { invalidate: [SYSTEM] });
+function RetryHint({ job }: { job: Pick<JobView, "id" | "status"> }) {
   if (job.status !== "dead" && job.status !== "failed") return null;
-  return (
-    <span className="inline-flex items-center gap-2">
-      <Button
-        size="sm"
-        variant="secondary"
-        loading={retry.isPending}
-        onClick={(e) => {
-          e.stopPropagation();
-          retry.mutate(undefined, { onSuccess: () => onDone?.() });
-        }}
-      >
-        <RotateCcw aria-hidden /> Erneut versuchen
-      </Button>
-      {retry.isError ? <span className="text-xs text-down">{errorMessage(retry.error)}</span> : null}
-    </span>
-  );
+  return <CliCommand label="Wiederholen:" command={`${CLI} jobs-retry ${job.id}`} />;
 }
 
 function JobDetailDialog({ id, onClose }: { id: number | null; onClose: () => void }) {
@@ -564,7 +556,7 @@ function JobDetailDialog({ id, onClose }: { id: number | null; onClose: () => vo
       onClose={onClose}
       title={j ? `Job #${j.id} · ${j.name}` : "Job"}
       size="lg"
-      footer={j ? <RetryButton job={j} onDone={onClose} /> : null}
+      footer={j ? <RetryHint job={j} /> : null}
     >
       {job.isLoading ? (
         <Loading rows={5} />
@@ -612,72 +604,6 @@ function JobDetailDialog({ id, onClose }: { id: number | null; onClose: () => vo
   );
 }
 
-function RunJobDialog({ open, onClose, items }: { open: boolean; onClose: () => void; items: RegistryItem[] }) {
-  const [name, setName] = useState("");
-  const [payload, setPayload] = useState("{}");
-  const [parseError, setParseError] = useState<string | null>(null);
-  const run = useApiMutation<{ name: string; payload: Record<string, unknown> }, { job_id: number | null }>(
-    "POST",
-    `${SYSTEM}/jobs/run`,
-    { invalidate: [SYSTEM] },
-  );
-  const selected = items.find((i) => i.name === name);
-  const submit = () => {
-    let body: Record<string, unknown>;
-    try {
-      const parsed: unknown = JSON.parse(payload || "{}");
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Objekt erwartet");
-      body = parsed as Record<string, unknown>;
-    } catch {
-      setParseError("Parameter müssen ein JSON-Objekt sein, z. B. {} oder {\"symbol\": \"SAP\"}.");
-      return;
-    }
-    setParseError(null);
-    run.mutate({ name, payload: body });
-  };
-  const close = () => {
-    run.reset();
-    setParseError(null);
-    onClose();
-  };
-  return (
-    <Dialog
-      open={open}
-      onClose={close}
-      title="Job jetzt ausführen"
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={close}>Schließen</Button>
-          <Button variant="primary" onClick={submit} disabled={!name} loading={run.isPending}>
-            <Play aria-hidden /> In die Queue stellen
-          </Button>
-        </div>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <Field label="Job" htmlFor="ops-run-name" hint={selected ? `${selected.description ?? ""} · Queue ${selected.queue} · ${selected.schedule.text}` : undefined}>
-          <Select
-            id="ops-run-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Job wählen …"
-            options={items.map((i) => ({ value: i.name, label: i.name }))}
-          />
-        </Field>
-        <Field label="Parameter (JSON)" htmlFor="ops-run-payload" error={parseError ?? undefined} hint="Meist leer lassen ({}).">
-          <Textarea id="ops-run-payload" value={payload} onChange={(e) => setPayload(e.target.value)} rows={4} className="font-mono text-xs" spellCheck={false} />
-        </Field>
-        {run.isSuccess ? (
-          <p role="status" className="text-sm text-up">
-            Eingereiht{run.data?.job_id ? ` als Job #${run.data.job_id}` : ""}. Der Worker startet ihn in Kürze.
-          </p>
-        ) : null}
-        {run.isError ? <p role="alert" className="text-sm text-down">{errorMessage(run.error)}</p> : null}
-      </div>
-    </Dialog>
-  );
-}
-
 // ─────────────────────────────────────────────────────────────── Dead-Letter
 function DeadLetterTab() {
   const dl = useApi<{ items: JobView[] }>(`${SYSTEM}/dead-letter`, { query: { limit: 200 }, refetchInterval: 30_000 });
@@ -694,7 +620,7 @@ function DeadLetterTab() {
       hideBelow: "md",
       cell: (j) => <span className="line-clamp-2 text-xs text-down" title={j.error ?? undefined}>{j.error ?? "–"}</span>,
     },
-    { key: "act", header: "", srHeader: "Aktion", cell: (j) => <RetryButton job={j} />, align: "right" },
+    { key: "act", header: "", srHeader: "Wiederholen per Kommandozeile", cell: (j) => <RetryHint job={j} />, align: "right", hideBelow: "lg" },
   ];
   if (dl.isError) return <ErrorState error={dl.error} retry={() => dl.refetch()} />;
   return (
@@ -715,27 +641,6 @@ function DeadLetterTab() {
 }
 
 // ─────────────────────────────────────────────────────────────── Zeitpläne
-function ScheduleActions({ s }: { s: ScheduleView }) {
-  const toggle = useApiMutation<void, unknown>("POST", `${SYSTEM}/schedules/${encodeURIComponent(s.name)}/${s.paused ? "resume" : "pause"}`, {
-    invalidate: [SYSTEM],
-  });
-  const run = useApiMutation<{ name: string; payload: Record<string, unknown> }, { job_id: number | null }>("POST", `${SYSTEM}/jobs/run`, {
-    invalidate: [SYSTEM],
-  });
-  return (
-    <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-      <Button size="sm" variant="ghost" loading={run.isPending} onClick={() => run.mutate({ name: s.name, payload: {} })} title="Sofort einreihen">
-        <Play aria-hidden /> Jetzt
-      </Button>
-      <Button size="sm" variant="ghost" loading={toggle.isPending} onClick={() => toggle.mutate(undefined)}>
-        {s.paused ? <Play aria-hidden /> : <Pause aria-hidden />} {s.paused ? "Fortsetzen" : "Pausieren"}
-      </Button>
-      {run.isSuccess ? <span role="status" className="text-xs text-up">eingereiht</span> : null}
-      {run.isError || toggle.isError ? <span role="alert" className="text-xs text-down">{errorMessage(run.error ?? toggle.error)}</span> : null}
-    </span>
-  );
-}
-
 function SchedulesTab() {
   const sch = useApi<{ items: ScheduleView[] }>(`${SYSTEM}/schedules`, { refetchInterval: 30_000 });
   const cols: Column<ScheduleView>[] = [
@@ -764,39 +669,26 @@ function SchedulesTab() {
       cell: (s) => (s.last_skip_reason ? <span className="text-xs text-muted">{SKIP_REASON[s.last_skip_reason] ?? s.last_skip_reason}</span> : null),
       hideBelow: "lg",
     },
-    { key: "act", header: "", srHeader: "Aktionen", cell: (s) => <ScheduleActions s={s} />, align: "right" },
   ];
   if (sch.isError) return <ErrorState error={sch.error} retry={() => sch.refetch()} />;
   return (
-    <DataTable
-      caption="Zeitpläne mit nächster Ausführung"
-      columns={cols}
-      rows={sch.data?.items ?? []}
-      rowKey="name"
-      loading={sch.isLoading}
-      initialSort={{ key: "next", dir: "asc" }}
-      dense
-      empty={<Empty title="Keine Zeitpläne registriert" hint="Job-Module werden beim Start des Workers geladen." />}
-    />
+    <div className="flex flex-col gap-2">
+      <DataTable
+        caption="Zeitpläne mit nächster Ausführung"
+        columns={cols}
+        rows={sch.data?.items ?? []}
+        rowKey="name"
+        loading={sch.isLoading}
+        initialSort={{ key: "next", dir: "asc" }}
+        dense
+        empty={<Empty title="Keine Zeitpläne registriert" hint="Job-Module werden beim Start des Workers geladen." />}
+      />
+      <CliCommand label="Pausieren/Fortsetzen nur per Kommandozeile:" command={`${CLI} schedule-pause NAME · ${CLI} schedule-resume NAME`} />
+    </div>
   );
 }
 
 // ─────────────────────────────────────────────────────────────── Circuit Breaker
-function CircuitReset({ c }: { c: CircuitView }) {
-  const reset = useApiMutation<void, CircuitView>("POST", `${SYSTEM}/circuits/${encodeURIComponent(c.provider)}/reset`, {
-    invalidate: [SYSTEM],
-  });
-  if (c.state === "closed" && c.failures === 0) return null;
-  return (
-    <span className="inline-flex items-center gap-2">
-      <Button size="sm" variant="secondary" loading={reset.isPending} onClick={() => reset.mutate(undefined)}>
-        <RotateCcw aria-hidden /> Zurücksetzen
-      </Button>
-      {reset.isError ? <span className="text-xs text-down">{errorMessage(reset.error)}</span> : null}
-    </span>
-  );
-}
-
 function CircuitsTab() {
   const cs = useApi<{ items: CircuitView[] }>(`${SYSTEM}/circuits`, { refetchInterval: 15_000 });
   const cols: Column<CircuitView>[] = [
@@ -827,20 +719,22 @@ function CircuitsTab() {
           </span>
         ) : null,
     },
-    { key: "a", header: "", srHeader: "Aktion", cell: (c) => <CircuitReset c={c} />, align: "right" },
   ];
   if (cs.isError) return <ErrorState error={cs.error} retry={() => cs.refetch()} />;
   return (
-    <DataTable
-      caption="Circuit Breaker je Datenanbieter"
-      columns={cols}
-      rows={cs.data?.items ?? []}
-      rowKey="provider"
-      loading={cs.isLoading}
-      initialSort={{ key: "s", dir: "asc" }}
-      dense
-      empty={<Empty title="Noch keine Anbieteraufrufe erfasst" hint="Breaker entstehen beim ersten Abruf eines Anbieters." />}
-    />
+    <div className="flex flex-col gap-2">
+      <DataTable
+        caption="Circuit Breaker je Datenanbieter"
+        columns={cols}
+        rows={cs.data?.items ?? []}
+        rowKey="provider"
+        loading={cs.isLoading}
+        initialSort={{ key: "s", dir: "asc" }}
+        dense
+        empty={<Empty title="Noch keine Anbieteraufrufe erfasst" hint="Breaker entstehen beim ersten Abruf eines Anbieters." />}
+      />
+      <CliCommand label="Zurücksetzen nur per Kommandozeile:" command={`${CLI} circuit-reset ANBIETER`} />
+    </div>
   );
 }
 
