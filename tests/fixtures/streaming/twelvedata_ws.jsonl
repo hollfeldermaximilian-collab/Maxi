@@ -1,0 +1,7 @@
+{"event":"subscribe-status","status":"ok","success":[{"symbol":"AAPL","exchange":"NASDAQ","mic_code":"XNAS","country":"United States","type":"Common Stock"},{"symbol":"SAP","exchange":"XETR","mic_code":"XETR","country":"Germany","type":"Common Stock"}],"fails":[{"symbol":"NIX"}]}
+{"event":"price","symbol":"AAPL","currency":"USD","exchange":"NASDAQ","mic_code":"XNAS","type":"Common Stock","timestamp":1797431700,"price":201.25,"day_volume":1523400}
+{"event":"price","symbol":"SAP","currency":"EUR","exchange":"XETR","mic_code":"XETR","type":"Common Stock","timestamp":1797417000,"price":212.4,"day_volume":812000,"bid":212.35,"ask":212.45}
+{"event":"price","symbol":"EUR/USD","currency_base":"Euro","currency_quote":"US Dollar","exchange":"PHYSICAL CURRENCY","type":"Physical Currency","timestamp":1797417001,"price":1.1712,"bid":1.1711,"ask":1.1713}
+{"event":"price","symbol":"VOD","currency":"GBp","exchange":"LSE","mic_code":"XLON","type":"Common Stock","timestamp":1797417002,"price":71.82}
+{"event":"heartbeat","status":"ok"}
+{"status":"error","message":"Invalid API key"}

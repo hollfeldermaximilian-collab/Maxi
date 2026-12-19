@@ -3616,8 +3616,42 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Stream */
+        /** Live-Ereignisse (SSE) – öffentlich, Kanäle je nach Anmeldung */
         get: operations["stream_v1_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stream/data-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Datenstatus des Veraltet-Wächters (öffentlich) */
+        get: operations["data_status_v1_stream_data_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stream/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aktuelle Kurse (öffentlich, lizenzgefiltert) – Abgleich für Live-Ansichten */
+        get: operations["stream_quotes_v1_stream_quotes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3633,10 +3667,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Stream Status
-         * @description Aktuelle Sequenz und Aufbewahrung (für Diagnose).
-         */
+        /** Stream-Diagnose (nur Eigentümer/Admin) */
         get: operations["stream_status_v1_stream_status_get"];
         put?: never;
         post?: never;
@@ -12017,6 +12048,58 @@ export interface operations {
                 since?: number | null;
                 /** @description Diagnose: nach dem Nachholen beenden */
                 once?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    data_status_v1_stream_data_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    stream_quotes_v1_stream_quotes_get: {
+        parameters: {
+            query: {
+                /** @description Instrument-IDs (kommagetrennt, max. 500) */
+                ids: string;
             };
             header?: never;
             path?: never;

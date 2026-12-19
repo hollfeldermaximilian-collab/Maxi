@@ -19,6 +19,7 @@ import type {
 } from "lightweight-charts";
 
 import { BandFill } from "./lib/bandPrimitive";
+import { applyLiveTick, inferIntervalSeconds, intervalSeconds, type LiveBar, type LiveTick } from "./lib/live";
 import { ChartEmpty, ChartFrame, ToolButton } from "./lib/ChartFrame";
 import { withAlpha } from "./lib/color";
 import { DASH, fmtCompact, fmtDateSec, fmtDateTimeSec, fmtNum, fmtPct, fmtPrice } from "./lib/format";
@@ -105,6 +106,10 @@ export interface PriceChartProps {
   ariaLabel?: string;
   /** Umschalter Kerze/Linie/Fläche anzeigen */
   typeSwitch?: boolean;
+  /** Live-Kurs: aktualisiert die letzte Kerze per series.update (ohne Neuaufbau) */
+  live?: LiveTick | null;
+  /** Kerzenintervall der Daten (z. B. "1m", "1d"); sonst aus den Zeitabständen geschätzt */
+  liveInterval?: string | null;
 }
 
 const VOLUME_H = 72;
@@ -177,6 +182,8 @@ export function PriceChart({
   label = "Kurs",
   ariaLabel,
   typeSwitch = true,
+  live = null,
+  liveInterval = null,
 }: PriceChartProps) {
   const theme = useChartTheme();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -184,6 +191,9 @@ export function PriceChart({
   const libRef = useRef<LW | null>(null);
   const trackedRef = useRef<Tracked[]>([]);
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  const mainRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  const lastBarRef = useRef<LiveBar | null>(null);
+  const [liveBar, setLiveBar] = useState<LiveBar | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [kind, setKind] = useState(type);
@@ -267,6 +277,8 @@ export function PriceChart({
       chartRef.current = null;
       trackedRef.current = [];
       markersRef.current = null;
+      mainRef.current = null;
+      lastBarRef.current = null;
       setReady(false);
     };
   }, [hasData]);
@@ -573,11 +585,37 @@ export function PriceChart({
     for (const t of tracked) if (t.togglable && hidden.has(t.id)) for (const s of t.series) s.applyOptions({ visible: false });
     trackedRef.current = tracked;
     setMeta(tracked.map(({ series: _s, ...m }) => m));
+    mainRef.current = compareMode ? null : main;
+    const lastValid = valid[valid.length - 1];
+    lastBarRef.current = lastValid ? { t: lastValid.t, o: lastValid.o, h: lastValid.h, l: lastValid.l, c: lastValid.c, v: lastValid.v } : null;
+    setLiveBar(null);
 
     if (hadSeries && keepRange) chart.timeScale().setVisibleLogicalRange(keepRange);
     else chart.timeScale().fitContent();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, buildKey]);
+
+  // ---------------------------------------------------------------- Live-Kerze (series.update)
+  const liveSec = useMemo(() => intervalSeconds(liveInterval) ?? inferIntervalSeconds(rows.map((r) => r.t)), [liveInterval, rows]);
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!ready || !main || !live || compareMode) return;
+    const res = applyLiveTick(lastBarRef.current, liveSec, live);
+    const b = res.bar;
+    if (res.op === "none" || !b || b.c === null) return;
+    try {
+      if (kind === "candle") {
+        if (b.o === null || b.h === null || b.l === null) return;
+        main.update({ time: b.t as UTCTimestamp, open: b.o, high: b.h, low: b.l, close: b.c });
+      } else {
+        main.update({ time: b.t as UTCTimestamp, value: b.c });
+      }
+      lastBarRef.current = b;
+      setLiveBar(b);
+    } catch {
+      /* Zeitpunkt vor der letzten Kerze – lightweight-charts lehnt ab, Darstellung bleibt unverändert */
+    }
+  }, [live, ready, kind, compareMode, liveSec, buildKey]);
 
   // ---------------------------------------------------------------- Ein-/Ausblenden
   useEffect(() => {
@@ -707,7 +745,8 @@ export function PriceChart({
   if (failed) return <ChartEmpty height={height} text="Diagrammbibliothek konnte nicht geladen werden" />;
   if (!valid.length) return <ChartEmpty height={height} />;
 
-  const hoverRow = hover ? rows.find((r) => r.t === hover.t) ?? null : null;
+  const liveRow: Row | null = liveBar ? { t: liveBar.t, o: liveBar.o, h: liveBar.h, l: liveBar.l, c: liveBar.c, v: liveBar.v } : null;
+  const hoverRow = hover ? (liveRow && liveRow.t === hover.t ? liveRow : (rows.find((r) => r.t === hover.t) ?? null)) : null;
   const prev = hoverRow ? prevOf(hoverRow.t) : null;
   const chgAbs = hoverRow?.c != null && prev?.c != null ? hoverRow.c - prev.c : null;
   const chgPct = chgAbs !== null && prev?.c ? (chgAbs / prev.c) * 100 : null;

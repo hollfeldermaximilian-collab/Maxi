@@ -12,7 +12,8 @@ import { Empty, ErrorState, Loading } from "@/components/ui/States";
 import { Toggle } from "@/components/ui/Toggle";
 import { useApi } from "@/lib/api";
 import { fmtNumber } from "@/lib/format";
-import type { Page } from "@/lib/types/core";
+import { isRestricted } from "@/lib/live";
+import type { Page, QuoteView } from "@/lib/types/core";
 import type { InstrumentListItem, Range, SeriesPoint } from "@/lib/types/instrument";
 
 import { useBars, useTechnicals } from "./hooks";
@@ -34,7 +35,15 @@ function line(id: string, label: string, pts: SeriesPoint[] | undefined, extra?:
 }
 
 /** Kurschart mit Zeiträumen, Overlays, synchronen Unterfenstern (RSI/MACD), Vergleich, Niveaus und Export. */
-export function InstrumentChart({ instrumentId, ticker, currency }: { instrumentId: number; ticker: string; currency: string | null }) {
+/** Live-Kurs → Tick für die letzte Kerze (nur mit Kurszeit und Wert; ohne Lizenz nie). */
+function toLiveTick(q: QuoteView | null | undefined) {
+  if (!q || isRestricted(q) || q.price == null || !q.freshness?.event_time) return null;
+  const t = Math.floor(Date.parse(q.freshness.event_time) / 1000);
+  if (!Number.isFinite(t)) return null;
+  return { t, price: q.price, dayOpen: q.open, dayHigh: q.day_high, dayLow: q.day_low };
+}
+
+export function InstrumentChart({ instrumentId, ticker, currency, live }: { instrumentId: number; ticker: string; currency: string | null; live?: QuoteView | null }) {
   const [range, setRange] = useState<Range>("1Y");
   const [adjusted, setAdjusted] = useState(true);
   const [on, setOn] = useState<Record<OverlayKey, boolean>>({ sma20: false, sma50: true, sma200: true, ema12: false, ema26: false, bollinger: false, vwap: true });
@@ -58,6 +67,7 @@ export function InstrumentChart({ instrumentId, ticker, currency }: { instrument
   const s = tech.data?.overlays?.series;
   const snap = tech.data?.snapshot;
   const intraday = Boolean(bars.data?.intraday);
+  const liveTick = useMemo(() => toLiveTick(live), [live]);
 
   const overlays: Overlay[] = useMemo(() => {
     if (!s) return [];
@@ -176,6 +186,8 @@ export function InstrumentChart({ instrumentId, ticker, currency }: { instrument
           height={360}
           showVolume
           typeSwitch
+          live={liveTick}
+          liveInterval={bars.data?.interval ?? null}
           ariaLabel={`Kursdiagramm ${ticker}, Zeitraum ${range}`}
         />
       )}

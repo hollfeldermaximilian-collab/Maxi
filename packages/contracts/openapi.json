@@ -14299,7 +14299,68 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Stream",
+        "summary": "Live-Ereignisse (SSE) – öffentlich, Kanäle je nach Anmeldung",
+        "tags": [
+          "Live-Stream"
+        ]
+      }
+    },
+    "/v1/stream/data-status": {
+      "get": {
+        "operationId": "data_status_v1_stream_data_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Datenstatus des Veraltet-Wächters (öffentlich)",
+        "tags": [
+          "Live-Stream"
+        ]
+      }
+    },
+    "/v1/stream/quotes": {
+      "get": {
+        "operationId": "stream_quotes_v1_stream_quotes_get",
+        "parameters": [
+          {
+            "description": "Instrument-IDs (kommagetrennt, max. 500)",
+            "in": "query",
+            "name": "ids",
+            "required": true,
+            "schema": {
+              "description": "Instrument-IDs (kommagetrennt, max. 500)",
+              "title": "Ids",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Aktuelle Kurse (öffentlich, lizenzgefiltert) – Abgleich für Live-Ansichten",
         "tags": [
           "Live-Stream"
         ]
@@ -14307,7 +14368,6 @@
     },
     "/v1/stream/status": {
       "get": {
-        "description": "Aktuelle Sequenz und Aufbewahrung (für Diagnose).",
         "operationId": "stream_status_v1_stream_status_get",
         "responses": {
           "200": {
@@ -14319,7 +14379,7 @@
             "description": "Successful Response"
           }
         },
-        "summary": "Stream Status",
+        "summary": "Stream-Diagnose (nur Eigentümer/Admin)",
         "tags": [
           "Live-Stream"
         ]

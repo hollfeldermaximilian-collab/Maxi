@@ -31,6 +31,8 @@ PUBLIC = {
     ("GET", "/v1/risk/scenarios"), ("GET", "/v1/risk/instrument/{instrument_id}"),
     ("GET", "/v1/screener/fields"), ("POST", "/v1/screener/parse"), ("POST", "/v1/screener/run"),
     ("GET", "/v1/screener/export"),
+    # Live-Stream für Besucher (öffentliche Kanäle, Lizenz-Schranke; Tests: test_stream_public.py)
+    ("GET", "/v1/stream"), ("GET", "/v1/stream/quotes"), ("GET", "/v1/stream/data-status"),
 }
 PUBLIC_PREFIXES = ("/v1/system/health",)
 # Live-Stream: Zugriffsregeln verantwortet der Stream-Bereich (eigene Tests)

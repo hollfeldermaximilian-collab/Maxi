@@ -301,6 +301,16 @@ def demo_tick(ctx: JobContext, payload: dict) -> dict:
     return _notify_alerts(ctx, {"ticks": demo.tick(ctx.db)})
 
 
+@job("data.staleness_watch", queue="default", schedule=Every(seconds=60), timeout=60, max_attempts=1, priority=2,
+     description="Veraltet-Wächter: Kurse je Markt prüfen, Hinweis an Besucher, Datenalarm an Admin")
+def staleness_watch(ctx: JobContext, payload: dict) -> dict:
+    from . import watchdog
+
+    st = watchdog.run(ctx.db)
+    return {"status": st["status"], "groups": len(st["groups"]), "changed": st["changed"],
+            "gestoert": [g["group"] for g in st["groups"] if g["status"] != "ok"]}
+
+
 def request_backfill(db, instrument_id: int, years: int | None = None):
     """Reiht einen Backfill ein (idempotent je Tag und Instrument)."""
     key = f"data.backfill_instrument:{instrument_id}:{utcnow().date().isoformat()}"

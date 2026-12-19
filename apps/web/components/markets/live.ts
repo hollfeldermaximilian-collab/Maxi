@@ -1,6 +1,7 @@
 "use client";
 import { useMemo } from "react";
 
+import { isRestricted } from "@/lib/live";
 import { useLiveQuotes } from "@/lib/stream";
 import type { QuoteView } from "@/lib/types/core";
 
@@ -16,6 +17,10 @@ type Row = {
 
 /** Übernimmt Live-Kurse aus dem Stream, wenn sie neuer sind; Veränderung bleibt auf den Referenzschluss bezogen. */
 export function mergeLive<T extends Row>(row: T, live: QuoteView | undefined): T {
+  if (live && isRestricted(live)) {
+    // Keine Anzeigelizenz für diesen Betrachter: Werte entfernen, Status erklären (nie ersetzen)
+    return { ...row, price: null, change: null, change_pct: null, freshness: live.freshness };
+  }
   if (!live || live.price === null || live.price === undefined) return row;
   if ((row.seq ?? 0) > (live.seq ?? 0)) return row;
   const ref = row.reference_close ?? live.reference_close ?? null;

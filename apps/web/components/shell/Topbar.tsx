@@ -18,7 +18,14 @@ const iconBtn = "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-muted
 
 export function StreamIndicator() {
   const s = useStreamStatus();
-  const label = s === "verbunden" ? "Live-Verbindung aktiv" : s === "verbinde" ? "Verbinde …" : "Live-Verbindung getrennt";
+  const label =
+    s === "verbunden"
+      ? "Live-Verbindung aktiv"
+      : s === "verbinde"
+        ? "Verbinde …"
+        : s === "pausiert"
+          ? "Live-Verbindung pausiert (Tab im Hintergrund) – wird beim Zurückkehren nachgeholt"
+          : "Live-Verbindung getrennt";
   return (
     <span className="inline-flex items-center gap-1.5 px-1 text-xs text-muted" title={label} role="status" aria-label={label}>
       <span
@@ -27,11 +34,11 @@ export function StreamIndicator() {
           "inline-block size-2 rounded-full",
           s === "verbunden" && "bg-up",
           s === "verbinde" && "bg-warn motion-safe:animate-pulse-soft",
-          s === "getrennt" && "border border-faint",
+          (s === "getrennt" || s === "pausiert") && "border border-faint",
         )}
       />
       <span aria-hidden className="hidden xl:inline">
-        {s === "verbunden" ? "Verbunden" : s === "verbinde" ? "Verbinde" : "Getrennt"}
+        {s === "verbunden" ? "Verbunden" : s === "verbinde" ? "Verbinde" : s === "pausiert" ? "Pausiert" : "Getrennt"}
       </span>
     </span>
   );

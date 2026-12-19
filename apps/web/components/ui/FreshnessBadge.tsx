@@ -1,15 +1,22 @@
+"use client";
 import { AlertTriangle, Clock, FlaskConical, Lock, Moon, Unplug } from "lucide-react";
 
 import { fmtAge, fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { effectiveFreshness, fmtAgo } from "@/lib/live";
+import { useNow } from "@/lib/stream";
 import type { Freshness } from "@/lib/types/core";
 
 /**
  * Aktualitätsanzeige. Grün + Puls NUR bei Status "live" (nie für veraltete Daten).
+ * Altert im Browser weiter (live → verzögert → veraltet, siehe lib/live.ts) und zeigt „vor X s“.
  * Tooltip (title) nennt Anbieter, Zeitpunkte, Verzögerung und Lizenz.
  */
 export function FreshnessBadge({ freshness, compact = false, className }: { freshness: Freshness | null | undefined; compact?: boolean; className?: string }) {
-  const f: Freshness = freshness ?? {
+  const ticking = freshness?.status === "live" || freshness?.status === "verzoegert";
+  const now = useNow(ticking ? 1000 : 30_000);
+  const aged = now ? effectiveFreshness(freshness, now) : freshness;
+  const f: Freshness = aged ?? {
     status: "keine_quelle",
     label: "Keine Quelle",
     provider: null,
@@ -28,6 +35,7 @@ export function FreshnessBadge({ freshness, compact = false, className }: { fres
     f.delay_minutes ? `Verzögerung: ${f.delay_minutes} Min.` : null,
     f.license ? `Lizenz: ${f.license}` : null,
     f.unofficial ? "Inoffizielle Quelle ohne Lizenz – nur private Nutzung" : null,
+    f.hint ?? null,
   ]
     .filter(Boolean)
     .join("\n");
@@ -35,6 +43,8 @@ export function FreshnessBadge({ freshness, compact = false, className }: { fres
   let icon: React.ReactNode = null;
   let tone = "text-muted";
   let label = f.label;
+  const ago = now && (f.status === "live" || f.status === "verzoegert") ? fmtAgo(f.age_seconds) : "";
+  if (ago && !compact) label = `${f.label} · ${ago}`;
   switch (f.status) {
     case "live":
       tone = "text-up";
