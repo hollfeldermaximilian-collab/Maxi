@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import csv
 import io
+import threading
+import time
 from datetime import date
 
 from ..util import num, utcnow
@@ -18,6 +20,11 @@ from .base import HttpProvider, NotConfigured
 NAME = "fred"
 GRAPH = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 API = "https://api.stlouisfed.org/fred"
+# fredgraph.csv (ohne Schlüssel) sperrt schnelle Abruffolgen vorübergehend (HTTP 403 vom CDN). Deshalb
+# mindestens GRAPH_SPACING Sekunden zwischen zwei Abrufen; gescheiterte Reihen holt `macro.ingest_pending` nach.
+GRAPH_SPACING = 4.0
+_graph_lock = threading.Lock()
+_graph_last = [0.0]
 
 
 class Fred(HttpProvider):
@@ -94,7 +101,15 @@ def series(series_id: str, *, vintages: bool = False, start: date | None = None)
     params = {"id": series_id}
     if start:
         params["cosd"] = str(start)
-    return parse_graph_csv(client.get(GRAPH, params, expect="text"), series_id)
+    with _graph_lock:
+        wait = GRAPH_SPACING - (time.monotonic() - _graph_last[0])
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            text = client.get(GRAPH, params, expect="text")
+        finally:
+            _graph_last[0] = time.monotonic()
+    return parse_graph_csv(text, series_id)
 
 
 def series_info(series_id: str) -> dict | None:

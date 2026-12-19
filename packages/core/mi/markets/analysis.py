@@ -126,7 +126,7 @@ def _derived_ok(sources: list[dict]) -> bool:
     if licensing.viewer_privileged():
         return True
     for s in sources:
-        if s.get("kind") != "quote" or s.get("license") == "demo":
+        if s.get("kind") != "quote" or s.get("license") in ("demo", licensing.PUBLIC_DOMAIN):
             continue
         if (s.get("provider") or "").lower() not in licensing.PUBLIC_DISPLAY_DEFAULT and not licensing.derived_public():
             return False

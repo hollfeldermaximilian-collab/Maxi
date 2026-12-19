@@ -1,6 +1,7 @@
 """Jobs des Bereichs Makro/Kalender/Institutionelle (F-MACRO).
 
 * `macro.ingest`         – Makroserien (FRED, EZB, optional Bundesbank) inkl. Vintages
+* `macro.ingest_pending` – neue oder gescheiterte Serien alle 30 Minuten nachholen
 * `macro.release_watch`  – nach fälligen Makroterminen zusätzliche Abrufe anstoßen
 * `macro.regime`         – Marktregime-Momentaufnahme
 * `macro.sentiment`      – Stimmungsradar-Momentaufnahme (Eigenbau-Index)
@@ -25,6 +26,16 @@ def macro_ingest(ctx: JobContext, payload: dict) -> dict:
     res = ingest.ingest(ctx.db, (payload or {}).get("series_ids"), heartbeat=ctx.heartbeat)
     if res.get("new_observations"):
         enqueue(ctx.db, "macro.regime", {"reason": "ingest"},
+                idem_key=f"macro.regime@ingest:{utcnow().strftime('%Y-%m-%dT%H')}")
+    return res
+
+
+@job("macro.ingest_pending", queue="io", schedule=Every(seconds=1800), timeout=600, max_attempts=1,
+     cost_category="daten", description="Neue oder zuletzt gescheiterte Makroserien nachholen")
+def macro_ingest_pending(ctx: JobContext, payload: dict) -> dict:
+    res = ingest.ingest_pending(ctx.db, limit=int((payload or {}).get("limit") or 15), heartbeat=ctx.heartbeat)
+    if res.get("new_observations"):
+        enqueue(ctx.db, "macro.regime", {"reason": "nachgeholt"},
                 idem_key=f"macro.regime@ingest:{utcnow().strftime('%Y-%m-%dT%H')}")
     return res
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sharevane – Erstinstallation auf einem frischen Server (Ubuntu 22.04/24.04 oder Debian 12), als root.
+# malinpaulainvestieren – Erstinstallation auf einem frischen Server (Ubuntu 22.04/24.04 oder Debian 12), als root.
 #
 #   curl -fsSL https://raw.githubusercontent.com/hollfeldermaximilian-collab/maxi/main/scripts/install-server.sh | bash
 #
@@ -33,7 +33,7 @@ SWAP_SIZE_GB=2
 
 usage() {
   cat <<'EOF'
-Sharevane – Server-Installation (als root)
+malinpaulainvestieren – Server-Installation (als root)
 
   curl -fsSL https://raw.githubusercontent.com/hollfeldermaximilian-collab/maxi/main/scripts/install-server.sh | bash
   bash scripts/install-server.sh [Optionen]
@@ -43,7 +43,7 @@ Optionen:
   --email ADRESSE      E-Mail für Let's Encrypt (Zertifikats-Hinweise)
   --owner NAME         Benutzername des Eigentümer-Kontos (Admin)
   --owner-email ADR    E-Mail des Eigentümer-Kontos (optional)
-  --repo URL           Git-Repository (Standard: öffentliches GitHub-Repo von Sharevane)
+  --repo URL           Git-Repository (Standard: öffentliches GitHub-Repo von malinpaulainvestieren)
   --branch NAME        Zweig (Standard: main)
   --tarball DATEI      Code aus einem hochgeladenen .tar.gz statt git verwenden
   --dir PFAD           Installationsordner (Standard: /opt/sharevane)
@@ -196,7 +196,7 @@ server_ipv4() {
 # bevor etwas läuft – kein Befehl kann versehentlich den Rest des Skripts von stdin verschlucken.
 main() {
 # ── 0. Vorprüfung ───────────────────────────────────────────────────────────
-printf '%sSharevane – Server-Installation%s\n' "$B" "$N"
+printf '%smalinpaulainvestieren – Server-Installation%s\n' "$B" "$N"
 [ "$DRY_RUN" = 1 ] && info "Trockenlauf: es wird nichts verändert."
 
 step "Vorprüfung"
@@ -256,7 +256,7 @@ elif confirm "E-Mail-Versand (für Registrierung/Passwort vergessen) jetzt einri
   ask SMTP_PORT "SMTP-Port" "587"
   ask SMTP_USER "SMTP-Benutzer" ""
   ask_secret SMTP_PASSWORD "SMTP-Passwort (Eingabe unsichtbar)"
-  ask SMTP_FROM "Absender (z. B. Sharevane <noreply@$DOMAIN>)" "Sharevane <noreply@$DOMAIN>"
+  ask SMTP_FROM "Absender (z. B. malinpaulainvestieren <noreply@$DOMAIN>)" "malinpaulainvestieren <noreply@$DOMAIN>"
 fi
 
 # ── 2. System ───────────────────────────────────────────────────────────────
@@ -356,14 +356,14 @@ EOF"
       if confirm "Der Dienst '$svc' belegt Port 80/443. Stoppen und deaktivieren?" j; then
         run systemctl disable --now "$svc"; ok "$svc gestoppt"
       else
-        die "Port 80/443 ist durch $svc belegt – Sharevane kann so nicht starten."
+        die "Port 80/443 ist durch $svc belegt – malinpaulainvestieren kann so nicht starten."
       fi
     fi
   done
 fi
-# Sonstige Programme auf 80/443 (eigene Container von Sharevane laufen über docker-proxy und sind in Ordnung)
+# Sonstige Programme auf 80/443 (eigene Container von malinpaulainvestieren laufen über docker-proxy und sind in Ordnung)
 busy="$(ss -Hltnp 2>/dev/null | awk '$4 ~ /:(80|443)$/' | grep -v docker-proxy || true)"
-[ -z "$busy" ] || warn "Port 80/443 ist belegt – Sharevane startet evtl. nicht: $(printf '%s' "$busy" | head -n1)"
+[ -z "$busy" ] || warn "Port 80/443 ist belegt – malinpaulainvestieren startet evtl. nicht: $(printf '%s' "$busy" | head -n1)"
 command -v docker >/dev/null 2>&1 || [ "$DRY_RUN" = 1 ] || die "Docker fehlt (ohne --skip-system installieren)."
 
 # ── 3. Code ─────────────────────────────────────────────────────────────────
@@ -472,7 +472,7 @@ ok "Images gebaut"
 
 step "Datenbank starten und migrieren"
 run "${COMPOSE[@]}" up -d db redis
-wait_healthy db 180 || die "Datenbank startet nicht. Protokoll: docker compose -p sharevane logs db"
+wait_healthy db 180 || die "Datenbank startet nicht. Protokoll: docker compose -p malinpaulainvestieren logs db"
 run "${COMPOSE[@]}" run --rm migrate
 ok "Datenbankschema aktuell"
 
@@ -531,10 +531,11 @@ fi
 
 step "Alle Dienste starten"
 run "${COMPOSE[@]}" up -d --remove-orphans
-run chmod 755 "$INSTALL_DIR/infra/bin/sharevane"
-run ln -sfn "$INSTALL_DIR/infra/bin/sharevane" /usr/local/bin/sharevane
+run chmod 755 "$INSTALL_DIR/infra/bin/malinpaulainvestieren" "$INSTALL_DIR/infra/bin/sharevane"
+run ln -sfn "$INSTALL_DIR/infra/bin/malinpaulainvestieren" /usr/local/bin/malinpaulainvestieren
+run ln -sfn "$INSTALL_DIR/infra/bin/sharevane" /usr/local/bin/sharevane  # früherer Name, leitet weiter
 for svc in api worker web caddy; do
-  if wait_healthy "$svc" 240; then ok "$svc läuft"; else warn "$svc ist noch nicht bereit – Protokoll: docker compose -p sharevane logs $svc"; fi
+  if wait_healthy "$svc" 240; then ok "$svc läuft"; else warn "$svc ist noch nicht bereit – Protokoll: docker compose -p malinpaulainvestieren logs $svc"; fi
 done
 
 # ── 6. Prüfen ───────────────────────────────────────────────────────────────
@@ -544,9 +545,9 @@ if [ "$DRY_RUN" = 1 ]; then
   info "[dry-run] Prüfung von http://${IP4:-<Server-IP>}/ und https://$DOMAIN/ übersprungen"
 else
   if curl -fsS -m 10 -o /dev/null "http://127.0.0.1/api/v1/system/health"; then
-    ok "Sharevane antwortet (http://${IP4:-<Server-IP>}/ – nur ansehen, Anmelden nur per HTTPS)"
+    ok "malinpaulainvestieren antwortet (http://${IP4:-<Server-IP>}/ – nur ansehen, Anmelden nur per HTTPS)"
   else
-    warn "Sharevane antwortet lokal noch nicht. Status: docker compose -p sharevane ps"
+    warn "malinpaulainvestieren antwortet lokal noch nicht. Status: docker compose -p malinpaulainvestieren ps"
   fi
   DNS_IPS="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' || true)"
   if [ -n "$IP4" ] && [[ " $DNS_IPS " == *" $IP4 "* ]]; then
@@ -558,12 +559,12 @@ else
       sleep 5
     done
     if [ "$https_ok" = 1 ]; then ok "HTTPS funktioniert: https://$DOMAIN"
-    else warn "HTTPS noch nicht bereit – Caddy versucht es automatisch weiter. Protokoll: docker compose -p sharevane logs caddy"; fi
+    else warn "HTTPS noch nicht bereit – Caddy versucht es automatisch weiter. Protokoll: docker compose -p malinpaulainvestieren logs caddy"; fi
   else
     warn "DNS: $DOMAIN zeigt noch nicht auf diesen Server (aktuell: ${DNS_IPS:-kein Eintrag}, Server: ${IP4:-?})."
     info "Bei Nexthosting im DNS der Domain eintragen: A-Record '@' → ${IP4:-<Server-IP>} und A-Record 'www' → ${IP4:-<Server-IP>}."
     info "Caddy holt das HTTPS-Zertifikat automatisch, sobald der Eintrag wirkt (meist wenige Minuten;"
-    info "nach längerer Wartezeit beschleunigt 'sharevane restart caddy' den nächsten Versuch)."
+    info "nach längerer Wartezeit beschleunigt 'malinpaulainvestieren restart caddy' den nächsten Versuch)."
   fi
 fi
 
@@ -571,7 +572,7 @@ fi
 VERSION="$(git -C "$INSTALL_DIR" rev-parse --short HEAD 2>/dev/null || echo '?')"
 cat <<EOF
 
-${B}${G}Fertig.${N} Sharevane (Version $VERSION) ist installiert in $INSTALL_DIR.
+${B}${G}Fertig.${N} malinpaulainvestieren (Version $VERSION) ist installiert in $INSTALL_DIR.
 
   Adresse:          https://$DOMAIN   (sobald der DNS-Eintrag auf ${IP4:-diesen Server} zeigt)
   Vorab ansehen:    http://${IP4:-<Server-IP>}/   (nur lesen – Anmelden geht nur über HTTPS)
@@ -587,10 +588,10 @@ ${B}Als Nächstes:${N}
        grep -E '^(SECRET_KEY|BACKUP_PASSPHRASE)=' $INSTALL_DIR/.env
 
 ${B}Bedienung:${N}
-  sharevane status          Zustand der Dienste
-  sharevane logs caddy      Protokoll (z. B. HTTPS-Zertifikat), Strg+C beendet
-  sharevane update          neue Version einspielen
-  sharevane backup jetzt    Sicherung sofort erstellen (täglich automatisch um 02:30)
+  malinpaulainvestieren status          Zustand der Dienste
+  malinpaulainvestieren logs caddy      Protokoll (z. B. HTTPS-Zertifikat), Strg+C beendet
+  malinpaulainvestieren update          neue Version einspielen
+  malinpaulainvestieren backup jetzt    Sicherung sofort erstellen (täglich automatisch um 02:30)
 EOF
 }
 

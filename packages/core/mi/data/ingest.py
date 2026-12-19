@@ -22,7 +22,7 @@ from ..models import AppSetting, Bar, CompanyProfile, Fundamental, Instrument, Q
 from ..providers import registry
 from ..providers.base import CircuitOpen, Disabled, NotConfigured, ProviderError
 from ..util import utcnow
-from . import read, store
+from . import licensing, read, store
 from .calendar import expected_sessions, market_state, session_close_utc
 from .normalize import currency_factor
 from .settings import cfg
@@ -658,25 +658,92 @@ def update_fx_reference(db: Session, *, last_n: int = 5, start: str | None = Non
         _provider_error(db, out, "ecb", exc)
         return out.as_dict()
     out.providers_used.add("ecb")
+    flags_for: dict[str, tuple[str, ...]] = {t: ("referenzkurs",) for t in rates}
+    known = {t for (t,) in db.execute(select(Instrument.ticker).where(Instrument.asset_class == "fx")).all()}
+    for ticker in sorted(known - set(rates)):
+        crossed = cross_reference_rates(ticker, rates)
+        if crossed:
+            rates[ticker] = crossed
+            flags_for[ticker] = ("referenzkurs", "berechnet")
     for ticker, rows in rates.items():
         inst = db.scalar(select(Instrument).where(Instrument.ticker == ticker, Instrument.asset_class == "fx"))
         if inst is None or not rows:
             continue
+        flags = flags_for.get(ticker, ("referenzkurs",))
         market_sources = [p for p in candidates("quote", inst, registry.QUOTES) if p != "ecb"]
         bars = [{"ts": datetime(r["ref_date"].year, r["ref_date"].month, r["ref_date"].day), "open": None,
                  "high": None, "low": None, "close": r["value"], "adj_close": None, "volume": None} for r in rows]
         if not market_sources:
-            st = store.upsert_bars(db, inst, bars, "1d", "ecb", extra_flags=("referenzkurs",))
+            st = store.upsert_bars(db, inst, bars, "1d", "ecb", extra_flags=flags)
             out.add("bars_inserted", st["inserted"])
             last = rows[-1]
             prev = rows[-2]["value"] if len(rows) > 1 else None
             q = {"price": last["value"], "reference_close": prev, "event_time": last["event_time"],
                  "reference_date": rows[-2]["ref_date"] if len(rows) > 1 else None, "currency": inst.currency,
-                 "market_state": "closed", "eod_only": True, "quality_flags": ["referenzkurs"]}
+                 "market_state": "closed", "eod_only": True, "quality_flags": list(flags)}
             res = store.upsert_quote(db, inst, q, "ecb", now=now, delay_minutes=None)
             out.add(res["status"])
         else:
             out.add("skipped_market_source")
+    return out.as_dict()
+
+
+def cross_reference_rates(ticker: str, rates: dict[str, list[dict]]) -> list[dict] | None:
+    """Kreuzkurs aus zwei EZB-Referenzkursen, z. B. USDJPY = EURJPY / EURUSD (gleicher Fixing-Tag).
+
+    Die EZB veröffentlicht nur Kurse gegen den Euro; Kreuzkurse werden daraus berechnet und als
+    "berechnet" gekennzeichnet."""
+    if len(ticker) != 6 or not ticker.isalpha():
+        return None
+    base, quote = ticker[:3].upper(), ticker[3:].upper()
+    if "EUR" in (base, quote):
+        return None
+    a, b = rates.get(f"EUR{base}"), rates.get(f"EUR{quote}")
+    if not a or not b:
+        return None
+    by_day = {r["ref_date"]: r for r in a}
+    out = []
+    for r in b:
+        ra = by_day.get(r["ref_date"])
+        if ra and ra["value"]:
+            out.append({"ref_date": r["ref_date"], "value": round(r["value"] / ra["value"], 6),
+                        "event_time": r["event_time"]})
+    return out or None
+
+
+# ============================================================== US-Renditen aus amtlichen Tageswerten
+# Board of Governors H.15 (über FRED, gemeinfrei). Nur wenn keine Marktquelle für das Instrument aktiv ist.
+RATE_SERIES = {"^IRX": "FRED:DGS3MO", "^FVX": "FRED:DGS5", "^TNX": "FRED:DGS10", "^TYX": "FRED:DGS30"}
+
+
+def update_rates_reference(db: Session, *, days: int = 400, now: datetime | None = None) -> dict:
+    """US-Staatsanleihen-Renditen (Tageswerte der Fed, H.15) als Kurs mit Flag "tageswert" und Tageskerzen."""
+    from ..macro import read as macro_read
+
+    now = now or utcnow()
+    out = Outcome()
+    for ticker, series_id in RATE_SERIES.items():
+        inst = db.scalar(select(Instrument).where(Instrument.ticker == ticker, Instrument.asset_class == "rate"))
+        if inst is None:
+            continue
+        if [p for p in candidates("quote", inst, registry.QUOTES) if p != "fred"]:
+            out.add("skipped_market_source")
+            continue
+        hist = macro_read.history(db, series_id, start=now.date() - timedelta(days=days))
+        if not hist:
+            out.add("keine_daten")
+            continue
+        out.providers_used.add("fred")
+        bars = [{"ts": datetime(d.year, d.month, d.day), "open": None, "high": None, "low": None, "close": v,
+                 "adj_close": None, "volume": None} for d, v in hist]
+        st = store.upsert_bars(db, inst, bars, "1d", "fred", extra_flags=("tageswert",), license=licensing.PUBLIC_DOMAIN)
+        out.add("bars_inserted", st["inserted"])
+        (d, v), prev = hist[-1], (hist[-2] if len(hist) > 1 else None)
+        q = {"price": v, "reference_close": prev[1] if prev else None, "event_time": datetime(d.year, d.month, d.day),
+             "reference_date": prev[0] if prev else None, "currency": inst.currency, "market_state": "closed",
+             "eod_only": True, "quality_flags": ["tageswert"]}
+        res = store.upsert_quote(db, inst, q, "fred", now=now, delay_minutes=None, license=licensing.PUBLIC_DOMAIN)
+        out.add(res["status"])
     return out.as_dict()
 
 

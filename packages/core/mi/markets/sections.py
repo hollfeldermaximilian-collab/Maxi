@@ -39,6 +39,7 @@ SECTIONS: list[tuple[str, str]] = [
     ("zinsen", "Zinsen & Anleihen"),
     ("konjunktur", "Inflation & Konjunktur"),
     ("devisen", "Devisen"),
+    ("rohstoffe", "Rohstoffe"),
     ("krypto", "Krypto"),
     ("nachrichten", "Nachrichtenlage"),
 ]
@@ -334,6 +335,23 @@ def build_rates(db: Session, now: datetime) -> Section:
                           "next": {"date": iso(pr["next"][0]), "value": pr["next"][1]} if pr["next"] else None})
         parts.append(part)
         sec.usable += 1
+    got = _summary(db, "ECB:EST/B.EU000A2X2A25.WT")
+    if got:
+        sd, s_ = got
+        v = s_["latest"]["value"]
+        sec.fact(f"Euro-Kurzfristzins €STR (Tagesgeld unter Banken): {num_de(v, 3)} % am {date_de(_ref(s_))}",
+                 [macro_source(sd, _ref(s_))], payload={"series_id": sd.series_id, "value": v})
+        sec.usable += 1
+    got = _summary(db, "ECB:IRS/M.DE.L.L40.CI.0000.EUR.N.Z")
+    if got:
+        sd, s_ = got
+        v = s_["latest"]["value"]
+        prev = (s_.get("previous") or {}).get("value")
+        txt = f"Rendite 10-jähriger Bundesanleihen: {num_de(v)} % (Durchschnitt {period_de(_ref(s_), 'm')}"
+        txt += f"; davor {num_de(prev)} %)" if prev is not None else ")"
+        sec.fact(txt, [macro_source(sd, _ref(s_))], payload={"series_id": sd.series_id, "value": v})
+        sec.usable += 1
+        parts.append(f"Bundesanleihen 10 J. {num_de(v)} %")
     # Euroraum-Zinskurve (EZB, AAA-Staatsanleihen)
     y2 = _summary(db, "ECB:YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y")
     y10 = _summary(db, "ECB:YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y")
@@ -377,6 +395,9 @@ def build_economy(db: Session, now: datetime) -> Section:
                        ("ECB:HICP/M.U2.N.XEF000.4D0.ANR", "Kerninflation Euroraum"),
                        ("ECB:LFSI/M.I10.S.UNEHRT.TOTAL0.15_74.T", "Arbeitslosigkeit Euroraum"),
                        ("ECB:MNA/Q.Y.I10.W2.S1.S1.B.B1GQ._Z._Z._Z.EUR.LR.GY", "Wachstum Euroraum"),
+                       ("ECB:HICP/M.DE.N.000000.4D0.ANR", "Inflation Deutschland"),
+                       ("ECB:LFSI/M.DE.S.UNEHRT.TOTAL0.15_74.T", "Arbeitslosigkeit Deutschland"),
+                       ("ECB:MNA/Q.Y.DE.W2.S1.S1.B.B1GQ._Z._Z._Z.XDC.LR.GY", "Wachstum Deutschland"),
                        ("FRED:CPIAUCSL", "Inflation USA"),
                        ("FRED:UNRATE", "Arbeitslosigkeit USA")):
         got = _summary(db, sid)
@@ -398,7 +419,7 @@ def build_economy(db: Session, now: datetime) -> Section:
             txt += f" – {rel} dem EZB-Inflationsziel von 2 %"
         sec.fact(txt, [macro_source(sd, _ref(s))], payload={"series_id": sid, "value": v, "previous": prev})
         sec.usable += 1
-        if sid.startswith("ECB:") and short in ("Inflation Euroraum", "Wachstum Euroraum"):
+        if sid.startswith("ECB:") and short in ("Inflation Euroraum", "Wachstum Euroraum", "Inflation Deutschland"):
             parts.append(f"{short} {num_de(v, 1)} %")
     dfr = policy_rate(db, "ECB:FM/B.U2.EUR.4F.KR.DFR.LEV", now.date())
     if hicp and dfr:
@@ -439,6 +460,51 @@ def build_fx(db: Session, now: datetime) -> Section:
         sec.fact(f"Größte Bewegung unter {len(rows)} Währungspaaren: {big['name']} {pct_de(big['change_pct'])}",
                  [quote_source(big)], payload={"instrument_id": big["instrument_id"]})
         sec.usable += 1
+    return sec
+
+
+# --------------------------------------------------------------------------- Rohstoffe
+COMMODITY_SPOT = (("FRED:DCOILBRENTEU", "Öl Brent"), ("FRED:DCOILWTICO", "Öl WTI"), ("FRED:DHHNGSP", "Erdgas Henry Hub"))
+
+
+def build_commodities(db: Session, now: datetime) -> Section:
+    """Spotpreise der U.S. Energy Information Administration (gemeinfrei) und – falls lizenzierte Kurse
+    vorliegen – die größte Bewegung unter den Rohstoff-Futures."""
+    sec = Section("rohstoffe")
+    parts = []
+    for sid, short in COMMODITY_SPOT:
+        got = _summary(db, sid)
+        if got is None:
+            sec.missing.append(f"{short} (Spotpreis EIA): keine Daten")
+            continue
+        sd, s = got
+        v = s["latest"]["value"]
+        unit = sd.unit
+        txt = f"{sd.name}: {num_de(v)} {unit} am {date_de(_ref(s))}"
+        prev = (s.get("previous") or {}).get("value")
+        bits = []
+        if prev:
+            bits.append(f"{pct_de((v / prev - 1) * 100)} ggü. Vortag")
+        m = _value_before(db, sid, 30)
+        if m and m[1]:
+            bits.append(f"{pct_de((v / m[1] - 1) * 100)} ggü. {date_de(m[0])}")
+        if bits:
+            txt += f" ({', '.join(bits)})"
+        if _stale(s):
+            sec.missing.append(f"{short}: letzter Spotpreis vom {date_de(_ref(s))} (die EIA veröffentlicht mit "
+                               f"einigen Tagen Verzug)")
+        sec.fact(txt, [macro_source(sd, _ref(s))], payload={"series_id": sid, "value": v})
+        sec.usable += 1
+        if sid != "FRED:DCOILWTICO":
+            parts.append(f"{short} {num_de(v)} {unit}")
+    rows = [r for r in asset_list(db, ["commodity"], now, spark_days=0)["items"]
+            if _usable_row(r) and r.get("change_pct") is not None]
+    if len(rows) >= 2:
+        big = max(rows, key=lambda r: abs(r["change_pct"]))
+        sec.fact(f"Größte Bewegung unter {len(rows)} Rohstoff-Futures: {big['name']} {pct_de(big['change_pct'])}",
+                 [quote_source(big)], payload={"instrument_id": big["instrument_id"]})
+    if parts:
+        sec.summarize("Spotpreise (EIA): " + "; ".join(parts) + ".")
     return sec
 
 
@@ -502,4 +568,4 @@ def build_news(db: Session, now: datetime, hours: int = 24) -> Section:
 
 
 BUILDERS = {"aktien": build_stocks, "etf": build_etfs, "zinsen": build_rates, "konjunktur": build_economy,
-            "devisen": build_fx, "krypto": build_crypto, "nachrichten": build_news}
+            "devisen": build_fx, "rohstoffe": build_commodities, "krypto": build_crypto, "nachrichten": build_news}

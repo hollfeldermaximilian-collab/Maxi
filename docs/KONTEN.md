@@ -53,7 +53,9 @@ vollständig, Kurse/Bars/Kennzahlen sind leer und tragen den Status `nicht_lizen
 Kennzahlen, Listen, Suche, Screener, Vergleich, Makroreihen und die Live-Verteilung
 (`licensing.redact_quote_payload(payload, rolle)`).
 
-Standardmäßig öffentlich (`PUBLIC_DISPLAY_DEFAULT`): `ecb`, `bundesbank`, `sec`, `synthetic` (nur Demo-Modus).
+Standardmäßig öffentlich (`PUBLIC_DISPLAY_DEFAULT`): `ecb`, `bundesbank`, `sec`, `coingecko`, `synthetic` (nur
+Demo-Modus). Zusätzlich sind Werte mit der Lizenz `public_domain` für alle sichtbar (z. B. US-Renditen der Fed, H.15,
+über FRED) – unabhängig vom Verteiler.
 Inoffizielle Quellen (z. B. Yahoo) sind nie öffentlich. Bis ein bezahlter, lizenzierter Kursanbieter angebunden ist,
 sehen Besucher und Nutzer deshalb keine Börsenkurse.
 
@@ -63,7 +65,8 @@ sehen Besucher und Nutzer deshalb keine Börsenkurse.
 | Deutsche Bundesbank | ESZB-Statistiken mit „Quelle: Deutsche Bundesbank“ frei → öffentlich | https://www.bundesbank.de/de/startseite/benutzerhinweise/nutzungsbedingungen-regelung-fuer-die-weiterverwendung-von-eszb-statistiken-613500 |
 | SEC EDGAR | Werke der US-Regierung, Fair-Access-Regeln (User-Agent) → öffentlich mit Quellenangabe; Restunsicherheit bei Drittinhalten in Einreichungen | https://www.sec.gov/os/accessing-edgar-data |
 | FRED | Gemeinfreie Reihen frei; urheberrechtlich geschützte Reihen nur nicht-kommerziell/privat → Entscheidung je Reihe über `SeriesDef.license` (VIXCLS, SAHMREALTIME, UMCSENT, BAA10Y gesperrt) | https://fred.stlouisfed.org/docs/api/terms_of_use.html |
-| CoinGecko | Demo-Plan mit Namensnennung; kommerzielle Nutzung erst mit bezahltem Plan → nicht im Standard | https://www.coingecko.com/en/api_terms |
+| CoinGecko | Kostenloser Zugang (ohne Schlüssel/Demo) erlaubt die Anzeige nur mit sichtbarer Angabe „Data provided by CoinGecko“ samt Link (steht unter jeder Krypto-Liste); kommerzielle Nutzung erst mit bezahltem Plan → öffentlich, solange die Seite nicht-kommerziell ist; sonst `PUBLIC_DISPLAY_DENY=coingecko` | https://www.coingecko.com/en/api_terms, https://docs.coingecko.com/docs/keyless-public-api |
+| EIA (über FRED) | Daten der U.S. Energy Information Administration sind gemeinfrei (FRED-Kennzeichnung „copyright-public-domain“) → Spotpreise Öl/Gas öffentlich; Futures-Kurse (CL=F, BZ=F, NG=F) bleiben lizenzpflichtig | https://www.eia.gov/about/copyrights_reuse.php |
 
 Abgeleitete Daten aus lizenzierten Kursen (Regime, Stimmung, Berechnungen der Marktanalyse wie Marktbreite
 oder ETF-Gruppen) bleiben für Besucher/Nutzer gesperrt, solange `PUBLIC_DISPLAY_DERIVED` nicht gesetzt ist, weil
@@ -71,7 +74,7 @@ viele Datenlizenzen Anzeige- und „Derived Data“-Rechte trennen.
 
 Die Gesamtmarkt-Analyse (`/v1/markets/analysis`, `mi.markets.sections`) ist öffentlich; die Schranke wirkt **je
 Fakt**: Jeder Fakt speichert seine Quellen (Anbieter, Lizenz, Datenzeit, Verweis). Besucher sehen Fakten aus EZB,
-Bundesbank, SEC, gemeinfreien FRED-Reihen und Nachrichtentitel; Fakten aus Quellen ohne öffentliches Anzeigerecht
+Bundesbank, SEC, CoinGecko (mit Pflichtangabe), gemeinfreien FRED-Reihen (z. B. Fed H.15, EIA) und Nachrichtentitel; Fakten aus Quellen ohne öffentliches Anzeigerecht
 werden je Bereich gezählt („n nur mit Lizenz“) und nie durch Ersatzwerte ersetzt. Berechnungen nur aus EZB-Reihen
 (z. B. Zinskurve 10 J. − 2 J., realer Einlagesatz) sind öffentlich.
 

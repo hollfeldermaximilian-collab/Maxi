@@ -1,23 +1,9 @@
 #!/usr/bin/env bash
-# Kurzbefehl für den Betrieb von Sharevane auf dem Server (wird von install-server.sh nach
-# /usr/local/bin/sharevane verlinkt). Alles außer den Unterbefehlen unten geht an `docker compose`.
-#
-#   sharevane status              Dienste und Zustand anzeigen
-#   sharevane logs [dienst]       Protokolle verfolgen (Strg+C beendet), z. B. sharevane logs caddy
-#   sharevane restart [dienst]    Dienste neu starten
-#   sharevane update              neue Version einspielen (scripts/update-server.sh)
-#   sharevane backup …            Sicherungen (scripts/backup-server.sh, z. B. sharevane backup jetzt)
-#   sharevane <compose-befehl>    z. B. sharevane ps, sharevane exec api …
+# Früherer Name des Server-Befehls – leitet an „malinpaulainvestieren“ weiter (gleiche Unterbefehle).
+# Legt beim ersten Aufruf als root den neuen Kurzbefehl /usr/local/bin/malinpaulainvestieren an.
 set -euo pipefail
-self="$(readlink -f "${BASH_SOURCE[0]}")"
-DIR="${SHAREVANE_DIR:-$(cd "$(dirname "$self")/../.." && pwd)}"
-compose() { exec docker compose -p sharevane -f "$DIR/infra/docker-compose.yml" --env-file "$DIR/.env" "$@"; }
-case "${1:-hilfe}" in
-  hilfe|help|-h|--help) sed -n '2,10p' "$self" | sed 's/^# \{0,1\}//' ;;
-  status) shift; docker compose -p sharevane -f "$DIR/infra/docker-compose.yml" --env-file "$DIR/.env" ps "$@"
-          curl -fsS -m 5 -o /dev/null http://127.0.0.1/api/v1/system/health && echo "Sharevane antwortet." || echo "Sharevane antwortet nicht." ;;
-  logs) shift; compose logs -f --tail 100 "$@" ;;
-  update) shift; exec bash "$DIR/scripts/update-server.sh" "$@" ;;
-  backup) shift; exec bash "$DIR/scripts/backup-server.sh" "$@" ;;
-  *) compose "$@" ;;
-esac
+here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+if [ "$(id -u)" = 0 ] && [ ! -e /usr/local/bin/malinpaulainvestieren ]; then
+  ln -sfn "$here/malinpaulainvestieren" /usr/local/bin/malinpaulainvestieren 2>/dev/null || true
+fi
+exec "$here/malinpaulainvestieren" "$@"

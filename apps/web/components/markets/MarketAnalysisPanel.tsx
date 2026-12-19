@@ -11,7 +11,7 @@ import type { AnalysisFact, AnalysisSection, AnalysisSource, MarketAnalysis } fr
 
 import { useMarketAnalysis } from "./hooks";
 
-type Focus = "aktien" | "etf" | "zinsen" | "konjunktur" | "devisen" | "krypto" | "nachrichten";
+type Focus = "aktien" | "etf" | "zinsen" | "konjunktur" | "devisen" | "rohstoffe" | "krypto" | "nachrichten";
 
 function sourceTime(s: AnalysisSource): string | null {
   if (!s.as_of) return null;

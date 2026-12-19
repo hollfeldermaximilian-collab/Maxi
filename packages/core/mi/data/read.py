@@ -15,7 +15,7 @@ erweiterte Funktionen in diesem Modul, Eigentümer F-DATA). Signaturen sind stab
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pandas as pd
 from sqlalchemy import and_, func, or_, select
@@ -77,19 +77,38 @@ def instruments(db: Session, *, asset_class: str | None = None, membership: str 
 
 
 # --------------------------------------------------------------------------- Kurse
-def quote_view(q: Quote | None, inst: Instrument | None = None) -> dict:
-    """JSON-sichere Kursdarstellung inkl. Aktualität (Vertrag für API/Frontend)."""
-    if q is not None and (licensing.is_locked(q) or not licensing.viewer_can(q.provider, q.license)):
-        return _locked_view(q, inst)
-    mic = calendar_mic_for(inst.asset_class, inst.mic) if inst else None
+# Tageswerte amtlicher Quellen (keine handelbaren Kurse): Aktualität nach Veröffentlichungsrhythmus statt
+# Börsenzeiten – sonst stünden sie während der Handelszeit dauerhaft auf „veraltet“.
+DAILY_FLAGS = {"referenzkurs": (timedelta(days=5), "Referenzkurs"), "tageswert": (timedelta(days=6), "Tageswert")}
+
+
+def quote_freshness(q: Quote | None, inst: Instrument | None = None, *, mic: str | None = None,
+                    now: datetime | None = None) -> dict:
+    """Aktualität eines Kurses (Vertrag Freshness); Referenz-/Tageswerte nach Alter statt Handelszeit."""
+    flags = set(q.quality_flags or []) if q is not None else set()
+    daily = next((DAILY_FLAGS[f] for f in DAILY_FLAGS if f in flags), None)
+    if mic is None and inst is not None:
+        mic = calendar_mic_for(inst.asset_class, inst.mic)
     fr = freshness.assess(
         event_time=q.event_time if q else None,
         received_at=q.received_at if q else None,
         provider=q.provider if q else None,
         license=q.license if q else None,
         delay_minutes=q.delay_minutes if q else None,
-        mic=mic,
+        mic=None if daily else mic,
+        now=now,
+        max_age=daily[0] if daily else None,
     )
+    if daily and fr.get("status") == "schluss":
+        fr["label"] = daily[1]
+    return fr
+
+
+def quote_view(q: Quote | None, inst: Instrument | None = None) -> dict:
+    """JSON-sichere Kursdarstellung inkl. Aktualität (Vertrag für API/Frontend)."""
+    if q is not None and (licensing.is_locked(q) or not licensing.viewer_can(q.provider, q.license)):
+        return _locked_view(q, inst)
+    fr = quote_freshness(q, inst)
     out = {
         "instrument_id": inst.id if inst else (q.instrument_id if q else None),
         "ticker": inst.ticker if inst else None,
@@ -149,7 +168,7 @@ def bar_license_condition():
     allowed = licensing.allowed_providers_filter()
     if allowed is None:
         return None
-    return or_(Bar.license == "demo",
+    return or_(Bar.license.in_(["demo", licensing.PUBLIC_DOMAIN]),
                and_(Bar.provider.in_(sorted(allowed)), or_(Bar.license.is_(None), Bar.license != "unofficial")))
 
 

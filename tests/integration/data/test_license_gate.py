@@ -46,12 +46,15 @@ def test_can_view_rules(monkeypatch):
     assert not licensing.can_view("user", "twelvedata", "licensed")
     assert licensing.can_view("user", "ecb", "public") and licensing.can_view(None, "sec", "public")
     assert licensing.can_view(None, "synthetic", "demo")
-    assert not licensing.can_view(None, "coingecko", "public")  # Demo-Tarif: keine öffentliche Anzeige
+    assert licensing.can_view(None, "coingecko", "public")  # Anzeige mit Pflichtangabe „Data provided by CoinGecko“
+    assert licensing.can_view(None, "fred", licensing.PUBLIC_DOMAIN)  # gemeinfreie Werte, gleich welcher Verteiler
+    assert not licensing.can_view(None, "fred", "public")  # FRED pauschal nicht (Rechte Dritter je Reihe)
     assert not licensing.can_view(None, None, None)
     monkeypatch.setenv("PUBLIC_DISPLAY_PROVIDERS", "twelvedata")
     assert licensing.can_view("user", "twelvedata", "licensed")
-    monkeypatch.setenv("PUBLIC_DISPLAY_DENY", "ecb")
+    monkeypatch.setenv("PUBLIC_DISPLAY_DENY", "ecb,coingecko")
     assert not licensing.can_view(None, "ecb", "public")
+    assert not licensing.can_view(None, "coingecko", "public")
     # Inoffizielle Quellen nie öffentlich, auch nicht per Freigabe
     monkeypatch.setenv("PUBLIC_DISPLAY_PROVIDERS", "yahoo_public")
     assert not licensing.can_view(None, "yahoo_public", "unofficial")

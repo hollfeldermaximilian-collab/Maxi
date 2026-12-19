@@ -1,7 +1,7 @@
 "use client";
 import { Lock } from "lucide-react";
 
-import { providerName } from "@/lib/providers";
+import { providerAttribution, providerName } from "@/lib/providers";
 import type { Freshness } from "@/lib/types/core";
 
 const STATUS_TEXT: Record<string, string> = {
@@ -35,6 +35,10 @@ export function SourceSummary({ items, className }: { items: (Freshness | null |
     groups.set(key, g);
   }
   const list = [...groups.values()].sort((a, b) => b.count - a.count);
+  const attributions = list
+    .filter((g) => !g.locked)
+    .map((g) => providerAttribution(g.key.split("|")[0]))
+    .filter((a): a is { text: string; href: string } => a !== null);
   return (
     <div className={className}>
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted">
@@ -52,6 +56,11 @@ export function SourceSummary({ items, className }: { items: (Freshness | null |
                   : ""}
             </span>
           </span>
+        ))}
+        {attributions.map((a) => (
+          <a key={a.href} href={a.href} target="_blank" rel="noopener noreferrer" className="text-fg underline underline-offset-2">
+            {a.text}
+          </a>
         ))}
         {none ? (
           <span className="text-faint">

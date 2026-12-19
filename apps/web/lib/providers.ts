@@ -20,3 +20,13 @@ export function providerName(provider: string | null | undefined): string | null
   if (!provider) return null;
   return NAMES[provider.toLowerCase()] ?? provider;
 }
+
+/** Pflicht-Quellenangaben einzelner Anbieter (Wortlaut und Link laut deren Bedingungen). */
+const ATTRIBUTION: Record<string, { text: string; href: string }> = {
+  coingecko: { text: "Data provided by CoinGecko", href: "https://www.coingecko.com/" },
+};
+
+export function providerAttribution(provider: string | null | undefined): { text: string; href: string } | null {
+  if (!provider) return null;
+  return ATTRIBUTION[provider.toLowerCase()] ?? null;
+}

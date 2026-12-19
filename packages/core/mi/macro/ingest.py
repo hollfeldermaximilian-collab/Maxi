@@ -303,3 +303,27 @@ def ingest(db: Session, series_ids: list[str] | None = None, *, heartbeat=None) 
         summary[r["status"]] = summary.get(r["status"], 0) + 1
     new_obs = sum(int(r.get("inserted") or 0) + int(r.get("revised") or 0) for r in results)
     return {"summary": summary, "new_observations": new_obs, "results": results}
+
+
+def pending(db: Session) -> list[str]:
+    """Serien, die noch nie erfolgreich abgerufen wurden oder deren letzter Abruf scheiterte
+    (z. B. neu im Katalog nach einem Update oder vorübergehend gesperrt)."""
+    out = []
+    for sd in catalog.all_series():
+        if not sd.available or sd.provider == "none" or not provider_enabled(sd.provider):
+            continue
+        row = db.get(MacroSeries, sd.series_id)
+        meta = (row.meta or {}) if row is not None else {}
+        if row is None or not meta.get("last_success_at") or meta.get("last_error"):
+            out.append(sd.series_id)
+    return out
+
+
+def ingest_pending(db: Session, *, limit: int = 15, heartbeat=None) -> dict:
+    """Holt fehlende/gescheiterte Serien nach (höchstens `limit` je Lauf)."""
+    ids = pending(db)[:max(1, limit)]
+    if not ids:
+        return {"summary": {}, "new_observations": 0, "results": [], "pending": 0}
+    res = ingest(db, ids, heartbeat=heartbeat)
+    res["pending"] = len(ids)
+    return res

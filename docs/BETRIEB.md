@@ -1,4 +1,4 @@
-# Betrieb – Sharevane
+# Betrieb – malinpaulainvestieren
 
 Anleitung für neue Betreiber: von einem leeren Server bis „Quelle konfiguriert, echte Daten mit
 Zeitstempel sichtbar“. Die Plattform ist **privat und für eine Person gedacht**. Sie wird nicht

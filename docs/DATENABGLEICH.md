@@ -1,6 +1,6 @@
 # Datenabgleich mit dem Markt
 
-Dieses Dokument beschreibt, wie Sharevane die eigenen Daten mit unabhängigen Quellen abgleicht (Job
+Dieses Dokument beschreibt, wie malinpaulainvestieren die eigenen Daten mit unabhängigen Quellen abgleicht (Job
 `data.reconcile`). Es hält außerdem das Ergebnis des Abgleichs mit **echten Marktdaten** vor dem Online-Gang fest.
 Alle Zahlen stammen aus diesem Lauf und lassen sich mit den genannten Quellen nachprüfen. Es gibt keine
 geschätzten oder erfundenen Werte.
@@ -138,7 +138,7 @@ Die einzige Ausnahme sind VOD.L und SHEL.L. Bereinigungsfaktor sowie YTD- und 1-
 | YTD-Rendite | +4,38 pp | +4,79 pp |
 | 1-Jahres-Rendite | +4,48 pp | +4,86 pp |
 
-**Ursache:** Yahoo bereinigt Dividenden bei Pence-Titeln um den Faktor 100 zu schwach. Beispiel VOD.L am Ex-Tag 05.06.2025: Dividende 1,9542 p bei einem Vortagesschluss von 75,88 p. Richtig ist ein Faktor von 1 − 1,9542/75,88 = **0,974246**; Yahoo liefert 0,999742. Sharevane berechnet den Faktor selbst und liegt richtig. Zur Gegenprobe: Bei SAP.DE stimmt der Faktor mit Yahoo exakt überein (0,991043).
+**Ursache:** Yahoo bereinigt Dividenden bei Pence-Titeln um den Faktor 100 zu schwach. Beispiel VOD.L am Ex-Tag 05.06.2025: Dividende 1,9542 p bei einem Vortagesschluss von 75,88 p. Richtig ist ein Faktor von 1 − 1,9542/75,88 = **0,974246**; Yahoo liefert 0,999742. malinpaulainvestieren berechnet den Faktor selbst und liegt richtig. Zur Gegenprobe: Bei SAP.DE stimmt der Faktor mit Yahoo exakt überein (0,991043).
 
 Leitzinsen: Die gespeicherten Werte entsprechen den Rohwerten der Quelle.
 
@@ -177,7 +177,7 @@ Zu jedem Punkt gibt es einen Regressionstest: `tests/unit/data/test_market_fixes
 - **Fundamentaldaten:** SEC war nicht erreichbar, deshalb gibt es keine echten Fundamentaldaten. Die Prüfungen von Marktkapitalisierung und KGV/KBV/Dividendenrendite wurden mit echten Daten übersprungen und nur mit Unit-Tests abgesichert.
 - **Anbieter A vs. B:** Mit nur einer Kursquelle (Yahoo, inoffiziell) fehlt der Kreuzvergleich für Aktien, Indizes und ETFs. Er läuft automatisch, sobald zwei Kursanbieter mit Schlüssel aktiv sind.
 - **Futures vs. Spot:** Die Basis und die Rollzeitpunkte führen zu Abweichungen von mehreren Prozent; die Schwelle ist entsprechend weit (3 % / 10 %).
-- **Yahoo-Konventionen:** Am Ex-Tag ist der Referenzschluss um die Dividende bereinigt. `adjclose` von Pence-Titeln ist falsch, Sharevane rechnet selbst.
+- **Yahoo-Konventionen:** Am Ex-Tag ist der Referenzschluss um die Dividende bereinigt. `adjclose` von Pence-Titeln ist falsch, malinpaulainvestieren rechnet selbst.
 - **Krypto-Historie:** Die öffentliche CoinGecko-API liefert höchstens 365 Tage.
 - **Feiertage:** Anleihemarkt-Feiertage (SIFMA), an denen die NYSE handelt, kennt der Kalender `XCBF_RATES` nicht.
 - **Lizenz:** Yahoo ist inoffiziell und wird nur dem Eigentümer angezeigt (`mi.data.licensing`). Öffentlich angezeigt werden nur Quellen, die das erlauben.

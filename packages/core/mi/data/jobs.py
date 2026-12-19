@@ -227,14 +227,23 @@ def corporate_actions(ctx: JobContext, payload: dict) -> dict:
     return out
 
 
-@job("data.fx_reference", queue="io", schedule=Cron("25 16 * * 1-5", tz="Europe/Berlin"), timeout=120,
+@job("data.fx_reference", queue="io", schedule=Every(seconds=3600), timeout=120,
      max_attempts=3, priority=5, provider="ecb",
-     description="EZB-Referenzkurse (Tagesfixing 14:15 MEZ, Veröffentlichung ca. 16:00 MEZ)")
+     description="EZB-Referenzkurse (Tagesfixing 14:15 MEZ, Veröffentlichung ca. 16:00 MEZ; stündlich geprüft, "
+                 "Kreuzkurse daraus berechnet)")
 def fx_reference(ctx: JobContext, payload: dict) -> dict:
     if (s := _skip_demo()):
         return s
     return _notify_alerts(ctx, ingest.update_fx_reference(ctx.db, last_n=int(payload.get("last_n") or 5),
                                                            start=payload.get("start")))
+
+
+@job("data.rates_reference", queue="io", schedule=Every(seconds=3600), timeout=120, max_attempts=2, priority=6,
+     description="US-Renditen als Tageswerte der Fed (H.15, gemeinfrei) – nur ohne aktive Marktquelle")
+def rates_reference(ctx: JobContext, payload: dict) -> dict:
+    if (s := _skip_demo()):
+        return s
+    return ingest.update_rates_reference(ctx.db)
 
 
 @job("data.enrich_profiles", queue="io", schedule=Every(seconds=21600), timeout=900, max_attempts=2, priority=7,

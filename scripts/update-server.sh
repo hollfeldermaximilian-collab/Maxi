@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Sharevane – neue Version auf dem Server einspielen (als root), ohne Datenverlust.
+# malinpaulainvestieren – neue Version auf dem Server einspielen (als root), ohne Datenverlust.
 #
-#   sharevane update                 (Kurzbefehl, nach der Installation vorhanden)
+#   malinpaulainvestieren update                 (Kurzbefehl, nach der Installation vorhanden)
 #   bash /opt/sharevane/scripts/update-server.sh [Optionen]
 #
 # Ablauf: Sicherung der Datenbank → neuer Code (git pull bzw. --tarball) → fehlende Einstellungen
@@ -20,7 +20,7 @@ PREV_REV=""
 
 usage() {
   cat <<'TXT'
-Sharevane – Update (als root)
+malinpaulainvestieren – Update (als root)
 
   bash scripts/update-server.sh [Optionen]
 
@@ -56,7 +56,7 @@ ok() { printf '    %s✓%s %s\n' "$G" "$N" "$*"; }
 warn() { printf '    %s!%s %s\n' "$Y" "$N" "$*" >&2; }
 die() { printf '\n%sFehler:%s %s\n' "$R" "$N" "$*" >&2; exit 1; }
 # shellcheck disable=SC2154  # rc wird im Trap selbst gesetzt
-trap 'rc=$?; printf "\n%sAbbruch%s in Zeile %s (Exit %s).\n" "$R" "$N" "$LINENO" "$rc" >&2; [ -z "$PREV_REV" ] || printf "Zurück zur vorherigen Version: sharevane update --rollback\n" >&2' ERR
+trap 'rc=$?; printf "\n%sAbbruch%s in Zeile %s (Exit %s).\n" "$R" "$N" "$LINENO" "$rc" >&2; [ -z "$PREV_REV" ] || printf "Zurück zur vorherigen Version: malinpaulainvestieren update --rollback\n" >&2' ERR
 run() {
   if [ "$DRY_RUN" = 1 ]; then printf '    [dry-run] %s\n' "$*"; return 0; fi
   "$@"
@@ -65,11 +65,11 @@ run() {
 health_check() {
   if [ "$DRY_RUN" = 1 ]; then info "[dry-run] Gesundheitsprüfung übersprungen"; return 0; fi
   for _ in $(seq 1 40); do
-    if curl -fsS -m 5 -o /dev/null http://127.0.0.1/api/v1/system/health; then ok "Sharevane antwortet"; return 0; fi
+    if curl -fsS -m 5 -o /dev/null http://127.0.0.1/api/v1/system/health; then ok "malinpaulainvestieren antwortet"; return 0; fi
     sleep 3
   done
-  warn "Sharevane antwortet nach 2 Minuten noch nicht. Zustand: sharevane status · Protokolle: sharevane logs api"
-  [ -z "$PREV_REV" ] || warn "Zurück zur vorherigen Version: sharevane update --rollback"
+  warn "malinpaulainvestieren antwortet nach 2 Minuten noch nicht. Zustand: malinpaulainvestieren status · Protokolle: malinpaulainvestieren logs api"
+  [ -z "$PREV_REV" ] || warn "Zurück zur vorherigen Version: malinpaulainvestieren update --rollback"
   return 1
 }
 
@@ -82,7 +82,7 @@ main() {
   STATE_DIR="$INSTALL_DIR/.update"
   COMPOSE=(docker compose -p sharevane -f "$INSTALL_DIR/infra/docker-compose.yml" --env-file "$ENV_FILE")
 
-  printf '%sSharevane – Update%s (%s)\n' "$B" "$N" "$INSTALL_DIR"
+  printf '%smalinpaulainvestieren – Update%s (%s)\n' "$B" "$N" "$INSTALL_DIR"
   [ "$DRY_RUN" = 0 ] || info "Trockenlauf: es wird nichts verändert."
   if [ "$(id -u)" != 0 ] && [ "$DRY_RUN" = 0 ]; then die "Bitte als root ausführen."; fi
   [ -f "$INSTALL_DIR/infra/docker-compose.yml" ] || die "Keine Installation in $INSTALL_DIR gefunden (--dir angeben)."
@@ -98,7 +98,7 @@ main() {
     info "Code → ${prev:0:12}"
     run git -C "$INSTALL_DIR" checkout --quiet --detach "$prev"
     warn "Datenbank-Migrationen werden NICHT automatisch zurückgenommen. Startet die alte Version mit dem"
-    warn "neuen Schema nicht, die Sicherung von vor dem Update einspielen: sharevane backup liste"
+    warn "neuen Schema nicht, die Sicherung von vor dem Update einspielen: malinpaulainvestieren backup liste"
     run "${COMPOSE[@]}" build
     run "${COMPOSE[@]}" up -d --remove-orphans
     health_check
@@ -162,9 +162,9 @@ main() {
     [ "$DRY_RUN" = 1 ] || chmod 600 "$ENV_FILE"
   fi
   ok "$added neue Einstellung(en) mit Standardwert ergänzt"
-  # Anzeigename: frühere Standards „Sharevane“ / „Malin Paula Investieren“ → „malinpaulainvestieren“
+  # Anzeigename: frühere Standards „malinpaulainvestieren“ / „Malin Paula Investieren“ → „malinpaulainvestieren“
   # (selbst gewählte Namen bleiben)
-  if [ -f "$ENV_FILE" ] && grep -Eq '^APP_NAME="?(Sharevane|Malin Paula Investieren)"?$' "$ENV_FILE"; then
+  if [ -f "$ENV_FILE" ] && grep -Eq '^APP_NAME="?(malinpaulainvestieren|Malin Paula Investieren)"?$' "$ENV_FILE"; then
     if [ "$DRY_RUN" = 1 ]; then info "[dry-run] APP_NAME → malinpaulainvestieren"
     else sed -i 's/^APP_NAME=.*$/APP_NAME="malinpaulainvestieren"/' "$ENV_FILE"; ok "Anzeigename: malinpaulainvestieren"; fi
   fi
@@ -181,10 +181,14 @@ main() {
 
   step "Dienste neu starten"
   run "${COMPOSE[@]}" up -d --remove-orphans
+  if [ -f "$INSTALL_DIR/infra/bin/malinpaulainvestieren" ]; then
+    run chmod 755 "$INSTALL_DIR/infra/bin/malinpaulainvestieren" "$INSTALL_DIR/infra/bin/sharevane"
+    run ln -sfn "$INSTALL_DIR/infra/bin/malinpaulainvestieren" /usr/local/bin/malinpaulainvestieren
+  fi
   [ ! -f "$INSTALL_DIR/infra/bin/sharevane" ] || run ln -sfn "$INSTALL_DIR/infra/bin/sharevane" /usr/local/bin/sharevane
   health_check
   run docker image prune -f
-  printf '\n%s%sUpdate fertig.%s Bei Problemen: sharevane update --rollback\n' "$B" "$G" "$N"
+  printf '\n%s%sUpdate fertig.%s Bei Problemen: malinpaulainvestieren update --rollback\n' "$B" "$G" "$N"
 }
 
 main < /dev/null

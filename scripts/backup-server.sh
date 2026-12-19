@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Sharevane – Sicherungen auf dem Server bedienen (als root). Kurzbefehl: sharevane backup …
+# malinpaulainvestieren – Sicherungen auf dem Server bedienen (als root). Kurzbefehl: malinpaulainvestieren backup …
 #
 # Täglich um BACKUP_TIME (Standard 02:30) sichert der Dienst "backup" die Datenbank verschlüsselt
 # (AES-256, Schlüssel BACKUP_PASSPHRASE aus .env) ins Docker-Volume sharevane_backups; 14 Stück
 # (BACKUP_KEEP) werden aufgehoben, wöchentlich läuft eine Probe-Wiederherstellung.
 #
-#   sharevane backup jetzt                    Sicherung sofort erstellen
-#   sharevane backup liste                    vorhandene Sicherungen anzeigen
-#   sharevane backup test                     Probe-Wiederherstellung in eine Wegwerf-Datenbank
-#   sharevane backup kopieren <ordner>        Sicherungen auf den Server-Datenträger kopieren
+#   malinpaulainvestieren backup jetzt                    Sicherung sofort erstellen
+#   malinpaulainvestieren backup liste                    vorhandene Sicherungen anzeigen
+#   malinpaulainvestieren backup test                     Probe-Wiederherstellung in eine Wegwerf-Datenbank
+#   malinpaulainvestieren backup kopieren <ordner>        Sicherungen auf den Server-Datenträger kopieren
 #                                             (von dort z. B. per scp auf den eigenen Rechner holen)
-#   sharevane backup wiederherstellen <datei|latest>
+#   malinpaulainvestieren backup wiederherstellen <datei|latest>
 #                                             Datenbank aus einer Sicherung ERSETZEN (fragt nach)
 set -Eeuo pipefail
 DIR="${SV_DIR:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
@@ -32,7 +32,7 @@ case "$cmd" in
     echo "Kopiert nach $ziel. Auf den eigenen Rechner holen: scp -r root@<Server-IP>:$ziel ."
     echo "Die Dateien sind verschlüsselt – ohne BACKUP_PASSPHRASE aus $DIR/.env nicht lesbar." ;;
   wiederherstellen)
-    datei="${1:?Datei angeben (siehe: sharevane backup liste) oder latest}"
+    datei="${1:?Datei angeben (siehe: malinpaulainvestieren backup liste) oder latest}"
     echo "ACHTUNG: Die aktuelle Datenbank wird durch die Sicherung '$datei' ersetzt."
     printf 'Zum Fortfahren WIEDERHERSTELLEN eintippen: ' > /dev/tty
     IFS= read -r antwort < /dev/tty

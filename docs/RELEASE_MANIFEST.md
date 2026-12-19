@@ -1,4 +1,4 @@
-# Release-Manifest – Sharevane 1.0.0
+# Release-Manifest – malinpaulainvestieren 1.0.0
 
 Stand 19.12.2026. Nach Pflichtenheft Kap. 01 gehört jede nicht oder nur teilweise erfüllte Anforderung hierher,
 mit Begründung und nächstem Schritt. Behauptet wird nur, was ein Test oder ein Live-Lauf belegt. Die Nachweise stehen in

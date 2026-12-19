@@ -1,4 +1,4 @@
-"""Veraltet-Wächter: erkennt, wenn Kurse während der Handelszeit nicht mehr nachkommen (Sharevane online).
+"""Veraltet-Wächter: erkennt, wenn Kurse während der Handelszeit nicht mehr nachkommen (malinpaulainvestieren online).
 
 Ziel: Die Seite zeigt nie stundenlang (oder tagelang) alte Kurse als aktuell. Der Job
 `data.staleness_watch` läuft jede Minute im Worker und prüft je Handelsplatz-Gruppe:

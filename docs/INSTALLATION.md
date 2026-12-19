@@ -1,6 +1,6 @@
-# Sharevane auf einem eigenen Server installieren
+# malinpaulainvestieren auf einem eigenen Server installieren
 
-Diese Anleitung ist für alle, die Sharevane öffentlich unter einer eigenen Domain betreiben wollen,
+Diese Anleitung ist für alle, die malinpaulainvestieren öffentlich unter einer eigenen Domain betreiben wollen,
 ohne Server-Profi zu sein. Den Großteil erledigt **ein einziger Befehl**. Was du selbst tun musst,
 steht unten in **Fett**.
 
@@ -94,7 +94,7 @@ Alte A- oder AAAA-Einträge, die auf etwas anderes zeigen (z. B. Webspace oder P
 
 Die Änderung braucht meist wenige Minuten, selten bis zu 24 Stunden. Sobald sie wirkt, holt der
 Webserver (Caddy) das HTTPS-Zertifikat **von selbst**. Du musst nichts neu starten.
-Wenn es nach mehr als einer Stunde immer noch nicht klappt: `sharevane restart caddy`.
+Wenn es nach mehr als einer Stunde immer noch nicht klappt: `malinpaulainvestieren restart caddy`.
 
 **Vorher schon ansehen:** Unter `http://45.142.112.74/` ist die Seite sofort erreichbar, aber nur
 zum Lesen. Anmelden und Ändern geht absichtlich nur über HTTPS mit der Domain, damit Passwörter
@@ -107,7 +107,7 @@ nie unverschlüsselt übertragen werden.
    Authenticator-App scannen (z. B. Aegis, Google Authenticator, 2FAS) und die
    Wiederherstellungscodes sicher aufbewahren.
 3. **Impressum** unter *Einstellungen › Persönliches* eintragen. Eine öffentliche Seite in
-   Deutschland braucht ein Impressum, und Sharevane erfindet keine Angaben.
+   Deutschland braucht ein Impressum, und malinpaulainvestieren erfindet keine Angaben.
 4. **Kursanbieter-Schlüssel** unter *Einstellungen › Datenquellen & Schlüssel* eintragen. Der
    Schlüssel bleibt verschlüsselt auf dem Server und wird nie an Browser ausgeliefert.
    Kurse öffentlich anzeigen darfst du nur mit einem Tarif, der das erlaubt (meist „Business“).
@@ -136,17 +136,17 @@ Nach der Installation gibt es auf dem Server den Kurzbefehl `sharevane`:
 
 | Befehl | Wirkung |
 |---|---|
-| `sharevane status` | Zustand aller Dienste und ob die Seite antwortet |
-| `sharevane logs` | laufende Protokolle aller Dienste (Strg+C beendet) |
-| `sharevane logs caddy` | Protokoll des Webservers, z. B. zum HTTPS-Zertifikat |
-| `sharevane restart api` | einen Dienst neu starten |
-| `sharevane update` | neue Version einspielen |
-| `sharevane backup jetzt` | Sicherung sofort erstellen |
+| `malinpaulainvestieren status` | Zustand aller Dienste und ob die Seite antwortet |
+| `malinpaulainvestieren logs` | laufende Protokolle aller Dienste (Strg+C beendet) |
+| `malinpaulainvestieren logs caddy` | Protokoll des Webservers, z. B. zum HTTPS-Zertifikat |
+| `malinpaulainvestieren restart api` | einen Dienst neu starten |
+| `malinpaulainvestieren update` | neue Version einspielen |
+| `malinpaulainvestieren backup jetzt` | Sicherung sofort erstellen |
 
 ## 8. Updates
 
 ```bash
-sharevane update
+malinpaulainvestieren update
 ```
 
 Das Update läuft so ab:
@@ -164,7 +164,7 @@ Deine Daten bleiben dabei erhalten.
 **Wenn nach einem Update etwas nicht geht:**
 
 ```bash
-sharevane update --rollback
+malinpaulainvestieren update --rollback
 ```
 
 Damit kommt der vorherige Code-Stand zurück. Hat das Update die Datenbank umgebaut und die alte
@@ -179,18 +179,18 @@ Version startet nicht mehr, spielst du die Sicherung von vor dem Update ein (sie
 
 | Befehl | Wirkung |
 |---|---|
-| `sharevane backup liste` | vorhandene Sicherungen anzeigen |
-| `sharevane backup jetzt` | sofort sichern |
-| `sharevane backup test` | Probe-Wiederherstellung (die echten Daten bleiben unberührt) |
-| `sharevane backup kopieren /root/sicherungen` | Sicherungen in einen Ordner auf dem Server kopieren |
-| `sharevane backup wiederherstellen latest` | **Datenbank durch die neueste Sicherung ersetzen** (fragt vorher nach) |
+| `malinpaulainvestieren backup liste` | vorhandene Sicherungen anzeigen |
+| `malinpaulainvestieren backup jetzt` | sofort sichern |
+| `malinpaulainvestieren backup test` | Probe-Wiederherstellung (die echten Daten bleiben unberührt) |
+| `malinpaulainvestieren backup kopieren /root/sicherungen` | Sicherungen in einen Ordner auf dem Server kopieren |
+| `malinpaulainvestieren backup wiederherstellen latest` | **Datenbank durch die neueste Sicherung ersetzen** (fragt vorher nach) |
 
 **Kopie außer Haus (wichtig, nicht automatisiert):** Die Sicherungen liegen auf demselben Server.
 Fällt der Server komplett aus, sind sie mit weg. Hol dir deshalb regelmäßig eine Kopie auf deinen
 eigenen Rechner. Auf dem Server:
 
 ```bash
-sharevane backup kopieren /root/sicherungen
+malinpaulainvestieren backup kopieren /root/sicherungen
 ```
 
 Danach auf deinem Rechner, im Terminal bzw. in der PowerShell, *nicht* auf dem Server:
@@ -201,13 +201,13 @@ scp -r root@45.142.112.74:/root/sicherungen .
 
 **Auf einem neuen Server wiederherstellen:**
 
-1. Dort Sharevane wie oben installieren.
+1. Dort malinpaulainvestieren wie oben installieren.
 2. In `/opt/sharevane/.env` die alten Werte von `SECRET_KEY` und `BACKUP_PASSPHRASE` eintragen.
 3. `sharevane up -d` ausführen.
 4. Die Sicherungsdatei in den Sicherungsdienst kopieren:
-   `docker cp mi-….dump.enc $(sharevane ps -q backup):/backups/`
+   `docker cp mi-….dump.enc $(malinpaulainvestieren ps -q backup):/backups/`
    Die `.sha256`-Datei mit kopieren.
-5. `sharevane backup wiederherstellen mi-….dump.enc` ausführen.
+5. `malinpaulainvestieren backup wiederherstellen mi-….dump.enc` ausführen.
 
 ## 10. Fehlerbehebung
 
@@ -216,8 +216,8 @@ scp -r root@45.142.112.74:/root/sicherungen .
 | `Permission denied` beim SSH-Login | Passwort falsch. Im Kundenbereich ein neues root-Passwort setzen oder die Web-Konsole nutzen |
 | „Nicht unterstütztes System“ | Server im Kundenbereich mit Ubuntu 24.04/22.04 oder Debian 12 neu aufsetzen |
 | Domain zeigt eine andere Seite oder gar nichts | DNS prüfen (Abschnitt 5). Auf dem Server zeigt `getent hosts malinpaulainvestieren.com` die IP, auf die die Domain gerade zeigt |
-| Browser meldet „unsicher“ / kein Zertifikat | DNS stimmt noch nicht oder ist noch nicht verbreitet. `sharevane logs caddy` zeigt den Grund |
-| Seite lädt nicht, `sharevane status` zeigt „unhealthy“ | `sharevane logs api` bzw. `sharevane logs web` ansehen, dann `sharevane restart api` |
+| Browser meldet „unsicher“ / kein Zertifikat | DNS stimmt noch nicht oder ist noch nicht verbreitet. `malinpaulainvestieren logs caddy` zeigt den Grund |
+| Seite lädt nicht, `malinpaulainvestieren status` zeigt „unhealthy“ | `malinpaulainvestieren logs api` bzw. `malinpaulainvestieren logs web` ansehen, dann `malinpaulainvestieren restart api` |
 | Anmelden über `http://<IP>` geht nicht | Absicht: Anmelden nur über `https://<Domain>` |
 | Admin-Passwort vergessen | `sharevane run --rm api python -m mi_api.cli reset-password --username admin` |
 | 2FA-Gerät verloren | Wiederherstellungscode nutzen. Ohne Code: `sharevane run --rm api python -m mi_api.cli reset-2fa --username admin` |
@@ -255,7 +255,7 @@ scp -r root@45.142.112.74:/root/sicherungen .
 
 - **DNS-Einträge** setzt du selbst (Abschnitt 5).
 - **Impressum, Datenschutzerklärung und Lizenz des Kursanbieters** liegen in deiner Verantwortung.
-  Sharevane bietet die Felder an, füllt sie aber nicht aus.
+  malinpaulainvestieren bietet die Felder an, füllt sie aber nicht aus.
 - **Kopien der Sicherungen außer Haus** holst du selbst (Abschnitt 9).
 - **E-Mail-Versand** braucht ein Postfach mit SMTP-Zugang. Ohne ihn gibt es keine Bestätigungs-
   und Passwort-E-Mails.

@@ -1,4 +1,4 @@
-# Sharevane – öffentlicher Betrieb auf einem eigenen Server (VPS, 4 GB RAM, 2 Kerne).
+# malinpaulainvestieren – öffentlicher Betrieb auf einem eigenen Server (VPS, 4 GB RAM, 2 Kerne).
 #
 #   Erstinstallation:  sudo bash scripts/install-server.sh      (siehe docs/INSTALLATION.md)
 #   Aktualisieren:     sudo bash scripts/update-server.sh

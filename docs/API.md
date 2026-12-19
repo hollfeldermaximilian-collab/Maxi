@@ -1,4 +1,4 @@
-# API – Sharevane
+# API – malinpaulainvestieren
 
 Versionierte REST-API unter `/v1` (im Browser über dieselbe Herkunft: `/api/v1/...`; Caddy bzw. das Next-Rewrite
 leiten `/api/*` an die API weiter). Maschinenlesbar: [`packages/contracts/openapi.json`](../packages/contracts/openapi.json),

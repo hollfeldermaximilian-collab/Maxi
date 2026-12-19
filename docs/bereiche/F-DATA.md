@@ -52,7 +52,8 @@ widersprüchliche/unplausible Werte gehen in die Quarantäne und fließen nicht 
 | `data.intraday_bars` | 5 Min. (Handelszeit) | Intraday für Leitindizes/Favoriten |
 | `data.fundamentals` | 150 s | rotierende Fundamentaldaten (SEC → FMP → Finnhub → AV) |
 | `data.corporate_actions` | 06:40 | Splits/Dividenden, Neuberechnung `adj_close` |
-| `data.fx_reference` | Mo–Fr 16:25 | EZB-Referenzkurse |
+| `data.fx_reference` | stündlich | EZB-Referenzkurse (Veröffentlichung ca. 16:00 MEZ) und daraus berechnete Kreuzkurse |
+| `data.rates_reference` | stündlich | US-Renditen als Tageswerte der Fed (H.15 über FRED, gemeinfrei), nur ohne aktive Marktquelle |
 | `data.enrich_profiles` | 6 h | Profile/Sektoren |
 | `data.quality_check` | stündlich | Lücken, veraltete Kurse → Alarm `daten` |
 | `data.usage_flush` | 60 s | Nutzungszähler → `api_usage` |

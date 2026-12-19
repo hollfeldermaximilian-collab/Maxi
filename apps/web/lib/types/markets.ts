@@ -189,7 +189,7 @@ export type AnalysisFact = {
 };
 
 export type AnalysisSection = {
-  key: "aktien" | "etf" | "zinsen" | "konjunktur" | "devisen" | "krypto" | "nachrichten" | string;
+  key: "aktien" | "etf" | "zinsen" | "konjunktur" | "devisen" | "rohstoffe" | "krypto" | "nachrichten" | string;
   title: string;
   summary: string | null;
   facts: AnalysisFact[];

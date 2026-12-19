@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Kurzbefehl für den Betrieb von malinpaulainvestieren auf dem Server (wird von install-server.sh nach
+# /usr/local/bin/malinpaulainvestieren verlinkt; der frühere Befehl `sharevane` leitet hierher weiter).
+# Alles außer den Unterbefehlen unten geht an `docker compose`. Intern heißt das Docker-Projekt weiter
+# „sharevane“ (Datenbank-Volumes!) – das ist nur technisch und nirgends sichtbar.
+#
+#   malinpaulainvestieren status              Dienste und Zustand anzeigen
+#   malinpaulainvestieren logs [dienst]       Protokolle verfolgen (Strg+C beendet), z. B. malinpaulainvestieren logs caddy
+#   malinpaulainvestieren restart [dienst]    Dienste neu starten
+#   malinpaulainvestieren update              neue Version einspielen (scripts/update-server.sh)
+#   malinpaulainvestieren backup …            Sicherungen (scripts/backup-server.sh, z. B. malinpaulainvestieren backup jetzt)
+#   malinpaulainvestieren <compose-befehl>    z. B. malinpaulainvestieren ps, malinpaulainvestieren exec api …
+set -euo pipefail
+self="$(readlink -f "${BASH_SOURCE[0]}")"
+DIR="${SHAREVANE_DIR:-$(cd "$(dirname "$self")/../.." && pwd)}"
+compose() { exec docker compose -p sharevane -f "$DIR/infra/docker-compose.yml" --env-file "$DIR/.env" "$@"; }
+case "${1:-hilfe}" in
+  hilfe|help|-h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$self" ;;
+  status) shift; docker compose -p sharevane -f "$DIR/infra/docker-compose.yml" --env-file "$DIR/.env" ps "$@"
+          curl -fsS -m 5 -o /dev/null http://127.0.0.1/api/v1/system/health && echo "malinpaulainvestieren antwortet." || echo "malinpaulainvestieren antwortet nicht." ;;
+  logs) shift; compose logs -f --tail 100 "$@" ;;
+  update) shift; exec bash "$DIR/scripts/update-server.sh" "$@" ;;
+  backup) shift; exec bash "$DIR/scripts/backup-server.sh" "$@" ;;
+  *) compose "$@" ;;
+esac

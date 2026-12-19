@@ -1,4 +1,4 @@
-"""Zugriffsregeln für den Live-Stream (Sharevane öffentlich).
+"""Zugriffsregeln für den Live-Stream (malinpaulainvestieren öffentlich).
 
 Drei Betrachter-Klassen:
 * Besucher (role None) – nur öffentliche Kanäle; Kurse nur aus Quellen mit Anzeigelizenz.

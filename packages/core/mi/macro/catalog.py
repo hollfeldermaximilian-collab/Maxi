@@ -23,6 +23,7 @@ CATEGORIES = {
     "curve": "Zinskurve",
     "financial": "Finanzierungsbedingungen",
     "fx": "Devisen",
+    "commodities": "Rohstoffe",
     "pmi": "Einkaufsmanager",
 }
 
@@ -80,21 +81,28 @@ SERIES: list[SeriesDef] = [
          tags=("headline",)),
     _ecb("HICP/M.U2.N.XEF000.4D0.ANR", "Kerninflation Euroraum (HVPI ohne Energie, Nahrung, Alkohol, Tabak)",
          "% ggü. Vorjahr", "m", "inflation"),
+    _ecb("HICP/M.DE.N.000000.4D0.ANR", "Verbraucherpreise Deutschland (HVPI)", "% ggü. Vorjahr", "m", "inflation",
+         region="DE"),
     # Arbeitsmarkt
     _fred("UNRATE", "Arbeitslosenquote USA", "%", "m", "labor", tags=("headline",)),
     _fred("PAYEMS", "Beschäftigte außerhalb der Landwirtschaft USA", "Tsd. Personen", "m", "labor", "diff",
           "Tsd. ggü. Vormonat"),
     _fred("ICSA", "Erstanträge auf Arbeitslosenhilfe USA", "Anzahl", "w", "labor"),
     _ecb("LFSI/M.I10.S.UNEHRT.TOTAL0.15_74.T", "Arbeitslosenquote Euroraum", "%", "m", "labor", tags=("headline",)),
+    _ecb("LFSI/M.DE.S.UNEHRT.TOTAL0.15_74.T", "Arbeitslosenquote Deutschland", "%", "m", "labor", region="DE"),
     # Wachstum
     _fred("GDPC1", "Reales BIP USA", "Mrd. USD (verkettet 2017)", "q", "growth", "yoy", "% ggü. Vorjahr",
           tags=("headline",)),
     _ecb("MNA/Q.Y.I10.W2.S1.S1.B.B1GQ._Z._Z._Z.EUR.LR.GY", "Reales BIP Euroraum", "% ggü. Vorjahr", "q", "growth",
          tags=("headline",)),
+    _ecb("MNA/Q.Y.DE.W2.S1.S1.B.B1GQ._Z._Z._Z.XDC.LR.GY", "Reales BIP Deutschland", "% ggü. Vorjahr", "q", "growth",
+         region="DE"),
     # Leitzinsen
     _fred("DFEDTARU", "Leitzins Fed (Obergrenze Zielspanne)", "%", "d", "rates", tags=("headline",)),
     _ecb("FM/B.U2.EUR.4F.KR.DFR.LEV", "EZB-Einlagesatz", "%", "d", "rates", tags=("headline",)),
     _ecb("FM/B.U2.EUR.4F.KR.MRR_FR.LEV", "EZB-Hauptrefinanzierungssatz", "%", "d", "rates"),
+    _ecb("EST/B.EU000A2X2A25.WT", "Euro-Kurzfristzins €STR (Tagesgeld unter Banken)", "%", "d", "rates",
+         note="Von der EZB selbst berechnet und veröffentlicht"),
     # Stimmung & Vertrauen
     _fred("UMCSENT", "Verbraucherstimmung USA (Uni Michigan)", "Index 1966:Q1=100", "m", "confidence",
           license="copyright", note="Urheberrecht University of Michigan – nur private Anzeige"),
@@ -118,6 +126,14 @@ SERIES: list[SeriesDef] = [
     # Devisen
     _fred("DTWEXBGS", "Breiter US-Dollar-Index (Fed)", "Index Jan 2006=100", "d", "fx"),
     _ecb("EXR/D.USD.EUR.SP00.A", "EUR/USD Referenzkurs der EZB", "USD je EUR", "d", "fx"),
+    # Rohstoffe: Spotpreise der U.S. Energy Information Administration (gemeinfrei, über FRED) –
+    # KEINE Terminkontrakte (CL=F/BZ=F/NG=F sind Futures und brauchen eine Börsenlizenz)
+    _fred("DCOILBRENTEU", "Rohöl Brent – Spotpreis Europa (EIA)", "USD/Barrel", "d", "commodities"),
+    _fred("DCOILWTICO", "Rohöl WTI – Spotpreis Cushing (EIA)", "USD/Barrel", "d", "commodities"),
+    _fred("DHHNGSP", "Erdgas Henry Hub – Spotpreis (EIA)", "USD/MMBtu", "d", "commodities"),
+    # Rendite deutscher Staatsanleihen (Konvergenzkriterium, Monatsdurchschnitt; EZB)
+    _ecb("IRS/M.DE.L.L40.CI.0000.EUR.N.Z", "Rendite Bundesanleihen 10 Jahre (Monatsdurchschnitt)", "%", "m",
+         "financial", region="DE"),
     # Zinskurve USA
     *[_fred(k, f"US-Staatsanleihen {lbl}", "%", "d", "curve", tenor_months=m)
       for k, lbl, m in [("DGS1MO", "1 Monat", 1), ("DGS3MO", "3 Monate", 3), ("DGS6MO", "6 Monate", 6),

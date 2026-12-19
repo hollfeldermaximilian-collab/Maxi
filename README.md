@@ -6,7 +6,7 @@ nichts gekauft werden, und sie gibt keine Anlageberatung: Prognosen und Einordnu
 Versprechen. Die Plattform sammelt Marktdaten aus rechtmäßig nutzbaren Quellen, rechnet nachvollziehbar und zeigt zu
 jedem Wert Quelle und Zeitpunkt. Öffentlich angezeigt werden nur Daten, deren Lizenz das erlaubt.
 
-> Technischer Name in Docker, Pfaden und Befehlen bleibt `sharevane` (z. B. `/opt/sharevane`, `sharevane update`),
+> Technischer Name in Docker, Pfaden und Befehlen bleibt `sharevane` (z. B. `/opt/sharevane`, `malinpaulainvestieren update`),
 > damit Daten-Volumes und Installation erhalten bleiben.
 
 Sie aktualisiert sich serverseitig, auch wenn kein Browser offen ist.

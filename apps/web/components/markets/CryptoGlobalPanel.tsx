@@ -47,7 +47,13 @@ export function CryptoGlobalPanel() {
         ) : null}
         <p className="flex flex-wrap items-center gap-2 text-xs text-faint">
           {d.source === "berechnet" ? <Badge tone="warning">berechnet</Badge> : <Badge tone="neutral">Anbieter</Badge>}
-          <span>{d.source === "berechnet" ? d.scope : "Quelle: CoinGecko (aus der Datenbank)"}</span>
+          {d.source === "berechnet" ? (
+            <span>{d.scope}</span>
+          ) : (
+            <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer" className="text-fg underline underline-offset-2">
+              Data provided by CoinGecko
+            </a>
+          )}
           {d.as_of ? <span>· Stand {fmtDateTime(d.as_of)}</span> : null}
         </p>
       </div>

@@ -1,4 +1,4 @@
-# Testbericht – Sharevane 1.0.0
+# Testbericht – malinpaulainvestieren 1.0.0
 
 Stand 19.12.2026 · Grundsatz aus Kap. 19: „Keine Behauptung vollständiger Funktion ohne Nachweis.“
 Was hier nicht steht, gilt als nicht nachgewiesen. Offene Punkte stehen im [Release-Manifest](RELEASE_MANIFEST.md).

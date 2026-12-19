@@ -265,7 +265,7 @@ class Connection:
         local = url.startswith(("ws://127.0.0.1", "ws://localhost"))
         async with websockets.connect(url, additional_headers=ad.headers() or None, open_timeout=15,
                                       ping_interval=20, ping_timeout=20, close_timeout=5, max_size=2 ** 22,
-                                      user_agent_header="Sharevane-Live", proxy=None if local else True) as ws:
+                                      user_agent_header="malinpaulainvestieren-Live", proxy=None if local else True) as ws:
             self.ws = ws
             self.connected = True
             self.connected_at = utcnow()

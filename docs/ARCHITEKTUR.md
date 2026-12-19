@@ -1,4 +1,4 @@
-# Architektur – Sharevane
+# Architektur – malinpaulainvestieren
 
 Private Markt- und Investmentplattform für genau eine Person. Dieses Dokument beschreibt den Aufbau.
 Für Installation, Backup und Wiederherstellung siehe [BETRIEB.md](BETRIEB.md), für Quellen und Lizenzen

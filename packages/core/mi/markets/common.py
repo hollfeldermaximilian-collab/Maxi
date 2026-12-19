@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 from sqlalchemy.orm import Session
 
-from ..data import freshness, licensing, read
+from ..data import licensing, read
 from ..data.calendar import market_state
 from ..models import Instrument, Quote, utcnow
 from ..util import num
@@ -155,10 +155,7 @@ def row_view(db: Session, inst: Instrument, q: Quote | None, now: datetime | Non
     view = read.quote_view(q, inst)
     locked = view.get("freshness", {}).get("status") == licensing.STATUS
     if now is not None and not locked:  # Aktualität konsistent zum Auswertungszeitpunkt bewerten
-        view["freshness"] = freshness.assess(
-            event_time=q.event_time if q else None, received_at=q.received_at if q else None,
-            provider=q.provider if q else None, license=q.license if q else None,
-            delay_minutes=q.delay_minutes if q else None, mic=mic_for(inst), now=now)
+        view["freshness"] = read.quote_freshness(q, inst, mic=mic_for(inst), now=now)
     ref = reference_close(db, inst, q, now)
     price = view.get("price")
     chg, chg_pct = change_vs_reference(price, ref["value"])

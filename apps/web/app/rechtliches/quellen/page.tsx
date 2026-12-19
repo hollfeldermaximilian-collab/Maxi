@@ -24,13 +24,19 @@ const SOURCES: { name: string; attribution: string; use: string; href: string }[
   {
     name: "Federal Reserve Bank of St. Louis (FRED)",
     attribution: "Quelle: FRED, Federal Reserve Bank of St. Louis",
-    use: "Gemeinfreie Wirtschaftsreihen öffentlich; urheberrechtlich geschützte Reihen nur für den Betreiber.",
+    use: "Gemeinfreie Wirtschaftsreihen öffentlich (u. a. US-Renditen der Federal Reserve, H.15); urheberrechtlich geschützte Reihen nur für den Betreiber.",
     href: "https://fred.stlouisfed.org/docs/api/terms_of_use.html",
+  },
+  {
+    name: "U.S. Energy Information Administration (EIA)",
+    attribution: "Quelle: U.S. Energy Information Administration, über FRED",
+    use: "Spotpreise für Rohöl (Brent, WTI) und Erdgas (Henry Hub); gemeinfreie Daten der US-Regierung.",
+    href: "https://www.eia.gov/about/copyrights_reuse.php",
   },
   {
     name: "CoinGecko",
     attribution: "Data provided by CoinGecko",
-    use: "Kryptowerte – öffentlich erst mit kommerziellem Plan des Betreibers, bis dahin nur für den Betreiber.",
+    use: "Kryptowerte (kostenloser Zugang, nicht-kommerzielle Seite) – mit sichtbarer Quellenangabe und Link.",
     href: "https://www.coingecko.com/en/api_terms",
   },
 ];

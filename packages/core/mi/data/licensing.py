@@ -31,10 +31,15 @@ SYSTEM = "system"
 STATUS = "nicht_lizenziert"
 LABEL = "Nur mit lizenzierter Datenquelle verfügbar"
 
-# Konservativ: nur Quellen, deren Bedingungen öffentliche Anzeige mit Quellenangabe ausdrücklich
-# erlauben (EZB, Bundesbank, SEC EDGAR = gemeinfreie US-Behördendaten) sowie synthetische Demo-Daten.
-# CoinGecko (Demo-Tarif) und FRED (Urheberrechte Dritter je Reihe) sind NICHT enthalten – siehe Doku.
-PUBLIC_DISPLAY_DEFAULT = frozenset({"ecb", "bundesbank", "sec", "synthetic"})
+# Nur Quellen, deren Bedingungen öffentliche Anzeige mit Quellenangabe erlauben: EZB, Bundesbank, SEC EDGAR
+# (gemeinfreie US-Behördendaten), CoinGecko (kostenloser Zugang: Anzeige NUR mit sichtbarer Angabe „Data provided
+# by CoinGecko“ samt Link; gilt für eine nicht-kommerzielle Seite – wer mit der Seite Geld verdient, braucht einen
+# CoinGecko-Bezahltarif oder sperrt sie mit PUBLIC_DISPLAY_DENY=coingecko) sowie synthetische Demo-Daten.
+# FRED ist NICHT pauschal enthalten (Urheberrechte Dritter je Reihe) – gemeinfreie Reihen werden je Reihe
+# freigegeben (`macro_viewable`) bzw. als Lizenz PUBLIC_DOMAIN gespeichert.
+PUBLIC_DISPLAY_DEFAULT = frozenset({"ecb", "bundesbank", "sec", "coingecko", "synthetic"})
+# Lizenzwert für Werte, die selbst gemeinfrei sind (z. B. US-Renditen der Fed, H.15) – unabhängig vom Verteiler
+PUBLIC_DOMAIN = "public_domain"
 
 ATTRIBUTION = {
     "ecb": "Quelle: Europäische Zentralbank (EZB), ECB Data Portal",
@@ -66,7 +71,7 @@ def can_view(role: str | None, provider: str | None, license: str | None = None)
     """Darf ein Nutzer mit `role` (None/"besucher" = ohne Konto) einen Wert dieser Quelle sehen?"""
     if is_privileged(role):
         return True
-    if license == "demo":
+    if license in ("demo", PUBLIC_DOMAIN):
         return True
     if license == "unofficial" or not provider:
         return False

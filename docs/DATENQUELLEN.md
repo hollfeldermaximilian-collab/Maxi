@@ -63,7 +63,20 @@ Rangfolge bei Widersprüchen: licensed > public > unofficial; gleichrangige Wide
 ## Was ohne Schlüssel funktioniert
 * **CoinGecko** (Krypto-Kurse, Gesamtmarkt), **EZB** (EUR-Referenzkurse als `referenzkurs`, Makroreihen),
   **FRED-CSV** (aktueller Datenstand), **Bundesbank**, **RSS/Podcasts/Blogs**, **YouTube-Kanal-RSS**.
-* Aktien/ETF/Indizes/Rohstoffe haben ohne Schlüssel **keine lizenzierte Quelle** → Status `keine_quelle`
+* Öffentlich sichtbar ohne Konto (Stand Dez. 2026, live geprüft):
+  * **Devisen:** 13 EUR-Paare als EZB-Referenzkurs (`referenzkurs`), 5 Kreuzkurse (z. B. USD/JPY = EUR/JPY ÷ EUR/USD)
+    daraus berechnet (`berechnet`); Job `data.fx_reference` stündlich.
+  * **US-Renditen** (^IRX, ^FVX, ^TNX, ^TYX): Tageswerte der Fed (H.15: DGS3MO, DGS5, DGS10, DGS30) als `tageswert`,
+    Lizenz `public_domain`; Job `data.rates_reference` stündlich, nur ohne aktive Marktquelle.
+  * **Deutschland** (EZB): HVPI `HICP/M.DE.N.000000.4D0.ANR`, Arbeitslosenquote `LFSI/M.DE.S.UNEHRT.TOTAL0.15_74.T`,
+    BIP `MNA/Q.Y.DE.W2.S1.S1.B.B1GQ._Z._Z._Z.XDC.LR.GY`, Rendite Bundesanleihen 10 J. `IRS/M.DE.L.L40.CI.0000.EUR.N.Z`
+    (Monatsdurchschnitt); **€STR** `EST/B.EU000A2X2A25.WT`.
+  * **Rohstoffe:** Spotpreise der EIA über FRED (DCOILBRENTEU, DCOILWTICO, DHHNGSP) – Marktanalyse/Makro, nicht in
+    der Futures-Tabelle.
+  * **Krypto:** CoinGecko mit Pflichtangabe „Data provided by CoinGecko“.
+* `fredgraph.csv` sperrt schnelle Abruffolgen kurzzeitig (HTTP 403): Abstand ≥ 4 s je Abruf; gescheiterte und neue
+  Reihen holt `macro.ingest_pending` alle 30 Minuten nach.
+* Aktien/ETF/Indizes/Rohstoff-Futures haben ohne Schlüssel **keine lizenzierte Quelle** → Status `keine_quelle`
   (kein Live-Status ohne Quelle). Yahoo kann bewusst per `ENABLE_YAHOO_PUBLIC=true` bzw. Schalter freigegeben
   werden; Kurse sind dann als „inoffiziell“ markiert.
 
