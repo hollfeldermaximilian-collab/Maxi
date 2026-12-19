@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from ..analytics.technical import timeframes
 from ..data import read
 from ..data.calendar import market_state
+from ..data.licensing import viewer_privileged
 from ..models import Bar, CompanyProfile, Instrument, Score, Signal
 from ..util import clean
 
@@ -42,7 +43,8 @@ def mic_of(inst: Instrument) -> str | None:
 
 
 def _latest_scores(db: Session, ids: list[int]) -> dict[int, dict]:
-    if not ids:
+    # Rankings/Scores sind dem Eigentümer vorbehalten (Besucher/Nutzer sehen keine Scores)
+    if not ids or not viewer_privileged():
         return {}
     rows = db.execute(select(Score.instrument_id, Score.total, Score.rating, Score.as_of)
                       .where(Score.instrument_id.in_(ids), Score.is_latest.is_(True))).all()
@@ -176,8 +178,12 @@ def bars_for_range(db: Session, inst: Instrument, rng: str = "1Y", interval: str
             loaded, fallback = ld, True
             notes.append("Keine Intraday-Kerzen vorhanden – Tageskerzen werden angezeigt.")
     if loaded is None:
+        locked = read.bars_locked(db, inst.id, "1d") or read.bars_locked(
+            db, inst.id, timeframes.DB_INTERVAL.get(prefs[0], "1d"))
         return {"instrument_id": inst.id, "range": rng, "interval": interval or prefs[0], "items": [],
-                "adjusted": adjusted, "note": "Keine Kursdaten vorhanden", "currency": inst.currency,
+                "adjusted": adjusted, "currency": inst.currency,
+                "status": "nicht_lizenziert" if locked else "keine_daten",
+                "note": "Nur mit lizenzierter Datenquelle verfügbar" if locked else "Keine Kursdaten vorhanden",
                 "freshness": (read.quotes(db, [inst.id]).get(inst.id) or {}).get("freshness")}
     df = loaded.df
     if rng == "1D" and loaded.timeframe in timeframes.INTRADAY:

@@ -13,6 +13,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from mi import settings_store
+from mi.data.licensing import viewer_privileged
 from mi.jobs import enqueue
 from mi.models import Instrument, News, NewsCluster, User, utcnow
 from mi.models_news import GRAPH_RELATIONS, GraphEdge, NewsSource, NewsTheme, NewsThemeObservation
@@ -25,11 +26,22 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from ..deps import client_ip, current_user, get_db, require_admin
+from ..deps import client_ip, get_db, optional_user, require_admin
 from ..errors import ApiError, not_found
 from ..pagination import Page
 
-router = APIRouter(tags=["Nachrichten"], dependencies=[Depends(current_user)])
+PUBLIC_NEWS_FIELDS = ("id", "title", "url", "source", "source_key", "provider", "media_type", "media_type_label",
+                      "language", "published_at", "received_at", "time_known", "instrument_ids", "instruments")
+
+
+def public_news_view(v: dict) -> dict:
+    """Öffentliche Sicht: Titel, Quelle, Zeit, Link (keine Zusammenfassungen, Bewertungen, KI-Felder)."""
+    out = {k: v.get(k) for k in PUBLIC_NEWS_FIELDS}
+    out["restricted"] = True
+    return out
+
+
+router = APIRouter(tags=["Nachrichten"], dependencies=[Depends(optional_user)])
 
 INFO_TYPES = ("bestaetigt", "geruecht", "meinung", "prognose")
 
@@ -71,6 +83,8 @@ def list_news(
     collapse: bool = Query(False, description="Je Ereigniscluster nur die relevanteste Meldung"),
     db: Session = Depends(get_db),
 ):
+    if not viewer_privileged():  # Bewertungen sind Eigentümerfunktionen – Filter darauf ignorieren
+        info_type, min_relevance, min_credibility, cluster_id, collapse = None, None, None, None, False
     stmt = select(News)
     if instrument_id is not None:
         stmt = nread.instrument_filter(stmt, instrument_id)
@@ -121,13 +135,16 @@ def list_news(
                 seen.add(n.cluster_id)
             uniq.append(n)
         rows = uniq
-    out = page.result(nread.views(db, rows), total)
+    views = nread.views(db, rows)
+    if not viewer_privileged():
+        views = [public_news_view(v) for v in views]
+    out = page.result(views, total)
     out["filters"] = {"min_credibility_effective": floor,
                       "min_score_for_signals": credibility.min_score_for_signals()}
     return clean(out)
 
 
-@router.get("/news/clusters")
+@router.get("/news/clusters", dependencies=[Depends(require_admin)])
 def list_clusters(
     page: Page = Depends(),
     instrument_id: int | None = Query(None),
@@ -158,7 +175,7 @@ def list_clusters(
     return clean(page.result(items, total))
 
 
-@router.get("/news/clusters/{cluster_id}")
+@router.get("/news/clusters/{cluster_id}", dependencies=[Depends(require_admin)])
 def get_cluster(cluster_id: int, db: Session = Depends(get_db)):
     c = db.get(NewsCluster, cluster_id)
     if c is None:
@@ -172,7 +189,7 @@ def get_cluster(cluster_id: int, db: Session = Depends(get_db)):
     return clean(view)
 
 
-@router.get("/news/sentiment")
+@router.get("/news/sentiment", dependencies=[Depends(require_admin)])
 def news_sentiment(
     instrument_id: int | None = Query(None),
     days: int = Query(14, ge=1, le=90),
@@ -279,7 +296,7 @@ def _ov_view(ov) -> dict | None:
     return None
 
 
-@router.get("/news/sources")
+@router.get("/news/sources", dependencies=[Depends(require_admin)])
 def list_sources(
     page: Page = Depends(),
     media_type: str | None = Query(None, max_length=32),
@@ -311,7 +328,7 @@ def list_sources(
     return clean(out)
 
 
-@router.get("/news/sources/feeds")
+@router.get("/news/sources/feeds", dependencies=[Depends(require_admin)])
 def list_feeds(db: Session = Depends(get_db)):
     """Abrufzustand aller konfigurierten Quellen (RSS, Finnhub, YouTube, Podcasts, Reddit)."""
     states = {s["key"]: s for s in sources.feed_states(db)}
@@ -332,7 +349,7 @@ def list_feeds(db: Session = Depends(get_db)):
                   "settings_endpoint": "/v1/settings/social_sources"})
 
 
-@router.get("/news/sources/youtube/search")
+@router.get("/news/sources/youtube/search", dependencies=[Depends(require_admin)])
 def youtube_channel_search(q: str = Query(..., min_length=2, max_length=100),
                            user: User = Depends(require_admin)):
     """Kanalsuche über die offizielle YouTube Data API (Suche nach Videos, Kanäle daraus abgeleitet)."""
@@ -418,6 +435,8 @@ def get_news(news_id: int, db: Session = Depends(get_db)):
     if n is None:
         raise not_found("Meldung")
     v = nread.views(db, [n])[0]
+    if not viewer_privileged():  # Besucher/Nutzer: nur Titel, Quelle, Zeit, Link
+        return clean(public_news_view(v))
     rf = n.relevance_factors or {}
     v["relevance_factors_detail"] = {k: rf.get(k) for k in ("neuigkeit", "exposition", "glaubwuerdigkeit",
                                                             "ereignisgroesse", "ereignisbegriffe",
@@ -440,7 +459,7 @@ def get_news(news_id: int, db: Session = Depends(get_db)):
 
 
 # --------------------------------------------------------------------------- Trend Scout
-@router.get("/trends")
+@router.get("/trends", dependencies=[Depends(require_admin)])
 def list_trends(
     status: Literal["aufkommend", "wachsend", "stabil", "abklingend", "ruhend"] | None = Query(None),
     include_inactive: bool = Query(False),
@@ -463,7 +482,7 @@ def list_trends(
                            "Wachstum = Meldungen der letzten 7 Tage ÷ vorige 7 Tage.")})
 
 
-@router.get("/trends/{theme_id}")
+@router.get("/trends/{theme_id}", dependencies=[Depends(require_admin)])
 def get_trend(theme_id: int, db: Session = Depends(get_db)):
     th = db.get(NewsTheme, theme_id)
     if th is None:
@@ -491,7 +510,7 @@ class EdgeIn(BaseModel):
     valid_to: date | None = None
 
 
-@router.get("/graph/{instrument_id}")
+@router.get("/graph/{instrument_id}", dependencies=[Depends(require_admin)])
 def get_graph(instrument_id: int, depth: int = Query(2, ge=1, le=3),
               include_unconfirmed: bool = Query(True), db: Session = Depends(get_db)):
     if db.get(Instrument, instrument_id) is None:

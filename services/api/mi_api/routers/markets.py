@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
+from mi.data import licensing
 from mi.markets import analysis as m_analysis
 from mi.markets.assets import ALLOWED, asset_list, crypto_global, fx_matrix
 from mi.markets.breadth import breadth
@@ -14,10 +15,10 @@ from mi.markets.rotation import rotation
 from mi.util import clean
 from sqlalchemy.orm import Session
 
-from ..deps import current_user, get_db
+from ..deps import get_db, optional_user
 from ..errors import ApiError
 
-router = APIRouter(prefix="/markets", tags=["Märkte"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/markets", tags=["Märkte"], dependencies=[Depends(optional_user)])
 
 
 def _universe(u: str | None) -> str | None:
@@ -96,6 +97,8 @@ def get_crypto_global(db: Session = Depends(get_db)):
 @router.get("/analysis")
 def get_analysis(db: Session = Depends(get_db)):
     """Letzte veröffentlichte (regelbasierte) Marktanalyse mit Fakten und Evidenz."""
+    if not licensing.derived_public():  # aus Kursdaten abgeleitet → Lizenz-Schranke
+        return {"analysis": None, **licensing.locked_block("Marktanalyse")}
     a = m_analysis.latest(db)
     if a is None:
         return {"status": "keine_analyse", "reason": "Noch keine Marktanalyse – sie entsteht, sobald Indexkurse vorliegen.",

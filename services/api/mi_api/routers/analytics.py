@@ -1,4 +1,7 @@
-"""Router Analytik (F-INSTRUMENT): DCF, Multiples, Methodenvergleich, Unternehmensvergleich."""
+"""Router Analytik (F-INSTRUMENT): DCF, Multiples, Methodenvergleich, Unternehmensvergleich.
+
+Öffentlich lesbar (Vergleich, Multiples, DCF-Rechner); gespeicherte DCF-Modelle sind persönlich.
+Kurs-/Kennzahlwerte unterliegen der Lizenz-Schranke (`mi.data.licensing`)."""
 from __future__ import annotations
 
 from typing import Any
@@ -14,10 +17,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..deps import current_user, get_db
+from ..deps import current_user, get_db, optional_user, optional_user_csrf, require_verified
 from ..errors import ApiError, not_found
 
-router = APIRouter(prefix="/analytics", tags=["Analytik"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/analytics", tags=["Analytik"], dependencies=[Depends(optional_user)])
 
 
 class Adjustment(BaseModel):
@@ -69,7 +72,7 @@ def _run_dcf(db: Session, inp: DcfInputs) -> dict:
 
 
 @router.post("/dcf")
-def post_dcf(inp: DcfInputs, db: Session = Depends(get_db)):
+def post_dcf(inp: DcfInputs, db: Session = Depends(get_db), user: User | None = Depends(optional_user_csrf)):
     """Deterministischer DCF mit Sensitivitätsmatrix WACC × g (keine Speicherung)."""
     return clean(_run_dcf(db, inp))
 
@@ -114,7 +117,7 @@ def list_models(instrument_id: int | None = None, db: Session = Depends(get_db),
 
 
 @router.post("/dcf/models", status_code=201)
-def save_model(body: SaveModel, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def save_model(body: SaveModel, db: Session = Depends(get_db), user: User = Depends(require_verified)):
     if read.instrument(db, body.instrument_id) is None:
         raise not_found("Instrument")
     inp = body.inputs.model_copy(update={"instrument_id": body.instrument_id})
@@ -128,7 +131,7 @@ def save_model(body: SaveModel, db: Session = Depends(get_db), user: User = Depe
 
 
 @router.delete("/dcf/models/{mid}", status_code=204)
-def delete_model(mid: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def delete_model(mid: int, db: Session = Depends(get_db), user: User = Depends(require_verified)):
     row = db.get(DcfModel, mid)
     if row is None or row.user_id != user.id:
         raise not_found("DCF-Modell")

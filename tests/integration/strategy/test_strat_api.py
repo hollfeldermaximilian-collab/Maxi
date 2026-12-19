@@ -23,8 +23,11 @@ def _seed(db, helpers, n=220):
 
 def test_requires_login(anon):
     assert anon.get("/v1/strategies").status_code == 401
-    assert anon.get("/v1/screener/fields").status_code == 401
     assert anon.post("/v1/backtests", json={}).status_code in (401, 403)
+    # Screener ist öffentlich, ohne Score-/Ranking-Felder und ohne KI
+    fields = anon.get("/v1/screener/fields").json()
+    assert all(f["source"] != "score" for f in fields["fields"]) and fields["ai_available"] is False
+    assert anon.get("/v1/screener/saved").status_code == 401
 
 
 def test_strategy_backtest_promote_rollback_flow(client, db, helpers):

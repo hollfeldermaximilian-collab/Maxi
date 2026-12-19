@@ -20,10 +20,10 @@ from mi.platform.audit import audit
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from sqlalchemy.orm import Session
 
-from ..deps import client_ip, current_user, get_db, require_admin
+from ..deps import client_ip, get_db, require_admin
 from ..errors import ApiError
 
-router = APIRouter(prefix="/settings", tags=["Einstellungen"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/settings", tags=["Einstellungen"], dependencies=[Depends(require_admin)])
 
 # Werden über eigene Fach-Endpunkte geändert (Versionierung), hier nur lesbar.
 READ_ONLY_KEYS = {"score_weights"}

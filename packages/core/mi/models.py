@@ -49,9 +49,13 @@ class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     username: Mapped[str] = mapped_column(String(64), unique=True, index=True)
-    email: Mapped[str | None] = mapped_column(String(255))
+    email: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)  # immer kleingeschrieben
     password_hash: Mapped[str] = mapped_column(String(255))  # Argon2id
-    role: Mapped[str] = mapped_column(String(16), default="owner")  # owner | admin | viewer
+    role: Mapped[str] = mapped_column(String(16), default="owner")  # owner | admin | user (| viewer, alt)
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
+    terms_version: Mapped[str | None] = mapped_column(String(16))  # zugestimmte Nutzungsbedingungen
+    privacy_version: Mapped[str | None] = mapped_column(String(16))  # zur Kenntnis genommene Datenschutzhinweise
+    consented_at: Mapped[datetime | None] = mapped_column(DateTime)
     totp_secret: Mapped[str | None] = mapped_column(String(255))  # verschlüsselt
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     prefs: Mapped[dict] = mapped_column(JSON, default=dict)  # Dashboard, Theme, Risikotoleranz, Horizonte …
@@ -665,7 +669,8 @@ class AlertRule(Base):
 class Alert(Base):
     __tablename__ = "alerts"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    # None = System-/Datenalarm (nur Eigentümer/Admin), sonst Alarm eines Kontos
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     rule_id: Mapped[int | None] = mapped_column(Integer, index=True)
     category: Mapped[str] = mapped_column(String(16), default="markt")  # markt | daten | system
     kind: Mapped[str] = mapped_column(String(32), index=True)

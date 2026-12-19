@@ -9,6 +9,9 @@ erweiterte Funktionen in diesem Modul, Eigentümer F-DATA). Signaturen sind stab
   nie enthalten (sie werden gar nicht erst in `bars` geschrieben).
 * `adjusted=True` ersetzt close/open/high/low proportional anhand adj_close
   (für historische Renditen); `adjusted=False` für Ausführung/Positionsrechner.
+* Lizenz-Schranke: In API-Anfragen von Besuchern/Nutzern (siehe `licensing.viewer_role`)
+  liefern Kurse, Kerzen und Kennzahlen nur Werte aus Quellen, die öffentliche Anzeige
+  erlauben. Gesperrte Kurse tragen den Status "nicht_lizenziert"; es wird nichts ersetzt.
 """
 from __future__ import annotations
 
@@ -19,7 +22,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..models import Bar, Fundamental, Instrument, InstrumentSymbol, Quote, Venue
-from . import freshness
+from . import freshness, licensing
 
 BAR_COLUMNS = ["open", "high", "low", "close", "adj_close", "volume", "complete"]
 
@@ -75,6 +78,8 @@ def instruments(db: Session, *, asset_class: str | None = None, membership: str 
 # --------------------------------------------------------------------------- Kurse
 def quote_view(q: Quote | None, inst: Instrument | None = None) -> dict:
     """JSON-sichere Kursdarstellung inkl. Aktualität (Vertrag für API/Frontend)."""
+    if q is not None and (licensing.is_locked(q) or not licensing.viewer_can(q.provider, q.license)):
+        return _locked_view(q, inst)
     mic = inst.mic if inst else None
     if inst is not None and inst.asset_class == "crypto":
         mic = "CRYPTO"
@@ -103,6 +108,29 @@ def quote_view(q: Quote | None, inst: Instrument | None = None) -> dict:
         out[f] = getattr(q, f) if q is not None else None
     out["reference_date"] = q.reference_date.isoformat() if q and q.reference_date else None
     out["quality_flags"] = list(q.quality_flags or []) if q else []
+    out["attribution"] = licensing.attribution(q.provider) if q else None
+    return out
+
+
+QUOTE_FIELDS = ["price", "reference_close", "change", "change_pct", "open", "day_high", "day_low", "volume",
+                "avg_volume_20d", "market_cap", "high_52w", "low_52w", "bid", "ask", "market_state", "seq"]
+
+
+def _locked_view(q: Quote, inst: Instrument | None) -> dict:
+    """Kurs aus einer Quelle ohne Anzeigerecht für den Betrachter: Instrument ja, Werte nein."""
+    out = {
+        "instrument_id": inst.id if inst else q.instrument_id,
+        "ticker": inst.ticker if inst else None,
+        "name": inst.name if inst else None,
+        "asset_class": inst.asset_class if inst else None,
+        "mic": inst.mic if inst else None,
+        "currency": q.currency or (inst.currency if inst else None),
+        "freshness": licensing.locked_freshness(q.provider, q.license),
+    }
+    out.update({f: None for f in QUOTE_FIELDS})
+    out["reference_date"] = None
+    out["quality_flags"] = []
+    out["attribution"] = None
     return out
 
 
@@ -115,8 +143,28 @@ def quotes(db: Session, instrument_ids: list[int]) -> dict[int, dict]:
 
 
 def last_price(db: Session, instrument_id: int) -> float | None:
-    q = db.get(Quote, instrument_id)
+    q = licensing.redact_quote(db.get(Quote, instrument_id))
     return q.price if q and q.price is not None else None
+
+
+def bar_license_condition():
+    """SQL-Bedingung für Kerzen, die der Betrachter sehen darf (None = keine Einschränkung)."""
+    allowed = licensing.allowed_providers_filter()
+    if allowed is None:
+        return None
+    return or_(Bar.license == "demo",
+               and_(Bar.provider.in_(sorted(allowed)), or_(Bar.license.is_(None), Bar.license != "unofficial")))
+
+
+def bars_locked(db: Session, instrument_id: int, interval: str = "1d") -> bool:
+    """True, wenn Kerzen existieren, der Betrachter aber keine davon sehen darf."""
+    cond = bar_license_condition()
+    if cond is None:
+        return False
+    base = select(Bar.ts).where(Bar.instrument_id == instrument_id, Bar.interval == interval)
+    if db.scalar(base.limit(1)) is None:
+        return False
+    return db.scalar(base.where(cond).limit(1)) is None
 
 
 # --------------------------------------------------------------------------- Kerzen
@@ -138,6 +186,9 @@ def bars(
         conds.append(Bar.ts <= end)
     if complete_only:
         conds.append(Bar.complete.is_(True))
+    lic = bar_license_condition()
+    if lic is not None:
+        conds.append(lic)
     q = select(Bar.ts, Bar.open, Bar.high, Bar.low, Bar.close, Bar.adj_close, Bar.volume, Bar.complete).where(and_(*conds))
     if limit:
         q = q.order_by(Bar.ts.desc()).limit(limit)
@@ -179,6 +230,9 @@ def fundamentals(db: Session, instrument_id: int, metrics: list[str] | None = No
         q = q.where(Fundamental.metric.in_(metrics))
     if as_of is not None:
         q = q.where(or_(Fundamental.filed_at.is_(None), Fundamental.filed_at <= as_of))
+    allowed = licensing.allowed_providers_filter()
+    if allowed is not None:
+        q = q.where(Fundamental.provider.in_(sorted(allowed)))
     rows = list(db.scalars(q))
     best: dict[tuple, Fundamental] = {}
     for r in rows:
@@ -238,6 +292,9 @@ def _fx_direct(db: Session, from_ccy: str, to_ccy: str, at: datetime | None) -> 
             val = last_price(db, inst.id)
         if val is None:
             q = select(Bar.close).where(Bar.instrument_id == inst.id, Bar.interval == "1d")
+            lic = bar_license_condition()
+            if lic is not None:
+                q = q.where(lic)
             if at is not None:
                 q = q.where(Bar.ts <= at)
             val = db.scalar(q.order_by(Bar.ts.desc()).limit(1))
@@ -257,6 +314,11 @@ def crypto_global(db: Session, currency: str = "eur") -> dict | None:
     if row is None or not isinstance(row.value, dict) or not row.value.get("data"):
         return None
     v = row.value
+    if not licensing.viewer_can(v.get("provider"), v.get("license")):
+        return {"currency": currency.upper(), "total_market_cap": None, "total_volume": None,
+                "market_cap_change_pct_24h": None, "dominance": [], "provider": v.get("provider"),
+                "license": v.get("license"), "attribution": None, "status": licensing.STATUS,
+                "label": licensing.LABEL}
     raw = v["data"]
     ccy = currency.lower()
     caps, vols, pct = raw.get("total_market_cap") or {}, raw.get("total_volume") or {}, raw.get("market_cap_percentage") or {}
@@ -277,6 +339,7 @@ def crypto_global(db: Session, currency: str = "eur") -> dict | None:
         "btc_dominance": v.get("btc_dominance"), "eth_dominance": v.get("eth_dominance"),
         "as_of": v.get("event_time"), "event_time": v.get("event_time"), "received_at": v.get("received_at"),
         "provider": v.get("provider"), "license": v.get("license"), "attribution": v.get("attribution"),
+        "status": "ok",
     }
 
 

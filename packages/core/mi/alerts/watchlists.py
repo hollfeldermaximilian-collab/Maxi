@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..data import read
-from ..models import AlertRule, Event, Instrument, Score, Watchlist, WatchlistItem, utcnow
+from ..models import AlertRule, Event, Instrument, Score, User, Watchlist, WatchlistItem, utcnow
 from ..models_alerts import WatchlistSettings
 from ..util import iso
 
@@ -122,6 +122,10 @@ def _next_earnings(db: Session, ids: list[int]) -> dict[int, dict]:
 
 
 def _latest_scores(db: Session, ids: list[int]) -> dict[int, dict]:
+    from ..data.licensing import viewer_privileged
+
+    if not viewer_privileged():  # Scores/Rankings nur für Eigentümer/Admin
+        return {}
     try:
         from ..scoring.read import latest_score  # type: ignore[import-not-found]
     except ImportError:
@@ -301,8 +305,11 @@ def remove_item(db: Session, wl: Watchlist, item: WatchlistItem) -> None:
     db.flush()
 
 
-def _desired(item: WatchlistItem, opts: dict, current_price: float | None) -> dict[str, dict]:
+def _desired(item: WatchlistItem, opts: dict, current_price: float | None,
+             privileged: bool = True) -> dict[str, dict]:
     want: dict[str, dict] = {}
+    if not privileged:  # Nachrichtenbewertung und Scores sind Eigentümerfunktionen
+        opts = {**opts, "notify_news": False, "notify_score": False}
     if opts["notify_target"] and item.target_price:
         ref = current_price or item.added_price
         direction = "above" if ref is None or item.target_price >= ref else "below"
@@ -330,10 +337,12 @@ def sync_rules(db: Session, wl: Watchlist) -> dict:
     tag = f"watchlist:{wl.id}"
     existing = {((r.params or {}).get("item_id"), (r.params or {}).get("role")): r for r in _managed_rules(db, wl.id)}
     items = list(db.scalars(select(WatchlistItem).where(WatchlistItem.watchlist_id == wl.id)))
+    owner = db.get(User, wl.user_id)
+    privileged = owner is not None and owner.role in ("owner", "admin")
     keep: set = set()
     created = updated = 0
     for it in items:
-        want = _desired(it, opts, read.last_price(db, it.instrument_id))
+        want = _desired(it, opts, read.last_price(db, it.instrument_id), privileged)
         for role, spec in want.items():
             key = (it.id, role)
             keep.add(key)
@@ -370,7 +379,10 @@ def sync_rules(db: Session, wl: Watchlist) -> dict:
 def auto_analysis_targets(db: Session) -> list[int]:
     """Instrumente aller Watchlists mit eingeschalteter automatischer Analyse."""
     ids: set[int] = set()
-    for s in db.scalars(select(WatchlistSettings)):
+    # KI-Analysen (Kosten, Eigentümerfunktion) nur für Watchlists von Eigentümer/Admin
+    privileged_wls = select(Watchlist.id).join(User, User.id == Watchlist.user_id).where(
+        User.role.in_(("owner", "admin")))
+    for s in db.scalars(select(WatchlistSettings).where(WatchlistSettings.watchlist_id.in_(privileged_wls))):
         if normalize_options(s.options).get("auto_analysis"):
             ids.update(db.scalars(select(WatchlistItem.instrument_id)
                                   .where(WatchlistItem.watchlist_id == s.watchlist_id)))

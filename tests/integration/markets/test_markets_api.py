@@ -32,9 +32,11 @@ def _seed():
         _q(s, gold, 3675.1, 3650.0)
 
 
-def test_requires_login(anon):
-    assert anon.get("/v1/markets").status_code == 401
-    assert anon.get("/v1/markets/heatmap").status_code == 401
+def test_public_for_visitors(anon):
+    assert anon.get("/v1/markets").status_code == 200
+    assert anon.get("/v1/markets/heatmap").status_code == 200
+    # Marktanalyse ist aus Kursdaten abgeleitet → ohne Freigabe gesperrt
+    assert anon.get("/v1/markets/analysis").json()["status"] == "nicht_lizenziert"
 
 
 def test_overview_and_lists(client):

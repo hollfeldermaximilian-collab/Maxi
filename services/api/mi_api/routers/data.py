@@ -22,11 +22,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..deps import client_ip, current_user, get_db, rate_limit, require_admin
+from ..deps import client_ip, get_db, rate_limit, require_admin
 from ..errors import ApiError, not_found
 from ..pagination import Page
 
-router = APIRouter(prefix="/data", tags=["Daten"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/data", tags=["Daten"], dependencies=[Depends(require_admin)])
 
 DATA_TYPE_LABELS = {
     registry.QUOTES: "Kurse", registry.BARS_DAILY: "Tageskerzen", registry.BARS_INTRADAY: "Intraday",

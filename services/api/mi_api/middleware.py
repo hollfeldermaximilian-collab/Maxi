@@ -1,6 +1,10 @@
 """Sicherheits-Middleware (Kap. 18): Header, Request-IDs, Zugriffslog ohne Geheimnisse.
 
 Reine ASGI-Middleware (puffert keine Streams – wichtig für SSE).
+
+Lizenz-Schranke: Vor jeder Anfrage wird die Rolle des Betrachters bestimmt (Sitzungscookie →
+Rolle, sonst "besucher") und für `mi.data.licensing` gesetzt. Lesefunktionen entfernen damit
+Werte aus Quellen ohne öffentliches Anzeigerecht, ohne dass jeder Router daran denken muss.
 """
 from __future__ import annotations
 
@@ -11,10 +15,12 @@ import uuid
 
 from fastapi import FastAPI
 from mi.config import get_settings
+from mi.data.licensing import reset_viewer_role, set_viewer_role
 from starlette.concurrency import run_in_threadpool
 
 log = logging.getLogger("mi_api.access")
 
+SESSION_COOKIE_NAME = "mi_session"
 # Von FastAPI selbst bereitgestellte Doku-Routen – nur mit gültiger Sitzung
 PROTECTED_DOC_PATHS = ("/v1/docs", "/v1/openapi.json")
 _REQ_ID_RE = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
@@ -43,7 +49,9 @@ class SecurityMiddleware:
         method = scope.get("method", "")
         started = time.perf_counter()
         status_holder = {"status": 0}
-        if path.startswith(PROTECTED_DOC_PATHS) and not await run_in_threadpool(_has_session, headers.get("cookie", "")):
+        cookie = headers.get("cookie", "")
+        role = await run_in_threadpool(_session_role, cookie) if SESSION_COOKIE_NAME in cookie else None
+        if path.startswith(PROTECTED_DOC_PATHS) and role is None:
             await _deny(send, rid)
             return
 
@@ -75,7 +83,38 @@ class SecurityMiddleware:
                          (time.perf_counter() - started) * 1000, rid)
             await send(message)
 
-        await self.app(scope, receive, send_wrapper)
+        token = set_viewer_role(role)
+        try:
+            await self.app(scope, receive, send_wrapper)
+        finally:
+            reset_viewer_role(token)
+
+
+def _session_role(cookie_header: str) -> str | None:
+    """Rolle der Sitzung im Cookie (nur mit abgeschlossenem zweiten Faktor), sonst None."""
+    from http.cookies import SimpleCookie
+
+    from mi.db import session_scope
+    from mi.models import User
+    from mi.platform.security import SESSION_COOKIE, resolve_session
+
+    try:
+        jar = SimpleCookie()
+        jar.load(cookie_header)
+        token = jar[SESSION_COOKIE].value if SESSION_COOKIE in jar else None
+    except Exception:
+        return None
+    if not token:
+        return None
+    try:
+        with session_scope() as db:
+            sess = resolve_session(db, token, touch=False)
+            if sess is None or not sess.mfa_passed:
+                return None
+            user = db.get(User, sess.user_id)
+            return user.role if user is not None else None
+    except Exception:  # Datenbank nicht erreichbar → wie Besucher behandeln (nie mehr Rechte)
+        return None
 
 
 def _has_session(cookie_header: str) -> bool:

@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..data import freshness
+from ..data import freshness, licensing
 from ..models import MacroObservation, MacroSeries, utcnow
 from ..util import iso
 from . import catalog
@@ -107,10 +107,24 @@ def _freshness(sd: SeriesDef, last: dict | None, now: datetime) -> dict:
     return fr
 
 
+def viewable(sd: SeriesDef) -> bool:
+    """Lizenz-Schranke je Reihe (FRED nur gemeinfreie Reihen, siehe mi.data.licensing)."""
+    return licensing.macro_viewable(sd.provider, sd.license)
+
+
+def _locked_summary(sd: SeriesDef) -> dict:
+    return {**sd.as_dict(), "status": licensing.STATUS, "latest": None, "previous": None, "change": None,
+            "freshness": licensing.locked_freshness(sd.provider, sd.license), "revisions": 0,
+            "attribution": None}
+
+
 def summary(db: Session, sd: SeriesDef, now: datetime | None = None) -> dict:
     """Kompakte Sicht: jüngster Wert, Vorwert, Bezugsperiode, Erstsichtung/Veröffentlichung, Revisionen."""
     now = now or utcnow()
     base = sd.as_dict()
+    base["attribution"] = licensing.attribution(sd.provider)
+    if sd.available and not viewable(sd):
+        return _locked_summary(sd)
     if not sd.available:
         return {**base, "status": "nicht_verfuegbar", "latest": None, "previous": None, "change": None,
                 "freshness": freshness.assess(event_time=None, provider=None), "revisions": 0}
@@ -150,7 +164,7 @@ def series_detail(db: Session, series_id: str, *, as_of: date | None = None, sta
     if sd is None:
         return None
     out = summary(db, sd)
-    if not sd.available:
+    if not sd.available or not viewable(sd):
         out.update({"points": [], "raw_points": [], "revision_history": [], "as_of": None})
         return out
     if start is None:
@@ -190,7 +204,11 @@ def yield_curve(db: Session, region: str, *, at: date | None = None) -> dict:
     snaps = {"aktuell": today, "vor_1_monat": today - timedelta(days=30), "vor_1_jahr": today - timedelta(days=365)}
     curves: dict[str, list[dict]] = {k: [] for k in snaps}
     as_of_dates: dict[str, str | None] = {k: None for k in snaps}
+    locked = 0
     for sd in defs:
+        if not viewable(sd):
+            locked += 1
+            continue
         pts = raw_points(db, sd.series_id, start=today - timedelta(days=400))
         for label, d in snaps.items():
             cand = [p for p in pts if p["ref_date"] <= d]
@@ -213,5 +231,5 @@ def yield_curve(db: Session, region: str, *, at: date | None = None) -> dict:
         "as_of": as_of_dates,
         "spread_10y_2y": spread,
         "inverted": spread is not None and spread < 0,
-        "status": "ok" if curves["aktuell"] else "keine_daten",
+        "status": "ok" if curves["aktuell"] else (licensing.STATUS if locked else "keine_daten"),
     }

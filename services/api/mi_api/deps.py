@@ -7,9 +7,12 @@
   zustandsändernden Methoden (POST/PUT/PATCH/DELETE) das CSRF-Token
   (Header X-CSRF-Token == Sitzungs-csrf_token, Double-Submit über Cookie mi_csrf).
 * Router binden Schutz global ein: `router = APIRouter(dependencies=[Depends(current_user)])`.
-* 2FA-Pflicht (Env REQUIRE_2FA, Standard an): Solange kein TOTP eingerichtet ist, lehnt
-  `current_user` alle Pfade außer /v1/auth/*, /v1/me* und /v1/system/health mit
-  `zweiter_faktor_einrichten` ab.
+* 2FA-Pflicht (Env REQUIRE_2FA, Standard an) gilt nur für Eigentümer/Admin: Solange kein TOTP
+  eingerichtet ist, lehnt `current_user` alle Pfade außer /v1/auth/*, /v1/me* und
+  /v1/system/health mit `zweiter_faktor_einrichten` ab. Für registrierte Nutzer ist 2FA optional.
+* Öffentliche Leserouten nutzen `optional_user` (Besucher = None). Persönliche Daten speichern
+  erfordert `require_verified` (angemeldet + E-Mail bestätigt). Eigentümerbereiche (Ideen, Top 10,
+  Rankings, KI, Berichte, Admin) verlangen `require_admin`/`require_owner`.
 """
 from __future__ import annotations
 
@@ -22,7 +25,7 @@ from collections.abc import Callable
 from fastapi import Depends, Request
 from mi.db import get_db  # noqa: F401  (re-export)
 from mi.models import User
-from mi.platform.policy import TWO_FA_EXEMPT_EXACT, TWO_FA_EXEMPT_PREFIXES, require_2fa
+from mi.platform.policy import TWO_FA_EXEMPT_EXACT, TWO_FA_EXEMPT_PREFIXES, is_privileged_role, require_2fa
 from mi.platform.security import CSRF_HEADER, SESSION_COOKIE, resolve_session
 from sqlalchemy.orm import Session
 
@@ -60,7 +63,7 @@ def current_user(request: Request, sess=Depends(current_session), db: Session = 
         raise ApiError(401, "nicht_angemeldet", "Anmeldung erforderlich")
     path = request.url.path
     exempt = path in TWO_FA_EXEMPT_EXACT or path.startswith(TWO_FA_EXEMPT_PREFIXES)
-    if require_2fa() and not user.totp_enabled and not exempt:
+    if require_2fa() and is_privileged_role(user.role) and not user.totp_enabled and not exempt:
         raise ApiError(403, "zweiter_faktor_einrichten",
                        "Bitte zuerst die Zwei-Faktor-Anmeldung einrichten (Einstellungen › Sicherheit)")
     request.state.user_id = user.id
@@ -84,6 +87,42 @@ def optional_user(request: Request, db: Session = Depends(get_db)) -> User | Non
     db.commit()  # last_seen/idle-Verlängerung sichern
     request.state.user_id = user.id
     request.state.session_id = sess.id
+    return user
+
+
+def optional_user_csrf(request: Request, db: Session = Depends(get_db)) -> User | None:
+    """Für öffentliche, nicht speichernde POST-Berechnungen (Screener, DCF-Rechner): Besucher
+    ohne Sitzung dürfen rechnen; bei vorhandener Sitzung wird das CSRF-Token geprüft, damit
+    keine fremde Seite im Namen eines angemeldeten Kontos anfragt."""
+    sess = resolve_session(db, request.cookies.get(SESSION_COOKIE))
+    if sess is None or not sess.mfa_passed:
+        return None
+    if request.method not in SAFE_METHODS:
+        sent = request.headers.get(CSRF_HEADER, "")
+        if not sent or not hmac.compare_digest(sent, sess.csrf_token):
+            raise ApiError(403, "csrf", "CSRF-Prüfung fehlgeschlagen")
+    user = db.get(User, sess.user_id)
+    if user is None:
+        return None
+    db.commit()
+    request.state.user_id = user.id
+    request.state.session_id = sess.id
+    return user
+
+
+def require_verified(user: User = Depends(current_user)) -> User:
+    """Persönliche Daten speichern: angemeldet UND E-Mail-Adresse bestätigt."""
+    if not is_privileged_role(user.role) and user.email_verified_at is None:
+        raise ApiError(403, "email_unbestaetigt",
+                       "Bitte zuerst die E-Mail-Adresse bestätigen (Link in der Willkommens-E-Mail)")
+    return user
+
+
+def require_verified_writes(request: Request, user: User = Depends(current_user)) -> User:
+    """Router-Abhängigkeit für persönliche Bereiche: Lesen mit jeder Sitzung, Speichern
+    (POST/PUT/PATCH/DELETE) nur mit bestätigter E-Mail-Adresse."""
+    if request.method not in SAFE_METHODS:
+        return require_verified(user)
     return user
 
 

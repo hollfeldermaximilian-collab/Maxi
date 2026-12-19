@@ -12,10 +12,11 @@ from mi.util import clean
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ..deps import current_user, get_db
+from ..deps import current_user, get_db, optional_user, rate_limit
 from ..errors import ApiError, not_found
 
-router = APIRouter(prefix="/risk", tags=["Risiko"], dependencies=[Depends(current_user)])
+# Szenarien und Instrument-Risiko öffentlich; Portfolio-Risiko nur für das eigene Konto
+router = APIRouter(prefix="/risk", tags=["Risiko"], dependencies=[Depends(optional_user)])
 
 
 def _own(db: Session, user: User, portfolio_id: int) -> Portfolio:
@@ -73,7 +74,7 @@ def post_stress(body: StressIn, user: User = Depends(current_user), db: Session 
     return clean(portfolio_risk.portfolio_stress(db, p, body.scenarios, body.sector))
 
 
-@router.post("/montecarlo")
+@router.post("/montecarlo", dependencies=[Depends(rate_limit("montecarlo", 10, 60))])
 def post_montecarlo(body: MonteCarloIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     fees = body.fees_annual_pct / 100
     try:

@@ -20,11 +20,11 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..deps import current_user, get_db
+from ..deps import current_user, get_db, require_admin, require_verified_writes
 from ..errors import ApiError, not_found
 from ..pagination import Page
 
-router = APIRouter(prefix="/portfolio", tags=["Portfolio"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/portfolio", tags=["Portfolio"], dependencies=[Depends(require_verified_writes)])
 
 
 # --------------------------------------------------------------------------- Hilfen
@@ -274,7 +274,7 @@ def create_transaction(body: TxIn, user: User = Depends(current_user), db: Sessi
     db.flush()
     led = service.ledger(db, p.id)
     audit(db, "portfolio.transaction.create", user_id=user.id, target=f"transaction:{t.id}", kind=t.kind)
-    bus.publish(db, "portfolio", {"portfolio_id": p.id, "event": "transaction", "transaction_id": t.id})
+    bus.publish(db, "portfolio", {"user_id": p.user_id, "portfolio_id": p.id, "event": "transaction", "transaction_id": t.id})
     db.commit()
     inst = db.get(Instrument, t.instrument_id) if t.instrument_id else None
     return to_json({**_tx_dict(t, inst), "warnings": led.warnings})
@@ -291,7 +291,7 @@ def update_transaction(transaction_id: int, body: TxIn, user: User = Depends(cur
         raise ApiError(422, "validierung", "Portfolio einer Transaktion kann nicht geändert werden")
     _build_tx(db, p, body, existing=t)
     audit(db, "portfolio.transaction.update", user_id=user.id, target=f"transaction:{t.id}")
-    bus.publish(db, "portfolio", {"portfolio_id": p.id, "event": "transaction", "transaction_id": t.id})
+    bus.publish(db, "portfolio", {"user_id": p.user_id, "portfolio_id": p.id, "event": "transaction", "transaction_id": t.id})
     db.commit()
     inst = db.get(Instrument, t.instrument_id) if t.instrument_id else None
     return to_json(_tx_dict(t, inst))
@@ -305,7 +305,7 @@ def delete_transaction(transaction_id: int, user: User = Depends(current_user), 
     p = _own(db, user, t.portfolio_id)
     db.delete(t)
     audit(db, "portfolio.transaction.delete", user_id=user.id, target=f"transaction:{transaction_id}")
-    bus.publish(db, "portfolio", {"portfolio_id": p.id, "event": "transaction", "transaction_id": transaction_id})
+    bus.publish(db, "portfolio", {"user_id": p.user_id, "portfolio_id": p.id, "event": "transaction", "transaction_id": transaction_id})
     db.commit()
     return Response(status_code=204)
 
@@ -320,7 +320,7 @@ def get_tax_rules(db: Session = Depends(get_db)):
 
 
 @router.put("/tax/rules")
-def put_tax_rules(body: list[TaxRuleIn], user: User = Depends(current_user), db: Session = Depends(get_db)):
+def put_tax_rules(body: list[TaxRuleIn], user: User = Depends(require_admin), db: Session = Depends(get_db)):
     tax.seed_rules(db)
     for r in body:
         try:
@@ -345,7 +345,7 @@ def import_commit(batch_id: int, body: CommitIn | None = None, user: User = Depe
     except csv_import.ImportError_ as exc:
         raise ApiError(422, "import", str(exc)) from exc
     audit(db, "portfolio.import.commit", user_id=user.id, target=f"import:{batch.id}", imported=res.get("imported"))
-    bus.publish(db, "portfolio", {"portfolio_id": p.id, "event": "import", "batch_id": batch.id})
+    bus.publish(db, "portfolio", {"user_id": p.user_id, "portfolio_id": p.id, "event": "import", "batch_id": batch.id})
     db.commit()
     return to_json(res)
 
@@ -361,7 +361,7 @@ def import_rollback(batch_id: int, user: User = Depends(current_user), db: Sessi
     except csv_import.ImportError_ as exc:
         raise ApiError(409, "import", str(exc)) from exc
     audit(db, "portfolio.import.rollback", user_id=user.id, target=f"import:{batch.id}", removed=res["removed"])
-    bus.publish(db, "portfolio", {"portfolio_id": p.id, "event": "import", "batch_id": batch.id})
+    bus.publish(db, "portfolio", {"user_id": p.user_id, "portfolio_id": p.id, "event": "import", "batch_id": batch.id})
     db.commit()
     return to_json(res)
 

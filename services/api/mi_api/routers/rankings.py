@@ -28,11 +28,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..deps import client_ip, current_user, get_db, require_admin
+from ..deps import client_ip, get_db, require_admin
 from ..errors import ApiError, not_found
 from ..pagination import Page
 
-router = APIRouter(tags=["Ranglisten"], dependencies=[Depends(current_user)])
+router = APIRouter(tags=["Ranglisten"], dependencies=[Depends(require_admin)])
 
 
 def _check_kind(kind: str) -> str:

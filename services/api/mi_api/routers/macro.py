@@ -19,6 +19,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
+from mi.data import licensing
 from mi.jobs import enqueue
 from mi.macro import catalog, dashboard, institutional, regime, sentiment
 from mi.macro import read as mread
@@ -26,10 +27,10 @@ from mi.util import clean
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ..deps import current_user, get_db, require_admin
+from ..deps import get_db, optional_user, require_admin
 from ..errors import ApiError, not_found
 
-router = APIRouter(tags=["Wirtschaft"], dependencies=[Depends(current_user)])
+router = APIRouter(tags=["Wirtschaft"], dependencies=[Depends(optional_user)])
 
 
 @router.get("/macro/series")
@@ -61,25 +62,35 @@ def yield_curve(region: Literal["US", "EA"] = Query("US"), at: date | None = Que
 
 @router.get("/macro/regime")
 def get_regime(db: Session = Depends(get_db)):
-    out = regime.current(db)
+    if not licensing.derived_public():
+        return {"regime": None, "probabilities": None, "drivers": [], **licensing.locked_block("Marktregime")}
+    with licensing.viewer_context(licensing.SYSTEM):
+        out = regime.current(db)
     db.commit()
     return clean(out)
 
 
 @router.get("/macro/regime/history")
 def regime_history(days: int = Query(90, ge=1, le=1825), db: Session = Depends(get_db)):
+    if not licensing.derived_public():
+        return {"items": [], **licensing.locked_block("Marktregime")}
     return clean({"items": regime.history(db, days)})
 
 
 @router.get("/sentiment")
 def get_sentiment(db: Session = Depends(get_db)):
-    out = sentiment.current(db)
+    if not licensing.derived_public():
+        return {"index": None, "history": [], **licensing.locked_block("Stimmungsradar")}
+    with licensing.viewer_context(licensing.SYSTEM):
+        out = sentiment.current(db)
     db.commit()
     return clean(out)
 
 
 @router.get("/sentiment/history")
 def sentiment_history(days: int = Query(90, ge=1, le=1825), db: Session = Depends(get_db)):
+    if not licensing.derived_public():
+        return {"items": [], **licensing.locked_block("Stimmungsradar")}
     return clean({"items": sentiment.history(db, days)})
 
 

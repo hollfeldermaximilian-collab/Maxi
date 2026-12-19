@@ -89,7 +89,23 @@ def make_quote(db: Session, inst: Instrument, price: float, reference_close: flo
 def make_owner(db: Session, username: str = "owner", password: str = "Sehr-Sicheres-Passwort-1") -> User:  # noqa: S107
     from .platform.security import hash_password
 
-    u = User(username=username, password_hash=hash_password(password), role="owner", password_changed_at=utcnow())
+    u = User(username=username, password_hash=hash_password(password), role="owner", password_changed_at=utcnow(),
+             email_verified_at=utcnow())
+    db.add(u)
+    db.flush()
+    return u
+
+
+def make_user(db: Session, username: str = "nutzer", email: str | None = None, *, verified: bool = True,
+              role: str = "user", password: str = "Sehr-Sicheres-Passwort-1") -> User:  # noqa: S107
+    """Registriertes Konto (Rolle "user") – wie nach Registrierung und optional bestätigter E-Mail."""
+    from .platform.security import hash_password
+
+    now = utcnow()
+    u = User(username=username, email=(email or f"{username}@example.org").lower(),
+             password_hash=hash_password(password), role=role, password_changed_at=now,
+             email_verified_at=now if verified else None, terms_version="test", privacy_version="test",
+             consented_at=now)
     db.add(u)
     db.flush()
     return u

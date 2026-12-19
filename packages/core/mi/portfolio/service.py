@@ -54,7 +54,10 @@ def holdings(db: Session, portfolio: Portfolio, led: LedgerResult | None = None)
         return []
     ids = list(open_pos)
     insts = {i.id: i for i in db.scalars(select(Instrument).where(Instrument.id.in_(ids)))}
-    quotes = {q.instrument_id: q for q in db.scalars(select(Quote).where(Quote.instrument_id.in_(ids)))}
+    from ..data.licensing import redact_quote
+
+    quotes = {q.instrument_id: redact_quote(q)
+              for q in db.scalars(select(Quote).where(Quote.instrument_id.in_(ids)))}
     fx_cache: dict = {}
     rows = []
     for iid, pos in open_pos.items():

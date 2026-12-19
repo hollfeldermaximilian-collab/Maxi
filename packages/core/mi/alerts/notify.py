@@ -59,8 +59,9 @@ def raise_alert(
                   created_at=now, data=data or {})
     db.add(alert)
     db.flush()
+    # user_id: Live-Verteilung nur an dieses Konto (ohne user_id = nur Eigentümer/Admin)
     bus.publish(db, "alerts", {"id": alert.id, "category": category, "kind": kind, "priority": priority,
-                                "title": alert.title, "instrument_id": instrument_id})
+                                "title": alert.title, "instrument_id": instrument_id, "user_id": user_id})
     _after_create(db, alert)
     return alert
 

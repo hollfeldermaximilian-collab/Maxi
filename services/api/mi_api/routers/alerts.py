@@ -16,16 +16,17 @@ from mi.alerts.watchlists import is_managed, rule_view
 from mi.data import read
 from mi.models import Alert, AlertDelivery, AlertRule, Instrument, PushSubscription, User, utcnow
 from mi.platform.audit import audit
+from mi.platform.policy import is_privileged_role
 from mi.util import clean, iso
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from ..deps import client_ip, current_user, get_db
+from ..deps import client_ip, current_user, get_db, require_admin, require_verified_writes
 from ..errors import ApiError, not_found
 from ..pagination import Page
 
-router = APIRouter(prefix="/alerts", tags=["Alarme"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/alerts", tags=["Alarme"], dependencies=[Depends(require_verified_writes)])
 
 CATEGORIES = {"markt", "daten", "system"}
 
@@ -112,8 +113,20 @@ def _deliveries_for(db: Session, ids: list[int]) -> dict[int, list[AlertDelivery
     return out
 
 
+def _privileged(user: User) -> bool:
+    return is_privileged_role(user.role)
+
+
 def _visible(user: User):
-    return (Alert.user_id == user.id) | (Alert.user_id.is_(None))
+    """Eigene Alarme; System-/Datenalarme (ohne Konto) nur für Eigentümer/Admin."""
+    if _privileged(user):
+        return (Alert.user_id == user.id) | (Alert.user_id.is_(None))
+    return Alert.user_id == user.id
+
+
+def _check_kind(user: User, kind: str | None) -> None:
+    if kind is not None and not _privileged(user) and kind not in engine.USER_RULE_KINDS:
+        raise ApiError(403, "nur_eigentuemer", "Diese Alarmart steht nur dem Eigentümer zur Verfügung")
 
 
 def _own_rule(db: Session, user: User, rule_id: int) -> AlertRule:
@@ -125,7 +138,7 @@ def _own_rule(db: Session, user: User, rule_id: int) -> AlertRule:
 
 def _own_alert(db: Session, user: User, alert_id: int) -> Alert:
     a = db.get(Alert, alert_id)
-    if a is None or (a.user_id is not None and a.user_id != user.id):
+    if a is None or (a.user_id is not None and a.user_id != user.id) or (a.user_id is None and not _privileged(user)):
         raise not_found("Alarm")
     return a
 
@@ -188,8 +201,10 @@ def read_all(category: str | None = None, user: User = Depends(current_user), db
 
 # --------------------------------------------------------------------------- Regeln
 @router.get("/rules/meta")
-def rules_meta():
-    return {"kinds": engine.RULE_KINDS, "priorities": list(acfg.PRIORITY_ORDER), "channels": list(acfg.CHANNELS)}
+def rules_meta(user: User = Depends(current_user)):
+    kinds = engine.RULE_KINDS if _privileged(user) else {k: v for k, v in engine.RULE_KINDS.items()
+                                                         if k in engine.USER_RULE_KINDS}
+    return {"kinds": kinds, "priorities": list(acfg.PRIORITY_ORDER), "channels": list(acfg.CHANNELS)}
 
 
 @router.get("/rules")
@@ -207,6 +222,7 @@ def list_rules(instrument_id: int | None = None, active: bool | None = None, man
 
 
 def _create_rule(body: RuleIn, user: User, db: Session) -> AlertRule:
+    _check_kind(user, body.kind)
     ref = body.instrument_id if body.instrument_id is not None else body.ticker
     inst = read.instrument(db, ref) if ref is not None else None
     if ref is not None and inst is None:
@@ -388,13 +404,13 @@ def _settings_view(db: Session) -> dict:
             "vapid_public_key": delivery.vapid_public_key()}
 
 
-@router.get("/settings")
+@router.get("/settings", dependencies=[Depends(require_admin)])
 def get_settings_(db: Session = Depends(get_db)):
     return clean(_settings_view(db))
 
 
 @router.put("/settings")
-def put_settings(body: SettingsIn, request: Request, user: User = Depends(current_user),
+def put_settings(body: SettingsIn, request: Request, user: User = Depends(require_admin),
                  db: Session = Depends(get_db)):
     changed = []
     if body.delivery is not None:

@@ -4,16 +4,16 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query, Request
 from mi.analytics import fundamental, technical
 from mi.analytics.technical.params import DEFAULT_PARAMS
-from mi.data import read
+from mi.data import licensing, read
 from mi.instruments import service
 from mi.util import clean
 from sqlalchemy.orm import Session
 
-from ..deps import current_user, get_db
+from ..deps import get_db, optional_user
 from ..errors import ApiError, not_found
 from ..pagination import Page
 
-router = APIRouter(prefix="/instruments", tags=["Instrumente"], dependencies=[Depends(current_user)])
+router = APIRouter(prefix="/instruments", tags=["Instrumente"], dependencies=[Depends(optional_user)])
 
 SORTS = {"ticker", "name", "change", "-change", "market_cap", "score"}
 
@@ -68,6 +68,9 @@ def get_technicals(iid: int, request: Request, timeframe: str = Query("1d"), ove
                    range: str | None = Query(None, description="Zeitraum der Overlay-Reihen wie /bars"),
                    db: Session = Depends(get_db)):
     _inst(db, iid)
+    if read.bars_locked(db, iid):
+        return {"snapshot": {"instrument_id": iid, "available": False, **licensing.locked_block("Technische Analyse")},
+                "overlays": None, "defaults": DEFAULT_PARAMS}
     params = _params(request)
     try:
         snap = technical.snapshot(db, iid, timeframe, params=params)
@@ -92,6 +95,10 @@ def get_technicals(iid: int, request: Request, timeframe: str = Query("1d"), ove
 def get_signals(iid: int, timeframe: str | None = None, status: str | None = Query(None, pattern="^(provisorisch|bestaetigt|aufwaermphase)$"),
                 page: Page = Depends(), db: Session = Depends(get_db)):
     _inst(db, iid)
+    if read.bars_locked(db, iid):  # Signale stammen aus Kursdaten ohne Anzeigerecht
+        out = page.result([], 0)
+        out.update(licensing.locked_block("Signale"))
+        return out
     try:
         items, total = service.signals(db, iid, timeframe, status, page.offset, page.limit)
     except ValueError as exc:
@@ -105,6 +112,9 @@ def get_fundamentals(iid: int, db: Session = Depends(get_db)):
     snap = fundamental.snapshot(db, inst.id)
     if not snap.get("available") and inst.asset_class == "stock":
         snap["status"] = "nicht_konfiguriert" if "konfigurieren" in (snap.get("reason") or "") else "keine_daten"
-    scores = fundamental.factor_scores(db, inst.id)
-    snap["factor_scores"] = {k: (v.as_dict() if v else None) for k, v in scores.items()}
+    if licensing.viewer_privileged():  # Faktor-Scores gehören zum Ranking (nur Eigentümer/Admin)
+        scores = fundamental.factor_scores(db, inst.id)
+        snap["factor_scores"] = {k: (v.as_dict() if v else None) for k, v in scores.items()}
+    else:
+        snap["factor_scores"] = {}
     return clean(snap)

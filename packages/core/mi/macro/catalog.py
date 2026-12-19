@@ -101,8 +101,8 @@ SERIES: list[SeriesDef] = [
     # Rezessionsindikatoren
     _fred("T10Y2Y", "Zinsdifferenz US 10 J. – 2 J.", "Prozentpunkte", "d", "recession", tags=("headline",)),
     _fred("T10Y3M", "Zinsdifferenz US 10 J. – 3 M.", "Prozentpunkte", "d", "recession"),
-    _fred("SAHMREALTIME", "Sahm-Regel (Echtzeit)", "Prozentpunkte", "m", "recession",
-          note="Signal ab 0,50 Prozentpunkten"),
+    _fred("SAHMREALTIME", "Sahm-Regel (Echtzeit)", "Prozentpunkte", "m", "recession", license="copyright",
+          note="Signal ab 0,50 Prozentpunkten; Rechte der Urheberin (Claudia Sahm) – vorsorglich nur private Anzeige"),
     _fred("USREC", "NBER-Rezessionsindikator USA", "1 = Rezession", "m", "recession",
           note="Wird vom NBER rückwirkend festgelegt"),
     # Finanzierungsbedingungen
@@ -110,7 +110,8 @@ SERIES: list[SeriesDef] = [
           license="copyright", note="Urheberrecht Moody's – nur private Anzeige"),
     _fred("NFCI", "Finanzierungsbedingungen (Chicago Fed NFCI)", "Index (>0 = straffer als Durchschnitt)", "w",
           "financial"),
-    _fred("VIXCLS", "Volatilitätsindex VIX (Schluss)", "Indexpunkte", "d", "financial"),
+    _fred("VIXCLS", "Volatilitätsindex VIX (Schluss)", "Indexpunkte", "d", "financial",
+          license="copyright", note="Urheberrecht Cboe Global Markets – nur private Anzeige"),
     _fred("M2SL", "Geldmenge M2 USA", "Mrd. USD", "m", "financial", "yoy", "% ggü. Vorjahr"),
     # Devisen
     _fred("DTWEXBGS", "Breiter US-Dollar-Index (Fed)", "Index Jan 2006=100", "d", "fx"),

@@ -139,7 +139,10 @@ def load_quotes(db: Session, insts: list[Instrument]) -> dict[int, Quote]:
     ids = [i.id for i in insts]
     if not ids:
         return {}
-    return {q.instrument_id: q for q in db.scalars(select(Quote).where(Quote.instrument_id.in_(ids)))}
+    from ..data.licensing import redact_quote
+
+    # Lizenz-Schranke: gesperrte Kurse werden zu leeren Platzhaltern (Status "nicht_lizenziert")
+    return {q.instrument_id: redact_quote(q) for q in db.scalars(select(Quote).where(Quote.instrument_id.in_(ids)))}
 
 
 def universe_members(db: Session, universe: str | None, asset_class: str | None = "stock") -> list[Instrument]:
