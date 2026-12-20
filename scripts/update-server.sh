@@ -17,6 +17,13 @@ DRY_RUN=0
 SKIP_BACKUP=0
 ROLLBACK=0
 PREV_REV=""
+NEUSTART_SEIT=""
+# Bash liest ein laufendes Skript aus der alten Datei weiter. Ändert das Update dieses Skript, läuft der Rest mit der
+# neuen Fassung weiter (SV_UPDATE_FORTSETZUNG), sonst würden Korrekturen erst beim übernächsten Update greifen.
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+SELF_SUM="$(sha256sum < "$SELF" 2>/dev/null || true)"
+FORTSETZUNG="${SV_UPDATE_FORTSETZUNG:-}"
+unset SV_UPDATE_FORTSETZUNG
 
 usage() {
   cat <<'TXT'
@@ -62,13 +69,31 @@ run() {
   "$@"
 }
 
+# Letzte Fehlermeldungen des Webservers (Caddy), z. B. eine nicht lesbare Einstellung
+caddy_meldungen() {
+  local seit=(); [ -z "$NEUSTART_SEIT" ] || seit=(--since "$NEUSTART_SEIT")
+  { "${COMPOSE[@]}" logs --no-color "${seit[@]}" --tail 60 caddy 2>&1 || true; } | grep -iE 'error|fatal' | tail -n 3 | cut -c1-300 \
+    | sed 's/^/      /' || true
+}
+
 health_check() {
   if [ "$DRY_RUN" = 1 ]; then info "[dry-run] Gesundheitsprüfung übersprungen"; return 0; fi
+  info "Warte auf die Antwort der Seite (bis zu 2 Minuten) …"
+  local fehler=""
   for _ in $(seq 1 40); do
-    if curl -fsS -m 5 -o /dev/null http://127.0.0.1/api/v1/system/health; then ok "malinpaulainvestieren antwortet"; return 0; fi
+    if fehler="$(curl -fsS -m 5 -o /dev/null http://127.0.0.1/api/v1/system/health 2>&1)"; then
+      ok "malinpaulainvestieren antwortet"; return 0
+    fi
     sleep 3
   done
-  warn "malinpaulainvestieren antwortet nach 2 Minuten noch nicht. Zustand: malinpaulainvestieren status · Protokolle: malinpaulainvestieren logs api"
+  warn "malinpaulainvestieren antwortet nach 2 Minuten noch nicht (${fehler:-keine Meldung})."
+  if [[ "$fehler" == *"Failed to connect"* || "$fehler" == *"reset by peer"* ]]; then
+    warn "Der Webserver (Caddy) nimmt keine Verbindungen an. Seine letzten Meldungen:"
+    caddy_meldungen
+    warn "Ganzes Protokoll: malinpaulainvestieren logs caddy (Strg+C beendet)"
+  else
+    warn "Zustand: malinpaulainvestieren status · Protokolle: malinpaulainvestieren logs api"
+  fi
   [ -z "$PREV_REV" ] || warn "Zurück zur vorherigen Version: malinpaulainvestieren update --rollback"
   return 1
 }
@@ -106,47 +131,57 @@ main() {
     return 0
   fi
 
-  [ "$IS_GIT" = 0 ] || PREV_REV="$(git -C "$INSTALL_DIR" rev-parse HEAD)"
-
-  step "Sicherung vor dem Update"
-  if [ "$SKIP_BACKUP" = 1 ]; then
-    warn "übersprungen (--skip-backup)"
-  elif [ "$DRY_RUN" = 0 ] && [ -z "$("${COMPOSE[@]}" ps -q --status running backup 2>/dev/null || true)" ]; then
-    warn "Sicherungsdienst läuft nicht – keine Sicherung vor dem Update möglich."
+  if [ -n "$FORTSETZUNG" ]; then
+    PREV_REV="${FORTSETZUNG#weiter:}"; STEP=2
+    ok "Weiter mit der neuen Fassung des Update-Skripts (Sicherung und Code sind schon da)"
   else
-    run "${COMPOSE[@]}" exec -T backup backup.sh
-    ok "Sicherung erstellt"
-  fi
+    [ "$IS_GIT" = 0 ] || PREV_REV="$(git -C "$INSTALL_DIR" rev-parse HEAD)"
 
-  step "Neuen Code holen"
-  if [ -n "$TARBALL" ]; then
-    [ -f "$TARBALL" ] || die "Archiv nicht gefunden: $TARBALL"
-    if tar -tzf "$TARBALL" | awk -F/ '{sub(/^\.\//, ""); if ($0 == "") next; t[$1] = 1; if (NF > 1) d = 1}
-        END {n = 0; for (k in t) n++; exit !(n == 1 && d)}'; then
-      run tar -xzf "$TARBALL" -C "$INSTALL_DIR" --strip-components=1 --exclude='*/.env'
+    step "Sicherung vor dem Update"
+    if [ "$SKIP_BACKUP" = 1 ]; then
+      warn "übersprungen (--skip-backup)"
+    elif [ "$DRY_RUN" = 0 ] && [ -z "$("${COMPOSE[@]}" ps -q --status running backup 2>/dev/null || true)" ]; then
+      warn "Sicherungsdienst läuft nicht – keine Sicherung vor dem Update möglich."
     else
-      run tar -xzf "$TARBALL" -C "$INSTALL_DIR" --exclude='.env' --exclude='./.env'
+      run "${COMPOSE[@]}" exec -T backup backup.sh
+      ok "Sicherung erstellt"
     fi
-    ok "Archiv entpackt (.env bleibt unverändert)"
-  elif [ "$IS_GIT" = 1 ]; then
-    [ -z "$(git -C "$INSTALL_DIR" status --porcelain --untracked-files=no)" ] \
-      || die "Lokale Änderungen in $INSTALL_DIR – bitte prüfen (git -C $INSTALL_DIR status)."
-    cur="$(git -C "$INSTALL_DIR" symbolic-ref --quiet --short HEAD || echo main)"
-    BRANCH="${BRANCH:-$cur}"
-    run git -C "$INSTALL_DIR" fetch --quiet origin "$BRANCH"
-    run git -C "$INSTALL_DIR" checkout --quiet "$BRANCH"
-    run git -C "$INSTALL_DIR" merge --quiet --ff-only "origin/$BRANCH"
-    NEW_REV="$(git -C "$INSTALL_DIR" rev-parse HEAD)"
-    if [ "$NEW_REV" = "$PREV_REV" ]; then
-      ok "Code bereits aktuell (${NEW_REV:0:12}) – Dienste werden trotzdem neu gebaut und gestartet."
+
+    step "Neuen Code holen"
+    if [ -n "$TARBALL" ]; then
+      [ -f "$TARBALL" ] || die "Archiv nicht gefunden: $TARBALL"
+      if tar -tzf "$TARBALL" | awk -F/ '{sub(/^\.\//, ""); if ($0 == "") next; t[$1] = 1; if (NF > 1) d = 1}
+          END {n = 0; for (k in t) n++; exit !(n == 1 && d)}'; then
+        run tar -xzf "$TARBALL" -C "$INSTALL_DIR" --strip-components=1 --exclude='*/.env'
+      else
+        run tar -xzf "$TARBALL" -C "$INSTALL_DIR" --exclude='.env' --exclude='./.env'
+      fi
+      ok "Archiv entpackt (.env bleibt unverändert)"
+    elif [ "$IS_GIT" = 1 ]; then
+      [ -z "$(git -C "$INSTALL_DIR" status --porcelain --untracked-files=no)" ] \
+        || die "Lokale Änderungen in $INSTALL_DIR – bitte prüfen (git -C $INSTALL_DIR status)."
+      cur="$(git -C "$INSTALL_DIR" symbolic-ref --quiet --short HEAD || echo main)"
+      BRANCH="${BRANCH:-$cur}"
+      run git -C "$INSTALL_DIR" fetch --quiet origin "$BRANCH"
+      run git -C "$INSTALL_DIR" checkout --quiet "$BRANCH"
+      run git -C "$INSTALL_DIR" merge --quiet --ff-only "origin/$BRANCH"
+      NEW_REV="$(git -C "$INSTALL_DIR" rev-parse HEAD)"
+      if [ "$NEW_REV" = "$PREV_REV" ]; then
+        ok "Code bereits aktuell (${NEW_REV:0:12}) – Dienste werden trotzdem neu gebaut und gestartet."
+      else
+        ok "${PREV_REV:0:12} → ${NEW_REV:0:12}"
+        git -C "$INSTALL_DIR" log --oneline --no-decorate "$PREV_REV..$NEW_REV" | head -n 15 | sed 's/^/      /' || true
+      fi
+      run install -m 0700 -d "$STATE_DIR"
+      [ "$DRY_RUN" = 1 ] || printf '%s\n' "$PREV_REV" > "$STATE_DIR/previous"
     else
-      ok "${PREV_REV:0:12} → ${NEW_REV:0:12}"
-      git -C "$INSTALL_DIR" log --oneline --no-decorate "$PREV_REV..$NEW_REV" | head -n 15 | sed 's/^/      /' || true
+      die "Keine Git-Installation – neue Version bitte mit --tarball DATEI einspielen."
     fi
-    run install -m 0700 -d "$STATE_DIR"
-    [ "$DRY_RUN" = 1 ] || printf '%s\n' "$PREV_REV" > "$STATE_DIR/previous"
-  else
-    die "Keine Git-Installation – neue Version bitte mit --tarball DATEI einspielen."
+    # Hat das Update dieses Skript geändert, den Rest mit der neuen Fassung ausführen
+    if [ "$DRY_RUN" = 0 ] && [ "$(sha256sum < "$SELF" 2>/dev/null || true)" != "$SELF_SUM" ]; then
+      info "Das Update-Skript selbst wurde erneuert – weiter mit der neuen Fassung …"
+      exec env SV_UPDATE_FORTSETZUNG="weiter:$PREV_REV" bash "$SELF" --dir "$INSTALL_DIR"
+    fi
   fi
 
   step "Einstellungen ergänzen"
@@ -189,12 +224,14 @@ main() {
   ok "Schema aktuell"
 
   step "Dienste neu starten"
+  NEUSTART_SEIT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   run "${COMPOSE[@]}" up -d --remove-orphans
   # Caddy liest seine Einstellungen nur beim Start: geänderte Caddyfile (z. B. STRIVON) ohne Neustart übernehmen
   if run "${COMPOSE[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then
     ok "Webserver-Einstellungen geladen"
   else
-    warn "Webserver-Einstellungen nicht neu geladen – Details: malinpaulainvestieren logs caddy"
+    warn "Webserver-Einstellungen nicht neu geladen. Letzte Meldungen von Caddy:"
+    caddy_meldungen
   fi
   if [ -f "$INSTALL_DIR/infra/bin/malinpaulainvestieren" ]; then
     run chmod 755 "$INSTALL_DIR/infra/bin/malinpaulainvestieren" "$INSTALL_DIR/infra/bin/sharevane"

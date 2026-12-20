@@ -34,7 +34,7 @@ env_get() {
   local key="$1"
   [ -f "$ENV_FILE" ] || return 0
   K="$key" awk 'BEGIN{k=ENVIRON["K"]} index($0, k"=")==1 {v=substr($0, length(k)+2); found=v} END{if (found!="") print found}' "$ENV_FILE" \
-    | sed -E "s/[[:space:]]+#.*$//; s/^'(.*)'\$/\\1/; s/^\"(.*)\"\$/\\1/"
+    | sed -E "/^'/{s/^'([^']*)'.*\$/\\1/;b};/^\"/{s/^\"(.*)\"[[:space:]]*(#.*)?\$/\\1/;b};s/[[:space:]]+#.*\$//"
 }
 env_quote() {
   local v="$1"
@@ -59,6 +59,12 @@ server_ipv4() {
   { ip -4 route get 1.1.1.1 2>/dev/null || true; } | awk '{for (i = 1; i <= NF; i++) if ($i == "src") { print $(i + 1); exit }}'
 }
 
+# Eingaben, die getippt wurden, bevor die Frage erschien (z. B. während eines Updates), verwerfen –
+# sonst beantworten sie die nächste Rückfrage.
+tty_leeren() {
+  python3 -c 'import termios; termios.tcflush(0, termios.TCIFLUSH)' < /dev/tty 2>/dev/null && return 0
+  local _; while IFS= read -r -t 0.05 _ < /dev/tty 2>/dev/null; do :; done; return 0
+}
 # Eingabe vom Terminal (auch wenn stdin umgeleitet ist)
 ask() {
   local __var="$1" prompt="$2" def="${3:-}" ans=""
@@ -69,12 +75,41 @@ ask() {
 
 # Docker liest "KEY=   # Text" als Wert "# Text" (dann startet Caddy nicht). Solche Zeilen und Kommentare hinter
 # ungequoteten STRIVON-Werten entfernen – gequotete Werte bleiben unberührt.
+BEREINIGT=0
 env_bereinigen() {
   local muster='^(MI_SEITE|STRIVON_[A-Z_]+)=([^"'"'"'#[:space:]]([^"'"'"'#]*[^"'"'"'#[:space:]])?)?[[:space:]]+#'
   grep -Eq "$muster" "$ENV_FILE" || return 0
   sed -i -E "s/${muster}.*\$/\\1=\\2/" "$ENV_FILE"
   chmod 600 "$ENV_FILE"
+  BEREINIGT=1
   ok "Kommentare aus den STRIVON-Einstellungen in $ENV_FILE entfernt"
+}
+
+# Webserver (Caddy): Zustand, letzte Fehlermeldungen, Neustart mit den aktuellen Einstellungen
+caddy_status() { "${COMPOSE[@]}" ps -q --status "$1" caddy 2>/dev/null || true; }
+caddy_laeuft() { [ -n "$(caddy_status running)" ]; }
+seite_antwortet() { curl --noproxy "*" -fsS -m 5 -o /dev/null http://127.0.0.1/strivon/ 2>/dev/null; }
+# caddy_fehler [SEIT] – nur Meldungen ab SEIT (UTC-Zeitpunkt), damit keine alten Fehler gezeigt werden
+caddy_fehler() {
+  local seit=(); [ -z "${1:-}" ] || seit=(--since "$1")
+  { "${COMPOSE[@]}" logs --no-color "${seit[@]}" --tail 60 caddy 2>&1 || true; } | grep -iE 'error|fatal' | tail -n 3 | cut -c1-300 \
+    | sed 's/^/      /' || true
+}
+# Ein laufender Caddy behält die Werte, mit denen er erstellt wurde: nach einer Bereinigung der .env oder wenn er
+# ständig neu startet, mit den aktuellen Einstellungen neu erstellen.
+caddy_heilen() {
+  if [ "$BEREINIGT" = 1 ]; then info "Starte den Webserver mit den bereinigten Einstellungen neu …"
+  elif [ -n "$(caddy_status restarting)" ]; then info "Der Webserver startet ständig neu – erstelle ihn mit den aktuellen Einstellungen neu …"
+  else return 0; fi
+  local seit; seit="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  "${COMPOSE[@]}" up -d caddy >/dev/null 2>&1 || true
+  for _ in $(seq 1 15); do
+    if seite_antwortet; then ok "Webserver läuft."; return 0; fi
+    sleep 2
+  done
+  warn "Webserver antwortet weiterhin nicht. Letzte Meldungen von Caddy:"
+  caddy_fehler "$seit"
+  return 0
 }
 
 need_root() { [ "$(id -u)" = 0 ] || die "Bitte als root ausführen."; }
@@ -82,6 +117,7 @@ need_install() {
   [ -f "$ENV_FILE" ] || die "$ENV_FILE fehlt – ist das die Server-Installation? (SHAREVANE_DIR setzen)"
   env_bereinigen
   [ -d "$DIR/apps/strivon" ] || die "apps/strivon fehlt – zuerst: malinpaulainvestieren update"
+  caddy_heilen
 }
 
 # Änderungen sicher übernehmen: Sicherung der .env → Prüfung durch Caddy → Neustart nur von Caddy → Kontrolle.
@@ -103,19 +139,29 @@ apply_change() {
                  STRIVON_ROBOTS_TAG) v="${v:-noindex, nofollow}" ;; STRIVON_ROBOTS_DISALLOW) v="${v:-/}" ;; esac
     envs+=(-e "$k=$v")
   done
-  info "Prüfe die neue Einstellung …"
-  if ! "${COMPOSE[@]}" exec -T "${envs[@]}" caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then
-    rollback; die "Caddy lehnt die Einstellung ab (nichts geändert). Details: malinpaulainvestieren logs caddy"
+  # Prüfen geht nur in einem laufenden Caddy; läuft er nicht, prüft der Start selbst (und bei Fehler: Rücknahme).
+  if caddy_laeuft; then
+    info "Prüfe die neue Einstellung …"
+    local meldung
+    if ! meldung="$("${COMPOSE[@]}" exec -T "${envs[@]}" caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1)"; then
+      printf '%s\n' "$meldung" | grep -iE 'error' | tail -n 2 | cut -c1-300 | sed 's/^/      /' || true
+      rollback; die "Caddy lehnt die Einstellung ab (nichts geändert)."
+    fi
+  else
+    info "Webserver läuft gerade nicht – die Einstellung wird beim Start geprüft."
   fi
   info "Starte den Webserver mit der neuen Einstellung neu …"
+  local seit; seit="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   "${COMPOSE[@]}" up -d caddy >/dev/null
   for _ in $(seq 1 20); do
-    if curl --noproxy "*" -fsS -m 5 -o /dev/null http://127.0.0.1/strivon/ && { [ -z "$check" ] || "$check"; }; then
+    if seite_antwortet && { [ -z "$check" ] || "$check"; }; then
       rm -f "$BACKUP"; BACKUP=""; ok "Übernommen."; return 0
     fi
     sleep 2
   done
-  rollback; die "Webserver antwortet nach der Änderung nicht wie erwartet. Details: malinpaulainvestieren logs caddy"
+  warn "Webserver antwortet nach der Änderung nicht wie erwartet. Letzte Meldungen von Caddy:"
+  caddy_fehler "$seit"
+  rollback; die "Änderung zurückgenommen. Ganzes Protokoll: malinpaulainvestieren logs caddy (Strg+C beendet)"
 }
 # shellcheck disable=SC2154  # rc wird im Trap selbst gesetzt
 trap 'rc=$?; [ $rc -eq 0 ] || rollback' EXIT
@@ -175,7 +221,7 @@ cmd_domain() {
   fi
   tls="$(env_get STRIVON_TLS)"
   if [ -z "$tls" ] || [ "$tls" = internal ]; then tls="$(env_get MI_TLS)"; fi
-  if ! valid_email "$tls"; then ask tls "E-Mail für das HTTPS-Zertifikat (Let's Encrypt)" ""; fi
+  if ! valid_email "$tls"; then tty_leeren; ask tls "E-Mail für das HTTPS-Zertifikat (Let's Encrypt)" ""; fi
   valid_email "$tls" || die "Ungültige E-Mail: $tls"
   begin_change
   env_set STRIVON_DOMAIN "$d"; env_set STRIVON_TLS "$tls"
@@ -189,6 +235,7 @@ impressum_fragen() {
   [ -e /dev/tty ] || die "Kein Terminal für Rückfragen."
   local name street city mail phone host addr
   printf '%sImpressum für STRIVON%s – Pflichtangaben nach § 5 DDG. Leer lassen = bisheriger Wert.\n' "$B" "$N"
+  tty_leeren
   name="$(env_get STRIVON_LEGAL_NAME)"; addr="$(env_get STRIVON_LEGAL_ADDRESS)"
   street="${addr%%;*}"; city=""; [[ "$addr" == *";"* ]] && city="$(printf '%s' "${addr#*;}" | sed 's/^ *//')"
   mail="$(env_get STRIVON_LEGAL_EMAIL)"; phone="$(env_get STRIVON_LEGAL_PHONE)"; host="$(env_get STRIVON_LEGAL_HOST)"
@@ -244,8 +291,9 @@ cmd_hauptdomain() {
       info "- Zurück jederzeit: malinpaulainvestieren strivon hauptdomain --aus"
       if [ "${1:-}" != --ja ]; then
         { : > /dev/tty; } 2>/dev/null || die "Ohne Terminal bitte bestätigen mit: malinpaulainvestieren strivon hauptdomain --ja"
-        local antwort; ask antwort "Jetzt umschalten? (ja/nein)" "nein"
-        case "$antwort" in j|J|ja|Ja|JA) ;; *) info "Nichts geändert."; return 0 ;; esac
+        local antwort; tty_leeren; ask antwort "Jetzt umschalten? (ja/nein)" "nein"
+        case "$antwort" in j|J|ja|Ja|JA) ;; nein|n|N|Nein|NEIN) info "Nichts geändert."; return 0 ;;
+          *) info "Nichts geändert (Antwort war nicht: ja)."; return 0 ;; esac
       fi
       if ! impressum_komplett; then
         info "Vor dem Umschalten braucht STRIVON ein Impressum (Pflicht für eine öffentliche Webseite)."
