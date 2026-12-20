@@ -1,0 +1,187 @@
+"""Datenbank: eigenes Schema "strivon" in der vorhandenen PostgreSQL (wird von den verschlüsselten Sicherungen
+der Finanzseite mit erfasst). Der Dienst meldet sich als eigene Rolle "strivon" an, die nur dieses Schema besitzt
+(angelegt von strivon-db-init, siehe infra/strivon/strivon-db-init.sh)."""
+from __future__ import annotations
+
+import contextlib
+import threading
+
+from psycopg import Connection
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
+
+from .config import settings
+
+SCHEMA = "strivon"
+
+MIGRATIONS: list[str] = [
+    # 1 – Grundstock
+    """
+    CREATE TABLE IF NOT EXISTS users (
+      id text PRIMARY KEY,
+      email text UNIQUE,
+      email_verified boolean NOT NULL DEFAULT false,
+      name text,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      last_login_at timestamptz
+    );
+    CREATE TABLE IF NOT EXISTS identities (
+      provider text NOT NULL,
+      subject text NOT NULL,
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      email text,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (provider, subject)
+    );
+    CREATE INDEX IF NOT EXISTS identities_user ON identities(user_id);
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash bytea PRIMARY KEY,
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      last_seen_at timestamptz NOT NULL DEFAULT now(),
+      expires_at timestamptz NOT NULL,
+      agent text
+    );
+    CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+    CREATE TABLE IF NOT EXISTS login_flows (
+      state_hash bytea PRIMARY KEY,
+      provider text NOT NULL,
+      verifier text NOT NULL,
+      nonce text NOT NULL,
+      host text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS email_codes (
+      email text PRIMARY KEY,
+      code_hash bytea NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      attempts int NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS rate_events (
+      bucket text NOT NULL,
+      at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS rate_events_bucket ON rate_events(bucket, at);
+    CREATE SEQUENCE IF NOT EXISTS doc_seq;
+    CREATE TABLE IF NOT EXISTS docs (
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      coll text NOT NULL,
+      doc_id text NOT NULL,
+      seq bigint NOT NULL,
+      updated_at text NOT NULL,
+      deleted boolean NOT NULL DEFAULT false,
+      body bytea,
+      size int NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, coll, doc_id)
+    );
+    CREATE INDEX IF NOT EXISTS docs_user_seq ON docs(user_id, seq);
+    CREATE TABLE IF NOT EXISTS shared (
+      coll text NOT NULL,
+      owner_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body bytea NOT NULL,
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (coll, owner_id)
+    );
+    CREATE TABLE IF NOT EXISTS ki_usage (
+      user_id text NOT NULL,
+      day date NOT NULL,
+      requests int NOT NULL DEFAULT 0,
+      input_tokens bigint NOT NULL DEFAULT 0,
+      output_tokens bigint NOT NULL DEFAULT 0,
+      searches int NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, day)
+    );
+    CREATE TABLE IF NOT EXISTS ki_month (
+      month text PRIMARY KEY,
+      requests int NOT NULL DEFAULT 0,
+      cost_usd numeric(14, 6) NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS push_subs (
+      endpoint text PRIMARY KEY,
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      p256dh text NOT NULL,
+      auth text NOT NULL,
+      uhrzeit text NOT NULL,
+      zeitzone text NOT NULL,
+      aktiv boolean NOT NULL DEFAULT true,
+      last_sent date,
+      fails int NOT NULL DEFAULT 0,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS push_subs_user ON push_subs(user_id);
+    CREATE TABLE IF NOT EXISTS health_tokens (
+      user_id text PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      token_hash bytea NOT NULL UNIQUE,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      last_used_at timestamptz
+    );
+    CREATE TABLE IF NOT EXISTS settings (
+      key text PRIMARY KEY,
+      value bytea NOT NULL
+    );
+    """,
+    # 2 – Zwischenspeicher für Produktabfragen (öffentliche Daten von Open Food Facts, ohne Bezug zu Personen)
+    """
+    CREATE TABLE IF NOT EXISTS produkt_cache (
+      gtin text PRIMARY KEY,
+      body jsonb NOT NULL,
+      fetched_at timestamptz NOT NULL DEFAULT now()
+    );
+    """,
+]
+
+_pool: ConnectionPool | None = None
+_lock = threading.Lock()
+
+
+def _conninfo() -> str:
+    url = settings().database_url
+    sep = "&" if "?" in url else "?"
+    return f"{url}{sep}options=-csearch_path%3D{SCHEMA}&application_name=strivon-api"
+
+
+def pool() -> ConnectionPool:
+    global _pool
+    with _lock:
+        if _pool is None:
+            _pool = ConnectionPool(_conninfo(), min_size=1, max_size=8, kwargs={"row_factory": dict_row}, open=True,
+                                   timeout=10)
+        return _pool
+
+
+def close() -> None:
+    global _pool
+    with _lock:
+        if _pool is not None:
+            _pool.close()
+            _pool = None
+
+
+@contextlib.contextmanager
+def conn():
+    """Verbindung mit Transaktion (Commit beim Verlassen, Rollback bei Fehler)."""
+    with pool().connection() as c:
+        yield c
+
+
+def migrate(c: Connection | None = None) -> int:
+    def run(cx: Connection) -> int:
+        # Im Betrieb legt strivon-db-init das Schema an (die Rolle darf keine Schemas anlegen); für Tests hier.
+        if not cx.execute("SELECT 1 FROM pg_namespace WHERE nspname = %s", (SCHEMA,)).fetchone():
+            cx.execute(f"CREATE SCHEMA {SCHEMA}")
+        cx.execute(f"SET search_path TO {SCHEMA}")
+        cx.execute("CREATE TABLE IF NOT EXISTS schema_version (version int PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())")
+        cx.execute("SELECT pg_advisory_xact_lock(hashtext('strivon-migrate'))")
+        cur = cx.execute("SELECT coalesce(max(version), 0) AS v FROM schema_version").fetchone()
+        have = cur["v"] if isinstance(cur, dict) else cur[0]
+        for i, sql in enumerate(MIGRATIONS, start=1):
+            if i <= have:
+                continue
+            cx.execute(sql)
+            cx.execute("INSERT INTO schema_version(version) VALUES (%s)", (i,))
+        return len(MIGRATIONS)
+
+    if c is not None:
+        return run(c)
+    with conn() as cx:
+        return run(cx)

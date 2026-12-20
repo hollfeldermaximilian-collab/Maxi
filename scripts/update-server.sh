@@ -5,7 +5,8 @@
 #   bash /opt/sharevane/scripts/update-server.sh [Optionen]
 #
 # Ablauf: Sicherung der Datenbank → neuer Code (git pull bzw. --tarball) → fehlende Einstellungen
-# aus .env.production.example ergänzen (Geheimnisse bleiben unverändert) → Images bauen →
+# aus .env.production.example ergänzen (Geheimnisse bleiben unverändert, fehlende STRIVON-Geheimnisse werden
+# einmalig erzeugt) → Images bauen →
 # Datenbank migrieren → Dienste neu starten → Gesundheitsprüfung.
 # Geht etwas schief: `--rollback` setzt den Code auf den Stand vor dem letzten Update zurück.
 set -Eeuo pipefail
@@ -206,6 +207,23 @@ main() {
     if [ "$DRY_RUN" = 1 ]; then info "[dry-run] Kommentar-Werte in .env leeren"
     else sed -i -E 's/^([A-Z][A-Z0-9_]*=)[[:space:]]+#.*$/\1/' "$ENV_FILE"; chmod 600 "$ENV_FILE"; ok "Einstellungen ohne Wert repariert (Kommentar entfernt)"; fi
   fi
+  # STRIVON-Konten: eigene Geheimnisse einmalig erzeugen (vorhandene Werte bleiben unverändert)
+  if [ -f "$ENV_FILE" ]; then
+    for key in STRIVON_DB_PASSWORD STRIVON_DATA_SECRET; do
+      ! grep -Eq "^${key}=.+" "$ENV_FILE" || continue
+      if [ "$DRY_RUN" = 1 ]; then info "[dry-run] $key erzeugen"; continue; fi
+      val="$(openssl rand -hex 32)"
+      if grep -q "^${key}=" "$ENV_FILE"; then sed -i "s/^${key}=.*\$/${key}=${val}/" "$ENV_FILE"
+      else printf '%s=%s\n' "$key" "$val" >> "$ENV_FILE"; fi
+      chmod 600 "$ENV_FILE"
+      ok "$key für die STRIVON-Konten erzeugt"
+      if [ "$key" = STRIVON_DATA_SECRET ]; then
+        warn "STRIVON_DATA_SECRET wie BACKUP_PASSPHRASE außerhalb des Servers aufbewahren (Passwortmanager) –"
+        warn "ohne ihn sind gespeicherte STRIVON-Daten, auch in Sicherungen, nicht lesbar. Anzeigen mit:"
+        warn "  grep -E '^(SECRET_KEY|BACKUP_PASSPHRASE|STRIVON_DATA_SECRET)=' $ENV_FILE"
+      fi
+    done
+  fi
   # Anzeigename: frühere Standards „malinpaulainvestieren“ / „Malin Paula Investieren“ → „malinpaulainvestieren“
   # (selbst gewählte Namen bleiben)
   if [ -f "$ENV_FILE" ] && grep -Eq '^APP_NAME="?(malinpaulainvestieren|Malin Paula Investieren)"?$' "$ENV_FILE"; then
@@ -239,6 +257,15 @@ main() {
   fi
   [ ! -f "$INSTALL_DIR/infra/bin/sharevane" ] || run ln -sfn "$INSTALL_DIR/infra/bin/sharevane" /usr/local/bin/sharevane
   health_check
+  if [ "$DRY_RUN" = 0 ]; then
+    ok_konten=0
+    for _ in $(seq 1 20); do
+      if "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli gesund >/dev/null 2>&1; then ok_konten=1; break; fi
+      sleep 3
+    done
+    if [ "$ok_konten" = 1 ]; then ok "STRIVON-Konten bereit (Einrichtung: malinpaulainvestieren strivon konten)"
+    else warn "STRIVON-Konten antworten nicht – Protokoll: malinpaulainvestieren logs strivon-api (die App bleibt lokal nutzbar)"; fi
+  fi
   step "Kurse und Geschäftszahlen auffrischen"
   # Holt sofort alle Kurse (und Geschäftszahlen, die älter als ~1 Tag sind), statt auf die Abrufintervalle zu warten.
   # Nicht kritisch: Schlägt es fehl, holt der Abrufdienst alles in den nächsten Minuten selbst.

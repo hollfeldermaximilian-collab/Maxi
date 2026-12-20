@@ -1,0 +1,203 @@
+"""STRIVON-Konten: FastAPI-Dienst hinter Caddy unter /konto/* (siehe docs/STRIVON.md)."""
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from . import accounts, community, crypto, data, db, email_login, health, ki, oidc, produkt, push
+from .config import settings
+from .security import (ApiError, check_csrf, clear_session_cookie, cookie_name, current_user, host_of,
+                       is_moderator, require_user)
+
+log = logging.getLogger("strivon")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+
+@contextlib.asynccontextmanager
+async def lifespan(app: FastAPI):
+    scheduler = None
+    s = settings()
+    if s.configured:
+        try:
+            db.migrate()
+            if s.push_enabled:
+                push.vapid()
+            if s.scheduler and s.push_enabled:
+                scheduler = push.Scheduler()
+                scheduler.start()
+        except Exception:  # noqa: BLE001 – Dienst startet trotzdem, /konto/gesund meldet den Fehler
+            log.exception("Start der Datenbank fehlgeschlagen")
+    else:
+        log.warning("STRIVON-Konten nicht eingerichtet (STRIVON_DATABASE_URL/STRIVON_DATA_SECRET fehlen)")
+    yield
+    if scheduler:
+        scheduler.stop()
+    db.close()
+
+
+app = FastAPI(title="STRIVON-Konten", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+
+@app.exception_handler(ApiError)
+async def api_error(_: Request, e: ApiError):
+    return e.response()
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_: Request, e: RequestValidationError):
+    return ApiError(400, "eingabe", "Ungültige Eingabe.").response()
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(_: Request, e: StarletteHTTPException):
+    code = {404: "nicht_gefunden", 405: "methode"}.get(e.status_code, "fehler")
+    return ApiError(e.status_code, code, "Nicht gefunden." if e.status_code == 404 else "Anfrage nicht möglich.").response()
+
+
+@app.exception_handler(Exception)
+async def unexpected(_: Request, e: Exception):
+    log.exception("Unerwarteter Fehler")
+    return ApiError(500, "server", "Interner Fehler. Bitte später erneut versuchen.").response()
+
+
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    path = request.url.path
+    if path != "/konto/gesund":
+        try:
+            host_of(request)
+            if path != "/konto/status" and not settings().configured:
+                raise ApiError(503, "unavailable", "Konten sind auf diesem Server noch nicht eingerichtet.")
+        except ApiError as e:
+            resp = e.response()
+        else:
+            resp = await call_next(request)
+    else:
+        resp = await call_next(request)
+    resp.headers.setdefault("Cache-Control", "no-store")
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "same-origin"
+    resp.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+    resp.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    return resp
+
+
+# ------------------------------------------------------------------ Status, Gesundheit
+@app.get("/konto/gesund")
+def gesund():
+    s = settings()
+    if not s.configured:
+        return {"ok": True, "konten": False}
+    try:
+        with db.conn() as c:
+            c.execute("SELECT 1 FROM users LIMIT 1")
+    except Exception:  # noqa: BLE001
+        return JSONResponse({"ok": False, "konten": True, "datenbank": False}, status_code=503)
+    return {"ok": True, "konten": True, "datenbank": True}
+
+
+@app.get("/konto/status")
+def status(request: Request):
+    s = settings()
+    user = None
+    if s.configured:
+        try:
+            u = current_user(request)
+        except Exception:  # noqa: BLE001
+            log.exception("Status: Datenbank nicht erreichbar")
+            return JSONResponse({"verfuegbar": False, "providers": {"google": False, "apple": False, "email": False},
+                                 "ki": False, "push": {"vapid_public_key": None}, "community": False,
+                                 "health_import": False, "user": None, "fehler": "datenbank"})
+        if u:
+            with db.conn() as c:
+                user = {"id": u["id"], "email": u["email"], "name": u["name"],
+                        "anbieter": accounts.providers_of(c, u["id"]), "moderator": is_moderator(u)}
+    return {
+        "verfuegbar": s.configured,
+        "providers": {"google": s.configured and s.google, "apple": s.configured and s.apple, "email": s.configured and s.email},
+        "ki": s.configured and s.ki,
+        "push": {"vapid_public_key": push.public_key()},
+        "community": s.configured and s.community_enabled,
+        "health_import": s.configured and s.health_import_enabled,
+        "user": user,
+    }
+
+
+# ------------------------------------------------------------------ Konto
+class LogoutIn(BaseModel):
+    ueberall: bool = False
+
+
+class DeleteIn(BaseModel):
+    bestaetigt: bool = False
+
+
+@app.post("/konto/abmelden")
+def abmelden(request: Request, body: LogoutIn | None = None):
+    check_csrf(request)
+    raw = request.cookies.get(cookie_name())
+    user = current_user(request)
+    with db.conn() as c:
+        if user and body and body.ueberall:
+            c.execute("DELETE FROM sessions WHERE user_id = %s", (user["id"],))
+        elif raw:
+            c.execute("DELETE FROM sessions WHERE token_hash = %s", (crypto.digest("sitzung", raw),))
+    resp = JSONResponse({"ok": True})
+    clear_session_cookie(resp)
+    return resp
+
+
+@app.delete("/konto")
+def konto_loeschen(request: Request, body: DeleteIn):
+    check_csrf(request)
+    user = require_user(request)
+    if not body.bestaetigt:
+        raise ApiError(400, "bestaetigung", "Bitte das Löschen bestätigen.")
+    with db.conn() as c:
+        accounts.delete_user(c, user["id"])
+    resp = JSONResponse({"ok": True})
+    clear_session_cookie(resp)
+    return resp
+
+
+@app.get("/konto/export")
+def export(request: Request):
+    """Alle über diese Person gespeicherten Daten als JSON (Art. 15/20 DSGVO)."""
+    user = require_user(request)
+    with db.conn() as c:
+        c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        u = c.execute("SELECT id, email, email_verified, name, created_at, last_login_at FROM users WHERE id = %s",
+                      (user["id"],)).fetchone()
+        privat = {coll: data.all_docs(c, user["id"], coll) for coll in data.COLLS}
+        gemeinsam = {}
+        for r in c.execute("SELECT coll, body FROM shared WHERE owner_id = %s", (user["id"],)).fetchall():
+            gemeinsam[r["coll"]] = crypto.decrypt_json(r["body"], f"gemeinsam|{r['coll']}|{user['id']}")
+        ids = c.execute("SELECT provider, email, created_at FROM identities WHERE user_id = %s", (user["id"],)).fetchall()
+        sess = c.execute("SELECT created_at, last_seen_at, expires_at, agent FROM sessions WHERE user_id = %s",
+                         (user["id"],)).fetchall()
+        subs = c.execute("SELECT uhrzeit, zeitzone, aktiv, last_sent, created_at FROM push_subs WHERE user_id = %s",
+                         (user["id"],)).fetchall()
+        tok = c.execute("SELECT created_at, last_used_at FROM health_tokens WHERE user_id = %s", (user["id"],)).fetchone()
+        usage = c.execute("SELECT day, requests, input_tokens, output_tokens, searches FROM ki_usage WHERE user_id = %s ORDER BY day",
+                          (user["id"],)).fetchall()
+
+    def plain(rows):
+        return [{k: (v.isoformat() if isinstance(v, (dt.date, dt.datetime)) else v) for k, v in r.items()} for r in rows]
+    payload = {"format": "strivon-export-v1", "erstellt": dt.datetime.now(dt.UTC).isoformat(),
+               "konto": plain([u])[0], "anmeldewege": plain(ids), "sitzungen": plain(sess), "push": plain(subs),
+               "health_token": plain([tok])[0] if tok else None, "ki_nutzung": plain(usage),
+               "daten": privat, "gemeinsam": gemeinsam}
+    name = f"strivon-export-{dt.date.today().isoformat()}.json"
+    return JSONResponse(payload, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+for r in (oidc.router, email_login.router, data.router, community.router, ki.router, push.router, health.router,
+          produkt.router):
+    app.include_router(r)

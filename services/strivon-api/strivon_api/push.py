@@ -1,0 +1,361 @@
+"""Tägliche Coach-Nachricht als Web-Push (frei wählbare Uhrzeit, jederzeit abschaltbar).
+
+VAPID-Schlüssel erzeugt der Dienst beim ersten Bedarf selbst und legt sie verschlüsselt in der Datenbank ab
+(neu erzeugen: `malinpaulainvestieren strivon push neu` – danach müssen alle Geräte Push neu einschalten).
+Der Planer läuft im Dienst und schickt je Abo höchstens eine Nachricht pro Tag, ab der gewählten Uhrzeit
+(bis drei Stunden danach, falls der Server kurz weg war). Inhalt: der Plan des Tages aus den synchronisierten Daten –
+mit KI formuliert, wenn ein Schlüssel hinterlegt ist, sonst aus einer festen Vorlage. Es werden keine Werte erfunden.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import logging
+import re
+import threading
+import time
+import urllib.parse
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from fastapi import APIRouter, Request
+from pydantic import BaseModel, Field
+
+from . import crypto, data, db
+from .config import settings
+from .security import ApiError, check_csrf, rate_ok, require_user
+
+log = logging.getLogger("strivon.push")
+router = APIRouter()
+
+WEEKDAYS = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
+# Nur echte Push-Dienste der Browser (verhindert, dass der Server beliebige Adressen aufruft)
+PUSH_HOSTS = ("fcm.googleapis.com", "updates.push.services.mozilla.com")
+PUSH_SUFFIXES = (".push.apple.com", ".notify.windows.com", ".push.services.mozilla.com")
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+WINDOW = dt.timedelta(hours=3)
+
+
+# ------------------------------------------------------------------ VAPID
+def _settings_get(c, key: str):
+    row = c.execute("SELECT value FROM settings WHERE key = %s", (key,)).fetchone()
+    return crypto.decrypt_json(row["value"], f"einstellung|{key}") if row else None
+
+
+def _settings_set(c, key: str, value) -> None:
+    c.execute("""INSERT INTO settings(key, value) VALUES (%s, %s)
+                 ON CONFLICT (key) DO UPDATE SET value = excluded.value""", (key, crypto.encrypt_json(value, f"einstellung|{key}")))
+
+
+def new_vapid() -> dict:
+    key = ec.generate_private_key(ec.SECP256R1())
+    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+    pub = key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    return {"private_pem": pem, "public_key": crypto.b64url(pub), "created": dt.datetime.now(dt.UTC).isoformat()}
+
+
+def vapid(c=None, *, regenerate: bool = False) -> dict:
+    def run(cx):
+        cx.execute("SELECT pg_advisory_xact_lock(hashtext('strivon-vapid'))")
+        cur = None if regenerate else _settings_get(cx, "vapid")
+        if not cur:
+            cur = new_vapid()
+            _settings_set(cx, "vapid", cur)
+            if regenerate:
+                # Alte Abos gehören zum alten Schlüssel und funktionieren nicht mehr
+                cx.execute("DELETE FROM push_subs")
+        return cur
+    if c is not None:
+        return run(c)
+    with db.conn() as cx:
+        return run(cx)
+
+
+def public_key() -> str | None:
+    s = settings()
+    if not (s.configured and s.push_enabled):
+        return None
+    try:
+        return vapid()["public_key"]
+    except Exception:  # noqa: BLE001 – Status soll nie an Push scheitern
+        log.exception("VAPID nicht verfügbar")
+        return None
+
+
+# ------------------------------------------------------------------ Abo verwalten
+class Keys(BaseModel):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+class Subscription(BaseModel):
+    endpoint: str = Field(max_length=1000)
+    keys: Keys
+
+
+class PushIn(BaseModel):
+    subscription: Subscription
+    uhrzeit: str = "07:30"
+    zeitzone: str = "Europe/Berlin"
+    aktiv: bool = True
+
+
+class EndpointIn(BaseModel):
+    endpoint: str = Field(max_length=1000)
+
+
+def check_endpoint(url: str) -> None:
+    u = urllib.parse.urlsplit(url)
+    host = (u.hostname or "").lower()
+    if u.scheme != "https" or not (host in PUSH_HOSTS or host.endswith(PUSH_SUFFIXES)):
+        raise ApiError(400, "push_dienst", "Unbekannter Push-Dienst.")
+
+
+def _enabled() -> None:
+    s = settings()
+    if not (s.configured and s.push_enabled):
+        raise ApiError(503, "unavailable", "Push-Nachrichten sind auf diesem Server ausgeschaltet.")
+
+
+def _zone(name: str) -> ZoneInfo:
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError) as e:
+        raise ApiError(400, "zeitzone", "Unbekannte Zeitzone.") from e
+
+
+@router.get("/konto/push")
+def get_push(request: Request):
+    user = require_user(request)
+    with db.conn() as c:
+        rows = c.execute("SELECT endpoint, uhrzeit, zeitzone, aktiv, last_sent FROM push_subs WHERE user_id = %s ORDER BY created_at",
+                         (user["id"],)).fetchall()
+    return {"vapid_public_key": public_key(),
+            "abos": [{"endpoint": r["endpoint"], "uhrzeit": r["uhrzeit"], "zeitzone": r["zeitzone"], "aktiv": r["aktiv"],
+                      "zuletzt": r["last_sent"].isoformat() if r["last_sent"] else None} for r in rows]}
+
+
+@router.post("/konto/push")
+def save_push(body: PushIn, request: Request):
+    check_csrf(request)
+    user = require_user(request)
+    _enabled()
+    check_endpoint(body.subscription.endpoint)
+    if not TIME_RE.match(body.uhrzeit):
+        raise ApiError(400, "uhrzeit", "Uhrzeit bitte als HH:MM.")
+    _zone(body.zeitzone)
+    with db.conn() as c:
+        if c.execute("SELECT count(*) AS n FROM push_subs WHERE user_id = %s AND endpoint <> %s",
+                     (user["id"], body.subscription.endpoint)).fetchone()["n"] >= 10:
+            raise ApiError(400, "zu_viele", "Zu viele Geräte mit Push. Bitte auf einem alten Gerät abschalten.")
+        # Ein Endpunkt gehört genau einem Gerät; meldet sich dort jemand anderes an, wandert das Abo mit
+        c.execute("""INSERT INTO push_subs(endpoint, user_id, p256dh, auth, uhrzeit, zeitzone, aktiv)
+                     VALUES (%s, %s, %s, %s, %s, %s, %s)
+                     ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh,
+                       auth = excluded.auth, uhrzeit = excluded.uhrzeit, zeitzone = excluded.zeitzone,
+                       aktiv = excluded.aktiv, fails = 0,
+                       last_sent = CASE WHEN push_subs.uhrzeit <> excluded.uhrzeit THEN NULL ELSE push_subs.last_sent END""",
+                  (body.subscription.endpoint, user["id"], body.subscription.keys.p256dh, body.subscription.keys.auth,
+                   body.uhrzeit, body.zeitzone, body.aktiv))
+    return {"ok": True}
+
+
+@router.delete("/konto/push")
+def delete_push(body: EndpointIn, request: Request):
+    check_csrf(request)
+    user = require_user(request)
+    with db.conn() as c:
+        c.execute("DELETE FROM push_subs WHERE endpoint = %s AND user_id = %s", (body.endpoint, user["id"]))
+    return {"ok": True}
+
+
+@router.post("/konto/push/test")
+def test_push(body: EndpointIn, request: Request):
+    check_csrf(request)
+    user = require_user(request)
+    _enabled()
+    with db.conn() as c:
+        if not rate_ok(c, f"push-test:{user['id']}", 5, 3600):
+            raise ApiError(429, "rate_limited", "Bitte etwas warten, bevor du noch eine Testnachricht schickst.")
+        sub = c.execute("SELECT * FROM push_subs WHERE endpoint = %s AND user_id = %s", (body.endpoint, user["id"])).fetchone()
+    if not sub:
+        raise ApiError(404, "abo", "Für dieses Gerät ist Push nicht eingeschaltet.")
+    msg = coach_message(user["id"], dt.datetime.now(_zone(sub["zeitzone"])).date(), use_ki=False)
+    ok = deliver(sub, {**msg, "title": "Test: " + msg["title"]})
+    if not ok:
+        raise ApiError(502, "push", "Die Testnachricht konnte nicht zugestellt werden.")
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ Inhalt der Nachricht
+def _meta(c, user_id: str, key: str):
+    d = data.read_doc(c, user_id, "meta", key)
+    return d.get("value") if isinstance(d, dict) else None
+
+
+def plan_for(c, user_id: str, day: dt.date) -> dict:
+    """Wie plannedFor() in der App: Plan des Tages inkl. Verschiebungen und Uhrzeit."""
+    plan = _meta(c, user_id, "plan")
+    if not isinstance(plan, dict) or not isinstance(plan.get("days"), list):
+        return {"kind": "kein_plan"}
+    overrides = _meta(c, user_id, "overrides") or {}
+    schedule = _meta(c, user_id, "schedule") or {}
+    times = schedule.get("times") or {}
+    ds = day.isoformat()
+    wd = day.weekday()
+    ov = overrides.get(ds) if isinstance(overrides, dict) else None
+    days = [d for d in plan["days"] if isinstance(d, dict)]
+    if isinstance(ov, dict) and ov.get("skip"):
+        return {"kind": "ausgelassen"}
+    found = None
+    if isinstance(ov, dict) and ov.get("day_id"):
+        found = next((d for d in days if d.get("id") == ov["day_id"]), None)
+    if not found:
+        found = next((d for d in days if d.get("weekday") == wd), None)
+        if found and isinstance(overrides, dict) and any(
+                isinstance(o, dict) and o.get("day_id") == found.get("id") and o.get("from") == ds for o in overrides.values()):
+            return {"kind": "verschoben"}
+    if not found:
+        return {"kind": "ruhetag"}
+    t = (ov or {}).get("time") or times.get(str(wd)) or times.get(str(found.get("weekday"))) or None
+    return {"kind": "training", "title": str(found.get("title") or "Training")[:80],
+            "uebungen": len(found.get("exercises") or []), "minuten": found.get("est_min") or found.get("budget_min"),
+            "uhrzeit": t if isinstance(t, str) and TIME_RE.match(t.zfill(5)) else None,
+            "ort": str(schedule.get("place") or "")[:60] or None}
+
+
+def template_message(p: dict, day: dt.date) -> dict:
+    wd = WEEKDAYS[day.weekday()]
+    if p["kind"] == "kein_plan":
+        return {"title": "STRIVON", "body": "Noch kein Trainingsplan gespeichert – leg in der App einen an, dann steht hier jeden Tag dein Plan."}
+    if p["kind"] in ("ruhetag", "ausgelassen", "verschoben"):
+        why = {"ruhetag": "Heute ist Ruhetag.", "ausgelassen": "Heute ist kein Training geplant.",
+               "verschoben": "Dein Training für heute ist verschoben."}[p["kind"]]
+        return {"title": f"{wd}: Erholung", "body": f"{why} Schlaf, Essen und etwas Bewegung zählen trotzdem."}
+    parts = []
+    if p["uebungen"]:
+        parts.append(f"{p['uebungen']} Übungen")
+    if p["minuten"]:
+        parts.append(f"ca. {p['minuten']} min")
+    if p["uhrzeit"]:
+        parts.append(f"um {p['uhrzeit']}")
+    if p["ort"]:
+        parts.append(p["ort"])
+    return {"title": f"Heute: {p['title']}", "body": (" · ".join(parts) + ". " if parts else "") + "Viel Erfolg!"}
+
+
+def coach_message(user_id: str, day: dt.date, *, use_ki: bool) -> dict:
+    with db.conn() as c:
+        p = plan_for(c, user_id, day)
+    msg = template_message(p, day)
+    if use_ki and settings().ki and p["kind"] != "kein_plan":
+        from . import ki
+        facts = json.dumps({"wochentag": WEEKDAYS[day.weekday()], **p}, ensure_ascii=False)
+        prompt = ("Schreibe eine kurze, motivierende Push-Nachricht (höchstens 2 Sätze, höchstens 160 Zeichen) für heute. "
+                  "Nutze nur diese Fakten, erfinde keine Zahlen oder Übungen: " + facts + ". Nur den Nachrichtentext.")
+        try:
+            r = ki.ask(user_id, ki.KiIn(messages=[ki.Msg(role="user", content=prompt)], max_tokens=400), effort="low")
+            text = r["text"].strip().strip('"')
+            if 0 < len(text) <= 240:
+                msg = {**msg, "body": text}
+        except ApiError as e:
+            log.info("Coach-Nachricht ohne KI (%s)", e.code)
+    return {**msg, "url": "./#heute", "tag": "strivon-coach"}
+
+
+# ------------------------------------------------------------------ Versand
+def deliver(sub: dict, payload: dict) -> bool:
+    from pywebpush import WebPushException, webpush
+    from py_vapid import Vapid02
+    s = settings()
+    v = vapid()
+    sub_claim = f"mailto:{s.legal_email}" if s.legal_email else f"https://{(s.hosts or ('localhost',))[0]}"
+    try:
+        webpush({"endpoint": sub["endpoint"], "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]}},
+                json.dumps(payload, ensure_ascii=False), vapid_private_key=Vapid02.from_pem(v["private_pem"].encode()),
+                vapid_claims={"sub": sub_claim}, ttl=4 * 3600, timeout=15)
+    except WebPushException as e:
+        status = getattr(e.response, "status_code", None)
+        with db.conn() as c:
+            if status in (404, 410):
+                c.execute("DELETE FROM push_subs WHERE endpoint = %s", (sub["endpoint"],))
+            else:
+                c.execute("UPDATE push_subs SET fails = fails + 1, aktiv = (fails + 1 < 10) WHERE endpoint = %s", (sub["endpoint"],))
+        log.info("Push nicht zugestellt (%s)", status)
+        return False
+    except Exception:  # noqa: BLE001 – Netzfehler dürfen den Planer nicht anhalten
+        log.exception("Push-Versand fehlgeschlagen")
+        with db.conn() as c:
+            c.execute("UPDATE push_subs SET fails = fails + 1, aktiv = (fails + 1 < 10) WHERE endpoint = %s", (sub["endpoint"],))
+        return False
+    with db.conn() as c:
+        c.execute("UPDATE push_subs SET fails = 0 WHERE endpoint = %s", (sub["endpoint"],))
+    return True
+
+
+def due(sub: dict, now_utc: dt.datetime) -> dt.date | None:
+    """Ortsdatum, für das jetzt eine Nachricht fällig ist (oder None)."""
+    try:
+        local = now_utc.astimezone(ZoneInfo(sub["zeitzone"]))
+    except (ZoneInfoNotFoundError, ValueError):
+        return None
+    hh, mm = (int(x) for x in sub["uhrzeit"].split(":"))
+    at = local.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    if at <= local < at + WINDOW and sub["last_sent"] != local.date():
+        return local.date()
+    return None
+
+
+def run_once(now_utc: dt.datetime | None = None) -> int:
+    """Ein Durchlauf des Planers; gibt die Zahl der Versandversuche zurück."""
+    s = settings()
+    if not (s.configured and s.push_enabled):
+        return 0
+    now_utc = now_utc or dt.datetime.now(dt.UTC)
+    claimed: list[tuple[dict, dt.date]] = []
+    with db.conn() as c:
+        if not c.execute("SELECT pg_try_advisory_xact_lock(hashtext('strivon-planer')) AS ok").fetchone()["ok"]:
+            return 0
+        for sub in c.execute("SELECT * FROM push_subs WHERE aktiv").fetchall():
+            day = due(sub, now_utc)
+            if day:
+                # Erst als versendet markieren (kein doppelter Versand), dann senden
+                c.execute("UPDATE push_subs SET last_sent = %s WHERE endpoint = %s", (day, sub["endpoint"]))
+                claimed.append((sub, day))
+    for sub, day in claimed:
+        try:
+            deliver(sub, coach_message(sub["user_id"], day, use_ki=True))
+        except Exception:  # noqa: BLE001
+            log.exception("Coach-Nachricht fehlgeschlagen")
+    return len(claimed)
+
+
+class Scheduler:
+    def __init__(self, interval_s: float = 30.0):
+        self.interval = interval_s
+        self.stop_event = threading.Event()
+        self.thread = threading.Thread(target=self._loop, name="strivon-planer", daemon=True)
+
+    def start(self) -> None:
+        self.thread.start()
+
+    def stop(self) -> None:
+        self.stop_event.set()
+        self.thread.join(timeout=5)
+
+    def _loop(self) -> None:
+        last_cleanup = 0.0
+        while not self.stop_event.wait(self.interval):
+            try:
+                run_once()
+                if time.monotonic() - last_cleanup > 3600:
+                    last_cleanup = time.monotonic()
+                    with db.conn() as c:  # Aufräumen: alte Zähl-Ereignisse, abgelaufene Sitzungen und Codes
+                        c.execute("DELETE FROM rate_events WHERE at < now() - interval '2 days'")
+                        c.execute("DELETE FROM sessions WHERE expires_at < now()")
+                        c.execute("DELETE FROM email_codes WHERE created_at < now() - interval '1 day'")
+                        c.execute("DELETE FROM login_flows WHERE created_at < now() - interval '1 hour'")
+                        c.execute("DELETE FROM produkt_cache WHERE fetched_at < now() - interval '2 days'")
+            except Exception:  # noqa: BLE001
+                log.exception("Planer-Durchlauf fehlgeschlagen")

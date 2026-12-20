@@ -134,6 +134,19 @@ Disallow: {$MI_ROBOTS_DISALLOW:/}
 
 (strivon_seite) {
 	route {
+		# STRIVON-Konten (Anmeldung, Synchronisierung, KI, Push, Community, Health-Import): Dienst strivon-api.
+		# Läuft der Dienst nicht, antwortet Caddy mit 502 – die App bleibt dann lokal nutzbar.
+		handle /konto/* {
+			request_body {
+				max_size 32MB
+			}
+			header -Server
+			reverse_proxy strivon-api:8000 {
+				transport http {
+					response_header_timeout 180s
+				}
+			}
+		}
 		@aendern not method GET HEAD
 		respond @aendern 405
 		# Alte Links (z. B. Lesezeichen der Finanzseite) führen zum Start statt ins Leere

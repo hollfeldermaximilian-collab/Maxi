@@ -11,6 +11,17 @@
 #   malinpaulainvestieren strivon impressum            Impressum eintragen (fragt Name, Anschrift, E-Mail …)
 #   malinpaulainvestieren strivon sichtbar ja|nein     Suchmaschinen erlauben bzw. sperren
 #
+# Konten (Dienst strivon-api: Anmeldung, Synchronisierung, KI, Push, Community, Health-Import):
+#   malinpaulainvestieren strivon konten               Stand der Konten anzeigen
+#   malinpaulainvestieren strivon anmeldung google     Google-Anmeldung einrichten (fragt Client-ID und Secret)
+#   malinpaulainvestieren strivon anmeldung apple      Apple-Anmeldung einrichten (Services ID, Team ID, Key ID, .p8)
+#   malinpaulainvestieren strivon anmeldung email      Anmeldung per E-Mail-Code einrichten (SMTP-Postfach)
+#   malinpaulainvestieren strivon anmeldung WEG --aus  diesen Anmeldeweg ausschalten
+#   malinpaulainvestieren strivon ki                   Claude-API-Schlüssel und Grenzen eintragen (--aus = abschalten)
+#   malinpaulainvestieren strivon push an|aus|neu      tägliche Coach-Nachricht per Push (neu = neue Schlüssel)
+#   malinpaulainvestieren strivon moderation a@b.de    wer Community-Beiträge entfernen darf (mehrere mit Komma)
+#   malinpaulainvestieren strivon testmail a@b.de      Test-E-Mail über das Postfach der Anmeldecodes
+#
 # Jede Änderung wird vorher von Caddy geprüft; startet der Webserver danach nicht, wird sie zurückgenommen.
 # Was die Hauptdomain zeigt, ändert nur `hauptdomain`. Die Finanz-Dienste und ihre Daten bleiben immer erhalten.
 # Doku: docs/STRIVON.md
@@ -71,6 +82,14 @@ ask() {
   if [ -n "$def" ]; then printf '    %s [%s]: ' "$prompt" "$def" > /dev/tty; else printf '    %s: ' "$prompt" > /dev/tty; fi
   IFS= read -r ans < /dev/tty || ans=""
   printf -v "$__var" '%s' "${ans:-$def}"
+}
+# Geheime Eingabe (ohne Anzeige); leer = bisheriger Wert bleibt
+ask_geheim() {
+  local __var="$1" prompt="$2" vorhanden="${3:-}" ans=""
+  if [ -n "$vorhanden" ]; then printf '    %s [vorhanden, Enter = behalten]: ' "$prompt" > /dev/tty; else printf '    %s: ' "$prompt" > /dev/tty; fi
+  IFS= read -rs ans < /dev/tty || ans=""
+  printf '\n' > /dev/tty
+  printf -v "$__var" '%s' "${ans:-$vorhanden}"
 }
 
 # Docker liest "KEY=   # Text" als Wert "# Text" (dann startet Caddy nicht). Solche Zeilen und Kommentare hinter
@@ -155,7 +174,12 @@ apply_change() {
   "${COMPOSE[@]}" up -d caddy >/dev/null
   for _ in $(seq 1 20); do
     if seite_antwortet && { [ -z "$check" ] || "$check"; }; then
-      rm -f "$BACKUP"; BACKUP=""; ok "Übernommen."; return 0
+      rm -f "$BACKUP"; BACKUP=""; ok "Übernommen."
+      # Die Konten kennen ihre erlaubten Adressen (Domain, Hauptdomain) – mit den neuen Einstellungen neu erstellen
+      if [ -n "$("${COMPOSE[@]}" ps -q strivon-api 2>/dev/null || true)" ]; then
+        "${COMPOSE[@]}" up -d --no-deps strivon-api >/dev/null 2>&1 || warn "Konten-Dienst nicht neu gestartet (malinpaulainvestieren logs strivon-api)"
+      fi
+      return 0
     fi
     sleep 2
   done
@@ -200,6 +224,13 @@ cmd_status() {
   else warn "Impressum unvollständig – vor dem öffentlichen Start: malinpaulainvestieren strivon impressum"; fi
   case "${robots:-noindex, nofollow}" in *noindex*) info "Suchmaschinen: gesperrt (freigeben: malinpaulainvestieren strivon sichtbar ja)" ;;
     *) info "Suchmaschinen: erlaubt" ;; esac
+  printf '%sKonten%s (Anmeldung, Synchronisierung, KI, Push)\n' "$B" "$N"
+  if [ -n "$("${COMPOSE[@]}" ps -q --status running strivon-api 2>/dev/null || true)" ]; then
+    konten_bericht || warn "Keine Antwort vom Konten-Dienst (malinpaulainvestieren logs strivon-api)"
+    info "Einrichten: malinpaulainvestieren strivon anmeldung google|apple|email, strivon ki, strivon push an"
+  else
+    warn "Konten-Dienst läuft nicht (starten mit: malinpaulainvestieren update)"
+  fi
 }
 
 cmd_domain() {
@@ -325,8 +356,236 @@ cmd_sichtbar() {
   esac
 }
 
+# ------------------------------------------------------------------ Konten (strivon-api)
+# Adressen, unter denen STRIVON mit Anmeldung läuft (nur HTTPS; die IP-Vorschau hat keine Konten)
+konten_adressen() {
+  local d mi; d="$(env_get STRIVON_DOMAIN)"; mi="$(env_get MI_DOMAIN)"
+  [ -z "$d" ] || printf '%s\n' "$d"
+  [ "$(env_get MI_SEITE)" != strivon ] || [ -z "$mi" ] || printf '%s\n' "$mi"
+}
+konten_geheimnisse() {
+  local key
+  for key in STRIVON_DB_PASSWORD STRIVON_DATA_SECRET; do
+    [ -z "$(env_get "$key")" ] || continue
+    env_set "$key" "$(openssl rand -hex 32)"
+    ok "$key erzeugt"
+    if [ "$key" = STRIVON_DATA_SECRET ]; then
+      warn "STRIVON_DATA_SECRET wie BACKUP_PASSPHRASE außerhalb des Servers aufbewahren (Passwortmanager) -"
+      warn "ohne ihn sind gespeicherte STRIVON-Daten, auch in Sicherungen, nicht lesbar."
+    fi
+  done
+}
+konten_bericht() {
+  "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli bericht 2>/dev/null | sed 's/^/    /'
+}
+# Konten-Dienst mit den aktuellen Einstellungen (neu) starten und auf die Datenbank warten
+konten_neustart() {
+  konten_geheimnisse
+  info "Starte den Konten-Dienst mit der neuen Einstellung …"
+  "${COMPOSE[@]}" up -d strivon-db-init strivon-api >/dev/null 2>&1 \
+    || die "Konten-Dienst startet nicht – Protokoll: malinpaulainvestieren logs strivon-api"
+  for _ in $(seq 1 30); do
+    if "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli gesund >/dev/null 2>&1; then
+      ok "Konten-Dienst läuft."; konten_bericht; return 0
+    fi
+    sleep 2
+  done
+  warn "Konten-Dienst antwortet noch nicht. Protokoll: malinpaulainvestieren logs strivon-api (Strg+C beendet)"
+}
+konten_vorbereiten() {
+  need_root; need_install
+  [ -e /dev/tty ] || die "Kein Terminal für Rückfragen."
+  konten_geheimnisse
+  if [ -z "$(konten_adressen)" ]; then
+    warn "Noch keine HTTPS-Adresse für STRIVON: Anmelden geht nur über eine Domain (nicht über die IP-Vorschau)."
+    info "Zuerst: malinpaulainvestieren strivon domain <name>  oder  malinpaulainvestieren strivon hauptdomain"
+  fi
+}
+ja_nein() { case "$1" in j|J|ja|Ja|JA) return 0 ;; *) return 1 ;; esac; }
+
+cmd_konten() {
+  need_root; need_install
+  printf '%sSTRIVON-Konten%s\n' "$B" "$N"
+  if [ -z "$("${COMPOSE[@]}" ps -q --status running strivon-api 2>/dev/null || true)" ]; then
+    warn "Der Konten-Dienst läuft nicht. Starten mit: malinpaulainvestieren update"
+    return 0
+  fi
+  konten_bericht || warn "Keine Antwort vom Konten-Dienst (malinpaulainvestieren logs strivon-api)"
+  local a; a="$(konten_adressen | tr '\n' ' ')"
+  info "Anmeldung möglich unter: ${a:-keiner Adresse (erst Domain setzen)}"
+}
+
+anmeldung_google() {
+  local adressen="$1" d id secret
+  printf '%sGoogle-Anmeldung%s – in der Google Cloud Console (console.cloud.google.com):\n' "$B" "$N"
+  info "1. Projekt anlegen › APIs & Dienste › OAuth-Zustimmungsbildschirm: Extern, App-Name STRIVON,"
+  info "   Support-E-Mail, Link zu den Datenschutzhinweisen; Bereiche openid, email, profile; danach veröffentlichen."
+  info "2. Anmeldedaten › Anmeldedaten erstellen › OAuth-Client-ID › Typ \"Webanwendung\"."
+  info "3. Autorisierte Weiterleitungs-URIs (genau so eintragen):"
+  while IFS= read -r d; do [ -z "$d" ] || info "     https://$d/konto/anmelden/google/zurueck"; done <<< "$adressen"
+  ask id "Client-ID (endet auf .apps.googleusercontent.com)" "$(env_get STRIVON_GOOGLE_CLIENT_ID)"
+  [[ "$id" =~ ^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$ ]] || die "Das sieht nicht wie eine Google-Client-ID aus."
+  ask_geheim secret "Clientschlüssel (Client Secret)" "$(env_get STRIVON_GOOGLE_CLIENT_SECRET)"
+  [[ "$secret" =~ ^[A-Za-z0-9_-]{10,}$ ]] || die "Clientschlüssel fehlt oder hat ein unerwartetes Format."
+  env_set STRIVON_GOOGLE_CLIENT_ID "$id"; env_set STRIVON_GOOGLE_CLIENT_SECRET "$secret"
+  ok "Google-Anmeldung eingetragen."
+}
+
+anmeldung_apple() {
+  local adressen="$1" d cid team kid p8
+  printf '%sApple-Anmeldung%s – braucht das Apple Developer Program (99 € im Jahr), developer.apple.com:\n' "$B" "$N"
+  info "1. Certificates, Identifiers & Profiles › Identifiers › App ID anlegen (z. B. de.deinname.strivon)"
+  info "   mit \"Sign in with Apple\"."
+  info "2. Identifiers › Services IDs › neue Services ID (z. B. de.deinname.strivon.web) = die Client-ID."
+  info "   Dort \"Sign in with Apple\" › Configure: Primary App ID aus 1., dann eintragen:"
+  while IFS= read -r d; do [ -z "$d" ] || info "     Domain: $d   Return URL: https://$d/konto/anmelden/apple/zurueck"; done <<< "$adressen"
+  info "3. Keys › neuer Key mit \"Sign in with Apple\" › .p8-Datei herunterladen (geht nur einmal), auf den"
+  info "   Server kopieren (z. B. /root/AuthKey.p8) und die Key ID notieren."
+  info "4. Die Team ID steht unter Membership details."
+  ask cid "Services ID (Client-ID)" "$(env_get STRIVON_APPLE_CLIENT_ID)"
+  [[ "$cid" =~ ^[A-Za-z0-9.-]+$ ]] || die "Ungültige Services ID."
+  ask team "Team ID (10 Zeichen)" "$(env_get STRIVON_APPLE_TEAM_ID)"
+  [[ "$team" =~ ^[A-Z0-9]{10}$ ]] || die "Die Team ID hat 10 Zeichen (Großbuchstaben und Ziffern)."
+  ask kid "Key ID (10 Zeichen)" "$(env_get STRIVON_APPLE_KEY_ID)"
+  [[ "$kid" =~ ^[A-Z0-9]{10}$ ]] || die "Die Key ID hat 10 Zeichen (Großbuchstaben und Ziffern)."
+  ask p8 "Pfad zur .p8-Datei (Enter = bisherigen Schlüssel behalten)" ""
+  if [ -n "$p8" ]; then
+    [ -f "$p8" ] || die "Datei nicht gefunden: $p8"
+    grep -q "BEGIN PRIVATE KEY" "$p8" || die "Das ist keine .p8-Schlüsseldatei von Apple."
+    env_set STRIVON_APPLE_KEY_P8 "$(base64 -w0 < "$p8")"
+    info "Schlüssel übernommen. Die Datei $p8 kannst du jetzt löschen (vorher sicher aufbewahren)."
+  elif [ -z "$(env_get STRIVON_APPLE_KEY_P8)" ]; then
+    die "Ohne .p8-Schlüssel geht die Apple-Anmeldung nicht."
+  fi
+  env_set STRIVON_APPLE_CLIENT_ID "$cid"; env_set STRIVON_APPLE_TEAM_ID "$team"; env_set STRIVON_APPLE_KEY_ID "$kid"
+  ok "Apple-Anmeldung eingetragen."
+}
+
+anmeldung_email() {
+  local eigen=ja antwort host port user pw from
+  printf '%sAnmeldung per E-Mail-Code%s – STRIVON schickt einen 6-stelligen Code (10 Minuten gültig).\n' "$B" "$N"
+  if [ -n "$(env_get SMTP_HOST)" ] && [ -n "$(env_get SMTP_FROM)" ]; then
+    info "Es gibt schon ein Postfach der Finanzseite ($(env_get SMTP_FROM))."
+    ask antwort "Dieses Postfach auch für STRIVON benutzen? (ja/nein)" "ja"
+    ! ja_nein "$antwort" || eigen=nein
+  fi
+  if [ "$eigen" = ja ]; then
+    info "Zugangsdaten des Postfachs (SMTP) stehen beim E-Mail-Anbieter, z. B. Nexthosting › E-Mail › Postfach."
+    ask host "SMTP-Server (z. B. smtp.example.org)" "$(env_get STRIVON_SMTP_HOST)"
+    valid_domain "${host,,}" || die "Ungültiger SMTP-Server: $host"
+    ask port "Port (587 = STARTTLS, 465 = SSL)" "$(env_get STRIVON_SMTP_PORT)"
+    [[ "$port" =~ ^[0-9]{2,5}$ ]] || die "Ungültiger Port: $port"
+    ask user "Benutzername (meist die E-Mail-Adresse)" "$(env_get STRIVON_SMTP_USER)"
+    ask_geheim pw "Passwort des Postfachs" "$(env_get STRIVON_SMTP_PASSWORD)"
+    ask from "Absender (z. B. STRIVON <noreply@deine-domain.de>)" "$(env_get STRIVON_SMTP_FROM)"
+    [[ "$from" == *@*.* ]] || die "Der Absender braucht eine E-Mail-Adresse."
+    env_set STRIVON_SMTP_HOST "${host,,}"; env_set STRIVON_SMTP_PORT "$port"; env_set STRIVON_SMTP_USER "$user"
+    env_set STRIVON_SMTP_PASSWORD "$pw"; env_set STRIVON_SMTP_FROM "$from"; env_set STRIVON_SMTP_STARTTLS true
+  else
+    env_set STRIVON_SMTP_HOST ""
+  fi
+  env_set STRIVON_EMAIL_LOGIN an
+  ok "Anmeldung per E-Mail-Code eingetragen."
+  info "Testen: malinpaulainvestieren strivon testmail deine@adresse.de"
+}
+
+cmd_anmeldung() {
+  local weg="${1:-}" aus="${2:-}"
+  case "$weg" in google|apple|email) ;; e-mail) weg=email ;; *) die "Anmeldeweg angeben: google, apple oder email" ;; esac
+  [ -z "$aus" ] || [ "$aus" = --aus ] || die "Unbekannt: $aus (nur --aus)"
+  konten_vorbereiten
+  if [ "$aus" = --aus ]; then
+    case "$weg" in
+      google) env_set STRIVON_GOOGLE_CLIENT_ID ""; env_set STRIVON_GOOGLE_CLIENT_SECRET "" ;;
+      apple) env_set STRIVON_APPLE_CLIENT_ID ""; env_set STRIVON_APPLE_TEAM_ID ""; env_set STRIVON_APPLE_KEY_ID ""
+             env_set STRIVON_APPLE_KEY_P8 "" ;;
+      email) env_set STRIVON_EMAIL_LOGIN aus ;;
+    esac
+    ok "Anmeldung über $weg ausgeschaltet (bestehende Konten bleiben erhalten)."
+    konten_neustart; return 0
+  fi
+  tty_leeren
+  "anmeldung_$weg" "$(konten_adressen)"
+  konten_neustart
+}
+
+cmd_ki() {
+  [ -z "${1:-}" ] || [ "$1" = --aus ] || die "Unbekannt: $1 (ohne Zusatz = einrichten, --aus = abschalten)"
+  konten_vorbereiten
+  if [ "${1:-}" = --aus ]; then
+    env_set STRIVON_KI_SCHLUESSEL ""; ok "KI ausgeschaltet (Schlüssel entfernt)."; konten_neustart; return 0
+  fi
+  local modell key tag budget
+  modell="$(env_get STRIVON_KI_MODELL)"; modell="${modell:-claude-opus-5-5}"
+  printf '%sKI über die Claude-API%s – Coach, Essensfoto, Nährwerttabelle, KI-Ziele, Coach-Nachricht.\n' "$B" "$N"
+  info "Schlüssel: console.anthropic.com › API Keys (eigenes Konto mit Zahlungsmittel). Abgerechnet wird je Nutzung;"
+  info "$modell kostet 4 \$ je 1 Mio. Eingabe- und 20 \$ je 1 Mio. Ausgabe-Token (eine Coach-Antwort oder ein"
+  info "Essensfoto meist ein bis wenige Cent). In der Console zusätzlich ein Ausgabenlimit setzen."
+  info "Texte und Fotos gehen zur Auswertung an Anthropic (USA); STRIVON speichert sie nicht, gezählt werden nur"
+  info "Anfragen und Token je Person und Tag (für die Grenzen)."
+  tty_leeren
+  ask_geheim key "API-Schlüssel (beginnt mit sk-ant-)" "$(env_get STRIVON_KI_SCHLUESSEL)"
+  [[ "$key" =~ ^sk-ant-[A-Za-z0-9_-]{20,}$ ]] || die "Das sieht nicht wie ein Anthropic-API-Schlüssel aus."
+  tag="$(env_get STRIVON_KI_TAGESLIMIT)"; budget="$(env_get STRIVON_KI_MONATSBUDGET_USD)"
+  ask tag "Höchstens Anfragen je Person und Tag" "${tag:-40}"
+  [[ "$tag" =~ ^[0-9]{1,4}$ ]] && [ "$tag" -ge 1 ] || die "Bitte eine Zahl ab 1."
+  ask budget "Höchstens Kosten je Monat für alle zusammen (US-Dollar)" "${budget:-20}"
+  [[ "$budget" =~ ^[0-9]{1,6}([.,][0-9]{1,2})?$ ]] || die "Bitte einen Betrag, z. B. 20."
+  budget="${budget/,/.}"
+  env_set STRIVON_KI_SCHLUESSEL "$key"; env_set STRIVON_KI_TAGESLIMIT "$tag"; env_set STRIVON_KI_MONATSBUDGET_USD "$budget"
+  ok "KI eingetragen: $tag Anfragen je Person und Tag, höchstens $budget \$ im Monat (geschätzt aus den Token-Zahlen)."
+  konten_neustart
+}
+
+cmd_push() {
+  case "${1:-}" in an|aus|neu) ;; *) die "an, aus oder neu angeben, z. B.: malinpaulainvestieren strivon push an" ;; esac
+  konten_vorbereiten
+  case "$1" in
+    an) env_set STRIVON_PUSH an; ok "Coach-Nachricht per Push eingeschaltet (Uhrzeit wählt jede Person in der App)."; konten_neustart ;;
+    aus) env_set STRIVON_PUSH aus; ok "Push ausgeschaltet."; konten_neustart ;;
+    neu)
+      local antwort
+      info "Neue Push-Schlüssel machen alle bisherigen Abos ungültig – jede Person muss Push in der App neu einschalten."
+      tty_leeren; ask antwort "Wirklich neue Schlüssel erzeugen? (ja/nein)" "nein"
+      ja_nein "$antwort" || { info "Nichts geändert."; return 0; }
+      "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli vapid-neu >/dev/null || die "Konnte keine neuen Schlüssel erzeugen."
+      ok "Neue Push-Schlüssel erzeugt." ;;
+  esac
+}
+
+cmd_moderation() {
+  need_root; need_install
+  local liste="${1:-}" m jetzt
+  if [ -z "$liste" ]; then
+    jetzt="$(env_get STRIVON_MODERATOREN)"
+    info "Moderation: ${jetzt:-niemand}"
+    info "Ändern: malinpaulainvestieren strivon moderation du@example.org,andere@example.org  (--aus = niemand)"
+    return 0
+  fi
+  [ "$liste" != --aus ] || liste=""
+  liste="${liste// /}"; liste="${liste,,}"
+  for m in ${liste//,/ }; do valid_email "$m" || die "Ungültige E-Mail: $m"; done
+  env_set STRIVON_MODERATOREN "$liste"
+  ok "Moderation: ${liste:-niemand} (gilt für Konten mit genau dieser bestätigten E-Mail-Adresse)"
+  konten_neustart
+}
+
+cmd_testmail() {
+  need_root; need_install
+  local an="${1:-}"
+  valid_email "$an" || die "E-Mail-Adresse angeben: malinpaulainvestieren strivon testmail du@example.org"
+  if "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli testmail "$an"; then ok "Test-E-Mail an $an gesendet."
+  else die "Versand fehlgeschlagen – Zugangsdaten prüfen: malinpaulainvestieren strivon anmeldung email"; fi
+}
+
 case "${1:-status}" in
   status) cmd_status ;;
+  konten) cmd_konten ;;
+  anmeldung) shift; cmd_anmeldung "${1:-}" "${2:-}" ;;
+  ki) shift; cmd_ki "${1:-}" ;;
+  push) shift; cmd_push "${1:-}" ;;
+  moderation) shift; cmd_moderation "${1:-}" ;;
+  testmail) shift; cmd_testmail "${1:-}" ;;
   domain) shift; cmd_domain "${1:-}" ;;
   hauptdomain) shift; cmd_hauptdomain "${1:-}" ;;
   impressum) cmd_impressum ;;

@@ -184,6 +184,91 @@ services:
     healthcheck:
       disable: true
 
+  # STRIVON-Konten (Anmeldung, Synchronisierung, KI, Push, Community, Health-Import) – docs/STRIVON.md.
+  # Eigene Datenbank-Rolle "strivon" mit eigenem Schema in derselben PostgreSQL (in den Sicherungen enthalten).
+  # Bekommt nur ihre eigenen Einstellungen, keine Geheimnisse der Finanzseite (außer dem SMTP-Postfach als Rückfall).
+  strivon-db-init:
+    image: ${TIMESCALE_IMAGE:-timescale/timescaledb:latest-pg16}
+    entrypoint: ["sh", "/init/strivon-db-init.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-mi}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt}
+      PGDATABASE: ${POSTGRES_DB:-mi}
+      STRIVON_DB_PASSWORD: ${STRIVON_DB_PASSWORD:-}
+    volumes:
+      - ./strivon:/init:ro
+    networks: [data]
+    restart: "no"
+    user: "65534:65534"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      disable: true
+    logging: *logging
+
+  strivon-api:
+    image: ${STRIVON_IMAGE_API:-sharevane/strivon-api:latest}
+    build:
+      context: ../services/strivon-api
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      TZ: ${TIMEZONE:-Europe/Berlin}
+      FORWARDED_ALLOW_IPS: 172.30.10.10
+      STRIVON_DB_HOST: db
+      STRIVON_DB_NAME: ${POSTGRES_DB:-mi}
+      STRIVON_DB_PASSWORD: ${STRIVON_DB_PASSWORD:-}
+      STRIVON_DATA_SECRET: ${STRIVON_DATA_SECRET:-}
+      STRIVON_HOSTS: ${STRIVON_DOMAIN:-},${MI_DOMAIN:-}
+      STRIVON_GOOGLE_CLIENT_ID: ${STRIVON_GOOGLE_CLIENT_ID:-}
+      STRIVON_GOOGLE_CLIENT_SECRET: ${STRIVON_GOOGLE_CLIENT_SECRET:-}
+      STRIVON_APPLE_CLIENT_ID: ${STRIVON_APPLE_CLIENT_ID:-}
+      STRIVON_APPLE_TEAM_ID: ${STRIVON_APPLE_TEAM_ID:-}
+      STRIVON_APPLE_KEY_ID: ${STRIVON_APPLE_KEY_ID:-}
+      STRIVON_APPLE_KEY_P8: ${STRIVON_APPLE_KEY_P8:-}
+      STRIVON_EMAIL_LOGIN: ${STRIVON_EMAIL_LOGIN:-aus}
+      STRIVON_SMTP_HOST: ${STRIVON_SMTP_HOST:-}
+      STRIVON_SMTP_PORT: ${STRIVON_SMTP_PORT:-587}
+      STRIVON_SMTP_USER: ${STRIVON_SMTP_USER:-}
+      STRIVON_SMTP_PASSWORD: ${STRIVON_SMTP_PASSWORD:-}
+      STRIVON_SMTP_FROM: ${STRIVON_SMTP_FROM:-}
+      STRIVON_SMTP_STARTTLS: ${STRIVON_SMTP_STARTTLS:-true}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      STRIVON_KI_SCHLUESSEL: ${STRIVON_KI_SCHLUESSEL:-}
+      STRIVON_KI_MODELL: ${STRIVON_KI_MODELL:-claude-opus-5-5}
+      STRIVON_KI_TAGESLIMIT: ${STRIVON_KI_TAGESLIMIT:-40}
+      STRIVON_KI_MONATSBUDGET_USD: ${STRIVON_KI_MONATSBUDGET_USD:-20}
+      STRIVON_PUSH: ${STRIVON_PUSH:-an}
+      STRIVON_COMMUNITY: ${STRIVON_COMMUNITY:-an}
+      STRIVON_HEALTH_IMPORT: ${STRIVON_HEALTH_IMPORT:-an}
+      STRIVON_MODERATOREN: ${STRIVON_MODERATOREN:-}
+      STRIVON_LEGAL_EMAIL: ${STRIVON_LEGAL_EMAIL:-}
+      STRIVON_SPEICHER_MB: ${STRIVON_SPEICHER_MB:-200}
+      STRIVON_SITZUNG_TAGE: ${STRIVON_SITZUNG_TAGE:-180}
+    # "data" für die Datenbank, "edge" für Caddy und ausgehend (Google/Apple, Claude-API, Push-Dienste, SMTP)
+    networks: [data, edge]
+    stop_grace_period: 20s
+    mem_limit: 256m
+    cpus: 0.75
+    depends_on:
+      db: { condition: service_healthy }
+      strivon-db-init: { condition: service_completed_successfully }
+    # Healthcheck aus dem Image (/konto/gesund)
+    logging: *logging
+
   web:
     image: ${MI_IMAGE_WEB:-sharevane/web:latest}
     build:

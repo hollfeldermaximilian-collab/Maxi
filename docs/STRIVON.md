@@ -4,13 +4,17 @@ STRIVON ist eine kostenlose Fitness-App (Training, Ernährung, Ausdauer, Gesundh
 Server wie malinpaulainvestieren und kann die Hauptdomain (`MI_DOMAIN`, malinpaulainvestieren.com) übernehmen.
 Technisch bleibt sie davon getrennt:
 
-- **Nur statische Dateien** unter `apps/strivon/`. Caddy liefert sie direkt aus; kein eigener Container, keine
-  Datenbank, kein Zugriff auf API, Worker oder Daten der Finanzseite.
-- **Daten bleiben auf dem Gerät.** Training, Ernährung und Einstellungen speichert die App im Browser
-  (localStorage). Der Server speichert davon nichts.
-- **Keine Dritten.** Schriften, three.js und ZXing kommen vom eigenen Server; strenge CSP (`script-src 'self'`).
-- **Ohne Backend gibt es noch nicht:** Konten/Sync über Geräte, Google-/Apple-Anmeldung, KI-Coach und
-  Essensfoto-Analyse, WhatsApp-Coach, Push. Die App zeigt das ehrlich an.
+- **App = statische Dateien** unter `apps/strivon/`. Caddy liefert sie direkt aus; kein Zugriff auf API, Worker
+  oder Daten der Finanzseite.
+- **Konten-Dienst `strivon-api`** (eigener Container, `services/strivon-api`): Anmeldung, Synchronisierung über
+  alle Geräte, KI, Push, Community, Health-Import, Produktsuche. Er speichert in einem **eigenen Schema `strivon`**
+  der vorhandenen Datenbank mit eigener Rolle `strivon` (kein Zugriff auf Tabellen der Finanzseite). Er läuft
+  nur, wenn er eingerichtet ist; ohne ihn funktioniert die App wie bisher nur im Browser.
+- **Ohne Konto bleiben die Daten auf dem Gerät** (localStorage). Mit Konto liegen sie zusätzlich verschlüsselt
+  auf diesem Server – nirgends sonst – und werden an niemanden weitergegeben (Ausnahme KI, siehe unten).
+- **Keine Dritten beim Seitenaufruf.** Schriften, three.js und ZXing kommen vom eigenen Server; strenge CSP
+  (`script-src 'self'`, `connect-src 'self'`). Dritte kommen nur ins Spiel, wenn die Funktion genutzt wird
+  (Anmeldung bei Google/Apple, KI, Push-Dienst des Browsers, Open Food Facts) – siehe „Datenschutz“.
 
 `apps/strivon/` wird aus dem STRIVON-Quellprojekt gebaut (`tools/build-web.sh`) und nicht von Hand geändert.
 
@@ -42,8 +46,8 @@ Mit `MI_SEITE=strivon` laufen API, Worker und Datenbank der Finanzseite unverän
 leitet nicht mehr zu ihnen. Über die Server-IP (`http://<Server-IP>/`, nur lesen) und für den Gesundheitscheck
 von `update-server.sh` bleibt die Finanzseite erreichbar. Unbekannte Pfade (alte Links wie `/alerts`) leiten auf
 der STRIVON-Domain zum Start. Den Push-Service-Worker der Finanzseite (`/sw.js`) ersetzt der Browser durch den
-von STRIVON (gleiche Adresse); STRIVON übernimmt dabei sofort und beendet ein altes Push-Abo – STRIVON verschickt
-keine Push-Nachrichten. Wird die Hauptdomain wieder auf die Finanzseite gestellt, tauscht der Browser den
+von STRIVON (gleiche Adresse); STRIVON übernimmt dabei sofort und beendet ein altes Push-Abo der Finanzseite
+(eigene STRIVON-Abos für die Coach-Nachricht bleiben erhalten). Wird die Hauptdomain wieder auf die Finanzseite gestellt, tauscht der Browser den
 Worker beim nächsten Aufruf automatisch zurück: Wer STRIVON offline gespeichert hat, sieht beim ersten Öffnen danach
 noch einmal STRIVON, ab dem nächsten Aufruf die Finanzseite. Push-Benachrichtigungen der Finanzseite müssen dann in
 deren Einstellungen neu eingeschaltet werden.
@@ -94,9 +98,171 @@ Wichtig:
 
 Betreiberangaben werden **nie erfunden**. Caddy füllt `apps/strivon/legal.json` als Vorlage aus den
 Einstellungen `STRIVON_LEGAL_*`; die App zeigt sie unter Profil › Hilfe › Rechtliches. Fehlen sie, steht dort
-ein deutlicher Hinweis. Die Datenschutzhinweise der Web-Fassung beschreiben, was tatsächlich passiert
-(Zugriffsprotokolle von Caddy, keine Cookies, kein Tracking, Daten nur im Browser). Vor dem öffentlichen Start
-rechtlich prüfen lassen.
+ein deutlicher Hinweis. Die Datenschutzhinweise der Web-Fassung müssen beschreiben, was tatsächlich passiert;
+mit Konten gilt der Text unter „Konten › Datenschutz“ (Cookies nur für die Anmeldung, Server-Speicherung, KI,
+Push). Vor dem öffentlichen Start rechtlich prüfen lassen.
+
+## Konten (Dienst strivon-api)
+
+Alles unter `https://<Domain>/konto/*` leitet Caddy (Snippet `strivon_seite`, vor allen anderen Regeln) an den
+Container `strivon-api` weiter. Die IP-Vorschau (`http://<Server-IP>/strivon/`) bekommt **keine** Anmeldung:
+Sitzungs-Cookies sind `Secure` und gehen nur über https.
+
+### Einrichten (auf dem Server, als root)
+
+`malinpaulainvestieren update` baut den Dienst mit und erzeugt beim ersten Mal die beiden Geheimnisse
+`STRIVON_DB_PASSWORD` (Datenbank-Rolle `strivon`) und `STRIVON_DATA_SECRET` (Schlüssel für die Verschlüsselung der
+Nutzerdaten). **`STRIVON_DATA_SECRET` zusammen mit `BACKUP_PASSPHRASE` sicher aufbewahren**: Ohne ihn sind die
+gesicherten STRIVON-Daten nicht lesbar. `SECRET_KEY` und `BACKUP_PASSPHRASE` der Finanzseite werden nicht verändert.
+
+```
+malinpaulainvestieren strivon konten               # Stand: Dienst, Anmeldewege, KI, Push, Nutzerzahl
+malinpaulainvestieren strivon anmeldung google     # fragt Client-ID und Client-Secret
+malinpaulainvestieren strivon anmeldung apple      # fragt Services ID, Team ID, Key ID und den .p8-Schlüssel
+malinpaulainvestieren strivon anmeldung email      # fragt das SMTP-Postfach (oder nimmt das der Finanzseite)
+malinpaulainvestieren strivon anmeldung google --aus
+malinpaulainvestieren strivon ki                   # Claude-API-Schlüssel, Tageslimit je Nutzer, Monatsbudget
+malinpaulainvestieren strivon ki --aus
+malinpaulainvestieren strivon push an|aus|neu      # tägliche Coach-Nachricht (neu = neue Schlüssel, alle Abos neu)
+malinpaulainvestieren strivon moderation a@b.de    # wer Community-Beiträge entfernen darf (Komma-getrennt)
+malinpaulainvestieren strivon testmail a@b.de      # prüft das Postfach für die Anmeldecodes
+```
+
+Die Befehle erklären Schritt für Schritt, was einzutragen ist, schreiben `.env` (Rechte 600), starten nur
+`strivon-api` neu und zeigen danach den Stand. Es werden nie Werte erfunden: Ein Weg, der nicht eingerichtet
+ist, wird in der App als „nicht verfügbar“ gezeigt.
+
+### Was man wo beantragen muss
+
+| Funktion | Wo | Kosten | Einzutragen |
+|---|---|---|---|
+| Google-Anmeldung | Google Cloud Console → APIs & Dienste → OAuth-Zustimmungsbildschirm (Typ „Extern“, App-Name, Support-Mail, Datenschutz-Link) → Anmeldedaten → OAuth-Client-ID, Typ „Webanwendung“ | kostenlos | Autorisierte Weiterleitungs-URI: `https://<Domain>/konto/anmelden/google/zurueck` (je Domain eine); Bereiche `openid email profile` |
+| Apple-Anmeldung | Apple Developer Program (Mitgliedschaft nötig) → Certificates, IDs & Profiles: App ID mit „Sign in with Apple“, **Services ID** (= Client-ID), Domain + Return URL `https://<Domain>/konto/anmelden/apple/zurueck`; **Key** mit „Sign in with Apple“ (.p8, nur einmal herunterladbar) | 99 €/Jahr | Services ID, Team ID, Key ID, Inhalt der .p8-Datei |
+| E-Mail-Code | ein SMTP-Postfach (z. B. beim Domain-Anbieter, `noreply@<Domain>`) mit SPF/DKIM für die Absenderdomain | je nach Anbieter | Server, Port (587 STARTTLS oder 465), Benutzer, Passwort, Absender |
+| KI | console.anthropic.com → API Keys (Abrechnung nach Nutzung, Guthaben vorher aufladen) | pro Anfrage: Standardmodell 4 $ je 1 Mio. Eingabe- und 20 $ je 1 Mio. Ausgabe-Token, Websuche 0,01 $ je Suche; ein Essensfoto kostet grob 2–5 Cent | Schlüssel `sk-ant-…`, Tageslimit je Nutzer (Standard 40), Monatsbudget gesamt (Standard 20 $) |
+| Push | nichts zu beantragen: die VAPID-Schlüssel erzeugt der Dienst selbst | kostenlos | – |
+
+Hinweise: Google zeigt bis zur Überprüfung des Zustimmungsbildschirms „Google hat diese App nicht überprüft“ für
+mehr als 100 Nutzer; für `openid email profile` reicht die einfache Veröffentlichung. Apple meldet bei „E-Mail
+verbergen“ eine `@privaterelay.appleid.com`-Adresse – damit an Mails zu kommen, muss die Absenderdomain bei Apple
+unter „Sign in with Apple for Email Communication“ eingetragen werden (für die Anmeldung selbst nicht nötig).
+
+### Sicherheit
+
+- Google: OpenID-Connect-Code-Flow mit PKCE (S256), `state` und `nonce` serverseitig; Apple: Code-Flow mit
+  `response_mode=form_post`, `state`, `nonce`, Client-Secret als ES256-JWT. ID-Token werden gegen die JWKS des
+  Anbieters geprüft (Signatur, `iss`, `aud`, `exp`, `nonce`).
+- E-Mail-Code: 6 Ziffern, 10 Minuten gültig, nur gehasht gespeichert, nach 5 Fehlversuchen ungültig; Grenzen je
+  Adresse (3 in 15 Min., 10 am Tag) und je IP.
+- Gleiche E-Mail bei mehreren Anbietern → dasselbe Konto, aber nur wenn der Anbieter die Adresse als bestätigt
+  meldet.
+- Sitzung: Cookie `__Host-strivon-sitzung` (HttpOnly, Secure, SameSite=Lax), 180 Tage, verlängert sich bei
+  Nutzung; nur der Hash liegt in der Datenbank. Ändernde Anfragen brauchen den Header `X-Strivon: 1` und eine
+  passende `Origin`.
+- Nutzerdaten (Sammlungen, Community-Beiträge, VAPID-Schlüssel) liegen AES-256-GCM-verschlüsselt in der Datenbank;
+  Schlüssel aus `STRIVON_DATA_SECRET`. Die verschlüsselten Datenbank-Sicherungen (`backup.sh`, ganze Datenbank)
+  enthalten das Schema `strivon` automatisch.
+- Container: nur lesbares Dateisystem, keine Linux-Capabilities, 256 MB, eigener Nutzer; keine Zugriffsprotokolle
+  (`--no-access-log`).
+
+### Datenschutz (Text für die App, vor dem Start rechtlich prüfen lassen)
+
+> **Konto (freiwillig).** Ohne Konto bleiben alle Daten im Browser. Mit Konto speichern wir Trainings-, Ernährungs-,
+> Körper- und Einstellungsdaten verschlüsselt auf unserem eigenen Server (Betreiber und Hoster: siehe
+> Impressum), damit sie auf allen deinen Geräten gleich sind. Wir geben sie an niemanden weiter und werten sie
+> nicht aus. Für die Anmeldung setzen wir ein notwendiges Cookie; es gibt kein Tracking. Unter Profil kannst du
+> alles exportieren und dein Konto samt aller Daten sofort löschen.
+>
+> **Anmeldung.** Bei Google bzw. Apple erfahren wir deine E-Mail-Adresse und deinen Namen (bei Apple ggf. eine
+> weitergeleitete Adresse). Beim E-Mail-Code verschicken wir den Code über unser Postfach.
+>
+> **KI (Coach, Essensfoto, Nährwerttabelle, Ziele).** Nur wenn du eine KI-Funktion nutzt, senden wir deinen Text
+> bzw. dein Foto und die dafür nötigen Angaben an Anthropic PBC (USA) zur Verarbeitung (Claude-API). Laut Anthropic
+> werden API-Daten standardmäßig nicht zum Training genutzt. **STRIVON speichert und protokolliert keine Fotos und keine Inhalte deiner
+> KI-Anfragen und Antworten**; wir zählen nur Anzahl der Anfragen und verbrauchte Token, um Limits und Kosten
+> einzuhalten. Die KI gibt Schätzungen und Tipps, keine medizinischen Diagnosen.
+>
+> **Push.** Wenn du die tägliche Coach-Nachricht einschaltest, speichern wir dein Browser-Abo, die gewählte Uhrzeit
+> und Zeitzone. Zugestellt wird über den Push-Dienst deines Browsers (z. B. Apple, Google, Mozilla); der Inhalt
+> ist Ende-zu-Ende verschlüsselt.
+>
+> **Community.** Was du in der Community teilst, sehen andere angemeldete Nutzer. Du kannst es jederzeit löschen;
+> gemeldete Beiträge können Moderatoren entfernen.
+>
+> **Health-Import.** Mit deinem persönlichen Import-Schlüssel schickt ein iOS-Kurzbefehl Tageswerte direkt an
+> unseren Server. Du kannst den Schlüssel jederzeit widerrufen.
+>
+> **Produktsuche.** Für unbekannte Barcodes fragt unser Server Open Food Facts nach dem Produkt (nur die
+> Barcode-Nummer, ohne Daten über dich).
+
+### Health-Import per iOS-Kurzbefehl (Apple Health, Garmin)
+
+Eine Web-App kann Apple Health nicht lesen. Der ehrliche Weg: Ein **Kurzbefehl** auf dem iPhone liest die Werte und
+schickt sie an den Server. Garmin Connect schreibt (in der Garmin-App: Einstellungen › Apple Health) in Apple
+Health, damit kommen Garmin-Werte mit.
+
+1. In STRIVON (angemeldet) den **persönlichen Import-Schlüssel** erzeugen (`stv_…`, wird nur einmal angezeigt;
+   „Widerrufen“ macht ihn sofort ungültig).
+2. App **Kurzbefehle** → Automation → „+“ → **Tageszeit** (z. B. 21:30, täglich) → „Sofort ausführen“.
+3. Aktionen hinzufügen:
+   - „Health-Samples suchen“: Schritte, Datum heute, **Summe** (bzw. „Statistik“) → Variable *Schritte*.
+     Ebenso Ruhepuls (letzter), Herzfrequenzvariabilität (Durchschnitt), Gewicht (letzter), Körperfettanteil
+     (letzter), Schlafanalyse „Geschlafen“ seit gestern 18 Uhr (Summe der Dauer, in Stunden).
+   - Optional „Workouts suchen“ (heute) → für jedes: Art, Startdatum, Dauer, Distanz.
+   - „Inhalte von URL abrufen“: URL `https://<Domain>/konto/health`, Methode **POST**, Header
+     `Authorization` = `Bearer stv_…`, Hauptteil **JSON** mit den Feldern unten (als **Zahl**, nicht als Text).
+4. Einmal von Hand ausführen; die Antwort zeigt, was übernommen wurde.
+
+JSON (alle Felder optional, mindestens eines nötig):
+
+```
+{"datum": "2026-12-20", "schritte": 9234, "schlaf_h": 7.4, "ruhepuls": 54, "hrv": 61,
+ "gewicht": 78.4, "koerperfett": 18.2, "muskelmasse": 35.1,
+ "trainings": [{"art": "Laufen", "start": "2026-12-20T07:10:00+01:00", "dauer_min": 42,
+                "distanz_km": 8.1, "puls": 148, "kcal": 540}]}
+```
+
+Auch erlaubt: `schlaf_min`, englische Namen (`steps`, `resting_hr`, `weight`, `body_fat` …), Listen (Schritte und
+Schlaf werden summiert, HRV gemittelt, sonst der letzte Wert), Dezimalkomma und Einheiten im Text („78,4 kg“),
+Körperfett als Anteil (0,182). Datum: letzte 60 Tage. Werte, die man in STRIVON von Hand geändert hat, werden nicht
+überschrieben; Trainings mit gleichem Start (±2 Min.) nicht doppelt angelegt. Grenze: 60 Sendungen pro Stunde.
+
+### Produktsuche (Barcode) – Open Food Facts
+
+`GET /konto/produkt/{GTIN}` sucht Produkte, die nicht in den eigenen Lebensmitteln stehen, bei
+[Open Food Facts](https://world.openfoodfacts.org). Der Server fragt nur mit der Barcode-Nummer
+(User-Agent `STRIVON/1.0 (self-hosted)`, ohne Nutzerdaten), prüft die Prüfziffer, speichert Treffer 24 Stunden
+zwischen und liefert Nährwerte je 100 g bzw. 100 ml; fehlende Werte bleiben leer (`null`), nie 0. Ohne
+Anmeldung 30 Abfragen/Stunde je IP, angemeldet 120.
+
+**Namensnennung (Pflicht):** Daten von Open Food Facts – Datenbank unter Open Database License (ODbL 1.0),
+Inhalte unter Creative Commons BY-SA; Link auf die Produktseite
+`https://world.openfoodfacts.org/product/<GTIN>`. Die App zeigt das beim Produkt an. Werte sind von Nutzern
+eingetragen und können fehlen oder falsch sein.
+
+### API (Kurzfassung)
+
+Alle Antworten JSON, Fehler als `{"code": "…", "message": "…"}`. Ändernde Anfragen: `X-Strivon: 1` + `Origin`.
+
+| Endpunkt | Zweck |
+|---|---|
+| `GET /konto/status` | `{verfuegbar, providers{google,apple,email}, ki, push{vapid_public_key}, community, health_import, user}` |
+| `GET /konto/anmelden/{google\|apple}` | Weiterleitung zum Anbieter; zurück auf `/#konto=angemeldet` oder `/#konto=fehler-<code>` |
+| `POST /konto/email/start` `{email}` · `POST /konto/email/pruefen` `{email, code}` | E-Mail-Code (`rate_limited`, `falscher_code` + `rest`, `zu_viele_versuche`, `abgelaufen`) |
+| `POST /konto/abmelden` `{ueberall}` · `GET /konto/export` · `DELETE /konto` `{bestaetigt: true}` | Konto |
+| `GET /konto/daten?seit=N` | Änderungen seit Stand N `{changes[{coll,id,data\|null}], seq, mehr}` |
+| `GET/PUT/DELETE /konto/daten/{coll}[/{id}]` | Dokumente der Sammlungen aus `store.js`; neuere `updated_at` gewinnt (`behalten: neu\|server`) |
+| `GET/PUT/DELETE /konto/gemeinsam/{coll}[/{uid}]` | Community (nur eigene Dokumente; Moderatoren dürfen Beiträge entfernen) |
+| `POST /konto/ki` `{messages, bilder[], websuche, json, max_tokens}` → `{text}` · `GET /konto/ki` | KI (`unavailable` 503, `rate_limited` 429 mit `grund: tageslimit\|monatsbudget\|anbieter`, `refused`, `image_rejected`) |
+| `GET/POST/DELETE /konto/push` · `POST /konto/push/test` | Push-Abo mit `uhrzeit` (HH:MM), `zeitzone`, `aktiv` |
+| `GET/POST/DELETE /konto/health/token` · `POST /konto/health` | Health-Import |
+| `GET /konto/produkt/{gtin}` | Produktsuche (siehe oben) |
+| `GET /konto/gesund` | Gesundheitscheck des Containers |
+
+Häufige Codes: 401 `session_expired`, 403 `csrf`/`permission_denied`, 413 `zu_gross`/`speicher_voll`
+(Standard 200 MB je Nutzer), 503 `unavailable`/`nicht_eingerichtet`.
+
+Tests: `services/strivon-api/README.md` (pytest mit eigener Test-Datenbank, Anbieter und Anthropic gemockt).
 
 ## Technik
 
@@ -114,3 +280,6 @@ rechtlich prüfen lassen.
   Nutzerdaten), Version = Prüfsumme aller Dateien; `legal.json` immer zuerst vom Server. Alle Pfade relativ, daher
   gleich unter `/` und `/strivon/`. Registriert wird er nur in der Web-Version (`<meta name="strivon:build">`), nie
   in der Claude-Fassung.
+- Konten-Dienst: `services/strivon-api` (FastAPI, Python 3.13, ein Prozess mit Planer-Thread für Push und
+  Aufräumen), Container `strivon-api` im Netz `data` + `edge`; `strivon-db-init` legt beim Start Rolle und Schema
+  an (`infra/strivon/strivon-db-init.sh`, idempotent). Caddy hängt nicht von ihm ab.

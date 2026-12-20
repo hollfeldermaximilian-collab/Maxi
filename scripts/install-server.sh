@@ -437,6 +437,9 @@ env_default POSTGRES_DB mi "$ENV_FILE"
 env_default POSTGRES_PASSWORD "$(rand_hex 24)" "$ENV_FILE"
 env_default SECRET_KEY "$(rand_urlsafe 48)" "$ENV_FILE"
 env_default BACKUP_PASSPHRASE "$(rand_b64 33)" "$ENV_FILE"
+# STRIVON-Konten (docs/STRIVON.md): Passwort der eigenen Datenbank-Rolle und Schlüssel für die Verschlüsselung der Daten
+env_default STRIVON_DB_PASSWORD "$(rand_hex 32)" "$ENV_FILE"
+env_default STRIVON_DATA_SECRET "$(rand_hex 32)" "$ENV_FILE"
 if [ "$SMTP_SETUP" = 1 ]; then
   env_set SMTP_HOST "${SMTP_HOST:-}" "$ENV_FILE"
   env_set SMTP_PORT "${SMTP_PORT:-587}" "$ENV_FILE"
@@ -583,9 +586,9 @@ ${B}Als Nächstes:${N}
   2. https://$DOMAIN öffnen, mit dem Admin-Konto anmelden und die Zwei-Faktor-Anmeldung einrichten.
   3. Einstellungen › Persönliches: Impressumsangaben eintragen (Pflicht für eine öffentliche Seite).
   4. Einstellungen › Datenquellen & Schlüssel: Schlüssel des Kursanbieters eintragen.
-  5. WICHTIG: SECRET_KEY und BACKUP_PASSPHRASE zusätzlich außerhalb des Servers aufbewahren
-     (Passwortmanager). Ohne sie sind Sicherungen nicht wiederherstellbar. Anzeigen mit:
-       grep -E '^(SECRET_KEY|BACKUP_PASSPHRASE)=' $INSTALL_DIR/.env
+  5. WICHTIG: SECRET_KEY, BACKUP_PASSPHRASE und STRIVON_DATA_SECRET zusätzlich außerhalb des Servers
+     aufbewahren (Passwortmanager). Ohne sie sind Sicherungen nicht wiederherstellbar. Anzeigen mit:
+       grep -E '^(SECRET_KEY|BACKUP_PASSPHRASE|STRIVON_DATA_SECRET)=' $INSTALL_DIR/.env
 
 ${B}Bedienung:${N}
   malinpaulainvestieren status          Zustand der Dienste
