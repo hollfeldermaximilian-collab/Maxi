@@ -8,6 +8,7 @@ export const NUTRIENTS = [
   { k: 'protein', name: 'Protein', unit: 'g' },
   { k: 'carbs', name: 'Kohlenhydrate', unit: 'g' },
   { k: 'fat', name: 'Fett', unit: 'g' },
+  { k: 'satfat', name: 'davon gesättigte Fettsäuren', unit: 'g' },
   { k: 'fiber', name: 'Ballaststoffe', unit: 'g' },
   { k: 'sugar', name: 'Zucker', unit: 'g' },
   { k: 'salt', name: 'Salz', unit: 'g' }
@@ -103,6 +104,8 @@ export function plausibility(food) {
   if ([p, c, f, sug, fib].some(x => x != null && x < 0)) w.push('Negative Werte sind nicht möglich.');
   if ((p || 0) + (c || 0) + (f || 0) + (fib || 0) > 105 && food.unit !== 'ml') w.push('Makros ergeben mehr als 100 g pro 100 g.');
   if (sug != null && c != null && sug > c + 0.5) w.push('Zucker ist größer als Kohlenhydrate.');
+  const sf = g('satfat');
+  if (sf != null && f != null && sf > f + 0.5) w.push('Gesättigte Fettsäuren sind größer als Fett.');
   if (kcal != null && p != null && c != null && f != null) {
     const est = 4 * p + 4 * c + 9 * f + 2 * (fib || 0);
     if (Math.abs(est - kcal) > Math.max(40, kcal * 0.25)) w.push(`Energie (${round(kcal)} kcal) passt nicht zu den Makros (≈ ${round(est)} kcal). kJ statt kcal?`);

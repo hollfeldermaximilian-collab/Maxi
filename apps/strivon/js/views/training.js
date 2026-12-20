@@ -4,10 +4,11 @@ import { store } from '../store.js';
 import { app, V, vname, prefs, plan, savePlan, regeneratePlan, profile, doneSessions, sessions, mod, DAYTYPE_ICON } from '../app.js';
 import { WEEKDAYS, WEEKDAYS_LONG, localDate, addDays, startOfWeek, isoWeek, uid, weekdayMon0 } from '../core/util.js';
 import { fmtDuration, fmtNum, fromKg } from '../core/units.js';
-import { sessionSummary, computePRs, muscleLoad, VOLUME_DEFINITION, E1RM_METHOD, SET_TYPES, isWork, e1rm, e1rmEligible, STATS_VERSION } from '../core/stats.js';
+import { sessionSummary, computePRs, muscleLoad, VOLUME_DEFINITION, E1RM_METHOD, SET_TYPES, isWork, e1rm, e1rmEligible, STATS_VERSION, lastPerformance } from '../core/stats.js';
 import { substitutes, estimateDay, shortenDay, ENGINE_VERSION, GOALS, LEVELS } from '../core/plan.js';
 import { pageHead, setLine, MUSCLE_NAMES, delegate, w, wv } from './common.js';
 import { go } from '../main.js';
+import { trainingExtras } from './extras.js';
 
 const round1 = x => Math.round(x * 10) / 10;
 const setsSummary = sets => {
@@ -53,13 +54,25 @@ export function trainingHub(el) {
         <a class="tile link" href="#library">${icon('list')}<b>Übungen</b><span>${app.catalog.length || '…'} Varianten</span></a>
         <a class="tile link" href="#calendar">${icon('calendar')}<b>Kalender</b><span>Woche ${isoWeek(t)}: ${weekDone.length} erledigt</span></a>
       </div>
-      ${!p ? `<div class="card hero"><h2>Noch kein Plan</h2><p class="muted" style="margin-top:6px">In 2–3 Minuten zu einem Wochenplan, der zu Ziel, Zeit und Ausrüstung passt.</p><a class="btn primary" href="#onboarding" style="margin-top:12px">Plan erstellen</a></div>` : `
+      ${trainingExtras()}
+      <div class="grid2 pl-entry">
+        <a class="tile link" href="#planimport">${icon('upload')}<b>Eigenen Plan übernehmen</b><span>Text, Diktat oder Foto</span></a>
+        <a class="tile link" href="#laufziel">${icon('run')}<b>Laufziel</b><span>${store.meta('runPlan', null)?.weeks ? 'Plan aktiv · Fortschritt' : 'z. B. 10 km bis zum Datum'}</span></a>
+      </div>
+      ${!p ? `<div class="card hero"><h2>Noch kein Plan</h2><p class="muted" style="margin-top:6px">In 2–3 Minuten zu einem Wochenplan, der zu Ziel, Zeit und Ausrüstung passt.</p><div class="row" style="margin-top:12px"><a class="btn primary" href="#onboarding">Plan erstellen</a><a class="btn ghost" href="#planimport">Eigenen Plan übernehmen</a></div></div>` : `
       <div class="card"><div class="row between"><h2>Dein Wochenplan</h2><div class="row"><button class="btn small ghost" data-act="why">${icon('help')}Warum?</button><button class="btn small ghost" data-act="planmenu" aria-label="Planoptionen">${icon('more')}</button></div></div>
         <p class="small muted" style="margin-top:4px">${esc(p.rationale?.summary || '')}</p>
         ${(p.rationale?.warnings || []).map(x => `<p class="note warn" style="margin-top:8px">${esc(x)}</p>`).join('')}</div>
       <div class="stack" style="margin-top:12px">${p.days.slice().sort((a, b) => a.weekday - b.weekday).map(d => dayCard(d, hist, ws)).join('')}</div>`}
       ${mod('endurance') ? `<a class="card link row" href="#endurance" style="margin-top:12px">${icon('run')}<span class="grow"><b>Ausdauer &amp; Laufplan</b><br><span class="small muted">Aktivitäten, GPX-Import, Wettkampfplan</span></span>${icon('right')}</a>` : ''}`;
   };
+
+  /** Trainingshandbuch: was du zuletzt bei dieser Übung geschafft hast. */
+  function lastLine(variantId, hist) {
+    const lp = lastPerformance(variantId, hist);
+    const work = lp?.sets.filter(x => x.type !== 'warmup' && x.done !== false) || [];
+    return work.length ? ` · <span class="lastlog">zuletzt ${esc(work.slice(0, 4).map(setLine).join(', '))}</span>` : '';
+  }
 
   function dayCard(d, hist, ws) {
     const isStr = d.type === 'strength' || d.type === 'mobility';
@@ -68,7 +81,7 @@ export function trainingHub(el) {
         <div class="row nowrap"><span class="thumb">${icon(DAYTYPE_ICON[d.type] || 'dumbbell')}</span><div><p class="kicker">${WEEKDAYS_LONG[d.weekday]}${doneThisWeek ? ' · ✓ diese Woche' : ''}</p><h3>${esc(d.title)}</h3><p class="small muted">ca. ${d.est_min} min${isStr ? ` · ${d.exercises.length} Übungen` : ''}</p></div></div>
         ${isStr ? `<button class="btn icon primary" data-act="startday" aria-label="${esc(d.title)} starten">${icon('play')}</button>` : `<a class="btn icon" href="#endurance-add" aria-label="Aktivität erfassen">${icon('plus')}</a>`}</div>
       <details style="margin-top:10px"><summary class="small">Details${isStr ? ' &amp; bearbeiten' : ''}</summary>
-        ${isStr ? `<div class="list" style="margin-top:8px">${d.exercises.map((pe, i) => `<div class="li static" data-i="${i}"><span class="grow"><span class="ttl">${esc(vname(pe.variant_id))}</span>${pe.priority === 'optional' ? ' <span class="pill">optional</span>' : ''}<br><span class="sub">${esc(setsSummary(pe.sets))}</span></span>
+        ${isStr ? `<div class="list" style="margin-top:8px">${d.exercises.map((pe, i) => `<div class="li static" data-i="${i}"><span class="grow"><span class="ttl">${esc(vname(pe.variant_id))}</span>${pe.priority === 'optional' ? ' <span class="pill">optional</span>' : ''}<br><span class="sub">${esc(setsSummary(pe.sets))}${lastLine(pe.variant_id, hist)}</span></span>
           <button class="btn icon small ghost" data-act="exswap" aria-label="${esc(vname(pe.variant_id))} ersetzen">${icon('swap')}</button>
           <button class="btn icon small ghost" data-act="exsets" aria-label="Sätze ändern">${icon('edit')}</button>
           <button class="btn icon small ghost" data-act="exdel" aria-label="Entfernen">${icon('trash')}</button></div>`).join('')}</div>
@@ -90,7 +103,9 @@ export function trainingHub(el) {
   draw();
   const off = delegate(el, {
     start: () => import('./session.js').then(m => m.startSheet()),
-    startday: b => import('./session.js').then(m => m.startFromPlan(dayOf(b))),
+    startday: b => import('./tools.js').then(m => m.startDayAtPlace(dayOf(b))),
+    xplace: () => import('./extras.js').then(m => m.placeSheet(draw)),
+    xsurprise: () => import('./tools.js').then(m => m.surpriseSheet()),
     why: () => whySheet(plan()),
     daywhy: b => dayWhySheet(plan().days.find(d => d.id === dayOf(b))),
     exswap: b => {
@@ -140,6 +155,7 @@ export function trainingHub(el) {
       const sh = openSheet(`<div class="list">
         <button class="li" data-m="regen"><span class="thumb">${icon('refresh')}</span><span class="grow">Plan neu erzeugen<br><span class="sub">gleiche Angaben, neue Übungsauswahl – Vorschau vor dem Speichern</span></span></button>
         <a class="li" href="#onboarding"><span class="thumb">${icon('edit')}</span><span class="grow">Angaben ändern<br><span class="sub">Ziel, Tage, Zeit, Ausrüstung, Einschränkungen</span></span></a>
+        <a class="li" href="#planimport"><span class="thumb">${icon('upload')}</span><span class="grow">Eigenen Plan übernehmen<br><span class="sub">aus Text, Diktat oder Foto – Vorschau vor dem Speichern</span></span></a>
         <button class="li" data-m="versions"><span class="thumb">${icon('history')}</span><span class="grow">Versionen &amp; Wiederherstellen</span></button>
         ${mod('community') ? `<button class="li" data-m="share"><span class="thumb">${icon('share')}</span><span class="grow">Plan teilen (Kopie für andere)</span></button>` : ''}
         <button class="li" data-m="export"><span class="thumb">${icon('download')}</span><span class="grow">Plan als JSON exportieren</span></button></div>`, { title: 'Plan' });
@@ -214,12 +230,13 @@ export function sessionDetail(el, id) {
       <p class="tiny" style="margin-top:6px">${esc(VOLUME_DEFINITION)}</p>
       ${s.prs?.length ? `<div class="card raised" style="margin-top:12px"><b>${icon('trophy', 'width="16" height="16" style="color:var(--accent);vertical-align:-2px"')} Bestleistungen</b><p class="small">${s.prs.map(x => `${esc(vname(x.variant_id))}: ${x.kind === 'reps' ? x.value + ' Wdh.' : x.kind === 'volume' ? 'Volumen ' + fmtNum(fromKg(x.value, unit), 0) : (x.kind === 'e1rm' ? 'e1RM ' : '') + w(x.value)}`).join(' · ')}</p></div>` : ''}
       ${s.notes ? `<p class="card tight small" style="margin-top:12px">📝 ${esc(s.notes)}</p>` : ''}
+      ${!s.cooldown_done && s.ended_at && Date.now() - new Date(s.ended_at).getTime() < 3 * 3600e3 ? `<a class="card link row nowrap" href="#cooldown-${esc(s.id)}" style="margin-top:12px;display:flex;align-items:center;gap:12px"><span class="thumb">${icon('body')}</span><span class="grow"><b>Cooldown: ein paar Minuten dehnen</b><br><span class="small muted">Passend zu den Muskeln dieser Einheit, mit Timer</span></span>${icon('right')}</a>` : ''}
       <div class="row between" style="margin:18px 0 8px"><h2>Übungen</h2><button class="btn small ${editing ? 'primary' : ''}" data-act="edit">${icon(editing ? 'check' : 'edit')}${editing ? 'Fertig' : 'Bearbeiten'}</button></div>
       ${editing ? '<p class="note">Nachträgliche Änderungen werden gespeichert und als „bearbeitet“ markiert. PRs und Statistiken werden neu berechnet.</p>' : ''}
       <div class="stack">${s.exercises.map((e, ei) => `<div class="card tight"><div class="row between"><a href="#ex-${esc(e.variant_id)}"><b>${esc(vname(e.variant_id))}</b></a>${e.swapped_from ? `<span class="tiny">statt ${esc(vname(e.swapped_from))}</span>` : ''}</div>
         ${e.note ? `<p class="small muted">${esc(e.note)}</p>` : ''}
         <table class="sets" style="margin-top:6px"><tbody>${e.sets.map((x, si) => `<tr><td class="small muted" style="width:90px">${SET_TYPES[x.type] || x.type}</td>${editing ? `<td><input class="cell" data-e="${ei}" data-s="${si}" data-f="w" inputmode="decimal" value="${x.weight_kg != null ? wv(x.weight_kg, 2) : ''}" aria-label="Gewicht"></td><td><input class="cell" data-e="${ei}" data-s="${si}" data-f="${x.sec != null ? 'sec' : 'reps'}" inputmode="numeric" value="${x.sec ?? x.reps ?? ''}" aria-label="Wiederholungen"></td><td><button class="btn icon small ghost" data-act="delset" data-e="${ei}" data-s="${si}" aria-label="Satz löschen">${icon('trash')}</button></td>` : `<td>${esc(setLine(x))}${x.rir != null ? ` <span class="tiny">RIR ${x.rir}</span>` : ''}${x.source === 'voice' ? ` <span class="tiny">${icon('mic', 'width="11" height="11"')}</span>` : ''}</td>`}</tr>`).join('')}</tbody></table></div>`).join('')}</div>
-      <div class="row" style="margin-top:16px"><a class="btn" href="#replay-${esc(s.id)}">${icon('play')}Replay</a><button class="btn" data-act="again">${icon('copy')}Wiederholen</button>${mod('community') ? `<button class="btn" data-act="share">${icon('share')}Teilen</button>` : ''}</div>`;
+      <div class="row" style="margin-top:16px"><a class="btn" href="#replay-${esc(s.id)}">${icon('play')}Replay</a><a class="btn" href="#cooldown-${esc(s.id)}">${icon('body')}${s.cooldown_done ? 'Cooldown ✓' : 'Cooldown'}</a><button class="btn" data-act="again">${icon('copy')}Wiederholen</button>${mod('community') ? `<button class="btn" data-act="share">${icon('share')}Teilen</button>` : ''}</div>`;
   };
   draw();
   const mutate = (fn, reason) => {

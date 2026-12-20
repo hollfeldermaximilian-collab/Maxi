@@ -9,9 +9,11 @@ import { sessionSummary, computePRs, STATS_VERSION } from '../core/stats.js';
 import { totalXP, levelFor, streak, BADGES, XP_RULES, DAILY_CAP } from '../core/xp.js';
 import { RECOVERY_VERSION } from '../core/recovery.js';
 import { GOALS, LEVELS } from '../core/plan.js';
-import { cap, saveFile, loadLegal, standalone } from '../platform.js';
+import { cap, saveFile, loadLegal, standalone, accountsAvailable } from '../platform.js';
 import { pageHead, delegate, syncDetails } from './common.js';
 import { go } from '../main.js';
+import { loadingBar } from '../loader.js';
+import { accountSummary } from './account.js';
 import { isWebBuild, isInstalled, installGuideHTML, onPwaChange, promptInstall } from '../pwa.js';
 
 export const APP_VERSION = '1.0.0';
@@ -24,12 +26,13 @@ export function profileView(el) {
     const name = store.meta('social', {})?.display_name;
     el.innerHTML = `${pageHead(name ? esc(name) : 'Profil', pr ? `${esc(GOALS[pr.goal] || '')} · ${esc(LEVELS[pr.experience] || '')} · ${pr.days} × ${pr.minutes} min` : '')}
       ${mod('gamification') ? `<a class="card link row" href="#progress"><span class="avatar">${lv.level}</span><span class="grow"><b>Level ${lv.level}</b> · ${fmtNum(xp, 0)} XP<br><span class="hbar" style="display:block;margin-top:6px"><i style="width:${Math.round(lv.progress * 100)}%"></i></span></span>${icon('right')}</a>` : ''}
-      <div class="card" style="margin-top:12px"><div class="row between"><h3>Speicher &amp; Sync</h3>${st.mode === 'cloud' ? `<span class="pill acc">${icon('cloud', 'width="12" height="12"')} Konto</span>` : `<span class="pill">${icon('offline', 'width="12" height="12"')} Nur dieses Gerät</span>`}</div>
-        <p class="small muted" style="margin-top:6px">${st.mode === 'cloud' ? `Private Ablage in deinem Claude-Konto. ${st.pending ? `${st.pending} Änderung(en) warten auf Upload.` : 'Alles synchronisiert.'}${st.lastSync ? ` Zuletzt: ${new Date(st.lastSync).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : ''}` : (standalone() ? 'Deine Daten bleiben in diesem Browser auf deinem Gerät. Sichere sie ab und zu per Export; Konten mit Geräte-Sync gibt es auf der Webseite noch nicht.' : 'Ohne Anmeldung über Claude bleiben Daten in diesem Browser. Für Geräte-Sync STRIVON angemeldet in Claude öffnen.')}</p>
+      ${(() => { const a = accountSummary(); return `<div class="card" style="margin-top:12px"><div class="row between"><h3>${standalone() ? 'Konto &amp; Sync' : 'Speicher &amp; Sync'}</h3>${a.mode === 'cloud' ? `<span class="pill acc">${icon('cloud', 'width="12" height="12"')} Konto</span>` : `<span class="pill">${icon('offline', 'width="12" height="12"')} Nur dieses Gerät</span>`}</div>
+        <p class="small muted" style="margin-top:6px">${esc(a.text)}${st.lastSync && a.mode === 'cloud' ? ` Zuletzt: ${new Date(st.lastSync).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
         ${st.error ? `<p class="note warn" style="margin-top:6px">${esc(st.error)}</p>` : ''}
-        <p class="tiny" style="margin-top:6px">Anmeldung mit Google, Apple oder E-Mail ist in dieser Version nicht verfügbar – sie bräuchte einen eigenen Anmeldeserver. ${standalone() ? 'Auf der Webseite brauchst du kein Konto.' : 'STRIVON nutzt die Identität deines Claude-Kontos.'}</p></div>
+        ${a.login ? `<a class="btn primary small" href="#anmelden" style="margin-top:10px" onclick="try{sessionStorage.removeItem('strivon.ohneKonto')}catch(e){}">Anmelden oder Konto erstellen</a>` : ''}
+        ${standalone() && cap.server?.user ? `<a class="btn small" href="#konto" style="margin-top:10px">${icon('user')}Konto verwalten</a>` : ''}</div>`; })()}
       <div class="list card" style="margin-top:12px">
-        ${[['progress', 'trophy', 'Fortschritt & Erfolge', 'XP, Abzeichen, Serie, Jahresrückblick'], ['onboarding', 'edit', 'Ziele & Plan-Angaben', 'Ziel, Tage, Zeit, Ausrüstung, Einschränkungen'], ['einstellungen', 'settings', 'Einstellungen', 'Einheiten, Module, Training, Barrierefreiheit'], ['integrations', 'link', 'Integrationen', 'Uhren, Gesundheits-Apps, Import'], ['privacy', 'shield', 'Datenschutz & Daten', 'Einwilligungen, Export, Löschen'], ['help', 'help', 'Hilfe & Rechtliches', 'FAQ, Support, Impressum'], ...(isWebBuild() && !isInstalled() ? [['install', 'download', 'App auf dem Handy installieren', 'Ohne App Store – direkt auf den Home-Bildschirm']] : [])].map(([r, ic, t, d]) => `<a class="li" href="#${r}"><span class="thumb">${icon(ic)}</span><span class="grow"><span class="ttl">${t}</span><br><span class="sub">${d}</span></span>${icon('right')}</a>`).join('')}</div>
+        ${[['progress', 'trophy', 'Fortschritt & Erfolge', 'XP, Abzeichen, Serie, Jahresrückblick'], ['onboarding', 'edit', 'Ziele & Plan-Angaben', 'Ziel, Tage, Zeit, Ausrüstung, Einschränkungen'], ['orte', 'pin', 'Trainingsorte', 'Studio, Zuhause, Hotel – Ausrüstung je Ort'], ['planimport', 'upload', 'Eigenen Plan übernehmen', 'Aus Text, Diktat oder Foto'], ['laufziel', 'run', 'Laufziel', 'Distanz, Zielzeit, Termin → Laufplan'], ['einstellungen', 'settings', 'Einstellungen', 'Einheiten, Module, Training, Barrierefreiheit'], ['integrations', 'link', 'Integrationen', 'Uhren, Gesundheits-Apps, Import'], ['privacy', 'shield', 'Datenschutz & Daten', 'Einwilligungen, Export, Löschen'], ['help', 'help', 'Hilfe & Rechtliches', 'FAQ, Support, Impressum'], ...(isWebBuild() && !isInstalled() ? [['install', 'download', 'App auf dem Handy installieren', 'Ohne App Store – direkt auf den Home-Bildschirm']] : [])].map(([r, ic, t, d]) => `<a class="li" href="#${r}"><span class="thumb">${icon(ic)}</span><span class="grow"><span class="ttl">${t}</span><br><span class="sub">${d}</span></span>${icon('right')}</a>`).join('')}</div>
       <p class="tiny" style="margin-top:14px">STRIVON ${APP_VERSION} · alle Funktionen kostenlos · kein Medizinprodukt</p>`;
   };
   draw();
@@ -91,13 +94,18 @@ const PROVIDERS = [
     ['GPX-/TCX-Import', 'ok', 'Aktivitäten aus Uhren und Apps importieren (Garmin, Polar, Suunto, Coros, Strava u. a. bieten GPX/TCX-Export).', 'endurance'],
     ['Manuelle Erfassung', 'ok', 'Training, Ernährung, Ausdauer und Tageswerte (Schlaf, Ruhepuls, HRV, Gewicht).'],
     ['Datenexport', 'ok', 'Alle Daten als JSON/CSV, Aktivitäten als GPX.', 'privacy']] },
-  { g: standalone() ? 'Brauchen einen eigenen Server (Webseite)' : 'Abhängig von der Claude-Umgebung', items: [
-    ['Konto-Speicher & Sync', () => cap.db ? 'ok' : 'off', () => cap.db ? 'Aktiv: private Ablage in deinem Claude-Konto.' : (standalone() ? 'Noch nicht verfügbar: Auf der Webseite bleiben Daten in diesem Browser.' : 'Nicht aktiv: STRIVON läuft lokal in diesem Browser.')],
-    ['KI-Coach, Foto-, Etikett- und Texterfassung', () => cap.sample ? 'ok' : 'off', () => cap.sample ? 'Verfügbar. Jede Anfrage nur auf deine Aktion, mit deinem Claude-Kontingent.' : (standalone() ? 'Auf der Webseite noch nicht verfügbar.' : 'Nur wenn STRIVON angemeldet in Claude geöffnet ist.')],
+  { g: standalone() ? 'Über den STRIVON-Server (Webseite)' : 'Abhängig von der Claude-Umgebung', items: [
+    ['Konto-Speicher & Sync', () => cap.db ? 'ok' : 'off', () => cap.db ? (standalone() ? 'Aktiv: verschlüsselt auf unserem Server, auf all deinen Geräten gleich.' : 'Aktiv: private Ablage in deinem Claude-Konto.') : (standalone() ? (accountsAvailable() ? 'Nicht angemeldet: Daten bleiben in diesem Browser. Anmelden unter Profil › Konto & Sync.' : 'Auf diesem Server nicht eingerichtet: Daten bleiben in diesem Browser.') : 'Nicht aktiv: STRIVON läuft lokal in diesem Browser.'), () => standalone() && accountsAvailable() ? (cap.uid ? 'konto' : 'anmelden') : null],
+    ['KI-Coach, Foto-, Etikett- und Texterfassung', () => cap.sample ? 'ok' : 'off', () => cap.sample ? (standalone() ? 'Verfügbar. Jede Anfrage nur auf deine Aktion; Fotos und Inhalte werden auf unserem Server nicht gespeichert.' : 'Verfügbar. Jede Anfrage nur auf deine Aktion, mit deinem Claude-Kontingent.') : (standalone() ? (cap.server?.ki ? 'Nach der Anmeldung verfügbar.' : 'Auf diesem Server nicht eingerichtet.') : 'Nur wenn STRIVON angemeldet in Claude geöffnet ist.')],
+    ...(standalone() ? [
+      ['Tägliche Coach-Nachricht (Push)', () => cap.uid && cap.server?.push?.vapid_public_key ? 'ok' : 'off', () => cap.server?.push?.vapid_public_key ? (cap.uid ? 'Einschalten unter Profil › Konto (Uhrzeit wählbar). iPhone: nur als installierte App.' : 'Nach der Anmeldung verfügbar.') : 'Auf diesem Server nicht eingeschaltet.', () => cap.uid ? 'konto' : null],
+      ['Apple Health & Garmin per Kurzbefehl', () => cap.uid && cap.server?.health_import ? 'ok' : 'off', () => cap.server?.health_import ? (cap.uid ? 'Ein iOS-Kurzbefehl schickt Tageswerte täglich an dein Konto. Einrichtung unter Profil › Konto.' : 'Nach der Anmeldung verfügbar.') : 'Auf diesem Server nicht eingeschaltet.', () => cap.uid ? 'konto' : null],
+      ['Produktdatenbank (Open Food Facts)', () => cap.server?.verfuegbar ? 'ok' : 'off', () => cap.server?.verfuegbar ? 'Unbekannte Barcodes fragt unser Server bei Open Food Facts nach (nur die Nummer, ohne Daten über dich). Daten: Open Food Facts, ODbL.' : 'Braucht den STRIVON-Server.'],
+      ['Live-Kamera (Barcode, Essen, Nährwerttabelle)', 'ok', 'Eigene Kamera mit Rahmen; der Barcode wird auf dem Gerät erkannt.']] : []),
     ['Diktat', () => cap.dictation ? 'ok' : 'off', () => cap.dictation ? 'Verfügbar für Satz-Befehle, Coach und Ernährung.' : 'In dieser Ansicht nicht verfügbar.'],
     ['Sprachausgabe', () => cap.tts ? 'ok' : 'off', () => cap.tts ? 'Verfügbar (z. B. „Pause vorbei“).' : 'In dieser Ansicht nicht verfügbar.']] },
-  { g: 'Nicht verfügbar in der Web-Version', items: [
-    ['Apple Health / HealthKit', 'no', 'Benötigt eine native iOS-App mit HealthKit-Berechtigung. Alternative: Werte manuell eintragen oder Workouts als GPX exportieren.'],
+  { g: standalone() ? 'Noch nicht verfügbar (native App oder Partnerfreigabe nötig)' : 'Nicht verfügbar in dieser Ansicht', items: [
+    ['Apple Health / HealthKit (direkt)', 'no', () => standalone() && cap.server?.health_import ? 'Direkter Zugriff braucht eine native iOS-App. Alternative: der Kurzbefehl oben schickt die Werte automatisch.' : 'Benötigt eine native iOS-App mit HealthKit-Berechtigung. Alternative: Werte manuell eintragen oder Workouts als GPX exportieren.'],
     ['Health Connect (Android)', 'no', 'Benötigt eine native Android-App. Alternative: manuelle Eingabe, GPX/TCX-Import.'],
     ['Garmin Connect (automatisch)', 'no', 'Benötigt Garmin-Partnerfreigabe und einen Server für OAuth/Webhooks. Alternative: Export als GPX/TCX.'],
     ['Strava (automatisch)', 'no', 'Benötigt OAuth-Server und API-Freigabe. Alternative: „Original exportieren“/GPX in Strava.'],
@@ -105,19 +113,20 @@ const PROVIDERS = [
     ['WHOOP, Oura, Fitbit, Withings', 'no', 'Partner-APIs nötig. Alternative: HRV, Ruhepuls, Schlaf und Gewicht täglich manuell übernehmen.'],
     ['Apple Watch / Wear OS', 'no', 'Uhr-Apps müssen nativ entwickelt werden.'],
     ['Live-GPS-Aufzeichnung', 'no', 'Standortzugriff ist im eingebetteten Fenster gesperrt; Hintergrund-Tracking braucht eine native App.'],
-    ['Live-Kamera-Barcodescan', 'no', 'Kamera-Stream im Fenster gesperrt. Alternative: Barcode fotografieren – die Erkennung läuft lokal.'],
-    ['Produktdatenbank (z. B. Open Food Facts)', 'no', 'Externe Netzwerkzugriffe sind blockiert. Alternative: Etikett per KI lesen und als eigenes Lebensmittel speichern.'],
-    ['Push-Erinnerungen', 'no', 'Benachrichtigungen im Hintergrund nicht möglich. Alternative: Trainingszeiten festlegen und als Kalenderdatei (ICS) mit Erinnerung exportieren.', 'calendar'],
+    ...(standalone() ? [] : [
+      ['Live-Kamera-Barcodescan', 'no', 'Kamera-Stream im Fenster eventuell gesperrt (auf der STRIVON-Webseite verfügbar). Alternative: Barcode fotografieren – die Erkennung läuft lokal.'],
+      ['Produktdatenbank (z. B. Open Food Facts)', 'no', 'Externe Netzwerkzugriffe sind hier blockiert (auf der STRIVON-Webseite verfügbar). Alternative: Etikett per KI lesen und als eigenes Lebensmittel speichern.'],
+      ['Push-Erinnerungen', 'no', 'Hier nicht möglich (auf der STRIVON-Webseite mit Konto verfügbar). Alternative: Trainingszeiten als Kalenderdatei (ICS) mit Erinnerung exportieren.', 'calendar']]),
     ['WhatsApp-Coach (tägliche Nachricht, Fragen per WhatsApp)', 'no', 'Geplant für die Server-Version: braucht die WhatsApp-Business-Plattform, eine verifizierte Nummer und einen Server, der Nachrichten empfängt und sendet. Bis dahin: Coach-Chat in der App (Knopf unten rechts).', 'coach'],
     ['Standort (Trainingszeit automatisch abgleichen)', 'no', 'Standortzugriff ist im eingebetteten Fenster gesperrt; Hintergrund-Erkennung braucht eine native App. Alternative: Trainingszeiten und Ort selbst eintragen (Kalender → Trainingszeiten).', 'calendar'],
-    ['Anmeldung mit Google, Apple oder E-Mail', 'no', (standalone() ? 'Braucht einen eigenen Anmeldeserver und ist noch nicht eingerichtet. Bis dahin funktioniert alles ohne Konto in diesem Browser.' : 'Geplant für die Server-Version (eigener Anmeldeserver). Hier nutzt STRIVON dein Claude-Konto: einmal angemeldet, bleibst du angemeldet und deine Daten werden privat synchronisiert.')]] }
+    ...(standalone() ? [] : [['Anmeldung mit Google, Apple oder E-Mail', 'no', 'Gibt es auf der STRIVON-Webseite. Hier nutzt STRIVON dein Claude-Konto: einmal angemeldet, bleibst du angemeldet und deine Daten werden privat synchronisiert.']])] }
 ];
 export function integrations(el) {
   const draw = () => {
     const val = v => typeof v === 'function' ? v() : v;
     const badge = s => s === 'ok' ? '<span class="pill acc">verfügbar</span>' : s === 'off' ? '<span class="pill">inaktiv</span>' : '<span class="pill" style="color:var(--warn)">nicht verfügbar</span>';
     el.innerHTML = `${pageHead('Integrationen', 'Ehrlicher Status – keine simulierten Verbindungen', '', { r: 'profile', label: 'Profil' })}
-      ${PROVIDERS.map(g => `<h2 class="label" style="margin:16px 0 8px">${g.g}</h2><div class="list card">${g.items.map(([n, s, d, link]) => `<div class="li static"><span class="grow"><span class="ttl">${esc(n)}</span><br><span class="sub">${esc(val(d))}</span></span>${badge(val(s))}${link ? `<a class="btn icon small ghost" href="#${link}" aria-label="Öffnen">${icon('right')}</a>` : ''}</div>`).join('')}</div>`).join('')}
+      ${PROVIDERS.map(g => `<h2 class="label" style="margin:16px 0 8px">${g.g}</h2><div class="list card">${g.items.map(([n, s, d, link]) => `<div class="li static"><span class="grow"><span class="ttl">${esc(n)}</span><br><span class="sub">${esc(val(d))}</span></span>${badge(val(s))}${val(link) ? `<a class="btn icon small ghost" href="#${val(link)}" aria-label="Öffnen">${icon('right')}</a>` : ''}</div>`).join('')}</div>`).join('')}
       <p class="tiny" style="margin-top:14px">STRIVON zeigt nie Daten aus Diensten an, die nicht verbunden sind. Werte stammen nur aus deiner Eingabe, Importen oder verbundenen Quellen und tragen eine Quellenangabe.</p>`;
   };
   draw();
@@ -147,10 +156,11 @@ export function privacy(el) {
   const draw = () => {
     el.innerHTML = `${pageHead('Datenschutz & Daten', 'Deine Daten gehören dir', '', { r: 'profile', label: 'Profil' })}
       <div class="card"><h3>Was wo liegt</h3><ul class="small" style="margin-top:6px">
-        <li><b>Training, Ernährung, Gesundheit, Plan:</b> ${store.status.mode === 'cloud' ? 'private Ablage in deinem Claude-Konto (nur für dich lesbar) plus Kopie in diesem Browser für Offline-Nutzung.' : 'nur in diesem Browser.'}</li>
+        <li><b>Training, Ernährung, Gesundheit, Plan:</b> ${store.status.mode === 'cloud' ? (standalone() ? 'verschlüsselt in deinem STRIVON-Konto auf unserem Server (an niemanden weitergegeben) plus Kopie in diesem Browser für Offline-Nutzung.' : 'private Ablage in deinem Claude-Konto (nur für dich lesbar) plus Kopie in diesem Browser für Offline-Nutzung.') : 'nur in diesem Browser.'}</li>
         <li><b>Fortschrittsfotos:</b> nur auf diesem Gerät, nicht synchronisiert.</li>
+        <li><b>Zyklusdaten:</b> nur mit Einwilligung; standardmäßig nur auf diesem Gerät (umstellbar und löschbar unter Gesundheit › Zyklus), nie an KI oder Community.</li>
         <li><b>Community:</b> nur was du in einer Vorschau freigibst – lesbar für Mitglieder dieser STRIVON-Instanz.</li>
-        ${standalone() ? '<li><b>KI:</b> auf der Webseite nicht aktiv – es werden keine Daten an KI-Dienste gesendet.</li>' : '<li><b>KI (Claude):</b> nur bei deiner Aktion; gesendet werden die Eingabe und die für den Coach freigegebenen Bereiche.</li>'}
+        ${standalone() ? (cap.sample ? '<li><b>KI (Claude von Anthropic, USA):</b> nur bei deiner Aktion; gesendet werden Text bzw. Foto und die dafür nötigen Angaben. Unser Server speichert und protokolliert keine Fotos und keine Inhalte.</li>' : '<li><b>KI:</b> nicht aktiv – es werden keine Daten an KI-Dienste gesendet.</li>') : '<li><b>KI (Claude):</b> nur bei deiner Aktion; gesendet werden die Eingabe und die für den Coach freigegebenen Bereiche.</li>'}
         <li>Keine Werbung, kein Tracking, keine Analyse-Dienste, kein Verkauf von Daten.</li></ul></div>
       <div class="card" style="margin-top:12px"><h3>Einwilligungen</h3><div class="list" style="margin-top:4px">${Object.entries(CONSENTS).map(([k, l]) => { const c = store.get('consents', k); return `<div class="li static"><span class="grow"><span class="ttl">${esc(l)}</span><br><span class="sub">${c ? `${c.granted && !c.revoked_at ? 'erteilt' : 'widerrufen'} am ${new Date(c.revoked_at || c.granted_at).toLocaleDateString('de-DE')} · Version ${esc(c.version)}` : 'nicht erteilt'}</span></span>${k === 'terms' ? '' : `<label class="switch" style="min-height:0"><span class="sr-only">${esc(l)}</span><input type="checkbox" data-consent="${k}" ${consent(k) ? 'checked' : ''}></label>`}</div>`; }).join('')}</div>
         <p class="tiny" style="margin-top:6px">Widerruf gilt sofort für künftige Verarbeitung. Protokoll mit Zeitpunkten wird mit exportiert. Einwilligungsversion ${CONSENT_VERSION}.</p></div>
@@ -158,6 +168,7 @@ export function privacy(el) {
       <div class="card stack" style="margin-top:12px"><h3>Export &amp; Import</h3>
         <div class="row"><button class="btn" data-act="json">${icon('download')}Alles als JSON</button><button class="btn" data-act="csv">${icon('download')}Tabellen als CSV</button></div>
         <label class="btn ghost">${icon('upload')}STRIVON-Export importieren<input type="file" accept=".json,application/json" id="imp" hidden></label>
+        <div id="imp-load"></div>
         <p class="tiny">Der Import ergänzt Einträge (gleiche ID wird überschrieben); nichts wird gelöscht.</p></div>
       <div class="card stack" style="margin-top:12px;border-color:var(--err-line)"><h3 style="color:var(--err)">Konto-Daten löschen</h3>
         <p class="small">Löscht alle Trainings-, Ernährungs- und Gesundheitsdaten, Plan, Einstellungen, Einwilligungen, Community-Inhalte und Fotos auf diesem Gerät. Nicht umkehrbar – exportiere vorher, wenn du etwas behalten willst.</p>
@@ -169,14 +180,23 @@ export function privacy(el) {
     if (k) { setConsent(k, e.target.checked); if (k === 'live' && !e.target.checked) { setPrefs({ liveShare: false }); (await import('./community.js')).stopLive(); } if (k === 'community' && !e.target.checked) toast('Community-Profil bleibt bestehen, bis du es in der Community löschst (Profil → Verlassen).', { ms: 6000 }); draw(); }
     if (e.target.id === 'imp') {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      const box = el.querySelector('#imp-load');
+      const bar = box ? loadingBar(box, { label: 'Datei wird gelesen …', delay: 120, creep: false }) : null;
       try {
         const j = JSON.parse(await readFile(f));
+        bar?.set(0.2, 'Datei geprüft');
         if (!['strivon-export', 'athvx-export'].includes(j.format) || !j.collections) throw new Error('Kein STRIVON-Export.');
         const counts = Object.fromEntries(COLLS.map(c => [c, (j.collections[c] || []).length]));
-        if (!await confirmDialog(`Import: ${Object.entries(counts).filter(([, n]) => n).map(([c, n]) => `${n} ${c}`).join(', ')}. Fortfahren?`, { ok: 'Importieren' })) return;
-        for (const c of COLLS) for (const d of j.collections[c] || []) if (d && d.id) store.put(c, d, { keepTime: true, silent: true });
-        store.emit('*'); toast('Import abgeschlossen.', { type: 'ok' }); draw();
-      } catch (err) { toast(`Import fehlgeschlagen: ${err.message}`, { type: 'err' }); }
+        if (!await confirmDialog(`Import: ${Object.entries(counts).filter(([, n]) => n).map(([c, n]) => `${n} ${c}`).join(', ')}. Fortfahren?`, { ok: 'Importieren' })) { bar?.remove(); return; }
+        const docs = COLLS.flatMap(c => (j.collections[c] || []).filter(d => d && d.id).map(d => [c, d]));
+        for (let i = 0; i < docs.length; i++) {
+          store.put(docs[i][0], docs[i][1], { keepTime: true, silent: true });
+          if (i % 200 === 199) { bar?.set(0.2 + 0.8 * (i + 1) / docs.length, `Importiert: ${i + 1} von ${docs.length}`); await new Promise(r => setTimeout(r)); }
+        }
+        store.emit('*');
+        if (bar) await bar.done();
+        toast('Import abgeschlossen.', { type: 'ok' }); draw();
+      } catch (err) { bar ? bar.fail(`Import fehlgeschlagen: ${err.message}`) : null; toast(`Import fehlgeschlagen: ${err.message}`, { type: 'err' }); }
     }
   });
   const off = delegate(el, {
@@ -227,6 +247,7 @@ export function progress(el) {
       <div class="grid4" style="margin-top:12px"><div class="tile metric"><b>${st.days}</b><span>Tage Serie</span></div><div class="tile metric"><b>${st.freezesUsed}</b><span>Freezes genutzt</span></div><div class="tile metric"><b>${BADGES.filter(b => b.test(bs)).length}/${BADGES.length}</b><span>Abzeichen</span></div></div>
       <p class="tiny" style="margin-top:6px">Ruhetage laut Plan zählen mit. 2 kostenlose Freezes pro Monat greifen automatisch. Im Pause-Modus ruht die Serie.</p>
       <div class="card" style="margin-top:12px"><div class="row between"><h3>Pause-Modus</h3><button class="btn small ${activePause ? 'primary' : ''}" data-act="pause">${activePause ? 'Pause beenden' : 'Pause starten'}</button></div><p class="small muted" style="margin-top:4px">${activePause ? `Aktiv seit ${esc(activePause.from)}${activePause.reason ? ` (${esc(activePause.reason)})` : ''}. Keine Erinnerungen, Serie bleibt erhalten.` : 'Für Krankheit, Urlaub, Verletzung oder einfach Erholung – ohne Verlust.'}</p></div>
+      <a class="card link row nowrap" href="#monat" style="margin-top:12px;display:flex;align-items:center;gap:12px"><span class="thumb">${icon('calendar')}</span><span class="grow"><b>Monatsziele</b><br><span class="small muted">Jeden Monat drei neue Ziele und Monats-Abzeichen</span></span>${icon('right')}</a>
       <div class="card" style="margin-top:12px"><h3>Abzeichen</h3><div class="grid3" style="margin-top:8px">${BADGES.map(b => { const ok = b.test(bs); return `<div class="tile" style="${ok ? '' : 'opacity:.45'}"><b>${ok ? '🏅' : '○'} ${esc(b.name)}</b><p class="tiny">${esc(b.desc)}</p></div>`; }).join('')}</div></div>
       <div class="card" style="margin-top:12px"><h3>So gibt es XP</h3><ul class="small" style="margin-top:6px">${Object.entries(XP_RULES).map(([k, r]) => `<li>${esc(r.label || k)}: ${r.xp} XP</li>`).join('')}</ul><p class="tiny">Höchstens ${DAILY_CAP} XP pro Tag. Keine XP für Gewichtsverlust, Kaloriendefizit oder extreme Umfänge. Jede Aktion zählt nur einmal.</p>
         ${xpl.length ? `<details style="margin-top:6px"><summary class="small">Verlauf (${xpl.length})</summary><div class="list">${xpl.slice(0, 50).map(x => `<div class="li static"><span class="grow small">${esc(XP_RULES[x.type]?.label || x.type)}</span><span class="tiny">${esc(x.day)}</span><b class="tnum">+${x.xp}</b></div>`).join('')}</div></details>` : ''}</div>`}
@@ -271,9 +292,15 @@ function legalPrivacy(d) {
   if (!standalone()) return `<ul class="small" style="margin-top:6px"><li>Verarbeitung nur zur Bereitstellung der App-Funktionen; keine Werbung, kein Tracking.</li><li>Private Daten liegen in deiner privaten Ablage des Claude-Kontos bzw. lokal im Browser.</li><li>KI-Anfragen werden nur auf deine Aktion an Claude gesendet.</li><li>Geteilte Community-Inhalte sind für Mitglieder dieser Instanz lesbar.</li><li>Auskunft, Export und Löschung jederzeit unter „Datenschutz &amp; Daten“.</li></ul><p class="tiny">Eine vollständige Datenschutzerklärung mit Verantwortlichem muss der Betreiber ergänzen.</p>`;
   const who = d?.operator_name ? `${esc(d.operator_name)}${d.address ? `, ${esc(d.address).replace(/\s*[;|]\s*/g, ', ')}` : ''}${d.email ? `, ${esc(d.email)}` : ''}` : '<span class="muted">[Betreiberangaben noch nicht hinterlegt]</span>';
   return `<p class="small" style="margin-top:6px"><b>Verantwortlich:</b> ${who}</p>
-    <p class="small" style="margin-top:8px"><b>Deine Einträge bleiben auf deinem Gerät.</b> Training, Ernährung, Gesundheitswerte und Einstellungen speichert STRIVON auf dieser Webseite nur im Speicher deines Browsers (localStorage). Sie werden nicht an unseren Server übertragen. Du kannst sie jederzeit unter „Datenschutz &amp; Daten“ exportieren und löschen; das Löschen der Website-Daten im Browser entfernt sie ebenfalls.</p>
+    ${cap.server?.verfuegbar ? `<p class="small" style="margin-top:8px"><b>Konto (freiwillig).</b> Ohne Konto bleiben alle Daten im Browser (localStorage). Mit Konto speichern wir Trainings-, Ernährungs-, Körper- und Einstellungsdaten verschlüsselt auf unserem eigenen Server (Betreiber und Hoster: siehe Impressum), damit sie auf allen deinen Geräten gleich sind (Art. 6 Abs. 1 lit. b DSGVO; Gesundheitsdaten mit deiner ausdrücklichen Einwilligung, Art. 9 Abs. 2 lit. a). Wir geben sie an niemanden weiter und werten sie nicht aus. Für die Anmeldung setzen wir ein technisch notwendiges Cookie; es gibt kein Tracking. Unter Profil › Konto kannst du alles exportieren und dein Konto samt aller Daten sofort löschen.</p>
+    <p class="small" style="margin-top:8px"><b>Anmeldung.</b> Bei Google bzw. Apple erfahren wir deine E-Mail-Adresse und deinen Namen (bei Apple ggf. eine weitergeleitete Adresse). Beim E-Mail-Code verschicken wir den Code über unser Postfach.</p>
+    <p class="small" style="margin-top:8px"><b>KI (Coach, Essensfoto, Nährwerttabelle, Ziele).</b> Nur wenn du eine KI-Funktion nutzt, senden wir deinen Text bzw. dein Foto und die dafür nötigen Angaben an Anthropic PBC (USA) zur Verarbeitung (Claude-API). Laut Anthropic werden API-Daten standardmäßig nicht zum Training genutzt. STRIVON speichert und protokolliert keine Fotos und keine Inhalte deiner KI-Anfragen und Antworten; wir zählen nur die Anzahl der Anfragen und verbrauchte Token, um Limits und Kosten einzuhalten. Die KI gibt Schätzungen und Tipps, keine medizinischen Diagnosen.</p>
+    <p class="small" style="margin-top:8px"><b>Push.</b> Wenn du die tägliche Coach-Nachricht einschaltest, speichern wir dein Browser-Abo, die gewählte Uhrzeit und Zeitzone. Zugestellt wird über den Push-Dienst deines Browsers (z. B. Apple, Google, Mozilla); der Inhalt ist Ende-zu-Ende verschlüsselt.</p>
+    <p class="small" style="margin-top:8px"><b>Community.</b> Was du in der Community teilst, sehen andere angemeldete Nutzer. Du kannst es jederzeit löschen; gemeldete Beiträge können Moderatoren entfernen.</p>
+    <p class="small" style="margin-top:8px"><b>Health-Import.</b> Mit deinem persönlichen Import-Schlüssel schickt ein iOS-Kurzbefehl Tageswerte direkt an unseren Server. Du kannst den Schlüssel jederzeit widerrufen.</p>
+    <p class="small" style="margin-top:8px"><b>Produktsuche.</b> Für unbekannte Barcodes fragt unser Server Open Food Facts nach dem Produkt (nur die Barcode-Nummer, ohne Daten über dich).</p>` : `    <p class="small" style="margin-top:8px"><b>Deine Einträge bleiben auf deinem Gerät.</b> Training, Ernährung, Gesundheitswerte und Einstellungen speichert STRIVON auf dieser Webseite nur im Speicher deines Browsers (localStorage). Sie werden nicht an unseren Server übertragen. Du kannst sie jederzeit unter „Datenschutz &amp; Daten“ exportieren und löschen; das Löschen der Website-Daten im Browser entfernt sie ebenfalls.</p>`}
     <p class="small" style="margin-top:8px"><b>Aufruf der Webseite.</b> Beim Abruf verarbeitet der Webserver technisch notwendige Zugriffsdaten (IP-Adresse, Zeitpunkt, abgerufene Datei, Browserkennung), um die Seite auszuliefern und vor Missbrauch zu schützen (Art. 6 Abs. 1 lit. f DSGVO). Diese Protokolle werden nicht ausgewertet, nicht zusammengeführt und automatisch rotierend überschrieben.${d?.host ? ` Hosting: ${esc(d.host)}.` : ''}</p>
-    <p class="small" style="margin-top:8px"><b>Keine Dritten.</b> Keine Cookies, keine Werbung, keine Analyse- oder Tracking-Dienste. Schriften und Bibliotheken werden von diesem Server geladen, nicht von fremden Anbietern. KI-Funktionen sind auf der Webseite derzeit nicht verfügbar; es werden keine Daten an KI-Dienste gesendet.</p>
+    ${cap.server?.verfuegbar ? '<p class="small" style="margin-top:8px"><b>Keine Werbung, kein Tracking.</b> Keine Analyse- oder Werbedienste. Schriften und Bibliotheken werden von diesem Server geladen, nicht von fremden Anbietern.</p>' : `    <p class="small" style="margin-top:8px"><b>Keine Dritten.</b> Keine Cookies, keine Werbung, keine Analyse- oder Tracking-Dienste. Schriften und Bibliotheken werden von diesem Server geladen, nicht von fremden Anbietern. KI-Funktionen sind auf der Webseite derzeit nicht verfügbar; es werden keine Daten an KI-Dienste gesendet.</p>`}
     <p class="small" style="margin-top:8px"><b>Deine Rechte.</b> Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO) sowie Beschwerde bei einer Datenschutz-Aufsichtsbehörde. Kontakt: siehe Impressum.</p>`;
 }
 export function help(el, param) {

@@ -12,6 +12,7 @@ import { applyPrivacy, routePath } from '../core/gpx.js';
 import { cap, standalone } from '../platform.js';
 import { pageHead, delegate } from './common.js';
 import { go } from '../main.js';
+import { loadingBar } from '../loader.js';
 
 const MAX_POSTS = 40, MAX_COMMENTS = 120, MAX_REACTIONS = 300;
 const REACTIONS = ['👏', '💪', '🔥'];
@@ -139,17 +140,28 @@ function myProgress(ch) {
 
 // ------------------------------------------------------------------ Ansicht
 export function community(el) {
-  let tab = 'feed', data = null, loading = false, error = null, isMod = false;
+  let tab = 'feed', data = null, loading = false, error = null, isMod = false, bar = null;
   const s = () => store.meta('social', {});
 
   async function load() {
     if (!net()) return;
+    // Echte Schritte: 10 Bereiche werden gelesen, jeder fertige Bereich schiebt den Balken weiter
+    const COLLS = ['profiles', 'social', 'posts', 'reactions', 'comments', 'live', 'sharedplans', 'challenges', 'chparts'];
+    const total = COLLS.length + 1; let got = 0;
+    bar?.remove();
+    const b = bar = loadingBar(null, { label: data ? 'Community wird aktualisiert …' : 'Community wird geladen …', creep: false, className: 'ldb-inline' });
+    const step = () => { got++; b.set(0.9 * got / total).creep(Math.min(0.9, 0.9 * (got + 1) / total), 1500); };
+    b.creep(0.9 / total, 1500);
     loading = true; error = null; draw();
     try {
-      const [profiles, social, posts, reactions, comments, live, sharedplans, challenges, chparts] = await Promise.all(['profiles', 'social', 'posts', 'reactions', 'comments', 'live', 'sharedplans', 'challenges', 'chparts'].map(c => readColl(c).catch(() => ({}))));
+      const [profiles, social, posts, reactions, comments, live, sharedplans, challenges, chparts] = await Promise.all(COLLS.map(c => readColl(c).catch(() => ({})).finally(step)));
       data = { profiles, social, posts, reactions, comments, live, sharedplans, challenges, chparts };
       try { const r = await readColl('reports'); isMod = Object.keys(r).some(k => k !== net().me) ; data.reports = r; } catch { isMod = false; }
-    } catch (e) { error = String(e?.message || e); }
+      step();
+      if (bar === b) await b.done();
+    } catch (e) { error = String(e?.message || e); if (bar === b) b.fail(`Community konnte nicht geladen werden: ${error}`); }
+    if (bar !== b) return; // inzwischen neu geladen
+    if (!error) bar = null;
     loading = false; draw();
     syncChallengeProgress();
   }
@@ -192,7 +204,8 @@ export function community(el) {
     const tabs = [['feed', 'Feed'], ['friends', 'Freunde'], ['challenges', 'Challenges'], ['plans', 'Pläne'], ...(isMod ? [['mod', 'Moderation']] : [])];
     el.innerHTML = `${pageHead('Community', `Du: ${esc(s().display_name)} · @${esc(s().handle)}`, `<button class="btn icon ghost" data-act="reload" aria-label="Aktualisieren">${icon('refresh')}</button><button class="btn icon ghost" data-act="me" aria-label="Profil">${icon('settings')}</button>`)}
       <div class="seg" role="tablist" style="margin-bottom:14px">${tabs.map(([k, l]) => `<button role="tab" data-act="tab" data-k="${k}" aria-pressed="${tab === k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
-      ${loading && !data ? '<p class="muted">Lädt …</p>' : error ? `<p class="note warn">${esc(error)}</p><button class="btn" data-act="reload">Erneut versuchen</button>` : data ? ({ feed: feedHTML, friends: friendsHTML, challenges: challengesHTML, plans: plansHTML, mod: modHTML }[tab])() : ''}`;
+      ${bar ? '<div data-ldb-slot></div>' : ''}${loading && !data ? '' : error ? '<button class="btn" data-act="reload">Erneut versuchen</button>' : data ? ({ feed: feedHTML, friends: friendsHTML, challenges: challengesHTML, plans: plansHTML, mod: modHTML }[tab])() : ''}`;
+    if (bar) bar.mount(el.querySelector('[data-ldb-slot]'));
   }
 
   function liveStrip() {

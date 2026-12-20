@@ -10,6 +10,7 @@
  * Ohne WebGL oder Asset: SVG-Karte aus musclemap.js (gleiche Daten, Klick auf [data-m]).
  */
 import { loadVendor } from './platform.js';
+import { loadingBar } from './loader.js';
 import { loadHumanAsset, createHuman, rgbLinear, currentTheme, onThemeChange } from './human.js';
 import { MUSCLES, muscleName, muscleMapSVG } from './musclemap.js';
 
@@ -23,8 +24,8 @@ const CSS = `
 .bm-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y;outline:none}
 .bm-canvas.bm-drag{cursor:grabbing}
 .bm-canvas:focus-visible{box-shadow:inset 0 0 0 2px var(--bm-accent)}
-.bm-loading{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;color:var(--bm-ink2);pointer-events:none}
-.bm-loading[hidden]{display:none}
+.bm-wait .bm-canvas,.bm-wait .bm-focus{opacity:0}
+.bm-canvas{transition:opacity .2s ease}
 .bm-svg{width:100%;height:100%;display:flex;justify-content:center}
 .bm-svg svg{width:100%;height:100%;max-height:78vh}
 .bm-svg [data-m]:focus-visible{stroke:var(--bm-ink);stroke-width:2}
@@ -98,20 +99,24 @@ export async function mountBodyMap(el, { values = {}, selected = null, side = 'f
   }
 
   // ---------- 3D ----------
-  const loading = document.createElement('div');
-  loading.className = 'bm-loading'; loading.setAttribute('role', 'status'); loading.textContent = 'Muskelkarte wird geladen …';
-  root.appendChild(loading);
+  // Ladebalken: three.js (~45 %, nicht messbar) → Körpermodell (empfangene Bytes, bis 90 %) → erstes Bild = 100 %
+  const loading = loadingBar(root, { label: 'Muskelkarte wird geladen …', overlay: true, creep: false });
+  root.classList.add('bm-wait');
   let T, asset;
   try {
+    if (!window.THREE) loading.creep(0.45, 2500);
     await loadVendor('three');
     T = window.THREE;
     if (!T) throw new Error('three.js fehlt');
-    asset = await loadHumanAsset();
+    loading.set(0.45).creep(0.5, 1500); // bis die ersten Bytes des Modells eintreffen
+    asset = await loadHumanAsset((f) => loading.set(0.45 + 0.45 * f));
   } catch (e) {
     console.warn('[bodymap] 3D nicht verfügbar, SVG-Karte:', e && e.message ? e.message : e);
+    loading.remove(); root.classList.remove('bm-wait');
     return mountSvg();
   }
-  if (state.disposed) return mountSvg();
+  if (state.disposed) { loading.remove(); root.classList.remove('bm-wait'); return mountSvg(); }
+  loading.set(0.9);
 
   const canvas = document.createElement('canvas');
   canvas.className = 'bm-canvas';
@@ -167,10 +172,9 @@ export async function mountBodyMap(el, { values = {}, selected = null, side = 'f
     }
   } catch (e) {
     console.warn('[bodymap] WebGL-Fehler, SVG-Karte:', e && e.message ? e.message : e);
-    canvas.remove(); list.remove(); focusTag.remove(); loading.remove();
+    canvas.remove(); list.remove(); focusTag.remove(); loading.remove(); root.classList.remove('bm-wait');
     return mountSvg();
   }
-  loading.hidden = true;
 
   // ---------- Thema (live über 'strivon:theme') ----------
   function setTheme(name) {
@@ -186,7 +190,7 @@ export async function mountBodyMap(el, { values = {}, selected = null, side = 'f
   // ---------- Kamera / Rendern ----------
   const rm = prefersReduced();
   const view = { yaw: state.side === 'back' ? Math.PI : 0, goal: state.side === 'back' ? Math.PI : 0 };
-  let raf = 0, last = 0, visible = true;
+  let raf = 0, last = 0, visible = true, waiting = true;
   function fit() {
     const cam = G.camera;
     const vf = cam.fov * DEG;
@@ -213,6 +217,7 @@ export async function mountBodyMap(el, { values = {}, selected = null, side = 'f
     } else view.yaw = view.goal;
     place();
     G.renderer.render(G.scene, G.camera);
+    if (waiting) { waiting = false; loading.done().then(() => root.classList.remove('bm-wait')); }
     if (again) schedule(); else last = 0;
   }
   function schedule() { if (!raf && visible && !state.disposed) raf = requestAnimationFrame(frame); }
@@ -372,6 +377,7 @@ export async function mountBodyMap(el, { values = {}, selected = null, side = 'f
         if (G.renderer.forceContextLoss) G.renderer.forceContextLoss();
       } catch (_) { /* ignore */ }
       G = null;
+      loading.remove();
       root.remove();
     },
   };

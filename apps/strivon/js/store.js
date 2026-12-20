@@ -73,6 +73,17 @@ class Store {
   }
   discardLocal() { for (const c of [...COLLS, '_outbox', '_tomb', '_synced']) lsDel(`${LS}:local:${c}`); this.pendingMerge = false; }
 
+  /** Abmelden: Cloud trennen, zum lokalen Modus zurück; forget löscht die Konto-Kopie in diesem Browser. */
+  disconnect({ forget = true } = {}) {
+    this.unsubs.forEach(u => { try { u(); } catch { /* */ } }); this.unsubs = [];
+    const old = this.scope;
+    this.db = null; this.uid = null; this.pendingMerge = false;
+    if (forget && old && old !== 'local') for (const c of [...COLLS, '_outbox', '_tomb', '_synced']) lsDel(`${LS}:${old}:${c}`);
+    Object.assign(this.status, { mode: 'local', error: null, lastSync: null, loading: false });
+    this.loadScope('local');
+    this.emit('status');
+  }
+
   path(c) { return `data/users/${this.uid}/lists/${c}`; }
 
   async pull() {
@@ -106,6 +117,10 @@ class Store {
         if (!cur || JSON.stringify(cur) !== JSON.stringify(data)) { this.data[c][id] = JSON.parse(JSON.stringify(data)); changed = true; }
       }
       this.synced[`${c}/${id}`] = 1;
+    }
+    for (const id of snap.removed || []) { // Änderungs-Feed des Servers: anderswo gelöscht
+      if (pendingKeys.has(id) || !this.data[c][id]) continue;
+      delete this.data[c][id]; delete this.synced[`${c}/${id}`]; changed = true;
     }
     if (authoritative && !snap.metadata?.fromCache) {
       for (const id of Object.keys(this.data[c])) {

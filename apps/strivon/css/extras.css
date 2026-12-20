@@ -1,0 +1,71 @@
+/* Trainings-Extras: Hub-Kacheln, Hinweis-Karten, Intervall-Timer (Vollbild), Skill-Stufen.
+   Knöpfe und Umschalter kommen aus app.css (.btn / .seg, Kapselform) – hier keine eigenen Knopf-Radien. */
+
+/* ---------- Trainings-Hub ---------- */
+.xr-hub { margin: 4px 0 16px; }
+.xr-hub > .row { margin-bottom: 10px; }
+.xr-hub .chip svg { color: var(--accent); }
+.xr-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 10px; }
+.xr-tiles .tile.link { justify-items: start; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.tile.link { border: 1px solid transparent; width: 100%; }
+.xr-tiles .tile svg { width: 22px; height: 22px; color: var(--accent); margin-bottom: 4px; }
+.xr-tiles .tile b { font-size: 14px; }
+.xr-tiles .tile span { font-size: 12px; color: var(--ink2); }
+
+/* ---------- Hinweis-Karten (Heute) ---------- */
+.xr-hint { border-left: 3px solid var(--accent); }
+.xr-tips { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+
+/* ---------- Formulare / Zusammenfassungen ---------- */
+.xr-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 10px; margin-top: 12px; }
+.xr-sum { margin: 14px 0 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.xr-sum .metric b { font-size: 20px; }
+.xr-start { margin-top: 14px; min-height: 54px; font-size: 17px; }
+.xr-chart { min-height: 180px; }
+.xr-ch.done { border-color: var(--ok-line); background: var(--ok-bg); }
+.xr-ch.done h3 { color: var(--ok-text); }
+
+/* ---------- Vollbild-Ablauf (Timer, Cooldown) ---------- */
+.xr-run { position: fixed; inset: 0; z-index: 55; background: var(--bg); color: var(--ink); display: flex; }
+.xr-run-in {
+  --ph: var(--accent-fill); --ph-bg: var(--accent-dim);
+  flex: 1; display: grid; grid-template-rows: auto 1fr auto; gap: 12px;
+  padding: calc(14px + var(--safe-t)) 18px calc(18px + var(--safe-b));
+  background: radial-gradient(120% 70% at 50% 35%, var(--ph-bg), transparent 70%), var(--bg);
+  transition: background .25s;
+}
+.xr-run-in[data-kind=rest], .xr-run-in[data-kind=setrest] { --ph: #38BDF8; --ph-bg: rgba(56, 189, 248, .16); }
+.xr-run-in[data-kind=prep] { --ph: #FBBF24; --ph-bg: rgba(251, 191, 36, .16); }
+:root[data-theme=light] .xr-run-in[data-kind=rest], :root[data-theme=light] .xr-run-in[data-kind=setrest] { --ph: #0369A1; --ph-bg: rgba(3, 105, 161, .10); }
+:root[data-theme=light] .xr-run-in[data-kind=prep] { --ph: #B45309; --ph-bg: rgba(180, 83, 9, .10); }
+:root[data-theme=light] .xr-run-in { --ph: #15803D; }
+:root[data-theme=light] .xr-bar { background: var(--line2); }
+.xr-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.xr-title { font: 700 15px var(--display); color: var(--ink2); }
+.xr-mid { display: grid; align-content: center; justify-items: center; text-align: center; gap: 8px; min-height: 0; }
+.xr-label { font: 800 clamp(26px, 8vw, 44px) var(--display); color: var(--ph); margin: 0; line-height: 1.1; max-width: 22ch; }
+.xr-sub { margin: 0; color: var(--ink2); font-size: 16px; font-weight: 600; }
+.xr-big { font: 800 clamp(108px, 38vw, 240px) / 1 var(--display); font-variant-numeric: tabular-nums; letter-spacing: -.04em; color: var(--ink); margin: 6px 0; }
+.xr-bar { width: min(100%, 420px); height: 10px; border-radius: 999px; background: var(--raised); overflow: hidden; }
+.xr-bar i { display: block; height: 100%; width: 0; background: var(--ph); border-radius: 999px; transition: width .2s linear; }
+.xr-cue { margin: 4px 0 0; color: var(--ink2); font-size: 15px; max-width: 34ch; min-height: 1.2em; }
+.xr-next { margin: 0; color: var(--ink3); font-size: 14px; }
+.xr-bottom { display: grid; gap: 12px; }
+.xr-meta { margin: 0; text-align: center; color: var(--ink3); font-size: 13px; }
+.xr-ctl { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+.xr-ctl .btn { min-height: 60px; font-size: 17px; }
+@media (prefers-reduced-motion: reduce) { .xr-run-in, .xr-bar i { transition: none; } }
+@media (min-width: 900px) { .xr-run-in { padding-left: 15vw; padding-right: 15vw; } }
+
+/* ---------- Skill-Stufen ---------- */
+.xr-steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.xr-step { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); overflow: hidden; }
+.xr-step.current { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+.xr-step.next .xr-step-head { opacity: .8; }
+.xr-step-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.xr-step-head svg:last-child { color: var(--ink3); flex: none; }
+.xr-dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; font: 800 14px var(--display); background: var(--raised); color: var(--ink2); }
+.xr-step.done .xr-dot { background: var(--accent-fill); color: var(--accent-ink); }
+.xr-step.current .xr-dot { background: var(--accent-dim); color: var(--acc-text); box-shadow: inset 0 0 0 2px var(--accent); }
+.xr-step-body { padding: 0 14px 14px 56px; }
+@media (max-width: 420px) { .xr-step-body { padding-left: 14px; } }

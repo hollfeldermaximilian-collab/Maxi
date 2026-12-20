@@ -12,6 +12,8 @@ import { parseSetCommand } from '../core/voice.js';
 import { cap, speak } from '../platform.js';
 import { go } from '../main.js';
 import { setLine, MUSCLE_NAMES, delegate } from './common.js';
+import { perSideOK, defaultBar, toPerSide, fromPerSide, compareToLast, liftAnalogy } from '../core/trainlog.js';
+import { placesState, eqSummary } from './extras.js';
 
 const TYPE_CYCLE = ['work', 'warmup', 'top', 'backoff', 'drop', 'amrap', 'failed'];
 const TYPE_SHORT = { warmup: 'W', top: 'T', backoff: 'B', drop: 'D', amrap: 'A', failed: 'F' };
@@ -37,16 +39,30 @@ function mkExercise(variantId, plannedSets, hist, alternatives = []) {
   const work = (plannedSets || []).filter(x => x.type === 'work');
   const range = work[0]?.unit === 'reps' ? work[0].reps : null;
   const prog = range ? suggestProgression(v, range, hist) : null;
-  const sets = (plannedSets && plannedSets.length ? plannedSets : defaultSets(v)).map((ps, i) => {
-    const lastWork = last?.sets.filter(x => x.type !== 'warmup') || [];
-    const lw = lastWork[Math.min(i, lastWork.length - 1)];
+  const planned = plannedSets && plannedSets.length ? plannedSets : defaultSets(v);
+  const lastWork = last?.sets.filter(x => x.type !== 'warmup') || [];
+  // Startwert der Arbeitssätze: was du letztes Mal genommen hast (Satz für Satz), sonst ein Gewicht aus dem Plan.
+  // Eine Steigerung wird nur vorgeschlagen, nie automatisch eingetragen.
+  const firstWork = lastWork[0]?.weight_kg || planned.find(x => x.type === 'work' && x.weight_kg)?.weight_kg || null;
+  let wi = 0;
+  const sets = planned.map((ps, i) => {
     let wkg = null;
-    if (ps.type === 'work' && prog && (prog.action === 'increase' || prog.action === 'hold' || prog.action === 'reduce')) wkg = prog.weight_kg;
-    else if (ps.type === 'work' && lw?.weight_kg) wkg = lw.weight_kg;
-    else if (ps.type === 'warmup' && prog?.weight_kg) wkg = round(prog.weight_kg * (i === 0 ? 0.5 : 0.75) / 2.5, 0) * 2.5;
+    if (ps.type === 'work') { const lw = lastWork[Math.min(wi, lastWork.length - 1)]; wi++; wkg = lw?.weight_kg ?? ps.weight_kg ?? null; }
+    else if (ps.type === 'warmup' && firstWork) wkg = round(firstWork * (i === 0 ? 0.5 : 0.75) / 2.5, 0) * 2.5;
     return { id: uid('set'), type: ps.type, target: ps.reps, unit: ps.unit || 'reps', rest: ps.rest || v?.rest || prefs().restDefault, rir_target: ps.rir || null, weight_kg: wkg, reps: null, sec: null, dist_m: null, rir: null, done: false };
   });
-  return { uid: uid('ex'), variant_id: variantId, note: '', superset: null, alternatives, sets, progression: prog };
+  const g = gearOf(variantId);
+  const ex = { uid: uid('ex'), variant_id: variantId, note: '', superset: null, alternatives, sets, progression: prog };
+  if (perSideOK(v)) { ex.per_side = !!g.perSide; ex.bar_kg = g.bar_kg > 0 ? g.bar_kg : defaultBar(v, prefs()); }
+  return ex;
+}
+
+// Geräte-Einstellungen und Eingabeart je Übung merken (Sitzhöhe, Griff, Stange, „pro Seite“)
+function gearOf(variantId) { return store.meta('gear', {})[variantId] || {}; }
+function setGear(variantId, patch) {
+  const all = { ...store.meta('gear', {}) };
+  all[variantId] = { ...(all[variantId] || {}), ...patch };
+  store.setMeta('gear', all);
 }
 
 function defaultSets(v) {
@@ -87,9 +103,11 @@ export function startSheet() {
   const p = plan(); const t = localDate(); const pf = plannedFor(t);
   const tpls = store.all('templates');
   const recent = doneSessions().slice(0, 6);
+  const pl = placesState();
   const s = openSheet(`<div class="stack">
     ${pf?.day && (pf.day.type === 'strength' || pf.day.type === 'mobility') ? `<button class="btn primary block" data-day="${esc(pf.day.id)}">${icon('play')}Heute: ${esc(pf.day.title)} · ca. ${pf.day.est_min} min</button>` : ''}
     <button class="btn block" data-free>${icon('plus')}Freie Session</button>
+    ${p ? `<div class="list"><button class="li" data-place><span class="thumb">${icon('pin')}</span><span class="grow"><span class="ttl">Ort: ${esc(pl.place.name)}</span><br><span class="sub">${esc(eqSummary(pl.place.equipment))} · fehlende Geräte werden ersetzt</span></span><span class="small muted">Ändern</span></button></div>` : ''}
     ${p ? `<div><p class="label">Aus dem Plan</p><div class="list">${p.days.filter(d => d.type === 'strength' || d.type === 'mobility').map(d => `<button class="li" data-day="${esc(d.id)}"><span class="thumb">${icon('dumbbell')}</span><span class="grow"><span class="ttl">${esc(d.title)}</span><br><span class="sub">${d.exercises.length} Übungen · ca. ${d.est_min} min</span></span>${icon('play')}</button>`).join('')}</div></div>` : ''}
     ${tpls.length ? `<div><p class="label">Vorlagen</p><div class="list">${tpls.map(x => `<button class="li" data-tpl="${esc(x.id)}"><span class="grow"><span class="ttl">${esc(x.title)}</span><br><span class="sub">${x.exercises.length} Übungen</span></span>${icon('play')}</button>`).join('')}</div></div>` : ''}
     ${recent.length ? `<div><p class="label">Vergangene Einheit kopieren</p><div class="list">${recent.map(x => `<button class="li" data-copy="${esc(x.id)}"><span class="grow"><span class="ttl">${esc(x.title)}</span><br><span class="sub">${new Date(x.started_at).toLocaleDateString('de-DE')}</span></span>${icon('copy')}</button>`).join('')}</div></div>` : ''}
@@ -97,7 +115,8 @@ export function startSheet() {
   s.el.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     s.close();
-    if (b.dataset.day) startFromPlan(b.dataset.day);
+    if ('place' in b.dataset) { import('./extras.js').then(m => m.placeSheet(() => startSheet())); return; }
+    if (b.dataset.day) import('./tools.js').then(m => m.startDayAtPlace(b.dataset.day)).catch(() => startFromPlan(b.dataset.day));
     else if ('free' in b.dataset) startFree();
     else if (b.dataset.tpl) startFromTemplate(b.dataset.tpl);
     else if (b.dataset.copy) startFromSession(b.dataset.copy);
@@ -124,6 +143,19 @@ export function liveSession(el) {
   const ev = (type, data = {}) => s.events.push({ id: uid('ev'), t: new Date().toISOString(), type, data });
   const counts = () => { let t = 0, d = 0; s.exercises.forEach(e => e.sets.forEach(x => { t++; if (x.done) d++; })); return { t, d }; };
 
+  function setLabel(ex, set) {
+    if (set.type === 'warmup') return 'Aufwärmen';
+    const n = ex.sets.filter(x => x.type !== 'warmup').indexOf(set) + 1;
+    return `Satz ${n}${set.type !== 'work' ? ` (${SET_TYPES[set.type]})` : ''}`;
+  }
+  function setText(set, v) {
+    const w = set.weight_kg != null && set.weight_kg > 0 && v?.load_basis !== 'bodyweight' ? `${fmtNum(fromKg(set.weight_kg, unit))} ${unit}` : '';
+    if (set.unit === 'sec' || set.sec != null) return `${set.sec ?? '–'} s${w ? ` mit ${w}` : ''}`;
+    if (set.unit === 'm' || set.dist_m != null) return `${fmtNum(set.dist_m ?? 0)} m${w ? ` mit ${w}` : ''}`;
+    return `${set.reps ?? '–'} Wdh.${w ? ` mit ${w}` : ''}`;
+  }
+  function logLines(ex, v) { return ex.sets.filter(x => x.done).map(x => `${setLabel(ex, x)}: ${setText(x, v)}`); }
+
   function setRow(ex, set, i, v) {
     const isTime = set.unit === 'sec', isDist = set.unit === 'm';
     const showW = v?.log_type !== 'reps' && v?.log_type !== 'time' && v?.load_basis !== 'bodyweight';
@@ -131,11 +163,13 @@ export function liveSession(el) {
     const workIdx = ex.sets.slice(0, i + 1).filter(x => x.type === 'work').length;
     const label = set.type === 'work' ? String(workIdx) : TYPE_SHORT[set.type];
     const tgt = set.target ? `${set.target[0]}${set.target[1] !== set.target[0] ? '–' + set.target[1] : ''}` : '';
-    const phW = prev?.weight_kg != null ? fmtNum(fromKg(prev.weight_kg, unit)) : '';
+    const ps = ex.per_side && perSideOK(v);
+    const disp = kg => fromKg(ps ? toPerSide(kg, ex.bar_kg) : kg, unit);
+    const phW = prev?.weight_kg != null ? fmtNum(disp(prev.weight_kg)) : '';
     return `<tr class="${set.done ? 'done' : ''}" data-set="${esc(set.id)}">
       <td><button class="stype ${set.type === 'warmup' ? 'w' : ''}" data-act="stype" aria-label="Satztyp: ${SET_TYPES[set.type]} – ändern">${label}</button></td>
       <td class="prev">${prev ? esc(setLine(prev)) : '–'}</td>
-      ${showW ? `<td><input class="cell" data-f="w" inputmode="decimal" value="${set.weight_kg != null ? fmtNum(fromKg(set.weight_kg, unit), 2).replace(/\./g, '') : ''}" placeholder="${phW}" aria-label="Gewicht ${unit} Satz ${label}"></td>` : ''}
+      ${showW ? `<td class="wcell"><input class="cell" data-f="w" inputmode="decimal" value="${set.weight_kg != null ? fmtNum(disp(set.weight_kg), 2).replace(/\./g, '') : ''}" placeholder="${phW}" aria-label="${ps ? `Gewicht pro Seite in ${unit}` : `Gewicht ${unit}`} Satz ${label}">${ps ? `<span class="tot" aria-hidden="true">${set.weight_kg != null ? `= ${fmtNum(fromKg(set.weight_kg, unit))} ${unit}` : ''}</span>` : ''}</td>` : ''}
       ${isTime ? `<td><input class="cell" data-f="sec" inputmode="numeric" value="${set.sec ?? ''}" placeholder="${tgt}" aria-label="Sekunden Satz ${label}"></td>`
         : isDist ? `<td><input class="cell" data-f="dist" inputmode="numeric" value="${set.dist_m ?? ''}" placeholder="${tgt}" aria-label="Meter Satz ${label}"></td>`
         : `<td><input class="cell" data-f="reps" inputmode="numeric" value="${set.reps ?? ''}" placeholder="${prev?.reps ?? tgt}" aria-label="Wiederholungen Satz ${label}, Ziel ${tgt}"></td>`}
@@ -152,19 +186,28 @@ export function liveSession(el) {
     const cur = !allDone && s.exercises.findIndex(e => e.sets.some(x => !x.done)) === idx;
     const prog = ex.progression;
     const ss = ex.superset ? `<span class="pill acc">Superset ${esc(ex.superset)}</span>` : '';
+    const ps = ex.per_side && perSideOK(v);
+    const gear = gearOf(ex.variant_id);
+    const cmp = compareToLast(ex.sets, L(ex)?.sets, v);
+    const doneSets = ex.sets.filter(x => x.done);
+    const progOpen = prog && (prog.action === 'increase' || prog.action === 'reduce') && !allDone && !ex.prog_applied;
     return `<article class="ex-card ${cur ? 'cur' : ''}" data-ex="${esc(ex.uid)}" aria-label="${esc(v?.name)}">
       <div class="ex-head"><button class="thumb" data-act="info" aria-label="Anleitung und 3D-Ansicht: ${esc(v?.name)}">${icon('cube')}</button>
         <div class="grow"><h3>${esc(v?.name || 'Unbekannt')}</h3>
           <p class="small muted">${L(ex) ? `Letztes Mal: ${L(ex).sets.filter(x => x.type !== 'warmup').slice(0, 4).map(setLine).map(esc).join(', ')}` : 'Erstes Mal – Startwert frei wählen'}${showW && v?.load_basis && v.load_basis !== 'total' ? ` · ${LOAD_NOTE[v.load_basis] || ''}` : ''}</p>
-          ${prog && prog.action !== 'none' && !allDone ? `<p class="small" style="margin-top:4px;color:var(--accent)">${icon('spark', 'width="13" height="13"')} ${esc(prog.reason)}</p>` : ''}
+          ${gear.note ? `<p class="small gearnote">${icon('settings', 'width="13" height="13"')} ${esc(gear.note)}</p>` : ''}
+          ${prog && prog.action !== 'none' && !allDone ? `<p class="small" style="margin-top:4px;color:var(--acc-text)">${icon('spark', 'width="13" height="13"')} ${esc(prog.action === 'increase' ? `Vorschlag: ${fmtNum(fromKg(prog.weight_kg, unit))} ${unit} (letztes Mal alle Sätze am oberen Ende). Du entscheidest – eingetragen ist dein Gewicht vom letzten Mal.` : prog.reason)}</p>${progOpen ? `<button class="btn small" data-act="applyprog" style="margin-top:6px">${icon('check')}${fmtNum(fromKg(prog.weight_kg, unit))} ${unit} übernehmen</button>` : ''}` : ''}
+          ${cmp ? `<p class="small vslast ${cmp.pct > 0.005 ? 'up' : cmp.pct < -0.005 ? 'down' : ''}">${cmp.pct > 0.005 ? `▲ ${fmtNum(cmp.pct * 100, 0)} % vor deinem letzten Mal` : cmp.pct < -0.005 ? `▼ ${fmtNum(-cmp.pct * 100, 0)} % hinter deinem letzten Mal` : 'Gleichauf mit deinem letzten Mal'} <span class="muted">(${cmp.sets} ${cmp.sets === 1 ? 'Satz' : 'Sätze'} verglichen)</span></p>` : ''}
           ${ex.swapped_from ? `<p class="tiny">Ersatz für ${esc(V(ex.swapped_from)?.name || '')}</p>` : ''}
           ${ex.note ? `<p class="small muted" style="margin-top:4px">📝 ${esc(ex.note)}</p>` : ''}
         </div>${ss}<button class="btn icon small ghost" data-act="menu" aria-label="Optionen für ${esc(v?.name)}">${icon('more')}</button></div>
-      <div class="scroll"><table class="sets"><thead><tr><th>Satz</th><th>Vorher</th>${showW ? `<th>${unit}</th>` : ''}<th>${unitCol}</th>${p.rir ? '<th>RIR</th>' : ''}<th>${icon('check', 'width="14" height="14"')}</th></tr></thead>
+      <div class="scroll"><table class="sets"><thead><tr><th>Satz</th><th>Vorher</th>${showW ? `<th>${ps ? `${unit}/Seite` : unit}</th>` : ''}<th>${unitCol}</th>${p.rir ? '<th>RIR</th>' : ''}<th>${icon('check', 'width="14" height="14"')}</th></tr></thead>
         <tbody>${ex.sets.map((set, i) => setRow(ex, set, i, v)).join('')}</tbody></table></div>
+      ${perSideOK(v) ? `<div class="row loadmode"><div class="seg" role="group" aria-label="Gewicht eingeben als"><button data-act="pside" data-v="0" aria-pressed="${!ps}">Gesamt</button><button data-act="pside" data-v="1" aria-pressed="${ps}">Pro Seite</button></div>${ps ? `<button class="linkbtn small" data-act="bar" aria-label="Stangengewicht ändern">+ Stange ${fmtNum(fromKg(ex.bar_kg, unit))} ${unit}</button>` : ''}</div>` : ''}
+      ${doneSets.length ? `<div class="setlog" aria-label="Protokoll">${logLines(ex, v).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
       <div class="row between" style="margin-top:6px">
         <button class="btn small ghost" data-act="addset">${icon('plus')}Satz</button>
-        ${!allDone && showW ? `<div class="row" role="group" aria-label="Schnellanpassung nächster Satz"><button class="btn small" data-act="adj" data-k="w" data-d="-1">−${unit === 'kg' ? '2,5' : '5'}</button><button class="btn small" data-act="adj" data-k="w" data-d="1">+${unit === 'kg' ? '2,5' : '5'}</button><button class="btn small" data-act="adj" data-k="r" data-d="-1">−1</button><button class="btn small" data-act="adj" data-k="r" data-d="1">+1</button></div>` : ''}
+        ${!allDone && showW ? `<div class="row" role="group" aria-label="Schnellanpassung nächster Satz${ps ? ' (Gewicht pro Seite)' : ''}"><button class="btn small" data-act="adj" data-k="w" data-d="-1">−${ps ? (unit === 'kg' ? '1,25' : '2,5') : unit === 'kg' ? '2,5' : '5'}</button><button class="btn small" data-act="adj" data-k="w" data-d="1">+${ps ? (unit === 'kg' ? '1,25' : '2,5') : unit === 'kg' ? '2,5' : '5'}</button><button class="btn small" data-act="adj" data-k="r" data-d="-1">−1</button><button class="btn small" data-act="adj" data-k="r" data-d="1">+1</button></div>` : ''}
       </div></article>`;
   }
 
@@ -178,9 +221,20 @@ export function liveSession(el) {
   function header() {
     const { t, d } = counts();
     return `<header class="pagehead" style="margin-bottom:12px"><div><p class="kicker">${s.status === 'paused' ? 'PAUSIERT' : 'AKTIVE SESSION'}</p><h1 style="font-size:28px" data-act="rename" tabindex="0" role="button" aria-label="Titel ändern: ${esc(s.title)}">${esc(s.title)}</h1>
-      <p class="tnum"><span data-tick="dur">${fmtDuration(sessionDurationSec(s.status === 'paused' ? { ...s, ended_at: s.paused_at } : s), true)}</span> · <span id="ses-prog">${d}/${t} Sätze</span></p></div>
+      <p class="tnum"><span data-tick="dur">${fmtDuration(sessionDurationSec(s.status === 'paused' ? { ...s, ended_at: s.paused_at } : s), true)}</span> · <span id="ses-prog">${d}/${t} Sätze</span></p>
+      <p class="small" id="ses-vs">${vsText()}</p></div>
       <div class="row"><button class="btn icon ghost" data-act="pause" aria-label="${s.status === 'paused' ? 'Fortsetzen' : 'Pausieren'}">${icon(s.status === 'paused' ? 'play' : 'pause')}</button><button class="btn primary" data-act="finish">${icon('flag')}Beenden</button></div></header>
       <div class="progress" style="margin-bottom:14px"><i style="width:${t ? Math.round(d / t * 100) : 0}%"></i></div>`;
+  }
+
+  /** „Gegen dich selbst“ über alle Übungen, die schon vergleichbare Sätze haben. */
+  function vsText() {
+    let a = 0, b = 0, n = 0;
+    for (const ex of s.exercises) { const c = compareToLast(ex.sets, L(ex)?.sets, V(ex.variant_id)); if (c) { a += c.cur / c.last; b += 1; n++; } }
+    if (!n) return '';
+    const pct = a / b - 1;
+    const cls = pct > 0.005 ? 'up' : pct < -0.005 ? 'down' : '';
+    return `<span class="vslast ${cls}">${pct > 0.005 ? `▲ ${fmtNum(pct * 100, 0)} % vor deinem letzten Mal` : pct < -0.005 ? `▼ ${fmtNum(-pct * 100, 0)} % hinter deinem letzten Mal` : 'Gleichauf mit deinem letzten Mal'}</span> <span class="muted">· ${n} ${n === 1 ? 'Übung' : 'Übungen'}</span>`;
   }
 
   function voiceBox() {
@@ -204,6 +258,7 @@ export function liveSession(el) {
     s.exercises.forEach((e, j) => { const n = el.querySelector(`[data-ex="${CSS.escape(e.uid)}"]`); if (n) n.classList.toggle('cur', s.exercises.findIndex(x => x.sets.some(y => !y.done)) === j); });
     const { t, d } = counts();
     const pr = el.querySelector('#ses-prog'); if (pr) pr.textContent = `${d}/${t} Sätze`;
+    const vs = el.querySelector('#ses-vs'); if (vs) vs.innerHTML = vsText();
     const bar = el.querySelector('.progress i'); if (bar) bar.style.width = `${t ? Math.round(d / t * 100) : 0}%`;
     el.querySelector('#restslot').innerHTML = restBar();
   }
@@ -219,7 +274,11 @@ export function liveSession(el) {
     const n = raw === '' ? null : parseNum(raw);
     if (raw !== '' && (n == null || n < 0)) { input.setAttribute('aria-invalid', 'true'); toast('Ungültige Zahl.', { type: 'err' }); return false; }
     input.removeAttribute('aria-invalid');
-    if (f === 'w') { if (n != null && n > 1000) { toast('Gewicht unplausibel.', { type: 'err' }); return false; } set.weight_kg = n == null ? null : round(toKg(n, unit), 3); }
+    if (f === 'w') {
+      if (n != null && n > 1000) { toast('Gewicht unplausibel.', { type: 'err' }); return false; }
+      const ps = ex.per_side && perSideOK(V(ex.variant_id));
+      set.weight_kg = n == null ? null : round(ps ? fromPerSide(toKg(n, unit), ex.bar_kg) : toKg(n, unit), 3);
+    }
     if (f === 'reps') { if (n != null && (n > 500 || !Number.isInteger(n))) { toast('Wiederholungen: ganze Zahl bis 500.', { type: 'err' }); return false; } set.reps = n; }
     if (f === 'sec') set.sec = n;
     if (f === 'dist') set.dist_m = n;
@@ -251,6 +310,7 @@ export function liveSession(el) {
       if (set.unit === 'reps' && set.reps == null) { toast('Bitte Wiederholungen eintragen.', { type: 'err' }); return; }
       set.done = true; set.done_at = new Date().toISOString();
       ev('set_done', { set_id: set.id, variant_id: ex.variant_id });
+      toast(`${setLabel(ex, set)}: ${setText(set, v)}`, { type: 'ok', ms: 2200 });
       // Superset: Pause erst nach der letzten Übung der Gruppe
       const grp = ex.superset ? s.exercises.filter(e => e.superset === ex.superset) : [ex];
       const lastInGroup = grp[grp.length - 1] === ex;
@@ -272,6 +332,7 @@ export function liveSession(el) {
       <button class="li" data-m="info"><span class="thumb">${icon('cube')}</span><span class="grow">Anleitung &amp; 3D</span></button>
       <button class="li" data-m="swap"><span class="thumb">${icon('swap')}</span><span class="grow">Alternative wählen<br><span class="sub">Gerät besetzt oder fehlt</span></span></button>
       <button class="li" data-m="note"><span class="thumb">${icon('edit')}</span><span class="grow">Notiz</span></button>
+      <button class="li" data-m="gear"><span class="thumb">${icon('settings')}</span><span class="grow">Geräte-Einstellung merken<br><span class="sub">${esc(gearOf(ex.variant_id).note || 'z. B. Sitz 4, Lehne 2, Griff mittel – erscheint beim nächsten Mal')}</span></span></button>
       <button class="li" data-m="ss" ${idx >= s.exercises.length - 1 && !ex.superset ? 'disabled' : ''}><span class="thumb">${icon('link')}</span><span class="grow">${ex.superset ? 'Superset auflösen' : 'Superset mit nächster Übung'}</span></button>
       <button class="li" data-m="up" ${idx === 0 ? 'disabled' : ''}><span class="thumb">${icon('up')}</span><span class="grow">Nach oben</span></button>
       <button class="li" data-m="down" ${idx === s.exercises.length - 1 ? 'disabled' : ''}><span class="thumb">${icon('down')}</span><span class="grow">Nach unten</span></button>
@@ -282,6 +343,11 @@ export function liveSession(el) {
       const m = b.dataset.m; sh.close();
       if (m === 'info') { const { exerciseSheet } = await import('./exercise.js'); exerciseSheet(ex.variant_id); return; }
       if (m === 'swap') { swapSheet(ex); return; }
+      if (m === 'gear') {
+        const { promptDialog } = await import('../ui.js');
+        const t = await promptDialog('Geräte-Einstellung (Sitzhöhe, Griff, Lehne …)', gearOf(ex.variant_id).note || ''); if (t == null) return;
+        setGear(ex.variant_id, { note: t.trim().slice(0, 120) }); patchEx(ex.uid); toast(t.trim() ? 'Gemerkt – erscheint bei dieser Übung automatisch.' : 'Einstellung gelöscht.'); return;
+      }
       if (m === 'note') {
         const { promptDialog } = await import('../ui.js');
         const t = await promptDialog('Notiz zur Übung', ex.note || ''); if (t == null) return;
@@ -382,8 +448,14 @@ export function liveSession(el) {
       for (const e of s.exercises) if (!pd.exercises.some(pe => pe.variant_id === e.variant_id) && !e.swapped_from) devi.push(`${V(e.variant_id)?.name} ergänzt`);
     }
     const muscles = Object.entries(sum.muscles).sort((a, b) => b[1].direct - a[1].direct).slice(0, 6);
+    const ana = liftAnalogy(sum.volume_kg);
+    const prevSame = doneSessions().find(x => x.id !== s.id && ((s.plan_day_id && x.plan_day_id === s.plan_day_id) || x.title === s.title));
+    const prevVol = prevSame ? (prevSame.summary?.volume_kg ?? sessionSummary(prevSame, app.byId).volume_kg) : 0;
+    const volPct = prevVol > 0 && sum.volume_kg > 0 ? sum.volume_kg / prevVol - 1 : null;
     const sh = openSheet(`<div class="stack">
       <div class="grid3"><div class="tile metric"><b>${fmtDuration(sum.duration_sec)}</b><span>Dauer</span></div><div class="tile metric"><b>${sum.work_sets}</b><span>Arbeitssätze</span></div><div class="tile metric"><b>${fmtNum(fromKg(sum.volume_kg, unit), 0)}</b><span>Volumen (${unit}·Wdh.)</span></div></div>
+      ${ana ? `<div class="card raised lift-fun"><p class="kicker">HEUTE BEWEGT</p><p><b>${fmtNum(fromKg(sum.volume_kg, unit), 0)} ${unit}</b> – so viel wie ${fmtNum(ana.count, 1)} ${esc(ana.name)} <span class="muted small">(je ${esc(ana.each)})</span></p></div>` : ''}
+      ${volPct != null ? `<p class="small vslast ${volPct > 0.005 ? 'up' : volPct < -0.005 ? 'down' : ''}">${volPct > 0.005 ? '▲' : volPct < -0.005 ? '▼' : '='} ${fmtNum(Math.abs(volPct) * 100, 0)} % Volumen gegenüber „${esc(prevSame.title)}“ am ${new Date(prevSame.started_at).toLocaleDateString('de-DE')}</p>` : ''}
       <details><summary class="small">Wie wird Volumen berechnet?</summary><p class="small muted">${esc(VOLUME_DEFINITION)}</p></details>
       ${prs.length ? `<div class="card raised"><b>${icon('trophy', 'width="18" height="18" style="color:var(--accent);vertical-align:-3px"')} Neue Bestleistungen</b><ul class="small">${prs.map(x => `<li>${esc(V(x.variant_id)?.name)}: ${x.kind === 'weight' ? `${fmtNum(fromKg(x.value, unit))} ${unit} (vorher ${fmtNum(fromKg(x.prev, unit))})` : x.kind === 'e1rm' ? `geschätztes 1RM ${fmtNum(fromKg(x.value, unit))} ${unit}` : x.kind === 'volume' ? `Volumen ${fmtNum(fromKg(x.value, unit), 0)}` : `${x.value} Wdh.`}</li>`).join('')}</ul></div>` : ''}
       ${muscles.length ? `<div><p class="label">Muskelschwerpunkte (direkte/indirekte Sätze)</p><div class="chips" style="margin-top:6px">${muscles.map(([m, c]) => `<span class="chip static">${esc(MUSCLE_NAMES[m] || m)} ${c.direct}/${c.indirect}</span>`).join('')}</div></div>` : ''}
@@ -436,11 +508,28 @@ export function liveSession(el) {
       const ex = s.exercises.find(e => e.uid === b.closest('[data-ex]').dataset.ex);
       const set = ex.sets.find(x => !x.done); if (!set) return;
       const d = Number(b.dataset.d);
-      if (b.dataset.k === 'w') { const step = unit === 'kg' ? 2.5 : toKg(5, 'lb'); const base = set.weight_kg ?? L(ex)?.sets.find(x => x.type === set.type)?.weight_kg ?? 0; set.weight_kg = Math.max(0, round(base + d * step, 3)); }
+      if (b.dataset.k === 'w') { const step = unit === 'kg' ? 2.5 : toKg(5, 'lb'); /* pro Seite: halber Schritt je Seite = gleicher Gesamtschritt */ const base = set.weight_kg ?? L(ex)?.sets.find(x => x.type === set.type)?.weight_kg ?? 0; set.weight_kg = Math.max(0, round(base + d * step, 3)); }
       else { const base = set.reps ?? L(ex)?.sets.find(x => x.type === set.type)?.reps ?? set.target?.[0] ?? 0; set.reps = Math.max(0, base + d); }
       save(); patchEx(ex.uid);
     },
     menu: b => exMenu(b.closest('[data-ex]').dataset.ex),
+    applyprog: b => {
+      const ex = s.exercises.find(e => e.uid === b.closest('[data-ex]').dataset.ex); if (!ex?.progression?.weight_kg) return;
+      for (const x of ex.sets) if (!x.done && x.type === 'work') x.weight_kg = ex.progression.weight_kg;
+      ex.prog_applied = true; ev('prog_apply', { variant_id: ex.variant_id, weight_kg: ex.progression.weight_kg }); save(); patchEx(ex.uid);
+    },
+    pside: b => {
+      const ex = s.exercises.find(e => e.uid === b.closest('[data-ex]').dataset.ex); if (!ex) return;
+      ex.per_side = b.dataset.v === '1'; setGear(ex.variant_id, { perSide: ex.per_side, bar_kg: ex.bar_kg }); save(); patchEx(ex.uid);
+    },
+    bar: async b => {
+      const ex = s.exercises.find(e => e.uid === b.closest('[data-ex]').dataset.ex); if (!ex) return;
+      const { promptDialog } = await import('../ui.js');
+      const t = await promptDialog(`Gewicht der Stange (${unit})`, fmtNum(fromKg(ex.bar_kg, unit), 2)); if (t == null) return;
+      const n = parseNum(t); if (!(n >= 0 && n <= 60)) { toast('Stangengewicht 0–60.', { type: 'err' }); return; }
+      ex.bar_kg = round(toKg(n, unit), 3); setGear(ex.variant_id, { bar_kg: ex.bar_kg, perSide: ex.per_side });
+      save(); patchEx(ex.uid); toast('Stange gespeichert. Gesamtgewichte werden neu berechnet, sobald du einen Wert änderst.', { ms: 3000 });
+    },
     info: b => { const ex = s.exercises.find(e => e.uid === b.closest('[data-ex]').dataset.ex); import('./exercise.js').then(m => m.exerciseSheet(ex.variant_id)); },
     addex: () => addExerciseSheet(),
     rest: b => { if (!s.rest) return; s.rest.until = new Date(new Date(s.rest.until).getTime() + Number(b.dataset.d) * 1000).toISOString(); save(); el.querySelector('#restslot').innerHTML = restBar(); },
@@ -467,6 +556,12 @@ export function liveSession(el) {
         d.onState(({ state }) => { if (state !== 'listening') b.classList.remove('primary'); });
       } catch (e) { toast(e?.code === 'not_granted' ? 'Mikrofon nicht freigegeben – Texteingabe funktioniert weiterhin.' : 'Spracheingabe nicht verfügbar.', { type: 'err' }); }
     }
+  });
+  el.addEventListener('input', e => {
+    const inp = e.target.closest('input.cell[data-f=w]'); if (!inp) return;
+    const tot = inp.parentElement.querySelector('.tot'); if (!tot) return;
+    const { ex } = findSet(inp); const n = parseNum(inp.value.trim());
+    tot.textContent = n != null && n >= 0 ? `= ${fmtNum(fromKg(fromPerSide(toKg(n, unit), ex.bar_kg), unit))} ${unit}` : '';
   });
   el.addEventListener('change', e => {
     const inp = e.target.closest('input.cell'); if (!inp) return;

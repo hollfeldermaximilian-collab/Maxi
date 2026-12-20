@@ -1,0 +1,99 @@
+/* KI-Mahlzeitenanalyse (js/views/mealscan.js). Knöpfe, Chips, Schalter und Felder in Kapselform (999px), Karten behalten ihre Ecken. */
+.ms-sheet .sheet-body { padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+
+/* Fortschritt */
+.ms-prog { display: grid; gap: 14px; padding: 4px 0 8px; }
+.ms-prog #ms-bar .ldb { max-width: none; }
+.ms-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ms-steps li { display: grid; grid-template-columns: 18px 1fr; align-items: center; column-gap: 10px; row-gap: 0; font-size: 14px; color: var(--ink2); }
+.ms-steps li em { grid-column: 2; font-style: normal; font-size: 12px; color: var(--ink2); }
+.ms-steps li em:empty { display: none; }
+.ms-dot { width: 14px; height: 14px; border-radius: 999px; border: 2px solid var(--line2); box-sizing: border-box; }
+.ms-steps li[data-st=run] { color: var(--ink); font-weight: 600; }
+.ms-steps li[data-st=run] .ms-dot { border-color: var(--accent); border-right-color: transparent; animation: spin .8s linear infinite; }
+.ms-steps li[data-st=done] .ms-dot { background: var(--accent); border-color: var(--accent); }
+.ms-steps li[data-st=done] { color: var(--ink); }
+.ms-steps li[data-st=skip] .ms-dot { border-style: dashed; }
+.ms-steps li[data-st=fail] .ms-dot { background: var(--err); border-color: var(--err); }
+.ms-failrow { gap: 8px; justify-content: center; margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .ms-steps li[data-st=run] .ms-dot { animation: none; border-right-color: var(--accent); } }
+
+/* Ergebnis */
+.ms-res { display: grid; gap: 14px; }
+.ms-hero { text-align: center; display: grid; gap: 2px; padding: 4px 0 2px; }
+.ms-title { margin: 2px 0 4px; font: 700 20px/1.25 var(--display, inherit); }
+.ms-kcal { margin: 0; font-size: 15px; color: var(--ink2); }
+.ms-kcal b { font: 800 44px/1.05 var(--display, inherit); color: var(--ink); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.ms-range { margin: 0; font-size: 14px; color: var(--ink2); }
+.ms-macros { gap: 8px; }
+.ms-macros .tile { text-align: center; }
+.ms-macros .metric b { font-size: 20px; }
+.ms-details summary { font-size: 14px; }
+.ms-dl { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.ms-dl li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--ink2); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.ms-dl li b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.ms-qual { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.ms-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; color: var(--ink2); background: var(--raised); border: 1px solid var(--line2); }
+.ms-chip b { color: var(--ink); }
+.ms-chip[data-l=ok] { background: var(--ok-bg); border-color: var(--ok-line, var(--line2)); }
+.ms-chip[data-l=ok] b { color: var(--ok-text, var(--ok)); }
+.ms-chip[data-l=mid] { background: var(--warn-bg); border-color: var(--warn-line, var(--line2)); }
+.ms-chip[data-l=mid] b { color: var(--warn-text, var(--warn)); }
+.ms-chip[data-l=low] { background: var(--err-bg); border-color: var(--err-line, var(--line2)); }
+.ms-chip[data-l=low] b { color: var(--err-text, var(--err)); }
+
+.ms-card { display: grid; gap: 10px; }
+.ms-card h4 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.ms-card h4 svg { width: 18px; height: 18px; color: var(--accent); }
+.ms-qcard { border-color: var(--accent); }
+.ms-q { display: grid; gap: 8px; }
+.ms-q p { margin: 0; font-weight: 600; }
+.ms-unc { background: var(--warn-bg); border-color: var(--warn-line, var(--line)); }
+.ms-unc h4 svg { color: var(--warn); }
+.ms-unc ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; color: var(--warn-text, var(--ink)); }
+.ms-pack p { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+.ms-pack p svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.ms-pack .btn { justify-self: start; }
+
+/* Zutaten */
+.ms-items { list-style: none; margin: 0; padding: 0; display: grid; }
+.ms-item { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ms-item:last-child { border-bottom: 0; }
+.ms-item.off .ms-iname { opacity: .5; text-decoration: line-through; }
+.ms-irow { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; }
+.ms-item.off .ms-irow { grid-template-columns: 1fr auto; }
+.ms-iname { min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.ms-iname b { font-weight: 700; }
+.ms-g { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--ink2); }
+.ms-g .input { width: 72px; min-height: 36px; padding: 0 12px; border-radius: 999px; text-align: right; font-variant-numeric: tabular-nums; }
+.ms-ikcal { min-width: 72px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14px; }
+.ms-isrc { color: var(--ink2); }
+.ms-nomatch { color: var(--err); font-weight: 600; }
+.ms-iact { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; min-width: 0; }
+.ms-iact .ms-sel { flex: 0 1 auto; min-width: 0; }
+.ms-iact .btn { flex: none; }
+.ms-iact .btn.small { min-height: 34px; padding: 0 12px; font-size: 13px; }
+.ms-iact .btn.small.icon { width: 34px; padding: 0; }
+.ms-sel select { width: auto; max-width: 128px; min-height: 34px; border-radius: 999px; padding: 0 24px 0 12px; text-overflow: ellipsis; background: var(--raised); color: var(--ink); border: 1px solid var(--line2); font-size: 13px; font-weight: 600; }
+.ms-picker { display: grid; gap: 8px; padding: 10px; border-radius: var(--r-m, 14px); background: var(--raised); }
+.ms-picker .input { border-radius: 999px; min-height: 40px; }
+.ms-cands { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.ms-cand { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line2); background: var(--surface); color: var(--ink); cursor: pointer; }
+.ms-cand > span:first-child { display: grid; min-width: 0; }
+.ms-cand b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-cand:hover, .ms-cand:focus-visible { border-color: var(--accent); }
+.ms-addbtn { justify-self: start; }
+.ms-add .input { border-radius: 999px; min-height: 40px; }
+.ms-weigh { border-top: 1px solid var(--line); padding-top: 10px; }
+
+/* Ehrliche Hinweise, Quellen, Fuß */
+.ms-honest { display: grid; gap: 4px; color: var(--ink2); }
+.ms-honest p { margin: 0; display: flex; gap: 6px; align-items: flex-start; }
+.ms-honest p svg { flex: none; width: 14px; height: 14px; margin-top: 2px; }
+.ms-srcline { display: block !important; }
+.ms-foot { display: grid; gap: 10px; padding: 4px 0 2px; }
+.ms-meal { justify-self: center; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.ms-meal button { flex: none; padding: 0 12px; font-size: 13px; min-height: 34px; }
+.ms-btns { justify-content: space-between; gap: 8px; }
+.ms-btns .btn.primary { flex: 1 1 160px; }
+@media (max-width: 420px) { .ms-btns > * { flex: 1 1 100%; } .ms-kcal b { font-size: 38px; } }

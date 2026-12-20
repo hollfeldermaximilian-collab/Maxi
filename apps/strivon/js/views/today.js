@@ -10,6 +10,10 @@ import { streak, levelFor, totalXP } from '../core/xp.js';
 import { fmtDuration, fmtNum } from '../core/units.js';
 import { syncChip, bindSync, delegate, aiAvailable } from './common.js';
 import { go } from '../main.js';
+import { hintCards, dismissHint, hintSheet } from './extras.js';
+import { runPlanTodayCard, runPlanCalendarItems, hasRunSession } from './rungoal.js';
+import { insightHint } from './insights.js';
+import { weeklyCard } from './coachx.js';
 
 const CARDS = {
   today: 'Heutige Einheit', week: 'Diese Woche', recovery: 'Erholung', nutrition: 'Ernährung heute', quick: 'Bereiche', trend: 'Langfristiger Trend', streak: 'Serie & Level'
@@ -144,8 +148,10 @@ function streakCard() {
 /** Erste Karte und die Ernährungs-Übersicht volle Breite, alle anderen im Raster. */
 function layout(cards, renderCard) {
   const out = []; let grid = [];
+  let hints = runPlanTodayCard() + hintCards(2) + insightHint(); // Hinweise (Plateau, Balance, Kraftziel) direkt nach der ersten Karte
   const flush = () => { if (grid.length) out.push(`<div class="grid2">${grid.join('')}</div>`); grid = []; };
-  cards.forEach((k, i) => { const html = renderCard(k); if (!html) return; if (i === 0 || k === 'nutrition') { flush(); out.push(html); } else grid.push(html); });
+  cards.forEach((k, i) => { const html = renderCard(k); if (!html) return; if (i === 0 || k === 'nutrition') { flush(); out.push(html); } else grid.push(html); if (hints) { flush(); out.push(hints); hints = ''; } });
+  if (hints) out.push(hints);
   flush();
   return out.join('');
 }
@@ -157,7 +163,7 @@ export function today(el) {
   const renderCard = k => ({ today: todayCard, week: weekCard, recovery: recoveryCard, nutrition: nutritionCard, quick: quickCard, trend: trendCard, streak: streakCard }[k]());
   const draw = () => {
     el.innerHTML = `<header class="pagehead"><div><p class="muted">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${greeting()}${name ? `, ${esc(name)}` : ''}</h1></div><div class="row">${syncChip()}<button class="btn icon small ghost" data-act="edit" aria-label="Dashboard bearbeiten">${icon('grid')}</button></div></header>
-      <div class="stack">${layout(cards, renderCard)}</div>`;
+      <div class="stack">${weeklyCard()}${layout(cards, renderCard)}</div>`;
   };
   draw();
   const offSync = bindSync(el);
@@ -167,7 +173,9 @@ export function today(el) {
     ngoals: () => import('./nutrition.js').then(m => m.goalsSheet()),
     times: () => scheduleSheet(),
     free: () => import('./session.js').then(m => m.startFree()),
-    start: b => import('./session.js').then(m => m.startFromPlan(b.dataset.day)),
+    start: b => import('./tools.js').then(m => m.startDayAtPlace(b.dataset.day)),
+    hintx: b => dismissHint(b.dataset.k),
+    hintmore: b => hintSheet(b.dataset.k),
     short: () => shortSheet(),
     skip: async () => {
       if (!await confirmDialog('Die heutige Einheit wird ausgelassen. Es gibt keine Strafe und sie wird nicht automatisch nachgeholt.', { ok: 'Auslassen' })) return;
@@ -241,7 +249,7 @@ export function calendar(el) {
     const actByDate = new Map(); for (const a of activities()) (actByDate.get(a.date) || actByDate.set(a.date, []).get(a.date)).push(a);
     const cell = d => {
       const pf = plannedFor(d); const ds = sessByDate.get(d) || [], da = actByDate.get(d) || [];
-      const dots = [...ds.map(() => '<i></i>'), ...da.map(() => '<i class="end"></i>'), pf?.day && !ds.length && !da.length && d >= t ? '<i class="plan"></i>' : ''].join('');
+      const dots = [...ds.map(() => '<i></i>'), ...da.map(() => '<i class="end"></i>'), pf?.day && !ds.length && !da.length && d >= t ? '<i class="plan"></i>' : '', !da.length && d >= t && hasRunSession(d) ? '<i class="plan rg-dot"></i>' : ''].join('');
       return `<button data-d="${d}" class="${d.slice(0, 7) !== cur ? 'out' : ''} ${d === t ? 'today' : ''}" aria-pressed="${d === sel}" aria-label="${parseLocalDate(d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}${pf?.day ? ', geplant: ' + pf.day.title : ''}${ds.length ? ', ' + ds.length + ' Training' : ''}"><span>${Number(d.slice(8))}</span><span class="dots">${dots}</span></button>`;
     };
     const pf = plannedFor(sel);
@@ -254,7 +262,8 @@ export function calendar(el) {
         ${(sessByDate.get(sel) || []).map(s => `<a class="li" href="#hist-${esc(s.id)}"><span class="thumb">${icon('dumbbell')}</span><span class="grow"><span class="ttl">${esc(s.title)}</span><br><span class="sub">${fmtDuration(sessionSummary(s, app.byId).duration_sec)} · erledigt</span></span>${icon('right')}</a>`).join('')}
         ${(actByDate.get(sel) || []).map(a => `<a class="li" href="#act-${esc(a.id)}"><span class="thumb">${icon(DAYTYPE_ICON[a.sport] || 'route')}</span><span class="grow"><span class="ttl">${esc(a.title)}</span><br><span class="sub">${fmtDuration(a.duration_sec)}</span></span>${icon('right')}</a>`).join('')}
         ${pf?.day ? `<div class="li" style="cursor:default"><span class="thumb">${icon(DAYTYPE_ICON[pf.day.type] || 'dumbbell')}</span><span class="grow"><span class="ttl">${esc(pf.day.title)}</span><br><span class="sub">geplant${pf.time ? ` · ${esc(pf.time)} Uhr` : ''} · ca. ${pf.day.est_min} min${pf.moved ? ' · verschoben' : ''}</span></span>${sel >= t ? `<button class="btn small ghost" data-act="dtime">${icon('clock')}${pf.time ? 'Zeit ändern' : 'Uhrzeit'}</button>` : ''}</div>` : pf?.skipped ? `<p class="small muted" style="padding:10px 0">Ausgelassen/verschoben.</p>` : ''}
-        ${!pf?.day && !(sessByDate.get(sel) || []).length && !(actByDate.get(sel) || []).length ? '<p class="small muted" style="padding:10px 0">Nichts geplant.</p>' : ''}
+        ${runPlanCalendarItems(sel)}
+        ${!pf?.day && !hasRunSession(sel) && !(sessByDate.get(sel) || []).length && !(actByDate.get(sel) || []).length ? '<p class="small muted" style="padding:10px 0">Nichts geplant.</p>' : ''}
         </div>
         ${sel >= t && plan() ? `<div class="row" style="margin-top:12px">${pf?.day ? `<button class="btn small" data-act="mv">Verschieben</button><button class="btn small ghost" data-act="sk">Auslassen</button>` : `<button class="btn small" data-act="add">Einheit hierher legen</button>`}${store.meta('overrides', {})[sel] ? `<button class="btn small ghost" data-act="reset">Zurücksetzen</button>` : ''}</div>` : ''}
       </div></div>`;

@@ -8,6 +8,9 @@ import { fmtNum, fmtDuration } from '../core/units.js';
 import { recoveryScore, loadTrend, RECOVERY_INPUTS, RECOVERY_VERSION, MIN_BASELINE_DAYS } from '../core/recovery.js';
 import { sessionSummary } from '../core/stats.js';
 import { pageHead, delegate } from './common.js';
+import { bodyCard, bodySheet, weightSeries } from './bodysheet.js';
+import { healthLinks } from './insights.js';
+import { cap, standalone, accountsAvailable } from '../platform.js';
 
 const METRICS = {
   sleep_min: { name: 'Schlaf', unit: 'h', fmt: v => fmtNum(v / 60, 1), conv: v => v / 60 },
@@ -16,8 +19,12 @@ const METRICS = {
   readiness: { name: 'Bereitschaft', unit: '1–5', fmt: v => fmtNum(v, 0) },
   weight: { name: 'Gewicht', unit: 'kg', fmt: v => fmtNum(v, 1) },
   steps: { name: 'Schritte', unit: '', fmt: v => fmtNum(v, 0) },
-  sleep_q: { name: 'Schlafqualität', unit: '1–5', fmt: v => fmtNum(v, 0) }
+  sleep_q: { name: 'Schlafqualität', unit: '1–5', fmt: v => fmtNum(v, 0) },
+  body_fat_pct: { name: 'Körperfett', unit: '%', fmt: v => fmtNum(v, 1) },
+  muscle_kg: { name: 'Muskelmasse', unit: 'kg', fmt: v => fmtNum(v, 1) },
+  waist_cm: { name: 'Taille', unit: 'cm', fmt: v => fmtNum(v, 1) }
 };
+const DEC1 = new Set(['weight', 'sleep_min', 'body_fat_pct', 'muscle_kg', 'waist_cm']);
 const metricsMap = () => Object.fromEntries(store.all('metrics').map(m => [m.date || m.id, m]));
 
 // ------------------------------------------------------------------ Tageswerte erfassen
@@ -136,7 +143,8 @@ export function health(el, param) {
     for (const a of activities()) { if (!a.duration_sec) continue; const rpe = a.rpe || (assumed++, 4); loadByDate[a.date] = (loadByDate[a.date] || 0) + rpe * a.duration_sec / 60; }
     const lt = loadTrend(loadByDate, t);
     const todayM = mm[t] || {};
-    const metricsShown = Object.keys(METRICS).filter(k => k !== 'weight' || p.showWeight);
+    const anyVal = k => Object.values(mm).some(m => m[k] != null);
+    const metricsShown = Object.keys(METRICS).filter(k => (k !== 'weight' || p.showWeight) && (!['body_fat_pct', 'muscle_kg', 'waist_cm'].includes(k) || anyVal(k)));
     el.innerHTML = `${pageHead('Gesundheit', 'Schlaf, Erholung und Tageswerte – keine Diagnose', `<button class="btn primary" data-act="add">${icon('plus')}Tageswerte</button>`)}
       <div class="grid4">${[['sleep_min', 'Schlaf'], ['rhr', 'Ruhepuls'], ['hrv', 'HRV'], ['readiness', 'Bereitschaft']].map(([k, l]) => `<div class="tile metric"><b>${todayM[k] != null ? (k === 'sleep_min' ? `${Math.floor(todayM[k] / 60)}:${String(todayM[k] % 60).padStart(2, '0')} h` : METRICS[k].fmt(todayM[k])) : '–'}</b><span>${l} heute${todayM[k] != null && METRICS[k].unit && k !== 'sleep_min' ? ` (${METRICS[k].unit})` : ''}</span></div>`).join('')}</div>
       <div class="card" style="margin-top:12px"><div class="row between"><h3>Erholung</h3><button class="btn small ghost" data-act="recset">${icon('settings')}Eingaben</button></div>
@@ -145,6 +153,9 @@ export function health(el, param) {
           ${r.missing.length ? `<p class="tiny">Nicht berücksichtigt: ${r.missing.map(esc).join(', ')}</p>` : ''}
           <p class="small" style="margin-top:8px"><b>Optionen:</b> ${r.options.map(esc).join(' · ')}</p><p class="tiny">${esc(r.note)}</p>`
           : `<p class="small muted" style="margin-top:6px">${esc(r.message)}</p>${r.missing.length ? `<p class="tiny">${r.missing.map(esc).join(' · ')}</p>` : ''}<p class="tiny">Ohne ausreichende Baseline zeigt STRIVON bewusst keinen Wert an.</p>`}</div>
+      ${bodyCard()}
+      ${healthLinks()}
+      ${standalone() && cap.server?.health_import ? `<a class="card link row" href="#${cap.uid ? 'konto' : 'anmelden'}" style="margin-top:12px"><span class="thumb">${icon('refresh')}</span><span class="grow"><b>Apple Health &amp; Garmin automatisch</b><br><span class="small muted">${cap.uid ? 'Ein iOS-Kurzbefehl schickt Schritte, Schlaf, Ruhepuls, HRV und Gewicht täglich hierher – einrichten unter Konto.' : 'Mit Konto schickt ein iOS-Kurzbefehl deine Tageswerte täglich hierher.'}</span></span>${icon('right')}</a>` : ''}
       <div class="card" style="margin-top:12px"><div class="row between"><h3>Verlauf</h3><div class="seg">${[7, 30, 90].map(d => `<button data-act="range" data-d="${d}" aria-pressed="${range === d}">${d} T</button>`).join('')}</div></div>
         <div class="chips" style="margin-top:8px">${metricsShown.map(k => `<button class="chip" data-act="metric" data-k="${k}" aria-pressed="${metric === k}">${METRICS[k].name}</button>`).join('')}</div>
         <div id="h-chart" style="margin-top:8px"></div><p class="tiny" id="h-note"></p></div>
@@ -165,18 +176,21 @@ export function health(el, param) {
     const mm = metricsMap(); const t = localDate();
     const pts = [];
     for (let i = range - 1; i >= 0; i--) { const d = addDays(t, -i); const v = mm[d]?.[metric]; pts.push({ label: parseLocalDate(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }), v: v == null ? null : (METRICS[metric].conv ? round(METRICS[metric].conv(v), 2) : v) }); }
+    if (metric === 'weight') { const ws = weightSeries(range, t); const off = range - ws.length; ws.forEach((w, i) => { if (pts[off + i]) pts[off + i].t = w.trend; }); }
     const c = el.querySelector('#h-chart'); if (!c) return;
-    lineChart(c, pts, { unit: METRICS[metric].unit, fmt: v => fmtNum(v, metric === 'weight' || metric === 'sleep_min' ? 1 : 0) });
+    lineChart(c, pts, { unit: METRICS[metric].unit, fmt: v => fmtNum(v, DEC1.has(metric) ? 1 : 0) });
     const known = pts.filter(x => x.v != null).map(x => x.v);
     let note = `${known.length} von ${range} Tagen mit Wert; Lücken = keine Angabe.`;
-    if (metric === 'weight' && known.length >= 3) note += ` Ø ${fmtNum(mean(known), 1)} kg. Tägliche Schwankungen von 1–2 kg sind normal (Wasser, Essen).`;
+    if (metric === 'weight' && known.length >= 3) note += ` Ø ${fmtNum(mean(known), 1)} kg. Dicke Linie = geglätteter Trend (Tagesschwankungen durch Wasser und Essen herausgerechnet), Punkte = Messungen.`;
     el.querySelector('#h-note').textContent = note;
   };
   if (!mod('health')) { el.innerHTML = `${pageHead('Gesundheit')}<div class="empty">${icon('heart')}<p>Das Gesundheitsmodul ist ausgeschaltet.</p><a class="btn" href="#einstellungen">In Einstellungen aktivieren</a></div>`; return; }
   draw();
   if (param === 'add') setTimeout(() => { metricsSheet(); history.replaceState(null, '', '#health'); }, 50);
+  if (param === 'body') setTimeout(() => { bodySheet(); history.replaceState(null, '', '#health'); }, 50);
   const offD = delegate(el, {
     add: () => metricsSheet(),
+    body: () => bodySheet(),
     metric: b => { metric = b.dataset.k; el.querySelectorAll('[data-act=metric]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawChart(); },
     range: b => { range = Number(b.dataset.d); el.querySelectorAll('[data-act=range]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawChart(); },
     recset: () => {

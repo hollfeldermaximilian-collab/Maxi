@@ -46,24 +46,59 @@ export function onThemeChange(cb) {
 }
 
 const ASSET_URL = new URL('../assets/human.json', import.meta.url);
-let assetPromise = null;
+let assetPromise = null, assetDone = false;
 
-/** Lädt human.json + Binärdaten (eigene Dateien des Artefakts, als Base64-Text) genau einmal. Wirft bei Fehlern. */
-export function loadHumanAsset() {
+const progressFns = new Set();
+const reportProgress = (f) => { for (const fn of progressFns) { try { fn(Math.min(1, Math.max(0, f))); } catch (_) { /* ignore */ } } };
+
+/**
+ * Lädt human.json + Binärdaten (eigene Dateien des Artefakts, als Base64-Text) genau einmal. Wirft bei Fehlern.
+ * onProgress(0…1): echter Download-Fortschritt der Binärdaten (empfangene Bytes) – nur beim ersten Laden;
+ * liegt das Modell schon vor, löst die Promise sofort auf.
+ */
+export function loadHumanAsset(onProgress) {
+  if (typeof onProgress === 'function' && !assetDone) progressFns.add(onProgress);
   if (!assetPromise) {
     assetPromise = (async () => {
       const r = await fetch(ASSET_URL);
       if (!r.ok) throw new Error(`human.json: HTTP ${r.status}`);
       const meta = await r.json();
       if (!meta || meta.format !== 'human-v1') throw new Error('human.json: unbekanntes Format');
+      reportProgress(0.03);
       const rb = await fetch(new URL(meta.bin, ASSET_URL));
       if (!rb.ok) throw new Error(`${meta.bin}: HTTP ${rb.status}`);
-      const buf = meta.binEncoding === 'base64' ? fromBase64(await rb.text()) : await rb.arrayBuffer();
+      const b64 = meta.binEncoding === 'base64';
+      // Erwartete Größe: Content-Length nur ohne Kompression (sonst zählt der Strom entpackte Bytes), sonst aus den Metadaten
+      const enc = rb.headers.get('content-encoding');
+      const len = !enc || enc === 'identity' ? Number(rb.headers.get('content-length')) || 0 : 0;
+      const expected = len || (b64 ? Math.ceil(meta.binBytes / 3) * 4 : meta.binBytes);
+      const raw = await readBody(rb, expected);
+      const buf = b64 ? fromBase64(new TextDecoder().decode(raw)) : raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
       if (buf.byteLength !== meta.binBytes) throw new Error(`${meta.bin}: unerwartete Größe`);
+      reportProgress(1);
+      assetDone = true;
       return { meta, buf };
-    })().catch((e) => { assetPromise = null; throw e; });
+    })().catch((e) => { assetPromise = null; throw e; }).finally(() => progressFns.clear());
   }
   return assetPromise;
+}
+
+/** Antwort als Bytes lesen und dabei den Fortschritt melden (ohne Stream-Unterstützung: in einem Stück). */
+async function readBody(res, expected) {
+  if (!res.body || typeof res.body.getReader !== 'function') return new Uint8Array(await res.arrayBuffer());
+  const reader = res.body.getReader();
+  const chunks = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.byteLength;
+    if (expected > 0) reportProgress(0.03 + 0.97 * Math.min(1, got / expected));
+  }
+  const out = new Uint8Array(got);
+  let o = 0;
+  for (const c of chunks) { out.set(c, o); o += c.byteLength; }
+  return out;
 }
 
 function fromBase64(text) {

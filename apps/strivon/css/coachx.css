@@ -1,0 +1,58 @@
+/* Coach-Extras (Wochenfazit, Technik-Check) und Essensideen (Was esse ich noch?, Kühlschrank, Speisekarte, Essensplan).
+   Knöpfe, Segmente, Chips und Suchfelder kommen aus app.css (Kapselform) – hier keine eigenen Knopf-Radien. */
+
+/* ---------- Wochenfazit ---------- */
+.cx-week-card { border-left: 3px solid var(--accent); }
+.cx-week-card h3 { font-size: 17px; }
+.cx-week-go { color: var(--ink3); display: grid; place-items: center; }
+.cx-weeknav { margin-bottom: 12px; gap: 8px; }
+.cx-weeknav .seg { flex: 0 1 auto; }
+.cx-head h2 { font-size: 22px; line-height: 1.25; }
+.cx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; margin: 12px 0; }
+.cx-tiles .tile { display: grid; gap: 2px; align-content: start; }
+.cx-tiles .tile b { font: 800 22px var(--display); }
+.cx-tl { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink2); font-weight: 600; }
+.cx-tl svg { width: 16px; height: 16px; color: var(--accent); flex: none; }
+.cx-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-top: 12px; }
+.cx-list h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.cx-list h3 svg { width: 18px; height: 18px; flex: none; }
+.cx-list.good h3 svg { color: var(--ok); }
+.cx-list.miss h3 svg { color: var(--warn); }
+.cx-list.focus h3 svg { color: var(--accent); }
+.cx-list ul, .cx-cues, .cx-ings, .cx-tips { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 5px; font-size: 14px; }
+.cx-ai h3, .cx-tech-res h3, .cx-ai-box h3 { display: flex; align-items: center; gap: 8px; }
+.cx-ai h3 svg, .cx-tech-res h3 svg, .cx-ai-box h3 svg { width: 18px; height: 18px; color: var(--accent); }
+[data-slot]:empty { display: none; }
+[data-slot] .ldb { margin-top: 10px; }
+
+/* ---------- Technik-Check ---------- */
+.cx-safety { display: flex; gap: 8px; align-items: flex-start; }
+.cx-safety svg { flex: none; margin-top: 2px; }
+.cx-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.cx-ph { position: relative; aspect-ratio: 3 / 4; border-radius: var(--r-m); overflow: hidden; background: var(--raised); }
+.cx-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cx-ph .btn { position: absolute; top: 6px; right: 6px; min-height: 32px; width: 32px; padding: 0; background: rgba(0, 0, 0, .6); color: #fff; border-color: transparent; }
+.cx-ph.add { display: grid; place-items: center; align-content: center; gap: 4px; border: 1.5px dashed var(--line2); color: var(--ink2); cursor: pointer; }
+.cx-ph.add svg { width: 26px; height: 26px; color: var(--accent); }
+
+/* ---------- Essensideen ---------- */
+.cx-idea-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.cx-idea-grid .tile.link { text-align: left; font: inherit; color: inherit; cursor: pointer; width: 100%; justify-items: start; align-content: start; }
+.cx-idea-grid .tile.link b { font-size: 14px; }
+.cx-idea-grid .tile.link span { font-size: 12px; }
+.cx-rem { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cx-rem .tile { padding: 10px; display: grid; gap: 1px; }
+.cx-rem .tile b { font: 800 18px var(--display); }
+.cx-rem .tile .cx-over { color: var(--warn); }
+@media (max-width: 380px) { .cx-rem { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cx-rec { margin-top: 10px; }
+.cx-rec details { margin-top: 6px; }
+.cx-prev { width: 100%; max-height: 200px; object-fit: cover; border-radius: var(--r-m); display: block; }
+label.btn.disabled { opacity: .5; pointer-events: none; }
+.cx-dish.top .ttl { color: var(--acc-text); }
+.cx-dish.top .ttl svg { vertical-align: -2px; }
+.cx-day.today { border-color: var(--accent); }
+.cx-day .li .pill { margin-left: 4px; }
+.cx-coach-extras .chip { min-height: 34px; font-size: 13px; }
+.cx-coach-extras .chip svg { color: var(--accent); }
+.cx-rec .btn:not(.primary) { background: var(--surface); border-color: var(--line2); }

@@ -10,6 +10,8 @@ import { totals } from '../core/nutrition.js';
 import { cap, standalone } from '../platform.js';
 import { pageHead, delegate, aiErrorText, MUSCLE_NAMES } from './common.js';
 import { go } from '../main.js';
+import { loadingBar } from '../loader.js';
+import { stylePrompt, COACH_STYLES, normStyle } from '../core/weekly.js';
 
 const COACH_VERSION = 'coach-1.0';
 const QUICK = ['Wie trainiere ich am effektivsten Brust?', 'Erstelle mir einen Plan mit Fokus Rücken und Schultern.', 'Ich trainiere Mo, Mi, Fr um 18 Uhr.', 'Ich habe heute nur 20 Minuten.', 'Ein Gerät ist besetzt – Alternative für die erste Übung?', 'Warum ist mein Plan so aufgebaut?', 'Wann soll ich das Gewicht steigern?', 'Ich bin heute sehr müde. Was tun?', 'Verschiebe mein Training von heute auf morgen.'];
@@ -126,6 +128,7 @@ export function coach(el, param, { compact = false } = {}) {
     el.innerHTML = `${compact ? '' : pageHead('Coach', 'Fragen, Trainingsplan erstellen und anpassen – mit Vorschau', `<button class="btn icon ghost" data-act="settings" aria-label="Coach-Einstellungen">${icon('settings')}</button>`)}
       ${!cap.sample ? `<p class="note" style="margin-bottom:12px">${standalone() ? 'Der KI-Coach ist auf der Webseite noch nicht verfügbar (dafür fehlt noch ein KI-Dienst).' : 'Der KI-Coach nutzt Claude und ist nur verfügbar, wenn STRIVON angemeldet in Claude geöffnet ist.'} Regelbasierte Anpassungen findest du direkt im Plan (Weniger Zeit, Übung ersetzen, Verschieben).</p>` : ''}
       <div class="row" style="margin-bottom:10px;gap:6px"><span class="small muted">Coach sieht:</span>${[['training', 'Training'], ['nutrition', 'Ernährung'], ['health', 'Gesundheit']].map(([k, l]) => `<button class="chip" data-act="consent" data-k="${k}" aria-pressed="${k === 'training' ? cd.training !== false : !!cd[k]}">${l}</button>`).join('')}${mem.length && p.coachMemory ? `<span class="pill">${mem.length} gemerkt</span>` : ''}</div>
+      ${compact ? '' : `<div class="row cx-coach-extras" style="margin-bottom:10px;gap:6px"><button class="chip" data-act="cstyle" aria-label="Coach-Stil ändern">${icon('settings', 'width="15" height="15"')}Stil: ${COACH_STYLES[normStyle(p.coachStyle)].name}</button><a class="chip" href="#technik">${icon('camera', 'width="15" height="15"')}Technik-Check</a><a class="chip" href="#wochenfazit">${icon('calendar', 'width="15" height="15"')}Wochenfazit</a></div>`}
       <div class="chatlog" id="log" aria-live="polite">${turns.length ? turns.map(msgHTML).join('') : `<div class="card"><p>Hallo! Ich kenne deinen Plan${cd.training !== false ? ' und deine letzten Einheiten' : ''}. Änderungen schlage ich nur vor – du bestätigst sie.</p></div>`}</div>
       <div class="chips" style="margin:12px 0" id="quick">${QUICK.map(q => `<button class="chip" data-act="q">${esc(q)}</button>`).join('')}</div>
       <form id="cf" class="row nowrap coach-form${compact ? ' in-sheet' : ''}">
@@ -133,20 +136,18 @@ export function coach(el, param, { compact = false } = {}) {
         <input class="input grow" id="ci" placeholder="Frag deinen Coach …" maxlength="1000" autocomplete="off" aria-label="Nachricht an den Coach" ${cap.sample ? '' : 'disabled'}>
         <button class="btn primary" id="cs" ${cap.sample ? '' : 'disabled'}>${busy ? 'Stopp' : 'Senden'}</button></form>
       <p class="tiny" style="margin-top:6px">Keine medizinische Beratung. Verlauf wird nicht gespeichert (nur diese Sitzung). ${COACH_VERSION}${compact ? ' · <a href="#coach">Vollansicht &amp; Einstellungen</a>' : ''}</p>`;
+    // Ladebalken laufender/fehlgeschlagener Antworten in die neu gezeichneten Blasen hängen (Zustand bleibt)
+    turns.forEach((m, i) => { if (m.bar) m.bar.mount(el.querySelector(`[data-ldb-slot="${i}"]`)); });
     el.querySelector('#log').lastElementChild?.scrollIntoView({ block: 'end' });
   };
 
   function msgHTML(m, i) {
     if (m.role === 'user') return `<div class="msg me">${esc(m.content)}</div>`;
-    if (m.pending) return `<div class="msg ai"><span class="muted">Denkt nach …</span></div>`;
+    if (m.pending || (m.error && m.bar)) return `<div class="msg ai msg-load" data-ldb-slot="${i}"></div>`;
     if (m.error) return `<div class="msg ai"><span class="muted">${esc(m.error)}</span></div>`;
     const d = m.data || {};
     const prev = d.proposed_action ? actionPreview(d.proposed_action) : null;
-    return `<div class="msg ai"><p>${esc(d.reply || m.content)}</p>
-      ${(d.warnings || []).map(w => `<p class="note warn" style="margin-top:6px">${esc(w)}</p>`).join('')}
-      ${prev ? `<div class="proposal" data-i="${i}" style="margin-top:8px"><b>${esc(prev.title)}</b>${prev.html}<div class="row" style="margin-top:6px">${prev.buttons.map(([k, l]) => `<button class="btn small ${k === 'save' || k === 'ok' ? 'primary' : ''}" data-act="apply" data-k="${esc(k)}" data-i="${i}">${esc(l)}</button>`).join('')}</div>${m.applied ? '<p class="tiny">✓ übernommen</p>' : ''}</div>` : ''}
-      <details style="margin-top:6px"><summary class="tiny">Warum? · Sicherheit ${esc(d.confidence || '–')}</summary><p class="tiny">${esc(d.reasoning_summary || '')}</p><p class="tiny">Genutzt: ${esc((d.inputs_used || []).join(', ') || '–')} · Freigegeben: ${esc((m.used || []).join(', '))}</p></details>
-      ${d.memory_add && prefs().coachMemory && !m.memSaved ? `<div class="row" style="margin-top:6px"><span class="tiny grow">Merken: „${esc(d.memory_add)}“?</span><button class="btn small ghost" data-act="mem" data-i="${i}">Merken</button></div>` : ''}</div>`;
+    return `<div class="msg ai"><p>${esc(d.reply || m.content)}</p>${(d.warnings || []).map(w => `<p class="note warn" style="margin-top:6px">${esc(w)}</p>`).join('')}${prev ? `<div class="proposal" data-i="${i}" style="margin-top:8px"><b>${esc(prev.title)}</b>${prev.html}<div class="row" style="margin-top:6px">${prev.buttons.map(([k, l]) => `<button class="btn small ${k === 'save' || k === 'ok' ? 'primary' : ''}" data-act="apply" data-k="${esc(k)}" data-i="${i}">${esc(l)}</button>`).join('')}</div>${m.applied ? '<p class="tiny">✓ übernommen</p>' : ''}</div>` : ''}<details style="margin-top:6px"><summary class="tiny">Warum? · Sicherheit ${esc(d.confidence || '–')}</summary><p class="tiny">${esc(d.reasoning_summary || '')}</p><p class="tiny">Genutzt: ${esc((d.inputs_used || []).join(', ') || '–')} · Freigegeben: ${esc((m.used || []).join(', '))}</p></details>${d.memory_add && prefs().coachMemory && !m.memSaved ? `<div class="row" style="margin-top:6px"><span class="tiny grow">Merken: „${esc(d.memory_add)}“?</span><button class="btn small ghost" data-act="mem" data-i="${i}">Merken</button></div>` : ''}</div>`;
   }
 
   async function send(text) {
@@ -154,16 +155,20 @@ export function coach(el, param, { compact = false } = {}) {
     text = text.trim(); if (!text) return;
     const ctx = context();
     turns.push({ role: 'user', content: text });
-    const pending = { role: 'assistant', pending: true };
+    // Antwortzeit ist nicht messbar: Balken kriecht Richtung 90 % und wird erst grün, wenn die Antwort da ist
+    const pending = { role: 'assistant', pending: true, bar: loadingBar(null, { label: 'Coach antwortet …', expect: 9000, className: 'ldb-inmsg' }) };
     turns.push(pending);
     busy = true; draw();
     ctl = new AbortController();
     const hist = turns.filter(t => !t.pending && !t.error).slice(-12).map(t => ({ role: t.role, content: t.role === 'user' ? t.content : (t.data?.reply || t.content || '…') }));
     try {
-      const data = await cap.sample.json([{ role: 'user', content: `${RULES}\n\nKONTEXT (nur freigegebene Daten):\n${ctx.text}` }, ...hist], { cache: false, signal: ctl.signal });
-      Object.assign(pending, { pending: false, data: data && typeof data === 'object' ? data : { reply: String(data) }, content: data?.reply || '', used: ctx.used });
+      const data = await cap.sample.json([{ role: 'user', content: `${RULES}\n${stylePrompt(prefs().coachStyle)}\n\nKONTEXT (nur freigegebene Daten):\n${ctx.text}` }, ...hist], { cache: false, signal: ctl.signal });
+      await pending.bar.done();
+      Object.assign(pending, { pending: false, bar: null, data: data && typeof data === 'object' ? data : { reply: String(data) }, content: data?.reply || '', used: ctx.used });
     } catch (e) {
-      Object.assign(pending, { pending: false, error: e?.code === 'cancelled' ? 'Abgebrochen.' : aiErrorText(e) });
+      const error = e?.code === 'cancelled' ? 'Abgebrochen.' : aiErrorText(e);
+      pending.bar.fail(error); // Balken bleibt stehen und nennt den Grund
+      Object.assign(pending, { pending: false, error });
     }
     busy = false; ctl = null; draw();
   }
@@ -180,6 +185,7 @@ export function coach(el, param, { compact = false } = {}) {
     },
     mem: b => { const m = turns[Number(b.dataset.i)]; const c = store.meta('coach', {}); const memory = [...(c.memory || []), { id: uid('mem'), text: String(m.data.memory_add).slice(0, 200), at: new Date().toISOString() }].slice(-30); store.setMeta('coach', { ...c, memory }); m.memSaved = true; toast('Gemerkt. Verwalten unter Coach-Einstellungen.'); draw(); },
     settings: () => coachSettings(draw),
+    cstyle: () => import('./coachx.js').then(m => m.styleSheet(draw)),
     mic: async b => {
       try { const d = cap.dictation; const i = el.querySelector('#ci'); d.onPartial(({ text }) => { i.value = text; }); d.onFinal(({ text }) => { i.value = text; d.stop(); }); await d.start(); b.classList.add('primary'); d.onState(({ state }) => { if (state !== 'listening') b.classList.remove('primary'); }); }
       catch { toast('Diktat nicht verfügbar.', { type: 'err' }); }

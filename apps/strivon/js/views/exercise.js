@@ -9,6 +9,7 @@ import { fmtNum, fromKg, toKg } from '../core/units.js';
 import { parseNum, uid } from '../core/util.js';
 import { pageHead, MUSCLE_NAMES, PATTERN_NAMES, setLine, muscleChips, delegate, w } from './common.js';
 import { go } from '../main.js';
+import { loadingBar } from '../loader.js';
 
 const BAR_IMPLEMENTS = new Set(['barbell', 'ez_bar', 'trap_bar', 'smith', 'landmine']);
 const SKILL = { 1: 'Einsteiger', 2: 'Fortgeschritten', 3: 'Erfahren' };
@@ -150,22 +151,28 @@ export function library(el) {
 // ------------------------------------------------------------------ 3D-Viewer-Block
 function viewerBlock(v) {
   return `<div class="card" style="padding:10px">
-    <div class="v3d-host" id="v3d" aria-label="3D-Ansicht: ${esc(v.name)}. Die Textanleitung folgt unten."><p class="muted small" style="padding:20px">3D-Ansicht lädt …</p></div></div>`;
+    <div class="v3d-host" id="v3d" aria-label="3D-Ansicht: ${esc(v.name)}. Die Textanleitung folgt unten."><div class="v3d-ph"></div></div></div>`;
 }
 
 async function mountViewer(root, v) {
   const host = root.querySelector('#v3d'); if (!host) return null;
+  // Ein Balken für den ganzen 3D-Ladevorgang: Modul → three.js → Körpermodell → erstes Bild (viewer3d.js übernimmt ihn)
+  const bar = loadingBar(host.querySelector('.v3d-ph') || host, { label: '3D-Ansicht wird geladen …', overlay: true, creep: false });
+  bar.creep(0.08, 1500);
   let viewer = null;
   try {
     const m = await import('../viewer3d.js');
-    host.innerHTML = '';
-    viewer = await m.createViewer(host, { reducedMotion: reducedMotion() });
+    const pending = m.createViewer(host, { reducedMotion: reducedMotion(), progress: bar });
+    for (const c of [...host.children]) if (!c.classList.contains('v3d-root')) c.remove(); // Platzhalter weg, Balken sitzt jetzt in der Bühne
+    viewer = await pending;
     viewer.load(v);
     if (!reducedMotion()) viewer.play();
   } catch (e) {
     console.warn('3D', e);
     try { viewer?.dispose(); } catch { /* */ }
-    host.innerHTML = `<div class="empty" style="padding:24px">${icon('cube')}<p class="small">3D-Ansicht konnte nicht geladen werden. Die Textanleitung unten ist vollständig.</p></div>`;
+    bar.remove();
+    host.innerHTML = '<div class="v3d-ph"></div>';
+    loadingBar(host.firstChild, { overlay: true, creep: false }).fail('3D-Ansicht konnte nicht geladen werden. Die Textanleitung unten ist vollständig.');
     return null;
   }
   return () => { try { viewer.dispose(); } catch { /* */ } };

@@ -1,6 +1,6 @@
 // Ausdauer (Kap. 21, 22, 23): Aktivitäten, GPX/TCX-Import, Routen mit Privatzone, Laufplan, Schuhe.
 // Live-GPS ist im Browser-Frame nicht verfügbar → ehrlicher Hinweis, Import statt erfundener Werte.
-import { icon, esc, openSheet, toast, confirmDialog, readFile, lineChart, bars } from '../ui.js';
+import { icon, esc, openSheet, toast, confirmDialog, lineChart, bars } from '../ui.js';
 import { store } from '../store.js';
 import { prefs, activities, grantXP, SPORTS, profile, mod } from '../app.js';
 import { localDate, addDays, uid, parseNum, startOfWeek, isoWeek, parseLocalDate, round, WEEKDAYS } from '../core/util.js';
@@ -10,6 +10,7 @@ import { makeRacePlan } from '../core/plan.js';
 import { saveFile } from '../platform.js';
 import { pageHead, delegate } from './common.js';
 import { go } from '../main.js';
+import { loadingBar } from '../loader.js';
 
 const ENDURANCE = ['run', 'bike', 'swim', 'walk', 'row', 'hiit', 'yoga', 'team', 'other'];
 const MAX_POINTS = 1500;
@@ -84,12 +85,35 @@ function activityForm(act = null, { date = localDate() } = {}) {
 }
 
 // ------------------------------------------------------------------ GPX/TCX-Import
-async function importFile(file) {
+/** Datei als Text lesen; meldet echten Fortschritt (gelesene Bytes) an onP(0…1). */
+function readWithProgress(file, onP) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onprogress = e => { if (e.lengthComputable && e.total) onP(e.loaded / e.total); };
+    r.onload = () => res(r.result); r.onerror = () => rej(r.error || new Error('Datei nicht lesbar'));
+    r.readAsText(file);
+  });
+}
+
+async function importFile(file, slot) {
   if (file.size > MAX_FILE_BYTES) { toast('Datei größer als 15 MB.', { type: 'err' }); return; }
-  let parsed;
-  try { parsed = parseTrack(await readFile(file)); } catch (e) { toast(`Import nicht möglich: ${e.message}`, { type: 'err', ms: 6000 }); return; }
-  const pts = parsed.points;
-  const st = pts.length ? trackStats(pts) : null;
+  // Ladebalken: Lesen (echte Bytes, bis 70 %) → Auswerten (nicht messbar) → Vorschau erst bei 100 %
+  slot?.replaceChildren();
+  const bar = loadingBar(slot, { label: `${file.name.slice(0, 40)} wird gelesen …`, creep: false, className: 'ldb-inline' });
+  let parsed, pts, st;
+  try {
+    const text = await readWithProgress(file, f => bar.set(0.7 * f));
+    bar.set(0.7, 'Strecke wird ausgewertet …').creep(0.9, 1200);
+    await new Promise(r => setTimeout(r, 30)); // Text zeichnen lassen, dann rechnen
+    parsed = parseTrack(text);
+    pts = parsed.points;
+    st = pts.length ? trackStats(pts) : null;
+  } catch (e) {
+    const msg = `Import nicht möglich: ${e?.message || e}`;
+    bar.fail(msg); if (!bar.el.isConnected) toast(msg, { type: 'err', ms: 6000 });
+    return;
+  }
+  await bar.done();
   const start = st?.start_time || null;
   const dup = start && activities().find(a => a.start && Math.abs(Date.parse(a.start) - Date.parse(start)) < 120000);
   const warn = [];
@@ -167,6 +191,7 @@ export function endurance(el, param) {
     const sh = shoes();
     el.innerHTML = `${pageHead('Ausdauer', 'Laufen, Rad, Schwimmen und mehr', `<button class="btn primary" data-act="add">${icon('plus')}Erfassen</button>`)}
       <div class="row" style="margin-bottom:12px"><label class="btn">${icon('upload')}GPX/TCX importieren<input type="file" id="en-f" accept=".gpx,.tcx,application/gpx+xml,application/xml,text/xml" hidden></label></div>
+      <div id="en-imp"></div>
       <p class="note" style="margin-bottom:14px">${icon('info', 'width="14" height="14"')} Live-GPS-Aufzeichnung ist in dieser Web-Version nicht möglich (Standortzugriff im eingebetteten Fenster gesperrt; Hintergrundaufzeichnung braucht eine native App). Zeichne mit Uhr oder Handy auf und importiere die GPX/TCX-Datei.</p>
       <div class="grid4"><div class="tile metric"><b>${week.length}</b><span>Einheiten diese Woche</span></div><div class="tile metric"><b>${fmtNum(week.reduce((s, a) => s + (a.distance_m || 0), 0) / 1000, 1)}</b><span>km diese Woche</span></div><div class="tile metric"><b>${fmtDuration(week.reduce((s, a) => s + (a.duration_sec || 0), 0))}</b><span>Zeit diese Woche</span></div></div>
       <div class="card" style="margin-top:12px"><h3>Kilometer pro Woche</h3><div style="margin-top:8px">${bars(wkKm)}</div></div>
@@ -175,7 +200,7 @@ export function endurance(el, param) {
         ${sh.length ? `<div class="list" style="margin-top:4px">${sh.map(x => { const km = shoeKm(x.id); return `<div class="li static"><span class="grow"><span class="ttl">${esc(x.name)}</span>${x.retired ? ' <span class="pill">ausgemustert</span>' : ''}<br><span class="sub">${fmtNum(km, 0)} von ${x.limit_km} km${km >= x.limit_km && !x.retired ? ' · Grenze erreicht – Zustand prüfen' : ''}</span></span><span class="hbar" style="width:90px"><i style="width:${Math.min(100, km / x.limit_km * 100)}%;${km >= x.limit_km ? 'background:var(--warn)' : ''}"></i></span><button class="btn icon small ghost" data-act="shoeedit" data-id="${esc(x.id)}" aria-label="Schuh bearbeiten">${icon('edit')}</button></div>`; }).join('')}</div>` : '<p class="small muted" style="margin-top:4px">Lege Schuhe an, um Kilometer automatisch zu zählen.</p>'}</div>
       <h2 style="margin:18px 0 8px">Aktivitäten</h2>
       ${acts.length ? `<div class="list">${acts.slice(0, 50).map(a => `<a class="li" href="#act-${esc(a.id)}"><span class="thumb">${icon(SPORTS[a.sport]?.icon || 'route')}</span><span class="grow"><span class="ttl">${esc(a.title)}</span><br><span class="sub">${parseLocalDate(a.date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${statsLine(a) || '–'} · ${esc(a.source)}</span></span>${icon('right')}</a>`).join('')}</div>` : `<div class="empty">${icon('run')}<p>Noch keine Aktivitäten. Erfasse eine Einheit manuell oder importiere eine GPX/TCX-Datei.</p></div>`}`;
-    el.querySelector('#en-f').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
+    el.querySelector('#en-f').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f, el.querySelector('#en-imp')); };
   };
   if (!mod('endurance')) { el.innerHTML = `${pageHead('Ausdauer')}<div class="empty">${icon('run')}<p>Das Ausdauermodul ist ausgeschaltet.</p><a class="btn" href="#einstellungen">In Einstellungen aktivieren</a></div>`; return; }
   draw();

@@ -7,10 +7,13 @@ import { icon, esc, WORDMARK, toast, confirmDialog } from './ui.js';
 import { fmtDuration } from './core/units.js';
 import { sessionDurationSec } from './core/stats.js';
 import { initPWA } from './pwa.js';
+import { loadingBar, routeLoading, reducedMotion } from './loader.js';
 
 const VIEWS = {
   welcome: () => import('./views/welcome.js').then(m => m.welcome),
   onboarding: () => import('./views/welcome.js').then(m => m.onboarding),
+  anmelden: () => import('./views/account.js').then(m => m.loginView),
+  konto: () => import('./views/account.js').then(m => m.accountView),
   today: () => import('./views/today.js').then(m => m.today),
   calendar: () => import('./views/today.js').then(m => m.calendar),
   training: () => import('./views/training.js').then(m => m.trainingHub),
@@ -34,17 +37,35 @@ const VIEWS = {
   privacy: () => import('./views/profile.js').then(m => m.privacy),
   progress: () => import('./views/profile.js').then(m => m.progress),
   help: () => import('./views/profile.js').then(m => m.help),
-  install: () => import('./views/profile.js').then(m => m.install)
+  install: () => import('./views/profile.js').then(m => m.install),
+  // Trainings-Extras (views/tools.js, views/skills.js)
+  timer: () => import('./views/tools.js').then(m => m.timerView),
+  orte: () => import('./views/tools.js').then(m => m.placesView),
+  ziele: () => import('./views/tools.js').then(m => m.goalsView),
+  monat: () => import('./views/tools.js').then(m => m.monthView),
+  cooldown: () => import('./views/tools.js').then(m => m.cooldownView),
+  skills: () => import('./views/skills.js').then(m => m.skillsView),
+  skill: () => import('./views/skills.js').then(m => m.skillView),
+  // Plan übernehmen & Laufziel (views/planimport.js, views/rungoal.js)
+  planimport: () => import('./views/planimport.js').then(m => m.planImportView),
+  laufziel: () => import('./views/rungoal.js').then(m => m.runGoalView),
+  // Zusammenhänge & Zyklus (views/insights.js)
+  zusammenhaenge: () => import('./views/insights.js').then(m => m.insightsView),
+  zyklus: () => import('./views/insights.js').then(m => m.cycleView),
+  // Coach-Extras & Essensideen (views/coachx.js, views/nutri-ai.js)
+  wochenfazit: () => import('./views/coachx.js').then(m => m.weeklyView),
+  technik: () => import('./views/coachx.js').then(m => m.techView),
+  essensplan: () => import('./views/nutri-ai.js').then(m => m.mealPlanView)
 };
 // Routen ohne Konto-Profil erreichbar (öffentliche Inhalte)
-const PUBLIC = new Set(['welcome', 'onboarding', 'library', 'ex', 'help', 'install']);
+const PUBLIC = new Set(['welcome', 'onboarding', 'anmelden', 'konto', 'library', 'ex', 'help', 'install']);
 const NAV = [
   { r: 'today', label: 'Heute', ic: 'home', match: ['today', 'calendar'] },
-  { r: 'training', label: 'Training', ic: 'dumbbell', match: ['training', 'history', 'hist', 'analysis', 'library', 'ex', 'session', 'replay'] },
+  { r: 'training', label: 'Training', ic: 'dumbbell', match: ['training', 'history', 'hist', 'analysis', 'library', 'ex', 'session', 'replay', 'timer', 'orte', 'ziele', 'cooldown', 'skills', 'skill', 'planimport', 'laufziel'] },
   { r: '+', label: 'Schnell', ic: 'plus' },
-  { r: 'nutrition', label: 'Ernährung', ic: 'food', match: ['nutrition', 'recipes'] },
+  { r: 'nutrition', label: 'Ernährung', ic: 'food', match: ['nutrition', 'recipes', 'essensplan'] },
   { r: 'community', label: 'Community', ic: 'users', match: ['community'] },
-  { r: 'profile', label: 'Profil', ic: 'user', match: ['profile', 'einstellungen', 'integrations', 'privacy', 'progress', 'help', 'install'] }
+  { r: 'profile', label: 'Profil', ic: 'user', match: ['profile', 'einstellungen', 'integrations', 'privacy', 'progress', 'help', 'install', 'monat', 'zusammenhaenge', 'zyklus'] }
 ];
 const SUBNAV = [
   { r: 'endurance', label: 'Ausdauer', ic: 'run' }, { r: 'health', label: 'Gesundheit', ic: 'heart' },
@@ -78,7 +99,12 @@ function renderNav(name) {
   nav.hidden = !profile() && PUBLIC.has(name) && name !== 'library' && name !== 'ex';
 }
 
+/** Ansicht zeichnen; dauert es länger als 150 ms, zeigt ein schmaler Balken oben den Fortschritt (loader.js). */
 export async function render() {
+  const end = document.getElementById('boot') ? () => {} : routeLoading(); // beim Start zeigt #boot den Fortschritt
+  try { await renderView(); } finally { end(); }
+}
+async function renderView() {
   const token = ++renderToken;
   const { name, param } = parseHash();
   if (cleanup) { try { cleanup(); } catch { /* */ } cleanup = null; }
@@ -177,38 +203,33 @@ async function quickMenu() {
   const { openSheet } = await import('./ui.js');
   const items = [
     ['session-start', 'dumbbell', 'Training starten', 'Plan, freie Session oder Vorlage'],
-    ['photo', 'camera', 'Essen fotografieren', 'KI erkennt die Mahlzeit, du bestätigst'],
-    ['food', 'food', 'Mahlzeit erfassen', 'Suche, Barcode oder Text'],
-    ['activity', 'run', 'Ausdauer erfassen', 'Manuell oder GPX/TCX importieren'],
-    ['health', 'heart', 'Tageswerte eintragen', 'Schlaf, Ruhepuls, HRV, Gewicht'],
+    ['food', 'food', 'Mahlzeit erfassen', 'Kamera (Barcode, Essen, Nährwerttabelle), Suche oder Text'],
     ['coach', 'chat', 'Coach fragen', 'Plan erstellen oder anpassen, Fragen klären'],
     ['calendar', 'calendar', 'Kalender', 'Woche planen und verschieben'],
     ['library', 'cube', 'Übungsbibliothek', '3D-Anleitungen und Varianten']
   ];
-  const s = openSheet(`<div class="list">${items.map(([k, ic, t, d]) => k === 'photo' ? `<label class="li"><span class="thumb">${icon(ic)}</span><span class="grow"><span class="ttl">${t}</span><br><span class="sub">${d}</span></span>${icon('right')}<input type="file" accept="image/*" capture="environment" data-qphoto hidden></label>` : `<button class="li" data-q="${k}"><span class="thumb">${icon(ic)}</span><span class="grow"><span class="ttl">${t}</span><br><span class="sub">${d}</span></span>${icon('right')}</button>`).join('')}</div>`, { title: 'Schnellmenü' });
-  s.el.addEventListener('change', async e => {
-    if (!e.target.matches('[data-qphoto]')) return;
-    const f = e.target.files?.[0]; s.close(); if (!f) return;
-    go('nutrition'); (await import('./views/nutrition.js')).photoAI(f);
-  });
+  const s = openSheet(`<div class="list">${items.map(([k, ic, t, d]) => `<button class="li" data-q="${k}"><span class="thumb">${icon(ic)}</span><span class="grow"><span class="ttl">${t}</span><br><span class="sub">${d}</span></span>${icon('right')}</button>`).join('')}</div>`, { title: 'Schnellmenü' });
   s.el.onclick = e => {
     const b = e.target.closest('[data-q]'); if (!b) return;
     s.close();
     const q = b.dataset.q;
     if (q === 'session-start') import('./views/session.js').then(m => m.startSheet());
     else if (q === 'food') go('nutrition-add');
-    else if (q === 'activity') go('endurance-add');
-    else if (q === 'health') go('health-add');
     else go(q);
   };
 }
 
 // ---------- Boot ----------
 async function boot() {
+  // Start-Balken (index.html #boot): echte Schritte Module → Katalog → Konto → erste Ansicht; erst bei 100 % weg.
+  const bootEl = document.getElementById('boot');
+  const bar = bootBar = bootEl ? loadingBar(bootEl, { label: 'STRIVON wird geladen …', creep: false }) : null;
+  bar?.set(0.3).creep(0.55, 1200);
   store.loadScope(store.constructor.lastScope ? store.constructor.lastScope() : 'local');
   applyA11y();
   initPWA(); // früh, damit das Installationsangebot (Android/Chrome) nicht verpasst wird
   await loadCatalog();
+  bar?.set(0.55).creep(0.7, 800);
   addEventListener('hashchange', render);
   document.addEventListener('click', e => {
     if (e.target.closest('[data-quick]')) { e.preventDefault(); quickMenu(); }
@@ -229,16 +250,32 @@ async function boot() {
     if (phase !== 'core') { document.dispatchEvent(new CustomEvent('athvx:cap')); return; }
     try { await connectCloud(); } finally { cloudDone(); }
     document.dispatchEvent(new CustomEvent('athvx:cap'));
+    document.dispatchEvent(new CustomEvent('strivon:cloud'));
   });
+  // Rückkehr von der Anmeldung bei Google/Apple (#konto=angemeldet bzw. #konto=fehler-…)
+  let login = null;
+  if (/(?:^#|&)konto=/.test(location.hash)) { try { login = (await import('./server.js')).anmeldeErgebnis(); } catch { login = null; } }
   initCapabilities();
   // Angemeldete sollen nie die Startseite sehen: ohne lokalen Stand kurz auf Konto & Sync warten.
-  if (!profile()) {
-    const t = document.querySelector('#boot p'); if (t) t.textContent = 'Dein Konto wird geladen …';
-    await Promise.race([cloudReady, new Promise(r => setTimeout(r, 7000))]);
+  if (!profile() || login?.ok) {
+    bar?.set(0.6, login?.ok ? 'Deine Daten werden geladen …' : 'Dein Konto wird geladen …').creep(0.8, 5000);
+    await Promise.race([cloudReady, new Promise(r => setTimeout(r, login?.ok ? 15000 : 7000))]);
   }
+  const setHash = h => history.replaceState(null, '', `${location.pathname}${location.search}#${h}`);
+  if (login?.ok) { setHash(profile() ? 'today' : 'onboarding'); setTimeout(() => toast(cap.server?.user?.email ? `Angemeldet als ${cap.server.user.email}` : 'Angemeldet.', { type: 'ok' }), 400); }
+  else if (login) { (await import('./views/account.js')).setLoginError(login.code); setHash('anmelden'); }
+  // Tipp auf die tägliche Coach-Nachricht (sw.js): passende Ansicht öffnen
+  navigator.serviceWorker?.addEventListener('message', e => {
+    if (e.data?.type !== 'strivon:push-oeffnen') return;
+    try { const u = new URL(e.data.url || '', location.href); location.hash = u.hash ? u.hash.slice(1) : 'coach'; } catch { location.hash = 'coach'; }
+  });
+  bar?.set(0.8).creep(0.9, 900);
   booted = true;
+  // Abdeckung aus <main> lösen: render() leert <main>, der Balken bleibt stehen, bis die erste Ansicht fertig ist.
+  if (bootEl) document.body.appendChild(bootEl);
   await render();
-  document.getElementById('boot')?.remove();
+  await bar?.done({ keep: true });
+  if (bootEl) { bootEl.classList.add('boot-out'); setTimeout(() => bootEl.remove(), reducedMotion() ? 0 : 180); }
   addEventListener('pagehide', () => store.persistNow());
   addEventListener('visibilitychange', () => { if (document.hidden) store.persistNow(); });
 }
@@ -260,6 +297,11 @@ async function connectCloud() {
     }
 }
 
-boot();
+let bootBar = null;
+// Start fehlgeschlagen: Balken bleibt ehrlich stehen (rot) mit Meldung statt endlos „wird geladen“.
+boot().catch(e => {
+  console.error(e); logError(e, 'boot');
+  bootBar?.fail('STRIVON konnte nicht gestartet werden. Prüfe die Verbindung und lade die Seite neu.', { retry: () => location.reload(), retryLabel: 'Neu laden' });
+});
 
 export { app, vname, prefs };

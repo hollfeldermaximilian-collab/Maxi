@@ -2,46 +2,79 @@
 // Startet die App nach dem ersten Besuch auch ohne Internet. Alle Pfade sind relativ zum Ordner der App,
 // damit es unter „/“ und unter „/strivon/“ gleich funktioniert. Daten der Nutzer:innen liegen nicht hier,
 // sondern im Speicher des Browsers (localStorage) – der Service Worker speichert nur die App-Dateien.
-const VERSION = '0fe97656c4b1';
+const VERSION = '09f1fee83eb6';
 const PRECACHE = [
 "./",
 "manifest.webmanifest",
 "css/app.css",
+"css/coachx.css",
+"css/extras.css",
 "css/fonts.css",
+"css/insights.css",
+"css/loading.css",
+"css/meal.css",
+"css/plans.css",
 "js/app.js",
 "js/bodymap.js",
+"js/core/body.js",
+"js/core/correlate.js",
+"js/core/cycle.js",
 "js/core/gpx.js",
+"js/core/insights.js",
+"js/core/mealcalc.js",
 "js/core/nutrition.js",
 "js/core/plan.js",
+"js/core/planimport.js",
 "js/core/recovery.js",
+"js/core/runplan.js",
 "js/core/stats.js",
+"js/core/trainlog.js",
 "js/core/units.js",
 "js/core/util.js",
 "js/core/voice.js",
+"js/core/weekly.js",
+"js/core/workouts.js",
 "js/core/xp.js",
 "js/data/exercises.js",
 "js/data/foods.js",
+"js/data/skills.js",
+"js/data/usda.js",
 "js/human.js",
+"js/loader.js",
 "js/main.js",
 "js/musclemap.js",
 "js/platform.js",
 "js/pwa.js",
+"js/server.js",
 "js/store.js",
 "js/ui.js",
 "js/vendor/three.min.js",
 "js/vendor/zxing.min.js",
 "js/viewer3d.js",
+"js/views/account.js",
+"js/views/bodysheet.js",
+"js/views/camera.js",
 "js/views/coach.js",
+"js/views/coachx.js",
 "js/views/common.js",
 "js/views/community.js",
 "js/views/endurance.js",
 "js/views/exercise.js",
+"js/views/extras.js",
+"js/views/goals.js",
 "js/views/health.js",
+"js/views/insights.js",
+"js/views/mealscan.js",
+"js/views/nutri-ai.js",
 "js/views/nutri-overview.js",
 "js/views/nutrition.js",
+"js/views/planimport.js",
 "js/views/profile.js",
+"js/views/rungoal.js",
 "js/views/session.js",
+"js/views/skills.js",
 "js/views/today.js",
+"js/views/tools.js",
 "js/views/training.js",
 "js/views/welcome.js",
 "fonts/inter-latin-ext.woff2",
@@ -94,8 +127,16 @@ self.addEventListener('message', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) if (k.startsWith(`${PREFIX}:`) && k !== CACHE && k !== RUNTIME) await caches.delete(k);
-    // STRIVON nutzt keine Push-Nachrichten. Hatte eine frühere Seite unter dieser Adresse ein Push-Abo, wird es beendet.
-    try { const sub = self.registration.pushManager && await self.registration.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch { /* egal */ }
+    // Push-Abo einer früheren Seite unter dieser Adresse (z. B. Finanzseite) beenden; das eigene STRIVON-Abo
+    // (Coach-Nachricht, von js/server.js im Laufzeit-Speicher als „__push-abo“ vermerkt) bleibt bestehen.
+    try {
+      const sub = self.registration.pushManager && await self.registration.pushManager.getSubscription();
+      if (sub) {
+        const mark = await (await caches.open(RUNTIME)).match(abs('__push-abo'));
+        const eigen = mark ? (await mark.json()).endpoint === sub.endpoint : false;
+        if (!eigen) await sub.unsubscribe();
+      }
+    } catch { /* egal */ }
     await self.clients.claim();
   })());
 });
@@ -137,4 +178,34 @@ self.addEventListener('fetch', e => {
   }
   // App-Dateien: aus dem Speicher dieser Version, sonst aus dem Netz (wird nicht nachträglich gespeichert).
   e.respondWith(fromCache(req).then(hit => hit || fetch(req)));
+});
+
+// Tägliche Coach-Nachricht (Dienst strivon-api): {title, body, tag, url}
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(String(d.title || 'STRIVON').slice(0, 120), {
+    body: String(d.body || '').slice(0, 500),
+    tag: d.tag || 'strivon-coach',
+    icon: abs('icons/icon-192.png'),
+    badge: abs('icons/icon-192.png'),
+    lang: 'de',
+    data: { url: d.url || './' }
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  let url = new URL(e.notification.data?.url || './', self.registration.scope);
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) url = new URL(SHELL);
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find(c => new URL(c.url).pathname.startsWith(SCOPE));
+    if (win) {
+      try { await win.focus(); } catch { /* manche Browser erlauben nur openWindow */ }
+      win.postMessage({ type: 'strivon:push-oeffnen', url: url.href });
+      return;
+    }
+    await self.clients.openWindow(url.href);
+  })());
 });

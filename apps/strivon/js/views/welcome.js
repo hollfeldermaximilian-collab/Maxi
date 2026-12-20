@@ -4,7 +4,8 @@ import { app, profile, savePlan, regeneratePlan, setPrefs, prefs, setConsent, co
 import { GOALS, LEVELS, EQUIPMENT_PRESETS, EQUIPMENT_NAMES, AVOID, estimateDay } from '../core/plan.js';
 import { WEEKDAYS, WEEKDAYS_LONG } from '../core/util.js';
 import { store } from '../store.js';
-import { cap, standalone } from '../platform.js';
+import { cap, standalone, accountsAvailable } from '../platform.js';
+import { startTarget } from './account.js';
 import { go } from '../main.js';
 import { isWebBuild, isInstalled } from '../pwa.js';
 import { MUSCLE_NAMES } from './common.js';
@@ -20,7 +21,7 @@ const FEATURES = [
 ];
 const FAQ = [
   ['Was kostet STRIVON?', 'Nichts. Alle Funktionen sind kostenlos – keine Premium-Stufe, kein Abo, keine Begrenzung von Trainings oder Lebensmitteln. Externe Geräte oder Dienste können eigene Kosten haben.'],
-  ['Wo werden meine Daten gespeichert?', (standalone() ? 'Auf dieser Webseite nur im Speicher deines Browsers auf diesem Gerät – nicht auf unserem Server. Konten zum Synchronisieren über mehrere Geräte gibt es hier noch nicht. Export und vollständige Löschung sind jederzeit im Profil möglich.' : 'Angemeldet in Claude: in einer privaten Ablage, die nur du lesen kannst. Ohne Anmeldung nur in diesem Browser. Export und vollständige Löschung sind jederzeit im Profil möglich.')],
+  ['Wo werden meine Daten gespeichert?', () => (standalone() ? (accountsAvailable() ? 'Ohne Konto nur im Speicher deines Browsers auf diesem Gerät. Mit einem kostenlosen Konto verschlüsselt auf unserem eigenen Server, damit sie auf all deinen Geräten gleich sind – wir geben sie an niemanden weiter und werten sie nicht aus. Export und vollständige Löschung (auch des Kontos) sind jederzeit im Profil möglich.' : 'Auf dieser Webseite nur im Speicher deines Browsers auf diesem Gerät – nicht auf unserem Server. Export und vollständige Löschung sind jederzeit im Profil möglich.') : 'Angemeldet in Claude: in einer privaten Ablage, die nur du lesen kannst. Ohne Anmeldung nur in diesem Browser. Export und vollständige Löschung sind jederzeit im Profil möglich.')],
   ['Funktioniert STRIVON mit Apple Health, Garmin oder Strava?', 'Noch nicht direkt. Diese Anbindungen brauchen eine native App bzw. eine Partnerfreigabe des Anbieters. Bis dahin kannst du GPX/TCX-Dateien importieren und Werte manuell erfassen. Der Status jeder Anbindung steht ehrlich im Integrations-Center.'],
   ['Ersetzt STRIVON eine ärztliche oder therapeutische Beratung?', 'Nein. STRIVON stellt keine Diagnosen. Bei Schmerzen, Schwindel oder Beschwerden: Training abbrechen und fachliche Hilfe suchen.'],
   ['Sind die Übungsanleitungen geprüft?', 'Die Anleitungen sind redaktionelle Entwürfe und als solche gekennzeichnet. Sie werden vor einer offiziellen Veröffentlichung von Fachpersonen geprüft.']
@@ -36,10 +37,11 @@ export function welcome(el) {
         <h1 style="margin-top:18px">Dein ganzes Training. Eine App.</h1>
         <p class="lead">Training, Ernährung, Ausdauer, Erholung und Community in einer App – ohne Paywall, ohne künstliche Grenzen.</p>
         <div class="row" style="margin-top:24px">
-          <a class="btn primary" href="#onboarding">Kostenlos starten ${icon('right')}</a>
+          <a class="btn primary" href="#${startTarget()}">Kostenlos starten ${icon('right')}</a>
           <a class="btn ghost" href="#library">Übungen ansehen</a>
         </div>
-        <p class="small muted" style="margin-top:14px">${cap.uid ? 'Angemeldet über dein Claude-Konto – Daten bleiben privat.' : (standalone() ? 'Ohne Konto, ohne Anmeldung: Deine Daten bleiben in diesem Browser auf deinem Gerät.' : 'Ohne Konto startest du lokal; mit Claude-Anmeldung wird privat synchronisiert.')}</p>
+        <p class="small muted" style="margin-top:14px">${cap.uid ? (standalone() ? 'Angemeldet – deine Daten sind auf all deinen Geräten gleich.' : 'Angemeldet über dein Claude-Konto – Daten bleiben privat.') : (standalone() ? (accountsAvailable() ? 'Mit Konto auf all deinen Geräten gleich – oder ohne Konto nur in diesem Browser.' : 'Ohne Konto, ohne Anmeldung: Deine Daten bleiben in diesem Browser auf deinem Gerät.') : 'Ohne Konto startest du lokal; mit Claude-Anmeldung wird privat synchronisiert.')}</p>
+        ${standalone() && !cap.uid && accountsAvailable() ? `<p class="small" style="margin-top:6px">Schon ein Konto? <a href="#anmelden" onclick="try{sessionStorage.removeItem('strivon.ohneKonto')}catch(e){}">Anmelden</a></p>` : ''}
       </div>
       <div class="phone" aria-label="Beispielansicht der App mit synthetischen Werten">
         <div class="row between small"><b>9:41</b><span class="muted">•••</span></div>
@@ -58,7 +60,7 @@ export function welcome(el) {
         <div class="card"><h3>Plan mit Begründung</h3><p class="muted small" style="margin-top:6px">Du siehst, warum jede Übung drin ist, und kannst alles tauschen, verschieben oder ablehnen.</p></div>
         <div class="card"><h3>Trainieren &amp; lernen</h3><p class="muted small" style="margin-top:6px">Sätze erfassen, Technik im 3D-Viewer nachschlagen, Fortschritt verstehen.</p></div>
       </div></section>
-    <section><h2>Häufige Fragen</h2><div style="margin-top:8px">${FAQ.map(([q, a]) => `<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
+    <section><h2>Häufige Fragen</h2><div style="margin-top:8px">${FAQ.map(([q, a]) => `<details class="faq"><summary>${q}</summary><p>${typeof a === 'function' ? a() : a}</p></details>`).join('')}</div></section>
     <footer class="small muted" style="border-top:1px solid var(--line);padding-top:16px;display:flex;gap:16px;flex-wrap:wrap">
       <a href="#help">Hilfe &amp; Support</a>${isWebBuild() && !isInstalled() ? '<a href="#install">Als App installieren</a>' : ''}<a href="#help-legal">Impressum &amp; Datenschutz</a><span>STRIVON ist kostenlos.</span>
     </footer>
@@ -116,8 +118,8 @@ export function onboarding(el) {
     const p = P();
     switch (step.k) {
       case 'terms': return `<div class="stack">
-        <div class="card"><div class="row nowrap"><span class="thumb">${icon(cap.uid ? 'cloud' : 'lock')}</span><div><b>${cap.uid ? 'Angemeldet über Claude' : 'Lokaler Modus'}</b><p class="small muted">${cap.uid ? 'Deine Daten liegen in einer privaten Ablage, die nur du lesen kannst.' : (standalone() ? 'Deine Daten bleiben in diesem Browser auf deinem Gerät. Sichere sie ab und zu per Export (Profil › Datenschutz & Daten).' : 'Ohne Claude-Anmeldung bleiben Daten in diesem Browser. Später kannst du sie in dein Konto übernehmen.')}</p></div></div></div>
-        <p class="note">Google-, Apple- und E-Mail-Anmeldung benötigen den eigenen STRIVON-Server und sind in dieser Version noch nicht verfügbar (siehe Integrations-Center).</p>
+        <div class="card"><div class="row nowrap"><span class="thumb">${icon(cap.uid ? 'cloud' : 'lock')}</span><div><b>${cap.uid ? (standalone() ? `Angemeldet${cap.server?.user?.email ? ` als ${esc(cap.server.user.email)}` : ''}` : 'Angemeldet über Claude') : 'Ohne Konto'}</b><p class="small muted">${cap.uid ? (standalone() ? 'Deine Daten werden verschlüsselt auf unserem Server gespeichert und sind auf all deinen Geräten gleich.' : 'Deine Daten liegen in einer privaten Ablage, die nur du lesen kannst.') : (standalone() ? 'Deine Daten bleiben in diesem Browser auf deinem Gerät. Sichere sie ab und zu per Export (Profil › Datenschutz & Daten).' : 'Ohne Claude-Anmeldung bleiben Daten in diesem Browser. Später kannst du sie in dein Konto übernehmen.')}</p></div></div></div>
+        ${standalone() && !cap.uid && accountsAvailable() ? `<p class="small">Lieber mit Konto, damit alles auf jedem Gerät da ist? <a href="#anmelden" onclick="try{sessionStorage.removeItem('strivon.ohneKonto')}catch(e){}">Jetzt anmelden</a> – deine Antworten bleiben erhalten.</p>` : ''}
         <label class="switch card"><span><b>Nutzungshinweise akzeptieren</b><br><span class="small muted">STRIVON ist kein Medizinprodukt und stellt keine Diagnosen. Bei Schmerzen oder Schwindel abbrechen.</span></span><input type="checkbox" id="ob-terms" ${st.terms ? 'checked' : ''}></label>
         <p class="small muted">Gesundheitsdaten, Kamera, Mikrofon und KI-Funktionen fragen wir einzeln, erst wenn du sie nutzt.</p></div>`;
       case 'goal': return `<div class="stack">${[['strength', 'Kraft', 'Schwerer heben, solide Technik', 'dumbbell'], ['hypertrophy', 'Muskelaufbau', 'Mehr Volumen, moderate Gewichte', 'body'], ['endurance', 'Ausdauer', 'Laufen, Rad, Schwimmen', 'run'], ['general', 'Allgemeine Fitness', 'Gesund, beweglich, regelmäßig', 'heart'], ['hybrid', 'Hybrid', 'Kraft und Ausdauer koordiniert', 'bolt']].map(x => opt('goal', ...x)).join('')}</div>`;
@@ -198,7 +200,7 @@ export function onboarding(el) {
       <div class="row between ob-foot">
         ${['focus', 'avoid', 'nutrition', 'advanced', 'days'].includes(step.k) ? `<button class="btn ghost" data-skip>Überspringen</button>` : '<span></span>'}
         ${step.k === 'review'
-          ? `<div class="row"><button class="btn ghost" data-later>Später planen</button><button class="btn primary" data-confirm>${icon('check')}Plan übernehmen</button></div>`
+          ? `<div class="row"><button class="btn ghost" data-later>Später planen</button><button class="btn ghost" data-own>Ich habe schon einen Plan</button><button class="btn primary" data-confirm>${icon('check')}Plan übernehmen</button></div>`
           : `<button class="btn primary" data-next ${valid(step) ? '' : 'disabled'}>Weiter ${icon('right')}</button>`}
       </div></div>`;
     el.querySelector('h1').focus?.();
@@ -206,7 +208,7 @@ export function onboarding(el) {
 
   function next() { if (!valid(STEPS[st.i])) return; st.i = Math.min(STEPS.length - 1, st.i + 1); saveDraft(st); draw(); window.scrollTo({ top: 0 }); }
 
-  function finish(withPlan) {
+  function finish(withPlan, to = 'today') {
     const p = { ...P(), updated: new Date().toISOString() };
     setConsent('terms', true);
     store.setMeta('profile', p);
@@ -218,8 +220,8 @@ export function onboarding(el) {
     store.setMeta('nutritionPrefs', { diet: st.n.diet, allergies: st.n.allergies });
     if (withPlan && planPreview) savePlan(planPreview, existing ? 'Onboarding wiederholt' : 'Erster Plan aus Onboarding');
     clearDraft();
-    toast(withPlan ? 'Plan gespeichert. Viel Erfolg!' : 'Profil gespeichert. Den Plan kannst du jederzeit erstellen.', { type: 'ok' });
-    go('today');
+    toast(withPlan ? 'Plan gespeichert. Viel Erfolg!' : to === 'planimport' ? 'Profil gespeichert. Jetzt deinen eigenen Plan übernehmen.' : 'Profil gespeichert. Den Plan kannst du jederzeit erstellen.', { type: 'ok' });
+    go(to);
   }
 
   el.onclick = e => {
@@ -229,6 +231,7 @@ export function onboarding(el) {
     if ('next' in d || 'skip' in d) { next(); return; }
     if ('confirm' in d) { finish(true); return; }
     if ('later' in d) { finish(false); return; }
+    if ('own' in d) { finish(false, 'planimport'); return; }
     if (d.pick) { set(d.pick, d.v); if (d.pick === 'location') set('equipment', d.v === 'gym' ? [...EQUIPMENT_PRESETS.gym] : d.v === 'home' ? [...EQUIPMENT_PRESETS.home] : []); draw(); return; }
     if (d.multi) { toggleIn(d.multi, d.v); draw(); return; }
     if (d.days) { set('days', Math.max(1, Math.min(7, P().days + Number(d.days)))); draw(); return; }

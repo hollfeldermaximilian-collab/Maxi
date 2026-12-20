@@ -1,7 +1,7 @@
 // Plattform-Fähigkeiten des Claude-Artifact-Hosts. Alles optional: fehlt eine Fähigkeit,
 // funktioniert die App lokal weiter und zeigt den Status ehrlich an (Kap. 38: Adapter statt Versprechen).
 
-export const cap = { db: null, user: null, sample: null, dictation: null, downloads: null, tts: null, uid: null, resolved: false };
+export const cap = { db: null, user: null, sample: null, dictation: null, downloads: null, tts: null, uid: null, resolved: false, server: null };
 const listeners = new Set();
 export function onCap(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
@@ -15,6 +15,7 @@ function use(name, ms) {
 
 /** Lädt Fähigkeiten im Hintergrund; Boot wartet nicht darauf. */
 export async function initCapabilities() {
+  if (standalone()) return initServer();
   const [user, db] = await Promise.all([use('user', 20000), use('db', 20000)]);
   cap.user = user; cap.db = db;
   if (user) { try { cap.uid = await Promise.race([user.id(), new Promise(r => setTimeout(() => r(null), 10000))]); } catch { cap.uid = null; } }
@@ -27,6 +28,23 @@ export async function initCapabilities() {
   listeners.forEach(f => { try { f('extra'); } catch (e) { console.error(e); } });
   return cap;
 }
+
+// ---------- Eigene Webseite: Konto, Sync und KI über den STRIVON-Server (/konto/*) ----------
+// cap.server = {verfuegbar, providers{google,apple,email}, ki, push, community, health_import, user} – ohne Server alles false.
+let serverInit = null;
+async function initServer() {
+  const S = await import('./server.js');
+  if (!serverInit) { serverInit = true; S.onAbmeldung(() => { if (cap.uid) { Object.assign(cap, { db: null, uid: null, user: null, sample: null }); if (cap.server) cap.server.user = null; listeners.forEach(f => { try { f('core'); } catch (e) { console.error(e); } }); } }); }
+  const f = await S.faehigkeiten();
+  Object.assign(cap, { server: f.status, db: f.db, uid: f.uid, user: f.user, sample: f.sample, resolved: true });
+  listeners.forEach(fn => { try { fn('core'); } catch (e) { console.error(e); } });
+  listeners.forEach(fn => { try { fn('extra'); } catch (e) { console.error(e); } });
+  return cap;
+}
+/** Nach Anmelden/Abmelden: Fähigkeiten neu laden (nur eigene Webseite). */
+export function refreshAccount() { return standalone() ? initServer() : Promise.resolve(cap); }
+/** Bietet dieser Server Konten an? (mindestens ein Anmeldeweg eingerichtet) */
+export function accountsAvailable() { const p = cap.server?.verfuegbar && cap.server.providers; return !!(p && (p.google || p.apple || p.email)); }
 
 /** Datei anbieten: Downloads-Fähigkeit, sonst Kopieren in die Zwischenablage. */
 export async function saveFile(filename, data, mime = 'application/json') {

@@ -51,7 +51,7 @@ const P = {
   refresh: '<path d="M19 12a7 7 0 1 1-2-4.9M19 4v4h-4"/>',
   cloud: '<path d="M7 18.5h10a4 4 0 0 0 .6-8A5.5 5.5 0 0 0 7 9.5a4.5 4.5 0 0 0 0 9z"/>',
   offline: '<path d="M3 3l18 18M7 18.5h10M9.4 7.2A5.5 5.5 0 0 1 17.6 10.5a4 4 0 0 1 2.3 6.8M5.3 10.4A4.5 4.5 0 0 0 7 18.5"/>',
-  scale: '<rect x="3.5" y="4" width="17" height="16" rx="4"/><path d="M9 9.5a4 4 0 0 1 6 0M12 9.5l1.2-1.6"/>',
+  scale: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><rect x="9" y="7.2" width="6" height="3.6" rx="1.2"/>',
   drop: '<path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5z"/>',
   flame: '<path d="M12 21c-3.6 0-6-2.5-6-5.8 0-3.4 2.6-5.3 3.6-8.7.2-.7 1-.9 1.5-.4 2.6 2.6 6.9 5.6 6.9 9.4 0 3.1-2.5 5.5-6 5.5z"/><path d="M12 21c-1.5 0-2.6-1.1-2.6-2.6 0-1.6 1.3-2.4 2.1-3.9.9 1 3.1 2.2 3.1 4 0 1.4-1.1 2.5-2.6 2.5z"/>',
   egg: '<path d="M12 3.5c-3.3 0-6.3 5.4-6.3 9.8a6.3 6.3 0 0 0 12.6 0c0-4.4-3-9.8-6.3-9.8z"/><circle cx="12" cy="14" r="2.6"/>',
@@ -59,21 +59,24 @@ const P = {
   olive: '<ellipse cx="10.5" cy="14.5" rx="5.2" ry="6.3" transform="rotate(-22 10.5 14.5)"/><path d="M13.6 8.2c.5-2.3 2.3-3.9 4.9-4-.1 2.4-2 4.2-4.9 4z"/><path d="M8.6 12.2c.4-1 1.1-1.7 2-2.1"/>',
   updown: '<path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4"/>',
   bolt: '<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>',
-  body: '<circle cx="12" cy="4.5" r="2"/><path d="M8 8.5h8l-1 6h-1.5L13 21h-2l-.5-6.5H9z"/>',
+  body: '<circle cx="12" cy="4.2" r="1.9"/><path d="M12 7.6v6.4M6.5 6.8 12 9l5.5-2.2M12 14l-3.4 6.4M12 14l3.4 6.4"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   swap: '<path d="M7 4 3.5 7.5 7 11M3.5 7.5H17M17 13l3.5 3.5L17 20M20.5 16.5H7"/>',
   more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
   link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   cube: '<path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>',
-  bike: '<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l4-7h5l3 7M10 9 8 6H6M14 6h2"/>',
-  run: '<circle cx="15" cy="4.5" r="2"/><path d="M7 20.5l3-5 3 2.5 1-6-4.5 1.5L7 11M13 12l3 3h3"/>',
-  swim: '<path d="M3 17c2 0 2-1.5 4.5-1.5S10 17 12 17s2.5-1.5 4.5-1.5S19 17 21 17M3 20.5c2 0 2-1.5 4.5-1.5S10 20.5 12 20.5s2.5-1.5 4.5-1.5S19 20.5 21 20.5"/><circle cx="16" cy="7" r="2"/><path d="m5 13 5-5 3 3 2-1"/>',
+  bike: '<circle cx="5.8" cy="16" r="3.6"/><circle cx="18.2" cy="16" r="3.6"/><path d="M5.8 16 9 9.5h6.2L18.2 16M9 9.5l3 6.5 3.2-6.5M8 7h2.6M15.2 9.5 14.4 6.5h2.4"/>',
+  run: '<circle cx="15" cy="4.2" r="1.9"/><path d="M13.8 7.8 11.2 13.2M11.2 13.2l3.6 2-1.3 4.8M11.2 13.2 8.6 16.8l-3.8.2M13.6 8.4l2.4 2.8 3.2-.6M13.6 8.4l-3.4 1.2-2 2.8"/>',
+  swim: '<path d="M3 16.5c1.5 0 2.3-1.2 3.6-1.2s2.1 1.2 3.6 1.2 2.3-1.2 3.6-1.2 2.1 1.2 3.6 1.2 2.3-1.2 3.6-1.2M3 20.5c1.5 0 2.3-1.2 3.6-1.2s2.1 1.2 3.6 1.2 2.3-1.2 3.6-1.2 2.1 1.2 3.6 1.2 2.3-1.2 3.6-1.2"/><circle cx="18" cy="9.2" r="1.9"/><path d="M4.5 12.8 14.6 11M14.6 11 11.8 6.4 7.8 7.6"/>',
   shield: '<path d="M12 3 5 6v5.5c0 4.2 2.9 8 7 9.5 4.1-1.5 7-5.3 7-9.5V6z"/>',
   help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.8-2.4 2.2-2.4 3.8M12 17h.01"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/><path d="M12 8v4l3 2"/>',
   grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
-  speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'
+  speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="m4.5 7.5 7.5 6 7.5-6"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+  logout: '<path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h7"/><path d="M11 12h9.5M17 8.5l3.5 3.5-3.5 3.5"/>'
 };
 export function icon(name, attrs = '') {
   return `<svg ${/\b(width|class)=/.test(attrs) ? '' : 'class="ico" '}viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${attrs}>${P[name] || P.info}</svg>`;
@@ -175,7 +178,8 @@ export function bars(items, { max = null, height = 96 } = {}) {
 export function lineChart(el, points, { unit = '', color = 'var(--accent)', fmt = v => v, baseline = null } = {}) {
   const draw = () => {
     const w = el.clientWidth || 320, h = 180, pl = 36, pr = 10, pt = 12, pb = 24;
-    const vals = points.map(p => p.v).filter(v => v != null);
+    const hasT = points.some(p => p.t != null);
+    const vals = points.flatMap(p => [p.v, p.t]).filter(v => v != null);
     if (!vals.length) { el.innerHTML = `<div class="empty small">${icon('info')}Noch keine Werte in diesem Zeitraum.</div>`; return; }
     let lo = Math.min(...vals, baseline ?? Infinity), hi = Math.max(...vals, baseline ?? -Infinity);
     if (lo === hi) { lo -= 1; hi += 1; }
@@ -184,13 +188,16 @@ export function lineChart(el, points, { unit = '', color = 'var(--accent)', fmt 
     const y = v => pt + (1 - (v - lo) / (hi - lo)) * (h - pt - pb);
     let d = '', open = false;
     points.forEach((p, i) => { if (p.v == null) { open = false; return; } d += `${open ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.v).toFixed(1)}`; open = true; });
+    let dt = '', ot = false;
+    if (hasT) points.forEach((p, i) => { if (p.t == null) { ot = false; return; } dt += `${ot ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.t).toFixed(1)}`; ot = true; });
     const ticks = [lo + pad, (lo + hi) / 2, hi - pad];
     const lbl = [0, Math.floor((points.length - 1) / 2), points.length - 1].filter((v, i, a) => a.indexOf(v) === i);
     el.innerHTML = `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Verlauf ${esc(unit)}">
       ${ticks.map(t => `<line x1="${pl}" x2="${w - pr}" y1="${y(t)}" y2="${y(t)}" style="stroke:var(--line)"/><text x="${pl - 6}" y="${y(t) + 4}" text-anchor="end">${esc(fmt(t))}</text>`).join('')}
       ${baseline != null ? `<line x1="${pl}" x2="${w - pr}" y1="${y(baseline)}" y2="${y(baseline)}" style="stroke:var(--ink3)" stroke-dasharray="4 4"/>` : ''}
-      <path d="${d}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
-      ${points.map((p, i) => p.v == null ? '' : `<circle cx="${x(i)}" cy="${y(p.v)}" r="3.2" fill="${color}"><title>${esc(p.label)}: ${esc(fmt(p.v))} ${esc(unit)}</title></circle>`).join('')}
+      ${hasT ? '' : `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`}
+      ${hasT ? `<path d="${dt}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><title>Trend</title></path>` : ''}
+      ${points.map((p, i) => p.v == null ? '' : `<circle cx="${x(i)}" cy="${y(p.v)}" r="${hasT ? 2.6 : 3.2}" fill="${color}"${hasT ? ' fill-opacity=".55"' : ''}><title>${esc(p.label)}: ${esc(fmt(p.v))} ${esc(unit)}${p.t != null ? ` · Trend ${esc(fmt(p.t))}` : ''}</title></circle>`).join('')}
       ${lbl.map(i => `<text x="${x(i)}" y="${h - 6}" text-anchor="middle">${esc(points[i].label)}</text>`).join('')}
     </svg>`;
   };

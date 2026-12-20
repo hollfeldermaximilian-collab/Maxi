@@ -5,7 +5,10 @@
  * (CDN mit SRI, Rückfall ./vendor/three.min.js). Schlägt WebGL oder das Körper-Asset fehl,
  * zeigt der Viewer einen Text-Hinweis (kein Wurf).
  *
- * API: const v = await createViewer(el, { reducedMotion });
+ * API: const v = await createViewer(el, { reducedMotion, progress });
+ *      progress: optional ein Ladebalken aus loader.js (z. B. schon beim Nachladen des Moduls gestartet) –
+ *      sonst legt der Viewer selbst einen an. Echte Schritte: three.js → Körpermodell (Bytes) → WebGL →
+ *      erstes Bild nach v.load(); erst dann (Balken ganz grün) werden Figur, Legende und Steuerung sichtbar.
  *      v.load(variant); v.play(); v.pause(); v.setSpeed(x); v.seek(t);
  *      v.setView('front'|'side'|'back'|'reset'); v.on('pin'|'time', cb); v.off(ev, cb); v.dispose();
  */
@@ -22,22 +25,25 @@ const DIM = { upper: 0.29, fore: 0.26, grip: 0.075, thigh: 0.44, shin: 0.41 };
 const RIG = { torso: 0.44, leg: 0.91, gh: [0.19, 0.21], palm: 0.062 }; // Becken→Schultergelenk, Knöchel→Becken, Schulter im Brustrahmen, Handflächenmitte
 // Bühne je Thema. 'light' = heller Studio-Look (bisherige Werte, unverändert); 'dark' = Standard der App:
 // dunkle Studio-Kuppel, kräftigeres Gegenlicht (Silhouette und dunkle Kleidung heben sich ab), heller Bodenfleck für Schatten.
+// Boden: ruhiger, geditherter Lichtkegel + weiche Kontaktschatten (recv) statt harter Schattenwürfe, die als Flecken
+// auf dem Boden lagen (z. B. Hanteln über dem Kopf). blob = sehr leichter Umgebungsschatten unter der Figur.
 const SCENE_THEME = {
   light: {
     env: ['#ffffff', '#e9efeb', '#8f9a94', 3], envI: 0.75, hemi: ['#ffffff', '#cfd8d3', 0.2],
     key: ['#fff6ec', 0.9], rim: ['#f1fff7', 0.75], fill: ['#ffffff', 0.22], sun: 0.3,
-    floor: ['#ffffff', 1], recv: ['#0f1a14', 0.16], blob: ['#30403a', 0.16], mats: {},
+    floor: ['#ffffff', 1], recv: ['#14211a', 0.5], blob: ['#30403a', 0.08], mats: {},
   },
   dark: {
     env: ['#8a8f8c', '#2c2f2d', '#0c0d0c', 3], envI: 0.8, hemi: ['#ffffff', '#1d201e', 0.3],
     key: ['#fff3e6', 1.0], rim: ['#e9fff1', 1.7], fill: ['#ffffff', 0.26], sun: 0.3,
-    floor: ['#2f3231', 1], recv: ['#000000', 0.5], blob: ['#000000', 0.42],
+    floor: ['#262928', 1], recv: ['#000000', 0.8], blob: ['#000000', 0.22],
     mats: { plate: '#2b302e', pad: '#323836', iron: '#363c3a', cable: '#3a403d' },
   },
 };
 const PIN_ANCHORS = ['head', 'neck', 'chest', 'upper_back', 'lower_back', 'pelvis', 'shoulder', 'elbow', 'wrist', 'hand', 'knee', 'ankle', 'foot', 'implement', 'bench'];
 
 import { loadVendor } from './platform.js';
+import { loadingBar } from './loader.js';
 import { loadHumanAsset, createHuman, MUSCLE_DE, HUMAN_COLORS, rgbLinear, currentTheme, onThemeChange } from './human.js';
 
 let T = null; // THREE (global UMD), gesetzt nach dem Nachladen
@@ -78,17 +84,18 @@ const CSS = `
 .v3d-card[hidden]{display:none}
 .v3d-card .v3d-num{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--v3-accent);color:var(--v3-accent-ink);font-size:12px;font-weight:700;display:grid;place-items:center;margin-top:1px}
 .v3d-card p{margin:0;flex:1 1 auto;padding-top:2px}
-.v3d-card .v3d-x{flex:0 0 auto;width:44px;height:44px;margin:-8px 0 -8px 0;border:0;border-radius:12px;background:transparent;color:var(--v3-ink2);font-size:20px;cursor:pointer}
+.v3d-card .v3d-x{flex:0 0 auto;width:44px;height:44px;margin:-8px 0 -8px 0;border:0;border-radius:999px;background:transparent;color:var(--v3-ink2);font-size:20px;cursor:pointer}
 .v3d-card .v3d-x:focus-visible{outline:2px solid var(--v3-accent);outline-offset:-4px}
 .v3d-fallback{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--v3-ink2);font-size:15px;background:var(--v3-page)}
 .v3d-fallback[hidden]{display:none}
-.v3d-loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--v3-ink2);font-size:13px;pointer-events:none}
-.v3d-loading[hidden]{display:none}
-.v3d-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;border-radius:16px;background:var(--v3-surface);border:1px solid var(--v3-line);box-shadow:var(--v3-sh-s)}
+/* Bis der Ladebalken ganz grün ist: Figur und Bedienung unsichtbar (bleiben bedienbar, kein Layout-Sprung) */
+.v3d-wait .v3d-canvas,.v3d-wait .v3d-legend,.v3d-wait .v3d-pins,.v3d-wait .v3d-caption,.v3d-wait .v3d-card,.v3d-wait .v3d-bar,.v3d-wait .v3d-pinwrap{opacity:0}
+.v3d-canvas,.v3d-legend,.v3d-caption,.v3d-bar{transition:opacity .2s ease}
+.v3d-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;border-radius:30px;background:var(--v3-surface);border:1px solid var(--v3-line);box-shadow:var(--v3-sh-s)}
 .v3d-bar[hidden]{display:none}
 .v3d-row{display:flex;gap:8px;align-items:center;flex:1 1 100%;min-width:0}
 .v3d-row.v3d-row2{flex-wrap:wrap;justify-content:space-between}
-.v3d-btn{min-width:44px;min-height:44px;padding:0 11px;border-radius:12px;border:1px solid var(--v3-line);background:var(--v3-raised);color:var(--v3-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .15s,border-color .15s}
+.v3d-btn{min-width:44px;min-height:44px;padding:0 13px;border-radius:999px;border:1px solid var(--v3-line);background:var(--v3-raised);color:var(--v3-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .15s,border-color .15s}
 .v3d-btn:hover{border-color:var(--v3-hoverline);background:var(--v3-hover)}
 .v3d-btn[aria-pressed="true"]{background:var(--v3-accent);color:var(--v3-accent-ink);border-color:var(--v3-accent)}
 .v3d-btn:focus-visible,.v3d-range:focus-visible,.v3d-pinitem:focus-visible{outline:2px solid var(--v3-accent);outline-offset:2px}
@@ -254,7 +261,7 @@ const CLIPS = {
     keys: [{ arm: fa(15, 10, 0, 12, 90) }, { arm: fa(18, 50, 0, 14, 90) }, { arm: fa(20, 88, 0, 15, 90) }],
   },
   front_raise: {
-    upper: true, view: [60, 8], imp: 'dumbbell',
+    upper: true, view: [60, 8], imp: 'dumbbell', grip: true, gripDef: 'pronated',
     keys: [{ arm: fa(80, 8, 0, 8, 180) }, { arm: fa(85, 50, 0, 8, 180) }, { arm: fa(88, 90, 0, 8, 180) }],
   },
   reverse_fly: {
@@ -352,7 +359,7 @@ const CLIPS = {
     keys: [{ arm: fa(-90, 35, 0, 95, 90) }, { arm: fa(-90, 40, 0, 50, 90) }, { arm: fa(-90, 45, 0, 3, 90) }],
   },
   wrist_curl: {
-    view: [55, 14], imp: 'dumbbell', fix: ['seat'],
+    view: [55, 14], imp: 'dumbbell', fix: ['seat'], grip: true, gripDef: 'supinated',
     all: { root: LOWER.seated.root, leg: LOWER.seated.leg, rot: [22, 0, 0], spine: [8, 0, 0] },
     keys: [{ arm: fa(78, 28, 0, 70, 0, [-45, 0]) }, { arm: fa(78, 28, 0, 70, 0, [0, 0]) }, { arm: fa(78, 28, 0, 70, 0, [45, 0]) }],
   },
@@ -636,6 +643,24 @@ const CLIPS = {
  * Clip-Kompilierung: Ebenen zusammenführen, Hilfsformen auflösen
  * ------------------------------------------------------------------ */
 const GRIP_PR = { supinated: 0, neutral: 90, pronated: 180, wide: 180, close: 180 };
+// Griff als absolute Handstellung (Grad Pronation ab Untergriff): 0 = Untergriff, 90 = Handflächen zueinander,
+// 180 = Obergriff. Für IK-Arme rechnet applyPose daraus die Unterarmdrehung (absGrip) – unabhängig davon,
+// wie die IK den Oberarm dreht. Sonst zeigten z. B. beim Bankdrücken die Handflächen nach außen.
+const GRIP_ABS = { supinated: 0, neutral: 90, pronated: 180, wide: 180, close: 180 };
+// Kurzhantel-Bankdrücken: Handflächen zueinander (neutraler Griff) als Standard der App; Obergriff nur,
+// wenn die Variante ihn ausdrücklich nennt (Name, Aufbau oder Hinweise).
+// Griffwechsel während der Bewegung (Werte je Schlüsselpose, Grad wie GRIP_ABS): Arnold Press dreht von Untergriff zu Obergriff
+// (gilt für IK-Arme als absolute Stellung, für FK-Arme als Pronation); Pronation/Supination dreht nur den Unterarm.
+const GRIP_TURN = { arnold_press: [0, 95, 180], pronation_supination: [0, 90, 180] };
+const OVERGRIP_RX = /obergriff|handfl(?:ä|ae)chen\s+(?:richtung|zu den)\s+f(?:ü|ue)(?:ß|ss)en?/i;
+function variantGrip(variant, animName, imp) {
+  const g = variant && variant.grip;
+  if (animName === 'bench_press' && imp === 'dumbbell' && g === 'pronated') {
+    const txt = [variant.name, ...(variant.setup || []), ...(variant.cues || [])].join(' ');
+    if (!OVERGRIP_RX.test(txt)) return 'neutral';
+  }
+  return g;
+}
 
 function flatten(layer) {
   if (!layer) return {};
@@ -698,7 +723,12 @@ function compileClip(variant) {
     if (A.sh) return { ...A, sh: [A.sh[0], A.sh[1] + incl * Math.sin(A.sh[0] * DEG), A.sh[2]] };
     return A;
   };
-  const gripPr = d.grip && variant && variant.grip && GRIP_PR[variant.grip] !== undefined ? GRIP_PR[variant.grip] : null;
+  const grip = variantGrip(variant, animName, imp) || (d.grip ? d.gripDef : null);
+  const gripPr = d.grip && grip && GRIP_PR[grip] !== undefined ? GRIP_PR[grip] : null;
+  // Neutraler Griff auf der Bank (Kurzhantel): Ellbogen näher am Körper (Ellbogen zeigen schräg Richtung Hüfte)
+  const tuck = animName === 'bench_press' && imp === 'dumbbell' && grip === 'neutral'
+    ? (A) => (A && A.ik ? { ...A, pole: [(A.pole || [0.4, -0.4, -1])[0] * 0.7, (A.pole || [0.4, -0.4, -1])[1] - 0.5, (A.pole || [0.4, -0.4, -1])[2]] } : A)
+    : null;
   const keys = d.keys.map((k, i) => {
     let p = Object.assign({}, flatten(DEFAULT_POSE), flatten(d.all), flatten(k), armsAt(i));
     if (p.line) Object.assign(p, lineToRoot(p.line));
@@ -711,9 +741,19 @@ function compileClip(variant) {
       if (pitch) for (const sd of ['legL', 'legR']) if (p[sd] && p[sd].hip) p[sd] = { ...p[sd], hip: [p[sd].hip[0] + pitch, p[sd].hip[1], p[sd].hip[2]] };
     }
     delete p.line; delete p.torso; delete p.trap;
+    if (tuck) { p.armL = tuck(p.armL); p.armR = tuck(p.armR); }
     if (incl) { p.armL = inclineArm(p.armL); p.armR = inclineArm(p.armR); }
     if (gripPr !== null) {
-      for (const s of ['armL', 'armR']) p[s] = { ...p[s], pr: variant.grip === 'mixed' && s === 'armL' ? 0 : gripPr };
+      for (const s of ['armL', 'armR']) {
+        const sup = grip === 'mixed' && s === 'armL';
+        p[s] = { ...p[s], pr: sup ? 0 : gripPr };
+        const turn = variant && GRIP_TURN[variant.id];
+        const tv = turn ? turn[Math.min(i, turn.length - 1)] : null;
+        if (p[s].ik) p[s].gp = sup ? 0 : tv !== null ? tv : (GRIP_ABS[grip] !== undefined ? GRIP_ABS[grip] : gripPr);
+        else if (tv !== null) p[s].pr = tv;
+        // Handgelenkcurls: im Obergriff hebt die Streckung den Handrücken (Vorzeichen tauschen); beim Drehen bleibt das Handgelenk ruhig
+        if (animName === 'wrist_curl' && p[s].wr) p[s].wr = turn ? [0, 0] : grip === 'pronated' ? [-p[s].wr[0], p[s].wr[1]] : p[s].wr;
+      }
     }
     return p;
   });
@@ -937,6 +977,37 @@ function flatHand(B, sfx, s, A, tgt, pol) {
   ha.quaternion.copy(qF2.invert().multiply(qH));
 }
 
+/* Absoluter Griff: Unterarm so drehen, dass die Handfläche (Hand-Z) dorthin zeigt, wo sie bei diesem Griff
+ * anatomisch hingehört. Bezug ist der Brustkorb: Untergriff = Handfläche zeigt in Beugerichtung der Schulter
+ * (Arm hängt → vorn, Arm vorn/zur Decke → Richtung Kopf, Arm über Kopf → hinten); Obergriff = Gegenrichtung;
+ * neutral = Handflächen zueinander. Liegt der Unterarm fast seitlich (kein eindeutiger Bezug), bleibt fallbackPr. */
+function absGrip(B, sfx, s, gp, fallbackPr) {
+  const fo = B['fore' + sfx], ha = B['hand' + sfx], tw = B['foreTw' + sfx];
+  const [d, up, fr, lat, p, m, z0, yw, c] = [V.v[0], V.v[1], V.v[2], V.v[3], V.v[4], V.v[5], V.v[6], V.v[7], V.v[8]];
+  fo.updateMatrixWorld(true);
+  const qC = B.chest.getWorldQuaternion(V.q[4]);
+  up.set(0, 1, 0).applyQuaternion(qC); fr.set(0, 0, 1).applyQuaternion(qC); lat.set(s, 0, 0).applyQuaternion(qC);
+  const qF = fo.getWorldQuaternion(V.q[3]);
+  yw.set(0, 1, 0).applyQuaternion(qF);
+  d.copy(yw).negate(); // Unterarm-Richtung Ellbogen → Hand
+  // Untergriff-Richtung: Unterarm in der Sagittalebene um 90° Richtung Beugung gedreht, dann ⟂ zum Unterarm
+  p.copy(up).multiplyScalar(d.dot(fr)).addScaledVector(fr, -d.dot(up));
+  p.addScaledVector(d, -p.dot(d));
+  const flex = 2 * Math.atan2(fo.quaternion.x, fo.quaternion.w) / DEG; // reine X-Drehung (IK mit pr = 0)
+  if (p.lengthSq() < 0.04) { setForeQ(fo, tw, flex, s, fallbackPr || 0); return; }
+  p.normalize();
+  // zur Körpermitte (medial), senkrecht zu Unterarm und Untergriff-Richtung
+  m.copy(lat).negate(); m.addScaledVector(d, -m.dot(d)).addScaledVector(p, -m.dot(p));
+  if (m.lengthSq() < 1e-6) { m.crossVectors(d, p); if (m.dot(lat) > 0) m.negate(); }
+  m.normalize();
+  const a = gp * DEG;
+  p.multiplyScalar(Math.cos(a)).addScaledVector(m, Math.sin(a)); // Ziel-Handfläche
+  // aktuelle Handfläche (pr = 0) und Drehwinkel um die Unterarm-Längsachse
+  z0.set(0, 0, 1).applyQuaternion(qF.multiply(ha.quaternion));
+  const phi = Math.atan2(yw.dot(c.crossVectors(z0, p)), z0.dot(p));
+  setForeQ(fo, tw, flex, s, -s * phi / DEG);
+}
+
 function applyPose(rig, P) {
   const B = rig.bones;
   B.pelvis.position.set(P.root[0], P.root[1], P.root[2]);
@@ -959,9 +1030,10 @@ function applyPose(rig, P) {
       framePoint(tgt, A.ik, A.f || 'c', s, B);
       frameDir(pol, A.pole || [0.4, -0.4, -1], A.pf || 'c', s, B);
       if (fw < 0.999) {
-        solveIK(up, fo, DIM.upper, DIM.fore + DIM.grip, tgt, pol, 1, s, A.pr, tw);
+        solveIK(up, fo, DIM.upper, DIM.fore + DIM.grip, tgt, pol, 1, s, A.gp !== undefined ? 0 : A.pr, tw);
         const wr = A.wr || [0, 0];
         setQ(ha.quaternion, ['x', -wr[0]], ['z', s * wr[1]]);
+        if (A.gp !== undefined) absGrip(B, sfx, s, A.gp, A.pr);
       }
       if (fw > 0.001) {
         const S = V.s;
@@ -1570,7 +1642,7 @@ function h(tag, cls, attrs, text) {
   return e;
 }
 
-export async function createViewer(container, { reducedMotion = false } = {}) {
+export async function createViewer(container, { reducedMotion = false, progress = null } = {}) {
   injectCss();
   const id = ++uid;
   const rm = !!reducedMotion;
@@ -1591,8 +1663,10 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
   const caption = h('div', 'v3d-caption', null, 'Körpermodell: MakeHuman (CC0) · Muskelzuordnung schematisch');
   const fallback = h('div', 'v3d-fallback', null, '3D nicht verfügbar – Textanleitung unten');
   fallback.hidden = true;
-  const loading = h('div', 'v3d-loading', { role: 'status' }, '3D-Modell wird geladen …');
-  stage.append(canvas, pinLayer, legend, loading, fallback, card, caption);
+  stage.append(canvas, pinLayer, legend, fallback, card, caption);
+  // Ladebalken in der Bühne; Figur, Legende und Steuerung erscheinen erst, wenn er ganz grün ist
+  const prog = progress && progress.el ? progress.mount(stage) : loadingBar(stage, { label: '3D-Modell wird geladen …', overlay: true, creep: false });
+  prog.el.classList.add('ldb-overlay');
 
   const bar = h('div', 'v3d-bar', { role: 'group', 'aria-label': 'Wiedergabe-Steuerung' });
   const row1 = h('div', 'v3d-row'), row2 = h('div', 'v3d-row v3d-row2');
@@ -1625,6 +1699,7 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
   const pinList = h('ol', 'v3d-pinlist', { 'aria-labelledby': `v3d-pins-${id}` });
   pinWrap.append(pinTitle, pinList);
   root.append(stage, bar, help, pinWrap);
+  root.classList.add('v3d-wait');
   host.appendChild(root);
 
   // ---------- Zustand ----------
@@ -1634,7 +1709,7 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
   const cleanups = [];
   const on = (target, ev, fn, opt) => { target.addEventListener(ev, fn, opt); cleanups.push(() => target.removeEventListener(ev, fn, opt)); };
   let G = null; // WebGL-Kontext-Objekte
-  let raf = 0, lastNow = 0, visible = true, poseDirty = true;
+  let raf = 0, lastNow = 0, visible = true, poseDirty = true, shadowDirty = true;
 
   const inRange = (t, a, b) => (a <= b ? t >= a - 1e-6 && t <= b + 1e-6 : t >= a || t <= b);
 
@@ -1716,7 +1791,7 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
   }
 
   // ---------- WebGL ----------
-  function radialTex(stops, size = 256) {
+  function radialTex(stops, size = 512) {
     const c = document.createElement('canvas'); c.width = c.height = size;
     const g = c.getContext('2d');
     const r = size / 2;
@@ -1754,6 +1829,76 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
     return rt;
   }
 
+  // Weiche Kontaktschatten (Verfahren wie im three.js-Beispiel „shadow contact“): Szene von unten orthografisch in eine
+  // Textur rendern – je näher am Boden, desto dunkler, ab H Metern Höhe nichts –, dann horizontal/vertikal weichzeichnen.
+  function contactShadows(renderer) {
+    const RES = 512, H = 0.55;
+    const opts = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat };
+    const rt = new T.WebGLRenderTarget(RES, RES, opts), rtBlur = new T.WebGLRenderTarget(RES, RES, opts);
+    rt.texture.generateMipmaps = false; rtBlur.texture.generateMipmaps = false;
+    const group = new T.Group();
+    const planeGeo = new T.PlaneGeometry(1, 1).rotateX(Math.PI / 2);
+    const plane = new T.Mesh(planeGeo, new T.MeshBasicMaterial({ map: rt.texture, color: '#000000', transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, dithering: true }));
+    plane.scale.y = -1; plane.position.y = 0.002; plane.renderOrder = -1; // Textur-Y ist gespiegelt
+    const cam = new T.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0, H);
+    cam.rotation.x = Math.PI / 2; // schaut nach oben
+    group.add(plane, cam);
+    const depthMat = new T.MeshDepthMaterial();
+    depthMat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );',
+        'float k = 1.0 - fragCoordZ; gl_FragColor = vec4( vec3( 1.0 ), k * sqrt( k ) );');
+    };
+    const blurMat = new T.ShaderMaterial({
+      uniforms: { tDiffuse: { value: null }, d: { value: new T.Vector2() } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 d; varying vec2 vUv;
+        void main(){ vec4 s = vec4(0.0);
+          s += texture2D(tDiffuse, vUv - 4.0 * d) * 0.051; s += texture2D(tDiffuse, vUv - 3.0 * d) * 0.0918;
+          s += texture2D(tDiffuse, vUv - 2.0 * d) * 0.12245; s += texture2D(tDiffuse, vUv - d) * 0.1531;
+          s += texture2D(tDiffuse, vUv) * 0.1633;
+          s += texture2D(tDiffuse, vUv + d) * 0.1531; s += texture2D(tDiffuse, vUv + 2.0 * d) * 0.12245;
+          s += texture2D(tDiffuse, vUv + 3.0 * d) * 0.0918; s += texture2D(tDiffuse, vUv + 4.0 * d) * 0.051;
+          gl_FragColor = s; }`,
+      depthTest: false, depthWrite: false,
+    });
+    const blurPlane = new T.Mesh(planeGeo, blurMat);
+    blurPlane.visible = false;
+    group.add(blurPlane);
+    const hide = [];
+    function blur(amount) {
+      blurPlane.visible = true;
+      blurMat.uniforms.tDiffuse.value = rt.texture; blurMat.uniforms.d.value.set(amount / RES, 0);
+      renderer.setRenderTarget(rtBlur); renderer.render(blurPlane, cam);
+      blurMat.uniforms.tDiffuse.value = rtBlur.texture; blurMat.uniforms.d.value.set(0, amount / RES);
+      renderer.setRenderTarget(rt); renderer.render(blurPlane, cam);
+      blurPlane.visible = false;
+    }
+    return {
+      group, plane, rt, disposables: [rt, rtBlur, planeGeo, plane.material, depthMat, blurMat],
+      // Fläche (m) um die Mitte (x, z); Kamera und Ebene decken dieselbe Fläche ab
+      fit(x, z, size) {
+        group.position.set(x, 0, z);
+        plane.scale.set(size, -1, size);
+        blurPlane.scale.set(size, 1, size); blurPlane.position.y = H / 2; // füllt die Kamera, sicher zwischen near und far
+        cam.left = -size / 2; cam.right = size / 2; cam.top = size / 2; cam.bottom = -size / 2; cam.updateProjectionMatrix();
+      },
+      render(scene, others) {
+        hide.length = 0;
+        for (const o of [plane, ...others]) if (o.visible) { o.visible = false; hide.push(o); }
+        const clearAlpha = renderer.getClearAlpha(), bg = scene.background;
+        scene.background = null;
+        scene.overrideMaterial = depthMat;
+        renderer.setClearAlpha(0);
+        renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
+        scene.overrideMaterial = null;
+        blur(2.2); blur(0.9);
+        renderer.setRenderTarget(null); renderer.setClearAlpha(clearAlpha);
+        scene.background = bg;
+        for (const o of hide) o.visible = true;
+      },
+    };
+  }
+
   function initGL(asset) {
     const attrs = { antialias: true, alpha: true, premultipliedAlpha: true, depth: true, stencil: false, powerPreference: 'low-power' };
     let gl = null;
@@ -1767,8 +1912,7 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
       renderer.setClearColor(0xffffff, 0); // transparent: der helle CSS-Verlauf der Bühne ist der Hintergrund
       renderer.toneMapping = T.ACESFilmicToneMapping; // fotografischer Look, weiche Lichter auf der Haut
       renderer.toneMappingExposure = 1.0;
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = T.PCFSoftShadowMap;
+      renderer.shadowMap.enabled = false; // Bodenschatten kommen aus dem Kontaktschatten-Durchgang (contactShadows)
       const scene = new T.Scene();
       const theme = currentTheme(), P = SCENE_THEME[theme];
       const envRT = studioEnv(renderer, P);
@@ -1783,32 +1927,31 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
       const fill = new T.DirectionalLight('#ffffff', 0.22); fill.position.set(-2.6, 0.9, 1.9);
       lightRig.add(key, rim, fill);
       scene.add(lightRig);
-      // fester Schattenwurf von oben (weiche Kontaktschatten)
+      // Oberlicht (Helligkeit wie bisher; Schatten auf dem Boden kommen aus dem Kontaktschatten-Durchgang)
       const sun = new T.DirectionalLight('#ffffff', 0.3);
-      sun.castShadow = true;
-      sun.shadow.mapSize.set(1024, 1024);
-      sun.shadow.bias = -0.0004;
-      sun.shadow.normalBias = 0.02;
+      sun.position.set(0.25, 5, 0.6);
       scene.add(sun, sun.target);
-      // Studio-Boden: heller Lichtkegel, der nach außen in den Hintergrund ausläuft
-      const floorTex = radialTex([[0, 'rgba(255,255,255,1)'], [0.3, 'rgba(255,255,255,.85)'], [0.7, 'rgba(250,252,251,.35)'], [1, 'rgba(250,252,251,0)']]);
-      const floorGeo = new T.CircleGeometry(4.5, 72);
-      const floor = new T.Mesh(floorGeo, new T.MeshBasicMaterial({ map: floorTex, transparent: true, depthWrite: false, toneMapped: false }));
+      // Studio-Boden: ruhiger Lichtkegel mit weichem Auslauf; Dithering verhindert Stufen/Ringe im Verlauf
+      const fall = [];
+      for (let i = 0; i <= 16; i++) { const x = i / 16, a = 1 - x * x * (3 - 2 * x); fall.push([x, `rgba(255,255,255,${(a * a * 0.92 + a * 0.08).toFixed(3)})`]); }
+      const floorTex = radialTex(fall);
+      const floorGeo = new T.CircleGeometry(4.5, 96);
+      const floor = new T.Mesh(floorGeo, new T.MeshBasicMaterial({ map: floorTex, transparent: true, depthWrite: false, toneMapped: false, dithering: true }));
       floor.rotation.x = -Math.PI / 2; floor.renderOrder = -3;
-      const recvGeo = new T.PlaneGeometry(1, 1);
-      const recv = new T.Mesh(recvGeo, new T.ShadowMaterial({ color: '#0f1a14', opacity: 0.16, depthWrite: false }));
-      recv.rotation.x = -Math.PI / 2; recv.position.y = 0.001; recv.receiveShadow = true; recv.renderOrder = -2;
-      const shadowTex = radialTex([[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,0)']]);
+      // Kontaktschatten: Tiefe von unten (nur bis ~0,55 m über dem Boden), zweifach weichgezeichnet
+      const contact = contactShadows(renderer);
+      const recv = contact.plane;
+      const shadowTex = radialTex([[0, 'rgba(255,255,255,1)'], [0.5, 'rgba(255,255,255,.45)'], [1, 'rgba(255,255,255,0)']]);
       const shGeo = new T.PlaneGeometry(1, 1);
-      const shadow = new T.Mesh(shGeo, new T.MeshBasicMaterial({ color: '#30403a', map: shadowTex, transparent: true, opacity: 0.16, depthWrite: false }));
-      shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.0015; shadow.renderOrder = -1;
-      scene.add(floor, recv, shadow);
+      const shadow = new T.Mesh(shGeo, new T.MeshBasicMaterial({ color: '#30403a', map: shadowTex, transparent: true, opacity: 0.16, depthWrite: false, dithering: true }));
+      shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.0015; shadow.renderOrder = -2;
+      scene.add(floor, contact.group, shadow);
       const mats = makeMaterials();
       const rig = buildBody(asset);
       scene.add(rig.root);
-      const extra = [floorTex, shadowTex, floorGeo, recvGeo, shGeo, floor.material, recv.material, shadow.material];
+      const extra = [floorTex, shadowTex, floorGeo, shGeo, floor.material, shadow.material, ...contact.disposables];
       const g = {
-        renderer, scene, camera, lightRig, sun, recv, shadow, mats, rig, extra, equip: null, w: 0, h: 0, lost: false,
+        renderer, scene, camera, lightRig, sun, recv, shadow, contact, mats, rig, extra, equip: null, w: 0, h: 0, lost: false,
         envRT, theme, hemi, key, rim, fill, floor,
         ray: new T.Raycaster(), hits: [], v: [new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3()],
         mus: { prim: [], sec: [], rgb: [0, 0, 0], c0: null, c1: null, c2: null },
@@ -1830,7 +1973,7 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
     g.fill.color.set(p.fill[0]); g.fill.intensity = p.fill[1];
     g.sun.intensity = p.sun;
     g.floor.material.color.set(p.floor[0]); g.floor.material.opacity = p.floor[1];
-    g.recv.material.color.set(p.recv[0]); g.recv.material.opacity = p.recv[1];
+    g.recv.material.color.set(p.recv[0]); g.recv.material.opacity = p.recv[1]; // Kontaktschatten
     g.shadow.material.color.set(p.blob[0]); g.shadow.material.opacity = p.blob[1];
     for (const k in g.mats) { const m = g.mats[k]; if (m.userData.base) m.color.set(p.mats[k] || m.userData.base); }
     g.rig.human.material.envMapIntensity = p.envI;
@@ -1852,13 +1995,18 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
 
   let failText = '';
   try {
+    // Echte Schritte: three.js (nicht messbar, ~40 %) → Körpermodell (empfangene Bytes, bis 85 %) → WebGL (90 %)
+    if (!window.THREE) prog.creep(0.4, 2500);
     await loadThree();
     T = window.THREE;
     initTemps();
+    prog.set(0.4).creep(0.46, 1500); // bis die ersten Bytes des Modells eintreffen
     let asset = null;
-    try { asset = await loadHumanAsset(); } catch (e) { failText = '3D-Modell konnte nicht geladen werden – Textanleitung unten'; throw e; }
+    try { asset = await loadHumanAsset((f) => prog.set(0.4 + 0.45 * f)); } catch (e) { failText = '3D-Modell konnte nicht geladen werden – Textanleitung unten'; throw e; }
     if (st.disposed) throw new Error('verworfen');
+    prog.set(0.85);
     G = initGL(asset);
+    prog.set(0.9);
     G.mus.c0 = rgbLinear(T, HUMAN_COLORS.primary);
     G.mus.c1 = rgbLinear(T, HUMAN_COLORS.primaryHi);
     G.mus.c2 = rgbLinear(T, HUMAN_COLORS.secondary);
@@ -1866,9 +2014,11 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
     if (!st.disposed) console.warn('[viewer3d] 3D nicht verfügbar:', e && e.message ? e.message : e);
     G = null;
   }
-  loading.hidden = true;
   if (!G) {
-    if (failText) fallback.textContent = failText;
+    // Ehrlich: Balken bleibt stehen und nennt den Grund; die Textanleitung unten bleibt vollständig
+    fallback.textContent = '';
+    if (st.disposed) prog.remove(); else prog.fail(failText || '3D nicht verfügbar – Textanleitung unten');
+    root.classList.remove('v3d-wait');
     fallback.hidden = false;
     canvas.hidden = true;
     legend.hidden = true;
@@ -1981,16 +2131,13 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
     const sx = box.max.x - box.min.x + 0.4, sz = box.max.z - box.min.z + 0.4;
     G.shadow.scale.set(sx, sz, 1);
     G.shadow.position.set(c.x, 0.0015, c.z);
-    // Schattenkamera auf Figur + Geräte zuschneiden
-    const ext = Math.max(box.max.x - box.min.x, box.max.z - box.min.z, box.max.y - box.min.y) * 0.5 + 0.35;
-    const sun = G.sun, sc = sun.shadow.camera;
-    sun.target.position.set(c.x, 0, c.z);
-    sun.position.set(c.x + 0.25, 5, c.z + 0.6);
-    sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 0.5; sc.far = 9;
-    sc.updateProjectionMatrix();
-    G.recv.scale.set(ext * 2.6, ext * 2.6, 1);
-    G.recv.position.set(c.x, 0.001, c.z);
+    // Kontaktschatten-Fläche auf Figur + Geräte (Grundfläche) zuschneiden
+    const ext = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.5 + 0.45;
+    G.sun.target.position.set(c.x, 0, c.z);
+    G.sun.position.set(c.x + 0.25, 5, c.z + 0.6);
+    G.contact.fit(c.x, c.z, ext * 2);
     poseAt(st.t);
+    shadowDirty = true;
   }
 
   // Muskeln über Shader-Uniforms einfärben (primär grün, sekundär türkis)
@@ -2064,6 +2211,12 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
   function schedule() {
     if (!raf && G && visible && !document.hidden && !st.disposed) raf = requestAnimationFrame(frame);
   }
+  // Erstes Bild steht: Balken auf 100 %, erst dann Figur, Legende und Steuerung zeigen
+  let waiting = true;
+  function reveal() {
+    waiting = false;
+    prog.done().then(() => { if (!st.disposed) root.classList.remove('v3d-wait'); });
+  }
   function invalidate() { schedule(); }
   function frame(now) {
     raf = 0;
@@ -2076,9 +2229,13 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
       poseDirty = true; again = true;
     }
     if (stepCam(dt)) again = true;
-    if (poseDirty && st.clip) { poseAt(st.t); tintMuscles(); poseDirty = false; updateTimeUi(false); }
+    if (poseDirty && st.clip) { poseAt(st.t); tintMuscles(); poseDirty = false; updateTimeUi(false); shadowDirty = true; }
     applyCamera();
-    if (!G.lost) G.renderer.render(G.scene, G.camera);
+    if (!G.lost) {
+      if (shadowDirty) { G.contact.render(G.scene, [G.floor, G.shadow]); shadowDirty = false; }
+      G.renderer.render(G.scene, G.camera);
+      if (waiting && st.clip) reveal();
+    }
     updatePins();
     if (again) schedule(); else lastNow = 0;
   }
@@ -2294,6 +2451,7 @@ export async function createViewer(container, { reducedMotion = false } = {}) {
         G = null;
       }
       listeners.pin.clear(); listeners.time.clear();
+      prog.remove();
       root.remove();
     },
   };

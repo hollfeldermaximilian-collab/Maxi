@@ -145,7 +145,8 @@ export const CONSENTS = {
   community: 'Öffentliches Community-Profil',
   live: 'Live-Status „trainiert gerade“',
   health: 'Gesundheitswerte speichern',
-  voice: 'Spracheingabe'
+  voice: 'Spracheingabe',
+  cycle: 'Zyklusdaten speichern und auswerten'
 };
 export function consent(scope) {
   const c = store.get('consents', scope);

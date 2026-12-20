@@ -1,0 +1,33 @@
+/* Zusammenhänge (Idee 28) und Zyklus (Idee 29) */
+.ins-h { font-size: 17px; margin: 18px 2px 10px; }
+.ins-sum .metric b { font-size: 26px; }
+.ins-grp { display: grid; gap: 8px; }
+.ins-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(60px, 1fr) auto; align-items: center; gap: 10px; }
+.ins-bar { height: 10px; border-radius: 99px; background: var(--raised); overflow: hidden; }
+.ins-bar i { display: block; height: 100%; border-radius: 99px; background: var(--info); }
+.ins-bar.pos i { background: var(--accent-fill); }
+.ins-bar.neg i { background: var(--err); }
+.ins-mini { width: 56px; height: 6px; border-radius: 99px; background: var(--raised); overflow: hidden; flex: none; }
+.ins-mini i { display: block; height: 100%; background: var(--ink3); border-radius: 99px; }
+.ins-consent { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.ins-consent input { width: 22px; height: 22px; margin-top: 1px; accent-color: var(--accent-fill); flex: none; }
+.ins-links .li .sub { white-space: normal; }
+
+.cyc-strip { position: relative; height: 14px; margin-top: 14px; border-radius: 99px; background: var(--raised); overflow: visible; }
+.cyc-strip i { position: absolute; top: 0; bottom: 0; }
+.cyc-strip i:first-child { border-radius: 99px 0 0 99px; }
+.cyc-strip i:last-of-type { border-radius: 0 99px 99px 0; }
+.cyc-strip b { position: absolute; top: -5px; width: 4px; height: 24px; margin-left: -2px; border-radius: 99px; background: var(--ink); box-shadow: 0 0 0 2px var(--surface); }
+.c-menstruation { background: var(--err); }
+.c-follicular { background: var(--accent-fill); }
+.c-mid { background: var(--info); }
+.c-luteal { background: var(--warn); }
+.cyc-strip i.c-menstruation, .cyc-strip i.c-follicular, .cyc-strip i.c-mid, .cyc-strip i.c-luteal { opacity: .75; }
+.cyc-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
+.cyc-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.cyc-legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.cyc-energy { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cyc-energy .metric b { font-size: 20px; }
+.cyc-sym { gap: 6px; flex-wrap: wrap; }
+@media (max-width: 420px) { .cyc-energy { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ins-row { grid-template-columns: minmax(0, 1fr) 70px auto; } }
+[data-ins-hint]:empty { display: none; }

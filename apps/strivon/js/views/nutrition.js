@@ -9,7 +9,10 @@ import { NUTRIENTS, MEALS, foodStreak, snapshot, scale, totals, recipeNutrition,
 import { cap, askClaudeJSON, saveFile, loadVendor, standalone } from '../platform.js';
 import { pageHead, delegate, aiAvailable, aiMissingNote, aiErrorText, aiImages } from './common.js';
 import { go } from '../main.js';
-import { dayStrip, nutritionCards } from './nutri-overview.js';
+import { dayStrip, nutritionCards, goalsFor } from './nutri-overview.js';
+import { goalsSheet } from './goals.js';
+import { openCamera } from './camera.js';
+export { goalsSheet };
 
 const N = Object.fromEntries(NUTRIENTS.map(n => [n.k, n]));
 const SRC = { manual: 'Manuell', catalog: 'Basiskatalog', own: 'Eigenes Lebensmittel', recipe: 'Rezept', barcode: 'Barcode', label: 'Etikett (KI gelesen, bestätigt)', ai_photo: 'KI-Foto (Schätzung)', ai_text: 'KI-Text (Schätzung)', web: 'Websuche (unbestätigt)', copy: 'Kopie' };
@@ -40,7 +43,7 @@ function recentFoods() {
 function nutrientTable(vals, { partialNote = true } = {}) {
   const unknown = NUTRIENTS.filter(n => vals[n.k] == null).map(n => n.name);
   return `<div class="grid4" style="margin-top:6px">${['kcal', 'protein', 'carbs', 'fat'].map(k => `<div class="tile metric"><b>${vals[k] == null ? '?' : fmtNum(vals[k], k === 'kcal' ? 0 : 1)}</b><span>${k === 'kcal' ? 'kcal' : N[k].name + ' g'}</span></div>`).join('')}</div>
-    <p class="tiny" style="margin-top:4px">${['fiber', 'sugar', 'salt'].map(k => `${N[k].name}: ${fmtV(vals[k], k)}`).join(' · ')}</p>
+    <p class="tiny" style="margin-top:4px">${['satfat', 'fiber', 'sugar', 'salt'].map(k => `${N[k].name}: ${fmtV(vals[k], k)}`).join(' · ')}</p>
     ${partialNote && unknown.length ? `<p class="tiny">Unbekannt: ${unknown.join(', ')} – wird nicht als 0 gezählt.</p>` : ''}`;
 }
 
@@ -157,10 +160,23 @@ async function decodeBarcode(file) {
   return null;
 }
 
-function barcodeSheet(ctx) {
+/** Produktdaten vom STRIVON-Server (/konto/produkt/{gtin}, Quelle Open Food Facts). Ohne Server/Treffer: null, still. */
+async function serverProduct(code) {
+  if (!standalone()) return null; // im Claude-Rahmen gibt es den Server nicht
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 6000);
+  try {
+    const r = await fetch(`/konto/produkt/${encodeURIComponent(code)}`, { signal: ac.signal, credentials: 'same-origin', headers: { accept: 'application/json' } });
+    if (!r.ok || !/json/i.test(r.headers.get('content-type') || '')) return null;
+    const j = await r.json();
+    return j?.found && (j.name || typeof j.kcal === 'number') ? j : null;
+  } catch { return null; } finally { clearTimeout(t); }
+}
+
+function barcodeSheet(ctx, initial = null, warn = '') {
   const sh = openSheet(`<div class="stack">
-    <p class="small muted">Foto des Barcodes aufnehmen oder auswählen. Live-Kamera ist in dieser Umgebung nicht verfügbar; die Bilderkennung läuft lokal auf deinem Gerät.</p>
-    <label class="btn primary block">${icon('camera')}Barcode fotografieren<input type="file" accept="image/*" capture="environment" id="bc-f" hidden></label>
+    <p class="small muted">Kamera auf den Strichcode richten oder ein Foto auswählen. Die Erkennung läuft lokal auf deinem Gerät.</p>
+    ${warn ? `<p class="note warn">${esc(warn)}</p>` : ''}
+    <div class="row nowrap"><button class="btn primary grow" data-scan>${icon('barcode')}Barcode scannen</button><label class="btn icon" aria-label="Foto vom Barcode auswählen">${icon('upload')}<input type="file" accept="image/*" id="bc-f" hidden></label></div>
     <div class="row nowrap"><input class="input" id="bc-n" inputmode="numeric" placeholder="oder Nummer eintippen" maxlength="14" aria-label="Barcode-Nummer"><button class="btn" data-go>Suchen</button></div>
     <div id="bc-out" aria-live="polite"></div></div>`, { title: 'Barcode' });
   const out = sh.el.querySelector('#bc-out');
@@ -169,14 +185,24 @@ function barcodeSheet(ctx) {
     if (!validGTIN(code)) { out.innerHTML = `<p class="note warn">„${esc(code)}“ ist keine gültige GTIN/EAN (Prüfziffer). Bitte erneut scannen oder Nummer prüfen.</p>`; return; }
     const own = ownFoods().find(f => f.gtin === code) || app.foods.find(f => f.gtin === code);
     if (own) { sh.close(); amountSheet({ ...own, _src: 'own' }, { ...ctx, source: 'barcode' }); return; }
+    out.innerHTML = '<p class="muted small">Suche Produkt …</p>';
+    const off = await serverProduct(code);
+    if (off) {
+      sh.close();
+      foodForm({ name: off.name || '', brand: off.brand || null, gtin: code, unit: /ml/i.test(String(off.per || '')) ? 'ml' : 'g', ...Object.fromEntries(NUTRIENTS.map(n => [n.k, typeof off[n.k] === 'number' && off[n.k] >= 0 ? off[n.k] : null])),
+        servings: off.serving_g > 0 ? [{ label: 'Portion', g: off.serving_g }] : [], source: 'Open Food Facts (Herstellerangaben, ODbL)',
+        _note: `Gefunden in Open Food Facts (von Freiwilligen erfasste Herstellerangaben, Lizenz ODbL${off.quantity ? `, Packung ${off.quantity}` : ''}). Bitte mit der Verpackung abgleichen – leere Felder sind dort nicht angegeben.` },
+      { title: 'Produkt prüfen', onSaved: f => amountSheet(f, { ...ctx, source: 'barcode' }) });
+      return;
+    }
     const canImg = await aiImages();
     out.innerHTML = `<div class="card raised stack"><p><b>${esc(code)}</b> ist noch nicht in deinen Lebensmitteln.</p>
       <p class="small muted">STRIVON hat keine eigene Produktdatenbank und erfindet keine Nährwerte. Wähle, wie du das Produkt anlegst:</p>
-      ${canImg ? `<label class="btn block">${icon('camera')}Nährwerttabelle fotografieren (KI liest ab)<input type="file" accept="image/*" capture="environment" id="bc-lab" hidden></label>` : ''}
+      ${canImg ? `<button class="btn block" data-lab>${icon('camera')}Nährwerttabelle fotografieren (KI liest ab)</button>` : ''}
       <button class="btn block" data-man>${icon('edit')}Manuell eintragen</button>
       ${aiAvailable() ? `<button class="btn ghost block" data-web>${icon('search')}Im Web nachschlagen (unbestätigt)</button>` : ''}</div>`;
     out.querySelector('[data-man]').onclick = () => { sh.close(); foodForm({ gtin: code }, { onSaved: f => amountSheet(f, { ...ctx, source: 'barcode' }) }); };
-    out.querySelector('#bc-lab')?.addEventListener('change', e => { const file = e.target.files[0]; if (file) { sh.close(); labelOCR(file, code, ctx); } });
+    out.querySelector('[data-lab]')?.addEventListener('click', () => { sh.close(); cameraSheet(ctx, 'label', { gtin: code }); });
     out.querySelector('[data-web]')?.addEventListener('click', () => webLookup(code, out, ctx, sh));
   };
   sh.el.querySelector('#bc-f').onchange = async e => {
@@ -186,6 +212,58 @@ function barcodeSheet(ctx) {
     catch { out.innerHTML = '<p class="note warn">Bild konnte nicht gelesen werden. Nummer bitte eintippen.</p>'; }
   };
   sh.el.querySelector('[data-go]').onclick = () => lookup(sh.el.querySelector('#bc-n').value);
+  sh.el.querySelector('[data-scan]').onclick = () => { sh.close(); cameraSheet(ctx, 'barcode'); };
+  if (initial) { sh.el.querySelector('#bc-n').value = initial; lookup(initial); }
+}
+
+// ------------------------------------------------------------------ Kamera: Barcode, Essen oder Nährwerttabelle
+let lastCamMode = 'meal';
+/** Eigene Kamera mit Rahmen. Nichts wird ohne deine Bestätigung eingetragen. opts.gtin: Etikett zu einem gescannten Barcode. */
+export async function cameraSheet(ctx = { date: localDate(), meal: mealNow() }, startMode = null, { gtin = null } = {}) {
+  const canImg = await aiImages();
+  const asFile = b => b instanceof File ? b : new File([b], 'foto.jpg', { type: 'image/jpeg' });
+  openCamera({
+    mode: startMode || lastCamMode, ai: canImg,
+    onShot: (blob, m) => {
+      lastCamMode = m; const file = asFile(blob);
+      if (m === 'meal') photoAI(file, ctx);
+      else if (m === 'label') labelOCR(file, gtin, ctx);
+      else barcodeFromPhoto(file, ctx, false);
+    },
+    onCode: code => { lastCamMode = 'barcode'; barcodeSheet(ctx, code); },
+    onGallery: async (file, m) => {
+      lastCamMode = m;
+      if (m === 'label') return labelOCR(file, gtin, ctx);
+      if (m === 'meal') { let code = null; try { code = await decodeBarcode(file); } catch { code = null; } return code ? barcodeSheet(ctx, code) : photoAI(file, ctx); }
+      barcodeFromPhoto(file, ctx, m !== 'barcode');
+    },
+    onManual: () => barcodeSheet(ctx)
+  });
+}
+
+/** Barcode lokal lesen; im Automatik-Modus sonst die KI fragen, was auf dem Bild ist. */
+async function barcodeFromPhoto(file, ctx, auto) {
+  const sh = openSheet(`<p class="muted" aria-live="polite">${auto ? 'Erkenne, was auf dem Foto ist …' : 'Erkenne Barcode …'}</p>`, { title: auto ? 'Automatisch erkennen' : 'Barcode' });
+  let code = null;
+  try { code = await decodeBarcode(file); } catch { code = null; }
+  if (code) { sh.close(); barcodeSheet(ctx, code); return; }
+  if (!auto) { sh.close(); barcodeSheet(ctx, null, 'Kein Barcode erkannt. Näher heran, scharf und gut beleuchtet fotografieren – oder Nummer eintippen.'); return; }
+  if (!(await aiImages())) { sh.close(); barcodeSheet(ctx, null, 'Kein Barcode erkannt. Mahlzeiten und Nährwerttabellen erkennt nur die KI – die ist hier gerade nicht verfügbar.'); return; }
+  try {
+    const img = (await shrinkImage(file, 1024, 0.8)).blob;
+    const r = await askClaudeJSON('Was zeigt dieses Foto? Antworte NUR mit JSON: {"kind":"meal"|"label"|"barcode"|"other","digits":string|null}. "meal" = Essen/Getränk/Lebensmittel zum Verzehr, "label" = Nährwerttabelle einer Verpackung, "barcode" = Strichcode (dann die Ziffern darunter in digits, sonst null), "other" = nichts davon.', { images: [img], cache: false });
+    sh.close();
+    const kind = r?.kind;
+    if (kind === 'label') return labelOCR(file, null, ctx);
+    if (kind === 'meal') return photoAI(file, ctx);
+    if (kind === 'barcode') {
+      const d = String(r.digits || '').replace(/\D/g, '');
+      // Ziffern der KI nur mit gültiger Prüfziffer übernehmen
+      if (validGTIN(d)) return barcodeSheet(ctx, d);
+      return barcodeSheet(ctx, null, 'Barcode erkannt, aber die Nummer war nicht sicher lesbar. Bitte noch einmal näher fotografieren oder eintippen.');
+    }
+    toast('Auf dem Foto ist weder eine Mahlzeit noch ein Barcode oder eine Nährwerttabelle zu erkennen.', { type: 'err' });
+  } catch (e) { sh.close(); toast(aiErrorText(e), { type: 'err' }); }
 }
 
 async function webLookup(code, out, ctx, sh) {
@@ -213,14 +291,19 @@ async function labelOCR(file, gtin, ctx) {
 }
 
 // ------------------------------------------------------------------ KI: Foto / Text
-function reviewItems(items, { ctx, source, title, preview = null, notes = '' }) {
-  // items: [{name, grams, kcal, protein, carbs, fat, confidence, match?}]
+async function reviewItems(items, { ctx, source, title, preview = null, notes = '' }) {
+  // items: [{name, grams, kcal, protein, carbs, fat, confidence, match?}] – Datenbank vor KI-Werten (KI erkennt, Datenbank liefert)
+  try {
+    const { rankMatches } = await import('../core/mealcalc.js');
+    const own = ownFoods().map(f => ({ ...f, db: 'own' }));
+    for (const it of items) { it._src = source; if (it.match) continue; const c = rankMatches({ name: it.name, state: 'unknown' }, { own, foods: app.foods })[0]; if (c?.fit === 'gut') it.match = c.food; }
+  } catch { /* ohne Zuordnung weiter */ }
   const sh = openSheet(`<div class="stack"><p class="note">${source === 'ai_photo' ? 'Schätzung aus dem Foto. Portionsgrößen sind auf Bildern schwer zu erkennen – bitte Mengen prüfen.' : 'Erkannt aus deiner Beschreibung. Werte aus dem Basiskatalog, wo möglich; sonst KI-Schätzung.'}</p>
     ${preview ? `<img src="${preview}" alt="Dein Foto" style="width:100%;max-height:240px;object-fit:cover;border-radius:16px">` : ''}${notes ? `<p class="small muted">${esc(notes)}</p>` : ''}
     <div id="ri"></div><div id="ri-sum"></div>
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-close>Verwerfen</button><button class="btn primary" data-ok>${icon('check')}Alle eintragen</button></div></div>`, { title });
   const drawItems = () => {
-    sh.el.querySelector('#ri').innerHTML = items.map((it, i) => `<div class="card tight" data-i="${i}" style="margin-bottom:8px"><div class="row between nowrap"><div class="grow"><label class="switch" style="min-height:0"><span><b>${esc(it.name)}</b><br><span class="tiny">${it.match ? `Basiskatalog: ${esc(it.match.name)}` : `KI-Schätzung${it.confidence ? ` · Sicherheit ${esc(it.confidence)}` : ''}`}</span></span><input type="checkbox" data-on ${it.off ? '' : 'checked'}></label></div></div>
+    sh.el.querySelector('#ri').innerHTML = items.map((it, i) => `<div class="card tight" data-i="${i}" style="margin-bottom:8px"><div class="row between nowrap"><div class="grow"><label class="switch" style="min-height:0"><span><b>${esc(it.name)}</b><br><span class="tiny">${it.match ? `${it.match.db === 'own' ? 'Eigenes Lebensmittel' : 'Basiskatalog'}: ${esc(it.match.name)}` : `KI-Notfallschätzung (kein Datenbanktreffer)${it.confidence ? ` · Sicherheit ${esc(it.confidence)}` : ''}`}</span></span><input type="checkbox" data-on ${it.off ? '' : 'checked'}></label></div></div>
       <div class="row nowrap" style="margin-top:6px"><input class="input" data-g inputmode="decimal" value="${fmtNum(it.grams || 0, 0)}" aria-label="Menge in Gramm" style="width:100px"><span class="small muted">g · ${fmtV(itemVals(it).kcal, 'kcal')} kcal · P ${fmtV(itemVals(it).protein, 'protein')}</span></div></div>`).join('');
     const tot = totals(items.filter(x => !x.off).map(x => ({ food: itemSnap(x), amount: x.grams || 0 })));
     sh.el.querySelector('#ri-sum').innerHTML = `<p class="small"><b>Summe:</b> ${fmtV(tot.kcal.value, 'kcal')} kcal · P ${fmtV(tot.protein.value, 'protein')} · KH ${fmtV(tot.carbs.value, 'carbs')} · F ${fmtV(tot.fat.value, 'fat')}</p>`;
@@ -234,34 +317,25 @@ function reviewItems(items, { ctx, source, title, preview = null, notes = '' }) 
   drawItems();
   sh.el.querySelector('[data-ok]').onclick = () => {
     const chosen = items.filter(x => !x.off && x.grams > 0);
-    for (const it of chosen) store.put('foodlog', { id: uid('fl'), date: ctx.date, meal: ctx.meal, food: itemSnap(it), servings: [], amount: round(it.grams, 1), source: it.match ? 'catalog' : source, est: !it.match });
+    for (const it of chosen) store.put('foodlog', { id: uid('fl'), date: ctx.date, meal: ctx.meal, food: itemSnap(it), servings: [], amount: round(it.grams, 1), source: it.match ? (it.match.db === 'own' ? 'own' : 'catalog') : source, est: true });
     sh.close(); toast(`${chosen.length} Einträge gespeichert.`, { type: 'ok' });
   };
 }
 function itemSnap(it) {
   if (it.match) return snapshot(it.match);
   const per = it.grams > 0 ? 100 / it.grams : 0;
-  const f = { id: uid('aif'), name: it.name, per: 100, unit: 'g', source: SRC.ai_photo };
+  const f = { id: uid('aif'), name: it.name, per: 100, unit: 'g', source: `${SRC[it._src] || SRC.ai_text} – KI-Notfallschätzung, keine Datenbank` };
   for (const k of ['kcal', 'protein', 'carbs', 'fat']) f[k] = typeof it[k] === 'number' && per ? round(it[k] * per, 2) : null;
   return snapshot(f);
 }
 function itemVals(it) { return scale(itemSnap(it), it.grams || 0); }
 
 export function mealNow() { const h = new Date().getHours(); return h < 10 ? 'breakfast' : h < 14 ? 'lunch' : h < 20 ? 'dinner' : 'snack'; }
-/** Fotomodus: Bild → KI-Schätzung → Prüfen → Speichern. Nichts wird ohne Bestätigung eingetragen. */
+/** Fotomodus: mehrstufige Analyse (js/views/mealscan.js) – KI erkennt, Datenbank liefert, Code rechnet. Nichts wird ohne Bestätigung eingetragen. */
 export async function photoAI(file, ctx = { date: localDate(), meal: mealNow() }) {
   if (!aiAvailable()) { toast(standalone() ? 'Die Foto-Analyse ist auf der Webseite noch nicht verfügbar.' : 'Die Foto-Analyse nutzt Claude und ist nur verfügbar, wenn STRIVON angemeldet in Claude geöffnet ist.', { type: 'err' }); return; }
-  let preview = null;
-  try { preview = URL.createObjectURL(file); } catch { /* */ }
-  const sh = openSheet(`${preview ? `<img src="${preview}" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:16px;margin-bottom:12px">` : ''}<p class="muted" aria-live="polite"><span class="btn loading" style="background:none;width:24px;min-height:24px;padding:0;vertical-align:middle"></span> Foto wird analysiert … (meist 10–40 s)</p>`, { title: 'Mahlzeit erkennen' });
-  try {
-    const img = (await shrinkImage(file, 1280, 0.85)).blob;
-    const r = await askClaudeJSON('Schätze die Bestandteile dieser Mahlzeit. Antworte NUR mit JSON: {"items":[{"name":string (deutsch),"grams":number,"kcal":number,"protein":number,"carbs":number,"fat":number,"confidence":"niedrig"|"mittel"|"hoch"}],"notes":string}. Werte gelten für die geschätzte Menge. Wenn keine Mahlzeit erkennbar: {"items":[],"notes":"…"}.', { images: [img], cache: false });
-    sh.close();
-    const items = (r?.items || []).filter(x => x && x.name).slice(0, 12).map(x => ({ name: String(x.name).slice(0, 80), grams: Number(x.grams) || 100, kcal: num(x.kcal), protein: num(x.protein), carbs: num(x.carbs), fat: num(x.fat), confidence: x.confidence }));
-    if (!items.length) { toast(r?.notes ? `Keine Mahlzeit erkannt: ${String(r.notes).slice(0, 120)}` : 'Keine Mahlzeit erkannt.', { type: 'err' }); return; }
-    reviewItems(items, { ctx, source: 'ai_photo', title: 'Erkannt – bitte prüfen', preview, notes: typeof r?.notes === 'string' ? r.notes.slice(0, 240) : '' });
-  } catch (e) { sh.close(); toast(aiErrorText(e), { type: 'err' }); }
+  const { analyzeMeal } = await import('./mealscan.js');
+  return analyzeMeal([file], ctx, { onBarcode: () => cameraSheet(ctx, 'barcode'), onRetake: () => cameraSheet(ctx, 'meal') });
 }
 const num = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
 
@@ -289,12 +363,12 @@ export async function addSheet(ctx) {
   const sh = openSheet(`<div class="stack">
     <input class="input" type="search" id="as-q" placeholder="Lebensmittel suchen" aria-label="Lebensmittel suchen" autocomplete="off">
     <div class="row" style="gap:6px">
-      <button class="btn small" data-a="barcode">${icon('barcode')}Barcode</button>
-      ${canImg ? `<label class="btn small">${icon('camera')}Foto (KI)<input type="file" accept="image/*" capture="environment" id="as-photo" hidden></label>` : ''}
+      <button class="btn small primary" data-a="camera">${icon('camera')}Kamera</button>
+      <button class="btn small" data-a="barcode">${icon('barcode')}Nummer</button>
       ${aiAvailable() ? `<button class="btn small" data-a="text">${icon('mic')}Beschreiben (KI)</button>` : ''}
       <button class="btn small" data-a="manual">${icon('edit')}Neu anlegen</button>
       <button class="btn small ghost" data-a="quick">kcal schnell</button></div>
-    ${!aiAvailable() ? (standalone() ? '<p class="tiny">KI-Erfassung (Foto, Text, Etikett) ist auf der Webseite noch nicht verfügbar.</p>' : '<p class="tiny">KI-Erfassung (Foto, Text, Etikett) ist verfügbar, wenn STRIVON angemeldet in Claude geöffnet ist.</p>') : ''}
+    ${!aiAvailable() ? (standalone() ? '<p class="tiny">KI-Erfassung (Foto, Text, Etikett) ist auf dieser Webseite noch nicht eingerichtet. Barcode, Suche und manuelle Eingabe funktionieren.</p>' : '<p class="tiny">KI-Erfassung (Foto, Text, Etikett) ist verfügbar, wenn STRIVON angemeldet in Claude geöffnet ist.</p>') : ''}
     <div id="as-list"></div>
     <p class="tiny">Basiskatalog: ${esc(app.foodSource?.label || 'generische Durchschnittswerte')}${app.foodSource?.note ? ' – ' + esc(app.foodSource.note) : ''}</p></div>`, { title: `Hinzufügen · ${MEALS.find(m => m.k === ctx.meal)?.name || ''}` });
   const list = sh.el.querySelector('#as-list');
@@ -321,6 +395,7 @@ export async function addSheet(ctx) {
     if (r) { const en = store.get('foodlog', r.dataset.recent); sh.close(); amountSheet({ ...en.food, servings: en.servings, _src: en.source }, { ...ctx, source: en.source }); return; }
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     if (a === 'barcode') { sh.close(); barcodeSheet(ctx); }
+    if (a === 'camera') { sh.close(); cameraSheet(ctx); }
     if (a === 'manual') { sh.close(); foodForm({ name: sh.el.querySelector('#as-q').value.trim() }, { onSaved: food => amountSheet(food, { ...ctx, source: 'own' }) }); }
     if (a === 'text') {
       sh.close();
@@ -343,8 +418,35 @@ export async function addSheet(ctx) {
       };
     }
   });
-  sh.el.querySelector('#as-photo')?.addEventListener('change', e => { const file = e.target.files[0]; if (file) { sh.close(); photoAI(file, ctx); } });
   setTimeout(() => sh.el.querySelector('#as-q')?.focus(), 60);
+}
+
+// ------------------------------------------------------------------ Nahrungsergänzung (nur Abhaken)
+const supps = () => store.meta('supplements', []) || [];
+function suppCard(dm) {
+  const list = supps();
+  if (!list.length) return `<div class="card tight row between supp-card" style="margin-top:12px">${icon('check')}<span class="grow small"><b>Nahrungsergänzung abhaken</b><br><span class="muted">z. B. Kreatin, Vitamin D, Omega-3</span></span><button class="btn small" data-act="suppedit">Einrichten</button><button class="btn icon ghost small" data-act="suppoff" aria-label="Ausblenden">${icon('x')}</button></div>`;
+  const taken = new Set(dm.supps || []);
+  return `<div class="card tight supp-card" style="margin-top:12px"><div class="row between"><b class="small">Nahrungsergänzung · ${[...taken].filter(id => list.some(s => s.id === id)).length}/${list.length}</b><button class="btn icon ghost small" data-act="suppedit" aria-label="Liste bearbeiten">${icon('settings')}</button></div>
+    <div class="chips" style="margin-top:8px">${list.map(s => `<button class="chip supp" data-act="supp" data-id="${esc(s.id)}" aria-pressed="${taken.has(s.id)}">${taken.has(s.id) ? icon('check', 'width="14" height="14"') : ''}${esc(s.name)}${s.dose ? ` <span class="tiny">${esc(s.dose)}</span>` : ''}</button>`).join('')}</div></div>`;
+}
+function suppSheet() {
+  const draw = () => {
+    const list = supps();
+    sh.el.querySelector('#sp-list').innerHTML = list.length ? list.map(s => `<div class="li"><span class="grow"><span class="ttl">${esc(s.name)}</span>${s.dose ? `<br><span class="sub">${esc(s.dose)}</span>` : ''}</span><button class="btn icon ghost small" data-del="${esc(s.id)}" aria-label="${esc(s.name)} entfernen">${icon('trash')}</button></div>`).join('') : '<p class="small muted">Noch nichts eingetragen.</p>';
+  };
+  const sh = openSheet(`<div class="stack"><div class="list" id="sp-list"></div>
+    <form class="stack" id="sp-f"><div class="grid2"><label class="field"><span>Name</span><input class="input" name="n" maxlength="40" placeholder="z. B. Kreatin" required></label><label class="field"><span>Menge (optional)</span><input class="input" name="d" maxlength="30" placeholder="z. B. 5 g"></label></div>
+    <button class="btn">${icon('plus')}Hinzufügen</button></form>
+    <p class="tiny">Nur zum Abhaken, was du ohnehin nimmst – STRIVON empfiehlt keine Nahrungsergänzung und prüft keine Dosierungen oder Wechselwirkungen. Fragen dazu bitte an Ärztin/Arzt oder Apotheke.</p></div>`, { title: 'Nahrungsergänzung' });
+  draw();
+  sh.el.querySelector('#sp-f').onsubmit = e => {
+    e.preventDefault(); const fd = new FormData(e.target); const n = String(fd.get('n') || '').trim(); if (!n) return;
+    const list = supps(); if (list.length >= 15) { toast('Höchstens 15 Einträge.', { type: 'err' }); return; }
+    store.setMeta('supplements', [...list, { id: uid('sp'), name: n.slice(0, 40), dose: String(fd.get('d') || '').trim().slice(0, 30) }]);
+    e.target.reset(); draw();
+  };
+  sh.el.querySelector('#sp-list').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; store.setMeta('supplements', supps().filter(s => s.id !== b.dataset.del)); draw(); };
 }
 
 // ------------------------------------------------------------------ Tagesansicht
@@ -355,15 +457,18 @@ export function nutrition(el, param) {
     const p = prefs();
     const es = entriesFor(date);
     const t = totals(es);
-    const goals = store.meta('nutritionGoals', {});
-    const water = store.get('metrics', date)?.water_ml || 0;
+    const goals = goalsFor(date);
+    const dm = store.get('metrics', date) || {};
+    const water = dm.water_ml || 0;
     const n = mod('gamification') ? foodStreak(new Set(store.all('foodlog').map(e => e.date)), localDate()) : null;
     el.innerHTML = `${pageHead('Ernährung', 'Journal · freiwillig, ohne Bewertung', `${n != null ? `<span class="pill n-streak" title="Tage in Folge mit mindestens einem Eintrag" aria-label="${n} ${n === 1 ? 'Tag' : 'Tage'} in Folge mit Einträgen">${icon('flame')}<b class="tnum">${n}</b></span>` : ''}<button class="btn icon ghost" data-act="goals" aria-label="Ziele und Anzeige">${icon('settings')}</button><a class="btn ghost small" href="#recipes">${icon('list')}Rezepte</a>`)}
       ${dayStrip(date)}${nutritionCards(date, es, t, goals, p)}
-      <div class="card photo-cta" style="margin-top:12px"><div class="row nowrap"><span class="thumb big">${icon('camera')}</span><div class="grow"><h3>Essen fotografieren</h3><p class="small muted">Die KI erkennt Bestandteile und schätzt Mengen und Nährwerte. Du prüfst alles, bevor es gespeichert wird.</p></div></div>
-        ${aiAvailable() ? `<div class="row" style="margin-top:12px"><label class="btn primary grow">${icon('camera')}Foto aufnehmen<input type="file" accept="image/*" capture="environment" data-photo hidden></label><label class="btn grow">${icon('upload')}Aus Galerie<input type="file" accept="image/*" data-photo hidden></label></div>`
-          : `<p class="note" style="margin-top:12px">${standalone() ? 'Die Foto-Analyse ist auf der Webseite noch nicht verfügbar.' : 'Die Foto-Analyse nutzt Claude und ist nur verfügbar, wenn STRIVON angemeldet in Claude geöffnet ist.'} Suche, Barcode und manuelle Eingabe funktionieren immer.</p>`}</div>
-      ${p.water ? `<div class="card tight row between" style="margin-top:12px">${icon('drop', 'style="color:var(--m-water)"')}<span class="grow"><b class="tnum">${fmtNum(water / 1000, 2)} l</b> <span class="small muted">/ ${fmtNum((p.waterGoal || 2000) / 1000, 1)} l Wasser</span></span><button class="btn small ghost" data-act="water" data-d="-250" aria-label="250 ml weniger">−</button><button class="btn small" data-act="water" data-d="250">+250 ml</button></div>` : ''}
+      <div class="card photo-cta" style="margin-top:12px"><div class="row nowrap"><span class="thumb big">${icon('camera')}</span><div class="grow"><h3>Mahlzeit erfassen</h3><p class="small muted">Kamera: Barcode, Essen oder Nährwerttabelle – STRIVON erkennt, was es ist. Du prüfst alles, bevor es gespeichert wird.</p></div></div>
+        <div class="row" style="margin-top:12px"><button class="btn primary grow" data-act="camera">${icon('camera')}Kamera</button><button class="btn grow" data-act="add" data-meal="${date === localDate() ? mealNow() : 'snack'}">${icon('search')}Suchen</button></div></div>
+      <div class="card cx-ideas" style="margin-top:12px"><div class="row between"><h3>Ideen</h3><span class="small muted">Basiskatalog${aiAvailable() ? ' + KI' : ''}</span></div>
+        <div class="cx-idea-grid"><button class="tile link" data-act="idea" data-k="left">${icon('spark')}<b>Was esse ich noch?</b><span>passend zu deinem Rest</span></button><button class="tile link" data-act="idea" data-k="fridge">${icon('camera')}<b>Kühlschrank</b><span>Rezeptideen aus Zutaten</span></button><a class="tile link" href="#essensplan">${icon('calendar')}<b>Wochen-Essensplan</b><span>mit Einkaufsliste</span></a><button class="tile link" data-act="idea" data-k="menu">${icon('list')}<b>Speisekarte</b><span>Auswahlhilfe</span></button></div></div>
+      ${p.water ? `<div class="card tight row between" style="margin-top:12px">${icon('drop', 'style="color:var(--m-water)"')}<span class="grow"><b class="tnum">${fmtNum(water / 1000, 2)} l</b> <span class="small muted">/ ${fmtNum((goals.water_ml || p.waterGoal || 2000) / 1000, 1)} l Wasser${goals.dayType === 'training' ? ' · Trainingstag' : ''}</span></span><button class="btn small ghost" data-act="water" data-d="-250" aria-label="250 ml weniger">−</button><button class="btn small" data-act="water" data-d="250">+250 ml</button></div>` : ''}
+      ${p.supps !== false ? suppCard(dm) : ''}
       <div class="stack" style="margin-top:12px">${MEALS.map(m => {
         const me = es.filter(e => e.meal === m.k);
         const mt = totals(me);
@@ -386,38 +491,18 @@ export function nutrition(el, param) {
     copyy: b => { const src = entriesFor(addDays(date, -1)).filter(e => e.meal === b.dataset.meal); for (const e of src) store.put('foodlog', { ...e, id: uid('fl'), date, source: 'copy', created_at: undefined }); toast(`${src.length} Einträge kopiert.`, { type: 'ok' }); },
     water: b => { const cur = store.get('metrics', date) || { id: date, date }; const v = Math.max(0, (cur.water_ml || 0) + Number(b.dataset.d)); store.put('metrics', { ...cur, water_ml: v }); },
     goals: () => goalsSheet(),
+    supp: b => { const cur = store.get('metrics', date) || { id: date, date }; const set = new Set(cur.supps || []); set.has(b.dataset.id) ? set.delete(b.dataset.id) : set.add(b.dataset.id); store.put('metrics', { ...cur, supps: [...set] }); },
+    suppedit: () => suppSheet(),
+    suppoff: () => { setPrefs({ supps: false }); toast('Ausgeblendet – unter Ziele & Anzeige wieder einschaltbar.'); draw(); },
+    camera: () => cameraSheet({ date, meal: date === localDate() ? mealNow() : 'snack' }),
+    idea: b => import('./nutri-ai.js').then(m => m.openIdea(b.dataset.k, { date })),
     ngoals: () => goalsSheet()
   });
-  el.addEventListener('change', e => { if (e.target.matches('[data-photo]')) { const f = e.target.files?.[0]; e.target.value = ''; if (f) photoAI(f, { date, meal: date === localDate() ? mealNow() : 'snack' }); } });
   el.addEventListener('click', e => { const b = e.target.closest('[data-entry]'); if (b) { const en = store.get('foodlog', b.dataset.entry); if (en) amountSheet(null, { entry: en }); } });
   const offS = store.on(c => { if (c === 'foodlog' || c === 'metrics' || c === 'meta' || c === 'foods') draw(); });
   const onCap = () => draw();
   document.addEventListener('athvx:cap', onCap);
   return () => { off(); offS(); document.removeEventListener('athvx:cap', onCap); };
-}
-
-export function goalsSheet() {
-  const g = store.meta('nutritionGoals', {});
-  const np = store.meta('nutritionPrefs', {});
-  const p = prefs();
-  const sh = openSheet(`<form class="stack"><p class="small muted">Ziele sind optional. STRIVON berechnet keine Diätziele für dich; trage Werte ein, die du z. B. mit Fachleuten festgelegt hast.</p>
-    <div class="grid2">${[['kcal', 'Energie (kcal)'], ['protein', 'Protein (g)'], ['carbs', 'Kohlenhydrate (g)'], ['fat', 'Fett (g)']].map(([k, l]) => `<label class="field"><span>${l}</span><input class="input" name="${k}" inputmode="numeric" value="${g[k] ?? ''}" placeholder="kein Ziel"></label>`).join('')}</div>
-    <label class="field"><span>Wasserziel (ml)</span><input class="input" name="water" inputmode="numeric" value="${p.waterGoal || 2000}"></label>
-    <label class="switch"><span>Kalorien anzeigen</span><input type="checkbox" name="se" ${p.showEnergy ? 'checked' : ''}></label>
-    <label class="switch"><span>Makros anzeigen</span><input type="checkbox" name="sm" ${p.showMacros ? 'checked' : ''}></label>
-    <label class="switch"><span>Wasser-Tracker</span><input type="checkbox" name="sw" ${p.water ? 'checked' : ''}></label>
-    <label class="field"><span>Ernährungsweise</span><select class="input" name="diet">${[['omni', 'Alles'], ['vegetarian', 'Vegetarisch'], ['vegan', 'Vegan']].map(([k, l]) => `<option value="${k}" ${np.diet === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label class="field"><span>Allergie-Stichwörter (kommagetrennt)</span><input class="input" name="all" value="${esc(np.allergies || '')}" placeholder="z. B. Erdnuss, Laktose"></label>
-    <p class="tiny">Stichwörter werden nur mit Lebensmittelnamen abgeglichen. Das ersetzt keine Prüfung der Zutatenliste.</p>
-    <button class="btn primary">Speichern</button></form>`, { title: 'Ziele & Anzeige' });
-  sh.el.querySelector('form').onsubmit = e => {
-    e.preventDefault(); const fd = new FormData(e.target);
-    const ng = {}; for (const k of ['kcal', 'protein', 'carbs', 'fat']) { const v = parseNum(fd.get(k)); if (v > 0 && v < 20000) ng[k] = Math.round(v); }
-    store.setMeta('nutritionGoals', ng);
-    store.setMeta('nutritionPrefs', { diet: fd.get('diet') || 'omni', allergies: String(fd.get('all') || '').slice(0, 300) });
-    setPrefs({ waterGoal: Math.max(250, Math.min(8000, parseNum(fd.get('water')) || 2000)), showEnergy: !!fd.get('se'), showMacros: !!fd.get('sm'), water: !!fd.get('sw') });
-    sh.close(); toast('Gespeichert.', { type: 'ok' });
-  };
 }
 
 // ------------------------------------------------------------------ Rezepte & Einkaufsliste
