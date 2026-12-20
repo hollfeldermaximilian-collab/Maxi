@@ -22,6 +22,22 @@ Technisch bleibt sie davon getrennt:
 | `MI_SEITE=strivon` | `https://<MI_DOMAIN>/` zeigt STRIVON statt der Finanzseite (`www.` und `http://` leiten dorthin um) |
 | optional eigene Domain | `https://<STRIVON_DOMAIN>/` (`www.` und `http://` leiten dorthin um) |
 
+**Folgen von `MI_SEITE=strivon` für die Finanzseite** (geprüft mit der Finanz-Sitzung; `hauptdomain` zeigt sie vor
+der Rückfrage an):
+
+1. Sie ist praktisch nicht mehr nutzbar: Anmelden (Börsenpass, Inhaber, Gäste) geht nur über `https://MI_DOMAIN`;
+   der `:80`-Block weist alles außer GET/HEAD ab, und sein Hinweis „Anmelden … über https://MI_DOMAIN“ zeigt dann
+   auf STRIVON. `malinpaulainvestieren codes` erzeugt weiter Codes, die nichts nützen.
+2. Links in Mails und Push-Nachrichten (`PUBLIC_BASE_URL/alerts?id=…`, `/email-bestaetigen`,
+   `/passwort-zuruecksetzen`, `/passwort-vergessen`) landen über die Weiterleitung unbekannter Pfade auf der
+   STRIVON-Startseite.
+3. Worker und Jobs laufen weiter (Yahoo-Abrufe bis 90/Min., Nachrichten, Alarme, Sicherungen) und kosten Last.
+   Ob die Finanz-Dienste gestoppt werden, ist eine eigene Entscheidung.
+
+Hinweis: Wird Caddy außerhalb von Compose gestartet, darf `MI_SEITE` nicht leer gesetzt sein (`{$MI_SEITE:finanz}`
+greift nur, wenn die Variable fehlt; leer → „File to import not found: seite_“). Compose fängt das mit
+`${MI_SEITE:-finanz}` ab.
+
 Mit `MI_SEITE=strivon` laufen API, Worker und Datenbank der Finanzseite unverändert weiter; nur die Hauptdomain
 leitet nicht mehr zu ihnen. Über die Server-IP (`http://<Server-IP>/`, nur lesen) und für den Gesundheitscheck
 von `update-server.sh` bleibt die Finanzseite erreichbar. Unbekannte Pfade (alte Links wie `/alerts`) leiten auf
@@ -33,7 +49,8 @@ entfernen ihn, sobald die Datei 404 liefert; er hat keine Seiten-Caches.
 ```
 malinpaulainvestieren update                         # bringt STRIVON auf den Server (einmalig bzw. bei jeder neuen Version)
 malinpaulainvestieren strivon                        # Stand: Vorschau, Hauptdomain, Domain, DNS, Impressum, Sichtbarkeit
-malinpaulainvestieren strivon hauptdomain            # STRIVON auf malinpaulainvestieren.com (fragt fehlendes Impressum ab)
+malinpaulainvestieren strivon hauptdomain            # STRIVON auf malinpaulainvestieren.com (zeigt die Folgen, fragt nach,
+                                                     # fragt fehlendes Impressum ab; --ja = ohne Rückfrage)
 malinpaulainvestieren strivon hauptdomain --aus      # Hauptdomain zeigt wieder die Finanzseite
 malinpaulainvestieren strivon domain strivon-app.de  # optional zusätzliche eigene Domain (DNS: A-Einträge @ und www → Server-IP)
 malinpaulainvestieren strivon impressum              # Impressum eintragen (Name, Anschrift, E-Mail …)

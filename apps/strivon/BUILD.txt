@@ -1,2 +1,2 @@
 STRIVON Web-Version 1.0.0
-gebaut 2026-12-20T12:56Z aus app/ (tools/build-web.sh)
+gebaut 2026-12-20T13:26Z aus app/ (tools/build-web.sh)

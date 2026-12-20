@@ -3,7 +3,8 @@
 #
 #   malinpaulainvestieren strivon                      Stand anzeigen (Adresse, Impressum, Sichtbarkeit, DNS)
 #   malinpaulainvestieren strivon hauptdomain          STRIVON auf der Hauptdomain (MI_DOMAIN) zeigen statt der
-#                                                      Finanzseite (fragt vorher das Impressum ab, falls es fehlt)
+#                                                      Finanzseite (erklärt die Folgen, fragt nach, fragt ein
+#                                                      fehlendes Impressum ab; --ja = ohne Rückfrage)
 #   malinpaulainvestieren strivon hauptdomain --aus    Hauptdomain zeigt wieder die Finanzseite
 #   malinpaulainvestieren strivon domain strivon-app.de   zusätzlich eine eigene Domain setzen (HTTPS automatisch)
 #   malinpaulainvestieren strivon domain --entfernen   Domain wieder entfernen (nur IP-Vorschau)
@@ -222,7 +223,19 @@ cmd_hauptdomain() {
       begin_change; env_set MI_SEITE finanz; apply_change haupt_zeigt_finanz
       local ip; ip="$(server_ipv4)"
       ok "https://$MI zeigt wieder die Finanzseite. STRIVON bleibt unter http://${ip:-<Server-IP>}/strivon/ erreichbar." ;;
-    "")
+    ""|--ja)
+      if [ "$(env_get MI_SEITE)" = strivon ]; then ok "https://$MI zeigt bereits STRIVON."; return 0; fi
+      printf '\n%sVor dem Umschalten:%s\n' "$B" "$N"
+      info "- Die Finanzseite ist danach praktisch nicht mehr nutzbar: Anmelden (Börsenpass, Inhaber, Gäste) geht"
+      info "  nur über https://$MI. Über die Server-IP ist sie nur noch ohne Anmeldung erreichbar."
+      info "- Links in Alarm-, Bestätigungs- und Passwort-Mails sowie Push-Nachrichten führen zur STRIVON-Startseite."
+      info "- Die Finanz-Dienste laufen weiter (Kursabrufe, Nachrichten, Alarme, Sicherungen) und belasten den Server."
+      info "- Zurück jederzeit: malinpaulainvestieren strivon hauptdomain --aus"
+      if [ "${1:-}" != --ja ]; then
+        { : > /dev/tty; } 2>/dev/null || die "Ohne Terminal bitte bestätigen mit: malinpaulainvestieren strivon hauptdomain --ja"
+        local antwort; ask antwort "Jetzt umschalten? (ja/nein)" "nein"
+        case "$antwort" in j|J|ja|Ja|JA) ;; *) info "Nichts geändert."; return 0 ;; esac
+      fi
       if ! impressum_komplett; then
         info "Vor dem Umschalten braucht STRIVON ein Impressum (Pflicht für eine öffentliche Webseite)."
         impressum_fragen
@@ -232,9 +245,9 @@ cmd_hauptdomain() {
       env_set MI_SEITE strivon
       apply_change haupt_zeigt_strivon
       ok "https://$MI zeigt jetzt STRIVON (www.$MI leitet dorthin um)."
-      info "Die Finanz-Dienste laufen im Hintergrund weiter, ihre Daten bleiben erhalten."
+      info "Die Finanz-Dienste laufen im Hintergrund weiter, ihre Daten bleiben erhalten (Anmelden dort geht nicht mehr)."
       info "Zurück zur Finanzseite: malinpaulainvestieren strivon hauptdomain --aus" ;;
-    *) die "Unbekannt: $1 (ohne Zusatz = STRIVON zeigen, --aus = Finanzseite)" ;;
+    *) die "Unbekannt: $1 (ohne Zusatz = STRIVON zeigen, --ja = ohne Rückfrage, --aus = Finanzseite)" ;;
   esac
 }
 
