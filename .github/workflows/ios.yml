@@ -69,7 +69,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" \
             STRIVON_BUNDLE_ID="$STRIVON_BUNDLE_ID" \
             CODE_SIGNING_ALLOWED=NO \
-            build | tee "$RUNNER_TEMP/build.log" | grep -E "error:|warning: .*StrivonNative|BUILD (SUCCEEDED|FAILED)" || true
+            build | tee "$RUNNER_TEMP/build.log" | grep -E "error:|/App/App/[^ ]*: warning:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/build.log"
 
       - name: Build-Protokoll bei Fehler
