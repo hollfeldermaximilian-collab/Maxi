@@ -1,5 +1,6 @@
 // STRIVON Coach – was Strivon weiß und wie er antwortet.
-// 1) Eingebautes App-Wissen (nur Fakten, die die STRIVON-App wirklich hat) – funktioniert ohne KI und offline.
+// 1) Eingebautes App-Wissen (nur Fakten, die die STRIVON-App wirklich hat; Stand wie apps/strivon/js/core/coachkb.js auf main)
+//    – funktioniert ohne KI und offline.
 // 2) Geführter Trainingsplan-Assistent (Ziel → Erfahrung → Tage → Minuten → Ort) mit regelbasiertem Plan.
 // 3) Optional: freie Fragen an eine KI über `ask(messages, {onText, signal})` (in der App: strivon-api).
 // Stil (locker | streng | sachlich) ändert nur den Ton, nie Fakten oder Sicherheitsregeln.
@@ -43,74 +44,80 @@ const PLAN_CHIP = { label: 'Plan mit mir erstellen', act: 'plan' };
 // ------------------------------------------------------------------ App-Wissen
 // keys: Wörter/Wortteile (nach norm), w: Gewicht. text(style) liefert die Antwort.
 const KB = [
-  { id: 'hallo', keys: [' hallo ', ' hi ', ' hey ', ' servus ', ' moin ', ' guten tag ', ' guten morgen ', ' na '], w: 1, mood: 'hallo',
+  { id: 'hallo', keys: [' hallo ', ' hi ', ' hey ', ' servus ', ' moin ', ' guten tag ', ' guten morgen ', ' guten abend '], w: 1, mood: 'hallo',
     text: s => s === 'sachlich' ? 'Hallo. Ich bin Strivon, dein Coach in STRIVON. Frag mich zur App oder lass uns einen Trainingsplan bauen.'
       : s === 'streng' ? 'Da bist du ja. Ich bin Strivon, dein Coach. Wir machen dich stärker – fangen wir an.'
         : 'Hey! Ich bin Strivon, dein Coach. Frag mich alles zur App – oder lass uns gleich deinen Trainingsplan bauen.',
     chips: [PLAN_CHIP, QUICK[1], QUICK[2]] },
   { id: 'wer', keys: ['wer bist', 'was bist', 'wie heisst', 'dein name', 'panther', 'warum ein', 'bist du ein'], w: 2, mood: 'power',
-    text: () => 'Ich bin Strivon – ein schwarzer Panther und dein Coach in STRIVON. Panther sind lautlos, schnell und unglaublich stark; genau so trainieren wir: ruhig, konsequent, ohne Show. Die Kerbe im Ohr? Vom letzten Kreuzheben. Ich erkläre dir die App, baue mit dir Pläne und feuere dich an. Diagnosen stelle ich keine.' },
+    text: () => 'Ich bin Strivon – ein muskulöser schwarzer Panther mit grünem Stirnband und dein STRIVON-Coach. Ich erkläre dir die App, baue mit dir einen Trainingsplan und gebe dir Tipps. Übernommen wird nur, was du bestätigst. Diagnosen stelle ich keine. Die Kerbe im Ohr? Vom letzten Kreuzheben.' },
   { id: 'kann', keys: ['was kannst', 'wobei hilfst', 'was machst du', 'hilfe', 'wie hilfst'], w: 2, mood: 'hallo',
-    text: () => 'Ich erkläre dir jede Ecke der App, baue mit dir einen Trainingsplan, sage dir, wann du das Gewicht steigerst, und habe Tipps für Anfänger, müde Tage und Ruhetage. In der App kann ich außerdem deinen Plan anpassen – immer mit Vorschau, du bestätigst.',
+    text: () => 'Ich erkläre dir jede Ecke der App, baue mit dir einen Trainingsplan, sage dir, wann du das Gewicht steigerst, und habe Tipps für Anfänger, müde Tage und Ruhetage. In der App findest du mich auf jeder Seite – tipp mich an und frag einfach.',
     chips: [PLAN_CHIP, QUICK[1], QUICK[2]] },
-  { id: 'app', keys: ['wie funktioniert', 'app', 'aufgebaut', 'navigation', 'menue', 'wo finde', 'bereiche', 'tabs', 'ueberblick', 'erklaer'], w: 1, mood: 'spricht',
-    text: () => 'Unten hast du die Leiste: Heute (dein Tag mit Training und Zielen), Training (Plan, Verlauf, Übungen), das Plus in der Mitte (Schnellmenü), Ernährung, Community und Profil. Übers Plus erreichst du am schnellsten: Training starten, Mahlzeit erfassen, Coach fragen, Kalender und Übungsbibliothek. Ausdauer, Gesundheit und Kalender haben eigene Bereiche.',
+  { id: 'app', keys: ['wie funktioniert', 'app', 'aufgebaut', 'navigation', 'menue', 'wo finde', 'bereiche', 'reiter', 'ueberblick', 'erklaer', 'zurecht'], w: 1, mood: 'spricht',
+    text: () => 'Unten hast du fünf Reiter: Start zeigt deinen Tag – Training, Essen, Fortschritt und „Dein Start“ mit den nächsten Schritten. Training hat deinen Wochenplan, Sportarten, eigene Workouts und alle Übungen. Essen ist dein Ernährungstagebuch mit Suche, Barcode und Kamera, Wasser und Nahrungsergänzung. Verlauf zeigt alle Einheiten, und unter Freunde trainierst du mit anderen.',
     chips: [QUICK[3], QUICK[4], { label: 'Was kostet STRIVON?', send: 'Was kostet STRIVON?' }] },
-  { id: 'start', keys: ['training starten', 'starte ich', 'einheit starten', 'session', 'saetze', 'satz eintragen', 'pausentimer', 'pause timer', 'protokoll'], w: 3, mood: 'pfeift',
-    text: () => 'Tipp unten auf das Plus → „Training starten“. Du nimmst deinen Plan, eine freie Session oder eine Vorlage. Sätze trägst du in Sekunden ein, der Pausentimer läuft mit, und ist ein Gerät besetzt, gibt’s Ersatzübungen. Danach siehst du PRs und das Replay deiner Einheit.' },
-  { id: 'plan', keys: ['trainingsplan', 'plan erstellen', 'erstell', 'neuen plan', 'plan bauen', 'mach mir einen plan', 'plan machen', 'trainingsplan'], w: 4, act: 'plan' },
-  { id: 'planinfo', keys: ['warum ist mein plan', 'wie entsteht', 'plan aufgebaut', 'plan anpassen', 'plan aendern'], w: 3, mood: 'denkt',
-    text: () => 'Deinen Plan baut STRIVON aus Ziel, Erfahrung, Tagen pro Woche, Minuten pro Einheit, Ort und Ausrüstung – plus Schwerpunkte und Übungen, die du meiden willst. Anpassen geht im Coach-Chat der App: Tag kürzen, Übung tauschen, Training verschieben. Ich schlage vor, die App zeigt eine Vorschau, du bestätigst.',
+  { id: 'start', keys: ['training starten', 'starte ich', 'einheit starten', 'loslegen', 'saetze', 'satz eintragen', 'pausentimer', 'protokoll', 'gewicht eintragen'], w: 3, mood: 'pfeift',
+    text: () => 'Tippe im Reiter Training oben auf „Starten“ oder beim Tag im Wochenplan auf ▶. Im Training trägst du je Satz Wiederholungen und Gewicht ein; nach einem Satz läuft der Pausentimer. Beim nächsten Mal siehst du, was du zuletzt geschafft hast.' },
+  { id: 'plan', keys: ['trainingsplan', 'plan erstellen', 'erstell', 'neuen plan', 'plan bauen', 'mach mir einen plan', 'plan machen'], w: 4, act: 'plan' },
+  { id: 'planinfo', keys: ['warum ist mein plan', 'wie entsteht', 'plan aufgebaut', 'plan anpassen', 'plan aendern', 'uebung ersetzen', 'uebung tauschen', 'bearbeiten'], w: 3, mood: 'denkt',
+    text: () => 'Eine regelbasierte Engine wählt aus über 290 Übungsvarianten – passend zu Ziel, Zeit, Ausrüstung, Erfahrung und Einschränkungen. Unter Training → „Warum?“ siehst du die Gründe. Ändern: bei einem Tag „Details & bearbeiten“ – Übung ersetzen, Sätze ändern, Übungen hinzufügen oder entfernen, Tag verschieben. Das wird als neue Planversion gespeichert.',
     chips: [PLAN_CHIP] },
-  { id: 'uebungen', keys: ['uebung', 'technik', '3d', 'anleitung', 'ausfuehrung', 'bibliothek', 'wie mache ich', 'richtig aus'], w: 2, mood: 'spricht',
-    text: () => 'In der Übungsbibliothek (Plus → Übungsbibliothek) hat jede Übung ein drehbares 3D-Modell mit Phasen, Tempo und Technik-Pins – dazu eine Textanleitung für jede Variante. Die Anleitungen sind redaktionelle Entwürfe und als solche gekennzeichnet.' },
-  { id: 'essen', keys: ['essen', 'ernaehrung', 'kalorien', 'mahlzeit', 'barcode', 'makro', 'protein', 'rezept', 'einkauf', 'lebensmittel', 'naehrwert'], w: 2, mood: 'spricht',
-    text: () => 'Unter Ernährung (oder Plus → „Mahlzeit erfassen“) trägst du Essen per Suche, Barcode, Foto vom Etikett oder vom Teller oder einfach als Text ein. Du siehst Kalorien- und Makro-Ringe, legst Ziele für Kalorien, Makros und Wasser fest, hast Rezepte und eine Einkaufsliste – und kannst alle Zahlen jederzeit ausblenden. Die Foto-Erkennung nutzt die KI und liefert Schätzungen.' },
-  { id: 'abnehmen', keys: ['abnehmen', 'diaet', 'gewicht verlieren', 'fett verlieren', 'kilo weg', 'abnehm', 'kalorienziel', 'wie viele kalorien', 'kaloriendefizit', 'defizit'], w: 4, mood: 'denkt',
-    text: () => 'Dafür gibt es unter Ernährung deine Ziele: „Fett verlieren“, „Gewicht halten“, „Muskeln aufbauen“ oder „Leistung“. STRIVON berechnet einen Richtwert aus Grundumsatz und Aktivität – bei „Fett verlieren“ rund 15 % darunter, getrennt für Trainings- und Ruhetage und nie unter deinem Grundumsatz. Du bestätigst, bevor etwas gespeichert wird. Dazu passt Krafttraining, damit deine Muskeln bleiben. Diätvorschriften oder medizinische Ratschläge gebe ich nicht, und unter 18 schlägt STRIVON keine Kalorienziele vor.',
+  { id: 'workout', keys: ['workout', 'eigene uebung', 'uebung erstellen', 'uebung anlegen', 'vorlage'], w: 3, mood: 'spricht',
+    text: () => 'Im Reiter Training unter „Neu & Werkzeuge“: „Workout erstellen“ für deine eigene Übungsfolge mit Sätzen, Wiederholungen und Gewicht, „Übung erstellen“ für eine eigene Übung mit Name und Kategorie – die siehst nur du.' },
+  { id: 'uebungen', keys: ['uebungen', 'technik', '3d', 'anleitung', 'ausfuehrung', 'bibliothek', 'wie mache ich', 'wie macht man', 'richtig aus'], w: 2, mood: 'spricht',
+    text: () => 'Unter Training → Übungen findest du alle Übungen mit Anleitung; die Muskelfigur dreht sich in 3D. Mit dem Technik-Check (Training → Neu & Werkzeuge) bekommst du grobe Hinweise zu Fotos deiner Ausführung, wenn die KI eingerichtet ist.' },
+  { id: 'essen', keys: ['essen', 'ernaehrung', 'kalorien', 'mahlzeit', 'barcode', 'makro', 'protein', 'lebensmittel', 'wasser', 'trinken', 'nahrungsergaenz', 'supplement', 'kreatin'], w: 2, mood: 'spricht',
+    text: () => 'Im Reiter Essen tippst du auf das grüne + oder bei einer Mahlzeit auf +: Lebensmittel suchen, die Nummer vom Barcode eingeben oder die Kamera nehmen; mit „Neu anlegen“ trägst du eigene ein. Oben siehst du Kalorien und Makros. Wasser trägst du mit „+250 ml“ ein, Nahrungsergänzung unter „Nahrungsergänzung“ → „Einrichten“, auf Wunsch mit Erinnerung. Essen gehört zu STRIVON Premium.' },
+  { id: 'abnehmen', keys: ['abnehmen', 'abzunehmen', 'abspecken', 'diaet', 'gewicht verlieren', 'fett verlieren', 'fettabbau', 'kilo weg', 'abnehm', 'kalorienziel', 'wie viele kalorien', 'kaloriendefizit', 'defizit'], w: 4, mood: 'denkt',
+    text: () => 'Als Trainingsziel gibt es „Abnehmen“: Der Plan setzt auf Krafttraining, damit deine Muskeln erhalten bleiben. Fürs Essen wählst du im Reiter Essen über das Zahnrad → „Ziele & Anzeige“ das Ziel „Fett verlieren“: STRIVON berechnet einen Richtwert aus Grundumsatz und Aktivität – rund 15 % unter deinem Bedarf, nie unter deinem Grundumsatz. Gespeichert wird erst, wenn du bestätigst. Unter 18 und bei einem BMI unter 20 gibt es kein Defizit. Diätvorschriften oder medizinische Ratschläge gebe ich nicht.',
     chips: [PLAN_CHIP, { label: 'Essen erfassen', send: 'Wie erfasse ich mein Essen?' }] },
-  { id: 'ausdauer', keys: ['laufen', 'joggen', 'rennen', 'rad', 'schwimm', 'gpx', 'tcx', 'marathon', 'halbmarathon', '10 km', '5 km', 'wettkampf', 'ausdauer'], w: 2, mood: 'pfeift',
-    text: () => 'Läufe, Rad und Schwimmen erfasst du unter Ausdauer – oder du importierst GPX/TCX-Dateien. Für Wettkämpfe gibt es Pläne mit Taper vor dem großen Tag. Ich kann dir auch einen Einsteiger-Laufplan bauen.',
+  { id: 'ausdauer', keys: ['laufen', 'joggen', 'rennen', 'radfahren', 'gehen', 'sportart', 'intervall', 'ausdauer', 'marathon'], w: 2, mood: 'pfeift',
+    text: () => 'Im Reiter Training findest du oben die Sportarten, zum Beispiel Krafttraining, Laufen, Radfahren und Gehen. Jede Sportart zeigt ihre Pläne, Workouts und deinen Verlauf. Einen Einsteiger-Laufplan bauen wir auch gern zusammen.',
     chips: [PLAN_CHIP] },
   { id: 'erholung', keys: ['schlaf', 'hrv', 'ruhepuls', 'erholung', 'recovery', 'gesundheit', 'bereitschaft'], w: 2, mood: 'schlaeft',
-    text: () => 'Unter Gesundheit trägst du Schlaf, Ruhepuls und HRV ein – immer mit Quelle. Einen Bereitschaftswert zeigt die App erst, wenn genug Daten für deine persönliche Baseline da sind. Vorher wäre er geraten.' },
-  { id: 'ruhetag', keys: ['ruhetag', 'pause machen', 'frei', 'regeneration', 'jeden tag trainieren', 'taeglich trainieren'], w: 2, mood: 'schlaeft',
+    text: () => 'Unter Gesundheit trägst du Schlaf, Ruhepuls, HRV und wie bereit du dich fühlst ein – oder übernimmst Werte aus verbundenen Diensten. Einen Wert daraus zeigt STRIVON erst, wenn genug Daten für deine persönliche Basis da sind. Vorher wäre er geraten.' },
+  { id: 'ruhetag', keys: ['ruhetag', 'pause machen', 'regeneration', 'jeden tag trainieren', 'taeglich trainieren'], w: 2, mood: 'schlaeft',
     text: s => s === 'streng' ? 'Ruhetage sind Pflicht, kein Luxus. Muskeln wachsen in der Erholung, nicht im Gym. Schlaf gut, beweg dich locker – morgen wird wieder geliefert.'
-      : 'Ruhetage gehören zum Plan: Stärker wirst du in der Erholung. Schlaf gut, iss genug, beweg dich locker – Spazieren oder Mobility ist super.' },
-  { id: 'community', keys: ['community', 'freunde', 'challenge', 'teilen', 'geteilt'], w: 2, mood: 'jubelt',
-    text: () => 'In der Community findest du Freunde, geteilte Pläne und Challenges. Jede Freigabe machst du bewusst – und du kannst sie jederzeit zurücknehmen.' },
-  { id: 'kosten', keys: ['kostet', 'kosten', 'preis', 'kostenlos', 'gratis', 'abo', 'premium', 'bezahlen'], w: 3, mood: 'jubelt',
-    text: () => 'Nichts. Alle Funktionen sind kostenlos – keine Premium-Stufe, kein Abo, keine Begrenzung von Trainings oder Lebensmitteln. Externe Geräte oder Dienste können eigene Kosten haben.' },
-  { id: 'daten', keys: ['daten', 'datenschutz', 'privat', 'speicher', 'gespeichert', 'sicher', 'loeschen', 'export'], w: 2, mood: 'idle',
-    text: () => 'Ohne Konto bleiben deine Daten im Speicher deines Browsers auf diesem Gerät. Mit kostenlosem Konto liegen sie verschlüsselt auf dem STRIVON-Server, damit sie auf all deinen Geräten gleich sind – weitergegeben oder ausgewertet wird nichts. Export und vollständige Löschung gehen jederzeit im Profil.' },
+      : 'Ruhetage gehören zum Plan: Stärker wirst du in der Erholung. Schlaf gut, iss genug, beweg dich locker – Spazieren oder Mobility passt. Wie viele Trainingstage du willst, legst du beim Erstellen des Plans fest.' },
+  { id: 'verlauf', keys: ['verlauf', 'alte training', 'alten training', 'meine trainings', 'vergangene', 'letzte training', 'bestleistung', 'rekord', 'statistik', 'fortschritt', 'analyse'], w: 3, mood: 'jubelt',
+    text: () => 'Im Reiter Verlauf stehen alle deine Einheiten; tippe eine an für Details. Unter Training → Analyse siehst du Muskelreiz, Volumen und Bestleistungen.' },
+  { id: 'community', keys: ['community', 'freunde', 'freund', 'challenge', 'teilen', 'gemeinsam'], w: 2, mood: 'jubelt',
+    text: () => 'Im Reiter Freunde trittst du der Community mit einem Anzeigenamen bei. Dann findest du Mitglieder, schickst Freundschaftsanfragen und machst bei Challenges mit. Was du teilst, entscheidest du selbst. Freunde gehören zu STRIVON Premium.' },
+  { id: 'kosten', keys: ['kostet', 'kosten', 'preis', 'kostenlos', 'gratis', 'abo', 'premium', 'bezahlen', 'gutschein', 'code aktivieren'], w: 3, mood: 'spricht',
+    text: () => 'Training tracken ist kostenlos. Premium schaltet das Essen-Tracking und die Freunde-Funktionen frei. Während der Beta kann man Premium nicht kaufen – freigeschaltet wird es mit einem Code unter Profil → „Code aktivieren“.' },
+  { id: 'daten', keys: ['daten', 'datenschutz', 'privat', 'speicher', 'gespeichert', 'sicher', 'loeschen', 'export', 'konto', 'anmelden', 'login', 'abmelden', 'passwort', 'anderen geraet', 'synchron'], w: 2, mood: 'idle',
+    text: () => 'Deine Daten liegen in deinem STRIVON-Konto auf dem STRIVON-Server und sind auf jedem Gerät da, an dem du angemeldet bist. Sie werden nicht weitergegeben. Konto, Abmelden und Konto löschen findest du unter Profil → Konto, alles exportieren unter Profil → Datenschutz & Daten.' },
   { id: 'ki', keys: [' ki ', 'kuenstliche', 'claude', 'anthropic', ' ai '], w: 2, mood: 'denkt',
-    text: () => 'Nur wenn du eine KI-Funktion nutzt (Coach-Chat, Essensfoto, Nährwerttabelle), gehen dein Text bzw. Foto an Anthropic (Claude) zur Verarbeitung. STRIVON speichert keine Fotos und keine Inhalte deiner KI-Anfragen – gezählt wird nur, wie oft du sie nutzt. Die KI gibt Schätzungen und Tipps, keine Diagnosen.' },
-  { id: 'konto', keys: ['konto', 'anmelden', 'login', 'einloggen', 'registrier', 'account'], w: 2, mood: 'idle',
-    text: () => 'Ein Konto ist freiwillig. Anmelden geht – je nachdem, was eingerichtet ist – mit Google, Apple oder einem Code per E-Mail. Dann sind deine Daten auf allen Geräten gleich.' },
+    text: () => 'Fragen zur App und Trainingspläne beantworte ich ohne KI. Nur wenn du eine KI-Funktion nutzt (zum Beispiel freie Fragen, Essensfoto, Nährwerttabelle), gehen dein Text bzw. Foto und die nötigen Angaben an Anthropic (Claude). STRIVON speichert keine Inhalte deiner KI-Anfragen. Die KI gibt Schätzungen und Tipps, keine Diagnosen.' },
   { id: 'install', keys: ['installieren', 'handy', 'iphone', 'android', 'home bildschirm', 'homescreen', 'app store', 'herunterladen', 'download'], w: 2, mood: 'spricht',
-    text: () => 'STRIVON ist eine Web-App – ohne App Store. iPhone: Seite in Safari öffnen → Teilen → „Zum Home-Bildschirm“. Android: in Chrome Menü ⋮ → „App installieren“. Danach startet sie im Vollbild und nach dem ersten Öffnen auch offline.' },
-  { id: 'health', keys: ['apple health', 'health', 'garmin', 'strava', 'uhr', 'watch', 'wearable', 'fitbit'], w: 3, mood: 'denkt',
-    text: () => 'Direkt anbinden lassen sich Apple Health, Garmin und Strava noch nicht – dafür braucht es eine native App oder eine Freigabe des Anbieters. Du kannst GPX/TCX-Dateien importieren und Werte selbst eintragen; mit Konto gibt es zusätzlich einen Import per iOS-Kurzbefehl. Den ehrlichen Stand jeder Anbindung zeigt das Integrations-Center.' },
-  { id: 'kalender', keys: ['kalender', 'verschieb', 'morgen trainieren', 'anderen tag', 'wochenplan', 'termin', 'uhrzeit'], w: 2, mood: 'spricht',
-    text: () => 'Im Kalender planst du deine Woche und verschiebst Einheiten. Im Coach-Chat der App reicht auch ein Satz wie „Verschiebe mein Training auf morgen“ oder „Ich trainiere Mo, Mi, Fr um 18 Uhr“ – ich schlage es vor, die App zeigt eine Vorschau, du bestätigst.' },
-  { id: 'stil', keys: ['coach stil', 'stil', 'strenger', 'lockerer', 'sachlicher', 'ton'], w: 2, mood: 'power',
-    text: () => 'Du kannst meinen Ton wählen: Locker, Streng oder Sachlich. Das ändert nur, wie ich rede – nie Zahlen, Fakten oder Sicherheitsregeln. Probier es oben aus.' },
-  { id: 'anfaenger', keys: ['anfaenger', 'anfange', 'neu hier', 'neu im', 'einsteiger', 'erstes mal', 'noch nie', 'wie fange', 'start ich', 'beginner', 'neuling'], w: 3, mood: 'hallo',
-    text: s => voice(s, 'Für den Start: 2–3 Ganzkörper-Einheiten pro Woche, je Übung 2–3 Sätze mit 8–12 Wiederholungen, und immer 2–3 Wiederholungen im Tank lassen. Technik vor Gewicht. Steigere erst, wenn alle Sätze sauber am oberen Ende sind. Und: Lieber 30 Minuten regelmäßig als 2 Stunden einmal.', 11, { close: false }),
+    text: () => 'STRIVON brauchst du nicht aus dem App Store: Auf dem iPhone öffnest du die Seite in Safari, tippst auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Auf Android geht es über das Menü in Chrome. Schritt für Schritt steht es in der App unter „App auf dem Handy“.' },
+  { id: 'health', keys: ['apple health', 'health', 'apple watch', 'watch', 'garmin', 'strava', 'polar', 'fitbit', 'oura', 'whoop', 'withings', 'verbinden', 'uhr', 'wearable', 'schritte'], w: 3, mood: 'denkt',
+    text: () => 'Unter Profil → „Mit Apple Health verbinden“ richtest du Apple Health Schritt für Schritt ein und bestätigst selbst, welche Werte STRIVON übernehmen darf. Strava und andere Dienste verbindest du unter Profil → „Apps & Geräte verbinden“; Garmin und ähnliche Uhren laufen über Strava. Welche Dienste gehen, hängt davon ab, was auf dem Server eingerichtet ist.' },
+  { id: 'kalender', keys: ['kalender', 'verschieb', 'morgen trainieren', 'anderen tag', 'termin', 'uhrzeit', 'trainingszeit'], w: 2, mood: 'spricht',
+    text: () => 'Unter Training → Kalender siehst du geplante und erledigte Einheiten und legst mit „Trainingszeiten“ Uhrzeiten je Wochentag fest. Auf Start verschiebst du das heutige Training mit „Auf morgen“.' },
+  { id: 'einstellungen', keys: ['einstellung', 'dunkel', 'dark mode', 'design', 'einheit', 'pfund', 'modul'], w: 2, mood: 'spricht',
+    text: () => 'Tippe auf Start oben rechts auf deinen Buchstaben (Profil) und dann auf „Einstellungen“: Design (Dunkel, Hell, wie System), Einheiten (kg/lb, km/mi), Module ein- und ausschalten, Trainings-Optionen und Barrierefreiheit.' },
+  { id: 'stil', keys: ['coach stil', 'stil', 'strenger', 'lockerer', 'sachlicher', ' ton '], w: 2, mood: 'power',
+    text: () => 'In der App wählst du meinen Ton in der Coach-Ansicht über „Stil“: Locker, Streng oder Sachlich. Das ändert nur, wie ich rede – nie Zahlen, Fakten oder Sicherheitsregeln. Hier oben kannst du es ausprobieren.' },
+  { id: 'ausblenden', keys: ['ausblenden', 'verstecken', 'nervt', 'oben rechts', 'unten links', 'woanders'], w: 3, mood: 'idle',
+    text: () => 'In den Coach-Einstellungen (Zahnrad im Coach) oder unter Profil → Einstellungen → STRIVON-Coach: „Coach anzeigen“ ausschalten oder den Platz wählen – unten links oder oben rechts.' },
+  { id: 'anfaenger', keys: ['anfaenger', 'anfange', 'neu hier', 'neu im', 'einsteiger', 'erstes mal', 'noch nie', 'wie fange', 'beginner', 'neuling'], w: 3, mood: 'hallo',
+    text: s => voice(s, 'Für den Start: 2–3 Ganzkörper-Einheiten pro Woche, je Übung 2–3 Sätze mit 8–12 Wiederholungen, und immer 2–3 Wiederholungen Reserve. Technik vor Gewicht – Anleitungen findest du unter Training → Übungen. Lieber 30 Minuten regelmäßig als selten lang.', 11, { close: false }),
     raw: true, chips: [PLAN_CHIP, { label: 'Übungen in 3D', send: 'Wie lerne ich die Technik der Übungen?' }] },
   { id: 'steigern', keys: ['gewicht steigern', 'steigern', 'progression', 'mehr gewicht', 'schwerer', 'wann erhoehe', 'stagnier', 'plateau'], w: 3, mood: 'power',
-    text: () => 'Doppelte Progression: Bleib in deinem Wiederholungsbereich, z. B. 8–12. Schaffst du in allen Sätzen sauber 12 und hättest noch 1–2 Wiederholungen übrig, nimmst du beim nächsten Mal 2,5 kg mehr (Langhantel) bzw. die nächste Kurzhantel – und startest wieder bei 8.' },
-  { id: 'muede', keys: ['muede', 'keine zeit', 'nur 20', 'nur 15', 'nur 30', 'wenig zeit', 'erschoepft', 'schlecht geschlafen'], w: 3, mood: 'denkt',
-    text: s => s === 'streng' ? 'Wenig Zeit ist keine Ausrede: Grundübungen, je 2 Sätze, kurze Pausen – 20 Minuten reichen. Wirklich platt? Dann leicht trainieren oder bewusst Pause. Im Coach-Chat der App kürze ich dir den heutigen Tag – mit Vorschau.'
-      : 'Wenig Zeit? Dann nur die Grundübungen mit je 2 Sätzen und kürzeren Pausen – 20 Minuten bringen mehr als null. Sehr müde? Lieber leicht oder Mobility – oder bewusst Pause. Im Coach-Chat der App kürze ich dir den heutigen Tag, mit Vorschau.' },
-  { id: 'schmerz', keys: ['schmerz', 'verletz', 'weh ', 'tut weh', 'stechen', 'brustschmerz', 'atemnot', 'schwindel', 'knie', 'ruecken tut', 'zerrung', 'krank'], w: 5, mood: 'idle', safety: true,
-    text: () => 'Bei Schmerzen: Training abbrechen. Bei Brustschmerz, Atemnot, Ohnmacht, starkem oder plötzlichem Schmerz, Schwellung oder Taubheit sofort ärztliche Hilfe holen – im Notfall 112. Ich stelle keine Diagnosen. Wenn alles abgeklärt ist, passen wir dein Training gemeinsam an.' },
+    text: () => 'Doppelte Progression: Bleib in deinem Wiederholungsbereich, z. B. 8–12. Schaffst du in allen Sätzen sauber das obere Ende und hättest noch 1–2 Wiederholungen übrig, nimm beim nächsten Mal etwas mehr – 2,5 kg an der Langhantel oder die nächste Kurzhantel – und starte wieder unten im Bereich.' },
+  { id: 'muede', keys: ['muede', 'keine zeit', 'nur 20', 'nur 15', 'nur 30', 'wenig zeit', 'weniger zeit', 'erschoepft', 'schlecht geschlafen', 'kuerzer'], w: 3, mood: 'denkt',
+    text: s => s === 'streng' ? 'Wenig Zeit ist keine Ausrede. Auf Start bei deinem heutigen Training: „Weniger Zeit?“ – 15, 20, 30 oder 40 Minuten, der Kern bleibt. Wirklich platt? Dann leicht trainieren oder bewusst Pause.'
+      : 'Auf Start gibt es bei deinem heutigen Training „Weniger Zeit?“: Du wählst 15, 20, 30 oder 40 Minuten und STRIVON kürzt die Einheit – der Kern bleibt, dein Plan ändert sich nicht. Daneben gibt es „Heute auslassen“ und „Auf morgen“. Sehr müde? Lieber leicht trainieren oder bewusst Pause machen.' },
+  { id: 'schmerz', keys: ['schmerz', 'verletz', 'weh ', 'tut weh', 'stechen', 'brustschmerz', 'atemnot', 'schwindel', 'ohnmacht', 'knie', 'ruecken tut', 'zerrung', 'krank', 'taub', 'schwellung', 'geschwollen'], w: 5, mood: 'idle', safety: true,
+    text: () => 'Bei Brustschmerz, Atemnot, Schwindel, Ohnmacht oder starkem, plötzlichem Schmerz: Training sofort abbrechen und ärztliche Hilfe holen – im Notfall 112. Ich bin kein Ersatz für eine ärztliche Untersuchung und stelle keine Diagnosen. Wenn alles abgeklärt ist, passen wir dein Training gemeinsam an.' },
   { id: 'kater', keys: ['muskelkater', 'kater'], w: 4, mood: 'denkt',
-    text: () => 'Leichter Muskelkater ist normal, besonders am Anfang. Lockere Bewegung hilft; die betroffenen Muskeln trainierst du wieder, wenn der Kater weitgehend weg ist. Stechende oder sehr starke Schmerzen sind kein Muskelkater – dann abbrechen und abklären lassen.' },
+    text: () => 'Leichter Muskelkater ist normal, besonders am Anfang. Lockere Bewegung tut gut; die betroffenen Muskeln trainierst du wieder, wenn der Kater weitgehend weg ist. Stechende oder sehr starke Schmerzen sind kein Muskelkater – dann abbrechen und ärztlich abklären lassen.' },
   { id: 'motivation', keys: ['motivation', 'keine lust', 'motivier', 'faul', 'schaffe das nicht', 'aufgeben', 'durchhalten'], w: 3, mood: 'power',
-    text: s => s === 'streng' ? 'Motivation kommt nach dem ersten Satz, nicht davor. Schuhe an, Plus antippen, „Training starten“. Zehn Minuten. Dann reden wir weiter.'
-      : s === 'sachlich' ? 'Regelmäßigkeit schlägt Intensität. Plane feste Tage, halte Einheiten kurz genug, dass sie in deinen Alltag passen, und miss Fortschritt an Wiederholungen und Gewichten.'
-        : 'Jeder Satz zählt! Heute nur 10 Minuten? Das ist mehr als null – und morgen bist du stolz drauf. Ich bin dabei.' },
+    text: s => s === 'streng' ? 'Motivation kommt nach dem ersten Satz, nicht davor. Schuhe an, Training öffnen, „Starten“. Zehn Minuten. Dann reden wir weiter.'
+      : s === 'sachlich' ? 'Regelmäßigkeit schlägt Intensität. Plane feste Tage, halte Einheiten kurz genug für deinen Alltag und miss Fortschritt im Verlauf an Wiederholungen und Gewichten.'
+        : 'Jeder Satz zählt! Heute nur 10 Minuten? Das ist mehr als null – „Weniger Zeit?“ auf Start hilft. Im Verlauf siehst du, wie viel du schon geschafft hast.' },
   { id: 'danke', keys: ['danke', 'dankeschoen', 'merci', 'super', 'cool', 'geil', 'nice', 'top'], w: 1, mood: 'jubelt',
     text: s => s === 'streng' ? 'Gern. Jetzt wird trainiert.' : s === 'sachlich' ? 'Gern.' : 'Sehr gern! Jetzt zeig, was du drauf hast.' }
 ];
@@ -128,7 +135,7 @@ function matchTopic(text) {
 
 // ------------------------------------------------------------------ Planassistent
 export const WIZARD = [
-  { key: 'goal', q: 'Was ist dein Ziel?', opts: [['hypertrophy', 'Muskelaufbau'], ['strength', 'Kraft'], ['general', 'Allgemeine Fitness'], ['endurance', 'Ausdauer (Laufen)']] },
+  { key: 'goal', q: 'Was ist dein Ziel?', opts: [['hypertrophy', 'Muskelaufbau'], ['fatloss', 'Abnehmen'], ['strength', 'Kraft'], ['general', 'Allgemeine Fitness'], ['endurance', 'Ausdauer (Laufen)']] },
   { key: 'level', q: 'Wie viel Erfahrung hast du?', opts: [['beginner', 'Einsteiger'], ['intermediate', 'Fortgeschritten'], ['advanced', 'Erfahren']] },
   { key: 'days', q: 'Wie oft pro Woche willst du trainieren?', opts: [['2', '2 Tage'], ['3', '3 Tage'], ['4', '4 Tage'], ['5', '5 Tage']] },
   { key: 'minutes', q: 'Wie viel Zeit hast du pro Einheit?', opts: [['30', '30 Minuten'], ['45', '45 Minuten'], ['60', '60 Minuten']] },
@@ -171,6 +178,7 @@ const SPLIT = {
 const SCHEME = {
   strength: { beginner: ['3 × 5–6', '2 × 8–10'], intermediate: ['4 × 4–6', '3 × 8–10'], advanced: ['5 × 3–5', '3 × 6–10'], rest: '2–3 min (Grundübungen), 90 s (Rest)' },
   hypertrophy: { beginner: ['3 × 8–12', '2 × 10–15'], intermediate: ['3–4 × 8–12', '3 × 10–15'], advanced: ['4 × 6–10', '3–4 × 10–15'], rest: '90–120 s' },
+  fatloss: { beginner: ['2–3 × 8–12', '2 × 12–15'], intermediate: ['3 × 8–12', '3 × 12–15'], advanced: ['3–4 × 8–12', '3 × 12–15'], rest: '60–90 s' },
   general: { beginner: ['2 × 10–12', '2 × 12–15'], intermediate: ['3 × 10–12', '2 × 12–15'], advanced: ['3 × 8–12', '3 × 12–15'], rest: '60–90 s' }
 };
 const RIR = { beginner: '2–3 Wiederholungen Reserve', intermediate: '1–2 Wiederholungen Reserve', advanced: '0–2 Wiederholungen Reserve' };
@@ -209,7 +217,7 @@ export function buildPlan(a) {
         return { name, scheme: name === 'Plank' ? `${a.level === 'beginner' ? 2 : 3} × 20–40 s` : COMPOUND.has(slot) ? cmp : acc };
       })
     })),
-    notes: [`Satzpausen: ${sch.rest}. Belastung: ${RIR[a.level]}.`, 'Steigern: Schaffst du alle Sätze sauber am oberen Ende, nimm beim nächsten Mal etwas mehr Gewicht.', '5 Minuten Aufwärmen vorweg: lockeres Cardio und 1–2 leichte Sätze der ersten Übung.']
+    notes: [`Satzpausen: ${sch.rest}. Belastung: ${RIR[a.level]}.`, ...(a.goal === 'fatloss' ? ['Krafttraining erhält deine Muskeln. Fürs Essen passt das Ziel „Fett verlieren“ im Reiter Essen.'] : []), 'Steigern: Schaffst du alle Sätze sauber am oberen Ende, nimm beim nächsten Mal etwas mehr Gewicht.', '5 Minuten Aufwärmen vorweg: lockeres Cardio und 1–2 leichte Sätze der ersten Übung.']
   };
 }
 

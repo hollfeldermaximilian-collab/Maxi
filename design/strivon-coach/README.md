@@ -16,8 +16,12 @@ Vorschau: `index.html` in diesem Ordner über einen lokalen Server öffnen, z. B
 | `index.html`, `demo.js` | Vorschauseite mit Bühne, Chat, Stimmungen und Steckbrief |
 
 Keine Abhängigkeiten, keine Inline-Skripte – passt zur Content-Security-Policy der App
-(`script-src 'self'`). `apps/strivon/` ist Build-Ausgabe und wird nicht von Hand geändert:
-eingebaut wird im STRIVON-Quellprojekt.
+(`script-src 'self'`). `apps/strivon/` ist Build-Ausgabe und wird nicht von Hand geändert.
+
+**In der App (main, ab Commit d632f63):** `apps/strivon/js/strivon-coach.js` und `css/strivon-coach.css`, eingebunden
+über `js/coachfigure.js` (mountFigure); der Begleiter `js/coachbuddy.js` zeigt die Figur ohne Hintergrund.
+Das App-Wissen der App liegt in `js/core/coachkb.js` – `coach-brain.js` hier ist der Stand für die Vorschau und
+übernimmt dieselben Fakten.
 
 ## Charakter
 

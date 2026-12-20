@@ -273,7 +273,7 @@ coach.setMood('schlaeft');    // Ruhetag im Plan</code></pre>
         <li><b>Drei Dateien:</b> strivon-coach.js (Figur), strivon-coach.css (Animationen), coach-brain.js (App-Wissen und Planassistent).</li>
         <li><b>Ohne Abhängigkeiten</b> und ohne Inline-Skripte – passt zur Content-Security-Policy der App.</li>
         <li><b>Schonend:</b> keine SVG-Filter, Animationen pausieren außerhalb des Bildschirms und bei „Bewegung reduzieren“.</li>
-        <li><b>Im Quellprojekt einbauen:</b> apps/strivon ist Build-Ausgabe und wird nicht von Hand geändert.</li>
+        <li><b>In der App:</b> Figur und Animationen laufen dort als js/strivon-coach.js und css/strivon-coach.css, eingebunden über js/coachfigure.js. Das App-Wissen der App liegt in js/core/coachkb.js.</li>
       </ul>
     </div>
   </div>
