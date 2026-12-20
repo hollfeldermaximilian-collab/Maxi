@@ -455,3 +455,26 @@ body:has(#overlay:not([hidden])) .fab { display: none; }
 }
 .n-home .n-kcal .kicker { display: none; }
 [hidden] { display: none !important; }
+
+/* --- Web-App auf dem Home-Bildschirm: Statusleiste (iPhone, durchscheinend), Notch und Home-Indikator --- */
+:root { --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); }
+/* Dunkler Streifen unter der Statusleiste: Inhalte scrollen nicht unter die Uhrzeit, weiße Statusschrift bleibt lesbar. */
+body::before { content: ''; position: fixed; z-index: 45; top: 0; left: 0; right: 0; height: var(--safe-t); background: #050505; pointer-events: none; }
+.lib-top { top: var(--safe-t); }
+@media (max-width: 899.98px) {
+  .main { padding-left: calc(16px + var(--safe-l)); padding-right: calc(16px + var(--safe-r)); }
+  .nav, .sessionbar { left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r)); }
+  .fab { right: calc(16px + var(--safe-r)); }
+}
+@media (min-width: 900px) {
+  .shell { grid-template-columns: calc(232px + var(--safe-l)) minmax(0, 1fr); }
+  .nav { padding-top: calc(20px + var(--safe-t)); padding-left: calc(14px + var(--safe-l)); padding-bottom: calc(20px + var(--safe-b)); }
+  .main { padding-top: calc(28px + var(--safe-t)); padding-right: calc(32px + var(--safe-r)); padding-bottom: calc(48px + var(--safe-b)); }
+}
+.pwabar { position: fixed; z-index: 40; top: calc(10px + var(--safe-t)); left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r)); max-width: 620px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 18px; box-shadow: var(--shadow); font-size: 14px; line-height: 1.35; }
+.pwabar[hidden] { display: none; }
+.pwabar > svg { flex: none; color: var(--accent); }
+@media (min-width: 900px) { .pwabar { left: calc(248px + var(--safe-l)); } body:has(#nav[hidden]) .pwabar { left: 16px; } }
+.inst-steps { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; }
+.inst-step { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; }
+.inst-n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-dim); color: var(--acc-text); display: grid; place-items: center; font-weight: 700; font-size: 13px; }

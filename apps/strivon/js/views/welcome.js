@@ -6,6 +6,7 @@ import { WEEKDAYS, WEEKDAYS_LONG } from '../core/util.js';
 import { store } from '../store.js';
 import { cap, standalone } from '../platform.js';
 import { go } from '../main.js';
+import { isWebBuild, isInstalled } from '../pwa.js';
 import { MUSCLE_NAMES } from './common.js';
 import { normalize } from '../core/nutrition.js';
 
@@ -59,7 +60,7 @@ export function welcome(el) {
       </div></section>
     <section><h2>Häufige Fragen</h2><div style="margin-top:8px">${FAQ.map(([q, a]) => `<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
     <footer class="small muted" style="border-top:1px solid var(--line);padding-top:16px;display:flex;gap:16px;flex-wrap:wrap">
-      <a href="#help">Hilfe &amp; Support</a><a href="#help-legal">Impressum &amp; Datenschutz</a><span>STRIVON ist kostenlos.</span>
+      <a href="#help">Hilfe &amp; Support</a>${isWebBuild() && !isInstalled() ? '<a href="#install">Als App installieren</a>' : ''}<a href="#help-legal">Impressum &amp; Datenschutz</a><span>STRIVON ist kostenlos.</span>
     </footer>
   </div>`;
 }

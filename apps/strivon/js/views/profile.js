@@ -12,6 +12,7 @@ import { GOALS, LEVELS } from '../core/plan.js';
 import { cap, saveFile, loadLegal, standalone } from '../platform.js';
 import { pageHead, delegate, syncDetails } from './common.js';
 import { go } from '../main.js';
+import { isWebBuild, isInstalled, installGuideHTML, onPwaChange, promptInstall } from '../pwa.js';
 
 export const APP_VERSION = '1.0.0';
 
@@ -28,7 +29,7 @@ export function profileView(el) {
         ${st.error ? `<p class="note warn" style="margin-top:6px">${esc(st.error)}</p>` : ''}
         <p class="tiny" style="margin-top:6px">Anmeldung mit Google, Apple oder E-Mail ist in dieser Version nicht verfügbar – sie bräuchte einen eigenen Anmeldeserver. ${standalone() ? 'Auf der Webseite brauchst du kein Konto.' : 'STRIVON nutzt die Identität deines Claude-Kontos.'}</p></div>
       <div class="list card" style="margin-top:12px">
-        ${[['progress', 'trophy', 'Fortschritt & Erfolge', 'XP, Abzeichen, Serie, Jahresrückblick'], ['onboarding', 'edit', 'Ziele & Plan-Angaben', 'Ziel, Tage, Zeit, Ausrüstung, Einschränkungen'], ['einstellungen', 'settings', 'Einstellungen', 'Einheiten, Module, Training, Barrierefreiheit'], ['integrations', 'link', 'Integrationen', 'Uhren, Gesundheits-Apps, Import'], ['privacy', 'shield', 'Datenschutz & Daten', 'Einwilligungen, Export, Löschen'], ['help', 'help', 'Hilfe & Rechtliches', 'FAQ, Support, Impressum']].map(([r, ic, t, d]) => `<a class="li" href="#${r}"><span class="thumb">${icon(ic)}</span><span class="grow"><span class="ttl">${t}</span><br><span class="sub">${d}</span></span>${icon('right')}</a>`).join('')}</div>
+        ${[['progress', 'trophy', 'Fortschritt & Erfolge', 'XP, Abzeichen, Serie, Jahresrückblick'], ['onboarding', 'edit', 'Ziele & Plan-Angaben', 'Ziel, Tage, Zeit, Ausrüstung, Einschränkungen'], ['einstellungen', 'settings', 'Einstellungen', 'Einheiten, Module, Training, Barrierefreiheit'], ['integrations', 'link', 'Integrationen', 'Uhren, Gesundheits-Apps, Import'], ['privacy', 'shield', 'Datenschutz & Daten', 'Einwilligungen, Export, Löschen'], ['help', 'help', 'Hilfe & Rechtliches', 'FAQ, Support, Impressum'], ...(isWebBuild() && !isInstalled() ? [['install', 'download', 'App auf dem Handy installieren', 'Ohne App Store – direkt auf den Home-Bildschirm']] : [])].map(([r, ic, t, d]) => `<a class="li" href="#${r}"><span class="thumb">${icon(ic)}</span><span class="grow"><span class="ttl">${t}</span><br><span class="sub">${d}</span></span>${icon('right')}</a>`).join('')}</div>
       <p class="tiny" style="margin-top:14px">STRIVON ${APP_VERSION} · alle Funktionen kostenlos · kein Medizinprodukt</p>`;
   };
   draw();
@@ -282,6 +283,7 @@ export function help(el, param) {
     <div class="card" style="margin-top:12px"><h3>Support &amp; Diagnose</h3><p class="small muted" style="margin-top:4px">Für Fehlermeldungen: Diagnose kopieren und beschreiben, was du gemacht hast. Enthält keine Trainings-, Ernährungs- oder Gesundheitsinhalte – nur Versionen, Anzahlen und Status.</p>
       <details style="margin-top:6px"><summary class="small">Diagnose ansehen</summary><pre class="tiny" style="white-space:pre-wrap;overflow:auto;max-height:240px">${esc(diag())}</pre></details>
       <button class="btn small" data-act="diag" style="margin-top:8px">${icon('copy')}Diagnose kopieren</button></div>
+    ${isWebBuild() && !isInstalled() ? `<a class="card link row" href="#install" style="margin-top:12px">${icon('download')}<span class="grow"><b>App auf dem Handy installieren</b><br><span class="small muted">Ohne App Store – iPhone und Android</span></span>${icon('right')}</a>` : ''}
     <a class="card link row" href="#help-legal" style="margin-top:12px">${icon('shield')}<span class="grow"><b>Rechtliches</b><br><span class="small muted">Impressum, Datenschutz, Haftung, Lizenzen</span></span>${icon('right')}</a>` : `
     <div class="card" id="legal-imp"><h3>Impressum / Betreiber</h3>${legalImpressum(null)}</div>
     <div class="card" style="margin-top:12px" id="legal-ds"><h3>Datenschutz</h3>${legalPrivacy(null)}</div>
@@ -296,4 +298,18 @@ export function help(el, param) {
   });
   const off0 = delegate(el, { diag: async () => { try { await navigator.clipboard.writeText(diag()); toast('Diagnose kopiert.', { type: 'ok' }); } catch { const r = await saveFile('strivon-diagnose.json', diag()); toast(r === 'saved' ? 'Diagnose gespeichert.' : 'Kopieren nicht möglich – Text oben markieren.', { type: r === 'saved' ? 'ok' : 'err' }); } } });
   return () => { alive = false; off0(); };
+}
+
+// ------------------------------------------------------------------ App auf dem Handy installieren (nur Web-Version)
+export function install(el) {
+  const head = () => pageHead('App auf dem Handy', 'Installieren ohne App Store', '', profile() ? { r: 'profile', label: 'Profil' } : { r: 'welcome', label: 'Start' });
+  if (!isWebBuild()) {
+    el.innerHTML = `${head()}<div class="card"><p class="small">Hier läuft STRIVON in Claude. Als App auf den Home-Bildschirm legen lässt sich nur die Webseiten-Version von STRIVON – öffne dafür die Adresse der Webseite in Safari (iPhone) oder Chrome (Android).</p></div>`;
+    return;
+  }
+  const draw = () => { el.innerHTML = `${head()}${installGuideHTML()}`; };
+  draw();
+  const off = onPwaChange(draw);
+  const off0 = delegate(el, { install: async () => { const r = await promptInstall(); if (r === 'dismissed') toast('Installation abgebrochen.', { ms: 2500 }); draw(); } });
+  return () => { off(); off0(); };
 }

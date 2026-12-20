@@ -41,8 +41,12 @@ greift nur, wenn die Variable fehlt; leer → „File to import not found: seite
 Mit `MI_SEITE=strivon` laufen API, Worker und Datenbank der Finanzseite unverändert weiter; nur die Hauptdomain
 leitet nicht mehr zu ihnen. Über die Server-IP (`http://<Server-IP>/`, nur lesen) und für den Gesundheitscheck
 von `update-server.sh` bleibt die Finanzseite erreichbar. Unbekannte Pfade (alte Links wie `/alerts`) leiten auf
-der STRIVON-Domain zum Start. Der Push-Service-Worker der Finanzseite (`/sw.js`) verschwindet von selbst: Browser
-entfernen ihn, sobald die Datei 404 liefert; er hat keine Seiten-Caches.
+der STRIVON-Domain zum Start. Den Push-Service-Worker der Finanzseite (`/sw.js`) ersetzt der Browser durch den
+von STRIVON (gleiche Adresse); STRIVON übernimmt dabei sofort und beendet ein altes Push-Abo – STRIVON verschickt
+keine Push-Nachrichten. Wird die Hauptdomain wieder auf die Finanzseite gestellt, tauscht der Browser den
+Worker beim nächsten Aufruf automatisch zurück: Wer STRIVON offline gespeichert hat, sieht beim ersten Öffnen danach
+noch einmal STRIVON, ab dem nächsten Aufruf die Finanzseite. Push-Benachrichtigungen der Finanzseite müssen dann in
+deren Einstellungen neu eingeschaltet werden.
 
 ## Einstellen (auf dem Server, als root)
 
@@ -60,6 +64,31 @@ malinpaulainvestieren strivon sichtbar ja            # Suchmaschinen erlauben (e
 Jede Änderung prüft Caddy vorher (`caddy validate`); startet der Webserver danach nicht, nimmt der Befehl sie
 zurück. `hauptdomain` prüft zusätzlich, dass die Hauptdomain danach wirklich STRIVON (bzw. wieder die Finanzseite)
 ausliefert. `MI_DOMAIN` als `STRIVON_DOMAIN` wird abgelehnt (doppelter Caddy-Block) – dafür gibt es `hauptdomain`. Die Werte stehen in `/opt/sharevane/.env` (`STRIVON_*`, siehe `.env.production.example`).
+
+## Auf dem Handy installieren
+
+STRIVON ist eine **Web-App (PWA)**: Man legt sie aus dem Browser auf den Home-Bildschirm, sie startet dann im
+Vollbild mit eigenem Symbol und nach dem ersten Öffnen auch ohne Internet. Kein App Store, kein Konto.
+
+- **iPhone/iPad:** Seite in Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“ → „Hinzufügen“.
+- **Android:** Seite in Chrome öffnen → Menü ⋮ → „App installieren“ (die App bietet dort auch einen Knopf an).
+
+Die App erklärt das selbst unter Profil › „App auf dem Handy installieren“ (nur Web-Version, ausgeblendet, sobald sie
+installiert läuft); auf dem iPhone in Safari erscheint einmalig ein Hinweis, der sich schließen lässt.
+
+Wichtig:
+
+- **Nur über https** (Hauptdomain oder eigene Domain). Über `http://<Server-IP>/strivon/` lässt sie sich zwar
+  hinzufügen, funktioniert dann aber nicht offline (Service Worker gibt es nur mit https).
+- **Eigener Speicher:** Die Home-Bildschirm-App hat auf dem iPhone einen eigenen Speicher, getrennt von Safari.
+  Daten aus dem Safari-Tab sind dort nicht automatisch da – erst installieren, dann loslegen, oder unter
+  Datenschutz & Daten exportieren und in der App importieren. Die App bittet den Browser, ihren Speicher als
+  dauerhaft zu behandeln (`navigator.storage.persist()`), und zeigt an, ob er zugestimmt hat.
+- **Updates:** Bei einer neuen Version (`malinpaulainvestieren update`) erscheint in der App oben „Neue Version
+  verfügbar – Neu laden“; nie während eines laufenden Trainings, und neu geladen wird nur auf Knopfdruck.
+- **Kein App Store:** Eine direkte Installation als echte iPhone-App außerhalb des App Store (EU-Webvertrieb)
+  setzt u. a. ein bezahltes Apple-Entwicklerkonto, zwei Jahre Mitgliedschaft und über eine Million Installationen
+  in der EU voraus. Das ist hier nicht vorgesehen.
 
 ## Impressum und Datenschutz
 
@@ -79,4 +108,9 @@ rechtlich prüfen lassen.
 - `docker-compose.yml`: Caddy bekommt `../apps/strivon` nur lesend unter `/srv/strivon` und den Ordner
   `infra/caddy` (statt der Einzeldatei), damit eine neue Caddyfile nach `git pull` sichtbar ist;
   `update-server.sh` lädt Caddy danach neu.
-- Caching: alles `no-cache` mit ETag (Updates sofort sichtbar), Schriften ein Jahr.
+- Caching: alles `no-cache` mit ETag (Updates sofort sichtbar), Schriften ein Jahr; `sw.js`, Startseite und
+  Manifest ausdrücklich `no-cache`, Manifest als `application/manifest+json`.
+- Web-App: `sw.js` erzeugt `tools/build-web.sh` aus `web/sw.js`. Er speichert nur die App-Dateien (keine
+  Nutzerdaten), Version = Prüfsumme aller Dateien; `legal.json` immer zuerst vom Server. Alle Pfade relativ, daher
+  gleich unter `/` und `/strivon/`. Registriert wird er nur in der Web-Version (`<meta name="strivon:build">`), nie
+  in der Claude-Fassung.

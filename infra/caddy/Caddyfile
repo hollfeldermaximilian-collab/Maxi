@@ -117,6 +117,12 @@ Disallow: {$MI_ROBOTS_DISALLOW:/}
 	}
 	@schriften path /fonts/*
 	header @schriften Cache-Control "public, max-age=31536000, immutable"
+	# Web-App fürs Handy: Service Worker und Startseite bei jedem Start neu prüfen (so kommen Updates an),
+	# Manifest mit dem richtigen Typ (Name, Symbol und Farben auf dem Home-Bildschirm).
+	@webapp_frisch path / /index.html /sw.js /manifest.webmanifest
+	header @webapp_frisch Cache-Control "no-cache"
+	@manifest path /manifest.webmanifest
+	header @manifest Content-Type "application/manifest+json; charset=utf-8"
 	encode zstd gzip
 	# Impressum-Angaben aus den Server-Einstellungen (nichts erfunden: leer bleibt leer)
 	@impressum path /legal.json

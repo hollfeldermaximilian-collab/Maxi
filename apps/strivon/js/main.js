@@ -6,6 +6,7 @@ import { app, loadCatalog, profile, activeSession, prefs, applyA11y, applyTheme,
 import { icon, esc, WORDMARK, toast, confirmDialog } from './ui.js';
 import { fmtDuration } from './core/units.js';
 import { sessionDurationSec } from './core/stats.js';
+import { initPWA } from './pwa.js';
 
 const VIEWS = {
   welcome: () => import('./views/welcome.js').then(m => m.welcome),
@@ -32,17 +33,18 @@ const VIEWS = {
   integrations: () => import('./views/profile.js').then(m => m.integrations),
   privacy: () => import('./views/profile.js').then(m => m.privacy),
   progress: () => import('./views/profile.js').then(m => m.progress),
-  help: () => import('./views/profile.js').then(m => m.help)
+  help: () => import('./views/profile.js').then(m => m.help),
+  install: () => import('./views/profile.js').then(m => m.install)
 };
 // Routen ohne Konto-Profil erreichbar (öffentliche Inhalte)
-const PUBLIC = new Set(['welcome', 'onboarding', 'library', 'ex', 'help']);
+const PUBLIC = new Set(['welcome', 'onboarding', 'library', 'ex', 'help', 'install']);
 const NAV = [
   { r: 'today', label: 'Heute', ic: 'home', match: ['today', 'calendar'] },
   { r: 'training', label: 'Training', ic: 'dumbbell', match: ['training', 'history', 'hist', 'analysis', 'library', 'ex', 'session', 'replay'] },
   { r: '+', label: 'Schnell', ic: 'plus' },
   { r: 'nutrition', label: 'Ernährung', ic: 'food', match: ['nutrition', 'recipes'] },
   { r: 'community', label: 'Community', ic: 'users', match: ['community'] },
-  { r: 'profile', label: 'Profil', ic: 'user', match: ['profile', 'einstellungen', 'integrations', 'privacy', 'progress', 'help'] }
+  { r: 'profile', label: 'Profil', ic: 'user', match: ['profile', 'einstellungen', 'integrations', 'privacy', 'progress', 'help', 'install'] }
 ];
 const SUBNAV = [
   { r: 'endurance', label: 'Ausdauer', ic: 'run' }, { r: 'health', label: 'Gesundheit', ic: 'heart' },
@@ -205,6 +207,7 @@ async function quickMenu() {
 async function boot() {
   store.loadScope(store.constructor.lastScope ? store.constructor.lastScope() : 'local');
   applyA11y();
+  initPWA(); // früh, damit das Installationsangebot (Android/Chrome) nicht verpasst wird
   await loadCatalog();
   addEventListener('hashchange', render);
   document.addEventListener('click', e => {
