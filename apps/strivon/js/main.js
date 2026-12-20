@@ -1,13 +1,15 @@
 // Einstieg: Boot, Navigation (Kap. 3), Hash-Router, Session-Leiste, Sync-Status.
 
-import { store } from './store.js';
-import { cap, initCapabilities, onCap } from './platform.js';
-import { app, loadCatalog, profile, activeSession, prefs, applyA11y, applyTheme, vname, mod } from './app.js';
+import { store, COLLS } from './store.js';
+import { cap, initCapabilities, onCap, premium } from './platform.js';
+import { app, loadCatalog, profile, activeSession, prefs, applyA11y, applyTheme, vname } from './app.js';
 import { icon, esc, WORDMARK, toast, confirmDialog } from './ui.js';
 import { fmtDuration } from './core/units.js';
 import { sessionDurationSec } from './core/stats.js';
 import { initPWA } from './pwa.js';
 import { loadingBar, routeLoading, reducedMotion } from './loader.js';
+import { hasAccount, pendingConsent, recordAccountConsent } from './views/account.js';
+import { updateBuddy } from './coachbuddy.js';
 
 const VIEWS = {
   welcome: () => import('./views/welcome.js').then(m => m.welcome),
@@ -55,29 +57,46 @@ const VIEWS = {
   // Coach-Extras & Essensideen (views/coachx.js, views/nutri-ai.js)
   wochenfazit: () => import('./views/coachx.js').then(m => m.weeklyView),
   technik: () => import('./views/coachx.js').then(m => m.techView),
-  essensplan: () => import('./views/nutri-ai.js').then(m => m.mealPlanView)
+  essensplan: () => import('./views/nutri-ai.js').then(m => m.mealPlanView),
+  // Training nach Sportart, eigene Workouts & Übungen (views/sport.js)
+  sport: () => import('./views/sport.js').then(m => m.sportView),
+  workout: () => import('./views/sport.js').then(m => m.workoutEditor),
+  // Live-Aufzeichnung & Datei-Import (views/gpsrec.js, views/imports.js)
+  aufzeichnen: () => import('./views/gpsrec.js').then(m => m.recordView),
+  datenimport: () => import('./views/imports.js').then(m => m.dataImportView),
+  // Verbundene Apps (views/connections.js)
+  verbindungen: () => import('./views/connections.js').then(m => m.connectionsView),
+  applehealth: () => import('./views/applehealth.js').then(m => m.appleHealthView),
+  // STRIVON Premium: Preise, Code aktivieren, Abo verwalten (views/premium.js)
+  premium: () => import('./views/premium.js').then(m => m.premiumView)
 };
 // Routen ohne Konto-Profil erreichbar (öffentliche Inhalte)
 const PUBLIC = new Set(['welcome', 'onboarding', 'anmelden', 'konto', 'library', 'ex', 'help', 'install']);
+// Ohne Konto nur: Startseite, Konto erstellen/Anmelden, Hilfe (Impressum/Datenschutz), Installationsanleitung
+const NO_ACCOUNT = new Set(['welcome', 'anmelden', 'help', 'install']);
+// STRIVON Premium: ohne Premium zeigen diese Bereiche die Sperrseite (views/premium.js); Training bleibt frei
+const PREMIUM_ROUTES = new Set(['nutrition', 'recipes', 'essensplan', 'community']);
+const PREMIUM_NAV = new Set(['nutrition', 'community']);
+// Untere Leiste: fünf Reiter, „Essen“ in der Mitte. Kein Plus-Knopf – Essen erfassen läuft über den Essen-Reiter.
 const NAV = [
-  { r: 'today', label: 'Heute', ic: 'home', match: ['today', 'calendar'] },
-  { r: 'training', label: 'Training', ic: 'dumbbell', match: ['training', 'history', 'hist', 'analysis', 'library', 'ex', 'session', 'replay', 'timer', 'orte', 'ziele', 'cooldown', 'skills', 'skill', 'planimport', 'laufziel'] },
-  { r: '+', label: 'Schnell', ic: 'plus' },
-  { r: 'nutrition', label: 'Ernährung', ic: 'food', match: ['nutrition', 'recipes', 'essensplan'] },
-  { r: 'community', label: 'Community', ic: 'users', match: ['community'] },
-  { r: 'profile', label: 'Profil', ic: 'user', match: ['profile', 'einstellungen', 'integrations', 'privacy', 'progress', 'help', 'install', 'monat', 'zusammenhaenge', 'zyklus'] }
+  { r: 'today', label: 'Start', ic: 'home', match: ['today', 'calendar', 'profile', 'einstellungen', 'integrations', 'privacy', 'progress', 'help', 'install', 'monat', 'zusammenhaenge', 'zyklus', 'verbindungen', 'datenimport', 'applehealth', 'konto', 'health', 'coach', 'wochenfazit', 'premium'] },
+  { r: 'training', label: 'Training', ic: 'dumbbell', match: ['training', 'analysis', 'library', 'ex', 'session', 'replay', 'timer', 'orte', 'ziele', 'cooldown', 'skills', 'skill', 'planimport', 'laufziel', 'sport', 'workout', 'aufzeichnen', 'endurance', 'technik'] },
+  { r: 'nutrition', label: 'Essen', ic: 'cutlery', match: ['nutrition', 'recipes', 'essensplan'] },
+  { r: 'history', label: 'Verlauf', ic: 'clock', match: ['history', 'hist', 'act'] },
+  { r: 'community', label: 'Freunde', ic: 'users', match: ['community'] }
 ];
 const SUBNAV = [
   { r: 'endurance', label: 'Ausdauer', ic: 'run' }, { r: 'health', label: 'Gesundheit', ic: 'heart' },
-  { r: 'coach', label: 'Coach', ic: 'chat' }, { r: 'calendar', label: 'Kalender', ic: 'calendar' }, { r: 'library', label: 'Übungen', ic: 'cube' }
+  { r: 'coach', label: 'Coach', ic: 'chat' }, { r: 'calendar', label: 'Kalender', ic: 'calendar' }, { r: 'library', label: 'Übungen', ic: 'cube' },
+  { r: 'profile', label: 'Profil', ic: 'user' }
 ];
 
 let cleanup = null, current = null, renderToken = 0;
 
 export function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1));
-  if (!h) return { name: profile() ? 'today' : 'welcome', param: null };
-  const i = h.indexOf('-');
+  if (!h) return { name: !hasAccount() ? 'welcome' : profile() ? 'today' : 'onboarding', param: null };
+  const i = h.search(/[-/]/); // #ansicht-param und #ansicht/param
   const name = i > 0 && VIEWS[h.slice(0, i)] && !VIEWS[h] ? h.slice(0, i) : h;
   const param = name === h ? null : h.slice(name.length + 1);
   return VIEWS[name] ? { name, param } : { name: 'today', param: null };
@@ -89,14 +108,93 @@ export function go(route) {
 
 function renderNav(name) {
   const nav = document.getElementById('nav');
-  const navItems = NAV.map(n => {
-    if (n.r === '+') return `<a href="#" class="quick" data-quick aria-label="Schnellmenü öffnen"><span class="qb">${icon('plus')}</span><span class="sub-l" hidden>Schnellmenü</span></a>`;
-    const cur = n.match.includes(name) ? 'aria-current="page"' : '';
-    return `<a href="#${n.r}" ${cur}>${icon(n.ic)}<span>${n.label}</span></a>`;
-  }).join('');
-  const sub = SUBNAV.map(n => `<a href="#${n.r}" class="sub" ${n.r === name ? 'aria-current="page"' : ''}>${icon(n.ic)}<span>${n.label}</span></a>`).join('');
-  nav.innerHTML = `<a class="brand" href="#today" aria-label="STRIVON Startseite">${WORDMARK}</a>${navItems}<div class="sep sub" role="separator"></div>${sub}`;
-  nav.hidden = !profile() && PUBLIC.has(name) && name !== 'library' && name !== 'ex';
+  // Leiste einmal aufbauen und danach nur den aktiven Reiter umschalten – so kann die Glas-Linse weich hinübergleiten.
+  if (nav.dataset.built !== '2') {
+    const navItems = NAV.map(n => `<a href="#${n.r}" data-r="${n.r}">${icon(n.ic)}<span>${n.label}</span></a>`).join('');
+    const sub = SUBNAV.map(n => `<a href="#${n.r}" data-r="${n.r}" class="sub">${icon(n.ic)}<span>${n.label}</span></a>`).join('');
+    nav.innerHTML = `<span class="nav-lens" aria-hidden="true"></span><a class="brand" href="#today" aria-label="STRIVON Startseite">${WORDMARK}</a>${navItems}<div class="sep sub" role="separator"></div>${sub}`;
+    nav.dataset.built = '2';
+    initNavLens(nav);
+  }
+  // Kleines Schloss an Essen und Freunde, solange Premium fehlt (die Reiter bleiben sichtbar)
+  const locked = !premium();
+  for (const a of nav.querySelectorAll('a[data-r]')) {
+    if (!PREMIUM_NAV.has(a.dataset.r)) continue;
+    let b = a.querySelector('.nav-lock');
+    if (locked && !b) { b = document.createElement('span'); b.className = 'nav-lock'; b.innerHTML = icon('lock'); a.appendChild(b); }
+    if (!locked && b) b.remove();
+    a.classList.toggle('locked', locked);
+    if (locked) a.setAttribute('aria-label', `${a.textContent.trim()} – mit Premium`); else a.removeAttribute('aria-label');
+  }
+  for (const a of nav.querySelectorAll('a[data-r]')) {
+    const n = !a.classList.contains('sub') && NAV.find(x => x.r === a.dataset.r);
+    if (n ? n.match.includes(name) : a.dataset.r === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  nav.hidden = !hasAccount() || (!profile() && PUBLIC.has(name) && name !== 'library' && name !== 'ex');
+  requestAnimationFrame(() => placeLens(nav));
+}
+
+// ---------- Glas-Linse der unteren Leiste (Handy) ----------
+// Drücken: die Linse wächst und glänzt. Halten und ziehen: sie folgt dem Finger, der Reiter darunter leuchtet auf.
+// Loslassen: sie rastet ein und öffnet den Reiter. Am Computer (Seitenleiste) ist sie aus.
+const DESK = matchMedia('(min-width: 900px)');
+function placeLens(nav, el = nav.querySelector('a[data-r][aria-current=page]:not(.sub)')) {
+  const lens = nav.querySelector('.nav-lens');
+  if (!lens) return;
+  if (!el || DESK.matches || nav.hidden) { lens.style.opacity = '0'; return; }
+  const first = !lens.dataset.placed;
+  if (first) lens.classList.add('instant');
+  lens.style.setProperty('--lens-x', `${el.offsetLeft}px`);
+  lens.style.setProperty('--lens-w', `${el.offsetWidth}px`);
+  lens.style.opacity = '1';
+  lens.dataset.placed = '1';
+  if (first) requestAnimationFrame(() => requestAnimationFrame(() => lens.classList.remove('instant')));
+}
+function initNavLens(nav) {
+  const lens = nav.querySelector('.nav-lens');
+  let press = null, swallowClick = false;
+  const items = () => [...nav.querySelectorAll('a[data-r]:not(.sub)')];
+  const follow = x => {
+    const rect = nav.getBoundingClientRect();
+    let best = null;
+    for (const a of items()) { const r = a.getBoundingClientRect(); const d = Math.abs(r.left + r.width / 2 - x); if (!best || d < best.d) best = { a, d, w: r.width }; }
+    if (!best) return;
+    if (press.target !== best.a) { press.target = best.a; for (const a of items()) a.classList.toggle('hover', a === best.a); navigator.vibrate?.(4); }
+    const left = press.moved ? Math.min(Math.max(x - rect.left - best.w / 2, 4), rect.width - best.w - 4) : best.a.offsetLeft;
+    lens.style.setProperty('--lens-x', `${left}px`);
+    lens.style.setProperty('--lens-w', `${best.w}px`);
+    lens.style.opacity = '1';
+  };
+  nav.addEventListener('pointerdown', e => {
+    if (DESK.matches || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    press = { id: e.pointerId, x0: e.clientX, moved: false, target: null };
+    nav.classList.add('pressing');
+    follow(e.clientX);
+  });
+  nav.addEventListener('pointermove', e => {
+    if (!press || e.pointerId !== press.id) return;
+    if (!press.moved && Math.abs(e.clientX - press.x0) > 8) {
+      press.moved = true; nav.classList.add('dragging');
+      try { nav.setPointerCapture(e.pointerId); } catch { /* */ }
+    }
+    if (press.moved) follow(e.clientX);
+  });
+  const end = (e, cancel) => {
+    if (!press || e.pointerId !== press.id) return;
+    const p = press; press = null;
+    nav.classList.remove('pressing', 'dragging');
+    for (const a of items()) a.classList.remove('hover');
+    if (p.moved && !cancel && p.target) {
+      swallowClick = true; setTimeout(() => { swallowClick = false; }, 350);
+      const href = p.target.getAttribute('href');
+      if (location.hash !== href) location.hash = href; else placeLens(nav);
+    } else placeLens(nav);
+  };
+  nav.addEventListener('pointerup', e => end(e));
+  nav.addEventListener('pointercancel', e => end(e, true));
+  nav.addEventListener('click', e => { if (swallowClick) { e.preventDefault(); e.stopPropagation(); } }, true);
+  addEventListener('resize', () => placeLens(nav));
+  DESK.addEventListener?.('change', () => placeLens(nav));
 }
 
 /** Ansicht zeichnen; dauert es länger als 150 ms, zeigt ein schmaler Balken oben den Fortschritt (loader.js). */
@@ -106,18 +204,25 @@ export async function render() {
 }
 async function renderView() {
   const token = ++renderToken;
-  const { name, param } = parseHash();
+  let { name, param } = parseHash();
+  // Konto-Pflicht: ohne Konto geht es nur zur Konto-Seite (Startseite, Hilfe und Impressum bleiben offen)
+  if (!hasAccount() && !NO_ACCOUNT.has(name)) { history.replaceState(null, '', `${location.pathname}${location.search}#anmelden`); name = 'anmelden'; param = null; }
   if (cleanup) { try { cleanup(); } catch { /* */ } cleanup = null; }
   current = { name, param };
   renderNav(name);
   const main = document.getElementById('main');
-  if (!profile() && !PUBLIC.has(name)) { renderGate(main, name); updateSessionBar(); updateFab(); return; }
+  if (!profile() && !PUBLIC.has(name)) {
+    // Mit Konto, aber noch ohne Profil: direkt zu den Fragen (Bereichsname bleibt für den Hinweis erhalten)
+    if (hasAccount()) { history.replaceState(null, '', `${location.pathname}${location.search}#onboarding`); return renderView(); }
+    renderGate(main, name); updateSessionBar(); updateBuddy(current, { hasRoute }); return;
+  }
   try {
-    const view = await VIEWS[name]();
+    const locked = PREMIUM_ROUTES.has(name) && !premium();
+    const view = locked ? (await import('./views/premium.js')).paywallFor(name) : await VIEWS[name]();
     if (token !== renderToken) return;
     // Frischer Container je Ansicht: Listener einer alten Ansicht können nicht weiterfeuern.
     main.innerHTML = '';
-    const host = document.createElement('div'); host.className = 'view'; host.dataset.view = name;
+    const host = document.createElement('div'); host.className = 'view'; host.dataset.view = locked ? 'paywall' : name;
     main.appendChild(host);
     const r = await view(host, param);
     if (token !== renderToken) { if (typeof r === 'function') r(); return; }
@@ -130,36 +235,15 @@ async function renderView() {
     main.querySelector('[data-retry]').addEventListener('click', () => render());
     main.querySelector('[data-reset]')?.addEventListener('click', async () => { (await import('./views/welcome.js')).clearDraft(); render(); });
   }
-  updateSessionBar(); updateFab();
+  updateSessionBar(); updateBuddy(current, { hasRoute });
   if (navigator.userActivation?.hasBeenActive !== false && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
   if (!param || name !== current?.name) window.scrollTo({ top: 0 });
 }
 
 export function currentRoute() { return current; }
 
-/** Schwebender Coach-Knopf: Chat auf jeder Seite, ohne die Ansicht zu verlassen. */
-const NO_FAB = new Set(['coach', 'session', 'onboarding', 'welcome', 'replay']);
-function updateFab() {
-  let fab = document.getElementById('coachfab');
-  const show = !!profile() && mod('coach') && !NO_FAB.has(current?.name);
-  if (!show) { if (fab) fab.hidden = true; return; }
-  if (!fab) {
-    fab = document.createElement('button');
-    fab.id = 'coachfab'; fab.className = 'fab'; fab.type = 'button';
-    fab.setAttribute('aria-label', 'Coach-Chat öffnen');
-    fab.innerHTML = `${icon('chat')}<span>Coach</span>`;
-    fab.addEventListener('click', openCoachChat);
-    document.body.appendChild(fab);
-  }
-  fab.hidden = false;
-}
-async function openCoachChat() {
-  const [{ openSheet }, { coach }] = await Promise.all([import('./ui.js'), import('./views/coach.js')]);
-  let off = null;
-  const sh = openSheet('<div class="coach-sheet"></div>', { title: 'Coach', onClose: () => { try { off?.(); } catch { /* */ } } });
-  off = coach(sh.el.querySelector('.coach-sheet'), null, { compact: true });
-  setTimeout(() => sh.el.querySelector('#ci')?.focus(), 60);
-}
+/** Gibt es diese Ansicht? (STRIVON-Coach zeigt nur Tipps/Links zu echten Bereichen) */
+export const hasRoute = n => !!VIEWS[n];
 
 /** Bereiche, die ein Profil brauchen: erklären statt still auf die Startseite zu springen. */
 const GATE_NAMES = { today: 'Heute', calendar: 'Kalender', training: 'Training', history: 'Verlauf', analysis: 'Analyse', nutrition: 'Ernährung', recipes: 'Rezepte', endurance: 'Ausdauer', health: 'Gesundheit', coach: 'Coach', community: 'Community', profile: 'Profil', progress: 'Fortschritt' };
@@ -198,27 +282,6 @@ function tick() {
   document.dispatchEvent(new CustomEvent('athvx:tick'));
 }
 
-// ---------- Schnellmenü ----------
-async function quickMenu() {
-  const { openSheet } = await import('./ui.js');
-  const items = [
-    ['session-start', 'dumbbell', 'Training starten', 'Plan, freie Session oder Vorlage'],
-    ['food', 'food', 'Mahlzeit erfassen', 'Kamera (Barcode, Essen, Nährwerttabelle), Suche oder Text'],
-    ['coach', 'chat', 'Coach fragen', 'Plan erstellen oder anpassen, Fragen klären'],
-    ['calendar', 'calendar', 'Kalender', 'Woche planen und verschieben'],
-    ['library', 'cube', 'Übungsbibliothek', '3D-Anleitungen und Varianten']
-  ];
-  const s = openSheet(`<div class="list">${items.map(([k, ic, t, d]) => `<button class="li" data-q="${k}"><span class="thumb">${icon(ic)}</span><span class="grow"><span class="ttl">${t}</span><br><span class="sub">${d}</span></span>${icon('right')}</button>`).join('')}</div>`, { title: 'Schnellmenü' });
-  s.el.onclick = e => {
-    const b = e.target.closest('[data-q]'); if (!b) return;
-    s.close();
-    const q = b.dataset.q;
-    if (q === 'session-start') import('./views/session.js').then(m => m.startSheet());
-    else if (q === 'food') go('nutrition-add');
-    else go(q);
-  };
-}
-
 // ---------- Boot ----------
 async function boot() {
   // Start-Balken (index.html #boot): echte Schritte Module → Katalog → Konto → erste Ansicht; erst bei 100 % weg.
@@ -231,9 +294,6 @@ async function boot() {
   await loadCatalog();
   bar?.set(0.55).creep(0.7, 800);
   addEventListener('hashchange', render);
-  document.addEventListener('click', e => {
-    if (e.target.closest('[data-quick]')) { e.preventDefault(); quickMenu(); }
-  });
   let statusTimer;
   store.on((c) => {
     if (c === 'sessions' || c === '*') updateSessionBar();
@@ -242,6 +302,15 @@ async function boot() {
     if (booted && (c === '*' || (c === 'meta' && !current))) render();
   });
   // Ansichten mit Farben im Markup (SVG-Muskelkarten) neu zeichnen; Live-Training, Coach und Einstellungen behalten ihren Zustand.
+  // Premium freigeschaltet bzw. abgelaufen: Schlösser und gesperrte Bereiche sofort aktualisieren
+  document.addEventListener('strivon:premium', () => {
+    lastPremium = premium();
+    if (lastPremium) store.releaseHold();
+    if (booted && current && (PREMIUM_ROUTES.has(current.name) || ['today', 'profile'].includes(current.name))) render();
+    else if (current) renderNav(current.name);
+  });
+  let lastPremium = premium(); // Konto/Status später geladen (z. B. langsames Netz): Stand angleichen
+  document.addEventListener('athvx:cap', () => { if (premium() !== lastPremium) { lastPremium = premium(); document.dispatchEvent(new CustomEvent('strivon:premium')); } });
   document.addEventListener('strivon:theme', () => { if (booted && current && !['session', 'einstellungen', 'coach'].includes(current.name)) render(); });
   setInterval(tick, 1000);
 
@@ -250,20 +319,37 @@ async function boot() {
     if (phase !== 'core') { document.dispatchEvent(new CustomEvent('athvx:cap')); return; }
     try { await connectCloud(); } finally { cloudDone(); }
     document.dispatchEvent(new CustomEvent('athvx:cap'));
+    // Verbundene Apps (Strava, Polar …) höchstens stündlich im Hintergrund abrufen
+    if (hasAccount()) setTimeout(() => import('./views/connections.js').then(m => m.autoSyncConnections()).catch(() => {}), 4000);
+    if (booted && current && !NO_ACCOUNT.has(current.name) && !hasAccount()) render();
     document.dispatchEvent(new CustomEvent('strivon:cloud'));
   });
   // Rückkehr von der Anmeldung bei Google/Apple (#konto=angemeldet bzw. #konto=fehler-…)
   let login = null;
+  const kauf = /(?:^#|&)premium=(ok|abbruch)\b/.exec(location.hash)?.[1] || null;
   if (/(?:^#|&)konto=/.test(location.hash)) { try { login = (await import('./server.js')).anmeldeErgebnis(); } catch { login = null; } }
   initCapabilities();
   // Angemeldete sollen nie die Startseite sehen: ohne lokalen Stand kurz auf Konto & Sync warten.
-  if (!profile() || login?.ok) {
-    bar?.set(0.6, login?.ok ? 'Deine Daten werden geladen …' : 'Dein Konto wird geladen …').creep(0.8, 5000);
-    await Promise.race([cloudReady, new Promise(r => setTimeout(r, login?.ok ? 15000 : 7000))]);
-  }
+  bar?.set(0.6, login?.ok ? 'Deine Daten werden geladen …' : 'Dein Konto wird geladen …').creep(0.8, 5000);
+  await Promise.race([cloudReady, new Promise(r => setTimeout(r, login?.ok ? 15000 : 7000))]);
+  if (login?.ok && pendingConsent()) recordAccountConsent();
   const setHash = h => history.replaceState(null, '', `${location.pathname}${location.search}#${h}`);
   if (login?.ok) { setHash(profile() ? 'today' : 'onboarding'); setTimeout(() => toast(cap.server?.user?.email ? `Angemeldet als ${cap.server.user.email}` : 'Angemeldet.', { type: 'ok' }), 400); }
   else if (login) { (await import('./views/account.js')).setLoginError(login.code); setHash('anmelden'); }
+  // Rückkehr von der Bezahlseite (#premium=ok bzw. #premium=abbruch): Stand neu laden, ehrlich melden
+  if (kauf) {
+    setHash('premium');
+    if (kauf === 'abbruch') setTimeout(() => toast('Kauf abgebrochen – es wurde nichts abgebucht.'), 400);
+    else {
+      setTimeout(() => toast('Danke! Premium wird freigeschaltet, sobald die Zahlung bestätigt ist.', { type: 'ok', ms: 6000 }), 400);
+      (async () => {
+        const { syncAbo } = await import('./views/premium.js');
+        for (let i = 0; i < 6 && !premium(); i++) { await new Promise(r => setTimeout(r, 3000)); try { await syncAbo(); } catch { /* nächster Versuch */ } }
+        document.dispatchEvent(new CustomEvent('strivon:premium'));
+      })();
+    }
+  }
+  if (premium()) store.releaseHold();
   // Tipp auf die tägliche Coach-Nachricht (sw.js): passende Ansicht öffnen
   navigator.serviceWorker?.addEventListener('message', e => {
     if (e.data?.type !== 'strivon:push-oeffnen') return;
@@ -286,9 +372,14 @@ async function connectCloud() {
       const wasLocal = store.scope !== cap.uid;
       await store.connect(cap.db, cap.uid);
       if (wasLocal && booted) render();
-      if (store.pendingMerge) {
+      const accountEmpty = COLLS.every(c => c === 'consents' || !Object.keys(store.data[c] || {}).length);
+      if (store.pendingMerge && accountEmpty) {
+        store.mergeLocal(); store.discardLocal();
+        toast('Deine bisherigen Daten sind jetzt in deinem Konto gespeichert.', { type: 'ok', ms: 5000 });
+        if (booted) render();
+      } else if (store.pendingMerge) {
         const ok = await confirmDialog('Auf diesem Gerät gibt es Daten aus dem lokalen Modus. Sollen sie in dein Konto übernommen werden? Bestehende Kontodaten bleiben erhalten; bei Konflikten gewinnt der neuere Stand.', { ok: 'Übernehmen', title: 'Lokale Daten übernehmen?' });
-        if (ok) { store.mergeLocal(); toast('Lokale Daten übernommen.', { type: 'ok' }); } else store.pendingMerge = false;
+        if (ok) { store.mergeLocal(); store.discardLocal(); toast('Lokale Daten übernommen.', { type: 'ok' }); } else store.pendingMerge = false;
         if (booted) render();
       }
     } else if (store.scope !== 'local' && !cap.db) {

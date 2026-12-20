@@ -23,6 +23,21 @@
 #   malinpaulainvestieren strivon push an|aus|neu      tägliche Coach-Nachricht per Push (neu = neue Schlüssel)
 #   malinpaulainvestieren strivon moderation a@b.de    wer Community-Beiträge entfernen darf (mehrere mit Komma)
 #   malinpaulainvestieren strivon testmail a@b.de      Test-E-Mail über das Postfach der Anmeldecodes
+#   malinpaulainvestieren strivon verbindung strava    Apps zum Verbinden einrichten: strava, polar, whoop, oura, fitbit,
+#                                                      withings (fragt Client-ID und Secret, zeigt die Rückruf-Adresse;
+#                                                      --aus = abschalten). Garmin, Suunto, Coros, Wahoo: über Strava.
+#   malinpaulainvestieren strivon kurzbefehl LINK      fertigen Apple-Health-Kurzbefehl (iCloud-Link) für alle hinterlegen
+#                                                      (--aus = entfernen; die App zeigt dann wieder die Bauanleitung)
+#
+# STRIVON Premium (Training kostenlos; Ernährung und Freunde/Community mit Premium). Beta: Verkauf aus, nur Codes.
+#   malinpaulainvestieren strivon code neu monat 5     5 neue Einmal-Codes für 1 Monat (lifetime = für immer);
+#                                                      die Codes erscheinen nur jetzt – gleich notieren
+#   malinpaulainvestieren strivon code liste           alle Codes: Kennung, Art, benutzt, Datum (ohne Klartext)
+#   malinpaulainvestieren strivon code sperren KENNUNG Code sperren (Kennung aus der Liste oder der Code selbst)
+#   malinpaulainvestieren strivon premium a@b.de monat|lifetime|aus   Premium von Hand vergeben/entziehen
+#   malinpaulainvestieren strivon bezahlung            Stripe einrichten (fragt Schlüssel, Webhook-Geheimnis, Preis-IDs;
+#                                                      zeigt die Webhook-Adresse; --aus = Stripe-Daten entfernen)
+#   malinpaulainvestieren strivon verkauf an|aus       Kaufen in der App freigeben (nur mit Stripe) bzw. wieder sperren
 #
 # Jede Änderung wird vorher von Caddy geprüft; startet der Webserver danach nicht, wird sie zurückgenommen.
 # Was die Hauptdomain zeigt, ändert nur `hauptdomain`. Die Finanz-Dienste und ihre Daten bleiben immer erhalten.
@@ -581,14 +596,184 @@ cmd_testmail() {
   else die "Versand fehlgeschlagen – Zugangsdaten prüfen: malinpaulainvestieren strivon anmeldung email"; fi
 }
 
+cmd_kurzbefehl() {
+  local link="${1:-}" jetzt
+  need_root; need_install
+  if [ -z "$link" ]; then
+    jetzt="$(env_get STRIVON_HEALTH_SHORTCUT_URL)"
+    info "Fertiger Apple-Health-Kurzbefehl: ${jetzt:-keiner hinterlegt}"
+    info "So geht's: Kurzbefehl einmal nach der Anleitung in der App bauen (STRIVON › Apple Health verbinden),"
+    info "in der Kurzbefehle-App teilen › „iCloud-Link kopieren“ und hier eintragen:"
+    info "  malinpaulainvestieren strivon kurzbefehl https://www.icloud.com/shortcuts/…   (--aus = entfernen)"
+    info "Den Schlüssel im Kurzbefehl vorher als „Importfrage“ einrichten – dein eigener Schlüssel darf nicht mitgeteilt werden."
+    return 0
+  fi
+  if [ "$link" = --aus ]; then
+    env_set STRIVON_HEALTH_SHORTCUT_URL ""; ok "Kurzbefehl-Link entfernt."; konten_neustart; return 0
+  fi
+  [[ "$link" =~ ^https://(www\.)?icloud\.com/shortcuts/[0-9A-Za-z]{16,64}/?$ ]] \
+    || die "Das ist kein iCloud-Kurzbefehl-Link (https://www.icloud.com/shortcuts/…)."
+  env_set STRIVON_HEALTH_SHORTCUT_URL "$link"
+  ok "Kurzbefehl hinterlegt – in der App lässt er sich jetzt mit einem Tipp laden."
+  konten_neustart
+}
+
+# Verbundene Apps: je Anbieter einmal eine (kostenlose) Entwickler-App anlegen; jede Person verbindet dann ihr Konto.
+verbindung_anleitung() {
+  local app="$1" adressen="$2" d
+  case "$app" in
+    strava)
+      printf '%sStrava%s – kostenlos unter https://www.strava.com/settings/api (mit deinem Strava-Konto):\n' "$B" "$N"
+      info "1. „Create & Manage Your App“: Application Name STRIVON, Category „Training“, Website = deine Adresse."
+      info "2. „Authorization Callback Domain“ (nur der Name, ohne https://):"
+      while IFS= read -r d; do [ -z "$d" ] || info "     $d"; done <<< "$adressen"
+      info "3. Client ID (Zahl) und Client Secret abschreiben."
+      info "Hinweis: Neue Strava-Apps dürfen zuerst nur 1 Person verbinden (dich). Für mehr Personen bei Strava die"
+      info "Freigabe beantragen (Formular „Developer Program“ auf derselben Seite)."
+      info "Garmin, Suunto, Coros, Wahoo und Zwift laden automatisch zu Strava hoch – so kommen auch diese Daten an." ;;
+    polar)
+      printf '%sPolar%s – kostenlos unter https://admin.polaraccesslink.com (mit einem Polar-Flow-Konto anmelden):\n' "$B" "$N"
+      info "1. „Create client“: Name STRIVON, Rechte für Trainings, Schlaf und Nightly Recharge."
+      info "2. Redirect-URL genau so eintragen:" ;;
+    whoop)
+      printf '%sWHOOP%s – kostenlos unter https://developer-dashboard.whoop.com:\n' "$B" "$N"
+      info "1. Team anlegen › „Create App“: Name STRIVON; Scopes read:profile, read:workout, read:sleep, read:recovery, offline."
+      info "2. Redirect URL genau so eintragen:" ;;
+    oura)
+      printf '%sOura%s – kostenlos unter https://cloud.ouraring.com/oauth/applications:\n' "$B" "$N"
+      info "1. „New Application“: Name STRIVON, Scopes personal, daily, heartrate, workout."
+      info "2. Redirect URI genau so eintragen:" ;;
+    fitbit)
+      printf '%sFitbit%s – kostenlos unter https://dev.fitbit.com/apps/new (mit Fitbit- bzw. Google-Konto):\n' "$B" "$N"
+      info "1. OAuth 2.0 Application Type „Server“, Default Access Type „Read Only“, Name STRIVON."
+      info "2. Redirect URL genau so eintragen:" ;;
+    withings)
+      printf '%sWithings%s – kostenlos unter https://developer.withings.com/dashboard/:\n' "$B" "$N"
+      info "1. „Create an application“ › Public API integration, Name STRIVON."
+      info "2. Callback URL genau so eintragen:" ;;
+  esac
+  [ "$app" = strava ] || while IFS= read -r d; do [ -z "$d" ] || info "     https://$d/konto/verbindungen/$app/rueckruf"; done <<< "$adressen"
+}
+
+cmd_verbindung() {
+  local app="${1:-}" aus="${2:-}" id secret gross
+  case "$app" in strava|polar|whoop|oura|fitbit|withings) ;;
+    garmin|suunto|coros|wahoo|zwift) die "$app hat keine offene Schnittstelle – richte Strava ein (malinpaulainvestieren strivon verbindung strava); $app lädt automatisch zu Strava hoch." ;;
+    *) die "App angeben: strava, polar, whoop, oura, fitbit oder withings" ;; esac
+  [ -z "$aus" ] || [ "$aus" = --aus ] || die "Unbekannt: $aus (nur --aus)"
+  gross="${app^^}"
+  konten_vorbereiten
+  if [ "$aus" = --aus ]; then
+    env_set "STRIVON_${gross}_CLIENT_ID" ""; env_set "STRIVON_${gross}_CLIENT_SECRET" ""
+    ok "$app abgeschaltet (bestehende Verbindungen ruhen; importierte Daten bleiben in den Konten)."
+    konten_neustart; return 0
+  fi
+  tty_leeren
+  verbindung_anleitung "$app" "$(konten_adressen)"
+  ask id "Client-ID" "$(env_get "STRIVON_${gross}_CLIENT_ID")"
+  [[ "$id" =~ ^[A-Za-z0-9._-]{2,200}$ ]] || die "Die Client-ID fehlt oder hat ein unerwartetes Format."
+  ask_geheim secret "Client Secret" "$(env_get "STRIVON_${gross}_CLIENT_SECRET")"
+  [[ "$secret" =~ ^[A-Za-z0-9._~+/=-]{8,300}$ ]] || die "Das Client Secret fehlt oder hat ein unerwartetes Format."
+  env_set "STRIVON_${gross}_CLIENT_ID" "$id"; env_set "STRIVON_${gross}_CLIENT_SECRET" "$secret"
+  ok "$app eingetragen. In der App: Profil › Verbundene Apps › $app › Verbinden."
+  konten_neustart
+}
+
+# ------------------------------------------------------------------ STRIVON Premium
+cmd_code() {
+  need_root; need_install
+  case "${1:-}" in
+    neu)
+      case "${2:-}" in monat|lifetime) ;; *) die "Art angeben: malinpaulainvestieren strivon code neu monat|lifetime [ANZAHL]" ;; esac
+      [[ "${3:-1}" =~ ^[0-9]{1,3}$ ]] && [ "${3:-1}" -ge 1 ] && [ "${3:-1}" -le 500 ] || die "Anzahl 1 bis 500."
+      printf '%sNeue Einmal-Codes (%s)%s – nur jetzt sichtbar, gespeichert ist nur eine Prüfsumme:\n' "$B" "$2" "$N"
+      "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli code neu "$2" "${3:-1}" "${@:4}" \
+        || die "Konnte keine Codes anlegen (läuft der Konten-Dienst? malinpaulainvestieren strivon konten)"
+      info "Jeder Code funktioniert genau einmal. Einlösen: App › Profil › Code aktivieren." ;;
+    liste) "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli code liste || die "Konten-Dienst antwortet nicht." ;;
+    sperren)
+      [ -n "${2:-}" ] || die "Kennung oder Code angeben: malinpaulainvestieren strivon code sperren STRV-AB12"
+      "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli code sperren "$2" || die "Nicht gesperrt." ;;
+    *) die "neu, liste oder sperren angeben (malinpaulainvestieren strivon hilfe)" ;;
+  esac
+}
+
+cmd_premium() {
+  need_root; need_install
+  valid_email "${1:-}" || die "E-Mail angeben: malinpaulainvestieren strivon premium a@b.de monat|lifetime|aus"
+  case "${2:-}" in monat|lifetime|aus) ;; *) die "monat, lifetime oder aus angeben" ;; esac
+  "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli premium "$1" "$2" || die "Nicht geändert."
+}
+
+cmd_bezahlung() {
+  [ -z "${1:-}" ] || [ "$1" = --aus ] || die "Unbekannt: $1 (ohne Zusatz = einrichten, --aus = Stripe-Daten entfernen)"
+  konten_vorbereiten
+  local k key whsec pm pj pl d
+  if [ "${1:-}" = --aus ]; then
+    for k in SECRET_KEY WEBHOOK_SECRET PRICE_MONAT PRICE_JAHR PRICE_LIFETIME; do env_set "STRIVON_STRIPE_$k" ""; done
+    env_set STRIVON_VERKAUF aus
+    ok "Stripe-Daten entfernt, Verkauf aus. Bestehende Abos laufen bei Stripe weiter – dort kündigen/verwalten."
+    konten_neustart; return 0
+  fi
+  printf '%sBezahlung über Stripe%s (Karte, Apple Pay, Google Pay, PayPal – je nach Freischaltung im Stripe-Konto)\n' "$B" "$N"
+  info "1. dashboard.stripe.com: Konto anlegen und verifizieren (Firma/Anschrift, Bankkonto, Steuer)."
+  info "2. Produktkatalog › Produkt „STRIVON Premium“ mit drei Preisen, jeweils „inkl. Steuern“:"
+  info "     9,99 € monatlich (wiederkehrend) · 84 € jährlich (wiederkehrend) · 199,99 € einmalig (Lifetime)"
+  info "   Von jedem Preis die ID kopieren (beginnt mit price_)."
+  info "3. Einstellungen › Kundenportal aktivieren (Kündigen erlauben) – das ist der Kündigungsbutton der App."
+  info "4. Entwickler › Webhooks › Endpunkt hinzufügen, Adresse:"
+  while IFS= read -r d; do [ -z "$d" ] || info "     https://$d/konto/abo/webhook"; done <<< "$(konten_adressen)"
+  info "   Ereignisse: checkout.session.completed, checkout.session.async_payment_succeeded,"
+  info "   customer.subscription.updated, customer.subscription.deleted, invoice.paid"
+  info "   Danach das Signatur-Geheimnis kopieren (beginnt mit whsec_)."
+  info "5. Entwickler › API-Schlüssel: geheimer Schlüssel (sk_live_… bzw. zum Testen sk_test_…)."
+  info "Geheimnisse stehen nur in $ENV_FILE (nie im Repo). Verkauf bleibt aus, bis: malinpaulainvestieren strivon verkauf an"
+  tty_leeren
+  ask_geheim key "Geheimer Schlüssel (sk_live_/sk_test_/rk_…)" "$(env_get STRIVON_STRIPE_SECRET_KEY)"
+  [[ "$key" =~ ^(sk|rk)_(live|test)_[A-Za-z0-9]{10,}$ ]] || die "Das sieht nicht wie ein Stripe-Schlüssel aus."
+  ask_geheim whsec "Webhook-Signaturgeheimnis (whsec_…)" "$(env_get STRIVON_STRIPE_WEBHOOK_SECRET)"
+  [[ "$whsec" =~ ^whsec_[A-Za-z0-9]{10,}$ ]] || die "Das sieht nicht wie ein Webhook-Geheimnis aus."
+  ask pm "Preis-ID Monat (9,99 €)" "$(env_get STRIVON_STRIPE_PRICE_MONAT)"
+  ask pj "Preis-ID Jahr (84 €)" "$(env_get STRIVON_STRIPE_PRICE_JAHR)"
+  ask pl "Preis-ID Lifetime (199,99 €)" "$(env_get STRIVON_STRIPE_PRICE_LIFETIME)"
+  for k in "$pm" "$pj" "$pl"; do [[ "$k" =~ ^price_[A-Za-z0-9]{6,}$ ]] || die "Ungültige Preis-ID: ${k:-leer} (beginnt mit price_)"; done
+  env_set STRIVON_STRIPE_SECRET_KEY "$key"; env_set STRIVON_STRIPE_WEBHOOK_SECRET "$whsec"
+  env_set STRIVON_STRIPE_PRICE_MONAT "$pm"; env_set STRIVON_STRIPE_PRICE_JAHR "$pj"; env_set STRIVON_STRIPE_PRICE_LIFETIME "$pl"
+  ok "Stripe eingetragen$([[ "$key" == *_test_* ]] && printf ' (Testmodus)'). Verkauf ist weiterhin: $(env_get STRIVON_VERKAUF | sed 's/^$/aus/')"
+  info "Vor dem Freischalten nötig: AGB und Widerrufsbelehrung im Impressum/Rechtstext (stellst du bereit)."
+  konten_neustart
+}
+
+cmd_verkauf() {
+  case "${1:-}" in an|aus) ;; *) die "an oder aus angeben, z. B.: malinpaulainvestieren strivon verkauf aus" ;; esac
+  konten_vorbereiten
+  if [ "$1" = an ]; then
+    local s; for s in SECRET_KEY WEBHOOK_SECRET PRICE_MONAT PRICE_JAHR PRICE_LIFETIME; do
+      [ -n "$(env_get "STRIVON_STRIPE_$s")" ] || die "Stripe ist nicht vollständig eingerichtet: malinpaulainvestieren strivon bezahlung"
+    done
+    warn "Ab jetzt können Personen in der App echt bezahlen. AGB, Widerrufsbelehrung und Preise inkl. MwSt. müssen stehen."
+    local antwort; tty_leeren; ask antwort "Verkauf wirklich einschalten? (ja/nein)" "nein"
+    ja_nein "$antwort" || { info "Nichts geändert."; return 0; }
+  fi
+  env_set STRIVON_VERKAUF "$1"
+  if [ "$1" = an ]; then ok "Verkauf eingeschaltet."; else ok "Verkauf aus – Kaufen bricht in der App ehrlich ab, Codes gehen weiter."; fi
+  konten_neustart
+}
+
 case "${1:-status}" in
   status) cmd_status ;;
+  code|codes) shift; cmd_code "$@" ;;
+  premium) shift; cmd_premium "${1:-}" "${2:-}" ;;
+  bezahlung) shift; cmd_bezahlung "${1:-}" ;;
+  verkauf) shift; cmd_verkauf "${1:-}" ;;
   konten) cmd_konten ;;
   anmeldung) shift; cmd_anmeldung "${1:-}" "${2:-}" ;;
   ki) shift; cmd_ki "${1:-}" ;;
   push) shift; cmd_push "${1:-}" ;;
   moderation) shift; cmd_moderation "${1:-}" ;;
   testmail) shift; cmd_testmail "${1:-}" ;;
+  verbindung|verbindungen) shift; cmd_verbindung "${1:-}" "${2:-}" ;;
+  kurzbefehl) shift; cmd_kurzbefehl "${1:-}" ;;
   domain) shift; cmd_domain "${1:-}" ;;
   hauptdomain) shift; cmd_hauptdomain "${1:-}" ;;
   impressum) cmd_impressum ;;

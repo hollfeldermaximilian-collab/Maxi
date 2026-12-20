@@ -4,7 +4,7 @@ import { store } from './store.js';
 import { localDate, weekdayMon0, uid } from './core/util.js';
 import { award, XP_RULES } from './core/xp.js';
 import { generatePlan, ENGINE_VERSION } from './core/plan.js';
-import { toast } from './ui.js';
+import { customVariant, isCustomId } from './core/sports.js';
 
 export const app = { catalog: [], byId: new Map(), foods: [], foodSource: null, catalogReady: false };
 
@@ -15,8 +15,22 @@ export async function loadCatalog() {
     app.catalog = m.EXERCISES || [];
   } catch (e) { console.error('Katalog', e); app.catalog = []; }
   app.byId = new Map(app.catalog.map(v => [v.id, v]));
+  syncCustomExercises();
   app.catalogReady = true;
   return app;
+}
+
+// Eigene Übungen (Sammlung „myexercises“, nur im eigenen Konto) – stehen in app.byId wie Katalogvarianten,
+// damit Session, Verlauf, Analyse, Bestleistungen und Coach sie ohne Sonderfälle finden. Nicht im Plan-Generator.
+function syncCustomExercises() {
+  for (const id of [...app.byId.keys()]) if (isCustomId(id)) app.byId.delete(id);
+  for (const d of store.all('myexercises')) { const v = customVariant(d); if (v) app.byId.set(v.id, v); }
+}
+syncCustomExercises();
+store.on(c => { if (c === 'myexercises' || c === '*') syncCustomExercises(); });
+/** Eigene Übungen (ohne archivierte), alphabetisch. */
+export function customExercises({ archived = false } = {}) {
+  return [...app.byId.values()].filter(v => v.custom && (archived || !v.archived)).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 export async function loadFoods() {
   if (app.foods.length) return app.foods;
@@ -34,6 +48,7 @@ export const DEFAULT_PREFS = {
   rir: false, rpe: false, restDefault: 90, autoRest: true, haptics: true, audioCues: false, voice: true,
   theme: 'dark', reduceMotion: false, dashboard: ['today', 'nutrition', 'week', 'recovery', 'quick', 'trend'],
   coachMemory: true, coachData: { training: true, nutrition: false, health: false },
+  coachBuddy: true, coachPos: 'auto', // STRIVON-Coach als Figur mit Tipps; Platz: wechselnd (auto), fest unten links (bl) oder oben rechts (tr)
   bar: 20, plates: [{ w: 25, n: 2 }, { w: 20, n: 4 }, { w: 15, n: 2 }, { w: 10, n: 2 }, { w: 5, n: 2 }, { w: 2.5, n: 2 }, { w: 1.25, n: 2 }],
   favorites: [], liveShare: false
 };
@@ -116,9 +131,18 @@ function plannedRaw(dateStr) {
 }
 
 export function sessions() { return store.all('sessions'); }
-export function doneSessions() { return sessions().filter(s => s.status === 'done').sort((a, b) => (b.started_at || '').localeCompare(a.started_at || '')); }
-export function activeSession() { return sessions().find(s => s.status === 'active' || s.status === 'paused') || null; }
-export function activities() { return store.all('activities').sort((a, b) => (b.start || '').localeCompare(a.start || '')); }
+// Sortierte Listen je Datenstand zwischenspeichern (werden pro Ansicht oft mehrfach gebraucht); Rückgabe immer als Kopie.
+const listMemo = {};
+function memoList(key, coll, make) {
+  const rev = store.rev(coll), m = listMemo[key];
+  if (m && m.rev === rev && m.store === store.scope) return m.list.slice();
+  const list = make(); listMemo[key] = { rev, store: store.scope, list };
+  return list.slice();
+}
+const byDesc = k => (a, b) => { const x = a[k] || '', y = b[k] || ''; return x < y ? 1 : x > y ? -1 : 0; };
+export function doneSessions() { return memoList('done', 'sessions', () => store.all('sessions').filter(s => s.status === 'done').sort(byDesc('started_at'))); }
+export function activeSession() { return store.all('sessions').find(s => s.status === 'active' || s.status === 'paused') || null; }
+export function activities() { return memoList('acts', 'activities', () => store.all('activities').sort(byDesc('start'))); }
 
 export function grantXP(id, type) {
   if (!mod('gamification')) return 0;
@@ -138,15 +162,17 @@ export function activeDays() {
 /** Einwilligungsprotokoll (Kap. 45): Version, Zeitpunkt, Widerruf. */
 export const CONSENT_VERSION = '2026-12';
 export const CONSENTS = {
+  account: 'Speicherung meiner Daten im STRIVON-Konto auf dem Server (keine Weitergabe)',
   terms: 'Nutzungshinweise (kein Medizinprodukt, keine Diagnose)',
-  ai_coach: 'KI-Coach darf freigegebene Daten verwenden',
+  ai_coach: 'STRIVON-Coach darf freigegebene Daten verwenden',
   ai_photo: 'Foto-/Etikettanalyse durch KI',
   ai_websearch: 'Produktsuche per KI-Websuche',
   community: 'Öffentliches Community-Profil',
   live: 'Live-Status „trainiert gerade“',
   health: 'Gesundheitswerte speichern',
   voice: 'Spracheingabe',
-  cycle: 'Zyklusdaten speichern und auswerten'
+  cycle: 'Zyklusdaten speichern und auswerten',
+  applehealth: 'Apple-Health-Import per Kurzbefehl'
 };
 export function consent(scope) {
   const c = store.get('consents', scope);
@@ -171,16 +197,10 @@ export function greeting() {
 
 export const SPORTS = {
   run: { name: 'Laufen', icon: 'run' }, bike: { name: 'Radfahren', icon: 'bike' }, swim: { name: 'Schwimmen', icon: 'swim' },
-  walk: { name: 'Gehen/Wandern', icon: 'route' }, row: { name: 'Rudern', icon: 'route' }, hiit: { name: 'HIIT', icon: 'bolt' },
+  walk: { name: 'Gehen', icon: 'route' }, hike: { name: 'Wandern', icon: 'route' }, row: { name: 'Rudern', icon: 'route' }, hiit: { name: 'HIIT', icon: 'bolt' },
   yoga: { name: 'Yoga/Mobility', icon: 'body' }, team: { name: 'Teamsport', icon: 'users' }, other: { name: 'Sonstiges', icon: 'route' },
   strength: { name: 'Krafttraining', icon: 'dumbbell' }, mobility: { name: 'Mobility', icon: 'body' }
 };
 export const DAYTYPE_ICON = { strength: 'dumbbell', run: 'run', bike: 'bike', swim: 'swim', mobility: 'body' };
-
-export function notifyOnce(key, msg) {
-  const k = `athvx:once:${key}`;
-  try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch { /* */ }
-  toast(msg);
-}
 
 export { ENGINE_VERSION, XP_RULES };

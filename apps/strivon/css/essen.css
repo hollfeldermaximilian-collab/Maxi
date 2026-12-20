@@ -1,0 +1,156 @@
+/* Essen-Reiter (js/views/nutrition.js → nutrition()): Kopf, Tageswechsel, Kalorien-Karte, 6 Kacheln, Mahlzeiten, Supplements, „+“.
+   Eigene Gestaltung im STRIVON-Stil: dunkel, grüner Akzent; Knöpfe rund, Karten mit großen Ecken. */
+:root { --es-fiber: #4ADE80; --es-sugar: #E879F9; }
+:root[data-theme=light] { --es-fiber: #16A34A; --es-sugar: #C026D3; }
+
+.es-top { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; }
+.es-top .n-streak { flex: none; min-height: 40px; }
+.es-top .es-chips { flex: 1 1 auto; min-width: 0; margin: 0; padding: 2px 0; mask-image: linear-gradient(90deg, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.es-top .es-chips .chip:last-child { margin-right: 18px; }
+.es-top > .es-rnd { width: 40px; height: 40px; }
+.es-top .chip, .es-top .n-streak { min-height: 38px; padding: 0 13px; font-size: 14px; }
+.es-top + .n-week { margin-top: 2px; margin-bottom: 4px; }
+.n-week + .es-day { margin-top: 0; }
+.es-rnd { position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: var(--raised); color: var(--ink); cursor: pointer; flex: none; transition: background .15s, transform .15s; }
+.es-rnd.lg { width: 50px; height: 50px; border-radius: 16px; }
+.es-rnd svg { width: 20px; height: 20px; }
+.es-rnd:hover:not(:disabled) { background: var(--line); }
+.es-rnd:active:not(:disabled) { transform: scale(.94); }
+.es-rnd:disabled { opacity: .55; cursor: not-allowed; }
+.es-lock { position: absolute; top: -3px; right: -3px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--ink2); }
+.es-lock svg { width: 10px; height: 10px; }
+
+.es-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 12px; padding: 2px 16px; }
+.es-chips::-webkit-scrollbar { display: none; }
+.es-chips .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.es-chips .chip svg { width: 16px; height: 16px; }
+
+.es-day { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 4px 0 14px; }
+.es-day .es-rnd { width: 38px; height: 38px; }
+.es-dtitle { display: grid; justify-items: center; gap: 2px; min-width: 150px; padding: 4px 10px; background: none; border: 0; color: var(--ink); cursor: pointer; border-radius: 14px; }
+.es-dtitle b { font: 800 22px/1.1 var(--display); font-style: italic; letter-spacing: -.01em; }
+.es-dtitle span { font-size: 14px; color: var(--ink2); }
+.es-dtitle:hover { background: var(--raised); }
+.es-day + .n-week { margin-bottom: 12px; }
+
+/* Kalorien-Karte */
+.es-kcal { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 22px 20px; border-radius: 26px; }
+.es-kcal-l { min-width: 0; }
+.es-kcal-big { font: 800 clamp(40px, 12vw, 56px)/1 var(--display); font-style: italic; letter-spacing: -.02em; color: var(--ink); white-space: nowrap; }
+@media (max-width: 370px) { .es-kcal-big { font-size: clamp(30px, 10.5vw, 40px); } }
+.es-kcal-big small { font-size: .62em; color: var(--ink2); font-style: italic; margin-left: 1px; }
+.es-kicker { display: block; margin-top: 10px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); }
+.es-daytype { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--accent-dim); color: var(--acc-text); }
+.es-kring { width: 112px; height: 112px; }
+.es-kring-in { position: relative; display: grid; justify-items: center; line-height: 1; }
+.es-kring-in b { font: 800 24px/1 var(--display); font-style: italic; color: var(--acc-text); }
+.es-kring-in small { margin-top: 5px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); }
+.es-kring.over .es-kring-in b { color: var(--warn-text); }
+
+/* 6 Kacheln */
+.es-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.es-tile { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 14px 4px 12px; border-radius: 22px; text-align: center; font: inherit; color: var(--ink); min-width: 0; }
+button.es-tile { cursor: pointer; border: 1px solid var(--line); background: var(--surface); }
+button.es-tile:hover { background: var(--raised); }
+button.es-tile:active { transform: scale(.98); }
+.es-tring { width: 62px; height: 62px; margin-bottom: 6px; }
+.es-tring-in { position: relative; display: grid; justify-items: center; line-height: 1; }
+.es-emoji { font-size: 17px; line-height: 1; }
+.es-tring-in b { font: 800 14px/1.1 var(--display); font-style: italic; color: currentColor; margin-top: 1px; }
+.es-tname { font-size: clamp(11.5px, 3.4vw, 14px); letter-spacing: -.01em; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.es-tsub { font-size: clamp(11px, 3.1vw, 12.5px); color: var(--ink2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.es-tile.over .es-tsub { color: var(--warn-text); }
+.es-refnote { margin-top: 8px; }
+.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--acc-text); text-decoration: underline; cursor: pointer; }
+
+/* Mahlzeiten */
+.es-meals { margin-top: 12px; padding: 4px 16px; border-radius: 26px; }
+.es-meal + .es-meal { border-top: 1px solid var(--line); }
+.es-mrow { display: flex; align-items: center; gap: 14px; padding: 14px 0; cursor: pointer; }
+.es-mic { flex: none; width: 44px; height: 44px; display: grid; place-items: center; font-size: 30px; line-height: 1; }
+.es-mic.sm { width: 30px; height: 30px; font-size: 22px; align-self: flex-end; margin-bottom: 8px; }
+.es-mmain { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.es-mline { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.es-mname { padding: 0; border: 0; background: none; color: var(--ink); font: 700 18px/1.2 var(--display); cursor: pointer; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.es-pen { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--ink3, var(--ink2)); cursor: pointer; }
+.es-pen svg { width: 15px; height: 15px; }
+.es-pen:hover { background: var(--raised); color: var(--ink); }
+.es-msub { font-size: 14px; color: var(--ink2); }
+.es-msub.over { color: var(--warn-text); }
+.es-plus { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line2); background: var(--raised); color: var(--acc-text); cursor: pointer; transition: background .15s, transform .15s; }
+.es-plus svg { width: 20px; height: 20px; }
+.es-plus:hover { background: var(--accent-dim); }
+.es-plus:active { transform: scale(.92); }
+.es-mbody { padding: 0 0 14px 58px; }
+.es-mbody .list { margin-top: -4px; }
+@media (max-width: 380px) { .es-mbody { padding-left: 0; } }
+
+/* Supplements */
+.es-supp { margin-top: 12px; border-radius: 24px; }
+.es-supp.empty { display: flex; align-items: center; gap: 12px; padding: 16px 16px 16px 18px; }
+.es-supp.empty .grow { display: grid; gap: 2px; min-width: 0; font-size: 15px; }
+.es-supp-ck { flex: none; display: grid; place-items: center; color: var(--ink); }
+.es-supp-ck svg { width: 22px; height: 22px; }
+.es-rnd.sm { width: 36px; height: 36px; }
+.es-rnd.sm svg { width: 16px; height: 16px; }
+.es-supp-h { display: flex; align-items: center; gap: 8px; }
+.es-supp-h .grow { display: grid; gap: 1px; min-width: 0; }
+.es-supp-h b { font: 700 17px var(--display); }
+.es-supp-h .muted { font-size: 13px; }
+.es-supp-h .btn { flex: none; }
+.es-supp-h .btn svg { width: 16px; height: 16px; }
+.es-slist { display: grid; gap: 2px; margin-top: 8px; }
+.es-sitem { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.es-scheck { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line2); background: none; color: var(--accent-ink); display: grid; place-items: center; cursor: pointer; transition: background .15s, border-color .15s, transform .12s; }
+.es-scheck:active { transform: scale(.9); }
+.es-scheck svg { width: 17px; height: 17px; stroke-width: 3; }
+.es-sitem.on .es-scheck { background: var(--accent); border-color: var(--accent); }
+.es-sname { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 8px 0; color: var(--ink); font-size: 16px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.es-sitem.on .es-sname b { color: var(--ink2); text-decoration: line-through; text-decoration-color: var(--ink3); }
+.es-sbell { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--line); background: none; color: var(--ink3); font-size: 13px; cursor: pointer; }
+.es-sbell svg { width: 16px; height: 16px; }
+.es-sbell.set { color: var(--acc-text); border-color: var(--accent-dim); background: var(--accent-dim); }
+/* Erinnerung einstellen */
+.es-rtoggle { align-items: flex-start; }
+.es-rbody { border: 0; padding: 0; margin: 0; min-width: 0; }
+.es-rbody:disabled { opacity: .45; }
+.es-rbody legend { padding: 0; margin-bottom: 4px; }
+.es-rtimes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.es-rtime { display: inline-flex; align-items: center; gap: 4px; }
+.es-rtime .input { width: 118px; }
+.es-rdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.es-rday { min-height: 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--raised); color: var(--ink2); font-weight: 700; cursor: pointer; }
+.es-rday[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+/* Wasser-Leiste */
+.es-water { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 12px 12px 18px; border-radius: 24px; }
+.es-wic { flex: none; display: grid; color: var(--m-water); }
+.es-wic svg { width: 24px; height: 24px; }
+.es-wtxt { flex: 1; min-width: 0; display: grid; gap: 1px; text-align: left; background: none; border: 0; padding: 4px 0; color: var(--ink2); font-size: 13px; cursor: pointer; white-space: nowrap; }
+.es-wtxt b { color: var(--ink); font: 800 20px/1.1 var(--display); overflow: hidden; text-overflow: ellipsis; }
+.es-wtxt small { font: 600 14px var(--font); color: var(--ink2); }
+.es-wbtn { flex: none; min-width: 44px; height: 44px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line2); background: none; color: var(--ink); font: 700 16px var(--font); cursor: pointer; }
+.es-wbtn.add { background: var(--raised); border-color: var(--raised); }
+.es-wbtn:disabled { opacity: .4; cursor: default; }
+.es-wbtn:active:not(:disabled) { transform: scale(.95); }
+
+/* Wasser schnell */
+.es-wnow { display: flex; align-items: baseline; justify-content: center; gap: 8px; font-size: 22px; }
+.es-wnow b { font: 800 34px/1 var(--display); }
+.es-wgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+/* Schwebender „+“ (rechts unten über der Leiste). Die Coach-Figur sitzt links (coachbuddy.css) und kommt ihm nicht in die Quere. */
+.es-fab { position: fixed; z-index: 29; right: calc(16px + var(--safe-r, 0px)); bottom: calc(var(--nav-h) + 22px + var(--safe-b)); width: 60px; height: 60px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); box-shadow: 0 10px 26px rgba(21, 128, 61, .4), 0 2px 6px rgba(0, 0, 0, .25); cursor: pointer; transition: transform .15s, background .15s; }
+.es-fab svg { width: 28px; height: 28px; stroke-width: 2.4; }
+.es-fab:hover { background: var(--accent-hover); }
+.es-fab:active { transform: scale(.93); }
+body:has(#sessionbar:not([hidden])) .es-fab { bottom: calc(var(--nav-h) + 86px + var(--safe-b)); }
+body:has(#overlay:not([hidden])) .es-fab { display: none; }
+.view[data-view=nutrition] { padding-bottom: 76px; }
+@media (min-width: 900px) {
+  .es-fab { right: 24px; bottom: 24px; }
+  body:has(#sessionbar:not([hidden])) .es-fab { bottom: 92px; }
+  .es-top .es-chips { flex-wrap: wrap; mask-image: none; -webkit-mask-image: none; }
+  .es-top .es-chips .chip:last-child { margin-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .es-rnd, .es-plus, .es-fab, button.es-tile { transition: none; } }

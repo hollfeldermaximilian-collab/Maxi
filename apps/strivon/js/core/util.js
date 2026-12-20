@@ -58,11 +58,6 @@ export function sd(arr) {
   if (arr.length < 2) return null;
   const m = mean(arr); return Math.sqrt(sum(arr, x => (x - m) ** 2) / (arr.length - 1));
 }
-export function groupBy(arr, f) {
-  const m = new Map();
-  for (const x of arr) { const k = f(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
-  return m;
-}
 
 /** Deterministischer Hash (für reproduzierbare Tie-Breaks). */
 export function hash(str) {

@@ -371,11 +371,15 @@ export async function mountBodyMap(el, { values = {}, selected = null, side = 'f
       for (const c of cleanups) { try { c(); } catch (_) { /* ignore */ } }
       if (ro) ro.disconnect();
       if (io) io.disconnect();
-      try {
-        G.hu.dispose();
-        G.renderer.dispose();
-        if (G.renderer.forceContextLoss) G.renderer.forceContextLoss();
-      } catch (_) { /* ignore */ }
+      // GPU-Freigabe erst nach dem Seitenwechsel (forceContextLoss blockiert sonst den Wechsel spürbar)
+      const g = G;
+      (window.requestIdleCallback || setTimeout)(() => {
+        try {
+          g.hu.dispose();
+          g.renderer.dispose();
+          if (g.renderer.forceContextLoss) g.renderer.forceContextLoss();
+        } catch (_) { /* ignore */ }
+      });
       G = null;
       loading.remove();
       root.remove();

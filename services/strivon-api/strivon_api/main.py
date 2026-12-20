@@ -11,7 +11,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import accounts, community, crypto, data, db, email_login, health, ki, oidc, passwort, produkt, push
+from . import (accounts, billing, community, crypto, data, db, email_login, health, integrations, ki, oidc, passwort,
+               produkt, push)
 from .config import settings
 from .security import (ApiError, check_csrf, clear_session_cookie, cookie_name, current_user, host_of,
                        is_moderator, require_user)
@@ -27,11 +28,14 @@ async def lifespan(app: FastAPI):
     if s.configured:
         try:
             db.migrate()
+            billing.startup()  # Start-Codes (nur Hashes) idempotent übernehmen
             if s.push_enabled:
                 push.vapid()
             if s.scheduler and s.push_enabled:
                 scheduler = push.Scheduler()
                 scheduler.start()
+            if s.scheduler:
+                integrations.start_background()  # verbundene Apps alle 6 h abrufen (nur wenn welche eingerichtet sind)
         except Exception:  # noqa: BLE001 – Dienst startet trotzdem, /konto/gesund meldet den Fehler
             log.exception("Start der Datenbank fehlgeschlagen")
     else:
@@ -39,6 +43,7 @@ async def lifespan(app: FastAPI):
     yield
     if scheduler:
         scheduler.stop()
+    integrations.stop_background()
     db.close()
 
 
@@ -106,7 +111,7 @@ def gesund():
 @app.get("/konto/status")
 def status(request: Request):
     s = settings()
-    user = None
+    user = abo = None
     if s.configured:
         try:
             u = current_user(request)
@@ -115,11 +120,13 @@ def status(request: Request):
             return JSONResponse({"verfuegbar": False, "providers": {"google": False, "apple": False, "email": False,
                                                                      "passwort": False},
                                  "passwort_reset": False, "ki": False, "push": {"vapid_public_key": None}, "community": False,
-                                 "health_import": False, "user": None, "fehler": "datenbank"})
+                                 "health_import": False, "user": None, "abo": None,
+                                 "bezahlung": {**billing.bezahlung(), "verfuegbar": False}, "fehler": "datenbank"})
         if u:
             with db.conn() as c:
                 user = {"id": u["id"], "email": u["email"], "name": u["name"],
                         "anbieter": accounts.providers_of(c, u["id"]), "moderator": is_moderator(u)}
+                abo = billing.state(c, u["id"])
     return {
         "verfuegbar": s.configured,
         "providers": {"google": s.configured and s.google, "apple": s.configured and s.apple, "email": s.configured and s.email,
@@ -129,7 +136,12 @@ def status(request: Request):
         "push": {"vapid_public_key": push.public_key()},
         "community": s.configured and s.community_enabled,
         "health_import": s.configured and s.health_import_enabled,
+        "verbindungen": integrations.configured() if s.configured else [],  # vom Betreiber eingerichtete Apps
+        # Fertiger Kurzbefehl für Apple Health (iCloud-Link), sonst zeigt die App die Bauanleitung
+        "health_kurzbefehl_url": (s.health_shortcut_url or None) if s.configured and s.health_import_enabled else None,
         "user": user,
+        "abo": abo,  # STRIVON Premium der angemeldeten Person (premium, plan, bis, quelle)
+        "bezahlung": billing.bezahlung(),  # verfuegbar = Verkauf an UND Stripe eingerichtet (Beta: aus)
     }
 
 
@@ -164,6 +176,7 @@ def konto_loeschen(request: Request, body: DeleteIn):
     if not body.bestaetigt:
         raise ApiError(400, "bestaetigung", "Bitte das Löschen bestätigen.")
     with db.conn() as c:
+        billing.forget(c, user["id"])  # laufendes Stripe-Abo beenden, Berechtigungen entfernen
         accounts.delete_user(c, user["id"])
     resp = JSONResponse({"ok": True})
     clear_session_cookie(resp)
@@ -190,17 +203,20 @@ def export(request: Request):
         tok = c.execute("SELECT created_at, last_used_at FROM health_tokens WHERE user_id = %s", (user["id"],)).fetchone()
         usage = c.execute("SELECT day, requests, input_tokens, output_tokens, searches FROM ki_usage WHERE user_id = %s ORDER BY day",
                           (user["id"],)).fetchall()
+        verbindungen = integrations.export_rows(c, user["id"])
+        premium = billing.export(c, user["id"])
 
     def plain(rows):
         return [{k: (v.isoformat() if isinstance(v, (dt.date, dt.datetime)) else v) for k, v in r.items()} for r in rows]
     payload = {"format": "strivon-export-v1", "erstellt": dt.datetime.now(dt.UTC).isoformat(),
                "konto": plain([u])[0], "anmeldewege": plain(ids), "sitzungen": plain(sess), "push": plain(subs),
-               "health_token": plain([tok])[0] if tok else None, "ki_nutzung": plain(usage),
+               "health_token": plain([tok])[0] if tok else None, "ki_nutzung": plain(usage), "verbindungen": verbindungen,
+               "premium": premium,
                "daten": privat, "gemeinsam": gemeinsam}
     name = f"strivon-export-{dt.date.today().isoformat()}.json"
     return JSONResponse(payload, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 for r in (oidc.router, email_login.router, passwort.router, data.router, community.router, ki.router, push.router, health.router,
-          produkt.router):
+          produkt.router, integrations.router, billing.router):
     app.include_router(r)

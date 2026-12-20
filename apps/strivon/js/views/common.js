@@ -16,7 +16,6 @@ export const PATTERN_NAMES = {
   fly: 'Fliegende', knee_ext: 'Kniestreckung', knee_flex: 'Kniebeugung', hip_ext: 'Hüftstreckung', hip_abd: 'Abduktion', hip_add: 'Adduktion',
   calf: 'Waden', core_flex: 'Rumpfbeugung', wrist: 'Handgelenk', mobility: 'Mobility', conditioning: 'Kondition'
 };
-export const PATTERN_ICON = p => ({ mobility: 'body', conditioning: 'bolt', locomotion: 'run', carry: 'dumbbell' }[p] || 'dumbbell');
 
 export function syncChip() {
   const s = store.status;

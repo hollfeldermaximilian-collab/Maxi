@@ -40,11 +40,18 @@ function plannedList(start) {
   return out;
 }
 
+// Ergebnis je Woche und Datenstand merken: „Heute“ zeigt die Karte bei jedem Neuzeichnen.
+const weekMemo = new Map();
 export function computeWeek(start) {
-  return weekReview({
+  const key = [localDate(), app.byId.size, ...['sessions', 'activities', 'foodlog', 'metrics', 'meta', 'planversions', 'myexercises'].map(c => store.rev(c))].join('|');
+  const hit = weekMemo.get(start); if (hit && hit.key === key) return hit.val;
+  const val = weekReview({
     start, today: localDate(), sessions: store.all('sessions'), activities: store.all('activities'), foodlog: store.all('foodlog'), metrics: store.all('metrics'),
     planned: plannedList(start), byId: app.byId, goalsFor: d => goalsFor(d), names: id => vname(id)
   });
+  weekMemo.set(start, { key, val });
+  if (weekMemo.size > 12) weekMemo.delete(weekMemo.keys().next().value);
+  return val;
 }
 
 const reviews = () => store.meta('weeklyReviews', {}) || {};

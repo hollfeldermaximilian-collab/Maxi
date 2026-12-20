@@ -138,6 +138,67 @@ MIGRATIONS: list[str] = [
       attempts int NOT NULL DEFAULT 0
     );
     """,
+    # 4 – Verbundene Apps (Strava, Polar, WHOOP, Oura, Fitbit, Withings): Tokens nur verschlüsselt
+    """
+    CREATE TABLE IF NOT EXISTS connections (
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      provider text NOT NULL,
+      tokens bytea NOT NULL,
+      scope text,
+      external_id text,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      last_sync_at timestamptz,
+      last_try_at timestamptz,
+      last_error text,
+      last_result bytea,
+      PRIMARY KEY (user_id, provider)
+    );
+    CREATE TABLE IF NOT EXISTS connect_flows (
+      state_hash bytea PRIMARY KEY,
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      provider text NOT NULL,
+      verifier text NOT NULL,
+      host text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    """,
+    # 5 – STRIVON Premium: Gutscheincodes (nur SHA-256 des normalisierten Codes) und Berechtigungen je Quelle
+    """
+    CREATE TABLE IF NOT EXISTS codes (
+      hash text PRIMARY KEY,
+      prefix text,
+      kind text NOT NULL CHECK (kind IN ('monat', 'lifetime')),
+      max_uses int NOT NULL DEFAULT 1 CHECK (max_uses >= 1),
+      uses int NOT NULL DEFAULT 0,
+      expires_at timestamptz,
+      disabled boolean NOT NULL DEFAULT false,
+      note text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS code_uses (
+      hash text NOT NULL REFERENCES codes(hash) ON DELETE CASCADE,
+      user_id text REFERENCES users(id) ON DELETE SET NULL,
+      used_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS code_uses_user ON code_uses(user_id);
+    CREATE TABLE IF NOT EXISTS entitlements (
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      source text NOT NULL CHECK (source IN ('code', 'stripe', 'betreiber')),
+      plan text NOT NULL CHECK (plan IN ('monat', 'jahr', 'lifetime', 'code-monat', 'code-lifetime')),
+      until timestamptz,
+      status text,
+      kuendigt boolean NOT NULL DEFAULT false,
+      stripe_customer text,
+      stripe_subscription text,
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (user_id, source)
+    );
+    CREATE INDEX IF NOT EXISTS entitlements_subscription ON entitlements(stripe_subscription);
+    """,
+    # 6 – Push: Coach-Nachricht je Gerät abschaltbar, ohne Erinnerungen (Nahrungsergänzung) zu verlieren
+    """
+    ALTER TABLE push_subs ADD COLUMN IF NOT EXISTS coach boolean NOT NULL DEFAULT true;
+    """,
 ]
 
 _pool: ConnectionPool | None = None

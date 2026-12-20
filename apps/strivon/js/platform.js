@@ -37,6 +37,8 @@ async function initServer() {
   if (!serverInit) { serverInit = true; S.onAbmeldung(() => { if (cap.uid) { Object.assign(cap, { db: null, uid: null, user: null, sample: null }); if (cap.server) cap.server.user = null; listeners.forEach(f => { try { f('core'); } catch (e) { console.error(e); } }); } }); }
   const f = await S.faehigkeiten();
   Object.assign(cap, { server: f.status, db: f.db, uid: f.uid, user: f.user, sample: f.sample, resolved: true });
+  // Diktat über die Spracherkennung des Browsers (Safari/Chrome), gleiche Form wie in Claude
+  if (!cap.dictation) { try { (await import('./dictation.js')).initWebDictation(); } catch { /* ohne Diktat weiter */ } }
   listeners.forEach(fn => { try { fn('core'); } catch (e) { console.error(e); } });
   listeners.forEach(fn => { try { fn('extra'); } catch (e) { console.error(e); } });
   return cap;
@@ -44,7 +46,7 @@ async function initServer() {
 /** Nach Anmelden/Abmelden: Fähigkeiten neu laden (nur eigene Webseite). */
 export function refreshAccount() { return standalone() ? initServer() : Promise.resolve(cap); }
 /** Bietet dieser Server Konten an? (mindestens ein Anmeldeweg eingerichtet) */
-export function accountsAvailable() { const p = cap.server?.verfuegbar && cap.server.providers; return !!(p && (p.google || p.apple || p.email)); }
+export function accountsAvailable() { const p = cap.server?.verfuegbar && cap.server.providers; return !!(p && (p.passwort || p.google || p.apple || p.email)); }
 
 /** Datei anbieten: Downloads-Fähigkeit, sonst Kopieren in die Zwischenablage. */
 export async function saveFile(filename, data, mime = 'application/json') {
@@ -128,3 +130,9 @@ export function loadLegal() {
 }
 /** true, wenn die App als eigene Webseite läuft (nicht in Claude). */
 export const standalone = () => !window.claude?.use;
+
+// ---------- STRIVON Premium (Ernährung, Freunde/Community) ----------
+/** Eigene Webseite: laut Server (/konto/status → abo.premium). In Claude gibt es keinen Server: Testversion, alles offen. */
+export function premium() { return standalone() ? !!cap.server?.abo?.premium : true; }
+/** Testversion in Claude (ohne Server, ohne Codes und Käufe)? */
+export function premiumTest() { return !standalone(); }

@@ -2437,17 +2437,21 @@ export async function createViewer(container, { reducedMotion = false, progress 
       if (io) io.disconnect();
       if (ro) ro.disconnect();
       if (G) {
-        try {
-          if (G.equip) G.equip.dispose();
-          G.rig.human.dispose();
-          for (const g of G.rig.geos) g.dispose();
-          for (const m of G.rig.mats) m.dispose();
-          for (const m of Object.values(G.mats)) m.dispose();
-          for (const x of G.extra) x.dispose();
-          G.envRT.dispose();
-          G.renderer.dispose();
-          if (G.renderer.forceContextLoss) G.renderer.forceContextLoss();
-        } catch (e) { /* ignore */ }
+        // GPU-Freigabe erst nach dem Seitenwechsel (forceContextLoss blockiert sonst den Wechsel spürbar)
+        const R = G;
+        (window.requestIdleCallback || setTimeout)(() => {
+          try {
+            if (R.equip) R.equip.dispose();
+            R.rig.human.dispose();
+            for (const g of R.rig.geos) g.dispose();
+            for (const m of R.rig.mats) m.dispose();
+            for (const m of Object.values(R.mats)) m.dispose();
+            for (const x of R.extra) x.dispose();
+            R.envRT.dispose();
+            R.renderer.dispose();
+            if (R.renderer.forceContextLoss) R.renderer.forceContextLoss();
+          } catch (e) { /* ignore */ }
+        });
         G = null;
       }
       listeners.pin.clear(); listeners.time.clear();

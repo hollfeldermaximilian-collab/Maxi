@@ -1,6 +1,15 @@
 from fastapi.testclient import TestClient
 
-from conftest import CSRF, ORIGIN, login_email
+from conftest import CSRF, ORIGIN, login_email as _login_email
+
+
+def login_email(client, email):
+    """Freunde/Community gehören zu Premium: Testkonten bekommen es vom Betreiber."""
+    from strivon_api import billing, db
+    uid = _login_email(client, email)
+    with db.conn() as c:
+        billing.grant(c, uid, "lifetime", "betreiber")
+    return uid
 
 
 def second(app, client, email):

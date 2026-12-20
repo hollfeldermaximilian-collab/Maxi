@@ -1,0 +1,337 @@
+{
+ "version": 1,
+ "erstellt": "2026-12-20",
+ "normalisierung": "Großbuchstaben, nur A-Z und 0-9 (Bindestriche/Leerzeichen ignoriert), dann SHA-256 hex",
+ "codes": [
+  {
+   "hash": "d318de8dc263b1a65688785566e7a85fc89bc38f287ab8652049df1b9ee1cf8c",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 1"
+  },
+  {
+   "hash": "bce16e20ea1073e4e9bb121e6b85593e46e189210a0f675137379224955d9671",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 2"
+  },
+  {
+   "hash": "f0e0da3bb1d8599ad7f46f2e18cbc0e8841d247b512a107d3819203c1dc734e5",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 3"
+  },
+  {
+   "hash": "206f7cbaea4bf1d1a559a6136b80ee8a24d88ef76ce7789008caebc57ead684d",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 4"
+  },
+  {
+   "hash": "2bf4f72525cb002c634124a3863df845a1f244a5dc62a73ac492c7512303cb4d",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 5"
+  },
+  {
+   "hash": "d3ff46f37f679e3f5263a66008f5b00eaf1607a96d8402531086e33b6e8de602",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 6"
+  },
+  {
+   "hash": "cf1515c58b065a6c70dc20ab256f5409707dfa83b618bd78d0cf1267e897f933",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 7"
+  },
+  {
+   "hash": "cb25f5b9b172e2f9e6d31ae77d94e296c1292e6b9ea0591ba5293df66ae84a9a",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 8"
+  },
+  {
+   "hash": "ef2a3e11ff652501a4b35fbd8cda1dd29d93d71a697f7841a456b9fd1a99d3a0",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 9"
+  },
+  {
+   "hash": "94fc56a83be16786bc418c13dfb02a0934f732ad868453251997a2aae6d8185f",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 10"
+  },
+  {
+   "hash": "0679e21bae95ca43322eb1b54718f7c65308c0314daeb28b27bcf92cb095391d",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 11"
+  },
+  {
+   "hash": "69e778d5b9ca7258bd40676b96d5069b1bd6c21e7a81eada5a6303a2c5952da5",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 12"
+  },
+  {
+   "hash": "a02c08874ae65a5f048c6c6b950982fee6d8ba62e61fdcd75641212ea9724bbe",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 13"
+  },
+  {
+   "hash": "6f993c497049445328e5dfe165080fc5aaa7736cdcb83c5de4c26a66c41e4233",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 14"
+  },
+  {
+   "hash": "f2720d8d5003d3c63858fdb4f4db725db771721ac6844c3df32c94a8bdadcbab",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 15"
+  },
+  {
+   "hash": "825578b6095482d4cd041c3c24f0fe33c129203507c35361bab41c07d303e0d0",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 16"
+  },
+  {
+   "hash": "87a148152b87348d0cd94c529747939b646ebc75f032b1d560fad3eb638ff397",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 17"
+  },
+  {
+   "hash": "eec3293d163c866c4d27788ed62d25b284f1d5d1158e310be7e95592954e45ef",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 18"
+  },
+  {
+   "hash": "4af14f5919317e2a5c5e24e6d4125b2eb6e50a340f5bf3d0a44fc9a23d7f4016",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 19"
+  },
+  {
+   "hash": "1dbd8a72a648f8e542a8737595623c77632000942a1521b6f705f5d213837efb",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 20"
+  },
+  {
+   "hash": "e9bf617ccdc3c6f71c4ad8362a2f20a4267d43bb48e9f400f37c5221ca478eff",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 21"
+  },
+  {
+   "hash": "c4f03aec3b12f757e8ffb02985993ba6ac8e4ca8e3b62ad3aada988ba5f1849a",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 22"
+  },
+  {
+   "hash": "7eb094d82fc1ae69454db19488952b35302f5b1f9ca52c755a91b0f95e3a06b3",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 23"
+  },
+  {
+   "hash": "05d35f91f9d367cf9f8e6d70f5bfab3e51d94dcaa938b090de9ab514c06f7f67",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 24"
+  },
+  {
+   "hash": "7f47018396e3c79e832902b74ec20f4edc97b10b7b12552de271b0cb0421bf0a",
+   "art": "monat",
+   "max": 1,
+   "notiz": "Start-Code 25"
+  },
+  {
+   "hash": "10f286a9fb7e9bc7e1751523cc6b92c7742dea5a95c4249b49d9264ebe22eeb9",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 26"
+  },
+  {
+   "hash": "7381aa691cb750be6bb0c0547b4aebf35b8cf565e0e50d8e4176bea39ae64bb4",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 27"
+  },
+  {
+   "hash": "a6df126ca9c138bea0dbc0996502286578c8b02114977e21f38f36e1932d2243",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 28"
+  },
+  {
+   "hash": "335c8a3545561223816fa6a7ff883554444116a98bc2a136537185546a07be2c",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 29"
+  },
+  {
+   "hash": "0d9d34aad8d49a8aa03eb052dbd927e26f09e87d67aae394b570604a51883858",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 30"
+  },
+  {
+   "hash": "9d47c7640d1fd9371d049aa0a55010e569ab4c5f8813e1f89922500508d23cf9",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 31"
+  },
+  {
+   "hash": "e44bd9ff211612f891859c3a67cec617160e58a5b16aef70968bd52b1a1d1a35",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 32"
+  },
+  {
+   "hash": "feb641bf5a723e437bc04fed43ff1a96e9bc81b8527b44265d0d7528648388c3",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 33"
+  },
+  {
+   "hash": "119f414e13ec9f6d88b0d342bea06d2966ed097f7e7b2f4ac6cc8ed13ad6f925",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 34"
+  },
+  {
+   "hash": "5be45c04eb2980a16101dd051f9b1313ec9128fd592883dba865772a0ea3866f",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 35"
+  },
+  {
+   "hash": "7d46e762735cf31b1265200cc147c3855865820cce286a4e779bd581067969f6",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 36"
+  },
+  {
+   "hash": "d128b8fb64ab65e566b2730ff0ce66ffba5f2e5d65cbdb32cdebddaf7ac3c3b3",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 37"
+  },
+  {
+   "hash": "7a12eeb4a719003c0af6aba40f73185696ec42b3cfcd2b4340b270b38157d7ce",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 38"
+  },
+  {
+   "hash": "e3e5200f5f4f576efb1f98a84c12bdcc4d760af9297f5bee7f6f202dafb6d27b",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 39"
+  },
+  {
+   "hash": "59ad9f97694910e468d3dcfca9b89962aaf92aa587f91afd586223e9214532cf",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 40"
+  },
+  {
+   "hash": "78d51ff0e2c1e5757da2ca2d7d51d6c5a0c1811e788c5ccf4c0827722faf6e0f",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 41"
+  },
+  {
+   "hash": "ac563f026ff43454acb1bcbc46457af7950d94df7cc0675f29996f82862b97c2",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 42"
+  },
+  {
+   "hash": "be69631e528985028e6154036b4da633dd451742b80c9d1c13f22429f797c50d",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 43"
+  },
+  {
+   "hash": "3b546c0eebec22975b739ecba126da95755eccf1d53bd7ca752316c1d93be03b",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 44"
+  },
+  {
+   "hash": "cce50878f539d5ffb6a6d9e261985b03e1010aec86b62dff1501806c0472fec5",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 45"
+  },
+  {
+   "hash": "9d007c6bb3aaa4e1832927e13bd170a9658359a9283b7cd18cad35f9b34831b5",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 46"
+  },
+  {
+   "hash": "df9465f4d462966be70baae42c8d3f21fcc2f2ab32dcb392f7aa4bb3f0f14890",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 47"
+  },
+  {
+   "hash": "ccb014af1315dee93de396af982bb8870649df2e48d6140d918b0171706b2658",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 48"
+  },
+  {
+   "hash": "7eed76029b0aebd6c93ec36cb39aeb9a47a671e91f2f3515b719eb152a13b946",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 49"
+  },
+  {
+   "hash": "7fbce8a8bdda858e4597a941a62d6f33189d71abf2d7389a73eacb0bf3fe4995",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Start-Code 50"
+  },
+  {
+   "hash": "e91cc60f7dc7c00060f377cb0ff02240c82684e048e03d4b64852a584a1bce5f",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Name-Code"
+  },
+  {
+   "hash": "f96067d55f900d3cddbede5191fec912f8a136629e0f3a4127ce113d50badf82",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Name-Code"
+  },
+  {
+   "hash": "ec97ed388c99cbfff5429105b3383be9eb8f53e24194483d10497591107670ce",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Name-Code"
+  },
+  {
+   "hash": "c11b53cc57c4743613852cf08e520dbbf4cd262809bfbf293e21d798771b4d01",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Name-Code"
+  },
+  {
+   "hash": "352c57f69386d4cd00a4e046d86a065683cff03c04f61e67eb3bc70a5ce9ea83",
+   "art": "lifetime",
+   "max": 1,
+   "notiz": "Name-Code"
+  }
+ ]
+}

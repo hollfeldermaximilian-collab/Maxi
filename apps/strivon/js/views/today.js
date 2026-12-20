@@ -1,6 +1,9 @@
 // Heute & individuelles Dashboard (Kap. 6) und Kalender (Kap. 33).
+import { startPathCard, startPathSheet } from './startpath.js';
 import { icon, esc, bars, ring, openSheet, toast, confirmDialog } from '../ui.js';
 import { store } from '../store.js';
+import { cap, premium } from '../platform.js';
+import { premiumTeaser } from './premium.js';
 import { app, prefs, setPrefs, plan, plannedFor, schedule, setSchedule, activeSession, doneSessions, activities, greeting, mod, DAYTYPE_ICON, V } from '../app.js';
 import { localDate, addDays, startOfWeek, weekdayMon0, WEEKDAYS, WEEKDAYS_LONG, parseLocalDate, isoWeek } from '../core/util.js';
 import { sessionSummary } from '../core/stats.js';
@@ -111,6 +114,7 @@ function recoveryCard() {
 
 function nutritionCard() {
   if (!mod('nutrition')) return '';
+  if (!premium()) return premiumTeaser(); // Ernährung gehört zu STRIVON Premium: kleiner Hinweis statt der Karte
   const p = prefs();
   if (!p.showEnergy && !p.showMacros) return '';
   return `<section class="n-home" aria-label="Ernährung heute"><div class="row between"><h2>Ernährung heute</h2><a class="btn small ghost" href="#nutrition">Öffnen${icon('right')}</a></div>
@@ -137,6 +141,13 @@ function trendCard() {
   return `<a class="card link" href="#analysis"><div class="row between"><h3>Langfristiger Trend</h3><span class="small muted">Einheiten pro Woche</span></div><div style="margin-top:12px">${bars(weeks, { height: 80 })}</div></a>`;
 }
 
+/** Serie als kleiner Chip oben rechts (nur mit Gamification und ab 1 Tag). */
+function headStreak() {
+  if (!mod('gamification')) return '';
+  const p = plan();
+  const s = streak({ activeDays: [...new Set([...doneSessions().map(x => x.date), ...activities().map(a => a.date)])], plannedWeekdays: p ? p.days.map(d => d.weekday) : [], pauses: store.meta('pauses', []) });
+  return s.days ? `<a class="streak-chip" href="#progress" aria-label="Serie: ${s.days} ${s.days === 1 ? 'Tag' : 'Tage'}">${icon('flame')}${s.days} ${s.days === 1 ? 'Tag' : 'Tage'}</a>` : '';
+}
 function streakCard() {
   if (!mod('gamification')) return '';
   const p = plan();
@@ -158,12 +169,13 @@ function layout(cards, renderCard) {
 
 export function today(el) {
   const p = prefs();
-  const name = store.meta('social', {})?.display_name;
+  const name = store.meta('social', {})?.display_name || store.meta('account', null)?.name || cap.server?.user?.name || '';
   const cards = (p.dashboard || []).filter(k => CARDS[k]);
   const renderCard = k => ({ today: todayCard, week: weekCard, recovery: recoveryCard, nutrition: nutritionCard, quick: quickCard, trend: trendCard, streak: streakCard }[k]());
   const draw = () => {
-    el.innerHTML = `<header class="pagehead"><div><p class="muted">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${greeting()}${name ? `, ${esc(name)}` : ''}</h1></div><div class="row">${syncChip()}<button class="btn icon small ghost" data-act="edit" aria-label="Dashboard bearbeiten">${icon('grid')}</button></div></header>
-      <div class="stack">${weeklyCard()}${layout(cards, renderCard)}</div>`;
+    const sc = store.status.mode === 'cloud' && !store.status.pending && !store.status.loading && store.status.online !== false ? '' : syncChip(); // nur bei Problemen
+    el.innerHTML = `<header class="pagehead home-head"><div class="grow"><p class="muted">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${greeting()}${name ? `, ${esc(name)}` : ''}</h1>${sc ? `<div style="margin-top:8px">${sc}</div>` : ''}</div><div class="home-actions">${headStreak()}<a class="avatar-btn" href="#profile" aria-label="Profil und Einstellungen">${name ? esc(name.trim()[0].toUpperCase()) : icon('user')}</a></div></header>
+      <div class="stack">${startPathCard()}${weeklyCard()}${layout(cards, renderCard)}<button class="btn ghost small" data-act="edit" style="justify-self:center">${icon('grid')}Startseite anpassen</button></div>`;
   };
   draw();
   const offSync = bindSync(el);
@@ -189,7 +201,8 @@ export function today(el) {
       ov[addDays(t, 1)] = { day_id: pf.day.id, from: t };
       store.setMeta('overrides', ov); toast('Auf morgen verschoben. Ein ggf. geplanter Tag morgen wird dadurch ersetzt – im Kalender änderbar.');
     },
-    edit: () => editDashboard()
+    edit: () => editDashboard(),
+    startpath: () => startPathSheet()
   });
   el.addEventListener('change', e => { if (e.target.matches('[data-nphoto]')) { const f = e.target.files?.[0]; e.target.value = ''; if (f) { go('nutrition'); import('./nutrition.js').then(m => m.photoAI(f)); } } });
   return () => { off(); offStore(); offSync(); };

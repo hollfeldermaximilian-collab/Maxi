@@ -54,13 +54,6 @@ function dice(a, b) {
   return 2 * n / (a.size + b.size);
 }
 /** Ähnlichkeit 0–1 zweier Texte (nach Normalisierung, mit und ohne Leerzeichen). */
-export function similarity(x, y) {
-  const a = expand(x), b = expand(y);
-  if (!a || !b) return 0;
-  if (a === b) return 1;
-  return Math.max(dice(trigrams(a), trigrams(b)), dice(trigrams(a.replace(/ /g, '')), trigrams(b.replace(/ /g, ''))));
-}
-
 const INDEX = new WeakMap();
 function indexFor(catalog) {
   let idx = INDEX.get(catalog);

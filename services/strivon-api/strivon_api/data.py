@@ -23,6 +23,7 @@ from .security import ApiError, check_csrf, require_user
 
 router = APIRouter()
 
+PREMIUM_COLLS = frozenset({"foodlog", "foods", "recipes"})  # siehe billing.py
 COLLS = ("meta", "sessions", "foodlog", "foods", "recipes", "metrics", "activities", "xp", "planversions", "templates", "consents",
          "photos",  # Fortschrittsfotos: ein Dokument je Foto {id, date, mime, data: Base64-JPEG}, höchstens 1 MB
          "myexercises")  # eigene Übungen, nur für diese Person: {id, name, category, kg, sets, reps}
@@ -177,6 +178,9 @@ async def put_one(coll: str, doc_id: str, request: Request):
     def run():
         user = require_user(request)
         with db.conn() as c:
+            if coll in PREMIUM_COLLS:  # Ernährung schreiben nur mit Premium (Lesen, Export und Löschen gehen immer)
+                from .billing import require_premium
+                require_premium(c, user["id"])
             return write_doc(c, user["id"], coll, doc_id, doc)
     return _no_store(await run_in_threadpool(run))
 

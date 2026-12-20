@@ -1,0 +1,214 @@
+/* In der App: Alle Regeln sind auf .sv (das <svg> der Figur) begrenzt, weil die Design-Datei allgemeine
+   Klassennamen nutzt (.fx, .pose, .eye …) – z. B. .fx gibt es auch in der Trainings-Ansicht.
+   Klassen direkt am <svg> (m-*, blink, twitch-*, boop, sv-off) stehen als .sv.<klasse>. Keyframes unverändert.
+   Weniger Bewegung über die App-Einstellung: app.css stoppt alle Animationen (:root.reduce-motion *). */
+/* STRIVON Coach – Animationen der Figur „Strivon“ (schwarzer Panther).
+   Arme: je Pose eine eigene Zeichnung, die Stimmung blendet die passende ein (mit kurzem „Pop“).
+   Dauerbewegungen (Atmen, Schwanz, Winken …) liegen auf eigenen inneren Gruppen.
+   Ursprünge in viewBox-Koordinaten (0 0 360 400). Keine Filter, nur transform/opacity → flüssig auf Handys. */
+
+.sv { display: block; width: 100%; height: auto; overflow: visible; -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; }
+.sv .sv-shadow { fill: #000; opacity: .3; transform-origin: 180px 386px; }
+.sv.sv-off * { animation-play-state: paused !important; }
+
+/* ---------- Ursprünge ---------- */
+.sv .sv-all, .sv .sv-boop { transform-origin: 180px 386px; }
+.sv .sv-body-o { transform-origin: 180px 380px; }
+.sv .sv-head, .sv .sv-head-l, .sv .sv-head-o { transform-origin: 180px 218px; }
+.sv .ear-l { transform-origin: 128px 92px; }
+.sv .ear-r { transform-origin: 232px 92px; }
+.sv .sv-tail { transform-origin: 232px 342px; }
+.sv .band-tails { transform-origin: 266px 110px; }
+.sv .eye-l { transform-origin: 141px 158px; }
+.sv .eye-r { transform-origin: 219px 158px; }
+.sv .brow-l { transform-origin: 139px 120px; }
+.sv .brow-r { transform-origin: 221px 120px; }
+.sv .pose, .sv .pose-o { transform-origin: 98px 266px; }
+.sv .fa-wave { transform-origin: 62px 272px; }
+.sv .fa-chin { transform-origin: 122px 300px; }
+.sv .fa-gesture { transform-origin: 94px 302px; }
+.sv .bicep { transform-origin: 98px 264px; }
+.sv .talk { transform-origin: 180px 211px; }
+.sv .blush { transform-origin: 110px 198px; }
+.sv .blush-r { transform-origin: 250px 198px; }
+.sv .whistle { transform-origin: 196px 218px; }
+
+/* ---------- Grundlagen ---------- */
+.sv .sv-head, .sv .brow, .sv .lid, .sv .ear, .sv .blush { transition: transform .5s cubic-bezier(.34, 1.45, .64, 1); }
+.sv .eye { transition: transform .08s ease-in; }
+.sv .look { transform: translate(calc(var(--lx, 0) * 6px), calc(var(--ly, 0) * 5px)); transition: transform .22s ease-out; }
+.sv .sv-head-l { transform: rotate(calc(var(--lx, 0) * 4deg)) translate(calc(var(--lx, 0) * 3px), calc(var(--ly, 0) * 2px)); transition: transform .3s ease-out; }
+.sv .fx { opacity: 0; transition: opacity .35s ease; }
+.sv .fx * { transform-box: fill-box; transform-origin: center; }
+.sv .mo, .sv .eyes-happy, .sv .eyes-sleep, .sv .pose { display: none; }
+.sv .pose { animation: sv-pop .38s cubic-bezier(.34, 1.6, .64, 1); }
+.sv .eye-glow { opacity: 0; transition: opacity .3s; }
+
+/* ---------- Grundhaltung (idle) ---------- */
+.sv .arm-l .p-hip, .sv .arm-r .p-rest { display: inline; }
+.sv .p-rest .pose-o, .sv .p-hip .pose-o { animation: sv-sway 3.4s ease-in-out infinite; }
+.sv .sv-body-o { animation: sv-breathe 3.4s ease-in-out infinite; }
+.sv .sv-head-o { animation: sv-bob 3.4s ease-in-out infinite; }
+.sv .sv-tail { animation: sv-tail 3.6s ease-in-out infinite; }
+.sv .band-tails { animation: sv-flutter 2.3s ease-in-out infinite; }
+.sv .brow-l { transform: rotate(4deg); }
+.sv .brow-r { transform: rotate(-4deg); }
+.sv .mo-smirk { display: inline; }
+
+.sv.blink .eye { transform: scaleY(.08); }
+.sv.twitch-l .ear-l { transform: rotate(-11deg); transition-duration: .1s; }
+.sv.twitch-r .ear-r { transform: rotate(11deg); transition-duration: .1s; }
+.sv.boop .sv-boop { animation: sv-boop .42s cubic-bezier(.3, 1.6, .5, 1); }
+
+/* ---------- Hallo ---------- */
+.sv.m-hallo .arm-r .p-rest { display: none; }
+.sv.m-hallo .arm-r .p-wave { display: inline; }
+.sv.m-hallo .fa-wave { animation: sv-wave .46s ease-in-out infinite alternate; }
+.sv.m-hallo .sv-head { transform: rotate(-5deg); }
+.sv.m-hallo .lid { transform: translateY(-18px); }
+.sv.m-hallo .brow-l { transform: translateY(-6px) rotate(-6deg); }
+.sv.m-hallo .brow-r { transform: translateY(-6px) rotate(6deg); }
+.sv.m-hallo .mo-smirk { display: none; }
+.sv.m-hallo .mo-smile { display: inline; }
+.sv.m-hallo .fx-wave { opacity: 1; }
+.sv.m-hallo .fx-wave path { animation: sv-ping .9s ease-out infinite; animation-delay: calc(var(--i) * .18s); }
+
+/* ---------- Spricht ---------- */
+.sv.m-spricht .arm-r .p-rest { display: none; }
+.sv.m-spricht .arm-r .p-gesture { display: inline; }
+.sv.m-spricht .fa-gesture { animation: sv-gesture 1.5s ease-in-out infinite; }
+.sv.m-spricht .mo-smirk { display: none; }
+.sv.m-spricht .mo-open { display: inline; }
+.sv.m-spricht .talk { animation: sv-talk .62s steps(1, end) infinite; }
+.sv.m-spricht .lid { transform: translateY(-10px); }
+.sv.m-spricht .brow-l { transform: translateY(-3px) rotate(-2deg); }
+.sv.m-spricht .brow-r { transform: translateY(-3px) rotate(2deg); }
+.sv.m-spricht .sv-head-o { animation: sv-nod 1.25s ease-in-out infinite; }
+
+/* ---------- Denkt nach ---------- */
+.sv.m-denkt .arm-l .p-hip { display: none; }
+.sv.m-denkt .arm-l .p-chin { display: inline; }
+.sv.m-denkt .fa-chin { animation: sv-tap 1.4s ease-in-out infinite; }
+.sv.m-denkt .sv-head { transform: rotate(5deg); }
+.sv.m-denkt .look { transform: translate(5px, -7px); }
+.sv.m-denkt .lid { transform: translateY(-6px); }
+.sv.m-denkt .brow-l { transform: translateY(-8px) rotate(-8deg); }
+.sv.m-denkt .brow-r { transform: translateY(1px) rotate(4deg); }
+.sv.m-denkt .mo-smirk { display: none; }
+.sv.m-denkt .mo-hmm { display: inline; }
+.sv.m-denkt .fx-think { opacity: 1; }
+.sv.m-denkt .fx-think .dot { animation: sv-dot 1.1s ease-in-out infinite; animation-delay: calc(var(--i) * .16s); }
+.sv.m-denkt .fx-think > circle:not(.dot) { animation: sv-float 2.4s ease-in-out infinite; }
+
+/* ---------- Jubelt ---------- */
+.sv.m-jubelt .arm-l .p-hip, .sv.m-jubelt .arm-r .p-rest { display: none; }
+.sv.m-jubelt .p-up { display: inline; }
+.sv.m-jubelt .p-up .pose-o { animation: sv-shake .32s ease-in-out infinite alternate; }
+.sv.m-jubelt .arm-r .p-up .pose-o { animation-delay: -.16s; }
+.sv.m-jubelt .sv-all { animation: sv-jump .95s cubic-bezier(.33, .7, .45, 1) infinite; }
+.sv.m-jubelt .sv-shadow { animation: sv-shadow .95s cubic-bezier(.33, .7, .45, 1) infinite; }
+.sv.m-jubelt .eyes { display: none; }
+.sv.m-jubelt .eyes-happy { display: inline; }
+.sv.m-jubelt .brow-l { transform: translateY(-8px) rotate(-8deg); }
+.sv.m-jubelt .brow-r { transform: translateY(-8px) rotate(8deg); }
+.sv.m-jubelt .mo-smirk { display: none; }
+.sv.m-jubelt .mo-grin { display: inline; }
+.sv.m-jubelt .blush { transform: scale(1.35); }
+.sv.m-jubelt .band-tails { animation-duration: .5s; }
+.sv.m-jubelt .fx-confetti, .sv.m-jubelt .fx-spark { opacity: 1; }
+.sv.m-jubelt .fx-confetti .cf { animation: sv-confetti 2.2s linear infinite; animation-delay: calc(var(--i) * -.37s); }
+.sv.m-jubelt .fx-spark .spark { animation: sv-twinkle 1.2s ease-in-out infinite; animation-delay: calc(var(--i) * -.21s); }
+
+/* ---------- Power ---------- */
+.sv.m-power .arm-l .p-hip, .sv.m-power .arm-r .p-rest { display: none; }
+.sv.m-power .p-flex { display: inline; }
+.sv.m-power .p-flex .pose-o { animation: sv-pump 1.1s ease-in-out infinite; }
+.sv.m-power .bicep { animation: sv-bicep 1.1s ease-in-out infinite; }
+.sv.m-power .sv-head-o { animation: sv-rumble .12s linear infinite alternate; }
+.sv.m-power .lid { transform: translateY(5px); }
+.sv.m-power .brow-l { transform: translateY(3px) rotate(13deg); }
+.sv.m-power .brow-r { transform: translateY(3px) rotate(-13deg); }
+.sv.m-power .eye-glow { opacity: 1; animation: sv-glow 1.1s ease-in-out infinite; }
+.sv.m-power .band-tails { animation-duration: .45s; }
+.sv.m-power .fx-aura, .sv.m-power .fx-lines { opacity: 1; }
+.sv.m-power .fx-aura circle { animation: sv-aura 1.1s ease-in-out infinite; }
+.sv.m-power .fx-lines path { animation: sv-line 1.1s ease-in-out infinite; animation-delay: calc(var(--i) * -.07s); }
+
+/* ---------- Pfeift an ---------- */
+.sv.m-pfeift .arm-l .p-hip { display: none; }
+.sv.m-pfeift .arm-l .p-up { display: inline; }
+.sv.m-pfeift .arm-l .p-up .pose-o { animation: sv-point .5s ease-in-out infinite alternate; }
+.sv.m-pfeift .mo-smirk { display: none; }
+.sv.m-pfeift .mo-whistle { display: inline; }
+.sv.m-pfeift .whistle { animation: sv-toot-w .25s ease-in-out infinite alternate; }
+.sv.m-pfeift .blush { transform: scale(1.55, 1.7); }
+.sv.m-pfeift .lid { transform: translateY(2px); }
+.sv.m-pfeift .brow-l { transform: translateY(2px) rotate(10deg); }
+.sv.m-pfeift .brow-r { transform: translateY(2px) rotate(-10deg); }
+.sv.m-pfeift .sv-head-o { animation: sv-toot .5s ease-in-out infinite alternate; }
+.sv.m-pfeift .fx-sound { opacity: 1; }
+.sv.m-pfeift .fx-sound path { animation: sv-ping .75s ease-out infinite; animation-delay: calc(var(--i) * .12s); }
+
+/* ---------- Ruhetag (schläft) ---------- */
+.sv.m-schlaeft .eyes { display: none; }
+.sv.m-schlaeft .eyes-sleep { display: inline; }
+.sv.m-schlaeft .mo-smirk { display: none; }
+.sv.m-schlaeft .mo-flat { display: inline; }
+.sv.m-schlaeft .sv-head { transform: translateY(7px) rotate(7deg); }
+.sv.m-schlaeft .sv-head-o { animation: sv-bob 4.6s ease-in-out infinite; }
+.sv.m-schlaeft .sv-body-o { animation: sv-breathe-deep 4.6s ease-in-out infinite; }
+.sv.m-schlaeft .arm-l .p-hip { display: none; }
+.sv.m-schlaeft .arm-l .p-rest { display: inline; }
+.sv.m-schlaeft .p-rest .pose-o { animation: none; transform: rotate(-3deg); }
+.sv.m-schlaeft .ear-l { transform: rotate(-14deg); }
+.sv.m-schlaeft .ear-r { transform: rotate(14deg); }
+.sv.m-schlaeft .brow-l { transform: translateY(4px) rotate(-3deg); }
+.sv.m-schlaeft .brow-r { transform: translateY(4px) rotate(3deg); }
+.sv.m-schlaeft .band-tails, .sv.m-schlaeft .sv-tail { animation-duration: 6s; }
+.sv.m-schlaeft .fx-zzz { opacity: 1; }
+.sv.m-schlaeft .fx-zzz text { animation: sv-zzz 3s ease-in-out infinite; animation-delay: calc(var(--i) * .9s); }
+
+/* ---------- Keyframes ---------- */
+@keyframes sv-pop { 0% { transform: scale(.82) rotate(-6deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes sv-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.012, 1.028); } }
+@keyframes sv-breathe-deep { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, 1.05); } }
+@keyframes sv-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2.5px); } }
+@keyframes sv-sway { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(3deg); } }
+@keyframes sv-tail { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(7deg); } }
+@keyframes sv-flutter { 0%, 100% { transform: rotate(-5deg) scale(1); } 50% { transform: rotate(9deg) scale(1.04, .94); } }
+@keyframes sv-wave { from { transform: rotate(-16deg); } to { transform: rotate(18deg); } }
+@keyframes sv-ping { 0% { opacity: 0; transform: scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.15); } }
+@keyframes sv-talk { 0% { transform: scaleY(.38); } 18% { transform: scaleY(1); } 34% { transform: scaleY(.6); } 52% { transform: scaleY(.95); } 70% { transform: scaleY(.3); } 85% { transform: scaleY(.8); } }
+@keyframes sv-nod { 0%, 100% { transform: rotate(0) translateY(0); } 30% { transform: rotate(-2deg) translateY(2px); } 65% { transform: rotate(1.5deg) translateY(-1px); } }
+@keyframes sv-gesture { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-10deg); } }
+@keyframes sv-tap { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } }
+@keyframes sv-dot { 0%, 100% { transform: translateY(0); opacity: .45; } 40% { transform: translateY(-5px); opacity: 1; } }
+@keyframes sv-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes sv-shake { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+@keyframes sv-jump {
+  0% { transform: translateY(0) scale(1.05, .95); }
+  18% { transform: translateY(0) scale(.96, 1.05); }
+  50% { transform: translateY(-38px) scale(.99, 1.01); }
+  82% { transform: translateY(0) scale(1.06, .94); }
+  100% { transform: translateY(0) scale(1.05, .95); }
+}
+@keyframes sv-shadow { 0%, 18%, 82%, 100% { transform: scale(1); opacity: .3; } 50% { transform: scale(.68); opacity: .14; } }
+@keyframes sv-confetti { 0% { transform: translate(0, 0) rotate(0); opacity: 0; } 8% { opacity: 1; } 100% { transform: translate(var(--x), 400px) rotate(540deg); opacity: .2; } }
+@keyframes sv-twinkle { 0%, 100% { transform: scale(.2) rotate(0); opacity: 0; } 50% { transform: scale(1) rotate(45deg); opacity: 1; } }
+@keyframes sv-pump { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-5deg); } }
+@keyframes sv-bicep { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06, 1.1); } }
+@keyframes sv-rumble { from { transform: translate(-.7px, 0); } to { transform: translate(.7px, .5px); } }
+@keyframes sv-glow { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes sv-aura { 0%, 100% { transform: scale(.94); opacity: .75; } 50% { transform: scale(1.04); opacity: 1; } }
+@keyframes sv-line { 0%, 100% { opacity: .15; transform: scale(.9); } 50% { opacity: .9; transform: scale(1.1); } }
+@keyframes sv-point { from { transform: rotate(0); } to { transform: rotate(-8deg); } }
+@keyframes sv-toot-w { from { transform: rotate(0); } to { transform: rotate(-4deg) translateX(1px); } }
+@keyframes sv-toot { from { transform: translateY(0) rotate(0); } to { transform: translateY(-2px) rotate(-1.5deg); } }
+@keyframes sv-zzz { 0% { opacity: 0; transform: translate(-6px, 10px) scale(.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(10px, -18px) scale(1.1); } }
+@keyframes sv-boop { 0% { transform: scale(1); } 35% { transform: scale(1.07, .92); } 70% { transform: scale(.97, 1.04); } 100% { transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sv *, .sv { animation: none !important; transition-duration: .01s !important; }
+  .sv .fx-confetti, .sv .fx-lines { display: none; }
+}
+:root.reduce-motion .sv .fx-confetti, :root.reduce-motion .sv .fx-lines { display: none; }

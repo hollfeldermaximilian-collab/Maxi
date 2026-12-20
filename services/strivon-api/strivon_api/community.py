@@ -64,6 +64,13 @@ def _is_removal_only(old: dict | None, new: dict) -> bool:
     return _canon(rest_old) == _canon(rest_new)
 
 
+def _premium(c, user: dict) -> None:
+    """Freunde/Community gehören zu STRIVON Premium (Moderation geht immer; eigene Inhalte löschen auch)."""
+    if not is_moderator(user):
+        from .billing import require_premium
+        require_premium(c, user["id"])
+
+
 def _no_store(payload) -> JSONResponse:
     return JSONResponse(payload, headers={"Cache-Control": "no-store"})
 
@@ -73,6 +80,7 @@ def list_shared(coll: str, request: Request):
     user = require_user(request)
     _check(coll)
     with db.conn() as c:
+        _premium(c, user)
         if coll == "reports" and not is_moderator(user):
             rows = c.execute("SELECT owner_id, body FROM shared WHERE coll = %s AND owner_id = %s", (coll, user["id"])).fetchall()
         else:
@@ -86,9 +94,10 @@ def list_shared(coll: str, request: Request):
 def get_shared(coll: str, owner: str, request: Request):
     user = require_user(request)
     _check(coll)
-    if coll == "reports" and owner != user["id"] and not is_moderator(user):
-        return _no_store({"exists": False, "data": None})
     with db.conn() as c:
+        _premium(c, user)
+        if coll == "reports" and owner != user["id"] and not is_moderator(user):
+            return _no_store({"exists": False, "data": None})
         d = _read(c, coll, owner)
     return _no_store({"exists": d is not None, "data": d})
 
@@ -107,6 +116,7 @@ async def put_shared(coll: str, owner: str, request: Request):
         if len(raw) > MAX_DOC_BYTES:
             raise ApiError(413, "zu_gross", "Zu viel Inhalt (höchstens 256 KB je Bereich).")
         with db.conn() as c:
+            _premium(c, user)
             if owner != user["id"]:
                 if not (is_moderator(user) and coll == "posts" and _is_removal_only(_read(c, coll, owner), doc)):
                     raise ApiError(403, "permission_denied", "Nur eigene Inhalte können geändert werden.")

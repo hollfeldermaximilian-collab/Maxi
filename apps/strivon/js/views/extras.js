@@ -69,8 +69,16 @@ const fmtDate = s => parseLocalDate(s).toLocaleDateString('de-DE', { day: 'numer
 const metricText = (p) => p.metric === 'e1rm' ? `geschätztes 1RM ${w(p.best)}` : p.metric === 'sec' ? `${Math.round(p.best)} s` : `${Math.round(p.best)} Wdh.`;
 
 /** Alle aktuellen Hinweise (Plateau, Balance, Kraftziele), ausgeblendete herausgefiltert. */
+let hintMemo = null; // je Datenstand und Tag (Plateau-/Balance-Prüfung über alle Trainings ist teuer)
 export function collectHints() {
   if (!app.byId.size) return [];
+  const key = [localDate(), app.byId.size, ...['sessions', 'activities', 'meta', 'myexercises'].map(c => store.rev(c))].join('|');
+  if (hintMemo?.key === key) return hintMemo.val.slice();
+  const val = collectHintsNow();
+  hintMemo = { key, val };
+  return val.slice();
+}
+function collectHintsNow() {
   const ss = sessions(), t = localDate(), byId = app.byId, prof = profile() || {};
   const out = [];
   for (const p of detectPlateaus(ss, byId, { today: t, catalog: app.catalog, substitutesFn: (v, c) => substitutes(v, c, prof, { limit: 8 }) })) {

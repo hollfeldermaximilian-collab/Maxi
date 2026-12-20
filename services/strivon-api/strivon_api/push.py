@@ -1,10 +1,14 @@
-"""Tägliche Coach-Nachricht als Web-Push (frei wählbare Uhrzeit, jederzeit abschaltbar).
+"""Web-Push: tägliche Coach-Nachricht (frei wählbare Uhrzeit) und Erinnerungen zur Nahrungsergänzung.
 
 VAPID-Schlüssel erzeugt der Dienst beim ersten Bedarf selbst und legt sie verschlüsselt in der Datenbank ab
 (neu erzeugen: `malinpaulainvestieren strivon push neu` – danach müssen alle Geräte Push neu einschalten).
 Der Planer läuft im Dienst und schickt je Abo höchstens eine Nachricht pro Tag, ab der gewählten Uhrzeit
 (bis drei Stunden danach, falls der Server kurz weg war). Inhalt: der Plan des Tages aus den synchronisierten Daten –
 mit KI formuliert, wenn ein Schlüssel hinterlegt ist, sonst aus einer festen Vorlage. Es werden keine Werte erfunden.
+
+Erinnerungen: Je Eintrag der Liste „Nahrungsergänzung“ (meta/supplements, in der App eingestellt) bis zu drei Uhrzeiten
+an gewählten Wochentagen. Verschickt wird nur, wenn der Eintrag an dem Tag noch nicht abgehakt ist (metrics/<datum>.supps),
+höchstens einmal je Uhrzeit (Vermerk in rate_events) und an alle Geräte der Person mit aktivem Push – auch ohne Coach-Nachricht.
 """
 from __future__ import annotations
 
@@ -35,6 +39,7 @@ PUSH_HOSTS = ("fcm.googleapis.com", "updates.push.services.mozilla.com")
 PUSH_SUFFIXES = (".push.apple.com", ".notify.windows.com", ".push.services.mozilla.com")
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 WINDOW = dt.timedelta(hours=3)
+SUPP_WINDOW = dt.timedelta(hours=2)
 
 
 # ------------------------------------------------------------------ VAPID
@@ -99,6 +104,7 @@ class PushIn(BaseModel):
     uhrzeit: str = "07:30"
     zeitzone: str = "Europe/Berlin"
     aktiv: bool = True
+    coach: bool | None = None  # tägliche Coach-Nachricht; None = unverändert (neues Gerät: an)
 
 
 class EndpointIn(BaseModel):
@@ -129,11 +135,11 @@ def _zone(name: str) -> ZoneInfo:
 def get_push(request: Request):
     user = require_user(request)
     with db.conn() as c:
-        rows = c.execute("SELECT endpoint, uhrzeit, zeitzone, aktiv, last_sent FROM push_subs WHERE user_id = %s ORDER BY created_at",
+        rows = c.execute("SELECT endpoint, uhrzeit, zeitzone, aktiv, coach, last_sent FROM push_subs WHERE user_id = %s ORDER BY created_at",
                          (user["id"],)).fetchall()
     return {"vapid_public_key": public_key(),
             "abos": [{"endpoint": r["endpoint"], "uhrzeit": r["uhrzeit"], "zeitzone": r["zeitzone"], "aktiv": r["aktiv"],
-                      "zuletzt": r["last_sent"].isoformat() if r["last_sent"] else None} for r in rows]}
+                      "coach": r["coach"], "zuletzt": r["last_sent"].isoformat() if r["last_sent"] else None} for r in rows]}
 
 
 @router.post("/konto/push")
@@ -150,14 +156,16 @@ def save_push(body: PushIn, request: Request):
                      (user["id"], body.subscription.endpoint)).fetchone()["n"] >= 10:
             raise ApiError(400, "zu_viele", "Zu viele Geräte mit Push. Bitte auf einem alten Gerät abschalten.")
         # Ein Endpunkt gehört genau einem Gerät; meldet sich dort jemand anderes an, wandert das Abo mit
-        c.execute("""INSERT INTO push_subs(endpoint, user_id, p256dh, auth, uhrzeit, zeitzone, aktiv)
-                     VALUES (%s, %s, %s, %s, %s, %s, %s)
+        c.execute("""INSERT INTO push_subs(endpoint, user_id, p256dh, auth, uhrzeit, zeitzone, aktiv, coach)
+                     VALUES (%s, %s, %s, %s, %s, %s, %s, COALESCE(%s, true))
                      ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh,
                        auth = excluded.auth, uhrzeit = excluded.uhrzeit, zeitzone = excluded.zeitzone,
                        aktiv = excluded.aktiv, fails = 0,
+                       coach = CASE WHEN push_subs.user_id <> excluded.user_id THEN COALESCE(%s, true)
+                                    ELSE COALESCE(%s, push_subs.coach) END,
                        last_sent = CASE WHEN push_subs.uhrzeit <> excluded.uhrzeit THEN NULL ELSE push_subs.last_sent END""",
                   (body.subscription.endpoint, user["id"], body.subscription.keys.p256dh, body.subscription.keys.auth,
-                   body.uhrzeit, body.zeitzone, body.aktiv))
+                   body.uhrzeit, body.zeitzone, body.aktiv, body.coach, body.coach, body.coach))
     return {"ok": True}
 
 
@@ -294,6 +302,83 @@ def deliver(sub: dict, payload: dict) -> bool:
     return True
 
 
+# ------------------------------------------------------------------ Erinnerungen Nahrungsergänzung
+def supp_message(s: dict) -> dict:
+    """Gleicher Satz wie remindText() in der App (views/nutrition.js)."""
+    name = str(s.get("name") or "Nahrungsergänzung").strip()[:40]
+    dose = str(s.get("dose") or "").strip()[:30]
+    sid = re.sub(r"[^A-Za-z0-9_-]", "", str(s.get("id") or ""))[:40]
+    return {"title": f"Erinnerung: {name}", "body": f"Hast du heute schon {name}{f' ({dose})' if dose else ''} genommen?",
+            "url": "./#nutrition", "tag": f"strivon-supp-{sid}"}
+
+
+def supp_due_times(s: dict, local: dt.datetime) -> list[str]:
+    """Uhrzeiten dieses Eintrags, die jetzt (Ortszeit) fällig sind."""
+    r = s.get("remind")
+    if not isinstance(r, dict) or r.get("on") is not True:
+        return []
+    days = [d for d in (r.get("days") or []) if isinstance(d, int) and 0 <= d <= 6] or list(range(7))
+    if local.weekday() not in days:
+        return []
+    out = []
+    for t in (r.get("times") or [])[:3]:
+        if isinstance(t, str) and TIME_RE.match(t):
+            hh, mm = (int(x) for x in t.split(":"))
+            at = local.replace(hour=hh, minute=mm, second=0, microsecond=0)
+            if at <= local < at + SUPP_WINDOW:
+                out.append(t)
+    return out
+
+
+def _supp_allowed(c, user_id: str) -> bool:
+    """Erinnerungen gehören zum Essen-Bereich (Premium)."""
+    from . import billing
+    return billing.is_premium(c, user_id)
+
+
+def supplement_jobs(c, now_utc: dt.datetime) -> list[tuple[str, dict]]:
+    """Fällige Erinnerungen als (user_id, Nachricht); im selben Durchgang als versendet vermerkt."""
+    jobs: list[tuple[str, dict]] = []
+    users = c.execute("""SELECT DISTINCT ON (user_id) user_id, zeitzone FROM push_subs WHERE aktiv
+                         ORDER BY user_id, created_at""").fetchall()
+    for row in users:
+        uid = row["user_id"]
+        try:
+            local = now_utc.astimezone(ZoneInfo(row["zeitzone"]))
+            items = _meta(c, uid, "supplements")
+        except Exception:  # noqa: BLE001 – ein kaputter Eintrag darf den Planer nicht anhalten
+            log.exception("Erinnerungen nicht lesbar")
+            continue
+        if not isinstance(items, list):
+            continue
+        day = local.date().isoformat()
+        taken = None
+        allowed = None
+        for s in items[:15]:
+            if not isinstance(s, dict) or not s.get("id"):
+                continue
+            times = supp_due_times(s, local)
+            if not times:
+                continue
+            if allowed is None:
+                allowed = _supp_allowed(c, uid)
+            if not allowed:
+                break
+            if taken is None:
+                m = data.read_doc(c, uid, "metrics", day) or {}
+                taken = {str(x) for x in m.get("supps") or []} if isinstance(m.get("supps"), list) else set()
+            if str(s["id"]) in taken:
+                continue
+            for t in times:
+                key = f"supp:{uid}:{str(s['id'])[:40]}:{day}:{t}"
+                if c.execute("SELECT 1 FROM rate_events WHERE bucket = %s LIMIT 1", (key,)).fetchone():
+                    continue
+                c.execute("INSERT INTO rate_events(bucket) VALUES (%s)", (key,))
+                jobs.append((uid, supp_message(s)))
+                break  # je Eintrag höchstens eine Nachricht pro Durchgang
+    return jobs
+
+
 def due(sub: dict, now_utc: dt.datetime) -> dt.date | None:
     """Ortsdatum, für das jetzt eine Nachricht fällig ist (oder None)."""
     try:
@@ -314,10 +399,12 @@ def run_once(now_utc: dt.datetime | None = None) -> int:
         return 0
     now_utc = now_utc or dt.datetime.now(dt.UTC)
     claimed: list[tuple[dict, dt.date]] = []
+    reminders: list[tuple[str, dict]] = []
     with db.conn() as c:
         if not c.execute("SELECT pg_try_advisory_xact_lock(hashtext('strivon-planer')) AS ok").fetchone()["ok"]:
             return 0
-        for sub in c.execute("SELECT * FROM push_subs WHERE aktiv").fetchall():
+        reminders = supplement_jobs(c, now_utc)
+        for sub in c.execute("SELECT * FROM push_subs WHERE aktiv AND coach").fetchall():
             day = due(sub, now_utc)
             if day:
                 # Erst als versendet markieren (kein doppelter Versand), dann senden
@@ -328,7 +415,17 @@ def run_once(now_utc: dt.datetime | None = None) -> int:
             deliver(sub, coach_message(sub["user_id"], day, use_ki=True))
         except Exception:  # noqa: BLE001
             log.exception("Coach-Nachricht fehlgeschlagen")
-    return len(claimed)
+    sent = len(claimed)
+    for uid, msg in reminders:
+        with db.conn() as c:
+            subs = c.execute("SELECT * FROM push_subs WHERE user_id = %s AND aktiv", (uid,)).fetchall()
+        for sub in subs:
+            try:
+                deliver(sub, msg)
+            except Exception:  # noqa: BLE001
+                log.exception("Erinnerung fehlgeschlagen")
+            sent += 1
+    return sent
 
 
 class Scheduler:

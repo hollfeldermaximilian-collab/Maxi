@@ -5,7 +5,7 @@
 
 import { uid } from './core/util.js';
 
-export const COLLS = ['meta', 'sessions', 'foodlog', 'foods', 'recipes', 'metrics', 'activities', 'xp', 'planversions', 'templates', 'consents'];
+export const COLLS = ['meta', 'sessions', 'foodlog', 'foods', 'recipes', 'metrics', 'activities', 'xp', 'planversions', 'templates', 'consents', 'myexercises'];
 const LS = 'athvx:v1';
 
 function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }
@@ -20,6 +20,7 @@ class Store {
     this.status = { mode: 'local', online: navigator.onLine, pending: 0, failed: 0, lastSync: null, error: null, loading: false };
     this.db = null; this.uid = null; this.scope = null; this.unsubs = [];
     this.saveTimers = {};
+    this.revs = {}; this.allCache = {}; // Änderungszähler je Sammlung (für zwischengespeicherte Listen)
     addEventListener('online', () => { this.status.online = true; this.emit('status'); this.flush(); });
     addEventListener('offline', () => { this.status.online = false; this.emit('status'); });
   }
@@ -29,11 +30,11 @@ class Store {
   /** Cache für einen Scope laden (lokal sofort, ohne Netz). */
   loadScope(scope) {
     this.scope = scope;
-    for (const c of COLLS) this.data[c] = lsGet(this.key(c), {});
+    for (const c of COLLS) { this.data[c] = lsGet(this.key(c), {}); this.bump(c); }
     this.outbox = lsGet(this.key('_outbox'), []);
     this.tomb = lsGet(this.key('_tomb'), {});
     this.synced = lsGet(this.key('_synced'), {});
-    this.status.pending = this.outbox.length;
+    this.status.pending = this.outbox.filter(x => !x.hold).length;
     lsSet(`${LS}:lastScope`, scope);
     this.emit('*');
   }
@@ -129,7 +130,7 @@ class Store {
         else this.queue(c, id, 'set'); // nie hochgeladen → nachholen
       }
     }
-    if (changed) { this.persist(c); lsSet(this.key('_synced'), this.synced); this.emit(c); }
+    if (changed) { this.bump(c); this.persist(c); lsSet(this.key('_synced'), this.synced); this.emit(c); }
   }
 
   subscribe() {
@@ -147,13 +148,23 @@ class Store {
   persist(c) {
     clearTimeout(this.saveTimers[c]);
     this.saveTimers[c] = setTimeout(() => {
+      this.saveTimers[c] = null;
       if (!lsSet(this.key(c), this.data[c])) { this.status.error = 'Lokaler Speicher voll – bitte exportieren oder alte Daten löschen.'; this.emit('status'); }
     }, 60);
   }
-  persistNow() { for (const c of COLLS) { clearTimeout(this.saveTimers[c]); lsSet(this.key(c), this.data[c]); } }
+  /** Ausstehende Speicherungen sofort schreiben (beim Verlassen der Seite) – nur Sammlungen mit offener Änderung. */
+  persistNow() { for (const c of COLLS) { if (!this.saveTimers[c]) continue; clearTimeout(this.saveTimers[c]); this.saveTimers[c] = null; lsSet(this.key(c), this.data[c]); } }
 
   // ---------- Lesen ----------
-  all(c) { return Object.values(this.data[c] || {}); }
+  /** Alle Dokumente einer Sammlung (neues Array; intern bis zur nächsten Änderung zwischengespeichert). */
+  all(c) {
+    let a = this.allCache[c];
+    if (!a) { a = Object.values(this.data[c] || {}); this.allCache[c] = a; }
+    return a.slice();
+  }
+  /** Änderungszähler: ändert sich bei jeder Änderung der Sammlung (für eigene Zwischenspeicher). */
+  rev(c) { return this.revs[c] || 0; }
+  bump(c) { this.revs[c] = (this.revs[c] || 0) + 1; this.allCache[c] = null; }
   get(c, id) { return this.data[c]?.[id] || null; }
   meta(k, d = null) { return this.data.meta[k]?.value ?? d; }
 
@@ -163,7 +174,7 @@ class Store {
     const prev = this.data[c][doc.id];
     const next = { ...doc, updated_at: keepTime && doc.updated_at ? doc.updated_at : new Date().toISOString(), rev: (prev?.rev || 0) + 1 };
     if (!next.created_at) next.created_at = prev?.created_at || next.updated_at;
-    this.data[c][doc.id] = next;
+    this.data[c][doc.id] = next; this.bump(c);
     delete this.tomb[`${c}/${doc.id}`];
     this.persist(c);
     this.queue(c, doc.id, 'set');
@@ -175,7 +186,7 @@ class Store {
   del(c, id) {
     const prev = this.data[c][id];
     if (!prev) return null;
-    delete this.data[c][id];
+    delete this.data[c][id]; this.bump(c);
     this.tomb[`${c}/${id}`] = new Date().toISOString();
     lsSet(this.key('_tomb'), this.tomb);
     this.persist(c);
@@ -188,7 +199,7 @@ class Store {
     this.outbox = this.outbox.filter(o => !(o.c === c && o.id === id));
     this.outbox.push({ c, id, op, at: Date.now(), tries: 0 });
     lsSet(this.key('_outbox'), this.outbox);
-    this.status.pending = this.outbox.length;
+    this.status.pending = this.outbox.filter(x => !x.hold).length;
     this.emit('status');
     clearTimeout(this.flushTimer);
     this.flushTimer = setTimeout(() => this.flush(), 400);
@@ -198,8 +209,10 @@ class Store {
     if (!this.db || this.flushing || !this.outbox.length) return;
     this.flushing = true;
     try {
-      while (this.outbox.length) {
-        const o = this.outbox[0];
+      let i = 0;
+      while (i < this.outbox.length) {
+        const o = this.outbox[i];
+        if (o.hold) { i++; continue; } // wartet auf Premium (Ernährung) – blockiert den Rest nicht
         if (o.retryAt && o.retryAt > Date.now()) break;
         try {
           const ref = this.db.doc(`${this.path(o.c)}/${o.id}`);
@@ -208,10 +221,12 @@ class Store {
             const doc = this.data[o.c][o.id];
             if (doc) await ref.set(JSON.parse(JSON.stringify(doc)));
           }
-          this.outbox.shift();
+          this.outbox.splice(i, 1);
           if (o.op === 'delete') delete this.synced[`${o.c}/${o.id}`]; else this.synced[`${o.c}/${o.id}`] = 1;
           this.status.lastSync = new Date().toISOString(); this.status.error = null; this.status.failed = 0;
         } catch (e) {
+          // Ohne STRIVON Premium nimmt der Server keine Ernährungsdaten an (402): lokal behalten, später nachreichen
+          if (e?.code === 'premium_noetig') { o.hold = 'premium'; i++; this.status.held = this.outbox.filter(x => x.hold).length; continue; }
           o.tries++; o.retryAt = Date.now() + Math.min(60000, 1000 * 2 ** o.tries);
           this.status.failed = this.outbox.filter(x => x.tries).length;
           this.status.error = `Upload ausstehend (${e?.code || e?.message || 'Netz'}) – Daten bleiben lokal gesichert.`;
@@ -220,15 +235,24 @@ class Store {
           break;
         } finally {
           lsSet(this.key('_outbox'), this.outbox); lsSet(this.key('_synced'), this.synced);
-          this.status.pending = this.outbox.length; this.emit('status');
+          this.status.pending = this.outbox.filter(x => !x.hold).length; this.emit('status');
         }
       }
     } finally { this.flushing = false; }
   }
 
+  /** Nach dem Freischalten von Premium: zurückgehaltene Ernährungs-Uploads erneut senden. */
+  releaseHold() {
+    let n = 0;
+    for (const o of this.outbox) if (o.hold) { delete o.hold; o.tries = 0; delete o.retryAt; n++; }
+    this.status.held = 0;
+    if (n) { lsSet(this.key('_outbox'), this.outbox); this.flush(); }
+    return n;
+  }
+
   // ---------- Ereignisse ----------
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  emit(c, id) { for (const f of this.listeners) { try { f(c, id); } catch (e) { console.error(e); } } }
+  emit(c, id) { if (c === '*') COLLS.forEach(k => this.bump(k)); for (const f of this.listeners) { try { f(c, id); } catch (e) { console.error(e); } } }
 
   // ---------- Export & Löschung (Kap. 45) ----------
   exportAll() {
@@ -242,7 +266,7 @@ class Store {
     for (const c of COLLS) {
       for (const id of Object.keys(this.data[c])) {
         if (this.db) { try { await this.db.doc(`${this.path(c)}/${id}`).delete(); } catch (e) { errors.push(`${c}/${id}`); } }
-        delete this.data[c][id];
+        delete this.data[c][id]; this.bump(c);
       }
     }
     this.outbox = []; this.tomb = {}; this.synced = {};

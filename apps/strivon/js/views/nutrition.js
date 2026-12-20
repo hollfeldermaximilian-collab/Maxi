@@ -1,17 +1,18 @@
 // Ernährung (Kap. 24–28): Journal, Suche, Barcode, Etikett-/Foto-/Text-Erfassung, Rezepte, Einkaufsliste.
 // Grundsatz: unbekannt ≠ 0, KI-Werte sind Schätzungen und werden vor dem Speichern bestätigt.
-import { icon, esc, openSheet, toast, confirmDialog, ring, shrinkImage } from '../ui.js';
+import { icon, esc, openSheet, toast, confirmDialog, shrinkImage } from '../ui.js';
 import { store } from '../store.js';
 import { app, prefs, setPrefs, loadFoods, mod } from '../app.js';
 import { localDate, addDays, uid, parseNum, round, parseLocalDate } from '../core/util.js';
 import { fmtNum } from '../core/units.js';
-import { NUTRIENTS, MEALS, foodStreak, snapshot, scale, totals, recipeNutrition, recipeAsFood, shoppingList, validGTIN, plausibility, KJ_PER_KCAL, searchFoods, normalize } from '../core/nutrition.js';
+import { NUTRIENTS, MEALS, snapshot, scale, totals, recipeNutrition, recipeAsFood, shoppingList, validGTIN, plausibility, KJ_PER_KCAL, searchFoods, normalize, foodStreak } from '../core/nutrition.js';
 import { cap, askClaudeJSON, saveFile, loadVendor, standalone } from '../platform.js';
-import { pageHead, delegate, aiAvailable, aiMissingNote, aiErrorText, aiImages } from './common.js';
+import { pageHead, delegate, aiAvailable, aiErrorText, aiImages } from './common.js';
 import { go } from '../main.js';
-import { dayStrip, nutritionCards, goalsFor } from './nutri-overview.js';
+import { dayStrip, goalsFor, arc } from './nutri-overview.js';
 import { goalsSheet } from './goals.js';
 import { openCamera } from './camera.js';
+import { dictate } from '../dictation.js';
 export { goalsSheet };
 
 const N = Object.fromEntries(NUTRIENTS.map(n => [n.k, n]));
@@ -56,7 +57,7 @@ export function amountSheet(food, { meal = 'snack', date = localDate(), entry = 
     <div><b>${esc(snap.name)}</b>${snap.brand ? ` <span class="muted small">${esc(snap.brand)}</span>` : ''}<br><span class="tiny">Quelle: ${esc(snap.source || SRC[source] || '–')}${entry?.est ? ' · Schätzung' : ''}</span></div>
     ${servings.length ? `<div class="chips">${servings.map(s => `<button class="chip" data-g="${s.g}">${esc(s.label)} (${fmtNum(s.g, 0)} ${unit})</button>`).join('')}</div>` : ''}
     <div class="row nowrap"><label class="field grow"><span>Menge (${unit})</span><input class="input" id="am-a" inputmode="decimal" value="${fmtNum(amount, 1)}"></label>
-      <label class="field" style="width:160px"><span>Mahlzeit</span><select class="input" id="am-m">${MEALS.map(m => `<option value="${m.k}" ${m.k === (entry?.meal || meal) ? 'selected' : ''}>${m.name}</option>`).join('')}</select></label></div>
+      <label class="field" style="width:160px"><span>Mahlzeit</span><select class="input" id="am-m">${MEALS.map(m => `<option value="${m.k}" ${m.k === (entry?.meal || meal) ? 'selected' : ''}>${esc(mealName(m.k))}</option>`).join('')}</select></label></div>
     <div id="am-n"></div>
     <div class="row" style="justify-content:space-between">${entry ? `<div class="row"><button class="btn ghost" data-del style="color:var(--err)">${icon('trash')}Löschen</button><button class="btn ghost" data-dup>${icon('copy')}Duplizieren</button></div>` : '<span></span>'}
       <button class="btn primary" data-ok>${icon('check')}${entry ? 'Speichern' : 'Eintragen'}</button></div></div>`, { title: entry ? 'Eintrag bearbeiten' : 'Menge' });
@@ -370,7 +371,7 @@ export async function addSheet(ctx) {
       <button class="btn small ghost" data-a="quick">kcal schnell</button></div>
     ${!aiAvailable() ? (standalone() ? '<p class="tiny">KI-Erfassung (Foto, Text, Etikett) ist auf dieser Webseite noch nicht eingerichtet. Barcode, Suche und manuelle Eingabe funktionieren.</p>' : '<p class="tiny">KI-Erfassung (Foto, Text, Etikett) ist verfügbar, wenn STRIVON angemeldet in Claude geöffnet ist.</p>') : ''}
     <div id="as-list"></div>
-    <p class="tiny">Basiskatalog: ${esc(app.foodSource?.label || 'generische Durchschnittswerte')}${app.foodSource?.note ? ' – ' + esc(app.foodSource.note) : ''}</p></div>`, { title: `Hinzufügen · ${MEALS.find(m => m.k === ctx.meal)?.name || ''}` });
+    <p class="tiny">Basiskatalog: ${esc(app.foodSource?.label || 'generische Durchschnittswerte')}${app.foodSource?.note ? ' – ' + esc(app.foodSource.note) : ''}</p></div>`, { title: `Hinzufügen · ${mealName(ctx.meal)}` });
   const list = sh.el.querySelector('#as-list');
   const rowF = (f, extra = '') => `<button class="li" data-fid="${esc(f.id)}" data-src="${esc(f._src || 'catalog')}"><span class="grow"><span class="ttl">${esc(f.name)}</span>${favs.has(f.id) ? ' ★' : ''}<br><span class="sub">${f.kcal != null ? `${fmtNum(f.kcal, 0)} kcal` : 'kcal ?'} / ${f.per || 100} ${f.unit || 'g'}${f.brand ? ' · ' + esc(f.brand) : ''} · ${esc(f._src === 'own' ? 'Eigenes' : f._src === 'recipe' ? 'Rezept' : 'Basiskatalog')}${extra}</span></span>${icon('plus')}</button>`;
   const pool = allFoods();
@@ -401,9 +402,9 @@ export async function addSheet(ctx) {
       sh.close();
       const t = openSheet(`<form class="stack"><label class="field"><span>Was hast du gegessen?</span><textarea class="input" id="tx" rows="3" placeholder="z. B. 2 Scheiben Vollkornbrot mit Frischkäse und ein Apfel"></textarea></label>
         ${cap.dictation && prefs().voice ? `<button type="button" class="btn small" data-mic>${icon('mic')}Diktieren</button>` : ''}<button class="btn primary">Auswerten</button></form>`, { title: 'Beschreiben' });
-      t.el.querySelector('[data-mic]')?.addEventListener('click', async ev => {
-        try { const d = cap.dictation; const ta = t.el.querySelector('#tx'); d.onPartial(({ text }) => { ta.value = text; }); d.onFinal(({ text }) => { ta.value = text; d.stop(); }); await d.start(); ev.target.closest('button').classList.add('primary'); }
-        catch { toast('Diktat nicht verfügbar.', { type: 'err' }); }
+      t.el.querySelector('[data-mic]')?.addEventListener('click', () => {
+        const ta = t.el.querySelector('#tx');
+        dictate({ base: ta.value, maxMs: 60000, button: () => t.el.querySelector('[data-mic]'), onText: v => { ta.value = v; } });
       });
       t.el.querySelector('form').onsubmit = ev => { ev.preventDefault(); const v = t.el.querySelector('#tx').value.trim(); if (!v) return; t.close(); textAI(v, ctx); };
     }
@@ -421,88 +422,384 @@ export async function addSheet(ctx) {
   setTimeout(() => sh.el.querySelector('#as-q')?.focus(), 60);
 }
 
-// ------------------------------------------------------------------ Nahrungsergänzung (nur Abhaken)
-const supps = () => store.meta('supplements', []) || [];
-function suppCard(dm) {
-  const list = supps();
-  if (!list.length) return `<div class="card tight row between supp-card" style="margin-top:12px">${icon('check')}<span class="grow small"><b>Nahrungsergänzung abhaken</b><br><span class="muted">z. B. Kreatin, Vitamin D, Omega-3</span></span><button class="btn small" data-act="suppedit">Einrichten</button><button class="btn icon ghost small" data-act="suppoff" aria-label="Ausblenden">${icon('x')}</button></div>`;
-  const taken = new Set(dm.supps || []);
-  return `<div class="card tight supp-card" style="margin-top:12px"><div class="row between"><b class="small">Nahrungsergänzung · ${[...taken].filter(id => list.some(s => s.id === id)).length}/${list.length}</b><button class="btn icon ghost small" data-act="suppedit" aria-label="Liste bearbeiten">${icon('settings')}</button></div>
-    <div class="chips" style="margin-top:8px">${list.map(s => `<button class="chip supp" data-act="supp" data-id="${esc(s.id)}" aria-pressed="${taken.has(s.id)}">${taken.has(s.id) ? icon('check', 'width="14" height="14"') : ''}${esc(s.name)}${s.dose ? ` <span class="tiny">${esc(s.dose)}</span>` : ''}</button>`).join('')}</div></div>`;
+// ------------------------------------------------------------------ Tagesansicht „Essen“
+// Aufbau: Kopf mit Einstellungen · Tag wechseln · Kalorien-Karte · 6 Kacheln (Makros, Ballaststoffe, Zucker, Wasser)
+// · Mahlzeiten-Karte (je Mahlzeit „+“, Antippen klappt Einträge auf) · Supplements · schwebender „+“-Knopf.
+const MEAL_ICON = { breakfast: '☕', lunch: '🍝', dinner: '🥗', snack: '🍎' };
+// Aufteilung des Tagesziels, solange keine eigenen Mahlzeit-Ziele gesetzt sind (in den Essen-Einstellungen änderbar).
+const MEAL_SPLIT = { breakfast: 0.3, lunch: 0.4, dinner: 0.25, snack: 0.05 };
+// Richtwerte, solange keine eigenen gesetzt sind: Ballaststoffe 30 g (DGE, Erwachsene); Zucker höchstens 10 % der Energie (WHO, freier Zucker).
+const FIBER_REF = 30, SUGAR_REF_SHARE = 0.10;
+const mealCfg = () => store.meta('mealSettings', {}) || {};
+export function mealName(k) { return mealCfg()[k]?.name || MEALS.find(m => m.k === k)?.name || k; }
+function mealTarget(k, goalKcal) {
+  const own = mealCfg()[k]?.kcal;
+  if (own > 0) return { v: own, own: true };
+  return goalKcal ? { v: Math.round(goalKcal * MEAL_SPLIT[k] / 10) * 10, own: false } : null;
 }
+function extraGoals(goals) {
+  const x = store.meta('nutritionExtraGoals', {}) || {};
+  return {
+    fiber: x.fiber > 0 ? { v: x.fiber, ref: false } : { v: FIBER_REF, ref: true },
+    sugar: x.sugar > 0 ? { v: x.sugar, ref: false } : goals.kcal ? { v: Math.round(goals.kcal * SUGAR_REF_SHARE / 4), ref: true } : null
+  };
+}
+function dayTitle(date) {
+  const t = localDate();
+  if (date === t) return 'Heute';
+  if (date === addDays(t, -1)) return 'Gestern';
+  return parseLocalDate(date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+const plural = (n, one, many) => `${fmtNum(n, 0)} ${n === 1 ? one : many}`;
+
+function kcalCardHTML(t, goals, es) {
+  const eaten = t.kcal.value ?? 0, goal = goals.kcal || null, part = t.kcal.partial && es.length;
+  const dayType = goals.dayType ? `<span class="es-daytype">${goals.dayType === 'rest' ? 'Ruhetag' : 'Trainingstag'}</span>` : '';
+  if (!goal) {
+    return `<div class="card es-kcal"><div class="es-kcal-l"><div class="es-kcal-big tnum">${part ? '≥ ' : ''}${fmtNum(eaten, 0)}</div><span class="es-kicker">Kalorien gegessen</span>${dayType}
+      <button class="btn small" data-act="goals" style="margin-top:10px">${icon('flag')}Ziel festlegen</button></div>
+      <span class="nring es-kring" role="img" aria-label="kein Kalorienziel">${arc(0, 112, 9, 'var(--accent)')}<span class="es-kring-in"><b class="tnum">–</b><small>kein Ziel</small></span></span></div>`;
+  }
+  const left = goal - eaten, over = left < 0;
+  return `<div class="card es-kcal"><div class="es-kcal-l"><div class="es-kcal-big tnum">${part ? '≥' : ''}${fmtNum(eaten, 0)}<small>/${fmtNum(goal, 0)}</small></div><span class="es-kicker">Kalorien</span>${dayType}</div>
+    <span class="nring es-kring${over ? ' over' : ''}" role="img" aria-label="${over ? `${fmtNum(-left, 0)} kcal über dem Ziel` : `${part ? 'höchstens ' : ''}${fmtNum(left, 0)} kcal übrig`}">${arc(eaten / goal, 112, 9, over ? 'var(--warn)' : 'var(--accent)')}<span class="es-kring-in"><b class="tnum">${over ? fmtNum(-left, 0) : `${part ? '≤' : ''}${fmtNum(left, 0)}`}</b><small>${over ? 'drüber' : 'übrig'}</small></span></span></div>`;
+}
+
+function tilesHTML(t, goals, es, water, p) {
+  const xg = extraGoals(goals);
+  const tile = ({ k, name, emoji, col, val, goal, sub, unit = 'g', dec = 0, max = false, act = '' }) => {
+    const frac = goal ? val / goal : 0, over = max && goal && val > goal;
+    const part = k !== 'water' && t[k]?.partial && es.length;
+    const num = `${part ? '≥' : ''}${fmtNum(val, dec)}`;
+    return `<${act ? `button type="button" data-act="${act}"` : 'div'} class="card es-tile${over ? ' over' : ''}" aria-label="${esc(name)}: ${num} ${unit}${goal ? `, ${max ? 'höchstens' : 'Ziel'} ${fmtNum(goal, dec)} ${unit}` : ', kein Ziel'}">
+      <span class="nring es-tring" style="color:${over ? 'var(--warn)' : col}">${arc(Math.min(frac, 1), 62, 5, over ? 'var(--warn)' : col, { dashed: !goal })}<span class="es-tring-in"><span class="es-emoji" aria-hidden="true">${emoji}</span><b class="tnum">${num}</b></span></span>
+      <b class="es-tname">${esc(name)}</b><span class="es-tsub">${sub}</span></${act ? 'button' : 'div'}>`;
+  };
+  const tiles = [];
+  if (p.showMacros !== false) {
+    const v = k => t[k]?.value ?? 0;
+    tiles.push(tile({ k: 'protein', name: 'Eiweiß', emoji: '🍗', col: 'var(--m-protein)', val: v('protein'), goal: goals.protein, sub: goals.protein ? `von ${fmtNum(goals.protein, 0)} g` : 'kein Ziel' }));
+    tiles.push(tile({ k: 'carbs', name: 'Kohlenhydrate', emoji: '🍚', col: 'var(--m-carbs)', val: v('carbs'), goal: goals.carbs, sub: goals.carbs ? `von ${fmtNum(goals.carbs, 0)} g` : 'kein Ziel' }));
+    tiles.push(tile({ k: 'fat', name: 'Fett', emoji: '🥑', col: 'var(--m-fat)', val: v('fat'), goal: goals.fat, sub: goals.fat ? `von ${fmtNum(goals.fat, 0)} g` : 'kein Ziel' }));
+    tiles.push(tile({ k: 'fiber', name: 'Ballaststoffe', emoji: '🥦', col: 'var(--es-fiber)', val: v('fiber'), goal: xg.fiber.v, sub: `${xg.fiber.ref ? 'Richtwert ' : 'von '}${fmtNum(xg.fiber.v, 0)} g` }));
+    tiles.push(tile({ k: 'sugar', name: 'Zucker', emoji: '🍬', col: 'var(--es-sugar)', val: v('sugar'), goal: xg.sugar?.v, max: true, sub: xg.sugar ? `höchstens ${fmtNum(xg.sugar.v, 0)} g` : 'kein Richtwert' }));
+  }
+  if (p.water) {
+    const wg = goals.water_ml || p.waterGoal || 2000;
+    tiles.push(tile({ k: 'water', name: 'Wasser', emoji: '💧', col: 'var(--m-water)', val: water / 1000, goal: wg / 1000, unit: 'l', dec: water ? 1 : 0, act: 'waterq', sub: `von ${fmtNum(wg / 1000, 1)} l` }));
+  }
+  if (!tiles.length) return '';
+  const refNote = p.showMacros !== false && (xg.fiber.ref || xg.sugar?.ref);
+  return `<div class="es-tiles">${tiles.join('')}</div>${refNote ? `<p class="tiny es-refnote">Richtwerte: ${[xg.fiber.ref ? 'Ballaststoffe 30 g (DGE)' : '', xg.sugar?.ref ? 'Zucker ≤ 10 % der kcal (WHO, freier Zucker – gezählt wird aller Zucker)' : ''].filter(Boolean).join(' · ')}. <button class="linklike" data-act="mealset">Ändern</button></p>` : ''}`;
+}
+
+function entryRow(e, p) {
+  const v = scale(e.food, e.amount);
+  return `<button class="li" data-entry="${esc(e.id)}"><span class="grow"><span class="ttl">${esc(e.food.name)}</span><br><span class="sub">${fmtNum(e.amount, e.amount < 10 ? 1 : 0)} ${esc(e.food.unit || 'g')}${p.showEnergy ? ` · ${v.kcal == null ? '? kcal' : fmtNum(v.kcal, 0) + ' kcal'}` : ''}${e.est ? ' · Schätzung' : ''}${allergyHit(e.food.name) ? ` · <span style="color:var(--warn-text)">Allergie-Stichwort „${esc(allergyHit(e.food.name))}“?</span>` : ''}</span></span>${icon('edit')}</button>`;
+}
+
+function mealsHTML(date, es, goals, p, open) {
+  const anyOwn = MEALS.some(m => mealCfg()[m.k]?.kcal > 0);
+  const rows = MEALS.map(m => {
+    const me = es.filter(e => e.meal === m.k), mt = totals(me), tg = p.showEnergy !== false ? mealTarget(m.k, goals.kcal) : null;
+    const kc = mt.kcal.value ?? 0, isOpen = open.has(m.k);
+    let sub;
+    if (p.showEnergy !== false) sub = `${mt.kcal.partial && me.length ? '≥' : ''}${fmtNum(kc, 0)}${tg ? ` / ${fmtNum(tg.v, 0)}` : ''} kcal`;
+    else sub = me.length ? plural(me.length, 'Eintrag', 'Einträge') : 'Noch nichts';
+    if (p.showEnergy !== false && me.length) sub += ` · ${plural(me.length, 'Eintrag', 'Einträge')}`;
+    const over = tg && kc > tg.v * 1.15;
+    const yest = !me.length && entriesFor(addDays(date, -1)).some(e => e.meal === m.k);
+    return `<div class="es-meal${isOpen ? ' open' : ''}">
+      <div class="es-mrow" data-act="mtoggle" data-meal="${m.k}">
+        <span class="es-mic" aria-hidden="true">${MEAL_ICON[m.k]}</span>
+        <span class="es-mmain"><span class="es-mline"><button type="button" class="es-mname" data-act="mtoggle" data-meal="${m.k}" aria-expanded="${isOpen}">${esc(mealName(m.k))}</button><button type="button" class="es-pen" data-act="medit" data-meal="${m.k}" aria-label="${esc(mealName(m.k))} umbenennen oder Ziel setzen">${icon('edit')}</button></span>
+          <span class="es-msub tnum${over ? ' over' : ''}">${sub}</span></span>
+        <button type="button" class="es-plus" data-act="add" data-meal="${m.k}" aria-label="${esc(mealName(m.k))}: Essen hinzufügen">${icon('plus')}</button>
+      </div>
+      ${isOpen ? `<div class="es-mbody">${me.length ? `<div class="list">${me.map(e => entryRow(e, p)).join('')}</div>` : '<p class="small muted">Noch nichts eingetragen.</p>'}
+        <div class="row" style="margin-top:6px;gap:6px"><button class="btn small ghost" data-act="add" data-meal="${m.k}">${icon('plus')}Hinzufügen</button>${yest ? `<button class="btn small ghost" data-act="copyy" data-meal="${m.k}">${icon('copy')}Wie gestern</button>` : ''}</div>
+        ${me.length ? '<p class="tiny" style="margin-top:4px">Eintrag antippen: Menge ändern, in andere Mahlzeit verschieben, duplizieren oder löschen.</p>' : ''}</div>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="card es-meals">${rows}</div>${p.showEnergy !== false && goals.kcal && !anyOwn ? '<p class="tiny es-refnote">Ziele je Mahlzeit: Aufteilung 30/40/25/5 % deines Tagesziels – mit dem Stift änderbar.</p>' : ''}`;
+}
+
+const supps = () => store.meta('supplements', []) || [];
+const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const TIME_OK = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** Kurzbeschreibung einer Erinnerung, z. B. „08:00 · Mo–Fr“ oder „08:00, 20:00 · 3× pro Woche“. */
+export function remindLabel(r) {
+  if (!r?.on || !r.times?.length) return '';
+  const days = [...new Set(r.days?.length ? r.days : [0, 1, 2, 3, 4, 5, 6])].sort();
+  const d = days.length === 7 ? 'täglich' : days.join() === '0,1,2,3,4' ? 'Mo–Fr' : days.join() === '5,6' ? 'Sa + So' : days.length <= 3 ? days.map(i => WD[i]).join(', ') : `${days.length}× pro Woche`;
+  return `${r.times.join(', ')} · ${d}`;
+}
+/** Text der Push-Nachricht – derselbe Satz, den der Server schickt (strivon_api/push.py → supp_message). */
+export function remindText(s) { return `Hast du heute schon ${s.name}${s.dose ? ` (${s.dose})` : ''} genommen?`; }
+
+function waterBarHTML(water, goals, p) {
+  const goal = goals.water_ml || p.waterGoal || 2000;
+  return `<div class="card es-water"><span class="es-wic" aria-hidden="true">${icon('drop')}</span>
+    <button type="button" class="es-wtxt" data-act="waterq" aria-label="Wasser: ${fmtNum(water / 1000, 2)} von ${fmtNum(goal / 1000, 1)} Litern – Menge wählen"><b class="tnum">${fmtNum(water / 1000, water % 1000 ? 2 : 0)} l <small>/ ${fmtNum(goal / 1000, 1)} l</small></b><span>Wasser</span></button>
+    <button type="button" class="es-wbtn" data-act="water" data-d="-250" aria-label="250 ml weniger" ${water ? '' : 'disabled'}>−</button>
+    <button type="button" class="es-wbtn add" data-act="water" data-d="250">+250 ml</button></div>`;
+}
+
+function suppHTML(dm) {
+  const list = supps();
+  if (!list.length) {
+    return `<div class="card es-supp empty"><span class="es-supp-ck" aria-hidden="true">${icon('check')}</span>
+      <span class="grow"><b>Nahrungsergänzung abhaken</b><span class="muted">z. B. Kreatin, Vitamin D, Omega-3</span></span>
+      <button class="btn small" data-act="suppedit">Einrichten</button><button class="es-rnd sm" data-act="suppoff" aria-label="Ausblenden">${icon('x')}</button></div>`;
+  }
+  const taken = new Set(dm.supps || []), n = list.filter(s => taken.has(s.id)).length;
+  return `<div class="card es-supp"><div class="es-supp-h"><span class="grow"><b>Nahrungsergänzung</b><span class="muted tnum">${n} von ${list.length} abgehakt</span></span><button class="btn small ghost" data-act="suppedit">${icon('bell')}Einrichten</button></div>
+    <div class="es-slist">${list.map(s => {
+      const on = taken.has(s.id), rl = remindLabel(s.remind);
+      return `<div class="es-sitem${on ? ' on' : ''}"><button type="button" class="es-scheck" data-act="supp" data-id="${esc(s.id)}" aria-pressed="${on}" aria-label="${esc(s.name)} ${on ? 'genommen – Haken entfernen' : 'abhaken'}">${on ? icon('check') : ''}</button>
+        <button type="button" class="es-sname" data-act="supp" data-id="${esc(s.id)}" tabindex="-1" aria-hidden="true"><b>${esc(s.name)}</b>${s.dose ? `<span class="muted"> · ${esc(s.dose)}</span>` : ''}</button>
+        <button type="button" class="es-sbell${rl ? ' set' : ''}" data-act="remind" data-id="${esc(s.id)}" aria-label="Erinnerung für ${esc(s.name)}: ${rl ? esc(rl) : 'aus'} – einstellen">${icon('bell')}${rl ? `<span class="tnum">${esc(s.remind.times[0])}</span>` : ''}</button></div>`;
+    }).join('')}</div></div>`;
+}
+
 function suppSheet() {
   const draw = () => {
     const list = supps();
-    sh.el.querySelector('#sp-list').innerHTML = list.length ? list.map(s => `<div class="li"><span class="grow"><span class="ttl">${esc(s.name)}</span>${s.dose ? `<br><span class="sub">${esc(s.dose)}</span>` : ''}</span><button class="btn icon ghost small" data-del="${esc(s.id)}" aria-label="${esc(s.name)} entfernen">${icon('trash')}</button></div>`).join('') : '<p class="small muted">Noch nichts eingetragen.</p>';
+    sh.el.querySelector('#sp-list').innerHTML = list.length ? list.map(s => `<div class="li"><span class="grow"><span class="ttl">${esc(s.name)}</span><br><span class="sub">${[s.dose, remindLabel(s.remind) ? `🔔 ${remindLabel(s.remind)}` : 'keine Erinnerung'].filter(Boolean).map(esc).join(' · ')}</span></span><button class="btn small ghost" data-rem="${esc(s.id)}">${icon('bell')}Erinnerung</button><button class="btn icon ghost small" data-del="${esc(s.id)}" aria-label="${esc(s.name)} entfernen">${icon('trash')}</button></div>`).join('') : '<p class="small muted">Noch nichts eingetragen.</p>';
   };
   const sh = openSheet(`<div class="stack"><div class="list" id="sp-list"></div>
     <form class="stack" id="sp-f"><div class="grid2"><label class="field"><span>Name</span><input class="input" name="n" maxlength="40" placeholder="z. B. Kreatin" required></label><label class="field"><span>Menge (optional)</span><input class="input" name="d" maxlength="30" placeholder="z. B. 5 g"></label></div>
     <button class="btn">${icon('plus')}Hinzufügen</button></form>
-    <p class="tiny">Nur zum Abhaken, was du ohnehin nimmst – STRIVON empfiehlt keine Nahrungsergänzung und prüft keine Dosierungen oder Wechselwirkungen. Fragen dazu bitte an Ärztin/Arzt oder Apotheke.</p></div>`, { title: 'Nahrungsergänzung' });
+    <p class="tiny">Deine Liste zum täglichen Abhaken (gespeichert im Konto; abgehakt wird je Tag). Für jeden Eintrag kannst du eine Erinnerung aufs Handy einstellen – Uhrzeit und Wochentage wählst du selbst. STRIVON empfiehlt keine Nahrungsergänzung und prüft keine Dosierungen oder Wechselwirkungen – Fragen dazu bitte an Ärztin/Arzt oder Apotheke.</p></div>`, { title: 'Nahrungsergänzung' });
   draw();
   sh.el.querySelector('#sp-f').onsubmit = e => {
     e.preventDefault(); const fd = new FormData(e.target); const n = String(fd.get('n') || '').trim(); if (!n) return;
     const list = supps(); if (list.length >= 15) { toast('Höchstens 15 Einträge.', { type: 'err' }); return; }
-    store.setMeta('supplements', [...list, { id: uid('sp'), name: n.slice(0, 40), dose: String(fd.get('d') || '').trim().slice(0, 30) }]);
+    const item = { id: uid('sp'), name: n.slice(0, 40), dose: String(fd.get('d') || '').trim().slice(0, 30) };
+    store.setMeta('supplements', [...list, item]);
+    if (prefs().supps === false) setPrefs({ supps: true });
     e.target.reset(); draw();
   };
-  sh.el.querySelector('#sp-list').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; store.setMeta('supplements', supps().filter(s => s.id !== b.dataset.del)); draw(); };
+  sh.el.querySelector('#sp-list').onclick = e => {
+    const r = e.target.closest('[data-rem]'); if (r) { remindSheet(r.dataset.rem); return; }
+    const b = e.target.closest('[data-del]'); if (!b) return; store.setMeta('supplements', supps().filter(s => s.id !== b.dataset.del)); draw();
+  };
 }
 
-// ------------------------------------------------------------------ Tagesansicht
+/** Erinnerung für einen Eintrag: an/aus, bis zu 3 Uhrzeiten, Wochentage. Verschickt wird sie vom Server als Push –
+ *  nur an Tagen, an denen der Eintrag bis dahin noch nicht abgehakt ist. */
+function remindSheet(id, { fresh = false } = {}) {
+  const s0 = supps().find(s => s.id === id); if (!s0) return;
+  const r0 = s0.remind || {};
+  let times = (r0.times?.length ? r0.times : ['08:00']).slice(0, 3);
+  let days = new Set(r0.days?.length ? r0.days : [0, 1, 2, 3, 4, 5, 6]);
+  let on = fresh || !s0.remind ? true : !!r0.on;
+  let dev = null; // Push-Stand dieses Geräts
+  const pushOk = !!(cap.uid && cap.server?.push?.vapid_public_key);
+  const sh = openSheet('<div id="rm"></div>', { title: `Erinnerung · ${s0.name}` });
+  const box = sh.el.querySelector('#rm');
+  const devNote = () => {
+    if (!pushOk) return `<p class="note warn">Push-Nachrichten sind auf diesem Server gerade ausgeschaltet – die Einstellung wird gespeichert und greift, sobald Push verfügbar ist.</p>`;
+    if (!dev) return '<p class="tiny">Prüfe Benachrichtigungen auf diesem Gerät …</p>';
+    if (dev.error) return `<p class="note warn">${esc(dev.error)}</p>`;
+    if (dev.server) return `<p class="tiny">${icon('check', 'width="14" height="14"')} Dieses Gerät bekommt Erinnerungen.</p>`;
+    if (dev.erlaubnis === 'denied') return '<p class="note warn">Benachrichtigungen sind für STRIVON blockiert – bitte in den Einstellungen des Browsers bzw. iPhones erlauben.</p>';
+    return '<p class="tiny">Beim Speichern fragt dein Gerät einmal, ob STRIVON Benachrichtigungen schicken darf. iPhone: STRIVON vorher zum Home-Bildschirm hinzufügen (ab iOS 16.4).</p>';
+  };
+  const draw = () => {
+    const s = supps().find(x => x.id === id) || s0;
+    box.innerHTML = `<form class="stack" id="rm-f">
+      <label class="switch es-rtoggle"><span><b>Erinnerung aufs Handy</b><br><span class="small muted">„${esc(remindText(s))}“</span></span><input type="checkbox" id="rm-on" ${on ? 'checked' : ''}></label>
+      <fieldset class="stack es-rbody" ${on ? '' : 'disabled'}><legend class="small"><b>Uhrzeit</b></legend>
+        <div class="es-rtimes">${times.map((t, i) => `<span class="es-rtime"><input class="input" type="time" data-ti="${i}" value="${esc(t)}" required>${times.length > 1 ? `<button type="button" class="es-rnd sm" data-tdel="${i}" aria-label="Uhrzeit ${esc(t)} entfernen">${icon('x')}</button>` : ''}</span>`).join('')}
+          ${times.length < 3 ? `<button type="button" class="btn small ghost" data-tadd>${icon('plus')}Weitere Uhrzeit</button>` : ''}</div>
+        <div class="row between"><b class="small">Wie oft</b><span class="small muted tnum">${days.size === 7 ? 'täglich' : `${days.size}× pro Woche`}</span></div>
+        <div class="es-rdays" role="group" aria-label="Wochentage">${WD.map((d, i) => `<button type="button" class="es-rday" data-day="${i}" aria-pressed="${days.has(i)}">${d}</button>`).join('')}</div>
+        <div class="chips"><button type="button" class="chip" data-pre="all">Täglich</button><button type="button" class="chip" data-pre="wk">Mo–Fr</button><button type="button" class="chip" data-pre="we">Wochenende</button><button type="button" class="chip" data-pre="alt">Jeden 2. Tag</button></div>
+      </fieldset>
+      ${on ? devNote() : ''}
+      <p class="tiny">Die Nachricht kommt nur, wenn ${esc(s.name)} an dem Tag noch nicht abgehakt ist. Antippen öffnet den Essen-Reiter zum Abhaken. Uhrzeit nach deiner Zeitzone (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}).</p>
+      <button class="btn primary" id="rm-save">Speichern</button></form>`;
+  };
+  const readTimes = () => { times = [...box.querySelectorAll('[data-ti]')].map(i => i.value).filter(v => TIME_OK.test(v)); };
+  draw();
+  if (pushOk) import('../server.js').then(S => S.pushStand()).then(st => { dev = st; }, e => { dev = { error: e?.message || 'Benachrichtigungen sind auf diesem Gerät nicht verfügbar.' }; }).finally(() => { if (box.isConnected) { readTimes(); draw(); } });
+  box.addEventListener('change', e => { if (e.target.id === 'rm-on') { readTimes(); on = e.target.checked; draw(); } });
+  box.addEventListener('click', e => {
+    const d = e.target.closest('[data-day]'); if (d) { readTimes(); const i = +d.dataset.day; days.has(i) && days.size > 1 ? days.delete(i) : days.add(i); draw(); return; }
+    const pre = e.target.closest('[data-pre]')?.dataset.pre;
+    if (pre) { readTimes(); days = new Set({ all: [0, 1, 2, 3, 4, 5, 6], wk: [0, 1, 2, 3, 4], we: [5, 6], alt: [0, 2, 4, 6] }[pre]); draw(); return; }
+    if (e.target.closest('[data-tadd]')) { readTimes(); if (times.length < 3) times.push(times.length ? '20:00' : '08:00'); draw(); return; }
+    const td = e.target.closest('[data-tdel]'); if (td) { readTimes(); times.splice(+td.dataset.tdel, 1); draw(); }
+  });
+  box.addEventListener('submit', async e => {
+    e.preventDefault(); readTimes();
+    times = [...new Set(times)].sort();
+    if (on && !times.length) { toast('Bitte eine Uhrzeit wählen.', { type: 'err' }); return; }
+    const remind = { on, times, days: [...days].sort() };
+    store.setMeta('supplements', supps().map(x => x.id === id ? { ...x, remind } : x));
+    if (on && pushOk && !dev?.server) {
+      const btn = box.querySelector('#rm-save'); btn.disabled = true; btn.textContent = 'Benachrichtigungen einschalten …';
+      try { await (await import('../server.js')).pushAbonnieren({ coach: false }); }
+      catch (er) { sh.close(); toast(`Gespeichert – aber dieses Gerät bekommt noch keine Nachrichten: ${er?.message || 'Benachrichtigungen nicht erlaubt.'}`, { type: 'err', ms: 8000 }); return; }
+    }
+    sh.close();
+    toast(on ? `Erinnerung: ${remindLabel(remind)}.` : 'Erinnerung aus.', { type: 'ok' });
+  });
+}
+
+/** Wasser schnell eintragen (Kachel „Wasser“). */
+function waterSheet(date) {
+  const cur = () => (store.get('metrics', date) || {}).water_ml || 0;
+  const goal = () => goalsFor(date).water_ml || prefs().waterGoal || 2000;
+  const sh = openSheet(`<div class="stack"><div class="es-wnow"><span aria-hidden="true">💧</span><b class="tnum" id="w-now"></b><span class="muted" id="w-goal"></span></div>
+    <div class="es-wgrid">${[150, 250, 330, 500, 750, 1000].map(ml => `<button class="btn" data-ml="${ml}">+${ml >= 1000 ? `${fmtNum(ml / 1000, 1)} l` : `${ml} ml`}</button>`).join('')}</div>
+    <form class="row nowrap" id="w-f"><label class="field grow"><span>Eigene Menge (ml)</span><input class="input" id="w-c" inputmode="numeric" placeholder="z. B. 400"></label><button class="btn" style="align-self:flex-end">Eintragen</button></form>
+    <div class="row between"><button class="btn ghost small" data-ml="-250">−250 ml</button><button class="btn ghost small" data-zero>Auf 0 setzen</button></div></div>`, { title: `Wasser · ${dayTitle(date)}` });
+  const show = () => { sh.el.querySelector('#w-now').textContent = `${fmtNum(cur() / 1000, cur() % 1000 ? 2 : 1)} l`; sh.el.querySelector('#w-goal').textContent = `von ${fmtNum(goal() / 1000, 1)} l`; };
+  const add = d => { const m = store.get('metrics', date) || { id: date, date }; store.put('metrics', { ...m, water_ml: Math.max(0, Math.min(15000, (m.water_ml || 0) + d)) }); show(); };
+  show();
+  sh.el.addEventListener('click', e => {
+    const b = e.target.closest('[data-ml]'); if (b) { add(Number(b.dataset.ml)); return; }
+    if (e.target.closest('[data-zero]')) { const m = store.get('metrics', date) || { id: date, date }; store.put('metrics', { ...m, water_ml: 0 }); show(); }
+  });
+  sh.el.querySelector('#w-f').onsubmit = e => { e.preventDefault(); const v = parseNum(sh.el.querySelector('#w-c').value); if (!(v > 0 && v <= 5000)) { toast('Menge zwischen 1 und 5000 ml.', { type: 'err' }); return; } add(Math.round(v)); sh.el.querySelector('#w-c').value = ''; };
+}
+
+/** Mahlzeit umbenennen und eigenes kcal-Ziel setzen (leer = Aufteilung des Tagesziels). */
+function mealEditSheet(k, date) {
+  const cfg = mealCfg()[k] || {}, def = MEALS.find(m => m.k === k)?.name || k;
+  const split = mealTarget(k, goalsFor(date).kcal && !cfg.kcal ? goalsFor(date).kcal : null);
+  const sh = openSheet(`<form class="stack"><label class="field"><span>Name</span><input class="input" name="n" maxlength="24" value="${esc(cfg.name || '')}" placeholder="${esc(def)}"></label>
+    <label class="field"><span>Ziel (kcal, optional)</span><input class="input" name="k" inputmode="numeric" value="${cfg.kcal || ''}" placeholder="${split ? `Aufteilung: ${fmtNum(split.v, 0)}` : 'kein Tagesziel gesetzt'}"></label>
+    <p class="tiny">Leer lassen = ${Math.round(MEAL_SPLIT[k] * 100)} % deines Tagesziels.</p>
+    <div class="row between"><button type="button" class="btn ghost small" data-reset>Zurücksetzen</button><button class="btn primary">Speichern</button></div></form>`, { title: `${MEAL_ICON[k]} ${mealName(k)}` });
+  const save = (name, kcal) => { const all = { ...mealCfg() }; const o = {}; if (name) o.name = name; if (kcal) o.kcal = kcal; if (Object.keys(o).length) all[k] = o; else delete all[k]; store.setMeta('mealSettings', all); };
+  sh.el.querySelector('form').onsubmit = e => {
+    e.preventDefault(); const fd = new FormData(e.target);
+    const name = String(fd.get('n') || '').trim().slice(0, 24); const kc = parseNum(fd.get('k'));
+    if (kc != null && kc !== 0 && !(kc >= 20 && kc <= 5000)) { toast('Ziel zwischen 20 und 5000 kcal.', { type: 'err' }); return; }
+    save(name && name !== def ? name : '', kc ? Math.round(kc) : 0); sh.close(); toast('Gespeichert.', { type: 'ok' });
+  };
+  sh.el.querySelector('[data-reset]').onclick = () => { save('', 0); sh.close(); toast('Zurückgesetzt.'); };
+}
+
+/** Mahlzeiten & Richtwerte: Namen, kcal je Mahlzeit, Ballaststoffe, Zucker. */
+function mealSettingsSheet(date) {
+  const x = store.meta('nutritionExtraGoals', {}) || {}, gk = goalsFor(date).kcal;
+  const sh = openSheet(`<form class="stack">
+    <p class="small muted">Name und Ziel je Mahlzeit. Leer = Aufteilung deines Tagesziels${gk ? ` (${fmtNum(gk, 0)} kcal)` : ''}.</p>
+    ${MEALS.map(m => { const c = mealCfg()[m.k] || {}; const s = gk ? Math.round(gk * MEAL_SPLIT[m.k] / 10) * 10 : null; return `<div class="row nowrap" style="gap:8px"><span class="es-mic sm" aria-hidden="true">${MEAL_ICON[m.k]}</span><label class="field grow"><span>Name</span><input class="input" name="n_${m.k}" maxlength="24" value="${esc(c.name || '')}" placeholder="${esc(m.name)}"></label><label class="field" style="width:110px"><span>kcal</span><input class="input" name="k_${m.k}" inputmode="numeric" value="${c.kcal || ''}" placeholder="${s ? fmtNum(s, 0) : '–'}"></label></div>`; }).join('')}
+    <h3 style="margin-top:6px">Richtwerte</h3>
+    <div class="grid2"><label class="field"><span>Ballaststoffe mind. (g)</span><input class="input" name="fiber" inputmode="numeric" value="${x.fiber || ''}" placeholder="30 (DGE)"></label>
+      <label class="field"><span>Zucker höchstens (g)</span><input class="input" name="sugar" inputmode="numeric" value="${x.sugar || ''}" placeholder="${gk ? `${Math.round(gk * SUGAR_REF_SHARE / 4)} (10 % der kcal)` : '10 % der kcal'}"></label></div>
+    <p class="tiny">Richtwerte, keine Ernährungs- oder medizinische Beratung. Leer = Richtwert (Ballaststoffe 30 g laut DGE; Zucker höchstens 10 % der Energie laut WHO).</p>
+    <button class="btn primary">Speichern</button></form>`, { title: 'Mahlzeiten & Richtwerte' });
+  sh.el.querySelector('form').onsubmit = e => {
+    e.preventDefault(); const fd = new FormData(e.target); const all = {};
+    for (const m of MEALS) {
+      const n = String(fd.get('n_' + m.k) || '').trim().slice(0, 24), k = parseNum(fd.get('k_' + m.k));
+      if (k != null && k !== 0 && !(k >= 20 && k <= 5000)) { toast(`${m.name}: Ziel zwischen 20 und 5000 kcal.`, { type: 'err' }); return; }
+      const o = {}; if (n && n !== m.name) o.name = n; if (k) o.kcal = Math.round(k); if (Object.keys(o).length) all[m.k] = o;
+    }
+    const fi = parseNum(fd.get('fiber')), su = parseNum(fd.get('sugar'));
+    if (fi && !(fi >= 5 && fi <= 100)) { toast('Ballaststoffe: 5–100 g.', { type: 'err' }); return; }
+    if (su && !(su >= 5 && su <= 300)) { toast('Zucker: 5–300 g.', { type: 'err' }); return; }
+    store.setMeta('mealSettings', all);
+    store.setMeta('nutritionExtraGoals', { ...(fi ? { fiber: Math.round(fi) } : {}), ...(su ? { sugar: Math.round(su) } : {}) });
+    sh.close(); toast('Gespeichert.', { type: 'ok' });
+  };
+}
+
+/** Zahnrad: alle Einstellungen rund ums Essen an einer Stelle. */
+function settingsSheet(date) {
+  const items = [['goals', 'flag', 'Ziele & Anzeige', 'Kalorien, Makros, Wasser, Trainings-/Ruhetage, Allergien'], ['meals', 'list', 'Mahlzeiten & Richtwerte', 'Namen, Ziel je Mahlzeit, Ballaststoffe, Zucker'], ['supps', 'check', 'Supplements', 'Liste zum täglichen Abhaken'], ['units', 'settings', 'Einheiten & Module', 'kg/lb, Module ein- und ausschalten']];
+  const sh = openSheet(`<div class="list">${items.map(([k, ic, t, d]) => `<button class="li" data-s="${k}"><span class="thumb">${icon(ic)}</span><span class="grow"><span class="ttl">${t}</span><br><span class="sub">${d}</span></span>${icon('right')}</button>`).join('')}</div>`, { title: 'Essen · Einstellungen' });
+  sh.el.addEventListener('click', e => {
+    const k = e.target.closest('[data-s]')?.dataset.s; if (!k) return;
+    sh.close();
+    if (k === 'goals') goalsSheet(); else if (k === 'meals') mealSettingsSheet(date); else if (k === 'supps') suppSheet(); else go('einstellungen');
+  });
+}
+
+function ideasSheet(date) {
+  const sh = openSheet(`<div class="cx-idea-grid"><button class="tile link" data-k="left">${icon('spark')}<b>Was esse ich noch?</b><span>passend zu deinem Rest</span></button><button class="tile link" data-k="fridge">${icon('camera')}<b>Kühlschrank</b><span>Rezeptideen aus Zutaten</span></button><a class="tile link" href="#essensplan" data-close>${icon('calendar')}<b>Wochen-Essensplan</b><span>mit Einkaufsliste</span></a><button class="tile link" data-k="menu">${icon('list')}<b>Speisekarte</b><span>Auswahlhilfe</span></button></div>
+    <p class="tiny" style="margin-top:10px">Basiskatalog${aiAvailable() ? ' + KI' : ''}. Vorschläge sind Ideen, keine Ernährungsberatung.</p>`, { title: 'Ideen' });
+  sh.el.addEventListener('click', e => {
+    if (e.target.closest('[data-close]')) { sh.close(); return; }
+    const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return;
+    sh.close(); import('./nutri-ai.js').then(m => m.openIdea(k, { date }));
+  });
+}
+
 export function nutrition(el, param) {
   let date = localDate();
-  const p0 = prefs();
+  const open = new Set();
   const draw = () => {
     const p = prefs();
     const es = entriesFor(date);
     const t = totals(es);
     const goals = goalsFor(date);
     const dm = store.get('metrics', date) || {};
-    const water = dm.water_ml || 0;
-    const n = mod('gamification') ? foodStreak(new Set(store.all('foodlog').map(e => e.date)), localDate()) : null;
-    el.innerHTML = `${pageHead('Ernährung', 'Journal · freiwillig, ohne Bewertung', `${n != null ? `<span class="pill n-streak" title="Tage in Folge mit mindestens einem Eintrag" aria-label="${n} ${n === 1 ? 'Tag' : 'Tage'} in Folge mit Einträgen">${icon('flame')}<b class="tnum">${n}</b></span>` : ''}<button class="btn icon ghost" data-act="goals" aria-label="Ziele und Anzeige">${icon('settings')}</button><a class="btn ghost small" href="#recipes">${icon('list')}Rezepte</a>`)}
-      ${dayStrip(date)}${nutritionCards(date, es, t, goals, p)}
-      <div class="card photo-cta" style="margin-top:12px"><div class="row nowrap"><span class="thumb big">${icon('camera')}</span><div class="grow"><h3>Mahlzeit erfassen</h3><p class="small muted">Kamera: Barcode, Essen oder Nährwerttabelle – STRIVON erkennt, was es ist. Du prüfst alles, bevor es gespeichert wird.</p></div></div>
-        <div class="row" style="margin-top:12px"><button class="btn primary grow" data-act="camera">${icon('camera')}Kamera</button><button class="btn grow" data-act="add" data-meal="${date === localDate() ? mealNow() : 'snack'}">${icon('search')}Suchen</button></div></div>
-      <div class="card cx-ideas" style="margin-top:12px"><div class="row between"><h3>Ideen</h3><span class="small muted">Basiskatalog${aiAvailable() ? ' + KI' : ''}</span></div>
-        <div class="cx-idea-grid"><button class="tile link" data-act="idea" data-k="left">${icon('spark')}<b>Was esse ich noch?</b><span>passend zu deinem Rest</span></button><button class="tile link" data-act="idea" data-k="fridge">${icon('camera')}<b>Kühlschrank</b><span>Rezeptideen aus Zutaten</span></button><a class="tile link" href="#essensplan">${icon('calendar')}<b>Wochen-Essensplan</b><span>mit Einkaufsliste</span></a><button class="tile link" data-act="idea" data-k="menu">${icon('list')}<b>Speisekarte</b><span>Auswahlhilfe</span></button></div></div>
-      ${p.water ? `<div class="card tight row between" style="margin-top:12px">${icon('drop', 'style="color:var(--m-water)"')}<span class="grow"><b class="tnum">${fmtNum(water / 1000, 2)} l</b> <span class="small muted">/ ${fmtNum((goals.water_ml || p.waterGoal || 2000) / 1000, 1)} l Wasser${goals.dayType === 'training' ? ' · Trainingstag' : ''}</span></span><button class="btn small ghost" data-act="water" data-d="-250" aria-label="250 ml weniger">−</button><button class="btn small" data-act="water" data-d="250">+250 ml</button></div>` : ''}
-      ${p.supps !== false ? suppCard(dm) : ''}
-      <div class="stack" style="margin-top:12px">${MEALS.map(m => {
-        const me = es.filter(e => e.meal === m.k);
-        const mt = totals(me);
-        return `<div class="card"><div class="row between"><h3>${m.name}</h3><span class="small muted tnum">${me.length && p.showEnergy ? (mt.kcal.value == null ? '? kcal' : `${mt.kcal.partial ? '≥' : ''}${fmtNum(mt.kcal.value, 0)} kcal`) : ''}</span></div>
-          ${me.length ? `<div class="list" style="margin-top:4px">${me.map(e => { const v = scale(e.food, e.amount); return `<button class="li" data-entry="${esc(e.id)}"><span class="grow"><span class="ttl">${esc(e.food.name)}</span><br><span class="sub">${fmtNum(e.amount, e.amount < 10 ? 1 : 0)} ${esc(e.food.unit || 'g')}${p.showEnergy ? ` · ${v.kcal == null ? '? kcal' : fmtNum(v.kcal, 0) + ' kcal'}` : ''}${e.est ? ' · Schätzung' : ''}${allergyHit(e.food.name) ? ` · <span style="color:var(--warning)">Allergie-Stichwort „${esc(allergyHit(e.food.name))}“?</span>` : ''}</span></span>${icon('edit')}</button>`; }).join('')}</div>` : ''}
-          <div class="row" style="margin-top:6px"><button class="btn small ghost" data-act="add" data-meal="${m.k}">${icon('plus')}Hinzufügen</button>${!me.length && entriesFor(addDays(date, -1)).some(e => e.meal === m.k) ? `<button class="btn small ghost" data-act="copyy" data-meal="${m.k}">${icon('copy')}Wie gestern</button>` : ''}</div></div>`;
-      }).join('')}</div>
-      <p class="tiny" style="margin-top:14px">Keine Diät- oder medizinische Beratung. Energie- und Nährwerte sind Näherungen; Quelle je Eintrag sichtbar beim Bearbeiten.</p>`;
+    const isToday = date === localDate();
+    const streak = mod('gamification') ? foodStreak(new Set(store.all('foodlog').map(e => e.date)), localDate()) : null;
+    el.innerHTML = `<h1 class="sr-only">Essen</h1>
+      <div class="es-top">
+        ${streak != null ? `<span class="pill n-streak" title="Tage in Folge mit mindestens einem Eintrag" aria-label="${streak} ${streak === 1 ? 'Tag' : 'Tage'} in Folge mit Einträgen">${icon('flame')}<b class="tnum">${streak}</b></span>` : ''}
+        <div class="es-chips" role="group" aria-label="Mehr rund ums Essen"><button class="chip" data-act="camera">${icon('camera')}Kamera</button><a class="chip" href="#recipes">${icon('list')}Rezepte</a><a class="chip" href="#essensplan">${icon('food')}Essensplan</a><button class="chip" data-act="ideas">${icon('spark')}Ideen</button></div>
+        <button class="es-rnd" data-act="settings" aria-label="Einstellungen: Ziele, Mahlzeiten, Anzeige">${icon('settings')}</button>
+      </div>
+      ${dayStrip(date)}
+      <div class="es-day" role="group" aria-label="Tag wechseln">
+        <button class="es-rnd" data-act="dprev" aria-label="Vorheriger Tag">${icon('left')}</button>
+        <button class="es-dtitle" data-act="dtoday" aria-label="${esc(dayTitle(date))}, ${plural(es.length, 'Eintrag', 'Einträge')}${isToday ? '' : ' – zurück zu heute'}"><b>${esc(dayTitle(date))}</b><span>${plural(es.length, 'Eintrag', 'Einträge')}</span></button>
+        <button class="es-rnd" data-act="dnext" ${isToday ? 'disabled aria-label="Nächster Tag – Tage in der Zukunft sind gesperrt"' : 'aria-label="Nächster Tag"'}>${icon('right')}${isToday ? `<span class="es-lock" aria-hidden="true">${icon('lock')}</span>` : ''}</button>
+      </div>
+      ${p.showEnergy !== false ? kcalCardHTML(t, goals, es) : ''}
+      ${tilesHTML(t, goals, es, dm.water_ml || 0, p)}
+      ${(() => { const partialN = es.filter(e => NUTRIENTS.slice(0, 4).some(n => e.food[n.k] == null)).length; return partialN ? `<p class="tiny" style="margin-top:8px">${plural(partialN, 'Eintrag', 'Einträge')} mit unbekannten Werten – Summen sind Mindestwerte (≥), Restwerte Höchstwerte (≤).</p>` : ''; })()}
+      ${p.water ? waterBarHTML(dm.water_ml || 0, goals, p) : ''}
+      ${p.supps !== false ? suppHTML(dm) : ''}
+      ${mealsHTML(date, es, goals, p, open)}
+      <p class="tiny" style="margin-top:14px">Keine Diät- oder medizinische Beratung. Energie- und Nährwerte sind Näherungen; die Quelle je Eintrag siehst du beim Bearbeiten.</p>
+      <button type="button" class="es-fab" data-act="fab" aria-label="Essen hinzufügen (${esc(mealName(isToday ? mealNow() : 'snack'))})">${icon('plus')}</button>`;
   };
-  if (!mod('nutrition')) { el.innerHTML = `${pageHead('Ernährung')}<div class="empty">${icon('food')}<p>Das Ernährungsmodul ist ausgeschaltet.</p><a class="btn" href="#einstellungen">In Einstellungen aktivieren</a></div>`; return; }
+  if (!mod('nutrition')) { el.innerHTML = `${pageHead('Essen')}<div class="empty">${icon('food')}<p>Das Ernährungsmodul ist ausgeschaltet.</p><a class="btn" href="#einstellungen">In Einstellungen aktivieren</a></div>`; return; }
   loadFoods().then(draw);
   draw();
-  if (param === 'add') setTimeout(() => { const h = new Date().getHours(); addSheet({ date, meal: h < 10 ? 'breakfast' : h < 14 ? 'lunch' : h < 20 ? 'dinner' : 'snack' }); history.replaceState(null, '', '#nutrition'); }, 50);
+  if (param === 'add') setTimeout(() => { addSheet({ date, meal: mealNow() }); history.replaceState(null, '', '#nutrition'); }, 50);
   const off = delegate(el, {
+    dprev: () => { date = addDays(date, -1); draw(); },
+    dnext: () => { const d = addDays(date, 1); if (d <= localDate()) { date = d; draw(); } },
+    dtoday: () => { if (date !== localDate()) { date = localDate(); draw(); } },
+    water: b => { const cur = store.get('metrics', date) || { id: date, date }; store.put('metrics', { ...cur, water_ml: Math.max(0, Math.min(15000, (cur.water_ml || 0) + Number(b.dataset.d))) }); },
+    suppoff: () => { setPrefs({ supps: false }); toast('Ausgeblendet – unter Einstellungen → Supplements wieder einschaltbar.'); draw(); },
+    remind: b => remindSheet(b.dataset.id),
     day: b => { date = b.dataset.d; draw(); },
     pweek: () => { date = addDays(date, -7); draw(); },
     nweek: () => { const t = localDate(), d = addDays(date, 7); date = d > t ? t : d; draw(); },
-    nview: () => { setPrefs({ nutriView: prefs().nutriView === 'eaten' ? 'left' : 'eaten' }); draw(); },
+    mtoggle: b => { const k = b.dataset.meal; open.has(k) ? open.delete(k) : open.add(k); draw(); el.querySelector(`.es-mname[data-meal="${k}"]`)?.focus({ preventScroll: true }); },
+    medit: b => mealEditSheet(b.dataset.meal, date),
     add: b => addSheet({ date, meal: b.dataset.meal }),
-    copyy: b => { const src = entriesFor(addDays(date, -1)).filter(e => e.meal === b.dataset.meal); for (const e of src) store.put('foodlog', { ...e, id: uid('fl'), date, source: 'copy', created_at: undefined }); toast(`${src.length} Einträge kopiert.`, { type: 'ok' }); },
-    water: b => { const cur = store.get('metrics', date) || { id: date, date }; const v = Math.max(0, (cur.water_ml || 0) + Number(b.dataset.d)); store.put('metrics', { ...cur, water_ml: v }); },
+    fab: () => addSheet({ date, meal: date === localDate() ? mealNow() : 'snack' }),
+    copyy: b => { const src = entriesFor(addDays(date, -1)).filter(e => e.meal === b.dataset.meal); for (const e of src) store.put('foodlog', { ...e, id: uid('fl'), date, source: 'copy', created_at: undefined }); toast(`${src.length} ${src.length === 1 ? 'Eintrag' : 'Einträge'} kopiert.`, { type: 'ok' }); },
+    waterq: () => waterSheet(date),
     goals: () => goalsSheet(),
+    settings: () => settingsSheet(date),
+    mealset: () => mealSettingsSheet(date),
     supp: b => { const cur = store.get('metrics', date) || { id: date, date }; const set = new Set(cur.supps || []); set.has(b.dataset.id) ? set.delete(b.dataset.id) : set.add(b.dataset.id); store.put('metrics', { ...cur, supps: [...set] }); },
     suppedit: () => suppSheet(),
-    suppoff: () => { setPrefs({ supps: false }); toast('Ausgeblendet – unter Ziele & Anzeige wieder einschaltbar.'); draw(); },
     camera: () => cameraSheet({ date, meal: date === localDate() ? mealNow() : 'snack' }),
-    idea: b => import('./nutri-ai.js').then(m => m.openIdea(b.dataset.k, { date })),
+    ideas: () => ideasSheet(date),
     ngoals: () => goalsSheet()
   });
   el.addEventListener('click', e => { const b = e.target.closest('[data-entry]'); if (b) { const en = store.get('foodlog', b.dataset.entry); if (en) amountSheet(null, { entry: en }); } });
-  const offS = store.on(c => { if (c === 'foodlog' || c === 'metrics' || c === 'meta' || c === 'foods') draw(); });
-  const onCap = () => draw();
+  let raf = 0;
+  const redraw = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+  const offS = store.on(c => { if (c === 'foodlog' || c === 'metrics' || c === 'meta' || c === 'foods' || c === '*') redraw(); });
+  const onCap = () => redraw();
   document.addEventListener('athvx:cap', onCap);
-  return () => { off(); offS(); document.removeEventListener('athvx:cap', onCap); };
+  return () => { off(); offS(); if (raf) cancelAnimationFrame(raf); document.removeEventListener('athvx:cap', onCap); };
 }
 
 // ------------------------------------------------------------------ Rezepte & Einkaufsliste

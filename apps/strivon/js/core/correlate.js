@@ -5,7 +5,7 @@
 // Benjamini-Hochberg über alle Tests, Mindest-n, Gruppenvergleich. Bei zu wenig Daten: keine Aussage.
 // Rein und deterministisch (in Node testbar). Zusammenhang ist keine Ursache.
 
-import { addDays, daysBetween, hash, mean, round } from './util.js';
+import { addDays, hash, mean, round } from './util.js';
 import { setPerformance } from './insights.js';
 import { totals } from './nutrition.js';
 
@@ -52,9 +52,15 @@ export function ranks(xs) {
   return r;
 }
 
+// Schnelle Summen ohne Rückruffunktionen (gleiche Rechenreihenfolge wie util.mean → identische Ergebnisse)
+function fmean(a) { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] || 0; return a.length ? s / a.length : null; }
+// Tagesnummer (UTC-Tage) mit Zwischenspeicher: ersetzt daysBetween/addDays in den heißen Schleifen
+const DN = new Map();
+function dayNum(s) { let v = DN.get(s); if (v === undefined) { const [y, m, d] = s.split('-').map(Number); v = Date.UTC(y, m - 1, d) / 86400000; if (DN.size > 20000) DN.clear(); DN.set(s, v); } return v; }
+
 export function pearson(x, y) {
   const n = x.length; if (n < 3) return null;
-  const mx = mean(x), my = mean(y);
+  const mx = fmean(x), my = fmean(y);
   let sxy = 0, sxx = 0, syy = 0;
   for (let i = 0; i < n; i++) { const a = x[i] - mx, b = y[i] - my; sxy += a * b; sxx += a * a; syy += b * b; }
   if (sxx === 0 || syy === 0) return null;
@@ -73,12 +79,18 @@ export function rng(seed) {
 export function permutationP(x, y, { n = PERMUTATIONS, seed = 1 } = {}) {
   const rx = ranks(x), ry = ranks(y);
   const obs = pearson(rx, ry); if (obs == null) return null;
-  const rand = rng(seed), p = ry.slice();
+  const rand = rng(seed), p = ry.slice(), m = p.length;
+  // Mittelwerte und Streuungen ändern sich durchs Mischen nicht → je Permutation nur das Kreuzprodukt
+  const mx = fmean(rx), my = fmean(ry);
+  const ax = new Float64Array(m); let sxx = 0, syy = 0;
+  for (let i = 0; i < m; i++) { ax[i] = rx[i] - mx; sxx += ax[i] * ax[i]; syy += (ry[i] - my) ** 2; }
+  const den = Math.sqrt(sxx * syy), lim = Math.abs(obs) - 1e-12;
   let hits = 0;
   for (let k = 0; k < n; k++) {
-    for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); const t = p[i]; p[i] = p[j]; p[j] = t; }
-    const r = pearson(rx, p);
-    if (r != null && Math.abs(r) >= Math.abs(obs) - 1e-12) hits++;
+    for (let i = m - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); const t = p[i]; p[i] = p[j]; p[j] = t; }
+    let sxy = 0;
+    for (let i = 0; i < m; i++) sxy += ax[i] * (p[i] - my);
+    if (Math.abs(sxy / den) >= lim) hits++;
   }
   return (hits + 1) / (n + 1);
 }
@@ -133,7 +145,8 @@ export function sessionScores(sessions, byId) {
     }
     const rel = [];
     for (const [vid, val] of best) {
-      const h = (hist.get(vid) || []).filter(x => daysBetween(x.date, s.date) <= BASE_DAYS && x.date < s.date).slice(-BASE_SESSIONS);
+      const sd = dayNum(s.date);
+      const h = (hist.get(vid) || []).filter(x => sd - dayNum(x.date) <= BASE_DAYS && x.date < s.date).slice(-BASE_SESSIONS);
       if (h.length >= BASE_MIN) {
         const base = median(h.map(x => x.value));
         if (base > 0) rel.push(Math.max(-40, Math.min(40, (val / base - 1) * 100)));
@@ -174,7 +187,8 @@ export function predictorList(supplements = [], { cycle = false } = {}) {
 }
 
 function predictorValue(p, date, ctx) {
-  const d = addDays(date, -p.lag);
+  const key = p.lag ? `${date}|${p.lag}` : null;
+  const d = key ? (ctx.prev.get(key) ?? ctx.prev.set(key, addDays(date, -p.lag)).get(key)) : date;
   if (p.src === 'metrics') { const m = ctx.metrics.get(d); const v = m?.[p.k]; return typeof v === 'number' && Number.isFinite(v) ? v : null; }
   if (p.src === 'food') { const f = ctx.food.days.get(d); const v = f?.[p.k]; return typeof v === 'number' ? v : null; }
   if (p.src === 'supp') { const m = ctx.metrics.get(d); if (!ctx.suppTracked.has(d)) return null; return (m?.supps || []).includes(p.id) ? 1 : 0; }
@@ -194,7 +208,7 @@ export function analyze({ sessions = [], metrics = [], foodlog = [], byId = new 
   // Ergänzungen gelten nur an Tagen als „nicht genommen“, an denen überhaupt etwas abgehakt wurde
   // (sonst wäre „nicht erfasst“ von „nicht genommen“ nicht zu unterscheiden).
   const suppTracked = new Set([...metricsMap.values()].filter(m => Array.isArray(m.supps) && m.supps.length).map(m => m.date || m.id));
-  const ctx = { metrics: metricsMap, food: foodDays(foodlog), suppTracked, cycleFn };
+  const ctx = { metrics: metricsMap, food: foodDays(foodlog), suppTracked, cycleFn, prev: new Map() };
   const preds = predictorList(supplements, { cycle: !!cycleFn });
   const outcomes = OUTCOMES.map(o => ({ ...o, n: scores.filter(s => s[o.k] != null).length }));
   const tests = [], insufficient = [];

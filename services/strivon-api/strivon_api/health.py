@@ -40,7 +40,11 @@ FIELDS = {
     "weight": (("gewicht", "weight"), (25, 400), 1, "letzter"),
     "body_fat_pct": (("koerperfett", "körperfett", "body_fat_pct", "body_fat"), (3, 70), 1, "letzter"),
     "muscle_kg": (("muskelmasse", "muscle_kg", "muscle_mass"), (10, 150), 1, "letzter"),
+    "active_kcal": (("aktive_energie", "aktive_kcal", "aktivkalorien", "active_kcal", "active_energy"), (0, 10_000), 0, "summe"),
+    "vo2max": (("vo2max", "vo2_max", "cardiofitness"), (10, 90), 1, "letzter"),
+    "distance_km": (("strecke_km", "gehstrecke_km", "distance_km"), (0, 300), 2, "summe"),
 }
+META_ID = "health_import"  # meta-Dokument im Konto: Stand der letzten Übertragung (für den Einrichtungs-Assistenten)
 SPORT_WORDS = [
     ("run", ("lauf", "run", "jogg")),
     ("bike", ("rad", "cycl", "bike", "fahrrad", "spinning")),
@@ -85,8 +89,17 @@ def number(v, *, integer: bool = False) -> float:
     return f
 
 
+def _as_list(values) -> list:
+    """Kurzbefehle machen aus einer Liste in einem Text-Feld Zeilen ("4210\n3000") – beides als Liste lesen."""
+    if isinstance(values, list):
+        return values
+    if isinstance(values, str) and "\n" in values:
+        return [x for x in values.splitlines() if x.strip()]
+    return [values]
+
+
 def aggregate(values, how: str, integer: bool) -> float:
-    vals = values if isinstance(values, list) else [values]
+    vals = _as_list(values)
     nums = []
     for x in vals:
         if isinstance(x, dict):  # {"wert": …} / {"value": …}
@@ -103,6 +116,54 @@ def aggregate(values, how: str, integer: bool) -> float:
     return nums[-1]
 
 
+_DUR = re.compile(r"(\d+(?:[.,]\d+)?)\s*(stunden|stunde|std|hrs|hr|h|minuten|minute|min|m|sekunden|sekunde|sek|sec|s)(?![a-zäöü])",
+                  re.IGNORECASE)
+_DUR_FACTOR = {"h": 60.0, "m": 1.0, "s": 1 / 60}
+
+
+def unit_minutes(x) -> float | None:
+    """Dauer mit Einheit in Minuten („1 Std., 5 Min.“, „42 min“, „1:05“, „3900 s“); ohne Einheit None."""
+    if not isinstance(x, str):
+        return None
+    t = x.strip()
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})(?::(\d{2}))?", t)
+    if m:
+        return int(m[1]) * 60 + int(m[2]) + int(m[3] or 0) / 60
+    parts = _DUR.findall(t)
+    if not parts:
+        return None
+    total = 0.0
+    for num, unit in parts:
+        u = unit.lower()
+        key = "h" if u in ("stunden", "stunde", "std", "hrs", "hr", "h") else "m" if u.startswith("m") else "s"
+        total += float(num.replace(",", ".")) * _DUR_FACTOR[key]
+    return total
+
+
+def sleep_minutes(values) -> float:
+    """Schlafdauer aus einem Kurzbefehl in Minuten – egal in welcher Einheit Kurzbefehle die Dauer ausgibt.
+
+    Mit Einheit („7 Std., 12 Min.“, „1 h 30 min“, „7:12“, „25920 s“) wird genau umgerechnet. Reine Zahlen werden zuerst
+    addiert und dann an der Summe erkannt: bis 24 = Stunden, bis 1440 = Minuten, sonst Sekunden."""
+    with_unit, plain = 0.0, []
+    for x in _as_list(values):
+        if isinstance(x, dict):
+            x = x.get("wert", x.get("value"))
+        if x is None or x == "":
+            continue
+        m = unit_minutes(x)
+        if m is not None:
+            with_unit += m
+            continue
+        plain.append(number(x))
+    if not plain and not with_unit:
+        raise Unparseable("leer")
+    total = sum(plain)
+    if plain:
+        total = total * 60 if total <= 24 else total if total <= 1440 else total / 60
+    return with_unit + total
+
+
 def _date(v, default: dt.date) -> dt.date:
     if not v:
         return default
@@ -116,6 +177,10 @@ def _date(v, default: dt.date) -> dt.date:
     raise Unparseable(s)
 
 
+_MONTHS = {"jan": 1, "feb": 2, "mär": 3, "mar": 3, "apr": 4, "mai": 5, "may": 5, "jun": 6, "jul": 7, "aug": 8,
+           "sep": 9, "okt": 10, "oct": 10, "nov": 11, "dez": 12, "dec": 12}
+
+
 def _datetime(v) -> dt.datetime | None:
     if not v:
         return None
@@ -124,9 +189,14 @@ def _datetime(v) -> dt.datetime | None:
         t = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
     except ValueError:
         m = re.match(r"(\d{1,2})\.(\d{1,2})\.(\d{4}),?\s*T?(\d{1,2}):(\d{2})", str(v).strip())
-        if not m:
-            return None
-        t = dt.datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4]), int(m[5]))
+        if m:
+            t = dt.datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4]), int(m[5]))
+        else:
+            m = re.match(r"(\d{1,2})\.\s*([A-Za-zÄä]{3,})\.?\s+(\d{4})(?:,|\s+um)?\s+(\d{1,2}):(\d{2})", str(v).strip())
+            mon = _MONTHS.get(m[2][:3].lower()) if m else None
+            if not mon:
+                return None
+            t = dt.datetime(int(m[3]), mon, int(m[1]), int(m[4]), int(m[5]))
     if t.tzinfo is None:
         t = t.replace(tzinfo=ZoneInfo(TZ))
     return t.astimezone(dt.UTC)
@@ -163,16 +233,21 @@ def parse(body: dict, today: dt.date) -> tuple[dt.date, dict, list[dict], list[s
     for field, (names, (lo, hi), dec, how) in FIELDS.items():
         raw = _pick(body, names)
         if raw is None and field == "sleep_min":
-            raw_h = _pick(body, ("schlaf_h", "sleep_h", "schlaf_stunden"))
-            if raw_h is not None:
-                try:
-                    vals[field] = round(aggregate(raw_h, "summe", False) * 60)
-                except Unparseable:
-                    notes.append("schlaf_h unlesbar")
+            for names_alt, conv in ((("schlaf_h", "sleep_h", "schlaf_stunden"), lambda r: aggregate(r, "summe", False) * 60),
+                                    (("schlaf_sek", "sleep_sec", "schlaf_s"), lambda r: aggregate(r, "summe", False) / 60),
+                                    (("schlaf", "sleep", "schlafdauer"), sleep_minutes)):
+                raw_alt = _pick(body, names_alt)
+                if raw_alt is None:
                     continue
+                try:
+                    vals[field] = round(conv(raw_alt))
+                except Unparseable:
+                    notes.append(f"{names_alt[0]} unlesbar")
+                    break
                 if not lo <= vals[field] <= hi:
                     notes.append(f"{field} außerhalb {lo}–{hi}")
                     del vals[field]
+                break
             continue
         if raw is None:
             continue
@@ -202,7 +277,9 @@ def parse(body: dict, today: dt.date) -> tuple[dt.date, dict, list[dict], list[s
             if _pick(w, ("dauer_sec", "duration_sec")) is not None:
                 dur = number(_pick(w, ("dauer_sec", "duration_sec")))
             elif _pick(w, ("dauer_min", "duration_min", "dauer")) is not None:
-                dur = number(_pick(w, ("dauer_min", "duration_min", "dauer"))) * 60
+                raw_d = _pick(w, ("dauer_min", "duration_min", "dauer"))
+                um = unit_minutes(raw_d)
+                dur = (um if um is not None else number(raw_d)) * 60
             else:
                 end = _datetime(_pick(w, ("ende", "end", "enddatum", "end_date")))
                 dur = (end - start).total_seconds() if end and start else None
@@ -298,6 +375,17 @@ def merge_workouts(c, user_id: str, workouts: list[dict]) -> dict:
     return {"neu": new, "doppelt": dup}
 
 
+def record(c, user_id: str, info: dict) -> None:
+    """Stand der letzten Übertragung als meta-Dokument im Konto (verschlüsselt, synchronisiert, im Export enthalten)."""
+    try:
+        cur = data.read_doc(c, user_id, "meta", META_ID) or {}
+        value = {**(cur.get("value") or {}), **info}
+        data.write_doc(c, user_id, "meta", META_ID, {"id": META_ID, "value": value, "updated_at": data.iso_now(),
+                                                       "rev": int(cur.get("rev") or 0) + 1})
+    except ApiError:  # z. B. Speicher voll – der Import selbst soll daran nicht scheitern
+        pass
+
+
 # ------------------------------------------------------------------ Endpunkte
 def _enabled() -> None:
     s = settings()
@@ -326,13 +414,21 @@ async def import_health(request: Request):
     def run():
         user_id = _token_user(request)
         today = dt.datetime.now(ZoneInfo(TZ)).date()
-        day, vals, workouts, notes = parse(body, today)
         with db.conn() as c:
             if not rate_ok(c, f"health:{user_id}", 60, 3600):
                 raise ApiError(429, "rate_limited", "Zu viele Importe in kurzer Zeit.")
+        try:
+            day, vals, workouts, notes = parse(body, today)
+        except ApiError as e:
+            with db.conn() as c:
+                record(c, user_id, {"fehler": {"code": e.code, "meldung": e.message, "am": data.iso_now()}})
+            raise
         with db.conn() as c:
             m = merge_metrics(c, user_id, day, vals) if vals else None
             w = merge_workouts(c, user_id, workouts)
+            record(c, user_id, {"am": data.iso_now(), "datum": day.isoformat(), "werte": sorted(vals),
+                                "uebernommen": (m or {}).get("uebernommen", []), "anzahl_trainings": len(workouts),
+                                "trainings_neu": w["neu"], "hinweise": notes[:10], "fehler": None})
         return {"ok": True, "werte": m, "trainings": w, "hinweise": notes}
     return JSONResponse(await run_in_threadpool(run), headers={"Cache-Control": "no-store"})
 
@@ -367,3 +463,24 @@ def token_revoke(request: Request):
     with db.conn() as c:
         c.execute("DELETE FROM health_tokens WHERE user_id = %s", (user["id"],))
     return {"ok": True}
+
+
+@router.get("/konto/health/status")
+def health_status(request: Request):
+    """Für den Assistenten „Mit Apple Health verbinden“: Schlüssel, letzte Übertragung und welche Werte ankamen."""
+    user = require_user(request)
+    s = settings()
+    with db.conn() as c:
+        tok = c.execute("SELECT created_at, last_used_at FROM health_tokens WHERE user_id = %s", (user["id"],)).fetchone()
+        doc = data.read_doc(c, user["id"], "meta", META_ID) or {}
+    v = doc.get("value") or {}
+    iso = lambda t: t.isoformat() if t else None  # noqa: E731
+    return JSONResponse({
+        "eingeschaltet": s.configured and s.health_import_enabled,
+        "aktiv": bool(tok), "erstellt": iso(tok["created_at"]) if tok else None,
+        "zuletzt_benutzt": iso(tok["last_used_at"]) if tok else None,
+        "letzte_uebertragung": v.get("am"), "datum": v.get("datum"), "werte": v.get("werte") or [],
+        "uebernommen": v.get("uebernommen") or [], "anzahl_trainings": int(v.get("anzahl_trainings") or 0),
+        "trainings_neu": int(v.get("trainings_neu") or 0), "hinweise": v.get("hinweise") or [], "fehler": v.get("fehler"),
+        "kurzbefehl_url": s.health_shortcut_url or None,
+    }, headers={"Cache-Control": "no-store"})

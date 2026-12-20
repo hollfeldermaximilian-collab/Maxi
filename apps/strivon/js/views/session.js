@@ -9,33 +9,39 @@ import { toKg, fromKg, fmtNum, fmtDuration } from '../core/units.js';
 import { lastPerformance, suggestProgression, sessionSummary, newPRs, sessionDurationSec, VOLUME_DEFINITION, SET_TYPES, replayTimeline, isWork } from '../core/stats.js';
 import { substitutes, EQUIPMENT_NAMES } from '../core/plan.js';
 import { parseSetCommand } from '../core/voice.js';
+import { dictate } from '../dictation.js';
 import { cap, speak } from '../platform.js';
 import { go } from '../main.js';
 import { setLine, MUSCLE_NAMES, delegate } from './common.js';
 import { perSideOK, defaultBar, toPerSide, fromPerSide, compareToLast, liftAnalogy } from '../core/trainlog.js';
 import { placesState, eqSummary } from './extras.js';
+import { isCardioTemplate, templateSport, templateSummary } from '../core/sports.js';
 
 const TYPE_CYCLE = ['work', 'warmup', 'top', 'backoff', 'drop', 'amrap', 'failed'];
 const TYPE_SHORT = { warmup: 'W', top: 'T', backoff: 'B', drop: 'D', amrap: 'A', failed: 'F' };
 const LOAD_NOTE = { per_dumbbell: 'kg pro Hantel', bodyweight_plus: 'Zusatzlast', assisted: 'Unterstützung (kg)', per_side: 'kg pro Seite', machine_stack: 'Maschinenstufe/kg', cable_stack: 'Kabel (Stufe/kg)', band: 'Band', total: 'Gesamtlast', bodyweight: 'Körpergewicht' };
 
 // ------------------------------------------------------------------ Start
-function newSession({ title, day = null, exercises = [], note = '' }) {
+function newSession({ title, day = null, exercises = [], note = '', sport = 'strength', template = null }) {
   const p = plan();
   const now = new Date().toISOString();
   const hist = doneSessions();
+  const tplAt = template ? (template.updated_at || template.created_at || null) : null;
   const s = {
-    id: uid('ses'), title, date: localDate(), started_at: now, status: 'active', paused_ms: 0, source: 'manual', note,
+    id: uid('ses'), title, date: localDate(), started_at: now, status: 'active', paused_ms: 0, source: template ? 'template' : 'manual', note, sport,
     plan_id: day ? p?.plan_id : null, plan_version: day ? p?.version : null, plan_day_id: day?.id || null,
-    exercises: exercises.map(pe => mkExercise(pe.variant_id, pe.sets, hist, pe.alternatives)),
+    exercises: exercises.map(pe => mkExercise(pe.variant_id, pe.sets, hist, pe.alternatives, tplAt)),
     events: [{ id: uid('ev'), t: now, type: 'start' }]
   };
+  if (template) s.template_id = template.id;
   return s;
 }
 
-function mkExercise(variantId, plannedSets, hist, alternatives = []) {
+function mkExercise(variantId, plannedSets, hist, alternatives = [], tplAt = null) {
   const v = V(variantId);
   const last = lastPerformance(variantId, hist);
+  // Workout-Vorlage nach dem letzten Training geändert → ihre Gewichte gelten (du hast sie bewusst eingetragen)
+  const tplFirst = !!tplAt && (!last || (last.started_at || last.date || '') < tplAt) && (plannedSets || []).some(x => x.weight_kg != null || x.kg != null);
   const work = (plannedSets || []).filter(x => x.type === 'work');
   const range = work[0]?.unit === 'reps' ? work[0].reps : null;
   const prog = range ? suggestProgression(v, range, hist) : null;
@@ -43,16 +49,18 @@ function mkExercise(variantId, plannedSets, hist, alternatives = []) {
   const lastWork = last?.sets.filter(x => x.type !== 'warmup') || [];
   // Startwert der Arbeitssätze: was du letztes Mal genommen hast (Satz für Satz), sonst ein Gewicht aus dem Plan.
   // Eine Steigerung wird nur vorgeschlagen, nie automatisch eingetragen.
-  const firstWork = lastWork[0]?.weight_kg || planned.find(x => x.type === 'work' && x.weight_kg)?.weight_kg || null;
+  const pkg = ps => ps.weight_kg ?? ps.kg ?? null;
+  const firstWork = (tplFirst ? pkg(planned.find(x => x.type === 'work' && pkg(x)) || {}) : null) || lastWork[0]?.weight_kg || pkg(planned.find(x => x.type === 'work' && pkg(x)) || {}) || null;
   let wi = 0;
   const sets = planned.map((ps, i) => {
     let wkg = null;
-    if (ps.type === 'work') { const lw = lastWork[Math.min(wi, lastWork.length - 1)]; wi++; wkg = lw?.weight_kg ?? ps.weight_kg ?? null; }
+    if (ps.type === 'work') { const lw = lastWork[Math.min(wi, lastWork.length - 1)]; wi++; wkg = tplFirst && pkg(ps) != null ? pkg(ps) : lw?.weight_kg ?? pkg(ps); }
     else if (ps.type === 'warmup' && firstWork) wkg = round(firstWork * (i === 0 ? 0.5 : 0.75) / 2.5, 0) * 2.5;
     return { id: uid('set'), type: ps.type, target: ps.reps, unit: ps.unit || 'reps', rest: ps.rest || v?.rest || prefs().restDefault, rir_target: ps.rir || null, weight_kg: wkg, reps: null, sec: null, dist_m: null, rir: null, done: false };
   });
   const g = gearOf(variantId);
   const ex = { uid: uid('ex'), variant_id: variantId, note: '', superset: null, alternatives, sets, progression: prog };
+  if (tplFirst) ex.tpl_pref = true;
   if (perSideOK(v)) { ex.per_side = !!g.perSide; ex.bar_kg = g.bar_kg > 0 ? g.bar_kg : defaultBar(v, prefs()); }
   return ex;
 }
@@ -66,6 +74,10 @@ function setGear(variantId, patch) {
 }
 
 function defaultSets(v) {
+  if (v?.custom) { // eigene Übung: deine Startwerte (Sätze × Wdh., Gewicht)
+    const r = v.defaults?.reps || 10;
+    return Array.from({ length: Math.max(1, Math.min(20, v.defaults?.sets || 3)) }, () => ({ type: 'work', reps: [r, r], unit: 'reps', rest: v.rest || prefs().restDefault, weight_kg: v.defaults?.kg ?? null }));
+  }
   const unit = v?.log_type === 'time' || v?.log_type === 'weight_time' ? 'sec' : v?.log_type === 'weight_distance' || v?.log_type === 'distance_time' ? 'm' : 'reps';
   const reps = unit === 'sec' ? [30, 45] : unit === 'm' ? [20, 30] : v?.compound ? [6, 10] : [10, 15];
   return [0, 1, 2].map(() => ({ type: 'work', reps, unit, rest: v?.rest || prefs().restDefault }));
@@ -95,13 +107,17 @@ export function startFromSession(id) {
   return begin(newSession({ title: src.title + ' (Kopie)', exercises: ex }));
 }
 export function startFromTemplate(id) {
-  const t = store.get('templates', id); if (!t) return;
-  return begin(newSession({ title: t.title, exercises: t.exercises }));
+  const t = store.get('templates', id); if (!t) { toast('Workout nicht gefunden.', { type: 'err' }); return; }
+  if (isCardioTemplate(t)) { go('sport-play:' + t.id); return; } // Ausdauer-Workout → Intervall-/Workout-Timer
+  const exs = (t.exercises || []).filter(e => V(e.variant_id));
+  const missing = (t.exercises || []).length - exs.length;
+  if (missing) toast(`${missing} ${missing === 1 ? 'Übung gibt' : 'Übungen gibt'} es nicht mehr – übersprungen.`, { ms: 3500 });
+  return begin(newSession({ title: t.title, exercises: exs, sport: templateSport(t), template: t }));
 }
 
 export function startSheet() {
   const p = plan(); const t = localDate(); const pf = plannedFor(t);
-  const tpls = store.all('templates');
+  const tpls = store.all('templates').filter(x => !isCardioTemplate(x)).sort((a, b) => (b.updated_at || b.created_at || '').localeCompare(a.updated_at || a.created_at || ''));
   const recent = doneSessions().slice(0, 6);
   const pl = placesState();
   const s = openSheet(`<div class="stack">
@@ -109,7 +125,8 @@ export function startSheet() {
     <button class="btn block" data-free>${icon('plus')}Freie Session</button>
     ${p ? `<div class="list"><button class="li" data-place><span class="thumb">${icon('pin')}</span><span class="grow"><span class="ttl">Ort: ${esc(pl.place.name)}</span><br><span class="sub">${esc(eqSummary(pl.place.equipment))} · fehlende Geräte werden ersetzt</span></span><span class="small muted">Ändern</span></button></div>` : ''}
     ${p ? `<div><p class="label">Aus dem Plan</p><div class="list">${p.days.filter(d => d.type === 'strength' || d.type === 'mobility').map(d => `<button class="li" data-day="${esc(d.id)}"><span class="thumb">${icon('dumbbell')}</span><span class="grow"><span class="ttl">${esc(d.title)}</span><br><span class="sub">${d.exercises.length} Übungen · ca. ${d.est_min} min</span></span>${icon('play')}</button>`).join('')}</div></div>` : ''}
-    ${tpls.length ? `<div><p class="label">Vorlagen</p><div class="list">${tpls.map(x => `<button class="li" data-tpl="${esc(x.id)}"><span class="grow"><span class="ttl">${esc(x.title)}</span><br><span class="sub">${x.exercises.length} Übungen</span></span>${icon('play')}</button>`).join('')}</div></div>` : ''}
+    ${tpls.length ? `<div><p class="label">Meine Workouts</p><div class="list">${tpls.map(x => `<button class="li" data-tpl="${esc(x.id)}"><span class="thumb">${icon('dumbbell')}</span><span class="grow"><span class="ttl">${esc(x.title)}</span><br><span class="sub">${esc(templateSummary(x))}</span></span>${icon('play')}</button>`).join('')}</div></div>` : ''}
+    <button class="btn ghost block" data-hub>${icon('list')}Workouts nach Sportart · neues Workout</button>
     ${recent.length ? `<div><p class="label">Vergangene Einheit kopieren</p><div class="list">${recent.map(x => `<button class="li" data-copy="${esc(x.id)}"><span class="grow"><span class="ttl">${esc(x.title)}</span><br><span class="sub">${new Date(x.started_at).toLocaleDateString('de-DE')}</span></span>${icon('copy')}</button>`).join('')}</div></div>` : ''}
   </div>`, { title: 'Training starten' });
   s.el.onclick = e => {
@@ -118,6 +135,7 @@ export function startSheet() {
     if ('place' in b.dataset) { import('./extras.js').then(m => m.placeSheet(() => startSheet())); return; }
     if (b.dataset.day) import('./tools.js').then(m => m.startDayAtPlace(b.dataset.day)).catch(() => startFromPlan(b.dataset.day));
     else if ('free' in b.dataset) startFree();
+    else if ('hub' in b.dataset) go('sport-strength');
     else if (b.dataset.tpl) startFromTemplate(b.dataset.tpl);
     else if (b.dataset.copy) startFromSession(b.dataset.copy);
   };
@@ -177,38 +195,120 @@ export function liveSession(el) {
       <td><button class="check" data-act="check" aria-pressed="${set.done}" aria-label="Satz ${label} ${set.done ? 'abgeschlossen – rückgängig' : 'abschließen'}">${icon('check')}</button></td></tr>`;
   }
 
-  function exCard(ex, idx) {
+  // Kopf einer Übungskarte (Name, Letztes Mal, Geräte-Notiz, Vorschlag, Vergleich) – gleich in Fokus- und Tabellenansicht
+  function exHead(ex, v) {
+    const showW = v?.log_type !== 'reps' && v?.log_type !== 'time' && v?.load_basis !== 'bodyweight';
+    const allDone = ex.sets.length && ex.sets.every(x => x.done);
+    const prog = ex.progression;
+    const ss = ex.superset ? `<span class="pill acc">Superset ${esc(ex.superset)}</span>` : '';
+    const gear = gearOf(ex.variant_id);
+    const cmp = compareToLast(ex.sets, L(ex)?.sets, v);
+    const progOpen = prog && (prog.action === 'increase' || prog.action === 'reduce') && !allDone && !ex.prog_applied;
+    return `<div class="ex-head"><button class="thumb" data-act="info" aria-label="${v?.custom ? 'Details' : 'Anleitung und 3D-Ansicht'}: ${esc(v?.name)}">${icon(v?.custom ? 'edit' : 'cube')}</button>
+        <div class="grow"><h3>${esc(v?.name || 'Unbekannt')}</h3>
+          <p class="small muted">${L(ex) ? `Letztes Mal: ${L(ex).sets.filter(x => x.type !== 'warmup').slice(0, 4).map(setLine).map(esc).join(', ')}` : ex.tpl_pref ? 'Erstes Mal – Startwerte aus deinem Workout' : 'Erstes Mal – Startwert frei wählen'}${showW && v?.load_basis && v.load_basis !== 'total' ? ` · ${LOAD_NOTE[v.load_basis] || ''}` : ''}</p>
+          ${ex.tpl_pref && L(ex) ? `<p class="tiny" style="margin-top:2px">Gewichte aus deinem Workout (nach dem letzten Training geändert)</p>` : ''}
+          ${gear.note ? `<p class="small gearnote">${icon('settings', 'width="13" height="13"')} ${esc(gear.note)}</p>` : ''}
+          ${prog && prog.action !== 'none' && !allDone ? `<p class="small" style="margin-top:4px;color:var(--acc-text)">${icon('spark', 'width="13" height="13"')} ${esc(prog.action === 'increase' ? `Vorschlag: ${fmtNum(fromKg(prog.weight_kg, unit))} ${unit} (letztes Mal alle Sätze am oberen Ende). Du entscheidest – eingetragen ist dein Gewicht vom letzten Mal.` : prog.reason)}</p>${progOpen ? `<button class="btn small" data-act="applyprog" style="margin-top:6px">${icon('check')}${fmtNum(fromKg(prog.weight_kg, unit))} ${unit} übernehmen</button>` : ''}` : ''}
+          ${cmp ? `<p class="small vslast ${cmp.pct > 0.005 ? 'up' : cmp.pct < -0.005 ? 'down' : ''}">${cmp.pct > 0.005 ? `▲ ${fmtNum(cmp.pct * 100, 0)} % vor deinem letzten Mal` : cmp.pct < -0.005 ? `▼ ${fmtNum(-cmp.pct * 100, 0)} % hinter deinem letzten Mal` : 'Gleichauf mit deinem letzten Mal'} <span class="muted">(${cmp.sets} ${cmp.sets === 1 ? 'Satz' : 'Sätze'} verglichen)</span></p>` : ''}
+          ${ex.swapped_from ? `<p class="tiny">Ersatz für ${esc(V(ex.swapped_from)?.name || '')}</p>` : ''}
+          ${ex.note ? `<p class="small muted" style="margin-top:4px">📝 ${esc(ex.note)}</p>` : ''}
+        </div>${ss}<button class="btn icon small ghost" data-act="menu" aria-label="Optionen für ${esc(v?.name)}">${icon('more')}</button></div>`;
+  }
+  function loadModeRow(ex, v) {
+    const ps = ex.per_side && perSideOK(v);
+    return perSideOK(v) ? `<div class="row loadmode"><div class="seg" role="group" aria-label="Gewicht eingeben als"><button data-act="pside" data-v="0" aria-pressed="${!ps}">Gesamt</button><button data-act="pside" data-v="1" aria-pressed="${ps}">Pro Seite</button></div>${ps ? `<button class="linkbtn small" data-act="bar" aria-label="Stangengewicht ändern">+ Stange ${fmtNum(fromKg(ex.bar_kg, unit))} ${unit}</button>` : ''}</div>` : '';
+  }
+  const wStep = ps => ps ? (unit === 'kg' ? '1,25' : '2,5') : unit === 'kg' ? '2,5' : '5';
+
+  // ---- Tabellenansicht (alle Sätze einer Übung als Zeilen)
+  function tableCard(ex, idx) {
     const v = V(ex.variant_id);
     const showW = v?.log_type !== 'reps' && v?.log_type !== 'time' && v?.load_basis !== 'bodyweight';
     const unitCol = ex.sets[0]?.unit === 'sec' ? 'Sek.' : ex.sets[0]?.unit === 'm' ? 'Meter' : 'Wdh.';
     const nextIdx = ex.sets.findIndex(x => !x.done);
     const allDone = ex.sets.length && nextIdx < 0;
     const cur = !allDone && s.exercises.findIndex(e => e.sets.some(x => !x.done)) === idx;
-    const prog = ex.progression;
-    const ss = ex.superset ? `<span class="pill acc">Superset ${esc(ex.superset)}</span>` : '';
     const ps = ex.per_side && perSideOK(v);
-    const gear = gearOf(ex.variant_id);
-    const cmp = compareToLast(ex.sets, L(ex)?.sets, v);
     const doneSets = ex.sets.filter(x => x.done);
-    const progOpen = prog && (prog.action === 'increase' || prog.action === 'reduce') && !allDone && !ex.prog_applied;
     return `<article class="ex-card ${cur ? 'cur' : ''}" data-ex="${esc(ex.uid)}" aria-label="${esc(v?.name)}">
-      <div class="ex-head"><button class="thumb" data-act="info" aria-label="Anleitung und 3D-Ansicht: ${esc(v?.name)}">${icon('cube')}</button>
-        <div class="grow"><h3>${esc(v?.name || 'Unbekannt')}</h3>
-          <p class="small muted">${L(ex) ? `Letztes Mal: ${L(ex).sets.filter(x => x.type !== 'warmup').slice(0, 4).map(setLine).map(esc).join(', ')}` : 'Erstes Mal – Startwert frei wählen'}${showW && v?.load_basis && v.load_basis !== 'total' ? ` · ${LOAD_NOTE[v.load_basis] || ''}` : ''}</p>
-          ${gear.note ? `<p class="small gearnote">${icon('settings', 'width="13" height="13"')} ${esc(gear.note)}</p>` : ''}
-          ${prog && prog.action !== 'none' && !allDone ? `<p class="small" style="margin-top:4px;color:var(--acc-text)">${icon('spark', 'width="13" height="13"')} ${esc(prog.action === 'increase' ? `Vorschlag: ${fmtNum(fromKg(prog.weight_kg, unit))} ${unit} (letztes Mal alle Sätze am oberen Ende). Du entscheidest – eingetragen ist dein Gewicht vom letzten Mal.` : prog.reason)}</p>${progOpen ? `<button class="btn small" data-act="applyprog" style="margin-top:6px">${icon('check')}${fmtNum(fromKg(prog.weight_kg, unit))} ${unit} übernehmen</button>` : ''}` : ''}
-          ${cmp ? `<p class="small vslast ${cmp.pct > 0.005 ? 'up' : cmp.pct < -0.005 ? 'down' : ''}">${cmp.pct > 0.005 ? `▲ ${fmtNum(cmp.pct * 100, 0)} % vor deinem letzten Mal` : cmp.pct < -0.005 ? `▼ ${fmtNum(-cmp.pct * 100, 0)} % hinter deinem letzten Mal` : 'Gleichauf mit deinem letzten Mal'} <span class="muted">(${cmp.sets} ${cmp.sets === 1 ? 'Satz' : 'Sätze'} verglichen)</span></p>` : ''}
-          ${ex.swapped_from ? `<p class="tiny">Ersatz für ${esc(V(ex.swapped_from)?.name || '')}</p>` : ''}
-          ${ex.note ? `<p class="small muted" style="margin-top:4px">📝 ${esc(ex.note)}</p>` : ''}
-        </div>${ss}<button class="btn icon small ghost" data-act="menu" aria-label="Optionen für ${esc(v?.name)}">${icon('more')}</button></div>
+      ${exHead(ex, v)}
       <div class="scroll"><table class="sets"><thead><tr><th>Satz</th><th>Vorher</th>${showW ? `<th>${ps ? `${unit}/Seite` : unit}</th>` : ''}<th>${unitCol}</th>${p.rir ? '<th>RIR</th>' : ''}<th>${icon('check', 'width="14" height="14"')}</th></tr></thead>
         <tbody>${ex.sets.map((set, i) => setRow(ex, set, i, v)).join('')}</tbody></table></div>
-      ${perSideOK(v) ? `<div class="row loadmode"><div class="seg" role="group" aria-label="Gewicht eingeben als"><button data-act="pside" data-v="0" aria-pressed="${!ps}">Gesamt</button><button data-act="pside" data-v="1" aria-pressed="${ps}">Pro Seite</button></div>${ps ? `<button class="linkbtn small" data-act="bar" aria-label="Stangengewicht ändern">+ Stange ${fmtNum(fromKg(ex.bar_kg, unit))} ${unit}</button>` : ''}</div>` : ''}
+      ${loadModeRow(ex, v)}
       ${doneSets.length ? `<div class="setlog" aria-label="Protokoll">${logLines(ex, v).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
       <div class="row between" style="margin-top:6px">
         <button class="btn small ghost" data-act="addset">${icon('plus')}Satz</button>
-        ${!allDone && showW ? `<div class="row" role="group" aria-label="Schnellanpassung nächster Satz${ps ? ' (Gewicht pro Seite)' : ''}"><button class="btn small" data-act="adj" data-k="w" data-d="-1">−${ps ? (unit === 'kg' ? '1,25' : '2,5') : unit === 'kg' ? '2,5' : '5'}</button><button class="btn small" data-act="adj" data-k="w" data-d="1">+${ps ? (unit === 'kg' ? '1,25' : '2,5') : unit === 'kg' ? '2,5' : '5'}</button><button class="btn small" data-act="adj" data-k="r" data-d="-1">−1</button><button class="btn small" data-act="adj" data-k="r" data-d="1">+1</button></div>` : ''}
+        ${!allDone && showW ? `<div class="row" role="group" aria-label="Schnellanpassung nächster Satz${ps ? ' (Gewicht pro Seite)' : ''}"><button class="btn small" data-act="adj" data-k="w" data-d="-1">−${wStep(ps)}</button><button class="btn small" data-act="adj" data-k="w" data-d="1">+${wStep(ps)}</button><button class="btn small" data-act="adj" data-k="r" data-d="-1">−1</button><button class="btn small" data-act="adj" data-k="r" data-d="1">+1</button></div>` : ''}
       </div></article>`;
+  }
+
+  // ---- Fokusansicht: ein Satz groß – Satz-Chips, Wdh. × Gewicht, Ziel / Letztes Mal, „Satz abschließen“
+  const focusMode = () => (p.logView || 'focus') !== 'table';
+  let fxEx = null, renderedFx = null;
+  const fxSel = {};
+  const focusUid = () => (fxEx && s.exercises.some(e => e.uid === fxEx)) ? fxEx : (s.exercises.find(e => e.sets.some(x => !x.done)) || s.exercises[s.exercises.length - 1])?.uid || null;
+  const selSet = ex => ex.sets.find(x => x.id === fxSel[ex.uid]) || ex.sets.find(x => !x.done) || ex.sets[ex.sets.length - 1] || null;
+  const prevOf = (ex, set) => { const i = ex.sets.indexOf(set); return L(ex)?.sets.filter(x => x.type === set.type)[ex.sets.filter((y, j) => j < i && y.type === set.type).length] || null; };
+  const chipLabel = (ex, set) => set.type === 'warmup' ? 'Aufw.' : `Satz ${ex.sets.filter(x => x.type !== 'warmup').indexOf(set) + 1}${set.type !== 'work' ? ' ' + (TYPE_SHORT[set.type] || '') : ''}`;
+  function fxAdvance(ex, set) {
+    if (ex.superset) { // Superset: abwechselnd zur nächsten Übung der Gruppe
+      const grp = s.exercises.filter(e => e.superset === ex.superset); const i = grp.indexOf(ex);
+      const nx = [...grp.slice(i + 1), ...grp.slice(0, i)].find(e => e.sets.some(x => !x.done));
+      if (nx) { fxEx = nx.uid; return; }
+    }
+    const next = ex.sets.slice(ex.sets.indexOf(set) + 1).find(x => !x.done) || ex.sets.find(x => !x.done);
+    if (next) { fxSel[ex.uid] = next.id; return; }
+    const j = s.exercises.indexOf(ex);
+    const nx = s.exercises.find((e, k) => k > j && e.sets.some(x => !x.done)) || s.exercises.find(e => e.sets.some(x => !x.done));
+    if (nx) fxEx = nx.uid;
+  }
+  function focusCard(ex, idx) {
+    const v = V(ex.variant_id);
+    const showW = v?.log_type !== 'reps' && v?.log_type !== 'time' && v?.load_basis !== 'bodyweight';
+    const ps = ex.per_side && perSideOK(v);
+    const set = selSet(ex);
+    const doneSets = ex.sets.filter(x => x.done);
+    const chips = `<div class="fx-chips" role="group" aria-label="Sätze">${ex.sets.map(x => `<button class="fx-chip${x.done ? ' done' : ''}${x.type === 'warmup' ? ' w' : ''}" data-act="fxsel" data-sid="${esc(x.id)}" aria-pressed="${x === set}" aria-label="${esc(setLabel(ex, x))}${x.done ? ' – erledigt' : ''}">${x.done ? icon('check', 'width="13" height="13"') : ''}${esc(chipLabel(ex, x))}</button>`).join('')}<button class="fx-chip add" data-act="addset" aria-label="Satz hinzufügen">${icon('plus', 'width="15" height="15"')}</button></div>`;
+    if (!set) return `<article class="ex-card fx cur" data-ex="${esc(ex.uid)}" aria-label="${esc(v?.name)}">${exHead(ex, v)}${chips}</article>`;
+    const prev = prevOf(ex, set);
+    const isTime = set.unit === 'sec', isDist = set.unit === 'm';
+    const tgt = set.target ? `${set.target[0]}${set.target[1] !== set.target[0] ? '–' + set.target[1] : ''}` : '';
+    const disp = kg => fromKg(ps ? toPerSide(kg, ex.bar_kg) : kg, unit);
+    const phW = prev?.weight_kg != null ? fmtNum(disp(prev.weight_kg)) : '';
+    const lbl = setLabel(ex, set);
+    const repF = isTime ? `<label class="fx-f"><input class="cell fx-in" data-f="sec" inputmode="numeric" value="${set.sec ?? ''}" placeholder="${tgt}" aria-label="Sekunden ${esc(lbl)}"><span>Sek.</span></label>`
+      : isDist ? `<label class="fx-f"><input class="cell fx-in" data-f="dist" inputmode="numeric" value="${set.dist_m ?? ''}" placeholder="${tgt}" aria-label="Meter ${esc(lbl)}"><span>Meter</span></label>`
+      : `<label class="fx-f"><input class="cell fx-in" data-f="reps" inputmode="numeric" value="${set.reps ?? ''}" placeholder="${prev?.reps ?? tgt}" aria-label="Wiederholungen ${esc(lbl)}${tgt ? `, Ziel ${tgt}` : ''}"><span>Wdh.</span></label>`;
+    const wF = showW ? `<span class="fx-x" aria-hidden="true">×</span><label class="fx-f"><input class="cell fx-in" data-f="w" inputmode="decimal" value="${set.weight_kg != null ? fmtNum(disp(set.weight_kg), 2).replace(/\./g, '') : ''}" placeholder="${phW}" aria-label="${ps ? `Gewicht pro Seite in ${unit}` : `Gewicht in ${unit}`} ${esc(lbl)}"><span>${ps ? `${unit}/Seite` : unit}</span>${ps ? `<span class="tot" aria-hidden="true">${set.weight_kg != null ? `= ${fmtNum(fromKg(set.weight_kg, unit))} ${unit}` : ''}</span>` : ''}</label>` : '';
+    const zielW = ex.tpl_pref && set.weight_kg != null && showW ? ` · ${fmtNum(fromKg(set.weight_kg, unit))} ${unit}` : '';
+    const ziel = tgt ? `${tgt} ${isTime ? 's' : isDist ? 'm' : 'Wdh.'}${zielW}${set.rir_target ? ` · RIR ${set.rir_target.join('–')}` : ''}` : '–';
+    return `<article class="ex-card fx cur" data-ex="${esc(ex.uid)}" aria-label="${esc(v?.name)}">
+      ${exHead(ex, v)}
+      ${chips}
+      <div class="fx-set${set.done ? ' done' : ''}" data-set="${esc(set.id)}">
+        <div class="fx-entry">${repF}${wF}</div>
+        ${p.rir ? `<label class="field fx-rir"><span>RIR (Wdh. im Tank)</span><input class="cell input" data-f="rir" inputmode="numeric" value="${set.rir ?? ''}" placeholder="${set.rir_target ? set.rir_target.join('–') : ''}" aria-label="RIR ${esc(lbl)}"></label>` : ''}
+        <div class="fx-ref"><div><span>Ziel</span><b>${esc(ziel)}</b></div><div><span>Letztes Mal</span><b>${prev ? esc(setLine(prev)) : 'Erstes Mal'}</b></div></div>
+        <div class="fx-adj" role="group" aria-label="Schnell anpassen">${showW ? `<button class="btn small" data-act="fxadj" data-k="w" data-d="-1">−${wStep(ps)}</button><button class="btn small" data-act="fxadj" data-k="w" data-d="1">+${wStep(ps)}</button>` : ''}${isTime ? '<button class="btn small" data-act="fxadj" data-k="s" data-d="-5">−5 s</button><button class="btn small" data-act="fxadj" data-k="s" data-d="5">+5 s</button>' : isDist ? '' : '<button class="btn small" data-act="fxadj" data-k="r" data-d="-1">−1</button><button class="btn small" data-act="fxadj" data-k="r" data-d="1">+1</button>'}<button class="btn small ghost" data-act="fxtype" aria-label="Satztyp ändern: ${esc(SET_TYPES[set.type])}">${esc(SET_TYPES[set.type])}</button></div>
+        <button class="btn ${set.done ? 'ghost' : 'primary'} block fx-done" data-act="check" aria-pressed="${set.done}">${set.done ? `${icon('check')}Erledigt – rückgängig` : `${icon('check')}${esc(lbl)} abschließen`}</button>
+      </div>
+      ${loadModeRow(ex, v)}
+      ${doneSets.length ? `<div class="setlog" aria-label="Protokoll">${logLines(ex, v).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+    </article>`;
+  }
+  function miniCard(ex) {
+    const v = V(ex.variant_id);
+    const done = ex.sets.filter(x => x.done).length, tot = ex.sets.length;
+    const all = tot && done === tot;
+    const lastDone = ex.sets.filter(x => x.done).slice(-1)[0];
+    return `<article class="ex-card fx-mini${all ? ' done' : ''}" data-ex="${esc(ex.uid)}" aria-label="${esc(v?.name)}">
+      <button class="fx-mini-b" data-act="fxopen"><span class="thumb">${icon(all ? 'check' : 'dumbbell')}</span><span class="grow"><b>${esc(v?.name || 'Unbekannt')}</b><br><span class="small muted">${done}/${tot} Sätze${lastDone ? ` · zuletzt ${esc(setText(lastDone, v))}` : L(ex) ? ` · letztes Mal ${esc(L(ex).sets.filter(x => x.type !== 'warmup').slice(0, 1).map(setLine).join(''))}` : ''}</span></span>${ex.superset ? `<span class="pill acc">${esc(ex.superset)}</span>` : ''}${icon('right')}</button>
+      <button class="btn icon small ghost" data-act="menu" aria-label="Optionen für ${esc(v?.name)}">${icon('more')}</button></article>`;
+  }
+  function exCard(ex, idx) {
+    if (!focusMode()) return tableCard(ex, idx);
+    return ex.uid === focusUid() ? focusCard(ex, idx) : miniCard(ex);
   }
 
   function restBar() {
@@ -224,7 +324,8 @@ export function liveSession(el) {
       <p class="tnum"><span data-tick="dur">${fmtDuration(sessionDurationSec(s.status === 'paused' ? { ...s, ended_at: s.paused_at } : s), true)}</span> · <span id="ses-prog">${d}/${t} Sätze</span></p>
       <p class="small" id="ses-vs">${vsText()}</p></div>
       <div class="row"><button class="btn icon ghost" data-act="pause" aria-label="${s.status === 'paused' ? 'Fortsetzen' : 'Pausieren'}">${icon(s.status === 'paused' ? 'play' : 'pause')}</button><button class="btn primary" data-act="finish">${icon('flag')}Beenden</button></div></header>
-      <div class="progress" style="margin-bottom:14px"><i style="width:${t ? Math.round(d / t * 100) : 0}%"></i></div>`;
+      <div class="progress" style="margin-bottom:10px"><i style="width:${t ? Math.round(d / t * 100) : 0}%"></i></div>
+      <div class="row between fx-mode" style="margin-bottom:12px"><span class="small muted">Eingabe</span><div class="seg" role="group" aria-label="Ansicht der Satzeingabe"><button data-act="logview" data-v="focus" aria-pressed="${focusMode()}">Fokus</button><button data-act="logview" data-v="table" aria-pressed="${!focusMode()}">Tabelle</button></div></div>`;
   }
 
   /** „Gegen dich selbst“ über alle Übungen, die schon vergleichbare Sätze haben. */
@@ -245,17 +346,19 @@ export function liveSession(el) {
   }
 
   function draw() {
+    renderedFx = focusMode() ? focusUid() : null;
     el.innerHTML = `<div id="restslot">${restBar()}</div>${header()}
       <div class="stack" id="exlist">${s.exercises.map(exCard).join('') || `<div class="empty">${icon('dumbbell')}<p>Noch keine Übung. Füge die erste hinzu.</p></div>`}</div>
       <div class="row" style="margin-top:14px"><button class="btn" data-act="addex">${icon('plus')}Übung hinzufügen</button>${voiceBox()}</div>
       <div class="row" style="margin-top:22px"><button class="linkbtn" data-act="discard" style="color:var(--err)">Training verwerfen</button>${s.note ? `<span class="small muted">${esc(s.note)}</span>` : ''}</div>`;
   }
   function patchEx(exUid) {
+    if (focusMode() && focusUid() !== renderedFx) { const keep = el.querySelector('#voice-in')?.value; draw(); if (keep) { const vi = el.querySelector('#voice-in'); if (vi) vi.value = keep; } return; }
     const i = s.exercises.findIndex(e => e.uid === exUid);
     const node = el.querySelector(`[data-ex="${CSS.escape(exUid)}"]`);
     if (node && i >= 0) node.outerHTML = exCard(s.exercises[i], i);
     // aktuelle Hervorhebung kann wechseln
-    s.exercises.forEach((e, j) => { const n = el.querySelector(`[data-ex="${CSS.escape(e.uid)}"]`); if (n) n.classList.toggle('cur', s.exercises.findIndex(x => x.sets.some(y => !y.done)) === j); });
+    if (!focusMode()) s.exercises.forEach((e, j) => { const n = el.querySelector(`[data-ex="${CSS.escape(e.uid)}"]`); if (n) n.classList.toggle('cur', s.exercises.findIndex(x => x.sets.some(y => !y.done)) === j); });
     const { t, d } = counts();
     const pr = el.querySelector('#ses-prog'); if (pr) pr.textContent = `${d}/${t} Sätze`;
     const vs = el.querySelector('#ses-vs'); if (vs) vs.innerHTML = vsText();
@@ -277,7 +380,9 @@ export function liveSession(el) {
     if (f === 'w') {
       if (n != null && n > 1000) { toast('Gewicht unplausibel.', { type: 'err' }); return false; }
       const ps = ex.per_side && perSideOK(V(ex.variant_id));
+      const old = set.weight_kg;
       set.weight_kg = n == null ? null : round(ps ? fromPerSide(toKg(n, unit), ex.bar_kg) : toKg(n, unit), 3);
+      carryWeight(ex, set, old);
     }
     if (f === 'reps') { if (n != null && (n > 500 || !Number.isInteger(n))) { toast('Wiederholungen: ganze Zahl bis 500.', { type: 'err' }); return false; } set.reps = n; }
     if (f === 'sec') set.sec = n;
@@ -285,6 +390,20 @@ export function liveSession(el) {
     if (f === 'rir') set.rir = n;
     if (set.done) ev('set_edit', { set_id: set.id, f, v: n });
     return true;
+  }
+
+  /** Geändertes Gewicht eines offenen Satzes auf die folgenden offenen Sätze gleichen Typs übertragen –
+   *  nur dort, wo noch der alte Wert (oder nichts) steht; Pyramiden mit eigenen Gewichten bleiben unberührt. */
+  function carryWeight(ex, set, old) {
+    if (set.done || set.weight_kg == null || set.weight_kg === old) return;
+    const i0 = ex.sets.indexOf(set);
+    const ps = ex.per_side && perSideOK(V(ex.variant_id));
+    ex.sets.forEach((x, j) => {
+      if (j <= i0 || x.done || x.type !== set.type || !(x.weight_kg == null || x.weight_kg === old)) return;
+      x.weight_kg = set.weight_kg;
+      const inp = el.querySelector(`tr[data-set="${CSS.escape(x.id)}"] input[data-f=w]`); // Tabellenansicht: Feld sofort mitziehen
+      if (inp) inp.value = fmtNum(fromKg(ps ? toPerSide(x.weight_kg, ex.bar_kg) : x.weight_kg, unit), 2).replace(/\./g, '');
+    });
   }
 
   function startRest(sec, setId) {
@@ -297,7 +416,7 @@ export function liveSession(el) {
     const now = Date.now();
     if (lastTap[set.id] && now - lastTap[set.id] < 450) return; // Doppeltipp erzeugt keinen Doppelsatz
     lastTap[set.id] = now;
-    const row = btn.closest('tr');
+    const row = btn.closest('[data-set]');
     row.querySelectorAll('input.cell').forEach(inp => readCell(inp, ex, set));
     if (!set.done) {
       // leere Felder mit Platzhalter (letzte Leistung bzw. Ziel) übernehmen
@@ -316,6 +435,7 @@ export function liveSession(el) {
       const lastInGroup = grp[grp.length - 1] === ex;
       if (lastInGroup) startRest(set.type === 'warmup' ? Math.min(60, set.rest) : set.rest || v?.rest, set.id);
       if (p.haptics) haptic(15);
+      if (focusMode()) fxAdvance(ex, set);
     } else {
       set.done = false; delete set.done_at;
       ev('set_undo', { set_id: set.id });
@@ -451,6 +571,7 @@ export function liveSession(el) {
     const ana = liftAnalogy(sum.volume_kg);
     const prevSame = doneSessions().find(x => x.id !== s.id && ((s.plan_day_id && x.plan_day_id === s.plan_day_id) || x.title === s.title));
     const prevVol = prevSame ? (prevSame.summary?.volume_kg ?? sessionSummary(prevSame, app.byId).volume_kg) : 0;
+    const srcTpl = s.template_id ? store.get('templates', s.template_id) : null;
     const volPct = prevVol > 0 && sum.volume_kg > 0 ? sum.volume_kg / prevVol - 1 : null;
     const sh = openSheet(`<div class="stack">
       <div class="grid3"><div class="tile metric"><b>${fmtDuration(sum.duration_sec)}</b><span>Dauer</span></div><div class="tile metric"><b>${sum.work_sets}</b><span>Arbeitssätze</span></div><div class="tile metric"><b>${fmtNum(fromKg(sum.volume_kg, unit), 0)}</b><span>Volumen (${unit}·Wdh.)</span></div></div>
@@ -463,13 +584,15 @@ export function liveSession(el) {
       ${open ? `<p class="note warn">${open} Satz/Sätze nicht abgeschlossen – sie werden nicht gewertet.</p>` : ''}
       <label class="field"><span>Gesamtanstrengung (optional, RPE 1–10)</span><select class="input" id="fin-rpe"><option value="">–</option>${[...Array(10)].map((_, i) => `<option ${s.rpe === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
       <label class="field"><span>Notiz</span><textarea class="input" id="fin-note" maxlength="1000">${esc(s.notes || '')}</textarea></label>
-      <label class="switch"><span>Als Vorlage speichern</span><input type="checkbox" id="fin-tpl"></label>
+      ${srcTpl ? `<label class="switch"><span>Workout „${esc(srcTpl.title)}“ mit den heutigen Werten aktualisieren</span><input type="checkbox" id="fin-upd"></label>` : ''}
+      <label class="switch"><span>Als neues Workout speichern</span><input type="checkbox" id="fin-tpl"></label>
       ${mod('community') ? `<label class="switch"><span>Im Community-Feed teilen (Vorschau folgt, Standard: aus)</span><input type="checkbox" id="fin-share"></label>` : ''}
       <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-close>Weiter trainieren</button><button class="btn primary" data-fin>${icon('check')}Speichern</button></div></div>`, { title: 'Training abschließen' });
     sh.el.querySelector('[data-fin]').onclick = async () => {
       s.rpe = parseInt(sh.el.querySelector('#fin-rpe').value) || null;
       s.notes = sh.el.querySelector('#fin-note').value.trim();
       const tpl = sh.el.querySelector('#fin-tpl').checked;
+      const upd = !!sh.el.querySelector('#fin-upd')?.checked;
       const share = sh.el.querySelector('#fin-share')?.checked;
       if (s.status === 'paused') { s.paused_ms += Date.now() - new Date(s.paused_at).getTime(); s.paused_at = null; }
       s.status = 'done'; s.ended_at = new Date().toISOString(); s.rest = null;
@@ -479,7 +602,11 @@ export function liveSession(el) {
       s.summary = sessionSummary(s, app.byId); s.prs = prs;
       ev('finish');
       writing = true; store.put('sessions', s); writing = false;
-      if (tpl) store.put('templates', { id: uid('tpl'), title: s.title, exercises: s.exercises.map(e => ({ variant_id: e.variant_id, sets: e.sets.map(x => ({ type: x.type, reps: x.target || [x.reps || 8, x.reps || 12], unit: x.unit, rest: x.rest })) })) });
+      // Workout (Vorlage) aus dieser Einheit: Übungen mit Sätzen, Ziel-Wdh. und dem Gewicht, das du heute genommen hast
+      const tplExercises = () => s.exercises.map(e => ({ variant_id: e.variant_id, sets: e.sets.map(x => ({ type: x.type, reps: x.target || [x.reps || 8, x.reps || 12], kg: x.weight_kg ?? null, weight_kg: x.weight_kg ?? null, unit: x.unit, rest: x.rest })) }));
+      const nowIso = new Date().toISOString();
+      if (tpl) store.put('templates', { id: uid('tpl'), title: s.title, sport: s.sport || 'strength', exercises: tplExercises(), created_at: nowIso, updated_at: nowIso });
+      if (upd && srcTpl && s.exercises.length) store.put('templates', { ...srcTpl, exercises: tplExercises(), updated_at: nowIso });
       const last = doneSessions().filter(x => x.id !== s.id)[0];
       if (last && (Date.parse(s.started_at) - Date.parse(last.started_at)) > 14 * 86400000) grantXP(`comeback:${s.id}`, 'comeback');
       const xp = grantXP(`workout:${s.id}`, s.exercises.every(e => V(e.variant_id)?.pattern === 'mobility') ? 'mobility_done' : 'workout_completed');
@@ -502,13 +629,30 @@ export function liveSession(el) {
       const ex = s.exercises.find(e => e.uid === b.closest('[data-ex]').dataset.ex);
       const last = ex.sets[ex.sets.length - 1];
       ex.sets.push({ id: uid('set'), type: 'work', target: last?.target || null, unit: last?.unit || 'reps', rest: last?.rest || p.restDefault, weight_kg: last?.weight_kg ?? null, reps: null, done: false });
+      fxSel[ex.uid] = ex.sets[ex.sets.length - 1].id; fxEx = ex.uid;
       ev('set_add', {}); save(); patchEx(ex.uid);
     },
+    fxsel: b => { const exUid = b.closest('[data-ex]').dataset.ex; fxSel[exUid] = b.dataset.sid; patchEx(exUid); el.querySelector(`[data-ex="${CSS.escape(exUid)}"] .fx-in`)?.focus({ preventScroll: true }); },
+    fxopen: b => { fxEx = b.closest('[data-ex]').dataset.ex; draw(); el.querySelector(`[data-ex="${CSS.escape(fxEx)}"]`)?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }); },
+    fxadj: b => {
+      const ex = s.exercises.find(e => e.uid === b.closest('[data-ex]').dataset.ex); if (!ex) return;
+      const set = selSet(ex); if (!set) return;
+      // erst übernehmen, was gerade im Feld steht
+      b.closest('[data-set]')?.querySelectorAll('input.cell').forEach(inp => readCell(inp, ex, set));
+      const d = Number(b.dataset.d), prev = prevOf(ex, set);
+      if (b.dataset.k === 'w') { const step = unit === 'kg' ? 2.5 : toKg(5, 'lb'); const base = set.weight_kg ?? prev?.weight_kg ?? 0; const old = set.weight_kg; set.weight_kg = Math.max(0, round(base + d * step, 3)); carryWeight(ex, set, old); }
+      else if (b.dataset.k === 's') set.sec = Math.max(0, (set.sec ?? prev?.sec ?? set.target?.[0] ?? 0) + d);
+      else set.reps = Math.max(0, (set.reps ?? prev?.reps ?? set.target?.[0] ?? 0) + d);
+      if (set.done) ev('set_edit', { set_id: set.id, f: b.dataset.k, v: b.dataset.k === 'w' ? set.weight_kg : b.dataset.k === 's' ? set.sec : set.reps });
+      save(); patchEx(ex.uid);
+    },
+    fxtype: b => { const ex = s.exercises.find(e => e.uid === b.closest('[data-ex]').dataset.ex); const set = ex && selSet(ex); if (!set) return; const i = TYPE_CYCLE.indexOf(set.type); set.type = TYPE_CYCLE[(i + 1) % TYPE_CYCLE.length]; save(); patchEx(ex.uid); toast(`Satztyp: ${SET_TYPES[set.type]}`, { ms: 1500 }); },
+    logview: b => { const v = b.dataset.v === 'table' ? 'table' : 'focus'; if (v === (focusMode() ? 'focus' : 'table')) return; p.logView = v; setPrefs({ logView: v }); draw(); },
     adj: b => {
       const ex = s.exercises.find(e => e.uid === b.closest('[data-ex]').dataset.ex);
       const set = ex.sets.find(x => !x.done); if (!set) return;
       const d = Number(b.dataset.d);
-      if (b.dataset.k === 'w') { const step = unit === 'kg' ? 2.5 : toKg(5, 'lb'); /* pro Seite: halber Schritt je Seite = gleicher Gesamtschritt */ const base = set.weight_kg ?? L(ex)?.sets.find(x => x.type === set.type)?.weight_kg ?? 0; set.weight_kg = Math.max(0, round(base + d * step, 3)); }
+      if (b.dataset.k === 'w') { const step = unit === 'kg' ? 2.5 : toKg(5, 'lb'); /* pro Seite: halber Schritt je Seite = gleicher Gesamtschritt */ const base = set.weight_kg ?? L(ex)?.sets.find(x => x.type === set.type)?.weight_kg ?? 0; const old = set.weight_kg; set.weight_kg = Math.max(0, round(base + d * step, 3)); carryWeight(ex, set, old); }
       else { const base = set.reps ?? L(ex)?.sets.find(x => x.type === set.type)?.reps ?? set.target?.[0] ?? 0; set.reps = Math.max(0, base + d); }
       save(); patchEx(ex.uid);
     },
@@ -546,16 +690,10 @@ export function liveSession(el) {
       toast('Verworfen.'); go('today');
     },
     rename: async () => { const { promptDialog } = await import('../ui.js'); const t = await promptDialog('Titel', s.title); if (t) { s.title = t.slice(0, 80); save(); draw(); } },
-    mic: async b => {
-      try {
-        const d = cap.dictation; const inp = el.querySelector('#voice-in');
-        d.onPartial(({ text }) => { inp.value = text; });
-        d.onFinal(({ text }) => { inp.value = text; d.stop(); applyVoice(text); });
-        await d.start();
-        b.classList.add('primary');
-        d.onState(({ state }) => { if (state !== 'listening') b.classList.remove('primary'); });
-      } catch (e) { toast(e?.code === 'not_granted' ? 'Mikrofon nicht freigegeben – Texteingabe funktioniert weiterhin.' : 'Spracheingabe nicht verfügbar.', { type: 'err' }); }
-    }
+    // Diktat (dictation.js): ein Befehl, endet nach dem Satz bzw. kurzer Pause; Stopp-Knopf schwebt sichtbar
+    mic: () => dictate({ once: true, maxMs: 20000, button: () => el.querySelector('[data-act=mic]'),
+      onText: t => { const inp = el.querySelector('#voice-in'); if (inp) inp.value = t; },
+      onDone: (t, why) => { if (why === 'stopped' && t.trim()) applyVoice(t); } })
   });
   el.addEventListener('input', e => {
     const inp = e.target.closest('input.cell[data-f=w]'); if (!inp) return;
@@ -569,7 +707,7 @@ export function liveSession(el) {
     if (readCell(inp, ex, set)) save();
   });
   el.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.closest('input.cell')) { e.preventDefault(); const row = e.target.closest('tr'); const inputs = [...row.querySelectorAll('input.cell')]; const i = inputs.indexOf(e.target); if (i < inputs.length - 1) inputs[i + 1].focus(); else row.querySelector('[data-act=check]').click(); }
+    if (e.key === 'Enter' && e.target.closest('input.cell')) { e.preventDefault(); const row = e.target.closest('[data-set]'); if (!row) return; const inputs = [...row.querySelectorAll('input.cell')]; const i = inputs.indexOf(e.target); if (i < inputs.length - 1) inputs[i + 1].focus(); else row.querySelector('[data-act=check]').click(); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-act=rename]')) { e.preventDefault(); e.target.click(); }
   });
   el.addEventListener('submit', e => { if (e.target.matches('[data-voice]')) { e.preventDefault(); const t = el.querySelector('#voice-in').value; if (t.trim()) applyVoice(t); } });

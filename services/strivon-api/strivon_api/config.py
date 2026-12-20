@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import os
+import re
 import urllib.parse
 from dataclasses import dataclass, field
 
@@ -63,6 +64,16 @@ class Settings:
     user_quota_bytes: int
     session_days: int
     scheduler: bool
+    # Fertiger Apple-Kurzbefehl als iCloud-Link (Health-Import mit einem Tipp installieren); leer = Bauanleitung
+    health_shortcut_url: str
+    # STRIVON Premium über Stripe (nur per Umgebung, nie im Repo); leer = Kaufen ehrlich nicht verfügbar
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_monat: str = ""
+    stripe_price_jahr: str = ""
+    stripe_price_lifetime: str = ""
+    # Beta: Verkauf aus (Standard). Erst mit STRIVON_VERKAUF=an UND vollständigem Stripe erzeugt /konto/abo/kaufen Zahlungen
+    verkauf: bool = False
     extra: dict = field(default_factory=dict)
 
     @property
@@ -85,6 +96,12 @@ class Settings:
     @property
     def ki(self) -> bool:
         return bool(self.ki_key)
+
+    @property
+    def stripe(self) -> bool:
+        """Kaufen geht nur mit Schlüssel, Webhook-Geheimnis und allen drei Preis-IDs."""
+        return bool(self.stripe_secret_key and self.stripe_webhook_secret and self.stripe_price_monat
+                    and self.stripe_price_jahr and self.stripe_price_lifetime)
 
     @property
     def configured(self) -> bool:
@@ -113,6 +130,12 @@ def _database_url() -> str:
         return ""
     host, name = _env("STRIVON_DB_HOST", "db"), _env("STRIVON_DB_NAME", "mi")
     return f"postgresql://strivon:{urllib.parse.quote(pw, safe='')}@{host}:5432/{urllib.parse.quote(name, safe='')}"
+
+
+def _shortcut_url(raw: str) -> str:
+    """Nur echte iCloud-Kurzbefehl-Links (https://www.icloud.com/shortcuts/<ID>), sonst leer."""
+    m = re.fullmatch(r"https://(?:www\.)?icloud\.com/shortcuts/([0-9A-Za-z]{16,64})/?", raw.strip())
+    return f"https://www.icloud.com/shortcuts/{m[1]}" if m else ""
 
 
 def load() -> Settings:
@@ -151,6 +174,13 @@ def load() -> Settings:
         user_quota_bytes=_int("STRIVON_SPEICHER_MB", 200) * 1024 * 1024,
         session_days=_int("STRIVON_SITZUNG_TAGE", 180),
         scheduler=_env("STRIVON_PLANER", "an").lower() not in ("aus", "nein", "false", "0"),
+        health_shortcut_url=_shortcut_url(_env("STRIVON_HEALTH_SHORTCUT_URL")),
+        stripe_secret_key=_env("STRIVON_STRIPE_SECRET_KEY"),
+        stripe_webhook_secret=_env("STRIVON_STRIPE_WEBHOOK_SECRET"),
+        stripe_price_monat=_env("STRIVON_STRIPE_PRICE_MONAT"),
+        stripe_price_jahr=_env("STRIVON_STRIPE_PRICE_JAHR"),
+        stripe_price_lifetime=_env("STRIVON_STRIPE_PRICE_LIFETIME"),
+        verkauf=_env("STRIVON_VERKAUF", "aus").lower() in ("an", "ja", "true", "1"),
     )
 
 

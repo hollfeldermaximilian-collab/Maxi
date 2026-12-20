@@ -1,6 +1,7 @@
 # STRIVON auf dem Server
 
-STRIVON ist eine kostenlose Fitness-App (Training, Ernährung, Ausdauer, Gesundheit). Sie läuft auf demselben
+STRIVON ist eine Fitness-App (Training, Ernährung, Ausdauer, Gesundheit): Training kostenlos, **STRIVON Premium** für
+Ernährung und Freunde/Community (siehe „STRIVON Premium“; in der Beta nur per Code). Sie läuft auf demselben
 Server wie malinpaulainvestieren und kann die Hauptdomain (`MI_DOMAIN`, malinpaulainvestieren.com) übernehmen.
 Technisch bleibt sie davon getrennt:
 
@@ -126,6 +127,9 @@ malinpaulainvestieren strivon ki --aus
 malinpaulainvestieren strivon push an|aus|neu      # tägliche Coach-Nachricht (neu = neue Schlüssel, alle Abos neu)
 malinpaulainvestieren strivon moderation a@b.de    # wer Community-Beiträge entfernen darf (Komma-getrennt)
 malinpaulainvestieren strivon testmail a@b.de      # prüft das Postfach für die Anmeldecodes
+malinpaulainvestieren strivon kurzbefehl LINK      # fertiger Apple-Health-Kurzbefehl (iCloud-Link) für alle
+malinpaulainvestieren strivon verbindung strava    # App zum Verbinden: strava|polar|whoop|oura|fitbit|withings
+malinpaulainvestieren strivon verbindung strava --aus
 ```
 
 **Konto mit E-Mail + Passwort ist ohne Einrichtung verfügbar:** Direkt nach `malinpaulainvestieren update` kann man
@@ -207,17 +211,46 @@ unter „Sign in with Apple for Email Communication“ eingetragen werden (für 
 > **Community.** Was du in der Community teilst, sehen andere angemeldete Nutzer. Du kannst es jederzeit löschen;
 > gemeldete Beiträge können Moderatoren entfernen.
 >
-> **Health-Import.** Mit deinem persönlichen Import-Schlüssel schickt ein iOS-Kurzbefehl Tageswerte direkt an
-> unseren Server. Du kannst den Schlüssel jederzeit widerrufen.
+> **Health-Import (Apple Health).** Nur wenn du es einrichtest und iOS den Zugriff erlaubst: Mit deinem persönlichen
+> Import-Schlüssel schickt ein iOS-Kurzbefehl die freigegebenen Tageswerte und Trainings direkt an unseren Server; sie
+> liegen verschlüsselt in deinem Konto. Wir geben sie an niemanden weiter. Du kannst den Schlüssel jederzeit widerrufen
+> (in STRIVON „Verbindung trennen“) und den Health-Zugriff in iOS (Einstellungen › Health › Datenzugriff) entziehen.
+>
+> **Verbundene Apps (Strava, Polar, WHOOP, Oura, Fitbit, Withings).** Nur wenn du eine App verbindest und dort
+> zustimmst: Wir lesen die freigegebenen Trainings und Tageswerte (z. B. Schlaf, Ruhepuls, HRV, Schritte, Gewicht) und
+> speichern sie verschlüsselt in deinem Konto; die Zugangsschlüssel (Tokens) der App liegen ebenfalls nur
+> verschlüsselt bei uns. Wir schreiben nichts zurück und geben nichts weiter. Du kannst jede Verbindung jederzeit
+> trennen (auf Wunsch mitsamt den importierten Daten); dabei beenden wir den Zugriff, wo der Anbieter das erlaubt.
 >
 > **Produktsuche.** Für unbekannte Barcodes fragt unser Server Open Food Facts nach dem Produkt (nur die
 > Barcode-Nummer, ohne Daten über dich).
 
-### Health-Import per iOS-Kurzbefehl (Apple Health, Garmin)
+### Health-Import per iOS-Kurzbefehl (Apple Health, Apple Watch, Garmin)
 
-Eine Web-App kann Apple Health nicht lesen. Der ehrliche Weg: Ein **Kurzbefehl** auf dem iPhone liest die Werte und
-schickt sie an den Server. Garmin Connect schreibt (in der Garmin-App: Einstellungen › Apple Health) in Apple
-Health, damit kommen Garmin-Werte mit.
+Eine Web-App kann Apple Health nicht direkt lesen (HealthKit gibt es nur in nativen Apps, dafür bräuchte es einen Mac
+mit Xcode und den App Store). Der ehrliche Weg: Ein **Kurzbefehl** auf dem iPhone liest die Werte und schickt sie an
+den Server. Beim ersten Ausführen fragt iOS selbst „Zugriff auf Health erlauben?“ – mit einem Schalter je Datentyp;
+das ist die Bestätigung. Danach läuft eine tägliche Automation ohne Rückfrage. Apple-Watch-Trainings stehen in Health
+und kommen mit; Garmin Connect schreibt (Garmin-App: Einstellungen › Apple Health) ebenfalls in Health.
+
+**In der App:** Gesundheit bzw. Profil › **„Mit Apple Health verbinden“** (`#applehealth`) führt in fünf Schritten
+durch Einwilligung, Schlüssel, Kurzbefehl, ersten Test (die App wartet sichtbar auf die erste Übertragung und zeigt,
+welche Werte ankamen oder was fehlte) und die tägliche Automation. `GET /konto/health/status` liefert dafür Schlüssel,
+letzte Übertragung, übertragene Felder und den letzten Fehler; der Stand liegt zusätzlich als meta-Dokument
+`health_import` verschlüsselt im Konto (synchronisiert, im Export enthalten, mit dem Konto gelöscht).
+
+**Fertiger Kurzbefehl für alle (empfohlen):** Einmal nach der Anleitung in der App bauen, in der Text-Aktion
+„Schlüssel“ eine **Importfrage** einrichten (so fragt iOS beim Laden jede Person nach ihrem eigenen Schlüssel; dein
+Schlüssel wird nicht mitgeteilt), dann teilen › „iCloud-Link kopieren“ und eintragen:
+
+```
+malinpaulainvestieren strivon kurzbefehl https://www.icloud.com/shortcuts/…    # --aus = entfernen
+```
+
+Die App zeigt dann statt der Bauanleitung einen Knopf „Kurzbefehl laden“ (Feld `health_kurzbefehl_url` in
+`/konto/status`; Variable `STRIVON_HEALTH_SHORTCUT_URL`, nur echte iCloud-Kurzbefehl-Links).
+
+Von Hand (so steht es auch im Assistenten):
 
 1. In STRIVON (angemeldet) den **persönlichen Import-Schlüssel** erzeugen (`stv_…`, wird nur einmal angezeigt;
    „Widerrufen“ macht ihn sofort ungültig).
@@ -240,10 +273,47 @@ JSON (alle Felder optional, mindestens eines nötig):
                 "distanz_km": 8.1, "puls": 148, "kcal": 540}]}
 ```
 
-Auch erlaubt: `schlaf_min`, englische Namen (`steps`, `resting_hr`, `weight`, `body_fat` …), Listen (Schritte und
-Schlaf werden summiert, HRV gemittelt, sonst der letzte Wert), Dezimalkomma und Einheiten im Text („78,4 kg“),
-Körperfett als Anteil (0,182). Datum: letzte 60 Tage. Werte, die man in STRIVON von Hand geändert hat, werden nicht
+Auch erlaubt: `schlaf_min`, `schlaf_sek`, `schlaf` (Dauer in beliebiger Form: „7 Std., 12 Min.“, „7:12“, Sekunden-,
+Minuten- oder Stundenlisten – an der Summe erkannt), `aktive_energie` (kcal, summiert), `vo2max`, `gehstrecke_km`
+(summiert), englische Namen (`steps`, `resting_hr`, `weight`, `body_fat`, `active_kcal`, `distance_km` …), Listen –
+auch als Text mit einer Zeile je Wert, wie Kurzbefehle sie in Textfelder schreiben (Schritte, Schlaf, Energie und
+Strecke werden summiert, HRV gemittelt, sonst der letzte Wert), Dezimalkomma und Einheiten im Text („78,4 kg“),
+Körperfett als Anteil (0,182). Trainings: `start` und `ende` (ISO 8601 oder „20.12.2026, 07:10“ bzw. „20. Dez. 2026
+um 07:10“) oder `dauer` mit Einheit („1 Std., 5 Min.“). Datum: letzte 60 Tage. Werte, die man in STRIVON von Hand geändert hat, werden nicht
 überschrieben; Trainings mit gleichem Start (±2 Min.) nicht doppelt angelegt. Grenze: 60 Sendungen pro Stunde.
+
+### Verbundene Apps (Strava, Polar, WHOOP, Oura, Fitbit, Withings)
+
+Jede Person verbindet in der App (Profil › Verbundene Apps, `#verbindungen`) ihr eigenes Konto beim Anbieter und
+bestätigt dort, was STRIVON lesen darf. STRIVON liest nur, schreibt nie zurück. Vorher registriert der Betreiber
+STRIVON **einmal je Anbieter** (offene Entwicklerprogramme, kostenlos) und trägt Client-ID und Secret ein:
+`malinpaulainvestieren strivon verbindung <app>` erklärt die Schritte und zeigt die Rückruf-Adresse
+`https://<Domain>/konto/verbindungen/<app>/rueckruf` (bei Strava nur die Domain als „Authorization Callback Domain“).
+
+| App | Wo registrieren | Was ankommt | Hinweise |
+|---|---|---|---|
+| Strava | strava.com/settings/api | Trainings (Art, Start, Dauer, Strecke, Höhenmeter, Puls) | Neue Apps erlauben erst 1 Person (dich); mehr Personen bei Strava beantragen. **Garmin, Suunto, Coros, Wahoo, Zwift** laden automatisch zu Strava hoch – so kommen auch sie an. Strava-Daten werden nur der jeweiligen Person gezeigt und nicht für KI genutzt (Strava-API-Bedingungen). |
+| Polar | admin.polaraccesslink.com | Trainings, Schlaf, HRV (Nightly Recharge) | Polar liefert Trainings der letzten 30 Tage; die Person wird beim Verbinden bei AccessLink registriert und beim Trennen abgemeldet. |
+| WHOOP | developer-dashboard.whoop.com | Trainings, Schlaf, Ruhepuls, HRV | API v2; Scopes `offline read:profile read:workout read:sleep read:recovery`. |
+| Oura | cloud.ouraring.com/oauth/applications | Trainings, Schlaf, niedrigster Puls im Schlaf (als Ruhepuls), HRV, Schritte | Ohne Oura-Mitgliedschaft liefert die API je nach Ring weniger Daten. |
+| Fitbit | dev.fitbit.com/apps/new (Typ „Server“) | Trainings, Schlaf, Ruhepuls, HRV, Schritte, Gewicht, Körperfett | PKCE; Google stellt Fitbit schrittweise auf die Google-Health-API um – fällt die alte Schnittstelle weg, zeigt die App den Fehler statt Daten. |
+| Withings | developer.withings.com/dashboard | Gewicht, Körperfett, Muskelmasse, Schlaf, Puls im Schlaf, Schritte, Trainings | Withings kennt keinen Widerruf ohne Signatur: Beim Trennen löscht STRIVON die Tokens; den Zugriff entfernt man zusätzlich in der Withings-App (Partner-Apps). |
+
+Nicht dabei (keine offene Schnittstelle): **Garmin Connect** (Partnerprogramm mit Freigabe; Weg über Strava),
+**Apple Health/Apple Watch** (Kurzbefehl, siehe unten, und Datei-Import in der App), **Health Connect** (Android,
+braucht eine native App; Alternativen Fitbit, Withings, Oura, Strava).
+
+Ablauf und Sicherheit: OAuth2-Code-Flow mit einmaligem `state` (10 Minuten, nur für dieselbe angemeldete Person im
+selben Browser – ein untergeschobener Rückweg wird abgelehnt), Fitbit zusätzlich PKCE (S256). Tokens liegen nur
+verschlüsselt in der Tabelle `connections` (AES-256-GCM, an Person und App gebunden), werden bei Ablauf bzw. 401
+erneuert und sofort gespeichert; nimmt man den Zugriff beim Anbieter zurück, zeigt die App „getrennt – neu
+verbinden“. Abgerufen wird beim Verbinden (letzte 90 Tage), beim Öffnen der App (höchstens stündlich), auf Knopfdruck
+und alle 6 Stunden im Hintergrund (`STRIVON_PLANER`), jeweils mit 3 Tagen Überlappung. Trainings landen in
+`activities` mit der Kennung `<app>_<id>` und Quelle (z. B. „Strava“) – nie doppelt, ein Training mit gleichem Start
+(±2 Min.) aus einer anderen Quelle wird übersprungen, von Hand gelöschte kommen nicht wieder. Tageswerte landen je
+Datum in `metrics` (Feld `imports.<app>` merkt sich, was importiert wurde); von Hand eingetragene Werte werden nie
+überschrieben. Trennen beendet den Zugriff beim Anbieter (wo möglich) und löscht die Tokens; die importierten Daten
+bleiben, außer man wählt „auch importierte Daten löschen“. Konto löschen entfernt auch alle Verbindungen.
 
 ### Produktsuche (Barcode) – Open Food Facts
 
@@ -258,13 +328,75 @@ Inhalte unter Creative Commons BY-SA; Link auf die Produktseite
 `https://world.openfoodfacts.org/product/<GTIN>`. Die App zeigt das beim Produkt an. Werte sind von Nutzern
 eingetragen und können fehlen oder falsch sein.
 
+### STRIVON Premium (Codes, später Stripe)
+
+**Kostenlos:** Konto, Training (Kraft, Cardio, Workouts, eigene Übungen, Verlauf, Statistik, GPS), Apple Health und
+verbundene Apps, Coach. **Premium:** Ernährung (Essen inkl. Rezepte, Essensplan, Mahlzeit-Analyse, Barcode) und
+Freunde/Community. Niemand muss kaufen: ohne Premium sind Essen und Freunde mit einem ehrlichen Hinweis gesperrt.
+
+| Preis (inkl. MwSt.) | Art |
+|---|---|
+| 9,99 €/Monat | Abo, monatlich kündbar |
+| 84 €/Jahr (12 × 7 €) | Abo, jährlich |
+| 199,99 € einmalig | Lifetime |
+
+**Beta (jetzt): Verkauf aus.** `STRIVON_VERKAUF=aus` ist Standard. Die App zeigt den ganzen Kaufweg (Plan,
+Zahlungsart, Zustimmung, „Bezahlen“), bricht dort aber immer ehrlich ab: „Kaufen ist in der Beta noch nicht
+verfügbar – es wurde nichts abgebucht.“ Zugang gibt es nur über **Codes**, die nur der Betreiber hat.
+
+**Codes** – jeder funktioniert **genau einmal** (Zähler wird gesperrt hochgezählt, zweiter Versuch → `code_verbraucht`,
+auch für andere Konten). Gespeichert ist nur `sha256(normalisierter Code)`, nie der Klartext. Normalisiert wird
+mit Großbuchstaben und ohne alles außer A–Z/0–9 (`strv-35tr muf2` = `STRV-35TR-MUF2`). Ein Monats-Code verlängert
+ab dem Ende eines laufenden Monats; Lifetime schlägt alles (ein Monats-Code bleibt dann unverbraucht).
+Start-Codes: `services/strivon-api/strivon_api/seed_codes.json` (nur Hashes) wird bei jedem Start ergänzt, nie
+zurückgesetzt. Einlösen: App › Profil › „Code aktivieren“ (auch in der kostenlosen Version), höchstens 10 Versuche
+je Konto und 30 je IP-Adresse pro Stunde.
+
+```bash
+malinpaulainvestieren strivon code neu monat 5        # 5 Einmal-Codes für 1 Monat – nur jetzt sichtbar, notieren
+malinpaulainvestieren strivon code neu lifetime 1     # Lifetime-Code
+malinpaulainvestieren strivon code liste              # Kennung (STRV-XXXX bzw. Hash-Anfang), Art, benutzt, Datum
+malinpaulainvestieren strivon code sperren STRV-AB12  # Code sperren
+malinpaulainvestieren strivon premium a@b.de lifetime # von Hand vergeben (monat | lifetime | aus)
+```
+
+**Sperre auf dem Server:** ohne Premium antworten `PUT /konto/daten/{foodlog|foods|recipes}/…` und
+`/konto/gemeinsam/*` (lesen und schreiben) mit **402 `premium_noetig`**. Lesen, Export und Löschen eigener Daten
+gehen immer (DSGVO); läuft Premium ab, bleiben alte Einträge sichtbar, neue gehen nicht. Moderatoren dürfen
+immer moderieren. KI-Anfragen haben keinen Zweck-Kennzeichner; die Sperre für die Mahlzeit-Analyse liegt deshalb
+in der App (Essen ist ohne Premium gesperrt). Konto löschen beendet ein laufendes Stripe-Abo und entfernt alle
+Berechtigungen.
+
+**Stripe später einrichten (Schritt für Schritt)**
+
+1. Stripe-Konto anlegen und verifizieren (Firma/Anschrift, Bankkonto, Steuernummer/USt-IdNr.).
+2. Produktkatalog: Produkt „STRIVON Premium“ mit drei Preisen, jeweils **inkl. Steuern**: 9,99 € monatlich,
+   84 € jährlich (wiederkehrend), 199,99 € einmalig. Zahlungsarten (Karte, Apple Pay, Google Pay, PayPal) unter
+   Einstellungen › Zahlungsmethoden freischalten.
+3. Einstellungen › **Kundenportal** aktivieren, Kündigen erlauben – das ist der Kündigungsbutton der App
+   („Abo verwalten / Verträge hier kündigen“, § 312k BGB).
+4. Entwickler › Webhooks › Endpunkt `https://<Domain>/konto/abo/webhook` mit den Ereignissen
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`,
+   `customer.subscription.deleted`, `invoice.paid`. Die Signatur (`Stripe-Signature`, HMAC-SHA256, höchstens
+   5 min alt) wird geprüft; Abos werden bei jedem Ereignis frisch bei Stripe abgerufen.
+5. `malinpaulainvestieren strivon bezahlung` – fragt geheimen Schlüssel, Webhook-Geheimnis und die drei Preis-IDs
+   (`STRIVON_STRIPE_*` nur in `.env`, nie im Repo; `--aus` entfernt sie). Erst mit Testschlüssel (`sk_test_`) prüfen.
+6. Erst wenn alles steht: `malinpaulainvestieren strivon verkauf an` (fragt nach; `verkauf aus` sperrt wieder).
+
+**Rechtliches (vor dem Verkauf, rechtlich prüfen lassen):** Preise immer inkl. MwSt. anzeigen (macht die App).
+Digitale Inhalte: vor dem Bezahlen ausdrücklich zustimmen lassen, dass die Leistung sofort beginnt und das
+Widerrufsrecht damit erlischt (Häkchen in der App; der Server verlangt `zustimmung: true` und gibt den Zeitpunkt
+an Stripe mit). **AGB und Widerrufsbelehrung stellt der Betreiber bereit** (Impressum/Rechtstexte), ebenso eine
+Bestätigung per E-Mail (Stripe-Belege einschalten). Kündigen muss jederzeit leicht möglich sein: Kundenportal.
+Erstattungen und Rückbuchungen bei Lifetime: im Stripe-Dashboard, dann `strivon premium <E-Mail> aus`.
+
 ### API (Kurzfassung)
 
 Alle Antworten JSON, Fehler als `{"code": "…", "message": "…"}`. Ändernde Anfragen: `X-Strivon: 1` + `Origin`.
 
 | Endpunkt | Zweck |
 |---|---|
-| `GET /konto/status` | `{verfuegbar, providers{google,apple,email,passwort}, passwort_reset, ki, push{vapid_public_key}, community, health_import, user}` – `passwort` ist immer `true`, `passwort_reset` nur mit Postfach |
+| `GET /konto/status` | `{verfuegbar, providers{google,apple,email,passwort}, passwort_reset, ki, push{vapid_public_key}, community, health_import, verbindungen[], user}` – `passwort` ist immer `true`, `passwort_reset` nur mit Postfach |
 | `POST /konto/registrieren` `{email, passwort, name?}` | Konto mit Passwort anlegen + Sitzung → `{ok}` (`email` 400, `passwort_schwach` 400, `email_vergeben` 409, `rate_limited` 429) |
 | `POST /konto/passwort/anmelden` `{email, passwort}` | Anmelden + Sitzung → `{ok}` (`falsche_daten` **400**, nicht 401; `zu_viele_versuche` 429) |
 | `POST /konto/passwort/aendern` `{alt?, neu}` | angemeldet; `alt` nötig, wenn schon ein Passwort gesetzt ist (`altes_passwort` 400, `passwort_schwach`, `keine_email`, `zu_viele_versuche`); beendet andere Sitzungen |
@@ -279,9 +411,17 @@ Alle Antworten JSON, Fehler als `{"code": "…", "message": "…"}`. Ändernde A
 | `GET/POST/DELETE /konto/push` · `POST /konto/push/test` | Push-Abo mit `uhrzeit` (HH:MM), `zeitzone`, `aktiv` |
 | `GET/POST/DELETE /konto/health/token` · `POST /konto/health` | Health-Import |
 | `GET /konto/produkt/{gtin}` | Produktsuche (siehe oben) |
+| `GET /konto/verbindungen` | je App `{id, name, eingerichtet, verbunden, seit, letzter_abruf, fehler, ergebnis, liefert[], befehl}` |
+| `GET /konto/verbindungen/{app}/verbinden` · `GET …/{app}/rueckruf` | Weiterleitung zum Anbieter; zurück auf `/#verbindungen/ok-<app>` oder `/#verbindungen/fehler-<code>-<app>` (`abgebrochen`, `anbieter`, `sitzung`, `abgelaufen`, `nicht-eingerichtet`, `anmelden`, `zu-oft`) |
+| `POST /konto/verbindungen/{app}/abrufen` · `POST /konto/verbindungen/abrufen[?auto=1]` | jetzt abrufen → `{neu, doppelt, bekannt, tage}`; Fehler 502 `getrennt`/`limit`/`netz`/`anbieter` |
+| `DELETE /konto/verbindungen/{app}[?loeschen=1]` | trennen → `{beim_anbieter_beendet, geloescht}` |
+| `POST /konto/code` `{code}` | Code einlösen → `{ok, art, hinweis, abo}` (`code_ungueltig` 400, `code_verbraucht` 409, `code_abgelaufen` 410, `schon_lifetime`/`abo_laeuft` 409, `zu_viele` 429) |
+| `GET /konto/abo` | `{abo{premium, plan, lifetime, bis, quelle, abo_laeuft, kuendigt_zum, verwaltbar}, bezahlung{verfuegbar, preise{monat, jahr, lifetime}, waehrung, inkl_mwst}}` (beides auch in `/konto/status`) |
+| `POST /konto/abo/kaufen` `{plan: monat\|jahr\|lifetime, zustimmung: true}` | Stripe-Checkout → `{url}`; zurück auf `/#premium=ok\|abbruch`. Beta: **503 `verkauf_aus`** |
+| `POST /konto/abo/verwalten` | Stripe-Kundenportal → `{url}` (`kein_abo` 404) · `POST /konto/abo/webhook` nur für Stripe (signiert) |
 | `GET /konto/gesund` | Gesundheitscheck des Containers |
 
-Häufige Codes: 401 `session_expired`, 403 `csrf`/`permission_denied`, 413 `zu_gross`/`speicher_voll`
+Häufige Codes: 401 `session_expired`, 402 `premium_noetig`, 403 `csrf`/`permission_denied`, 413 `zu_gross`/`speicher_voll`
 (Standard 200 MB je Nutzer), 503 `unavailable`/`nicht_eingerichtet`.
 
 Tests: `services/strivon-api/README.md` (pytest mit eigener Test-Datenbank, Anbieter und Anthropic gemockt).

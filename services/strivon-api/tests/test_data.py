@@ -30,7 +30,10 @@ def test_speichern_lesen_und_konflikt(client):
 
 
 def test_loeschen_verhindert_wiederbelebung(client):
-    login_email(client, "a@example.org")
+    from strivon_api import billing, db
+    uid = login_email(client, "a@example.org")
+    with db.conn() as c:
+        billing.grant(c, uid, "lifetime", "betreiber")  # Ernährung schreiben gehört zu Premium
     client.put("/konto/daten/foodlog/f1", json=doc("f1", "2026-12-01T10:00:00.000Z"), headers=CSRF)
     assert client.delete("/konto/daten/foodlog/f1", headers=CSRF).json()["ok"]
     assert client.get("/konto/daten/foodlog").json()["docs"] == []

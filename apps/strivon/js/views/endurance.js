@@ -1,5 +1,5 @@
 // Ausdauer (Kap. 21, 22, 23): Aktivitäten, GPX/TCX-Import, Routen mit Privatzone, Laufplan, Schuhe.
-// Live-GPS ist im Browser-Frame nicht verfügbar → ehrlicher Hinweis, Import statt erfundener Werte.
+// Live-GPS: auf der Webseite über #aufzeichnen-<sport> (views/gpsrec.js); im eingebetteten Claude-Fenster gesperrt → ehrlicher Hinweis.
 import { icon, esc, openSheet, toast, confirmDialog, lineChart, bars } from '../ui.js';
 import { store } from '../store.js';
 import { prefs, activities, grantXP, SPORTS, profile, mod } from '../app.js';
@@ -7,12 +7,13 @@ import { localDate, addDays, uid, parseNum, startOfWeek, isoWeek, parseLocalDate
 import { fmtNum, fmtDist, fmtDuration, fmtPace } from '../core/units.js';
 import { parseTrack, trackStats, applyPrivacy, routePath, toGPX, MAX_FILE_BYTES } from '../core/gpx.js';
 import { makeRacePlan } from '../core/plan.js';
-import { saveFile } from '../platform.js';
+import { saveFile, standalone } from '../platform.js';
 import { pageHead, delegate } from './common.js';
+import { sportOfActivity, sportInfo } from '../core/sports.js';
 import { go } from '../main.js';
 import { loadingBar } from '../loader.js';
 
-const ENDURANCE = ['run', 'bike', 'swim', 'walk', 'row', 'hiit', 'yoga', 'team', 'other'];
+const ENDURANCE = ['run', 'bike', 'swim', 'walk', 'hike', 'row', 'hiit', 'yoga', 'team', 'other'];
 const MAX_POINTS = 1500;
 
 function compact(points) {
@@ -50,11 +51,11 @@ function pathSubset(all, subset, w, h) {
   return d;
 }
 
-const statsLine = a => [a.distance_m ? fmtDist(a.distance_m, prefs().dist) : null, a.duration_sec ? fmtDuration(a.duration_sec) : null, a.distance_m && a.duration_sec && (a.sport === 'run' || a.sport === 'walk') ? fmtPace(a.duration_sec / (a.distance_m / 1000), prefs().dist) : null, a.distance_m && a.duration_sec && a.sport === 'bike' ? `${fmtNum(a.distance_m / a.duration_sec * 3.6, 1)} km/h` : null].filter(Boolean).join(' · ');
+const statsLine = a => [a.distance_m ? fmtDist(a.distance_m, prefs().dist) : null, a.duration_sec ? fmtDuration(a.duration_sec) : null, a.distance_m && a.duration_sec && (a.sport === 'run' || a.sport === 'walk' || a.sport === 'hike') ? fmtPace(a.duration_sec / (a.distance_m / 1000), prefs().dist) : null, a.distance_m && a.duration_sec && a.sport === 'bike' ? `${fmtNum(a.distance_m / a.duration_sec * 3.6, 1)} km/h` : null].filter(Boolean).join(' · ');
 
 // ------------------------------------------------------------------ Manuell erfassen / bearbeiten
-function activityForm(act = null, { date = localDate() } = {}) {
-  const a = act || { sport: 'run', title: '', date, start: null, duration_sec: null, distance_m: null, rpe: null, notes: '' };
+export function activityForm(act = null, { date = localDate(), sport = 'run' } = {}) {
+  const a = act || { sport: ENDURANCE.includes(sport) ? sport : 'other', title: '', date, start: null, duration_sec: null, distance_m: null, rpe: null, notes: '' };
   const h = a.duration_sec ? Math.floor(a.duration_sec / 3600) : '', m = a.duration_sec ? Math.floor(a.duration_sec % 3600 / 60) : '', s = a.duration_sec ? Math.round(a.duration_sec % 60) : '';
   const sh = openSheet(`<form class="stack" id="af">
     <label class="field"><span>Sportart</span><select class="input" name="sport">${ENDURANCE.map(k => `<option value="${k}" ${a.sport === k ? 'selected' : ''}>${SPORTS[k].name}</option>`).join('')}</select></label>
@@ -190,9 +191,10 @@ export function endurance(el, param) {
     const wkKm = weeks.map(wk => { const e = addDays(wk, 7); const xs = acts.filter(a => a.date >= wk && a.date < e && a.distance_m); return { label: `KW${isoWeek(wk)}`, value: xs.length ? round(xs.reduce((s, a) => s + a.distance_m, 0) / 1000, 1) : null, title: xs.length ? `${fmtNum(xs.reduce((s, a) => s + a.distance_m, 0) / 1000, 1)} km` : 'keine Daten' }; });
     const sh = shoes();
     el.innerHTML = `${pageHead('Ausdauer', 'Laufen, Rad, Schwimmen und mehr', `<button class="btn primary" data-act="add">${icon('plus')}Erfassen</button>`)}
-      <div class="row" style="margin-bottom:12px"><label class="btn">${icon('upload')}GPX/TCX importieren<input type="file" id="en-f" accept=".gpx,.tcx,application/gpx+xml,application/xml,text/xml" hidden></label></div>
+      <div class="row" style="margin-bottom:12px"><label class="btn">${icon('upload')}GPX/TCX importieren<input type="file" id="en-f" accept=".gpx,.tcx,application/gpx+xml,application/xml,text/xml" hidden></label><a class="btn ghost" href="#datenimport">${icon('upload')}FIT, Apple Health, Strava …</a></div>
       <div id="en-imp"></div>
-      <p class="note" style="margin-bottom:14px">${icon('info', 'width="14" height="14"')} Live-GPS-Aufzeichnung ist in dieser Web-Version nicht möglich (Standortzugriff im eingebetteten Fenster gesperrt; Hintergrundaufzeichnung braucht eine native App). Zeichne mit Uhr oder Handy auf und importiere die GPX/TCX-Datei.</p>
+      ${standalone() ? `<div class="row" style="margin-bottom:12px"><a class="btn" href="#aufzeichnen-run">${icon('pin')}Live mit GPS aufzeichnen</a><a class="btn ghost" href="#training">${icon('list')}Workouts nach Sportart</a></div>`
+        : `<p class="note" style="margin-bottom:14px">${icon('info', 'width="14" height="14"')} Live-GPS-Aufzeichnung ist im eingebetteten Fenster nicht möglich (Standortzugriff gesperrt). Auf der STRIVON-Webseite bzw. als App auf dem Home-Bildschirm geht es; sonst mit Uhr oder Handy aufzeichnen und die GPX/TCX-Datei importieren.</p>`}
       <div class="grid4"><div class="tile metric"><b>${week.length}</b><span>Einheiten diese Woche</span></div><div class="tile metric"><b>${fmtNum(week.reduce((s, a) => s + (a.distance_m || 0), 0) / 1000, 1)}</b><span>km diese Woche</span></div><div class="tile metric"><b>${fmtDuration(week.reduce((s, a) => s + (a.duration_sec || 0), 0))}</b><span>Zeit diese Woche</span></div></div>
       <div class="card" style="margin-top:12px"><h3>Kilometer pro Woche</h3><div style="margin-top:8px">${bars(wkKm)}</div></div>
       <div style="margin-top:12px">${racePlanCard()}</div>
@@ -246,13 +248,14 @@ export function activityDetail(el, id) {
     const pts = expand(a.points);
     const st = a.stats || {};
     const pv = a.privacy?.radius ?? 200;
-    el.innerHTML = `${pageHead(esc(a.title), `${SPORTS[a.sport]?.name || a.sport} · ${a.start ? new Date(a.start).toLocaleString('de-DE', { dateStyle: 'full', timeStyle: a.source === 'manuell' && a.start?.endsWith('T12:00:00') ? undefined : 'short' }) : a.date}`, `<button class="btn icon ghost" data-act="menu" aria-label="Optionen">${icon('more')}</button>`, { r: 'endurance', label: 'Ausdauer' })}
+    el.innerHTML = `${pageHead(esc(a.title), `${SPORTS[a.sport]?.name || a.sport} · ${a.start ? new Date(a.start).toLocaleString('de-DE', { dateStyle: 'full', timeStyle: a.source === 'manuell' && a.start?.endsWith('T12:00:00') ? undefined : 'short' }) : a.date}`, `<button class="btn icon ghost" data-act="menu" aria-label="Optionen">${icon('more')}</button>`, { r: `sport-${sportOfActivity(a)}:verlauf`, label: sportInfo(sportOfActivity(a)).name })}
       ${pts.length > 1 ? `<div class="card" style="padding:10px"><div class="route" id="ad-r">${routeSVG(pts, { privacy: 0, w: 640, h: 360 })}</div>
         <div class="row between" style="margin-top:8px"><label class="switch" style="min-height:0"><span class="small">Vorschau mit Privatzone (${pv} m)</span><input type="checkbox" id="ad-pv"></label></div></div>` : ''}
       <div class="grid4" style="margin-top:12px">${[['Distanz', a.distance_m ? fmtDist(a.distance_m, prefs().dist) : '–'], ['Dauer', a.duration_sec ? fmtDuration(a.duration_sec, true) : '–'], [a.sport === 'bike' ? 'Ø Tempo' : 'Ø Pace', a.distance_m && a.duration_sec ? (a.sport === 'bike' ? `${fmtNum(a.distance_m / a.duration_sec * 3.6, 1)} km/h` : fmtPace(a.duration_sec / (a.distance_m / 1000), prefs().dist)) : '–'], ['Bewegungszeit', st.moving_sec ? fmtDuration(st.moving_sec) : '–'], ['Anstieg', st.elev_gain_m != null ? `${fmtNum(st.elev_gain_m, 0)} m` : '–'], ['Ø / max. Puls', st.avg_hr ? `${st.avg_hr} / ${st.max_hr}` : '–'], ['RPE', a.rpe ?? '–']].map(([l, v]) => `<div class="tile metric"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
       ${st.gps_jumps || st.gaps ? `<p class="tiny" style="margin-top:6px">${st.gps_jumps ? `${st.gps_jumps} GPS-Sprünge ignoriert. ` : ''}${st.gaps ? `${st.gaps} Aufzeichnungslücken.` : ''}</p>` : ''}
       ${pts.some(p => p.ele != null) ? `<div class="card" style="margin-top:12px"><h3>Höhenprofil</h3><div id="ad-e" style="margin-top:6px"></div></div>` : ''}
       ${st.splits?.length ? `<div class="card" style="margin-top:12px"><h3>Kilometer-Splits</h3><table class="sets" style="margin-top:6px"><thead><tr><th>km</th><th>Zeit</th><th>Pace</th></tr></thead><tbody>${st.splits.map(s => `<tr><td>${s.km}</td><td class="tnum">${fmtDuration(s.sec, true)}</td><td class="tnum">${fmtPace(s.sec)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${a.intervals?.plan ? `<div class="card tight" style="margin-top:12px"><b>${icon('timer', 'width="16" height="16" style="vertical-align:-3px;color:var(--accent)"')} ${esc(a.intervals.plan)}</b>${a.intervals.rounds ? `<p class="small muted">${a.intervals.done_rounds ?? a.intervals.rounds} von ${a.intervals.rounds} Runden absolviert</p>` : ''}${a.template_id && store.get('templates', a.template_id) ? `<a class="btn small" style="margin-top:8px" href="#sport-play:${esc(a.template_id)}">${icon('play')}Workout erneut starten</a>` : ''}</div>` : ''}
       ${a.notes ? `<p class="card tight small" style="margin-top:12px">📝 ${esc(a.notes)}</p>` : ''}
       <p class="tiny" style="margin-top:12px">Quelle: ${esc(a.source)}${a.shoe_id ? ` · Schuh: ${esc(shoes().find(x => x.id === a.shoe_id)?.name || '')}` : ''}</p>`;
     const ec = el.querySelector('#ad-e');

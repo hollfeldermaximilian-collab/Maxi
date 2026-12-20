@@ -6,7 +6,7 @@ import { hash, deepCopy, WEEKDAYS_LONG } from './util.js';
 export const ENGINE_VERSION = 'plan-1.2';
 
 export const GOALS = {
-  strength: 'Kraft', hypertrophy: 'Muskelaufbau', endurance: 'Ausdauer', general: 'Allgemeine Fitness', hybrid: 'Hybrid'
+  strength: 'Kraft', hypertrophy: 'Muskelaufbau', fatloss: 'Abnehmen', endurance: 'Ausdauer', general: 'Allgemeine Fitness', hybrid: 'Hybrid'
 };
 export const LEVELS = { beginner: 'Einsteiger', intermediate: 'Fortgeschritten', advanced: 'Erfahren' };
 export const LEVEL_SKILL = { beginner: 1, intermediate: 2, advanced: 3 };
@@ -102,6 +102,11 @@ function schemeFor(v, slot, profile) {
     if (slot.main) { sets = 4; reps = [6, 10]; rest = 120; }
     else if (!iso) { sets = 3; reps = [8, 12]; rest = 105; }
     else { sets = 3; reps = [10, 15]; rest = 75; }
+  } else if (goal === 'fatloss') {
+    // Abnehmen: Krafttraining erhält die Muskulatur im Kaloriendefizit; etwas kürzere Pausen, mittlere Wiederholungen
+    if (slot.main) { sets = 3; reps = [8, 12]; rest = 90; }
+    else if (!iso) { sets = 3; reps = [10, 12]; rest = 75; }
+    else { sets = 3; reps = [12, 15]; rest = 60; }
   } else {
     if (slot.main) { sets = 3; reps = [6, 10]; rest = 120; }
     else if (!iso) { sets = 3; reps = [8, 12]; rest = 90; }
@@ -209,6 +214,7 @@ function allocateDayTypes(profile) {
   if (!sports.has('strength') && endSports.length) nEnd = days;
   else if (goal === 'endurance' && endSports.length) nEnd = days - (days <= 3 ? 1 : 2);
   else if (goal === 'hybrid' && endSports.length) nEnd = Math.floor(days / 2);
+  else if (goal === 'fatloss' && endSports.length) nEnd = days >= 5 ? 2 : days >= 3 ? 1 : 0;
   else if (endSports.length && days >= 4) nEnd = 1;
   let nMob = sports.has('mobility') && days >= 4 ? 1 : 0;
   let nStr = days - nEnd - nMob;

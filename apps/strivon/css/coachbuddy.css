@@ -1,0 +1,105 @@
+/* STRIVON-Coach: Figur in der Ecke, Sprechblase, Einführung (coachtour.js) und Chat-Kopf (views/coach.js).
+   Die Figur selbst („Strivon“, Panther) und ihre Stimmungen: css/strivon-coach.css + js/strivon-coach.js.
+   Hier nur der Wrapper: Größe (viewBox 360 × 400 → 0,9 : 1), Platz, Auftritt und Abgang. */
+
+/* --- Figur: freigestellt, ohne Kreis/Knopf/Rahmen – nur ein dezenter Schatten an der Figur selbst.
+   Platz (left/top) setzt coachbuddy.js: wechselnd an sicheren Stellen oder fest unten links / oben rechts. --- */
+.cb { position: fixed; z-index: 31; left: 0; top: 0; width: 58px; height: 64px; transition: opacity .2s, transform .2s; }
+body:has(#overlay:not([hidden])) .cb, .cb.cb-kb { display: none; }
+.cb-fig { display: block; width: 58px; height: 64px; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; appearance: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); transition: transform .15s; }
+:root[data-theme=light] .cb-fig { filter: drop-shadow(0 2px 3px rgba(16, 40, 24, .22)); }
+.cb-fig:hover { transform: translateY(-3px); }
+.cb-fig:active { transform: scale(.94); }
+.cb-fig:focus-visible { outline: 3px solid var(--accent); outline-offset: 0; border-radius: 16px; }
+.cb-fig svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.cb.cb-away { opacity: 0; visibility: hidden; transform: scale(.5); pointer-events: none; transition: opacity .2s, transform .2s, visibility 0s .2s; } /* fester Platz, aber gerade etwas Wichtiges darunter */
+/* Platz am Seitenende, damit die Figur unten nichts dauerhaft verdeckt; bei „fest oben rechts“ auch oben */
+body.cb-on .main { padding-bottom: calc(var(--nav-h) + 100px + var(--safe-b)); }
+body.cb-on.cb-fixtr .main { padding-top: calc(78px + var(--safe-t)); }
+@media (min-width: 900px) {
+  body.cb-on .main { padding-bottom: calc(110px + var(--safe-b)); }
+  body.cb-on.cb-fixtr .main { padding-top: calc(88px + var(--safe-t)); }
+}
+
+/* Auftritt: hereinhüpfen vom Rand, hochploppen, hereinschwingen; Abgang: wegploppen. Bei weniger Bewegung nur einblenden. */
+.cb.cb-enter.cb-hop { animation: cbHop .74s cubic-bezier(.3, .7, .4, 1) both; }
+.cb.cb-enter.cb-pop { animation: cbPop .54s cubic-bezier(.2, .9, .3, 1.25) both; transform-origin: 50% 100%; }
+.cb.cb-enter.cb-swing { animation: cbSwing .7s cubic-bezier(.3, .8, .4, 1) both; transform-origin: 50% 100%; }
+.cb.cb-enter.cb-fade { animation: cbFade .35s ease both; }
+.cb.cb-out.cb-pop { animation: cbOut .2s ease-in both; transform-origin: 50% 100%; }
+.cb.cb-out.cb-fade { animation: cbFadeOut .2s ease both; }
+@keyframes cbHop {
+  0% { opacity: 0; transform: translate(var(--cb-fx, -90px), var(--cb-fy, 0)); }
+  12% { opacity: 1; }
+  55% { transform: translate(0, -20px); }
+  74% { transform: translate(0, 0) scale(1.08, .88); }
+  88% { transform: translate(0, -5px) scale(.98, 1.03); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes cbPop { 0% { opacity: 0; transform: translateY(26px) scale(.2); } 60% { opacity: 1; transform: translateY(-6px) scale(1.14); } 80% { transform: scale(.95); } 100% { opacity: 1; transform: none; } }
+@keyframes cbSwing { 0% { opacity: 0; transform: rotate(var(--cb-rot, -75deg)) scale(.6); } 55% { opacity: 1; transform: rotate(calc(var(--cb-rot, -75deg) * -.16)) scale(1.04); } 80% { transform: rotate(calc(var(--cb-rot, -75deg) * .06)); } 100% { opacity: 1; transform: none; } }
+@keyframes cbOut { to { opacity: 0; transform: translateY(14px) scale(.4); } }
+@keyframes cbFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cbFadeOut { to { opacity: 0; } }
+:root.reduce-motion .cb.cb-enter.cb-fade { animation: cbFade .35s ease both !important; }
+:root.reduce-motion .cb.cb-out.cb-fade { animation: cbFadeOut .2s ease both !important; }
+
+/* --- Sprechblase: Position, Breite und Höhe setzt coachbuddy.js (immer komplett im Bild) --- */
+.cb-bubble { position: fixed; z-index: 32; left: 0; top: 0; width: max-content; box-sizing: border-box; overflow: visible; background: var(--surface); color: var(--ink); border: 1px solid var(--line2); border-radius: 18px; box-shadow: var(--shadow); }
+body:has(#overlay:not([hidden])) .cb-bubble { display: none; }
+.cb-say { display: grid; gap: 3px; width: 100%; max-height: inherit; overflow: auto; box-sizing: border-box; padding: 11px 42px 12px 14px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1.4; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.cb-say:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.cb-name { font: 800 11px var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--acc-text); }
+.cb-x { position: absolute; top: 4px; right: 4px; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink3); cursor: pointer; }
+.cb-x:hover { background: var(--raised); color: var(--ink); }
+.cb-x svg { width: 16px; height: 16px; }
+.cb-arrow { position: absolute; width: 14px; height: 14px; background: var(--surface); border: 1px solid var(--line2); transform: rotate(45deg); pointer-events: none; }
+.cb-bubble[data-side=top] .cb-arrow { bottom: -8px; left: calc(var(--cb-ax, 24px) - 7px); border-width: 0 1px 1px 0; }
+.cb-bubble[data-side=bottom] .cb-arrow { top: -8px; left: calc(var(--cb-ax, 24px) - 7px); border-width: 1px 0 0 1px; }
+.cb-bubble[data-side=right] .cb-arrow { left: -8px; top: calc(var(--cb-ay, 24px) - 7px); border-width: 0 0 1px 1px; }
+.cb-bubble[data-side=left] .cb-arrow { right: -8px; top: calc(var(--cb-ay, 24px) - 7px); border-width: 1px 1px 0 0; }
+.cb-bubble.cb-in { animation: cbPop .26s cubic-bezier(.2, .9, .3, 1.2); }
+.cb-bubble[data-side=top].cb-in { transform-origin: var(--cb-ax, 24px) 100%; }
+.cb-bubble[data-side=bottom].cb-in { transform-origin: var(--cb-ax, 24px) 0; }
+@keyframes cbPop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+
+/* --- Einführung (coachtour.js) --- */
+.ct { position: fixed; inset: 0; z-index: 61; } /* über Hinweisen (Toasts), damit nichts die Knöpfe verdeckt */
+.ct-mask { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ct-shade { fill: rgba(0, 0, 0, .66); }
+:root[data-theme=light] .ct-shade { fill: rgba(10, 24, 16, .55); }
+.ct-ring { fill: none; stroke: var(--accent-fill); stroke-width: 2.5; animation: ctRing 1.6s ease-in-out infinite; }
+@keyframes ctRing { 50% { stroke-opacity: .35; } }
+.ct-card { position: absolute; box-sizing: border-box; width: min(380px, calc(100vw - 20px - var(--safe-l, 0px) - var(--safe-r, 0px))); max-height: calc(100dvh - 20px - var(--safe-t) - var(--safe-b)); overflow: auto; background: var(--surface); color: var(--ink); border: 1px solid var(--line2); border-radius: 22px; box-shadow: 0 18px 50px rgba(0, 0, 0, .45); padding: 16px; display: grid; gap: 10px; }
+.ct-top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 12px; padding-bottom: 4px; }
+.ct-fig { width: 106px; height: 118px; flex: none; }
+.ct-fig svg { display: block; width: 100%; height: 100%; }
+.ct-card h2 { font-size: 20px; }
+.ct-step { font-size: 12px; color: var(--ink3); font-weight: 600; margin-bottom: 4px; }
+.ct-text { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink2); }
+.ct-dots { display: flex; gap: 6px; justify-content: center; }
+.ct-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line2); }
+.ct-dots i.on { background: var(--accent-fill); width: 18px; border-radius: 4px; }
+.ct-btns { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.ct-btns .btn { min-height: 44px; }
+.ct-skipb { position: absolute; top: 8px; right: 8px; min-height: 34px !important; padding: 0 10px; font-size: 13px; color: var(--ink3); }
+@media (max-width: 360px) { .ct-fig { width: 83px; height: 92px; } .ct-card { padding: 14px; } .ct-card h2 { font-size: 18px; } .ct-btns .btn { padding: 0 16px; } }
+@media (max-height: 640px) { .ct-fig { width: 76px; height: 84px; } }
+@media (max-height: 520px) { .ct-fig { width: 76px; height: 84px; } .ct-card { gap: 8px; padding: 12px 14px; } .ct-text { font-size: 14px; } }
+
+/* --- Chat-Kopf mit Figur, lokale Antworten, Plan-Fragen --- */
+.cc-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.cc-head .cc-fig { width: 50px; height: 56px; flex: none; }
+.cc-head .cc-fig svg { display: block; width: 100%; height: 100%; }
+.cc-head b { display: block; font: 800 17px var(--display); }
+.cc-src { display: block; margin-top: 6px; font-size: 11px; color: var(--ink3); }
+.cc-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
+.cc-links .chip { text-decoration: none; }
+.cc-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; white-space: normal; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cb-bubble.cb-in, .ct-ring { animation: none; }
+  .cb-fig { transition: none; }
+  .cb.cb-enter.cb-hop, .cb.cb-enter.cb-pop, .cb.cb-enter.cb-swing { animation: cbFade .35s ease both; }
+}
+:root.reduce-motion .cb-bubble.cb-in, :root.reduce-motion .ct-ring { animation: none; }

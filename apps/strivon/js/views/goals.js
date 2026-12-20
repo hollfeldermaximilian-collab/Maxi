@@ -2,7 +2,7 @@
 // getrennt für Trainings- und Ruhetage, inkl. Wasser. Der Mensch bestätigt immer, bevor etwas gespeichert wird.
 import { icon, esc, openSheet, toast } from '../ui.js';
 import { store } from '../store.js';
-import { prefs, setPrefs } from '../app.js';
+import { prefs, setPrefs, profile } from '../app.js';
 import { parseNum } from '../core/util.js';
 import { fmtNum } from '../core/units.js';
 import { goalEstimate, guardGoals, NUTRI_GOALS } from '../core/body.js';
@@ -59,7 +59,8 @@ export function goalsSheet() {
   const gm = store.meta('nutritionGoalsMeta', {}) || {};
   const np = store.meta('nutritionPrefs', {});
   const p = prefs();
-  let goal = gm.goal || 'maintain';
+  // Trainingsziel „Abnehmen“ → Ernährungsziel „Fett verlieren“ vorgewählt (änderbar)
+  let goal = gm.goal || (profile()?.goal === 'fatloss' ? 'lose' : 'maintain');
   let result = null;
   const ai = aiAvailable();
   const fields = (pre, src) => `<div class="grid2">${KEYS.map(([k, l, u]) => `<label class="field"><span>${l} (${u})</span><input class="input" name="${pre}${k}" inputmode="numeric" value="${src?.[k] ?? (k === 'water_ml' && pre === 't_' ? (p.waterGoal || '') : '')}" placeholder="kein Ziel"></label>`).join('')}</div>`;

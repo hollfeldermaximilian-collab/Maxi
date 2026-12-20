@@ -3,6 +3,7 @@
 // Zyklus: Opt-in mit Einwilligung, standardmäßig nur auf diesem Gerät, jederzeit löschbar.
 import { icon, esc, openSheet, toast, confirmDialog } from '../ui.js';
 import { store } from '../store.js';
+import { cap } from '../platform.js';
 import { app, loadCatalog, consent, setConsent } from '../app.js';
 import { localDate, addDays, parseLocalDate, daysBetween } from '../core/util.js';
 import { analyze, MIN_PAIRS, METHOD_TEXT, OUTCOMES, outcomeFmt, predFmt } from '../core/correlate.js';
@@ -153,7 +154,7 @@ function groupBars(f) {
 
 // ------------------------------------------------------------------ Ansicht: Zyklus
 export function cycleView(el) {
-  let where = 'device', agreed = false;
+  let where = cap.uid ? 'account' : 'device', agreed = false; // Standard: im Konto, auf jedem Gerät
   const draw = () => {
     const d = loadCycle();
     if (!d) return drawIntro();
@@ -166,9 +167,9 @@ export function cycleView(el) {
         <div><h3>Was du bekommst</h3><ul class="small" style="margin-top:6px"><li>Geschätzte Phase und nächster Periodenbeginn als Spanne – aus <b>deinem eigenen</b> Mittelwert.</li><li>Symptome und Energie in Sekunden eintragen.</li><li>Einen sanften Trainingshinweis passend zu Phase und Tagesform.</li><li>Optional: ob deine Trainingsleistung bei dir mit der Periode zusammenhängt.</li></ul></div>
         <div><h3>Was es nicht ist</h3><p class="small muted" style="margin-top:6px">${esc(DISCLAIMER)}</p></div>
         <div class="field"><span>Speicherort</span><div class="seg" role="radiogroup">
-          <button type="button" data-act="where" data-w="device" aria-pressed="${where === 'device'}">Nur dieses Gerät</button>
-          <button type="button" data-act="where" data-w="account" aria-pressed="${where === 'account'}">Mit Konto synchronisieren</button></div>
-          <p class="tiny" style="margin-top:6px">${where === 'device' ? 'Standard. Bleibt in diesem Browser, wird nicht synchronisiert und ist nicht im allgemeinen Export. Werden die Browserdaten gelöscht, sind auch die Zyklusdaten weg.' : 'Wird wie deine anderen Daten privat gespeichert und auf deine Geräte synchronisiert. Wird nie an KI oder Community weitergegeben.'}</p></div>
+          <button type="button" data-act="where" data-w="account" aria-pressed="${where === 'account'}">In meinem Konto</button>
+          <button type="button" data-act="where" data-w="device" aria-pressed="${where === 'device'}">Nur dieses Gerät</button></div>
+          <p class="tiny" style="margin-top:6px">${where === 'device' ? 'Bleibt nur in diesem Browser, wird nicht synchronisiert und ist nicht im allgemeinen Export. Werden die Browserdaten gelöscht, sind auch die Zyklusdaten weg.' : 'Standard. Verschlüsselt in deinem Konto gespeichert und auf all deinen Geräten sichtbar. Wird nie an KI, Community oder Dritte weitergegeben.'}</p></div>
         <label class="ins-consent"><input type="checkbox" id="cy-ok" ${agreed ? 'checked' : ''}><span class="small">Ich willige ein, dass STRIVON meine Zyklusdaten (Gesundheitsdaten) für diese Auswertung speichert. Widerruf jederzeit unter Profil › Datenschutz, Löschen jederzeit hier.</span></label>
         <button class="btn primary" data-act="enable" ${agreed ? '' : 'disabled'}>${icon('check')}Zyklus-Tracking starten</button></div>`;
     const cb = el.querySelector('#cy-ok'), b = el.querySelector('[data-act=enable]');

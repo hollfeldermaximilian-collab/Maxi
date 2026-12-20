@@ -10,6 +10,7 @@ import { normalize } from '../core/nutrition.js';
 import { parsePlanText, fromStructured, buildImportedPlan, assignWeekdays, reviewStats, norm, PHOTO_PROMPT } from '../core/planimport.js';
 import { pageHead, delegate, aiAvailable, aiImages, aiErrorText, aiMissingNote } from './common.js';
 import { loadingBar } from '../loader.js';
+import { dictate, canDictate, isDictating, stopDictation } from '../dictation.js';
 
 const DRAFT = 'importDraft';
 const EXAMPLE = `Tag 1: Oberkörper
@@ -24,7 +25,6 @@ Rumänisches Kreuzheben 3x8
 Beinpresse 3x12
 Plank 3x45s`;
 
-const SR = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
 const restTxt = s => s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min` : `${s} s`;
 
 function schemeText(it) {
@@ -43,7 +43,6 @@ export async function planImportView(el) {
   await loadCatalog();
   const saved = store.meta(DRAFT, null);
   const st = { mode: saved?.mode || 'text', text: saved?.text || '', parsed: null, method: 'text', listening: false, busy: false, imgs: null };
-  let rec = null;
   const aliases = () => store.meta('importAliases', {}) || {};
   const saveDraft = () => store.setMeta(DRAFT, { mode: st.mode, text: st.text.slice(0, 8000) });
 
@@ -58,7 +57,7 @@ export async function planImportView(el) {
         <textarea class="input pi-text" id="pi-text" rows="12" placeholder="${esc(EXAMPLE)}" aria-label="Trainingsplan als Text">${esc(st.text)}</textarea>
         <div class="row between" style="margin-top:10px"><button class="btn small ghost" data-act="example">${icon('copy')}Beispiel einfügen</button><button class="btn primary" data-act="parse" ${st.text.trim() ? '' : 'disabled'}>${icon('check')}Erkennen</button></div>`;
     } else if (st.mode === 'voice') {
-      const ok = !!SR();
+      const ok = canDictate();
       body = ok ? `<p class="small muted">Sprich deinen Plan, z. B. „Tag 1 Push. Bankdrücken 4 mal 8 mit 60 Kilo, Pause 2 Minuten. Dann Schulterdrücken 3 mal 10.“</p>
         <div class="pi-mic"><button class="btn ${st.listening ? 'danger' : 'primary'} pi-micbtn" data-act="mic" aria-pressed="${st.listening}">${icon(st.listening ? 'pause' : 'mic')}${st.listening ? 'Aufnahme beenden' : 'Aufnahme starten'}</button>
           ${st.listening ? '<span class="pi-live" role="status"><i></i>Hört zu …</span>' : ''}</div>
@@ -138,26 +137,14 @@ export async function planImportView(el) {
     setParsed(parsePlanText(t, app.catalog, { aliases: aliases(), spoken: st.mode === 'voice' }), st.mode === 'voice' ? 'dictation' : 'text');
   }
   function toggleMic() {
-    if (st.listening) { try { rec?.stop(); } catch { /* */ } return; }
-    const C = SR(); if (!C) return;
-    rec = new C(); rec.lang = 'de-DE'; rec.continuous = true; rec.interimResults = true;
-    const base = st.text ? st.text.replace(/\s*$/, '\n') : '';
-    let finalTxt = '';
-    rec.onresult = e => {
-      let interim = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) finalTxt += r[0].transcript.trim() + '. '; else interim += r[0].transcript;
-      }
-      st.text = base + finalTxt + interim;
-      const ta = el.querySelector('#pi-text'); if (ta) ta.value = st.text;
-    };
-    rec.onerror = e => {
-      const msg = { 'not-allowed': 'Mikrofon nicht freigegeben – bitte in den Browser-Einstellungen erlauben.', 'service-not-allowed': 'Spracherkennung ist in dieser Ansicht nicht erlaubt.', 'no-speech': 'Nichts gehört – bitte nochmal versuchen.', network: 'Spracherkennung braucht hier eine Internetverbindung.', 'audio-capture': 'Kein Mikrofon gefunden.' }[e.error] || 'Spracherkennung abgebrochen.';
-      toast(msg, { type: 'err' });
-    };
-    rec.onend = () => { st.listening = false; rec = null; saveDraft(); draw(); };
-    try { rec.start(); st.listening = true; draw(); } catch { toast('Spracherkennung konnte nicht starten.', { type: 'err' }); }
+    if (isDictating()) { stopDictation(); return; }
+    // Diktat über dictation.js: Frist, Stopp-Knopf, kein Einfrieren bei doppelten Ergebnissen (iOS)
+    const op = dictate({
+      base: st.text ? st.text.replace(/\s*$/, '\n') : '', joiner: '. ', maxMs: 180000, silenceMs: 30000,
+      onText: t => { st.text = t; const ta = el.querySelector('#pi-text'); if (ta) ta.value = t; const b = el.querySelector('[data-act="parse"]'); if (b) b.disabled = !t.trim(); },
+      onDone: t => { st.listening = false; st.text = t; saveDraft(); if (!st.parsed && st.mode === 'voice') draw(); }
+    });
+    if (op) { st.listening = true; draw(); }
   }
   async function readPhoto(file) {
     if (!file || st.busy) return;
@@ -211,7 +198,7 @@ export async function planImportView(el) {
   draw();
   if (aiAvailable()) aiImages().then(ok => { st.imgs = ok; if (st.mode === 'photo' && !st.parsed) draw(); });
   const off = delegate(el, {
-    mode: b => { if (st.listening) { try { rec?.stop(); } catch { /* */ } } st.mode = b.dataset.m; saveDraft(); draw(); },
+    mode: b => { if (isDictating()) stopDictation(); st.mode = b.dataset.m; saveDraft(); draw(); },
     example: () => { st.text = EXAMPLE; saveDraft(); draw(); },
     parse: () => parseText(),
     mic: () => toggleMic(),
@@ -237,5 +224,5 @@ export async function planImportView(el) {
   };
   el.addEventListener('input', onInput);
   el.addEventListener('change', onChange);
-  return () => { off(); el.removeEventListener('input', onInput); el.removeEventListener('change', onChange); try { rec?.abort(); } catch { /* */ } };
+  return () => { off(); el.removeEventListener('input', onInput); el.removeEventListener('change', onChange); if (isDictating()) stopDictation(); };
 }
