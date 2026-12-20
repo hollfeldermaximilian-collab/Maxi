@@ -66,25 +66,33 @@ Identifiers → Services ID → Sign In with Apple → Configure → als Primary
 3. **Schlüssel herunterladen** (`AuthKey_XXXXXXXXXX.p8`). Das geht **nur einmal**, also gut aufbewahren.
 4. Notieren: **Schlüssel-ID** (Key ID) und oben auf der Seite die **Aussteller-ID** (Issuer ID).
 5. **Team-ID**: <https://developer.apple.com/account> → Mitgliedschaft → „Team ID“ (10 Zeichen).
-6. Die `.p8`-Datei in Base64 umwandeln. Dafür **kein** Online-Werkzeug benutzen, die Datei ist ein Schlüssel!
-   - Windows (PowerShell): `[Convert]::ToBase64String([IO.File]::ReadAllBytes("AuthKey_XXXXXXXXXX.p8")) | Set-Clipboard`
-   - Mac/Linux: `base64 -i AuthKey_XXXXXXXXXX.p8 | tr -d '\n'`
-7. GitHub → Repository **maxi** → **Settings** → **Secrets and variables** → **Actions**.
-   Unter **Secrets** (geheim, auch im öffentlichen Repo nicht sichtbar) anlegen:
+6. Inhalt der `.p8`-Datei kopieren. Er beginnt mit `-----BEGIN PRIVATE KEY-----` und endet mit `-----END PRIVATE KEY-----`.
+   - **iPhone:** Safari lädt die Datei nach **Dateien › Downloads**. Datei lange drücken › **Umbenennen** in
+     `AuthKey.txt` › antippen (Vorschau zeigt den Text) › Text markieren › **Alles auswählen** › **Kopieren**.
+     Danach die Datei sicher aufbewahren, z. B. in einem Passwort-Manager.
+   - **Computer:** die Datei mit einem Texteditor öffnen und alles kopieren.
+
+   Gehen beim Einfügen die Zeilenumbrüche verloren, ist das egal: Der Workflow stellt die Form selbst wieder her.
+   Statt des Rohtexts geht auch Base64 als Secret `ASC_KEY_P8_BASE64`.
+7. GitHub (geht auch in der GitHub-App bzw. in Safari am iPhone) → Repository **maxi** → **Settings** →
+   **Secrets and variables** → **Actions**. Unter **Secrets** (geheim, auch im öffentlichen Repo nicht
+   sichtbar) anlegen:
 
    | Secret | Inhalt |
    |---|---|
    | `ASC_KEY_ID` | Schlüssel-ID |
    | `ASC_ISSUER_ID` | Aussteller-ID |
-   | `ASC_KEY_P8_BASE64` | Base64-Text aus Punkt 6 |
+   | `ASC_KEY_P8` | kompletter Text der `.p8`-Datei (Punkt 6), alternativ `ASC_KEY_P8_BASE64` |
    | `APPLE_TEAM_ID` | Team-ID |
 
-   Unter **Variables** (nicht geheim, nur wenn abweichend):
+   Unter **Variables** (Reiter „Variables“, nicht geheim, nur wenn abweichend):
 
    | Variable | Inhalt |
    |---|---|
    | `STRIVON_SERVER_URL` | z. B. `https://malinpaulainvestieren.com` oder deine STRIVON-Domain (nur `https://`, ohne Pfad) |
    | `STRIVON_BUNDLE_ID` | nur falls nicht `de.strivon.app` |
+
+   Fehlt ein Secret, bricht der Upload-Lauf **vor** dem Bauen ab und nennt im Protokoll genau, welches fehlt.
 
 **Niemals** die `.p8`-Datei oder ihren Inhalt ins Repo legen: Das Repo ist öffentlich.
 

@@ -102,17 +102,22 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           missing=""
-          for n in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 APPLE_TEAM_ID; do
+          for n in ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID; do
             [ -n "${!n}" ] || missing="$missing $n"
           done
+          if [ -z "$ASC_KEY_P8" ] && [ -z "$ASC_KEY_P8_BASE64" ]; then
+            missing="$missing ASC_KEY_P8 (Inhalt der .p8-Datei; alternativ ASC_KEY_P8_BASE64)"
+          fi
           if [ -n "$missing" ]; then
-            echo "::error::Fehlende GitHub-Secrets:$missing (siehe docs/IOS.md, Schritt 3)"
+            echo "::error::Fehlende GitHub-Secrets:$missing – Repo › Settings › Secrets and variables › Actions (siehe docs/IOS.md, Schritt 3)"
             exit 1
           fi
+          echo "Secrets vollständig. Bundle-ID: $STRIVON_BUNDLE_ID · Server: $STRIVON_SERVER_URL"
 
       - name: Abhängigkeiten
         run: npm ci --no-audit --no-fund
@@ -126,11 +131,27 @@ jobs:
       - name: API-Schlüssel bereitstellen
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
-          echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
-          chmod 600 "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+          key="$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+          umask 077
+          if [ -n "$ASC_KEY_P8" ]; then
+            printf '%s\n' "$ASC_KEY_P8" > "$key"
+          else
+            printf '%s' "$ASC_KEY_P8_BASE64" | tr -d ' \r\n' | base64 --decode > "$key"
+          fi
+          # Beim Einfügen am Handy gehen Zeilenumbrüche manchmal verloren: PEM-Form wiederherstellen
+          if ! grep -qx -- "-----BEGIN PRIVATE KEY-----" "$key"; then
+            body=$(tr -d ' \r\n\t' < "$key" | sed -e 's/-----BEGINPRIVATEKEY-----//' -e 's/-----ENDPRIVATEKEY-----//')
+            { echo "-----BEGIN PRIVATE KEY-----"; echo "$body" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$key"
+          fi
+          if ! openssl pkey -in "$key" -noout 2>/dev/null; then
+            echo "::error::Der App-Store-Connect-Schlüssel ist ungültig. ASC_KEY_P8 muss den kompletten Inhalt der .p8-Datei enthalten, von -----BEGIN PRIVATE KEY----- bis -----END PRIVATE KEY-----."
+            exit 1
+          fi
+          echo "Schlüssel ${ASC_KEY_ID} bereit."
 
       - name: Archiv bauen (signiert)
         env:
