@@ -156,12 +156,21 @@ main() {
       key="${line%%=*}"
       ! grep -q "^${key}=" "$ENV_FILE" || continue
       case "$key" in *PASSWORD*|*SECRET*|*PASSPHRASE*) continue ;; esac  # Geheimnisse nie aus der Vorlage
+      # Kommentar am Zeilenende nicht übernehmen: Docker liest "KEY=   # Text" als Wert "# Text"
+      if [[ "$line" =~ ^([A-Z][A-Z0-9_]*=)([^\"\'#[:space:]]([^\"\'#]*[^\"\'#[:space:]])?)?[[:space:]]+#.*$ ]]; then
+        line="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+      fi
       if [ "$DRY_RUN" = 1 ]; then printf '    [dry-run] .env += %s\n' "$line"; else printf '%s\n' "$line" >> "$ENV_FILE"; fi
       added=$((added + 1))
     done < <(grep -E '^[A-Z][A-Z0-9_]*=' "$INSTALL_DIR/.env.production.example")
     [ "$DRY_RUN" = 1 ] || chmod 600 "$ENV_FILE"
   fi
   ok "$added neue Einstellung(en) mit Standardwert ergänzt"
+  # Früher ergänzte Zeilen der Form "KEY=   # Text" reparieren (Docker hätte "# Text" als Wert gelesen)
+  if [ -f "$ENV_FILE" ] && grep -Eq '^[A-Z][A-Z0-9_]*=[[:space:]]+#' "$ENV_FILE"; then
+    if [ "$DRY_RUN" = 1 ]; then info "[dry-run] Kommentar-Werte in .env leeren"
+    else sed -i -E 's/^([A-Z][A-Z0-9_]*=)[[:space:]]+#.*$/\1/' "$ENV_FILE"; chmod 600 "$ENV_FILE"; ok "Einstellungen ohne Wert repariert (Kommentar entfernt)"; fi
+  fi
   # Anzeigename: frühere Standards „malinpaulainvestieren“ / „Malin Paula Investieren“ → „malinpaulainvestieren“
   # (selbst gewählte Namen bleiben)
   if [ -f "$ENV_FILE" ] && grep -Eq '^APP_NAME="?(malinpaulainvestieren|Malin Paula Investieren)"?$' "$ENV_FILE"; then

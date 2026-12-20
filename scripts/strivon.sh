@@ -67,9 +67,20 @@ ask() {
   printf -v "$__var" '%s' "${ans:-$def}"
 }
 
+# Docker liest "KEY=   # Text" als Wert "# Text" (dann startet Caddy nicht). Solche Zeilen und Kommentare hinter
+# ungequoteten STRIVON-Werten entfernen – gequotete Werte bleiben unberührt.
+env_bereinigen() {
+  local muster='^(MI_SEITE|STRIVON_[A-Z_]+)=([^"'"'"'#[:space:]]([^"'"'"'#]*[^"'"'"'#[:space:]])?)?[[:space:]]+#'
+  grep -Eq "$muster" "$ENV_FILE" || return 0
+  sed -i -E "s/${muster}.*\$/\\1=\\2/" "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+  ok "Kommentare aus den STRIVON-Einstellungen in $ENV_FILE entfernt"
+}
+
 need_root() { [ "$(id -u)" = 0 ] || die "Bitte als root ausführen."; }
 need_install() {
   [ -f "$ENV_FILE" ] || die "$ENV_FILE fehlt – ist das die Server-Installation? (SHAREVANE_DIR setzen)"
+  env_bereinigen
   [ -d "$DIR/apps/strivon" ] || die "apps/strivon fehlt – zuerst: malinpaulainvestieren update"
 }
 
