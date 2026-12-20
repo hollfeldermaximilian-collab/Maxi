@@ -8,6 +8,9 @@ Normalisierung: Großbuchstaben, alles außer A–Z und 0–9 entfernt (STRV-35T
 
 Stripe (erst nach `strivon bezahlung` und `strivon verkauf an`): Checkout (Abo Monat/Jahr, Lifetime als Einmalzahlung),
 Webhook mit HMAC-Prüfung der Stripe-Signatur, Kundenportal zum Kündigen (§ 312k BGB).
+
+iOS-App: Käufe über Apple (StoreKit 2, appstore.py) sind eine eigene Quelle ('apple') und unabhängig vom Beta-Schalter
+`verkauf` – gekündigt/verwaltet wird ein Apple-Abo nur in den iPhone-Einstellungen, nie vom Server.
 """
 from __future__ import annotations
 
@@ -27,7 +30,7 @@ import requests
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
-from . import data, db
+from . import appstore, data, db
 from .config import settings
 from .data import json_body
 from .security import ApiError, check_csrf, client_ip, origin_of, rate_ok, require_user
@@ -170,7 +173,16 @@ def state(c, user_id: str) -> dict:
         "abo_laeuft": renewing,  # verlängert sich automatisch (Stripe)
         "kuendigt_zum": _iso(st["until"]) if st and st["kuendigt"] and st["until"] and _active(st, now) else None,
         "verwaltbar": bool(st and st["stripe_customer"]),
+        "apple": _apple(c, user_id, rs, now),
     }
+
+
+def _apple(c, user_id: str, rs: list[dict], now: dt.datetime) -> dict:
+    """Für die iOS-App: Käufe über Apple möglich?, Produkt-IDs, appAccountToken (uuid5 je Konto) und Stand des Apple-Abos."""
+    ap = next((r for r in rs if r["source"] == "apple" and _active(r, now)), None)
+    return {**appstore.info(c, user_id), "premium": ap is not None,
+            "laeuft": bool(ap and ap["plan"] in ("monat", "jahr") and not ap["kuendigt"]),
+            "kuendigt_zum": _iso(ap["until"]) if ap and ap["kuendigt"] and ap["until"] else None}
 
 
 def is_premium(c, user_id: str) -> bool:
@@ -237,7 +249,8 @@ def export(c, user_id: str) -> dict:
     return {"berechtigungen": [{"quelle": r["source"], "plan": r["plan"], "bis": _iso(r["until"]), "status": r["status"],
                                 "kuendigt": r["kuendigt"], "stripe_kunde": r["stripe_customer"],
                                 "stripe_abo": r["stripe_subscription"], "geaendert": _iso(r["updated_at"])} for r in rs],
-            "eingeloeste_codes": [_iso(u["used_at"]) for u in uses]}
+            "eingeloeste_codes": [_iso(u["used_at"]) for u in uses],
+            "apple_kaeufe": appstore.export(c, user_id)}
 
 
 def forget(c, user_id: str) -> None:

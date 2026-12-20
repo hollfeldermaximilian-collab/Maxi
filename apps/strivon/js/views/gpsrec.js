@@ -3,13 +3,15 @@
 // optional Intervall-Führung aus einer Vorlage (templates[id].steps). Strecke als SVG-Linie (keine Kartendienste).
 // Läuft weiter, wenn man in der App eine andere Seite öffnet (kleine Leiste oben führt zurück).
 // Ehrlich: iPhone/Safari stoppt GPS, wenn der Bildschirm gesperrt ist oder die App im Hintergrund liegt.
+// In der iOS-App läuft das GPS über das Plugin BackgroundGeolocation weiter, auch bei gesperrtem Bildschirm.
 import { icon, esc, toast, confirmDialog, haptic } from '../ui.js';
 import { store } from '../store.js';
 import { prefs, SPORTS, grantXP } from '../app.js';
 import { localDate, uid } from '../core/util.js';
 import { fmtNum, fmtDist, fmtDuration, fmtPace } from '../core/units.js';
 import { haversine, routePath } from '../core/gpx.js';
-import { standalone } from '../platform.js';
+import { standalone, native } from '../platform.js';
+import { gpsBeobachten, gpsEinstellungen, nativeLocToPos } from '../native.js';
 import { pageHead, delegate } from './common.js';
 import { go } from '../main.js';
 
@@ -120,14 +122,31 @@ function onPosError(e) {
   notify();
 }
 
-function startWatch() {
-  if (R.watch != null || !navigator.geolocation) return;
+function startWebWatch() {
+  if (!navigator.geolocation) { R.err = 'unavailable'; notify(); return; }
   try { R.watch = navigator.geolocation.watchPosition(onPosition, onPosError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); } catch { R.err = 'unavailable'; }
 }
-function stopWatch() { if (R.watch != null) { try { navigator.geolocation.clearWatch(R.watch); } catch { /* */ } R.watch = null; } }
+function startWatch() {
+  if (R.watch != null) return;
+  if (!native()) { startWebWatch(); return; }
+  const token = R.watch = { native: true, stop: null, dead: false };
+  gpsBeobachten(loc => { const p = nativeLocToPos(loc); if (p && !token.dead) onPosition(p); },
+    e => { if (token.dead) return; onPosError({ code: e?.code === 'NOT_AUTHORIZED' || /not.?auth|denied/i.test(e?.message || '') ? 1 : 2 }); })
+    .then(stop => {
+      if (token.dead) { stop?.(); return; }
+      if (stop) { token.stop = stop; return; }
+      if (R.watch === token) { R.watch = null; startWebWatch(); } // Plugin fehlt: wie im Web
+    });
+}
+function stopWatch() {
+  const w = R.watch; if (w == null) return;
+  R.watch = null;
+  if (typeof w === 'object' && w.native) { w.dead = true; w.stop?.(); return; }
+  try { navigator.geolocation.clearWatch(w); } catch { /* */ }
+}
 
 async function wakeOn() {
-  if (!('wakeLock' in navigator) || R.wake) return;
+  if (native() || !('wakeLock' in navigator) || R.wake) return; // App: GPS läuft auch bei gesperrtem Bildschirm
   try { R.wake = await navigator.wakeLock.request('screen'); R.wake.addEventListener('release', () => { R.wake = null; notify(); }); } catch { R.wake = null; }
   notify();
 }
@@ -276,7 +295,7 @@ export function recordView(el, param) {
   const [pSport, pTpl] = String(param || '').split(':');
   let sport = REC_SPORTS.includes(pSport) ? pSport : (pSport === 'walk' || pSport === 'hike' ? pSport : 'run');
   const tplId = pTpl || null;
-  const canGps = standalone() && !!navigator.geolocation && window.isSecureContext !== false;
+  const canGps = native() || (standalone() && !!navigator.geolocation && window.isSecureContext !== false);
   let perm = null, built = null;
 
   // Nach Neuladen: unterbrochene Aufzeichnung anbieten
@@ -284,7 +303,7 @@ export function recordView(el, param) {
     const s = saved();
     if (s && s.v === 1) { R.st = s; R.restored = s.status !== 'stopped'; if (R.restored && s.status === 'running') { s.status = 'paused'; s.pausedAt = s.updated || Date.now(); } }
   }
-  if (canGps && navigator.permissions?.query) navigator.permissions.query({ name: 'geolocation' }).then(p => { perm = p.state; p.onchange = () => { perm = p.state; draw(); }; if (!R.st) draw(); }).catch(() => {});
+  if (canGps && !native() && navigator.permissions?.query) navigator.permissions.query({ name: 'geolocation' }).then(p => { perm = p.state; p.onchange = () => { perm = p.state; draw(); }; if (!R.st) draw(); }).catch(() => {});
 
   const back = { r: 'endurance', label: 'Ausdauer' };
   const draw = () => {
@@ -323,10 +342,11 @@ export function recordView(el, param) {
       </div></div>
       ${perm === 'denied' || R.err === 'denied' ? deniedNote() : ''}
       <button class="btn primary rec-start" data-act="start">${icon('play')}Start</button>
-      <p class="small muted rec-honest">${icon('info', 'width="14" height="14"')} Wichtig auf dem iPhone: Bildschirm anlassen und STRIVON im Vordergrund lassen. Wird gesperrt oder die App gewechselt, pausiert Safari das GPS – die Aufzeichnung macht danach weiter, die Lücke wird als gerade Linie gezählt und markiert. ${'wakeLock' in navigator ? 'STRIVON hält den Bildschirm während der Aufzeichnung an.' : 'Dieser Browser kann den Bildschirm nicht anhalten – bitte die automatische Sperre in den Einstellungen für die Zeit verlängern.'}</p>`;
+      ${native() ? `<p class="small muted rec-honest">${icon('info', 'width="14" height="14"')} Die Aufzeichnung läuft auch bei gesperrtem Bildschirm weiter – iOS zeigt dann oben eine blaue Standort-Anzeige. Beim ersten Start fragt iOS nach dem Standort: „Beim Verwenden der App“ reicht.</p>` : `<p class="small muted rec-honest">${icon('info', 'width="14" height="14"')} Wichtig auf dem iPhone: Bildschirm anlassen und STRIVON im Vordergrund lassen. Wird gesperrt oder die App gewechselt, pausiert Safari das GPS – die Aufzeichnung macht danach weiter, die Lücke wird als gerade Linie gezählt und markiert. ${'wakeLock' in navigator ? 'STRIVON hält den Bildschirm während der Aufzeichnung an.' : 'Dieser Browser kann den Bildschirm nicht anhalten – bitte die automatische Sperre in den Einstellungen für die Zeit verlängern.'}</p>`}`;
   }
 
   function deniedNote() {
+    if (native()) return `<div class="note warn" style="margin-top:12px"><b>Standort ist für STRIVON gesperrt.</b> Einstellungen › STRIVON › Standort › „Beim Verwenden der App“ und „Genauer Standort“ einschalten.<div class="row" style="margin-top:8px"><button class="btn small" data-act="gpssettings">${icon('settings')}Einstellungen öffnen</button></div></div>`;
     return `<div class="note warn" style="margin-top:12px"><b>Standort ist gesperrt.</b> iPhone: Einstellungen › Datenschutz & Sicherheit › Ortungsdienste › Safari-Websites (bzw. STRIVON) › „Beim Verwenden der App“ und „Genauer Standort“ an. Android/Chrome: Schloss-Symbol in der Adresszeile › Berechtigungen › Standort erlauben. Danach diese Seite neu laden.</div>`;
   }
 
@@ -437,6 +457,7 @@ export function recordView(el, param) {
 
   const off = delegate(el, {
     sport: b => { sport = b.dataset.k; draw(); },
+    gpssettings: () => gpsEinstellungen(),
     start: async () => {
       if (perm === 'denied') { toast('Standortzugriff ist gesperrt – siehe Hinweis.', { type: 'err' }); return; }
       begin(sport, tplId);

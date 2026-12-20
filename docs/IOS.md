@@ -101,11 +101,14 @@ Identifiers → Services ID → Sign In with Apple → Configure → als Primary
 1. developer.apple.com → **Certificates, Identifiers & Profiles** → **Keys** → **+**.
 2. Name `STRIVON Push`, **Apple Push Notifications service (APNs)** anhaken (Umgebung „Sandbox & Production“) →
    Registrieren → **Download** (`AuthKey_YYYYYYYYYY.p8`, nur einmal möglich). Key ID notieren.
-3. Datei auf den Server kopieren, z. B. nach `/opt/sharevane/strivon/apns/AuthKey_YYYYYYYYYY.p8`
-   (nur root lesbar: `chmod 600`).
-4. In `/opt/sharevane/.env` eintragen (genaue Namen: Abschnitt „iOS-App“ in `docs/STRIVON.md`):
-   `APNS_KEY_ID`, `APNS_TEAM_ID` (Team-ID), `APNS_KEY_FILE` (Pfad aus Punkt 3), dazu `STRIVON_IOS_BUNDLE_ID`, falls
-   nicht `de.strivon.app`. Danach `malinpaulainvestieren update`.
+3. Datei auf den Server kopieren, z. B. nach `/root/AuthKey_APNS.p8`.
+4. Auf dem Server ausführen und den Fragen folgen (Bundle-ID, Team-ID, Key-ID, Pfad zur `.p8`, Umgebung `beide`):
+   ```
+   malinpaulainvestieren strivon ios
+   ```
+   Der Befehl übernimmt den Schlüssel in die Server-Einstellungen (`/opt/sharevane/.env`); die `.p8` danach sicher aufbewahren
+   und vom Server löschen. Stand prüfen: `malinpaulainvestieren strivon ios stand`, Test-Push:
+   `malinpaulainvestieren strivon apns test <deine E-Mail>`.
 
 Diesen Schlüssel braucht nur der Server, **nicht** GitHub.
 

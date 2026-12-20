@@ -4,7 +4,7 @@ import { app, profile, savePlan, regeneratePlan, setPrefs, prefs, setConsent, co
 import { GOALS, LEVELS, EQUIPMENT_PRESETS, EQUIPMENT_NAMES, AVOID, estimateDay } from '../core/plan.js';
 import { WEEKDAYS, WEEKDAYS_LONG } from '../core/util.js';
 import { store } from '../store.js';
-import { cap, standalone } from '../platform.js';
+import { cap, standalone, native } from '../platform.js';
 import { startTarget } from './account.js';
 import { go } from '../main.js';
 import { isWebBuild, isInstalled } from '../pwa.js';
@@ -20,7 +20,7 @@ const FEATURES = [
   ['users', 'Community · Premium', 'Freunde, geteilte Pläne, Challenges – jede Freigabe bewusst und widerrufbar.']
 ];
 const FAQ = [
-  ['Was kostet STRIVON?', () => (standalone() ? 'Training ist kostenlos – ohne Werbung und ohne Begrenzung der Trainings. STRIVON Premium schaltet Ernährung (Essen, Rezepte, Essensplan) und Freunde/Community frei: 9,99 € im Monat, 84 € im Jahr oder 199,99 € einmalig, jeweils inkl. MwSt. Niemand muss kaufen. In der Beta gibt es Premium nur mit einem Code; kaufen ist noch nicht möglich.' : 'Training ist kostenlos; Premium (Ernährung, Freunde/Community) gibt es in der Web-App. In dieser Testversion in Claude ist alles offen.')],
+  ['Was kostet STRIVON?', () => (native() ? 'Training ist kostenlos – ohne Werbung und ohne Begrenzung der Trainings. STRIVON Premium schaltet Ernährung (Essen, Rezepte, Essensplan) und Freunde/Community frei. Du kaufst es in der App über dein Apple-Konto (Monat, Jahr oder einmalig; Preise unter Profil › Premium). Niemand muss kaufen.' : standalone() ? 'Training ist kostenlos – ohne Werbung und ohne Begrenzung der Trainings. STRIVON Premium schaltet Ernährung (Essen, Rezepte, Essensplan) und Freunde/Community frei: 9,99 € im Monat, 84 € im Jahr oder 199,99 € einmalig, jeweils inkl. MwSt. Niemand muss kaufen. In der Beta gibt es Premium nur mit einem Code; kaufen ist noch nicht möglich.' : 'Training ist kostenlos; Premium (Ernährung, Freunde/Community) gibt es in der Web-App. In dieser Testversion in Claude ist alles offen.')],
   ['Wo werden meine Daten gespeichert?', () => (standalone() ? 'In deinem kostenlosen STRIVON-Konto, verschlüsselt auf unserem eigenen Server – damit du sie auf jedem Gerät siehst. Wir geben sie an niemanden weiter und werten sie nicht aus. Export und vollständige Löschung des Kontos sind jederzeit im Profil möglich.' : 'In deinem Claude-Konto, in einer privaten Ablage, die nur du lesen kannst – auf jedem Gerät, auf dem du mit Claude angemeldet bist. Export und vollständige Löschung sind jederzeit im Profil möglich.')],
   ['Brauche ich ein Konto?', 'Ja. Ein kostenloses Konto sorgt dafür, dass deine Trainings, Mahlzeiten und Werte sicher gespeichert sind und auf jedem Gerät gleich aussehen. Du stimmst beim Erstellen ausdrücklich zu, dass wir sie dafür auf unserem Server speichern – weitergegeben werden sie nicht.'],
   ['Funktioniert STRIVON mit Apple Health, Garmin oder Strava?', 'Noch nicht direkt. Diese Anbindungen brauchen eine native App bzw. eine Partnerfreigabe des Anbieters. Bis dahin kannst du GPX/TCX-Dateien importieren und Werte manuell erfassen. Der Status jeder Anbindung steht ehrlich im Integrations-Center.'],

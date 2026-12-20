@@ -6,6 +6,9 @@ Werte aus Health und schickt sie einmal am Tag als JSON an POST /konto/health �
 
 Werte landen als Eintrag in "metrics" (ein Dokument je Datum) und Trainings in "activities" – genau im Format der App,
 und über die normale Synchronisierung auf allen Geräten. Von Hand eingetragene Werte werden nie überschrieben.
+
+Die iOS-App liest Health selbst (HealthKit) und schickt dasselbe Format mit ihrer normalen Sitzung (Bearer) –
+auch mehrere Tage auf einmal: {"tage": [{"datum": …, …Felder}], "trainings": […], "quelle": "ios-app"}.
 """
 from __future__ import annotations
 
@@ -21,13 +24,14 @@ from starlette.concurrency import run_in_threadpool
 
 from . import crypto, data, db
 from .config import settings
-from .security import ApiError, check_csrf, rate_ok, require_user
+from .security import ApiError, bearer_session, check_csrf, cookie_name, current_user, rate_ok, require_user
 
 router = APIRouter()
 
 QUELLE = "Apple Health"
 MAX_BODY = 256 * 1024
 MAX_WORKOUTS = 50
+MAX_TAGE = 14
 DEDUP_S = 120
 TZ = "Europe/Berlin"
 
@@ -319,6 +323,49 @@ def parse(body: dict, today: dt.date) -> tuple[dt.date, dict, list[dict], list[s
     return day, vals, workouts, notes
 
 
+def parse_many(body: dict, today: dt.date) -> tuple[list[tuple[dt.date, dict]], list[dict], list[str]]:
+    """Mehrere Tage (iOS-App): {"tage": [{datum, …}], "trainings": […]} – höchstens 14 Tage, leere Tage zählen nicht."""
+    tage = body.get("tage")
+    if not isinstance(tage, list):
+        raise ApiError(400, "tage", "tage muss eine Liste sein.")
+    if len(tage) > MAX_TAGE:
+        raise ApiError(400, "tage", f"Höchstens {MAX_TAGE} Tage auf einmal.")
+    days: list[tuple[dt.date, dict]] = []
+    notes: list[str] = []
+    seen: set[dt.date] = set()
+    for t in tage:
+        if not isinstance(t, dict):
+            continue
+        entry = {k: v for k, v in t.items() if k not in ("trainings", "workouts")}
+        if not _pick(entry, ("datum", "date", "tag")):
+            raise ApiError(400, "datum", "Jeder Tag braucht ein Datum (JJJJ-MM-TT).")
+        try:
+            day, vals, _, n = parse(entry, today)
+        except ApiError as e:
+            if e.code != "leer":
+                raise
+            notes.extend(e.extra.get("hinweise") or [])
+            continue
+        notes.extend(n)
+        if day in seen:
+            raise ApiError(400, "tage", f"Datum doppelt: {day.isoformat()}.")
+        seen.add(day)
+        days.append((day, vals))
+    workouts: list[dict] = []
+    raw_w = _pick(body, ("trainings", "workouts"))
+    if raw_w:
+        try:
+            _, _, workouts, n = parse({"trainings": raw_w}, today)
+            notes.extend(n)
+        except ApiError as e:
+            if e.code != "leer":
+                raise
+            notes.extend(e.extra.get("hinweise") or [])
+    if not days and not workouts:
+        raise ApiError(400, "leer", "Keine lesbaren Werte gefunden.", hinweise=notes)
+    return days, workouts, notes
+
+
 # ------------------------------------------------------------------ Zusammenführen
 def merge_metrics(c, user_id: str, day: dt.date, vals: dict) -> dict:
     ds = day.isoformat()
@@ -396,6 +443,14 @@ def _enabled() -> None:
 def _token_user(request: Request) -> str:
     auth = request.headers.get("authorization", "")
     raw = auth[7:].strip() if auth.lower().startswith("bearer ") else (request.headers.get("x-strivon-token") or "").strip()
+    if not raw.startswith("stv_") and (bearer_session(request) or request.cookies.get(cookie_name())):
+        # iOS-App (Bearer-Sitzung) bzw. angemeldete Web-App (Cookie: dann mit CSRF-Prüfung)
+        if not bearer_session(request) or request.cookies.get(cookie_name()):
+            check_csrf(request)
+        user = current_user(request)
+        if not user:
+            raise ApiError(401, "session_expired", "Bitte anmelden.")
+        return user["id"]
     if not raw.startswith("stv_") or len(raw) > 200:
         raise ApiError(401, "token", "Persönlicher Import-Token fehlt oder ist ungültig.")
     with db.conn() as c:
@@ -417,19 +472,29 @@ async def import_health(request: Request):
         with db.conn() as c:
             if not rate_ok(c, f"health:{user_id}", 60, 3600):
                 raise ApiError(429, "rate_limited", "Zu viele Importe in kurzer Zeit.")
+        quelle = str(body.get("quelle") or "")[:40] if isinstance(body, dict) else ""
         try:
-            day, vals, workouts, notes = parse(body, today)
+            if isinstance(body, dict) and "tage" in body:
+                days, workouts, notes = parse_many(body, today)
+            else:
+                day, vals, workouts, notes = parse(body, today)
+                days = [(day, vals)]
         except ApiError as e:
             with db.conn() as c:
                 record(c, user_id, {"fehler": {"code": e.code, "meldung": e.message, "am": data.iso_now()}})
             raise
         with db.conn() as c:
-            m = merge_metrics(c, user_id, day, vals) if vals else None
+            merged = [merge_metrics(c, user_id, d, v) for d, v in days if v]
             w = merge_workouts(c, user_id, workouts)
-            record(c, user_id, {"am": data.iso_now(), "datum": day.isoformat(), "werte": sorted(vals),
-                                "uebernommen": (m or {}).get("uebernommen", []), "anzahl_trainings": len(workouts),
-                                "trainings_neu": w["neu"], "hinweise": notes[:10], "fehler": None})
-        return {"ok": True, "werte": m, "trainings": w, "hinweise": notes}
+            last_day = max((d for d, _ in days), default=today)
+            werte = sorted({k for _, v in days for k in v})
+            record(c, user_id, {"am": data.iso_now(), "datum": last_day.isoformat(), "werte": werte,
+                                "uebernommen": sorted({k for m in merged for k in m["uebernommen"]}),
+                                "anzahl_trainings": len(workouts), "trainings_neu": w["neu"], "hinweise": notes[:10],
+                                "fehler": None, "quelle": quelle or None})
+        if isinstance(body, dict) and "tage" in body:
+            return {"ok": True, "tage": merged, "trainings": w, "hinweise": notes}
+        return {"ok": True, "werte": merged[0] if merged else None, "trainings": w, "hinweise": notes}
     return JSONResponse(await run_in_threadpool(run), headers={"Cache-Control": "no-store"})
 
 

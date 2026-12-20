@@ -10,6 +10,8 @@
   python -m strivon_api.cli code sperren KENNUNG|CODE                   Code sperren (Kennung aus `code liste`)
   python -m strivon_api.cli premium E-MAIL monat|lifetime|aus           Premium von Hand vergeben oder entziehen
   python -m strivon_api.cli bezahlung         Stand von Stripe/Verkauf (ohne Geheimnisse)
+  python -m strivon_api.cli ios               Stand der iOS-App: Bundle-ID, Push (APNs), Käufe über Apple
+  python -m strivon_api.cli apns-test E-MAIL  Test-Mitteilung an alle iPhones dieses Kontos (über APNs)
 """
 from __future__ import annotations
 
@@ -17,7 +19,7 @@ import datetime as dt
 import json
 import sys
 
-from . import billing, db, integrations, mail, push
+from . import apns, appstore, billing, db, integrations, mail, push
 from .config import settings
 
 
@@ -35,6 +37,9 @@ def status() -> dict:
         "moderatoren": len(s.moderators),
         "verbindungen": integrations.configured(),
         "premium": {"verkauf": s.verkauf, "stripe": s.stripe, "preise": billing.PREISE},
+        "ios": {"bundle_id": s.ios_bundle_id, "apns": s.apns, "apns_sandbox": s.apns_sandbox,
+                "apple_anmeldung": s.configured and bool(s.ios_bundle_id), "apple_web": s.apple, "iap": s.apple_iap, "iap_umgebung": s.apple_iap_umgebung,
+                "produkte": list(appstore.PRODUKTE)},
     }
     if s.configured:
         try:
@@ -52,6 +57,10 @@ def status() -> dict:
                     """SELECT (SELECT count(DISTINCT user_id) FROM entitlements WHERE until IS NULL OR until > now()) AS aktiv,
                               (SELECT count(*) FROM codes WHERE NOT disabled AND uses < max_uses) AS codes_frei,
                               (SELECT count(*) FROM codes WHERE uses > 0) AS codes_benutzt""").fetchone())
+                out["ios"].update(c.execute(
+                    """SELECT (SELECT count(*) FROM push_subs WHERE art = 'apns' AND aktiv) AS iphones,
+                              (SELECT count(*) FROM apple_transactions WHERE revoked_at IS NULL
+                                 AND (expires_at IS NULL OR expires_at > now())) AS apple_kaeufe_aktiv""").fetchone())
             out["datenbank"] = True
         except Exception as e:  # noqa: BLE001
             out["datenbank"] = False
@@ -88,6 +97,12 @@ def bericht(st: dict) -> str:
                   + f" · Stripe {'eingerichtet' if p.get('stripe') else 'nicht eingerichtet'}"
                   + (f" · {p['aktiv']} Person(en) mit Premium · Codes: {p['codes_frei']} frei, {p['codes_benutzt']} benutzt"
                      if "aktiv" in p else ""))
+    i = st.get("ios") or {}
+    if i:
+        zeilen.append(f"iOS-App ({i['bundle_id']}): Push {'eingerichtet' if i['apns'] else 'nicht eingerichtet'}"
+                      + (f" ({i.get('iphones', 0)} iPhone(s))" if i["apns"] else "")
+                      + " · Käufe über Apple " + (f"an ({i['iap_umgebung']})" if i["iap"] else "aus")
+                      + " · einrichten: strivon ios")
     alle = integrations.PROVIDERS
     an = [f"{alle[k].name} ({st.get('verbunden', {}).get(k, 0)} verbunden)" for k in st.get("verbindungen", [])]
     zeilen.append("Verbundene Apps: " + (", ".join(an) if an else "keine eingerichtet")
@@ -128,8 +143,74 @@ def main(argv: list[str]) -> int:
         return 0
     if cmd in ("code", "premium", "bezahlung"):
         return premium_cmd(cmd, argv[1:])
+    if cmd == "ios":
+        print(ios_bericht(status()))
+        return 0
+    if cmd == "apns-test":
+        return apns_test(argv[1] if len(argv) > 1 else "")
     print(__doc__)
     return 2
+
+
+def ios_bericht(st: dict) -> str:
+    i, s = st["ios"], settings()
+    host = (st["hosts"] or ["<deine-domain>"])[0]
+    zeilen = [
+        f"Bundle-ID: {i['bundle_id']} (muss der App in Xcode/App Store Connect entsprechen)",
+        "Push an die App (APNs): " + ("eingerichtet" if i["apns"] else
+                                      "nicht eingerichtet – fehlt: " + ", ".join(
+                                          n for n, v in (("Key-ID", s.apns_key_id), ("Team-ID", s.apns_team_id),
+                                                         (".p8-Schlüssel", s.apns_private_key)) if not v))
+        + (f" · {i.get('iphones', 0)} iPhone(s) registriert" if "iphones" in i else "")
+        + (" · ALLE Geräte über die Sandbox (STRIVON_APNS_SANDBOX=an)" if i["apns_sandbox"] else ""),
+        "Mit Apple anmelden in der App: " + ("an (App ID braucht „Sign in with Apple“)" if i["apple_anmeldung"] else "aus")
+        + " · im Web: " + ("eingerichtet" if i["apple_web"] else "nicht eingerichtet (strivon anmeldung apple)"),
+        "Käufe über Apple (StoreKit 2): " + (f"an – Umgebung: {i['iap_umgebung']}" if i["iap"] else "aus")
+        + (f" · {i.get('apple_kaeufe_aktiv', 0)} laufende(r) Kauf/Käufe" if "apple_kaeufe_aktiv" in i else ""),
+        "Produkt-IDs (in App Store Connect anlegen): " + ", ".join(i["produkte"]),
+        f"Adresse für App Store Server Notifications (V2): https://{host}/konto/abo/apple/benachrichtigung",
+    ]
+    if not st["konten"]:
+        zeilen.insert(0, "Konten: aus – zuerst Konten einrichten (malinpaulainvestieren update).")
+    return "\n".join(zeilen)
+
+
+def apns_test(email: str) -> int:
+    if not email:
+        print("E-Mail-Adresse fehlt: strivon apns test E-MAIL", file=sys.stderr)
+        return 2
+    if not _db_bereit():
+        return 1
+    if not settings().apns:
+        print("APNs ist nicht eingerichtet (strivon ios).", file=sys.stderr)
+        return 1
+    with db.conn() as c:
+        db.migrate(c)
+        u = c.execute("SELECT id FROM users WHERE lower(email) = lower(%s)", (email.strip(),)).fetchone()
+        subs = c.execute("SELECT endpoint, sandbox FROM push_subs WHERE user_id = %s AND art = 'apns'",
+                         (u["id"],)).fetchall() if u else []
+    if not u:
+        print("Kein Konto mit dieser E-Mail-Adresse.", file=sys.stderr)
+        return 1
+    if not subs:
+        print("Für dieses Konto ist kein iPhone registriert (in der App Mitteilungen einschalten).", file=sys.stderr)
+        return 1
+    msg = {"title": "STRIVON", "body": "Test-Mitteilung: Push an die iPhone-App funktioniert.", "url": "/",
+           "tag": "strivon-test"}
+    ok = 0
+    for sub in subs:
+        res = apns.send(sub["endpoint"][5:], msg, sandbox=bool(sub["sandbox"]))
+        art = "Sandbox" if sub["sandbox"] else "Produktion"
+        if res.ok:
+            ok += 1
+            print(f"iPhone …{sub['endpoint'][-6:]} ({art}): zugestellt")
+        else:
+            print(f"iPhone …{sub['endpoint'][-6:]} ({art}): NICHT zugestellt ({res.status} {res.reason or ''})".rstrip())
+            if res.gone:
+                with db.conn() as c:
+                    c.execute("DELETE FROM push_subs WHERE endpoint = %s", (sub["endpoint"],))
+                print("  → Gerät ist bei Apple nicht mehr gültig und wurde entfernt.")
+    return 0 if ok else 1
 
 
 def _db_bereit() -> bool:

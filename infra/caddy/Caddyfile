@@ -129,6 +129,8 @@ Disallow: {$MI_ROBOTS_DISALLOW:/}
 	templates @impressum {
 		mime application/json
 	}
+	# Die iPhone-App (Herkunft capacitor://localhost) liest das Impressum von hier – öffentliche Angaben, ohne Cookies
+	header @impressum Access-Control-Allow-Origin "*"
 	file_server
 }
 

@@ -27,7 +27,8 @@ def test_token_verwalten(client, token):
     st = client.get("/konto/health/token").json()
     assert st["aktiv"] is True and st["zuletzt_benutzt"] is None
     assert post(client, "stv_falsch", {"schritte": 1}).status_code == 401
-    assert client.post("/konto/health", json={"schritte": 1}).status_code == 401
+    r = client.post("/konto/health", json={"schritte": 1})  # Cookie ohne CSRF-Kopf: abgelehnt (Sitzung nur mit CSRF)
+    assert r.status_code == 403 and r.json()["code"] == "csrf"
     assert client.request("DELETE", "/konto/health/token", headers=CSRF).json()["ok"]
     assert post(client, token, {"schritte": 1}).status_code == 401
 

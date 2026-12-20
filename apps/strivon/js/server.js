@@ -5,7 +5,11 @@
 // Server prüft zusätzlich Origin). Der Server liegt immer an der Wurzel der Domain (/konto/), auch wenn die App
 // unter /strivon/ läuft; die IP-Vorschau (nur http) hat keine Konten.
 
-const BASE = '/konto/';
+import { isNative, apiBase, sitzung, clientId, apnsToken, apnsTokenBekannt, pushErlaubnis, apnsSandbox, appleAnmelden as nativeAppleAnmelden, webAnmelden as nativeWebAnmelden, zufall, openExternal, webUrl } from './native.js';
+
+// Web: relativ (/konto/). iOS-App: absolute Server-Adresse, Sitzung als Bearer-Token aus dem Schlüsselbund (native.js),
+// keine Cookies (credentials: 'omit'); jede Anfrage trägt X-Strivon: 1 und X-Strivon-Client: ios/<Version>.
+const base = () => apiBase();
 const CSRF = { 'X-Strivon': '1' };
 const POLL_MS = 20000;
 const PRIVATE = /^data\/users\/([^/]+)\/lists\/([^/]+)(?:\/([^/]+))?$/;
@@ -19,11 +23,16 @@ export function onAbmeldung(fn) { authListeners.add(fn); return () => authListen
 function err(code, message, extra = {}) { return { code, message, ...extra }; }
 
 async function call(method, path, body, { signal, raw = false } = {}) {
-  const opts = { method, credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal };
-  if (method !== 'GET' && method !== 'HEAD') Object.assign(opts.headers, CSRF);
+  const native = isNative();
+  const opts = { method, credentials: native ? 'omit' : 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal };
+  if (native) {
+    Object.assign(opts.headers, CSRF, { 'X-Strivon-Client': clientId() });
+    const token = await sitzung.get();
+    if (token) opts.headers.Authorization = `Bearer ${token}`;
+  } else if (method !== 'GET' && method !== 'HEAD') Object.assign(opts.headers, CSRF);
   if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
   let res;
-  try { res = await fetch(BASE + path, opts); }
+  try { res = await fetch(base() + path, opts); }
   catch (e) {
     if (e?.name === 'AbortError') throw err('cancelled', 'Abgebrochen.');
     throw err('network', 'Server nicht erreichbar – bitte Internetverbindung prüfen.');
@@ -32,9 +41,14 @@ async function call(method, path, body, { signal, raw = false } = {}) {
   const type = res.headers.get('content-type') || '';
   let data = null;
   if (type.includes('application/json')) { try { data = await res.json(); } catch { data = null; } }
-  if (res.ok && data !== null) return data;
+  if (res.ok && data !== null) {
+    // App: Anmelde-Antworten enthalten die Sitzung (Bearer) – sicher im Schlüsselbund ablegen
+    if (native && typeof data.sitzung === 'string' && data.sitzung) { await sitzung.set(data.sitzung); delete data.sitzung; }
+    return data;
+  }
   if (res.status === 401) {
     me = null;
+    if (native) await sitzung.clear();
     authListeners.forEach(f => { try { f(); } catch (e) { console.error(e); } });
   }
   if (data && data.code) throw { ...data, status: res.status };
@@ -52,6 +66,7 @@ export async function status() {
   try {
     const s = await call('GET', 'status');
     me = s.user || null;
+    if (isNative() && s.verfuegbar && !me) await sitzung.clear(); // abgelaufene Sitzung nicht weiter mitschicken
     return { ...OFF, ...s };
   } catch (e) { return { ...OFF, fehler: e.code || 'network' }; }
 }
@@ -60,7 +75,38 @@ export function angemeldet() { return me; }
 /** Weiterleitung zu Google bzw. Apple; zurück kommt die App auf #konto=angemeldet oder #konto=fehler-<code>. */
 export function anmelden(provider) {
   if (provider !== 'google' && provider !== 'apple') throw err('eingabe', 'Unbekannter Anmeldeweg.');
-  location.assign(`${BASE}anmelden/${provider}`);
+  location.assign(`${base()}anmelden/${provider}`);
+}
+/** iOS-App: „Mit Apple anmelden“ nativ → {ok, user, neu}; die Sitzung landet im Schlüsselbund.
+ *  Fehler: abgebrochen, unavailable, apple_token, … */
+export async function appleNativ() {
+  const nonce = zufall(32);
+  const a = await nativeAppleAnmelden(nonce);
+  if (!a?.identity_token) throw err('anbieter', 'Apple hat die Anmeldung nicht bestätigt.');
+  const name = String(a.name || '').trim().slice(0, 60) || undefined;
+  const r = await call('POST', 'anmelden/apple/nativ', { identity_token: a.identity_token, nonce, ...(name ? { name } : {}) });
+  await status();
+  return { ...r, name: name || '' };
+}
+/** iOS-App: Anmeldung über den Browser (Google) mit Rückkehr per strivon://anmeldung?code=… → {ok, user}. */
+export async function webNativ(provider) {
+  if (provider !== 'google' && provider !== 'apple') throw err('eingabe', 'Unbekannter Anmeldeweg.');
+  const r = await nativeWebAnmelden(`${base()}anmelden/${provider}?nativ=1`);
+  const back = anmeldeRueckruf(r?.url);
+  if (!back.code) throw err(back.fehler || 'anbieter', back.fehler === 'abgebrochen' ? 'Anmeldung abgebrochen.' : 'Der Anbieter hat die Anmeldung nicht bestätigt.');
+  const out = await call('POST', 'anmelden/nativ', { code: back.code });
+  await status();
+  return out;
+}
+/** strivon://anmeldung?code=… bzw. ?fehler=… lesen (rein, getestet). */
+export function anmeldeRueckruf(url) {
+  try {
+    const u = new URL(String(url || ''));
+    if (u.protocol !== 'strivon:') return { fehler: 'anbieter' };
+    const code = u.searchParams.get('code'), fehler = u.searchParams.get('fehler');
+    if (code && /^[A-Za-z0-9_-]{8,200}$/.test(code)) return { code };
+    return { fehler: (fehler || 'anbieter').replace(/[^a-z_-]/gi, '').slice(0, 40) || 'anbieter' };
+  } catch { return { fehler: 'anbieter' }; }
 }
 /** Ergebnis aus der Adresse lesen (und entfernen): {ok:true} | {ok:false, code} | null. */
 export function anmeldeErgebnis() {
@@ -82,9 +128,16 @@ export function passwortAendern(alt, neu) { return call('POST', 'passwort/aender
 /** Code zum Zurücksetzen per E-Mail anfordern (nur mit Postfach auf dem Server). */
 export function passwortVergessen(email) { return call('POST', 'passwort/vergessen', { email: String(email).trim() }); }
 export async function passwortZuruecksetzen(email, code, neu) { const r = await call('POST', 'passwort/zuruecksetzen', { email: String(email).trim(), code: String(code).replace(/\s+/g, ''), neu }); await status(); return r; }
-export async function abmelden(ueberall = false) { const r = await call('POST', 'abmelden', { ueberall }); me = null; feed.stop(); return r; }
+export async function abmelden(ueberall = false) {
+  try { const r = await call('POST', 'abmelden', { ueberall }); me = null; feed.stop(); return r; }
+  finally { if (isNative()) await sitzung.clear(); }
+}
 /** Konto mit allen Daten auf dem Server löschen (endgültig). */
-export async function kontoLoeschen() { const r = await call('DELETE', '', { bestaetigt: true }); me = null; feed.stop(); return r; }
+export async function kontoLoeschen() {
+  const r = await call('DELETE', '', { bestaetigt: true }); me = null; feed.stop();
+  if (isNative()) await sitzung.clear();
+  return r;
+}
 /** Alle Server-Daten als JSON-Objekt (strivon-export-v1). */
 export async function exportieren() { const res = await call('GET', 'export', undefined, { raw: true }); return res.json(); }
 
@@ -289,8 +342,27 @@ async function mark(reg, endpoint) {
   if (endpoint) await c.put(key, new Response(JSON.stringify({ endpoint }), { headers: { 'Content-Type': 'application/json' } }));
   else await c.delete(key);
 }
+// iOS-App: Apple Push (APNs) statt Web-Push – Gerätetoken statt Browser-Abo, gleiche Einstellungen auf dem Server.
+/** Eintrag dieses Geräts in GET /konto/push (rein, getestet). */
+export function apnsEintrag(r, token) {
+  if (!token) return null;
+  const list = Array.isArray(r?.abos) ? r.abos : [];
+  return (r?.geraet && typeof r.geraet === 'object' ? r.geraet : null)
+    || list.find(a => a && (a.apns_token === token || a.endpoint === `apns:${token}` || a.token === token)) || null;
+}
+async function nativePushStand() {
+  const [erlaubnis, token] = await Promise.all([pushErlaubnis(), apnsTokenBekannt()]);
+  const r = await call('GET', token ? `push?apns_token=${enc(token)}` : 'push');
+  return { erlaubnis, endpoint: null, apns_token: token, server: apnsEintrag(r, token), vapid_public_key: r.vapid_public_key || null, apns: true };
+}
+async function nativePushAbonnieren({ uhrzeit, zeitzone, aktiv, coach }) {
+  const token = await apnsToken({ ask: true });
+  return call('POST', 'push', { apns_token: token, sandbox: apnsSandbox(), uhrzeit, zeitzone, aktiv, ...(coach === undefined ? {} : { coach: !!coach }) });
+}
+
 /** Abo auf diesem Gerät: {aktiv, endpoint, server:{uhrzeit, zeitzone, aktiv, coach}|null}. */
 export async function pushStand() {
+  if (isNative()) return nativePushStand();
   const reg = await registration();
   const sub = await reg.pushManager.getSubscription();
   const r = await call('GET', 'push');
@@ -301,6 +373,7 @@ export async function pushStand() {
 /** coach: true/false schaltet die tägliche Coach-Nachricht dieses Geräts; weggelassen bleibt sie, wie sie ist (neu: an).
  *  Erinnerungen (z. B. Nahrungsergänzung) kommen an jedes Gerät mit aktivem Abo – auch mit coach: false. */
 export async function pushAbonnieren({ uhrzeit = '12:00', zeitzone = Intl.DateTimeFormat().resolvedOptions().timeZone, aktiv = true, coach } = {}) {
+  if (isNative()) return nativePushAbonnieren({ uhrzeit, zeitzone, aktiv, coach });
   const reg = await registration();
   const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
   if (perm !== 'granted') throw err('push_denied', 'Benachrichtigungen sind für STRIVON nicht erlaubt (Einstellungen des Browsers bzw. iPhones).');
@@ -315,6 +388,7 @@ export async function pushAbonnieren({ uhrzeit = '12:00', zeitzone = Intl.DateTi
 }
 /** Abo auf diesem Gerät beenden (Server und Browser). */
 export async function pushKuendigen() {
+  if (isNative()) { const token = await apnsTokenBekannt(); if (token) await call('DELETE', 'push', { apns_token: token }); return { ok: true }; }
   const reg = await registration();
   const sub = await reg.pushManager.getSubscription();
   if (!sub) return { ok: true };
@@ -323,6 +397,11 @@ export async function pushKuendigen() {
 }
 /** Testnachricht an dieses Gerät (höchstens 5 pro Stunde). */
 export async function pushTest() {
+  if (isNative()) {
+    const token = await apnsTokenBekannt();
+    if (!token) throw err('push_unavailable', 'Auf diesem iPhone sind Mitteilungen für STRIVON noch nicht eingeschaltet.');
+    return call('POST', 'push/test', { apns_token: token });
+  }
   const reg = await registration();
   const sub = await reg.pushManager.getSubscription();
   if (!sub) throw err('push_unavailable', 'Auf diesem Gerät ist kein Push-Abo aktiv.');
@@ -336,7 +415,9 @@ export function healthToken() { return call('GET', 'health/token'); }
 export function healthTokenNeu() { return call('POST', 'health/token', {}); }
 export function healthTokenWiderrufen() { return call('DELETE', 'health/token'); }
 /** Adresse für den Kurzbefehl. */
-export function healthUrl() { return `${location.origin}${BASE}health`; }
+export function healthUrl() { return /^https?:/.test(base()) ? `${base()}health` : `${location.origin}${base()}health`; }
+/** iOS-App: Werte aus Apple Health (core/nativehealth.js → healthPayload) mit der Sitzung senden. */
+export function healthSenden(payload) { return call('POST', 'health', payload); }
 
 // ------------------------------------------------------------------ Produktsuche (Open Food Facts, über den Server)
 /** Barcode → {found, gtin, name, brand, quantity, serving_g, per, kcal, protein, carbs, fat, satfat, sugar, fiber, salt, source, license, url}. */
@@ -356,7 +437,11 @@ export function healthStatus({ signal } = {}) { return call('GET', 'health/statu
 /** {anbieter: [{id, name, eingerichtet, verbunden, seit, letzter_abruf, fehler, ergebnis, liefert[], hinweis, befehl}]} */
 export function verbindungen({ signal } = {}) { return call('GET', 'verbindungen', undefined, { signal }); }
 /** Weiterleitung zum Anbieter; zurück kommt die App auf #verbindungen/ok-<app> bzw. #verbindungen/fehler-<code>-<app>. */
-export function verbinden(app) { location.assign(`${BASE}verbindungen/${enc(app)}/verbinden`); }
+export function verbinden(app) {
+  // App: Der Anbieter bestätigt im Browser – dort auf der STRIVON-Webseite anmelden und verbinden; die Daten kommen ins Konto.
+  if (isNative()) { openExternal(webUrl('verbindungen')); return; }
+  location.assign(`${base()}verbindungen/${enc(app)}/verbinden`);
+}
 /** Jetzt abrufen → {ok, neu, doppelt, bekannt, tage}. Fehler: getrennt, limit, netz, anbieter, nicht_verbunden. */
 export function verbindungAbrufen(app) { return call('POST', `verbindungen/${enc(app)}/abrufen`, {}); }
 /** Alle verbundenen Apps abrufen; auto = nur, wenn der letzte Versuch über eine Stunde her ist → {ergebnis{app: {ok, …}}} */
@@ -375,6 +460,8 @@ export function abo({ signal } = {}) { return call('GET', 'abo', undefined, { si
 export function aboKaufen(plan, zustimmung) { return call('POST', 'abo/kaufen', { plan, zustimmung: zustimmung === true }); }
 /** Kundenportal von Stripe (Abo kündigen, Zahlungsart, Rechnungen) → {url}; ohne gekauftes Abo: kein_abo. */
 export function aboVerwalten() { return call('POST', 'abo/verwalten', {}); }
+/** iOS-App: signierte App-Store-Transaktion (StoreKit 2, JWS) prüfen lassen → Abo-Stand ({abo} oder Abo direkt). */
+export function aboApple(jws) { return call('POST', 'abo/apple', { jws: String(jws || '') }); }
 /** Rückkehr von Stripe (#premium=ok bzw. #premium=abbruch): Ergebnis lesen; null, wenn keins in der Adresse steht. */
 export function kaufErgebnis() {
   const m = /(?:^#|&)premium=(ok|abbruch)\b/.exec(location.hash);

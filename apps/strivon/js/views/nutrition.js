@@ -6,7 +6,7 @@ import { app, prefs, setPrefs, loadFoods, mod } from '../app.js';
 import { localDate, addDays, uid, parseNum, round, parseLocalDate } from '../core/util.js';
 import { fmtNum } from '../core/units.js';
 import { NUTRIENTS, MEALS, snapshot, scale, totals, recipeNutrition, recipeAsFood, shoppingList, validGTIN, plausibility, KJ_PER_KCAL, searchFoods, normalize, foodStreak } from '../core/nutrition.js';
-import { cap, askClaudeJSON, saveFile, loadVendor, standalone } from '../platform.js';
+import { cap, askClaudeJSON, saveFile, loadVendor, standalone, native, pushAvailable } from '../platform.js';
 import { pageHead, delegate, aiAvailable, aiErrorText, aiImages } from './common.js';
 import { go } from '../main.js';
 import { dayStrip, goalsFor, arc } from './nutri-overview.js';
@@ -595,7 +595,7 @@ function remindSheet(id, { fresh = false } = {}) {
   let days = new Set(r0.days?.length ? r0.days : [0, 1, 2, 3, 4, 5, 6]);
   let on = fresh || !s0.remind ? true : !!r0.on;
   let dev = null; // Push-Stand dieses Geräts
-  const pushOk = !!(cap.uid && cap.server?.push?.vapid_public_key);
+  const pushOk = !!(cap.uid && pushAvailable());
   const sh = openSheet('<div id="rm"></div>', { title: `Erinnerung · ${s0.name}` });
   const box = sh.el.querySelector('#rm');
   const devNote = () => {
@@ -603,8 +603,8 @@ function remindSheet(id, { fresh = false } = {}) {
     if (!dev) return '<p class="tiny">Prüfe Benachrichtigungen auf diesem Gerät …</p>';
     if (dev.error) return `<p class="note warn">${esc(dev.error)}</p>`;
     if (dev.server) return `<p class="tiny">${icon('check', 'width="14" height="14"')} Dieses Gerät bekommt Erinnerungen.</p>`;
-    if (dev.erlaubnis === 'denied') return '<p class="note warn">Benachrichtigungen sind für STRIVON blockiert – bitte in den Einstellungen des Browsers bzw. iPhones erlauben.</p>';
-    return '<p class="tiny">Beim Speichern fragt dein Gerät einmal, ob STRIVON Benachrichtigungen schicken darf. iPhone: STRIVON vorher zum Home-Bildschirm hinzufügen (ab iOS 16.4).</p>';
+    if (dev.erlaubnis === 'denied') return native() ? '<p class="note warn">Mitteilungen sind für STRIVON ausgeschaltet – bitte unter Einstellungen › Mitteilungen › STRIVON erlauben.</p>' : '<p class="note warn">Benachrichtigungen sind für STRIVON blockiert – bitte in den Einstellungen des Browsers bzw. iPhones erlauben.</p>';
+    return native() ? '<p class="tiny">Beim Speichern fragt dein iPhone einmal, ob STRIVON Mitteilungen schicken darf.</p>' : '<p class="tiny">Beim Speichern fragt dein Gerät einmal, ob STRIVON Benachrichtigungen schicken darf. iPhone: STRIVON vorher zum Home-Bildschirm hinzufügen (ab iOS 16.4).</p>';
   };
   const draw = () => {
     const s = supps().find(x => x.id === id) || s0;

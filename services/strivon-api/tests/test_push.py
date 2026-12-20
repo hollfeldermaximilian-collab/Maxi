@@ -28,7 +28,7 @@ def sent(monkeypatch):
 def test_abo_speichern_und_pruefen(client):
     login_email(client, "a@example.org")
     r = client.post("/konto/push", json={"subscription": SUB, "uhrzeit": "07:30", "zeitzone": "Europe/Berlin"}, headers=CSRF)
-    assert r.json() == {"ok": True}
+    assert r.json() == {"ok": True, "art": "web"}
     st = client.get("/konto/push").json()
     assert st["vapid_public_key"] and st["abos"][0]["uhrzeit"] == "07:30"
     bad = {**SUB, "endpoint": "https://intern.example/push"}

@@ -1,5 +1,9 @@
 // Plattform-Fähigkeiten des Claude-Artifact-Hosts. Alles optional: fehlt eine Fähigkeit,
 // funktioniert die App lokal weiter und zeigt den Status ehrlich an (Kap. 38: Adapter statt Versprechen).
+// Drei Umgebungen: Claude (Artifact), eigene Webseite (standalone) und iOS-App (standalone + native(), siehe native.js).
+import { isNative, nativeServer } from './native.js';
+/** Läuft STRIVON in der iOS-App (App Store)? */
+export const native = () => isNative();
 
 export const cap = { db: null, user: null, sample: null, dictation: null, downloads: null, tts: null, uid: null, resolved: false, server: null };
 const listeners = new Set();
@@ -45,6 +49,8 @@ async function initServer() {
 }
 /** Nach Anmelden/Abmelden: Fähigkeiten neu laden (nur eigene Webseite). */
 export function refreshAccount() { return standalone() ? initServer() : Promise.resolve(cap); }
+/** Kann dieses Gerät Push-Nachrichten bekommen? App: Apple Push (APNs) auf dem Server eingerichtet; Web: Web-Push (VAPID). */
+export function pushAvailable() { const p = cap.server?.push; return isNative() ? !!p?.apns : !!p?.vapid_public_key; }
 /** Bietet dieser Server Konten an? (mindestens ein Anmeldeweg eingerichtet) */
 export function accountsAvailable() { const p = cap.server?.verfuegbar && cap.server.providers; return !!(p && (p.passwort || p.google || p.apple || p.email)); }
 
@@ -118,7 +124,10 @@ export function loadLegal() {
   legalLoad ||= (async () => {
     if (window.claude?.use) return null;
     try {
-      const r = await fetch(new URL('../legal.json', import.meta.url).href, { cache: 'no-cache' });
+      // App: legal.json liegt auf dem Server (gleiche Datei wie für die Webseite)
+      const src = isNative() ? (nativeServer() ? `${nativeServer()}/legal.json` : null) : new URL('../legal.json', import.meta.url).href;
+      if (!src) return null;
+      const r = await fetch(src, { cache: 'no-cache', credentials: 'omit' });
       if (!r.ok) return null;
       const d = await r.json();
       const pick = k => (typeof d?.[k] === 'string' ? d[k].trim() : '');

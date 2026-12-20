@@ -9,7 +9,7 @@ import { localDate, addDays, WEEKDAYS_LONG, weekdayMon0, uid } from '../core/uti
 import { shortenDay, substitutes, estimateDay, GOALS, LEVELS, EQUIPMENT_PRESETS } from '../core/plan.js';
 import { sessionSummary } from '../core/stats.js';
 import { totals } from '../core/nutrition.js';
-import { cap, standalone } from '../platform.js';
+import { cap, standalone, native } from '../platform.js';
 import { dictate } from '../dictation.js';
 import { pageHead, delegate, aiErrorText, MUSCLE_NAMES } from './common.js';
 import { go, hasRoute } from '../main.js';
@@ -26,8 +26,8 @@ const QUICK_AI = ['Wie trainiere ich am effektivsten Brust?', 'Ich habe heute nu
 let turns = []; // nur für diese Sitzung im Speicher (nicht gespeichert)
 let wiz = null;  // laufende Plan-Fragen
 
-const kbOpts = () => ({ has: hasRoute, web: standalone() });
-const kbEntry = id => KB.find(e => e.id === id && available(kbOpts()).includes(e));
+const kbOpts = () => ({ has: hasRoute, web: standalone(), app: native() });
+const kbEntry = id => available(kbOpts()).find(e => e.id === id);
 
 // Plan-Fragen (Ziel aus GOALS – inkl. „Abnehmen“ –, Erfahrung, Tage, Zeit, Ort, Schwerpunkt) → Vorschlag create_plan für die Plan-Engine
 const FOCUS_OPTS = [['none', 'Ausgewogen', []], ['chest', 'Brust', ['chest']], ['back', 'Rücken', ['back']], ['shoulders', 'Schultern', ['shoulders']], ['arms', 'Arme', ['biceps', 'triceps']], ['legs', 'Beine & Po', ['quads', 'hamstrings', 'glutes']], ['core', 'Bauch', ['core']]];

@@ -1,4 +1,9 @@
-"""Fehlerformat, Herkunftsprüfung (CSRF), Sitzungen und Mengenbegrenzung."""
+"""Fehlerformat, Herkunftsprüfung (CSRF), Sitzungen und Mengenbegrenzung.
+
+Web: Sitzung im Cookie (HttpOnly, SameSite=Lax); ändernde Anfragen brauchen den Header X-Strivon: 1 und die eigene
+Origin. iOS-App (Capacitor, Origin capacitor://localhost): Sitzung als `Authorization: Bearer <sitzung>` (gleiche
+Tabelle), weil die App von einer fremden Herkunft aus anfragt (CORS, ohne Cookies). Bearer ohne Cookie ist nicht für
+CSRF anfällig – ein Browser schickt diesen Header nie von selbst mit."""
 from __future__ import annotations
 
 import datetime as dt
@@ -11,6 +16,9 @@ from . import crypto, db
 from .config import settings
 
 CSRF_HEADER = "x-strivon"
+# Herkunft der iOS-App (Capacitor bzw. älteres Ionic). Webseiten können diese Origin nicht senden.
+NATIVE_ORIGINS = ("capacitor://localhost", "ionic://localhost")
+CLIENT_HEADER = "x-strivon-client"
 
 
 class ApiError(Exception):
@@ -46,12 +54,40 @@ def origin_of(request: Request) -> str:
     return f"{scheme}://{host_of(request)}"
 
 
+def is_native(request: Request) -> bool:
+    """Anfrage aus der iOS-App (Origin der App oder eigener Client-Header)."""
+    return (request.headers.get("origin") in NATIVE_ORIGINS
+            or (request.headers.get(CLIENT_HEADER) or "").lower().startswith("ios"))
+
+
+def bearer_session(request: Request) -> str | None:
+    """Rohe Sitzung aus `Authorization: Bearer …` (nicht die Health-Schlüssel `stv_…`)."""
+    auth = request.headers.get("authorization") or ""
+    if not auth[:7].lower() == "bearer ":
+        return None
+    raw = auth[7:].strip()
+    if not raw or raw.startswith("stv_") or len(raw) > 200:
+        return None
+    return raw
+
+
+def session_raw(request: Request) -> str | None:
+    """Sitzung dieser Anfrage: Cookie (Web) oder Bearer (App)."""
+    return request.cookies.get(cookie_name()) or bearer_session(request)
+
+
 def check_csrf(request: Request) -> None:
-    """Ändernde Anfragen nur von der eigenen Seite: eigener Header (erzwingt CORS-Vorabprüfung, die nie erlaubt wird)
-    und Origin muss exakt der eigenen Adresse entsprechen."""
+    """Ändernde Anfragen nur von der eigenen Seite: eigener Header (erzwingt CORS-Vorabprüfung, die nur für die App
+    erlaubt wird) und Origin muss exakt der eigenen Adresse bzw. der App entsprechen. Anfragen nur mit Bearer-Sitzung
+    (ohne Cookie) sind nicht CSRF-gefährdet."""
+    if bearer_session(request) and not request.cookies.get(cookie_name()):
+        return
     if request.headers.get(CSRF_HEADER) != "1":
         raise ApiError(403, "csrf", "Anfrage abgelehnt (fehlende Kennung).")
-    if request.headers.get("origin") != origin_of(request):
+    origin = request.headers.get("origin")
+    if origin in NATIVE_ORIGINS:
+        return
+    if origin != origin_of(request):
         raise ApiError(403, "csrf", "Anfrage abgelehnt (fremde Herkunft).")
 
 
@@ -84,6 +120,16 @@ def set_session_cookie(response, raw: str) -> None:
                         secure=settings().cookie_secure, httponly=True, samesite="lax")
 
 
+def login_response(request: Request, raw: str, extra: dict | None = None):
+    """Antwort nach erfolgreicher Anmeldung: Web bekommt das Cookie, die App die Sitzung im JSON (`sitzung`)."""
+    body = {"ok": True, **(extra or {})}
+    if is_native(request):
+        return JSONResponse({**body, "sitzung": raw}, headers={"Cache-Control": "no-store"})
+    resp = JSONResponse(body, headers={"Cache-Control": "no-store"})
+    set_session_cookie(resp, raw)
+    return resp
+
+
 def clear_session_cookie(response) -> None:
     response.delete_cookie(cookie_name(), path="/", secure=settings().cookie_secure, httponly=True, samesite="lax")
 
@@ -91,7 +137,7 @@ def clear_session_cookie(response) -> None:
 def current_user(request: Request) -> dict | None:
     if hasattr(request.state, "user"):
         return request.state.user
-    raw = request.cookies.get(cookie_name())
+    raw = session_raw(request)
     user = None
     if raw and settings().configured:
         h = crypto.digest("sitzung", raw)

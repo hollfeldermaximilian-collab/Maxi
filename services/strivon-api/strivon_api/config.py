@@ -74,6 +74,16 @@ class Settings:
     stripe_price_lifetime: str = ""
     # Beta: Verkauf aus (Standard). Erst mit STRIVON_VERKAUF=an UND vollständigem Stripe erzeugt /konto/abo/kaufen Zahlungen
     verkauf: bool = False
+    # iOS-App (App Store): Bundle-ID (= Empfänger der „Mit Apple anmelden“-Tokens, APNs-Topic, bundleId der Käufe)
+    ios_bundle_id: str = "de.strivon.app"
+    # APNs (Push an die iOS-App): Token-Schlüssel (.p8) von developer.apple.com › Keys mit „Apple Push Notifications service“
+    apns_key_id: str = ""
+    apns_team_id: str = ""
+    apns_private_key: str = ""  # PEM (aus STRIVON_APNS_KEY_P8 oder der Datei STRIVON_APNS_KEY_FILE)
+    apns_sandbox: bool = False  # an = alle Geräte über die Sandbox (nur zum Testen mit Xcode-Builds)
+    # In-App-Käufe (StoreKit 2): welche Umgebung gilt – "beide" (Standard: App-Prüfung und TestFlight kaufen in der
+    # Sandbox), "Production" oder "Sandbox"; "aus" schaltet die Prüfung von Apple-Käufen ab
+    apple_iap_umgebung: str = "beide"
     extra: dict = field(default_factory=dict)
 
     @property
@@ -104,6 +114,15 @@ class Settings:
                     and self.stripe_price_jahr and self.stripe_price_lifetime)
 
     @property
+    def apns(self) -> bool:
+        """Push an die iOS-App geht nur mit Key ID, Team ID, privatem Schlüssel und Bundle-ID (Topic)."""
+        return bool(self.apns_key_id and self.apns_team_id and self.apns_private_key and self.ios_bundle_id)
+
+    @property
+    def apple_iap(self) -> bool:
+        return bool(self.ios_bundle_id) and self.apple_iap_umgebung != "aus"
+
+    @property
     def configured(self) -> bool:
         """Ohne Datenbank-Zugang und Datenschlüssel gibt es keine Konten (ehrlich: dann bleibt alles lokal)."""
         return bool(self.database_url and len(self.data_secret) >= 32)
@@ -119,6 +138,45 @@ def _apple_key() -> str:
         return base64.b64decode(raw).decode()
     except (ValueError, UnicodeDecodeError):
         return ""
+
+
+def _p8(raw: str) -> str:
+    """Schlüssel als PEM, als PEM mit \\n oder base64-kodiert – sonst leer."""
+    raw = (raw or "").strip()
+    if not raw:
+        return ""
+    if "BEGIN" in raw:
+        return raw.replace("\\n", "\n")
+    try:
+        out = base64.b64decode(raw).decode()
+    except (ValueError, UnicodeDecodeError):
+        return ""
+    return out if "BEGIN" in out else ""
+
+
+def _apns_key() -> str:
+    key = _p8(_env("STRIVON_APNS_KEY_P8"))
+    if key:
+        return key
+    path = _env("STRIVON_APNS_KEY_FILE") or _env("APNS_KEY_FILE")
+    if not path:
+        return ""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return _p8(f.read(16384))
+    except OSError:
+        return ""
+
+
+def _iap_env(raw: str) -> str:
+    v = (raw or "beide").strip().lower()
+    return {"production": "Production", "produktion": "Production", "sandbox": "Sandbox", "aus": "aus", "nein": "aus",
+            "false": "aus", "0": "aus"}.get(v, "beide")
+
+
+def _bundle_id(raw: str) -> str:
+    v = (raw or "").strip()
+    return v if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{1,154}", v) else "de.strivon.app"
 
 
 def _database_url() -> str:
@@ -181,6 +239,12 @@ def load() -> Settings:
         stripe_price_jahr=_env("STRIVON_STRIPE_PRICE_JAHR"),
         stripe_price_lifetime=_env("STRIVON_STRIPE_PRICE_LIFETIME"),
         verkauf=_env("STRIVON_VERKAUF", "aus").lower() in ("an", "ja", "true", "1"),
+        ios_bundle_id=_bundle_id(_env("STRIVON_IOS_BUNDLE_ID")),
+        apns_key_id=_env("STRIVON_APNS_KEY_ID") or _env("APNS_KEY_ID"),
+        apns_team_id=_env("STRIVON_APNS_TEAM_ID") or _env("APNS_TEAM_ID") or _env("STRIVON_APPLE_TEAM_ID"),
+        apns_private_key=_apns_key(),
+        apns_sandbox=(_env("STRIVON_APNS_SANDBOX") or _env("APNS_SANDBOX")).lower() in ("an", "ja", "true", "1"),
+        apple_iap_umgebung=_iap_env(_env("STRIVON_APPLE_IAP_UMGEBUNG") or _env("APPLE_IAP_UMGEBUNG")),
     )
 
 

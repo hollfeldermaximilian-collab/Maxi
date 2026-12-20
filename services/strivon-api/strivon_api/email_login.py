@@ -10,12 +10,11 @@ import re
 import secrets
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import accounts, crypto, db, mail
 from .config import settings
-from .security import ApiError, check_csrf, client_ip, create_session, rate_ok, set_session_cookie
+from .security import ApiError, check_csrf, client_ip, create_session, login_response, rate_ok
 
 router = APIRouter()
 
@@ -102,6 +101,4 @@ def check(body: CheckIn, request: Request):
                 raw = create_session(c, uid, request.headers.get("user-agent", ""))
     if err:
         raise err
-    resp = JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
-    set_session_cookie(resp, raw)
-    return resp
+    return login_response(request, raw)

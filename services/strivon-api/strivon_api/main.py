@@ -7,15 +7,15 @@ import logging
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import (accounts, billing, community, crypto, data, db, email_login, health, integrations, ki, oidc, passwort,
-               produkt, push)
+from . import (accounts, appstore, billing, community, crypto, data, db, email_login, health, integrations, ki, oidc,
+               passwort, produkt, push)
 from .config import settings
-from .security import (ApiError, check_csrf, clear_session_cookie, cookie_name, current_user, host_of,
-                       is_moderator, require_user)
+from .security import (NATIVE_ORIGINS, ApiError, check_csrf, clear_session_cookie, current_user, host_of, is_moderator,
+                       require_user, session_raw)
 
 log = logging.getLogger("strivon")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -72,9 +72,32 @@ async def unexpected(_: Request, e: Exception):
     return ApiError(500, "server", "Interner Fehler. Bitte später erneut versuchen.").response()
 
 
+CORS_METHODS = "GET, POST, PUT, DELETE"
+CORS_HEADERS = "authorization, content-type, x-strivon, x-strivon-client"
+
+
+def _cors(resp, origin: str) -> None:
+    """Nur für die iOS-App (feste Origin, keine Cookies): Antworten dürfen von dort gelesen werden."""
+    resp.headers["Access-Control-Allow-Origin"] = origin
+    resp.headers["Access-Control-Expose-Headers"] = "Content-Disposition"
+    vary = resp.headers.get("Vary")
+    resp.headers["Vary"] = f"{vary}, Origin" if vary and "origin" not in vary.lower() else (vary or "Origin")
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     path = request.url.path
+    origin = request.headers.get("origin")
+    native = origin in NATIVE_ORIGINS
+    if native and request.method == "OPTIONS" and request.headers.get("access-control-request-method"):
+        # CORS-Vorabprüfung der App: ohne Host-/Konfig-Prüfung beantworten (die eigentliche Anfrage wird geprüft)
+        pre = Response(status_code=204, headers={"Access-Control-Allow-Methods": CORS_METHODS,
+                                                 "Access-Control-Allow-Headers": CORS_HEADERS,
+                                                 "Access-Control-Max-Age": "600", "Cache-Control": "no-store"})
+        _cors(pre, origin)
+        pre.headers["X-Content-Type-Options"] = "nosniff"
+        pre.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+        return pre
     if path != "/konto/gesund":
         try:
             host_of(request)
@@ -90,7 +113,9 @@ async def guard(request: Request, call_next):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "same-origin"
     resp.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
-    resp.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    resp.headers["Cross-Origin-Resource-Policy"] = "cross-origin" if native else "same-origin"
+    if native:
+        _cors(resp, origin)
     return resp
 
 
@@ -121,6 +146,7 @@ def status(request: Request):
                                                                      "passwort": False},
                                  "passwort_reset": False, "ki": False, "push": {"vapid_public_key": None}, "community": False,
                                  "health_import": False, "user": None, "abo": None,
+                                 "ios": {"bundle_id": s.ios_bundle_id, "apple_anmeldung": False, "iap": False},
                                  "bezahlung": {**billing.bezahlung(), "verfuegbar": False}, "fehler": "datenbank"})
         if u:
             with db.conn() as c:
@@ -133,7 +159,7 @@ def status(request: Request):
                       "passwort": s.configured},  # E-Mail + Passwort braucht keine Einrichtung
         "passwort_reset": s.configured and s.smtp,  # „Passwort vergessen“ nur mit Postfach
         "ki": s.configured and s.ki,
-        "push": {"vapid_public_key": push.public_key()},
+        "push": {"vapid_public_key": push.public_key(), "apns": s.configured and s.push_enabled and s.apns},
         "community": s.configured and s.community_enabled,
         "health_import": s.configured and s.health_import_enabled,
         "verbindungen": integrations.configured() if s.configured else [],  # vom Betreiber eingerichtete Apps
@@ -142,6 +168,9 @@ def status(request: Request):
         "user": user,
         "abo": abo,  # STRIVON Premium der angemeldeten Person (premium, plan, bis, quelle)
         "bezahlung": billing.bezahlung(),  # verfuegbar = Verkauf an UND Stripe eingerichtet (Beta: aus)
+        # iOS-App: Bundle-ID, „Mit Apple anmelden“ in der App, Käufe über Apple (StoreKit 2) prüfbar
+        "ios": {"bundle_id": s.ios_bundle_id, "apple_anmeldung": s.configured and bool(s.ios_bundle_id),
+                "iap": s.configured and s.apple_iap},
     }
 
 
@@ -157,7 +186,7 @@ class DeleteIn(BaseModel):
 @app.post("/konto/abmelden")
 def abmelden(request: Request, body: LogoutIn | None = None):
     check_csrf(request)
-    raw = request.cookies.get(cookie_name())
+    raw = session_raw(request)
     user = current_user(request)
     with db.conn() as c:
         if user and body and body.ueberall:
@@ -198,7 +227,7 @@ def export(request: Request):
         ids = c.execute("SELECT provider, email, created_at FROM identities WHERE user_id = %s", (user["id"],)).fetchall()
         sess = c.execute("SELECT created_at, last_seen_at, expires_at, agent FROM sessions WHERE user_id = %s",
                          (user["id"],)).fetchall()
-        subs = c.execute("SELECT uhrzeit, zeitzone, aktiv, last_sent, created_at FROM push_subs WHERE user_id = %s",
+        subs = c.execute("SELECT art, uhrzeit, zeitzone, aktiv, coach, last_sent, created_at FROM push_subs WHERE user_id = %s",
                          (user["id"],)).fetchall()
         tok = c.execute("SELECT created_at, last_used_at FROM health_tokens WHERE user_id = %s", (user["id"],)).fetchone()
         usage = c.execute("SELECT day, requests, input_tokens, output_tokens, searches FROM ki_usage WHERE user_id = %s ORDER BY day",
@@ -218,5 +247,5 @@ def export(request: Request):
 
 
 for r in (oidc.router, email_login.router, passwort.router, data.router, community.router, ki.router, push.router, health.router,
-          produkt.router, integrations.router, billing.router):
+          produkt.router, integrations.router, billing.router, appstore.router):
     app.include_router(r)

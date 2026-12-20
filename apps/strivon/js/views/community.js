@@ -228,10 +228,10 @@ export function community(el) {
       <div class="row" style="margin-bottom:12px"><button class="btn small" data-act="post">${icon('edit')}Beitrag</button><span class="tiny">Trainings und Aktivitäten teilst du direkt aus der jeweiligen Ansicht.</span></div>
       ${items.length ? items.slice(0, 60).map(p => {
         const k = key(p); const rs = reacts[k] || []; const mine = rs.find(x => x.u === me())?.r; const cs = (comms[k] || []).sort((a, b) => a.at.localeCompare(b.at));
-        return `<article class="card feed-item" data-post="${esc(k)}"><div class="row nowrap"><span class="avatar">${initials(nameOf(p.author))}</span><div class="grow"><b>${esc(nameOf(p.author))}</b><br><span class="tiny">${ago(p.at)}</span></div>${p.author === me() ? `<button class="btn icon small ghost" data-act="delpost" aria-label="Beitrag löschen">${icon('trash')}</button>` : `<button class="btn icon small ghost" data-act="report" aria-label="Beitrag melden">${icon('flag')}</button>`}</div>
+        return `<article class="card feed-item" data-post="${esc(k)}" data-uid="${esc(p.author)}"><div class="row nowrap"><span class="avatar">${initials(nameOf(p.author))}</span><div class="grow"><b>${esc(nameOf(p.author))}</b><br><span class="tiny">${ago(p.at)}</span></div>${p.author === me() ? `<button class="btn icon small ghost" data-act="delpost" aria-label="Beitrag löschen">${icon('trash')}</button>` : `<button class="btn icon small ghost" data-act="report" aria-label="Beitrag melden" title="Melden">${icon('flag')}</button><button class="btn icon small ghost" data-act="block" aria-label="${esc(nameOf(p.author))} blockieren" title="Blockieren">${icon('shield')}</button>`}</div>
           <div>${postBody(p)}</div>
           <div class="row">${REACTIONS.map(r => { const n = rs.filter(x => x.r === r).length; return `<button class="chip" data-act="react" data-r="${r}" aria-pressed="${mine === r}" aria-label="Reaktion ${r}${n ? `, ${n}` : ''}">${r}${n ? ` ${n}` : ''}</button>`; }).join('')}</div>
-          ${cs.length ? `<div class="stack" style="gap:4px">${cs.map(c => `<p class="small"><b>${esc(nameOf(c.u))}:</b> ${esc(c.text)}${c.u === me() ? ` <button class="linkbtn tiny" data-act="delcomment" data-cid="${esc(c.id)}">löschen</button>` : ''}</p>`).join('')}</div>` : ''}
+          ${cs.length ? `<div class="stack" style="gap:4px">${cs.map(c => `<p class="small" data-uid="${esc(c.u)}"><b>${esc(nameOf(c.u))}:</b> ${esc(c.text)}${c.u === me() ? ` <button class="linkbtn tiny" data-act="delcomment" data-cid="${esc(c.id)}">löschen</button>` : ` <button class="linkbtn tiny" data-act="reportc" data-cid="${esc(c.id)}">melden</button> <button class="linkbtn tiny" data-act="block">blockieren</button>`}</p>`).join('')}</div>` : ''}
           <form class="row nowrap" data-comment><input class="input" maxlength="300" placeholder="Kommentieren" aria-label="Kommentar"><button class="btn small">Senden</button></form></article>`;
       }).join('') : `<div class="empty">${icon('users')}<p>Noch keine Beiträge.</p></div>`}`;
   }
@@ -327,6 +327,11 @@ export function community(el) {
     report: async b => {
       const k = postKey(b); const reason = await promptDialog('Warum meldest du diesen Beitrag?', '', { ok: 'Melden' }); if (!reason?.trim()) return;
       await withNet(() => mutateOwn('reports', d => ({ items: [...(d.items || []), { target: k, reason: reason.trim().slice(0, 300), at: new Date().toISOString() }].slice(-50) })))();
+      toast('Gemeldet. Du kannst die Person zusätzlich blockieren.', { type: 'ok' });
+    },
+    reportc: async b => {
+      const k = postKey(b), who = uidOf(b); const reason = await promptDialog('Warum meldest du diesen Kommentar?', '', { ok: 'Melden' }); if (!reason?.trim()) return;
+      await withNet(() => mutateOwn('reports', d => ({ items: [...(d.items || []), { target: `${k}#kommentar:${who}/${b.dataset.cid}`, reason: reason.trim().slice(0, 300), at: new Date().toISOString() }].slice(-50) })))();
       toast('Gemeldet. Du kannst die Person zusätzlich blockieren.', { type: 'ok' });
     },
     accept: withNet(async b => { const id = uidOf(b); await mutateOwn('social', d => ({ ...d, friends: [...new Set([...(d.friends || []), id])], blocked: d.blocked || [] })); grantXP(`friend:${id}`, 'friend_added'); load(); }),

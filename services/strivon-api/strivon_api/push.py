@@ -1,4 +1,5 @@
-"""Web-Push: tägliche Coach-Nachricht (frei wählbare Uhrzeit) und Erinnerungen zur Nahrungsergänzung.
+"""Push: tägliche Coach-Nachricht (frei wählbare Uhrzeit) und Erinnerungen zur Nahrungsergänzung – als Web-Push an
+Browser/Home-Bildschirm-Apps und über APNs an die iOS-App (apns.py; Geräte in derselben Tabelle, art = 'apns').
 
 VAPID-Schlüssel erzeugt der Dienst beim ersten Bedarf selbst und legt sie verschlüsselt in der Datenbank ab
 (neu erzeugen: `malinpaulainvestieren strivon push neu` – danach müssen alle Geräte Push neu einschalten).
@@ -26,7 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from . import crypto, data, db
+from . import apns, crypto, data, db
 from .config import settings
 from .security import ApiError, check_csrf, rate_ok, require_user
 
@@ -100,7 +101,9 @@ class Subscription(BaseModel):
 
 
 class PushIn(BaseModel):
-    subscription: Subscription
+    subscription: Subscription | None = None  # Web-Push (Browser)
+    apns_token: str | None = Field(default=None, max_length=300)  # iOS-App: Geräte-Token (hex)
+    sandbox: bool = False  # iOS-App aus Xcode (Entwicklungs-Build) → APNs-Sandbox
     uhrzeit: str = "07:30"
     zeitzone: str = "Europe/Berlin"
     aktiv: bool = True
@@ -108,7 +111,26 @@ class PushIn(BaseModel):
 
 
 class EndpointIn(BaseModel):
-    endpoint: str = Field(max_length=1000)
+    endpoint: str | None = Field(default=None, max_length=1000)
+    apns_token: str | None = Field(default=None, max_length=300)
+
+
+def _device(body) -> tuple[str, str]:
+    """(endpoint, art) aus Web-Push-Abo bzw. APNs-Token – genau eines von beiden."""
+    if getattr(body, "apns_token", None):
+        token = apns.normalize_token(body.apns_token)
+        if not token:
+            raise ApiError(400, "apns_token", "Ungültiger Geräte-Schlüssel (APNs).")
+        return apns.endpoint_for(token), "apns"
+    ep = body.subscription.endpoint if isinstance(body, PushIn) and body.subscription else getattr(body, "endpoint", None)
+    if not ep:
+        raise ApiError(400, "eingabe", "Push-Abo oder Geräte-Schlüssel fehlt.")
+    if ep.startswith("apns:"):
+        token = apns.normalize_token(ep[5:])
+        if not token:
+            raise ApiError(400, "apns_token", "Ungültiger Geräte-Schlüssel (APNs).")
+        return apns.endpoint_for(token), "apns"
+    return ep, "web"
 
 
 def check_endpoint(url: str) -> None:
@@ -131,15 +153,25 @@ def _zone(name: str) -> ZoneInfo:
         raise ApiError(400, "zeitzone", "Unbekannte Zeitzone.") from e
 
 
+def _abo(r: dict) -> dict:
+    return {"endpoint": r["endpoint"], "art": r["art"], "apns_token": r["endpoint"][5:] if r["art"] == "apns" else None,
+            "uhrzeit": r["uhrzeit"], "zeitzone": r["zeitzone"], "aktiv": r["aktiv"], "coach": r["coach"],
+            "zuletzt": r["last_sent"].isoformat() if r["last_sent"] else None}
+
+
 @router.get("/konto/push")
-def get_push(request: Request):
+def get_push(request: Request, apns_token: str | None = None):
     user = require_user(request)
     with db.conn() as c:
-        rows = c.execute("SELECT endpoint, uhrzeit, zeitzone, aktiv, coach, last_sent FROM push_subs WHERE user_id = %s ORDER BY created_at",
-                         (user["id"],)).fetchall()
-    return {"vapid_public_key": public_key(),
-            "abos": [{"endpoint": r["endpoint"], "uhrzeit": r["uhrzeit"], "zeitzone": r["zeitzone"], "aktiv": r["aktiv"],
-                      "coach": r["coach"], "zuletzt": r["last_sent"].isoformat() if r["last_sent"] else None} for r in rows]}
+        rows = c.execute("""SELECT endpoint, art, uhrzeit, zeitzone, aktiv, coach, last_sent FROM push_subs WHERE user_id = %s
+                            ORDER BY created_at""", (user["id"],)).fetchall()
+    abos = [_abo(r) for r in rows]
+    token = apns.normalize_token(apns_token) if apns_token else ""
+    # ?apns_token=… → "geraet" ist das Abo genau dieses iPhones (oder null)
+    geraet = next((a for a in abos if token and a["apns_token"] == token), None)
+    s = settings()
+    return {"vapid_public_key": public_key(), "apns": s.configured and s.push_enabled and s.apns, "abos": abos,
+            "geraet": geraet}
 
 
 @router.post("/konto/push")
@@ -147,34 +179,42 @@ def save_push(body: PushIn, request: Request):
     check_csrf(request)
     user = require_user(request)
     _enabled()
-    check_endpoint(body.subscription.endpoint)
+    endpoint, art = _device(body)
+    if art == "web":
+        check_endpoint(endpoint)
+        p256dh, auth = body.subscription.keys.p256dh, body.subscription.keys.auth
+    else:
+        if not settings().apns:
+            raise ApiError(503, "apns_aus", "Push an die iPhone-App ist auf diesem Server noch nicht eingerichtet.")
+        p256dh = auth = None
     if not TIME_RE.match(body.uhrzeit):
         raise ApiError(400, "uhrzeit", "Uhrzeit bitte als HH:MM.")
     _zone(body.zeitzone)
     with db.conn() as c:
         if c.execute("SELECT count(*) AS n FROM push_subs WHERE user_id = %s AND endpoint <> %s",
-                     (user["id"], body.subscription.endpoint)).fetchone()["n"] >= 10:
+                     (user["id"], endpoint)).fetchone()["n"] >= 10:
             raise ApiError(400, "zu_viele", "Zu viele Geräte mit Push. Bitte auf einem alten Gerät abschalten.")
         # Ein Endpunkt gehört genau einem Gerät; meldet sich dort jemand anderes an, wandert das Abo mit
-        c.execute("""INSERT INTO push_subs(endpoint, user_id, p256dh, auth, uhrzeit, zeitzone, aktiv, coach)
-                     VALUES (%s, %s, %s, %s, %s, %s, %s, COALESCE(%s, true))
+        c.execute("""INSERT INTO push_subs(endpoint, user_id, p256dh, auth, uhrzeit, zeitzone, aktiv, coach, art, sandbox)
+                     VALUES (%s, %s, %s, %s, %s, %s, %s, COALESCE(%s, true), %s, %s)
                      ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh,
                        auth = excluded.auth, uhrzeit = excluded.uhrzeit, zeitzone = excluded.zeitzone,
-                       aktiv = excluded.aktiv, fails = 0,
+                       aktiv = excluded.aktiv, fails = 0, art = excluded.art, sandbox = excluded.sandbox,
                        coach = CASE WHEN push_subs.user_id <> excluded.user_id THEN COALESCE(%s, true)
                                     ELSE COALESCE(%s, push_subs.coach) END,
                        last_sent = CASE WHEN push_subs.uhrzeit <> excluded.uhrzeit THEN NULL ELSE push_subs.last_sent END""",
-                  (body.subscription.endpoint, user["id"], body.subscription.keys.p256dh, body.subscription.keys.auth,
-                   body.uhrzeit, body.zeitzone, body.aktiv, body.coach, body.coach, body.coach))
-    return {"ok": True}
+                  (endpoint, user["id"], p256dh, auth, body.uhrzeit, body.zeitzone, body.aktiv, body.coach, art,
+                   bool(body.sandbox) and art == "apns", body.coach, body.coach))
+    return {"ok": True, "art": art}
 
 
 @router.delete("/konto/push")
 def delete_push(body: EndpointIn, request: Request):
     check_csrf(request)
     user = require_user(request)
+    endpoint, _ = _device(body)
     with db.conn() as c:
-        c.execute("DELETE FROM push_subs WHERE endpoint = %s AND user_id = %s", (body.endpoint, user["id"]))
+        c.execute("DELETE FROM push_subs WHERE endpoint = %s AND user_id = %s", (endpoint, user["id"]))
     return {"ok": True}
 
 
@@ -183,10 +223,11 @@ def test_push(body: EndpointIn, request: Request):
     check_csrf(request)
     user = require_user(request)
     _enabled()
+    endpoint, _ = _device(body)
     with db.conn() as c:
         if not rate_ok(c, f"push-test:{user['id']}", 5, 3600):
             raise ApiError(429, "rate_limited", "Bitte etwas warten, bevor du noch eine Testnachricht schickst.")
-        sub = c.execute("SELECT * FROM push_subs WHERE endpoint = %s AND user_id = %s", (body.endpoint, user["id"])).fetchone()
+        sub = c.execute("SELECT * FROM push_subs WHERE endpoint = %s AND user_id = %s", (endpoint, user["id"])).fetchone()
     if not sub:
         raise ApiError(404, "abo", "Für dieses Gerät ist Push nicht eingeschaltet.")
     msg = coach_message(user["id"], dt.datetime.now(_zone(sub["zeitzone"])).date(), use_ki=False)
@@ -274,6 +315,39 @@ def coach_message(user_id: str, day: dt.date, *, use_ki: bool) -> dict:
 
 # ------------------------------------------------------------------ Versand
 def deliver(sub: dict, payload: dict) -> bool:
+    if sub.get("art") == "apns":
+        return deliver_apns(sub, payload)
+    return deliver_web(sub, payload)
+
+
+def _failed(endpoint: str, gone: bool) -> None:
+    with db.conn() as c:
+        if gone:
+            c.execute("DELETE FROM push_subs WHERE endpoint = %s", (endpoint,))
+        else:
+            c.execute("UPDATE push_subs SET fails = fails + 1, aktiv = (fails + 1 < 10) WHERE endpoint = %s", (endpoint,))
+
+
+def deliver_apns(sub: dict, payload: dict) -> bool:
+    token = sub["endpoint"][5:]
+    try:
+        res = apns.send(token, payload, sandbox=bool(sub.get("sandbox")))
+    except Exception:  # noqa: BLE001 – Netzfehler dürfen den Planer nicht anhalten
+        log.exception("APNs-Versand fehlgeschlagen")
+        _failed(sub["endpoint"], False)
+        return False
+    if res.ok:
+        with db.conn() as c:
+            c.execute("UPDATE push_subs SET fails = 0 WHERE endpoint = %s", (sub["endpoint"],))
+        return True
+    if res.status == 503:  # APNs auf dem Server nicht eingerichtet: Gerät behalten, nichts zählen
+        return False
+    log.info("APNs nicht zugestellt (%s %s)", res.status, res.reason)
+    _failed(sub["endpoint"], res.gone)
+    return False
+
+
+def deliver_web(sub: dict, payload: dict) -> bool:
     from pywebpush import WebPushException, webpush
     from py_vapid import Vapid02
     s = settings()
@@ -454,6 +528,7 @@ class Scheduler:
                         c.execute("DELETE FROM email_codes WHERE created_at < now() - interval '1 day'")
                         c.execute("DELETE FROM password_codes WHERE created_at < now() - interval '1 day'")
                         c.execute("DELETE FROM login_flows WHERE created_at < now() - interval '1 hour'")
+                        c.execute("DELETE FROM native_codes WHERE created_at < now() - interval '1 hour'")
                         c.execute("DELETE FROM produkt_cache WHERE fetched_at < now() - interval '2 days'")
             except Exception:  # noqa: BLE001
                 log.exception("Planer-Durchlauf fehlgeschlagen")

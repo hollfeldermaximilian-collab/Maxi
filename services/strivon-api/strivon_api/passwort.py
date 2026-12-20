@@ -26,8 +26,8 @@ from pydantic import BaseModel, Field
 from . import accounts, crypto, db, mail
 from .config import settings
 from .email_login import verify_code
-from .security import (ApiError, check_csrf, client_ip, cookie_name, create_session, new_id, rate_ok, require_user,
-                       set_session_cookie)
+from .security import (ApiError, check_csrf, client_ip, create_session, login_response, new_id, rate_ok, require_user,
+                       session_raw)
 
 log = logging.getLogger("strivon")
 router = APIRouter()
@@ -118,10 +118,9 @@ def _taken() -> ApiError:
     return ApiError(409, "email_vergeben", "Für diese Adresse gibt es schon ein Konto – bitte anmelden.")
 
 
-def _logged_in(raw: str) -> JSONResponse:
-    resp = JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
-    set_session_cookie(resp, raw)
-    return resp
+def _logged_in(request: Request, raw: str) -> JSONResponse:
+    # Web: Sitzungs-Cookie; iOS-App: Sitzung im JSON (`sitzung`), die App schickt sie als Bearer
+    return login_response(request, raw)
 
 
 def _reset_enabled() -> None:
@@ -182,7 +181,7 @@ def registrieren(body: RegisterIn, request: Request):
             raw = create_session(c, uid, request.headers.get("user-agent", ""))
     if raw is None:  # gleichzeitig angelegt
         raise _taken()
-    return _logged_in(raw)
+    return _logged_in(request, raw)
 
 
 @router.post("/konto/passwort/anmelden")
@@ -210,7 +209,7 @@ def anmelden(body: LoginIn, request: Request):
     if not ok:
         # 400 statt 401: die App liest 401 als „Sitzung abgelaufen“
         raise ApiError(400, "falsche_daten", "E-Mail oder Passwort stimmt nicht.")
-    return _logged_in(raw)
+    return _logged_in(request, raw)
 
 
 @router.post("/konto/passwort/aendern")
@@ -233,7 +232,7 @@ def aendern(body: ChangeIn, request: Request):
             c.execute("INSERT INTO rate_events(bucket) VALUES (%s)", (bucket,))
         raise ApiError(400, "altes_passwort", "Das bisherige Passwort stimmt nicht.")
     pw_hash = hash_password(neu)
-    current = crypto.digest("sitzung", request.cookies.get(cookie_name(), ""))
+    current = crypto.digest("sitzung", session_raw(request) or "")
     with db.conn() as c:
         _set_password(c, user["id"], row["email"], pw_hash)
         c.execute("DELETE FROM sessions WHERE user_id = %s AND token_hash <> %s", (user["id"], current))
@@ -304,4 +303,4 @@ def zuruecksetzen(body: ResetIn, request: Request):
                 raw = create_session(c, uid, request.headers.get("user-agent", ""))
     if err:
         raise err
-    return _logged_in(raw)
+    return _logged_in(request, raw)

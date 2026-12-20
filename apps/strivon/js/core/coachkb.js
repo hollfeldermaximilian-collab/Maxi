@@ -115,13 +115,14 @@ export const KB = [
     keys: [['konto', 3], ['daten', 2], ['anderen geraet', 3], ['neuen geraet', 3], ['mehreren geraet', 3], ['geraetewechsel', 3], ['synchron', 3], ['datenschutz', 3], ['sicher', 2], ['passwort', 3], ['abmeld', 3], ['export', 3], ['loesch', 2]],
     answer: 'Deine Daten liegen in deinem STRIVON-Konto auf unserem Server und sind auf jedem Gerät da, an dem du angemeldet bist. Sie werden nicht weitergegeben. Konto, Abmelden und Konto löschen findest du unter Profil → Konto, alles exportieren unter Profil → Datenschutz & Daten.',
     links: [['#konto', 'Konto'], ['#privacy', 'Datenschutz & Daten']] },
-  { id: 'install', web: true, needs: ['install'], title: 'App auf dem Handy',
+  { id: 'install', web: true, app: null, needs: ['install'], title: 'App auf dem Handy',
     keys: [['installier', 4], ['home bildschirm', 4], ['homebildschirm', 4], ['app store', 4], ['iphone', 2], ['android', 2], ['handy', 1]],
     answer: 'STRIVON brauchst du nicht aus dem App Store: Auf dem iPhone öffnest du die Seite in Safari, tippst auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Auf Android geht es über das Menü in Chrome. Die Anleitung Schritt für Schritt findest du unter „App auf dem Handy“.',
     links: [['#install', 'Anleitung']] },
   { id: 'applehealth', web: true, needs: ['applehealth'], title: 'Apple Health',
     keys: [['apple health', 5], ['health', 2], ['apple watch', 4], ['watch', 2], ['schritte', 3], ['schlaf', 2], ['puls', 2]],
     answer: 'Unter Profil → „Mit Apple Health verbinden“ richtest du die Verbindung Schritt für Schritt ein. Du bestätigst selbst, welche Werte STRIVON übernehmen darf (z. B. Schritte, Schlaf, Ruhepuls, Gewicht, Trainings).',
+    app: { answer: 'Unter Profil → „Mit Apple Health verbinden“ tippst du einmal auf den Knopf; iOS fragt dich dann, welche Werte STRIVON lesen darf (z. B. Schritte, Schlaf, Ruhepuls, Gewicht, Trainings). Danach holt die App neue Werte beim Öffnen selbst.' },
     links: [['#applehealth', 'Apple Health']] },
   { id: 'connections', needs: ['verbindungen'], title: 'Apps & Geräte verbinden',
     keys: [['strava', 5], ['garmin', 5], ['polar', 5], ['fitbit', 5], ['oura', 5], ['whoop', 5], ['withings', 5], ['verbind', 3], [' uhr ', 2]],
@@ -134,6 +135,7 @@ export const KB = [
   { id: 'premium', needs: ['premium'], title: 'Kostenlos & Premium',
     keys: [['premium', 5], ['abo', 4], ['kosten', 3], ['kostet', 3], ['preis', 3], ['bezahl', 3], ['gratis', 3], ['kostenlos', 3], ['code', 2], ['gutschein', 4]],
     answer: 'Training tracken ist kostenlos. Premium schaltet das Essen-Tracking und die Freunde-Funktionen frei. Während der Beta kann man Premium nicht kaufen – freigeschaltet wird es mit einem Code unter Profil → „Code aktivieren“.',
+    app: { answer: 'Training tracken ist kostenlos. Premium schaltet das Essen-Tracking und die Freunde-Funktionen frei. Du kaufst es unter Profil → Premium über dein Apple-Konto (Monat, Jahr oder einmalig); dort kannst du auch Käufe wiederherstellen und dein Abo verwalten.' },
     links: [['#premium', 'Premium']] },
   { id: 'coach_self', title: 'Wer ist Strivon?',
     keys: [['wer bist du', 5], ['was kannst du', 5], ['wie heisst du', 5], ['dein name', 4], ['panther', 4], ['coach', 1], ['strivon coach', 3]],
@@ -157,10 +159,12 @@ export const KB = [
     links: [] }
 ];
 
-/** Einträge, die es in dieser App gibt. opts: { has(route) → bool, web: bool } */
+/** Einträge, die es in dieser App gibt. opts: { has(route) → bool, web: bool, app: bool (iOS-App) }
+ *  In der iOS-App ersetzt e.app einzelne Felder (z. B. die Antwort); e.app === null blendet den Eintrag aus. */
 export function available(opts = {}) {
   const has = opts.has || (() => true);
-  return KB.filter(e => (!e.web || opts.web !== false) && (e.needs || []).every(r => has(r)));
+  return KB.filter(e => (!e.web || opts.web !== false) && !(opts.app && e.app === null) && (e.needs || []).every(r => has(r)))
+    .map(e => (opts.app && e.app ? { ...e, ...e.app, app: undefined } : e));
 }
 
 /** Passendster Eintrag zu einer Frage oder null. Liefert { entry, score }. */

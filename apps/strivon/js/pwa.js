@@ -2,14 +2,16 @@
 // Service Worker für den Start ohne Internet, Hinweis auf neue Versionen, Installationshilfe.
 // In Claude (Artifact) passiert hier nichts – dort gibt es weder sw.js noch die Kennung im HTML.
 import { standalone } from './platform.js';
+import { isNative } from './native.js';
 import { store } from './store.js';
 import { activeSession } from './app.js';
 import { icon, toast } from './ui.js';
 
-/** true nur in der Web-Version (build-web.sh setzt <meta name="strivon:build" content="web">). */
-export const isWebBuild = () => standalone() && !!document.querySelector('meta[name="strivon:build"][content="web"]');
+/** true nur in der Web-Version (build-web.sh setzt <meta name="strivon:build" content="web">).
+ *  In der iOS-App (gleicher Build, aber Capacitor-Hülle) false: kein Service Worker, keine Installationshinweise. */
+export const isWebBuild = () => standalone() && !isNative() && !!document.querySelector('meta[name="strivon:build"][content="web"]');
 /** Läuft STRIVON als installierte App (vom Home-Bildschirm gestartet)? */
-export const isInstalled = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+export const isInstalled = () => isNative() || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
 /** Gerät grob erkennen – nur, um die passende Anleitung zu zeigen. */
 export function devicePlatform() {
   const ua = navigator.userAgent || '';

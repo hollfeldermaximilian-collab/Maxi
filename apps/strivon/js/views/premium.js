@@ -2,9 +2,12 @@
 // gehören zu Premium. Beta: Kaufen ist noch nicht möglich – der Kaufweg ist vollständig, endet aber immer mit einem
 // ehrlichen Hinweis (nichts abgebucht). Zugang gibt es nur mit Codes vom Betreiber (Profil › Code aktivieren).
 // Ohne Premium zeigt main.js für gesperrte Bereiche paywall() statt der Ansicht.
+// iOS-App (native()): ausschließlich In-App-Kauf über Apple (StoreKit 2) – Preise nur aus dem App Store, kein Code-Feld,
+// keine Hinweise auf andere Kaufwege. Die Web-Version bleibt unverändert.
 
 import { icon, esc, toast, openSheet } from '../ui.js';
-import { cap, standalone, premium, premiumTest } from '../platform.js';
+import { cap, standalone, premium, premiumTest, native } from '../platform.js';
+import { iapIds, iapPlans, perMonth } from '../core/iap.js';
 import { store } from '../store.js';
 import { pageHead, delegate } from './common.js';
 
@@ -70,8 +73,132 @@ export async function syncAbo() {
   return cap.server?.abo || null;
 }
 
+// ------------------------------------------------------------------ iOS-App: In-App-Kauf
+const nat = () => import('../native.js');
+const IAP_OFFEN = 'strivon.iap.offen';
+const IAP_ERR = {
+  apple_aus: 'Käufe über Apple werden gerade nicht angenommen. Es wurde nichts freigeschaltet – bitte später erneut versuchen.',
+  zu_viele: 'Zu viele Versuche. Bitte später erneut versuchen.',
+  session_expired: 'Bitte melde dich erneut an.',
+  network: 'Keine Verbindung zum Server.',
+  unavailable: 'Käufe sind auf diesem Gerät nicht verfügbar.'
+};
+const appleInfo = () => cap.server?.abo?.apple || cap.server?.abo_apple || null;
+const offeneKaeufe = () => { try { const a = JSON.parse(localStorage.getItem(IAP_OFFEN) || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string') : []; } catch { return []; } };
+const setOffen = a => { try { a.length ? localStorage.setItem(IAP_OFFEN, JSON.stringify([...new Set(a)].slice(-20))) : localStorage.removeItem(IAP_OFFEN); } catch { } };
+function merkeApple(r) {
+  const ap = r?.apple || r?.abo?.apple;
+  if (cap.server && ap) cap.server.abo_apple = ap;
+}
+/** Signierte Apple-Transaktionen an den Server; was nicht ankommt, bleibt gemerkt und wird später nachgereicht. */
+async function belegeSenden(liste) {
+  const S = await server(); let last = null, err = null;
+  const rest = [];
+  for (const jws of liste) {
+    try { last = await S.aboApple(jws); }
+    catch (e) { err = e; if (!['eingabe', 'ungueltig', 'jws', 'bad_request'].includes(e?.code) && e?.status !== 400) rest.push(jws); }
+  }
+  setOffen([...offeneKaeufe().filter(x => !liste.includes(x)), ...rest]);
+  if (last) changed(last);
+  return { last, err, offen: rest.length };
+}
+/** Beim Start der App: Kaufmeldungen von Apple (Verlängerung, Familienfreigabe, ausstehende Käufe) annehmen. */
+export function initNativePremium() {
+  if (!native()) return;
+  const flush = () => { const o = offeneKaeufe(); if (o.length && cap.uid) belegeSenden(o).catch(() => { }); };
+  document.addEventListener('strivon:iap', e => {
+    const jws = e.detail?.jws; if (typeof jws !== 'string' || !jws) return;
+    setOffen([...offeneKaeufe(), jws]);
+    if (cap.uid) belegeSenden([jws]).then(r => { if (r.last && premium()) toast('Premium ist freigeschaltet.', { type: 'ok' }); }).catch(() => { });
+  });
+  document.addEventListener('athvx:cap', flush);
+  document.addEventListener('strivon:resume', flush);
+  flush();
+}
+async function nativeKaufen(plan, root) {
+  const N = await nat();
+  const ap = appleInfo();
+  const r = await N.iapKaufen(plan.id, ap?.app_account_token || undefined);
+  if (r?.status === 'abgebrochen') return;
+  if (r?.status === 'ausstehend') { toast('Der Kauf wartet noch auf eine Bestätigung (z. B. „Kaufen anfragen“). Premium wird freigeschaltet, sobald Apple ihn bestätigt.', { ms: 7000 }); return; }
+  if (r?.status !== 'ok' || typeof r.jws !== 'string') throw Object.assign(new Error('Apple hat keinen Kaufbeleg geliefert. Es wurde nichts freigeschaltet.'), { code: 'kein_beleg' });
+  setOffen([...offeneKaeufe(), r.jws]);
+  const res = await belegeSenden([r.jws]);
+  if (res.last && premium()) { toast(plan.k === 'lifetime' ? 'Premium Lifetime ist freigeschaltet. Danke!' : 'Premium ist freigeschaltet. Danke!', { type: 'ok', ms: 5000 }); return; }
+  if (res.offen) { toast('Kauf bei Apple abgeschlossen. Die Freischaltung wird nachgeholt, sobald der Server erreichbar ist.', { ms: 7000 }); return; }
+  throw res.err || new Error('Die Freischaltung hat nicht geklappt. Tippe auf „Käufe wiederherstellen“.');
+}
+async function nativeWiederherstellen() {
+  const N = await nat();
+  const r = await N.iapWiederherstellen();
+  const liste = (Array.isArray(r?.jws) ? r.jws : []).filter(x => typeof x === 'string' && x);
+  if (!liste.length) { toast('Für dieses Apple-Konto wurden keine Käufe gefunden.', { ms: 5000 }); return; }
+  const res = await belegeSenden(liste);
+  if (premium()) toast('Käufe wiederhergestellt – Premium ist aktiv.', { type: 'ok' });
+  else if (res.offen) toast('Die Käufe werden nachgereicht, sobald der Server erreichbar ist.', { ms: 6000 });
+  else toast(res.err ? (IAP_ERR[res.err.code] || res.err.message || 'Wiederherstellen hat nicht geklappt.') : 'Keine aktiven Käufe gefunden (abgelaufen oder erstattet).', { ms: 6000 });
+}
+const AGB_APPLE = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+function nativePremiumView(el) {
+  let produkte = null, fehler = '', busy = '';
+  async function ladeProdukte() {
+    fehler = ''; produkte = null; draw();
+    try { const r = await (await nat()).iapProdukte(iapIds(cap.server?.abo || { apple: appleInfo() })); produkte = iapPlans(r?.produkte); if (!produkte.length) fehler = 'Der App Store hat keine Angebote geliefert. Bitte später erneut versuchen.'; }
+    catch (e) { produkte = []; fehler = e?.code === 'unavailable' ? 'Käufe sind auf diesem Gerät nicht verfügbar (z. B. durch Bildschirmzeit eingeschränkt).' : 'Die Preise konnten nicht aus dem App Store geladen werden. Bitte prüfe die Verbindung.'; }
+    draw();
+  }
+  function draw() {
+    const st = premiumStatus(), ap = appleInfo();
+    const login = !cap.uid, aus = ap && ap.aktiv === false;
+    const sub = x => x.k === 'monat' ? 'Abo · verlängert sich monatlich' : x.k === 'jahr' ? `Abo · verlängert sich jährlich${perMonth(x) ? ` · entspricht ${perMonth(x)} im Monat` : ''}` : 'Einmalkauf · kein Abo';
+    const unit = x => x.k === 'monat' ? '/ Monat' : x.k === 'jahr' ? '/ Jahr' : 'einmalig';
+    const t = x => x.k === 'monat' ? 'Monat' : x.k === 'jahr' ? 'Jahr' : 'Lifetime';
+    el.innerHTML = `${pageHead('STRIVON Premium', 'Training kostenlos – Premium für Ernährung und Community', '', { r: 'profile', label: 'Profil' })}
+      <section class="card pm-hero ${st.premium ? 'is-on' : ''}"><div class="pm-badge">${icon(st.premium ? 'check' : 'spark')}</div>
+        <div class="grow"><span class="small muted">Dein Stand</span><h2>${esc(st.title)}</h2><p class="small muted">${esc(st.text)}</p></div></section>
+      <section class="pm-compare">
+        <div class="card"><h3>Kostenlos</h3>${list(FREE, 'check')}</div>
+        <div class="card pm-plus"><h3>${icon('spark')}Premium</h3><p class="small muted">Alles aus Kostenlos, dazu:</p>${list(PLUS, 'check')}</div>
+      </section>
+      ${login ? `<p class="pm-note">${icon('info')}<span>Bitte melde dich zuerst an – Premium gilt für dein STRIVON-Konto auf all deinen Geräten. <a href="#anmelden">Anmelden</a></span></p>` : ''}
+      ${aus ? `<p class="pm-note">${icon('info')}<span>Käufe über Apple werden gerade nicht angenommen. Bitte später erneut versuchen.</span></p>` : ''}
+      ${produkte == null ? `<p class="pm-note pm-iap-load" role="status">${icon('info')}<span>Preise werden aus dem App Store geladen …</span></p>`
+        : fehler ? `<p class="pm-note" role="alert">${icon('info')}<span>${esc(fehler)}</span></p><button class="btn small" data-act="reload">Erneut laden</button>`
+        : `<section class="pm-plans pm-iap" aria-label="Angebote im App Store">${produkte.map(x => `
+        <button class="pm-plan" data-act="iapbuy" data-id="${esc(x.id)}" ${login || aus || busy ? 'disabled' : ''}>${x.k === 'jahr' ? '<span class="pill acc">am günstigsten im Abo</span>' : ''}<b>${esc(x.titel || t(x))}</b>
+          <span class="pm-price tnum">${esc(x.preis)}</span><span class="small muted">${unit(x)} · ${esc(sub(x))}</span><span class="btn small primary">${busy === x.id ? 'Bitte warten …' : 'Kaufen'}</span></button>`).join('')}</section>`}
+      <div class="list pm-actions">
+        <button class="li" data-act="restore" ${login || busy ? 'disabled' : ''}>${icon('refresh')}<span class="grow"><b>Käufe wiederherstellen</b><span class="small muted" style="display:block">Schon gekauft? Hier mit deinem Apple-Konto übernehmen</span></span>${icon('right')}</button>
+        <button class="li" data-act="iapmanage">${icon('settings')}<span class="grow"><b>Abo verwalten</b><span class="small muted" style="display:block">Kündigen oder wechseln – in deinen Apple-Konto-Einstellungen</span></span>${icon('right')}</button>
+      </div>
+      <section class="card pm-terms" style="margin-top:12px"><h3>Abo-Bedingungen</h3>
+        <p class="small muted">Bezahlt wird beim Bestätigen des Kaufs über dein Apple-Konto. „Monat“ und „Jahr“ sind Abos, die sich automatisch um denselben Zeitraum zum angezeigten Preis verlängern, wenn du sie nicht spätestens 24 Stunden vor Ende des Zeitraums kündigst; die Verlängerung wird innerhalb von 24 Stunden vor Ende berechnet. Kündigen und verwalten kannst du jederzeit unter „Abo verwalten“ oder in den Einstellungen deines Apple-Kontos. „Lifetime“ ist ein einmaliger Kauf ohne Verlängerung. Preise inkl. MwSt., wie im App Store angezeigt.</p>
+        <p class="small" style="margin-top:8px"><a href="#help-legal">Datenschutz</a> · <a href="${AGB_APPLE}" target="_blank" rel="noopener">Nutzungsbedingungen (EULA)</a></p></section>
+      <p class="small muted pm-vat">Niemand muss kaufen – dein Training bleibt kostenlos.</p>`;
+  }
+  const run = async (key, fn) => {
+    if (busy) return; busy = key; draw();
+    try { await fn(); }
+    catch (e) { if (e?.code !== 'abgebrochen') toast(IAP_ERR[e?.code] || e?.message || 'Das hat nicht geklappt. Es wurde nichts abgebucht.', { type: 'err', ms: 6500 }); }
+    finally { busy = ''; draw(); }
+  };
+  draw();
+  const off = delegate(el, {
+    iapbuy: b => { const x = (produkte || []).find(p => p.id === b.dataset.id); if (x) run(x.id, () => nativeKaufen(x)); },
+    restore: () => run('restore', nativeWiederherstellen),
+    iapmanage: () => nat().then(N => N.iapVerwalten()).catch(e => toast(e?.message || 'Die Abo-Verwaltung lässt sich gerade nicht öffnen.', { type: 'err' })),
+    reload: () => ladeProdukte()
+  });
+  const re = () => draw();
+  document.addEventListener('strivon:premium', re);
+  ladeProdukte();
+  if (cap.server?.verfuegbar && cap.uid) server().then(S => S.abo()).then(r => { if (cap.server) { if (r.abo) cap.server.abo = r.abo; merkeApple(r); } draw(); }).catch(() => { });
+  return () => { off(); document.removeEventListener('strivon:premium', re); };
+}
+
 /** Code aktivieren (Profil, Premium-Seite, Sperrseite). Erfolg: „Premium bis …“ bzw. „Premium Lifetime“. */
 export function redeemSheet({ onDone } = {}) {
+  if (native()) { location.hash = '#premium'; return null; }
   const offline = premiumTest() || !cap.server?.verfuegbar || !cap.uid;
   const sh = openSheet(`<div class="pm-redeem">
     <p class="small muted">Codes gibt es nur vom STRIVON-Team. Jeder Code funktioniert genau einmal und schaltet Premium für einen Monat oder für immer frei.</p>
@@ -110,6 +237,7 @@ export function redeemSheet({ onDone } = {}) {
 
 /** Kaufweg: Plan → Zahlungsart → Zustimmung → „Bezahlen“. In der Beta endet er immer mit dem ehrlichen Hinweis. */
 export function checkoutSheet(plan = 'jahr') {
+  if (native()) { location.hash = '#premium'; return null; }
   let sel = plan, pay = 'karte', step = 'form';
   const P = preise();
   const sh = openSheet('<div class="pm-checkout"></div>', { title: 'STRIVON Premium kaufen' });
@@ -178,6 +306,7 @@ const list = (items, ic) => `<ul class="pm-list">${items.map(t => `<li>${icon(ic
 
 /** #premium */
 export function premiumView(el) {
+  if (native()) return nativePremiumView(el);
   function draw() {
     const st = premiumStatus(), P = preise(), a = abo();
     const sale = !!cap.server?.bezahlung?.verfuegbar && !premiumTest();
@@ -225,8 +354,8 @@ export function paywall(el, name) {
     <h1>${esc(L.t)}</h1>
     <p class="muted">${esc(L.d)}</p>
     <p class="small muted">Dein Training bleibt kostenlos.${old ? ' Deine bisherigen Ernährungseinträge bleiben gespeichert und lassen sich jederzeit unter Profil › Daten exportieren abrufen.' : ''}</p>
-    <div class="row pm-lock-btns"><a class="btn primary" href="#premium">${icon('spark')}Premium ansehen</a><button class="btn" data-act="code">Code aktivieren</button></div>
-    <p class="small muted">Ab ${euro(preise().jahr / 12)} im Monat (Jahresabo) · Preise inkl. MwSt.</p>
+    <div class="row pm-lock-btns"><a class="btn primary" href="#premium">${icon('spark')}Premium ansehen</a>${native() ? '' : '<button class="btn" data-act="code">Code aktivieren</button>'}</div>
+    ${native() ? '<p class="small muted">Kauf über dein Apple-Konto · Preise im App Store</p>' : `<p class="small muted">Ab ${euro(preise().jahr / 12)} im Monat (Jahresabo) · Preise inkl. MwSt.</p>`}
   </div>`;
   return delegate(el, { code: () => redeemSheet() });
 }

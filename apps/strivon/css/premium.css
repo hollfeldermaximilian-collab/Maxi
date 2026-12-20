@@ -83,3 +83,9 @@
 .pm-teaser h2 { display: flex; align-items: center; gap: 6px; font-size: 17px; }
 .pm-teaser h2 svg { color: var(--accent); width: 18px; height: 18px; }
 .pm-teaser .row.between { gap: 12px; align-items: center; }
+
+/* iOS-App: In-App-Kauf (Preise aus dem App Store) */
+.pm-plan[disabled] { opacity: .55; cursor: default; }
+.pm-iap-load { opacity: .85; }
+.pm-terms h3 { font-size: 1rem; }
+.pm-terms a { text-decoration: underline; }

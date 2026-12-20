@@ -390,13 +390,75 @@ an Stripe mit). **AGB und Widerrufsbelehrung stellt der Betreiber bereit** (Impr
 Bestätigung per E-Mail (Stripe-Belege einschalten). Kündigen muss jederzeit leicht möglich sein: Kundenportal.
 Erstattungen und Rückbuchungen bei Lifetime: im Stripe-Dashboard, dann `strivon premium <E-Mail> aus`.
 
+### iOS-App: Server-Einstellungen
+
+Die iPhone-App (Capacitor, siehe `docs/IOS.md`) spricht dieselbe API wie die Web-App. Der Server unterscheidet sie
+am `Origin` `capacitor://localhost` (bzw. `ionic://localhost`) oder am Kopf `X-Strivon-Client: ios…`.
+
+**Einrichten (als root):** `malinpaulainvestieren strivon ios` fragt Bundle-ID, Team ID, APNs Key ID, den Pfad zur
+APNs-`.p8`-Datei und die Umgebung der Käufe; danach startet der Konten-Dienst neu und zeigt den Stand
+(`strivon ios stand`). `strivon ios --aus` entfernt den APNs-Schlüssel und schaltet Käufe über Apple ab.
+`strivon apns test <E-Mail>` schickt eine Test-Mitteilung an alle iPhones dieses Kontos.
+
+| Variable (`.env`) | Bedeutung |
+|---|---|
+| `STRIVON_IOS_BUNDLE_ID` | Bundle-ID der App (Standard `de.strivon.app`) – APNs-Topic, `aud` bei „Mit Apple anmelden“ in der App, `bundleId` der Käufe |
+| `STRIVON_APNS_KEY_ID`, `STRIVON_APNS_TEAM_ID` | APNs-Key (developer.apple.com › Keys, „Apple Push Notifications service“); Team ID fällt auf `STRIVON_APPLE_TEAM_ID` zurück |
+| `STRIVON_APNS_KEY_P8` | Inhalt der `.p8`-Datei, base64 (macht `strivon ios`; nur in `.env`, nie im Repo) |
+| `STRIVON_APNS_KEY_HOST_FILE` | Alternative: Pfad der `.p8` auf dem Server; wird nur lesend als `/run/strivon/apns.p8` eingebunden (`STRIVON_APNS_KEY_FILE`). Für den Dienst lesbar machen: `chown 10002 DATEI && chmod 0400 DATEI` |
+| `STRIVON_APNS_SANDBOX` | `an` = alle Geräte über die APNs-Sandbox (nur für Builds direkt aus Xcode). Sonst meldet die App selbst, ob ihr Gerät Sandbox ist (`sandbox` beim Registrieren); TestFlight und App Store = Produktion |
+| `STRIVON_APPLE_IAP_UMGEBUNG` | Käufe über Apple annehmen aus `beide` (Standard: App-Prüfung/TestFlight = Sandbox **und** App Store), `production`, `sandbox` oder `aus` |
+
+Auch ohne Variablen (Kurzformen `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_FILE`, `APNS_SANDBOX`,
+`APPLE_IAP_UMGEBUNG` werden ebenfalls gelesen) läuft alles andere; `/konto/status` meldet ehrlich
+`push.apns: false` bzw. `ios.iap: false`.
+
+**Sitzung in der App:** Statt des Cookies schickt die App `Authorization: Bearer <sitzung>` (Health-Schlüssel
+`stv_…` zählen nicht als Sitzung). Jede Anmeldung aus der App (Passwort, Registrieren, E-Mail-Code, Einmal-Code,
+Apple) liefert `"sitzung"` im JSON statt eines Cookies; `POST /konto/abmelden` löscht auch eine Bearer-Sitzung.
+CSRF: `X-Strivon: 1` bleibt Pflicht; der Origin der App ist erlaubt, reine Bearer-Anfragen ohne Cookie brauchen
+keinen CSRF-Schutz. CORS gibt es nur für die App-Origins (Preflight `OPTIONS` wird vor der Host-Prüfung
+beantwortet; Methoden GET/POST/PUT/DELETE, Köpfe `authorization, content-type, x-strivon, x-strivon-client`,
+ohne Credentials, `Vary: Origin`, `Cross-Origin-Resource-Policy: cross-origin`).
+
+**Google-Anmeldung in der App:** Die App öffnet `GET /konto/anmelden/google?nativ=1` im System-Browser
+(ASWebAuthenticationSession). Nach dem Rückruf leitet der Server auf `strivon://anmeldung?code=<Einmal-Code>`
+(60 s gültig, einmal benutzbar, nur als Hash gespeichert) bzw. `strivon://anmeldung?fehler=<code>`; die App tauscht
+den Code mit `POST /konto/anmelden/nativ {code}` gegen `{ok, sitzung, user}`. Bei Google ist nichts zusätzlich
+einzutragen (die Rückruf-Adresse bleibt die der Web-Anmeldung). **Mit Apple anmelden** in der App läuft nativ:
+`POST /konto/anmelden/apple/nativ {identity_token, nonce, name?}` – geprüft werden Apples Schlüssel (JWKS), `iss`,
+`aud` = Bundle-ID, Ablauf und `nonce` = sha256-hex des gesendeten Nonce; dafür muss die App ID „Sign in with Apple“
+haben, die Web-Einrichtung (`strivon anmeldung apple`) ist dafür nicht nötig.
+
+**Push an die App (APNs):** HTTP/2 an `api.push.apple.com` (bzw. `api.sandbox.push.apple.com`), Anmeldung per
+ES256-JWT (50 min zwischengespeichert), Topic = Bundle-ID. Coach-Nachricht und Erinnerungen
+(Nahrungsergänzung) gehen an Web-Push **und** iPhones. Meldet Apple 410/`BadDeviceToken`/`Unregistered`, wird das
+Gerät entfernt. Geräte stehen in `push_subs` (`endpoint = apns:<token>`, `art = 'apns'`).
+
+**Käufe über Apple (StoreKit 2):** In App Store Connect drei Produkte anlegen – `strivon_premium_monat`,
+`strivon_premium_jahr` (Auto-Abo, gleiche Abo-Gruppe) und `strivon_premium_lifetime` (nicht verbrauchbar); Preise
+legt man dort fest. App Store Connect › App › App-Informationen › **App Store Server Notifications, Version 2**,
+Produktion und Sandbox: `https://<domain>/konto/abo/apple/benachrichtigung`. Die App kauft mit
+`appAccountToken` = `abo.apple.app_account_token` (uuid5 je Konto) und schickt die signierte Transaktion an
+`POST /konto/abo/apple`. Der Server prüft ohne Netz die Zertifikatskette bis **Apple Root CA – G3** (öffentliches
+Zertifikat im Repo: `services/strivon-api/strivon_api/apple_root_ca_g3.pem`, SHA-256
+`63343abf…3653e9179`, beim Start gegen den Fingerabdruck geprüft), Apples Kennungen im Blatt- und
+Zwischenzertifikat, die Gültigkeit zum Signaturzeitpunkt, die ES256-Signatur, Bundle-ID, Umgebung und Produkt.
+Premium (Quelle `apple`): Monat/Jahr bis `expiresDate` (Kulanzfrist bei Zahlungsproblemen eingerechnet),
+Lifetime unbegrenzt – **Lifetime aus der Sandbox gilt höchstens 7 Tage**. Rückerstattung/Widerruf
+(`revocationDate`, `REFUND`, `REVOKE`) entzieht Premium, `REFUND_REVERSED` gibt es zurück. Ein Kauf bleibt bei dem
+Konto, mit dem er zuerst verknüpft wurde (anderes Konto: 409 `apple_fremdes_konto`). Käufe über Apple sind
+unabhängig vom Beta-Schalter `verkauf`. **Kündigen/Erstatten geht nur bei Apple** (iPhone › Einstellungen ›
+Abos bzw. reportaproblem.apple.com) – auch beim Löschen des Kontos beendet der Server ein Apple-Abo nicht (darauf
+muss die App vor dem Löschen hinweisen).
+
 ### API (Kurzfassung)
 
 Alle Antworten JSON, Fehler als `{"code": "…", "message": "…"}`. Ändernde Anfragen: `X-Strivon: 1` + `Origin`.
 
 | Endpunkt | Zweck |
 |---|---|
-| `GET /konto/status` | `{verfuegbar, providers{google,apple,email,passwort}, passwort_reset, ki, push{vapid_public_key}, community, health_import, verbindungen[], user}` – `passwort` ist immer `true`, `passwort_reset` nur mit Postfach |
+| `GET /konto/status` | `{verfuegbar, providers{google,apple,email,passwort}, passwort_reset, ki, push{vapid_public_key, apns}, ios{bundle_id, apple_anmeldung, iap}, community, health_import, verbindungen[], user}` – `passwort` ist immer `true`, `passwort_reset` nur mit Postfach |
 | `POST /konto/registrieren` `{email, passwort, name?}` | Konto mit Passwort anlegen + Sitzung → `{ok}` (`email` 400, `passwort_schwach` 400, `email_vergeben` 409, `rate_limited` 429) |
 | `POST /konto/passwort/anmelden` `{email, passwort}` | Anmelden + Sitzung → `{ok}` (`falsche_daten` **400**, nicht 401; `zu_viele_versuche` 429) |
 | `POST /konto/passwort/aendern` `{alt?, neu}` | angemeldet; `alt` nötig, wenn schon ein Passwort gesetzt ist (`altes_passwort` 400, `passwort_schwach`, `keine_email`, `zu_viele_versuche`); beendet andere Sitzungen |
@@ -409,16 +471,21 @@ Alle Antworten JSON, Fehler als `{"code": "…", "message": "…"}`. Ändernde A
 | `GET/PUT/DELETE /konto/gemeinsam/{coll}[/{uid}]` | Community (nur eigene Dokumente; Moderatoren dürfen Beiträge entfernen) |
 | `POST /konto/ki` `{messages, bilder[], websuche, json, max_tokens}` → `{text}` · `GET /konto/ki` | KI (`unavailable` 503, `rate_limited` 429 mit `grund: tageslimit\|monatsbudget\|anbieter`, `refused`, `image_rejected`) |
 | `GET/POST/DELETE /konto/push` · `POST /konto/push/test` | Push-Abo mit `uhrzeit` (HH:MM), `zeitzone`, `aktiv` |
-| `GET/POST/DELETE /konto/health/token` · `POST /konto/health` | Health-Import |
+| `GET/POST/DELETE /konto/health/token` · `POST /konto/health` | Health-Import (Health-Schlüssel oder normale Sitzung; optional `{tage: [{datum, …}]}` bis 14 Tage, `quelle: "ios-app"`) |
 | `GET /konto/produkt/{gtin}` | Produktsuche (siehe oben) |
 | `GET /konto/verbindungen` | je App `{id, name, eingerichtet, verbunden, seit, letzter_abruf, fehler, ergebnis, liefert[], befehl}` |
 | `GET /konto/verbindungen/{app}/verbinden` · `GET …/{app}/rueckruf` | Weiterleitung zum Anbieter; zurück auf `/#verbindungen/ok-<app>` oder `/#verbindungen/fehler-<code>-<app>` (`abgebrochen`, `anbieter`, `sitzung`, `abgelaufen`, `nicht-eingerichtet`, `anmelden`, `zu-oft`) |
 | `POST /konto/verbindungen/{app}/abrufen` · `POST /konto/verbindungen/abrufen[?auto=1]` | jetzt abrufen → `{neu, doppelt, bekannt, tage}`; Fehler 502 `getrennt`/`limit`/`netz`/`anbieter` |
 | `DELETE /konto/verbindungen/{app}[?loeschen=1]` | trennen → `{beim_anbieter_beendet, geloescht}` |
 | `POST /konto/code` `{code}` | Code einlösen → `{ok, art, hinweis, abo}` (`code_ungueltig` 400, `code_verbraucht` 409, `code_abgelaufen` 410, `schon_lifetime`/`abo_laeuft` 409, `zu_viele` 429) |
-| `GET /konto/abo` | `{abo{premium, plan, lifetime, bis, quelle, abo_laeuft, kuendigt_zum, verwaltbar}, bezahlung{verfuegbar, preise{monat, jahr, lifetime}, waehrung, inkl_mwst}}` (beides auch in `/konto/status`) |
+| `GET /konto/abo` | `{abo{premium, plan, lifetime, bis, quelle, abo_laeuft, kuendigt_zum, verwaltbar, apple{aktiv, produkte[], app_account_token, premium, laeuft, kuendigt_zum}}, bezahlung{verfuegbar, preise{monat, jahr, lifetime}, waehrung, inkl_mwst}}` (beides auch in `/konto/status`) |
 | `POST /konto/abo/kaufen` `{plan: monat\|jahr\|lifetime, zustimmung: true}` | Stripe-Checkout → `{url}`; zurück auf `/#premium=ok\|abbruch`. Beta: **503 `verkauf_aus`** |
 | `POST /konto/abo/verwalten` | Stripe-Kundenportal → `{url}` (`kein_abo` 404) · `POST /konto/abo/webhook` nur für Stripe (signiert) |
+| `GET /konto/anmelden/{google\|apple}?nativ=1` · `POST /konto/anmelden/nativ` `{code}` | App: Anmeldung im System-Browser → `strivon://anmeldung?code=…\|fehler=…`; Code (60 s, einmal) → `{ok, sitzung, user}` (`code_ungueltig` 400) |
+| `POST /konto/anmelden/apple/nativ` `{identity_token, nonce, name?}` | App: Mit Apple anmelden → `{ok, sitzung, user, neu}` |
+| `POST /konto/push` `{apns_token, sandbox, uhrzeit, zeitzone, aktiv, coach}` · `DELETE /konto/push` `{apns_token}` · `GET /konto/push?apns_token=` | iPhone registrieren (`apns_aus` 503 ohne APNs-Schlüssel) |
+| `POST /konto/abo/apple` `{jws}` | Kauf aus der App bestätigen → `{ok, abo}` (`apple_signatur`/`apple_app`/`apple_umgebung`/`apple_produkt` 400, `apple_fremdes_konto` 409, `apple_aus` 503) |
+| `POST /konto/abo/apple/benachrichtigung` `{signedPayload}` | nur für Apple (App Store Server Notifications V2, signiert) → `{ok, ergebnis}` |
 | `GET /konto/gesund` | Gesundheitscheck des Containers |
 
 Häufige Codes: 401 `session_expired`, 402 `premium_noetig`, 403 `csrf`/`permission_denied`, 413 `zu_gross`/`speicher_voll`

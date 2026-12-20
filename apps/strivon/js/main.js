@@ -7,6 +7,7 @@ import { icon, esc, WORDMARK, toast, confirmDialog } from './ui.js';
 import { fmtDuration } from './core/units.js';
 import { sessionDurationSec } from './core/stats.js';
 import { initPWA } from './pwa.js';
+import { isNative, initNative, hideSplash, haptic } from './native.js';
 import { loadingBar, routeLoading, reducedMotion } from './loader.js';
 import { hasAccount, pendingConsent, recordAccountConsent } from './views/account.js';
 import { updateBuddy } from './coachbuddy.js';
@@ -159,7 +160,7 @@ function initNavLens(nav) {
     let best = null;
     for (const a of items()) { const r = a.getBoundingClientRect(); const d = Math.abs(r.left + r.width / 2 - x); if (!best || d < best.d) best = { a, d, w: r.width }; }
     if (!best) return;
-    if (press.target !== best.a) { press.target = best.a; for (const a of items()) a.classList.toggle('hover', a === best.a); navigator.vibrate?.(4); }
+    if (press.target !== best.a) { press.target = best.a; for (const a of items()) a.classList.toggle('hover', a === best.a); haptic(); }
     const left = press.moved ? Math.min(Math.max(x - rect.left - best.w / 2, 4), rect.width - best.w - 4) : best.a.offsetLeft;
     lens.style.setProperty('--lens-x', `${left}px`);
     lens.style.setProperty('--lens-w', `${best.w}px`);
@@ -290,6 +291,12 @@ async function boot() {
   bar?.set(0.3).creep(0.55, 1200);
   store.loadScope(store.constructor.lastScope ? store.constructor.lastScope() : 'local');
   applyA11y();
+  // iOS-App: Statusleiste, Mitteilungen, Kauf-Updates, Apple-Health-Abgleich (im Web passiert hier nichts)
+  if (isNative()) {
+    initNative({ onOpenUrl: h => { location.hash = h; } }).catch(() => {});
+    import('./views/premium.js').then(m => m.initNativePremium()).catch(() => {});
+    import('./views/applehealth.js').then(m => m.initNativeHealth()).catch(() => {});
+  }
   initPWA(); // früh, damit das Installationsangebot (Android/Chrome) nicht verpasst wird
   await loadCatalog();
   bar?.set(0.55).creep(0.7, 800);
@@ -362,6 +369,7 @@ async function boot() {
   await render();
   await bar?.done({ keep: true });
   if (bootEl) { bootEl.classList.add('boot-out'); setTimeout(() => bootEl.remove(), reducedMotion() ? 0 : 180); }
+  hideSplash();
   addEventListener('pagehide', () => store.persistNow());
   addEventListener('visibilitychange', () => { if (document.hidden) store.persistNow(); });
 }
@@ -391,7 +399,7 @@ async function connectCloud() {
 let bootBar = null;
 // Start fehlgeschlagen: Balken bleibt ehrlich stehen (rot) mit Meldung statt endlos „wird geladen“.
 boot().catch(e => {
-  console.error(e); logError(e, 'boot');
+  console.error(e); logError(e, 'boot'); hideSplash();
   bootBar?.fail('STRIVON konnte nicht gestartet werden. Prüfe die Verbindung und lade die Seite neu.', { retry: () => location.reload(), retryLabel: 'Neu laden' });
 });
 

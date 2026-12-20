@@ -7,9 +7,15 @@ prüft dessen Signatur gegen die öffentlichen Schlüssel des Anbieters (JWKS), 
 
 Apple: Rückweg per form_post (Cross-Site-POST) – deshalb ist das state-Cookie SameSite=None. PKCE wird von Apple
 nicht dokumentiert und daher nicht benutzt; state + nonce + geheimes Client-Secret (ES256-JWT) schützen den Ablauf.
+
+iOS-App: `?nativ=1` startet denselben Ablauf in ASWebAuthenticationSession. Statt Cookie und Weiterleitung in die
+Web-App gibt es am Ende einen Einmal-Code (60 s, einmalig, nur gehasht gespeichert) über `strivon://anmeldung?code=…`;
+die App tauscht ihn bei POST /konto/anmelden/nativ gegen ihre Sitzung. „Mit Apple anmelden“ direkt in der App:
+POST /konto/anmelden/apple/nativ mit dem ID-Token von Apple (Empfänger = Bundle-ID der App).
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import threading
@@ -19,17 +25,22 @@ import urllib.parse
 import jwt
 import requests
 from fastapi import APIRouter, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from . import accounts, crypto, db
 from .config import settings
-from .security import ApiError, client_ip, cookie_name, create_session, host_of, origin_of, rate_ok, set_session_cookie
+from .security import (ApiError, check_csrf, client_ip, cookie_name, create_session, host_of, is_moderator, origin_of,
+                       rate_ok, set_session_cookie)
 
 router = APIRouter()
 
 FLOW_TTL_S = 600
 STATE_COOKIE = "anmeldung"
+NATIVE_COOKIE = "anmeldung-app"
+NATIVE_CODE_TTL_S = 60
+APP_CALLBACK = "strivon://anmeldung"
 
 PROVIDERS = {
     "google": {
@@ -132,6 +143,12 @@ def _done(ok: bool, code: str = "") -> RedirectResponse:
     return RedirectResponse(target, status_code=303, headers={"Cache-Control": "no-store"})
 
 
+def _app_done(ok: bool, value: str) -> RedirectResponse:
+    """Zurück in die iOS-App (ASWebAuthenticationSession fängt das Schema strivon:// ab)."""
+    q = urllib.parse.urlencode({"code" if ok else "fehler": value or "unbekannt"})
+    return RedirectResponse(f"{APP_CALLBACK}?{q}", status_code=303, headers={"Cache-Control": "no-store"})
+
+
 def _state_cookie_kwargs() -> dict:
     return dict(path="/", secure=settings().cookie_secure, httponly=True,
                 samesite="none" if settings().cookie_secure else "lax")
@@ -144,7 +161,7 @@ def _enabled(provider: str) -> bool:
 
 # ------------------------------------------------------------------ Start
 @router.get("/konto/anmelden/{provider}")
-def start(provider: str, request: Request):
+def start(provider: str, request: Request, nativ: int = 0):
     if provider not in PROVIDERS:
         raise ApiError(404, "unbekannt", "Unbekannter Anmeldeweg.")
     if not _enabled(provider):
@@ -156,8 +173,9 @@ def start(provider: str, request: Request):
         c.execute("DELETE FROM login_flows WHERE created_at < now() - interval '1 hour'")
         state, nonce = crypto.token(24), crypto.token(24)
         verifier, challenge = crypto.pkce_pair()
-        c.execute("INSERT INTO login_flows(state_hash, provider, verifier, nonce, host) VALUES (%s, %s, %s, %s, %s)",
-                  (crypto.digest("anmeldung", state), provider, verifier, nonce, host))
+        c.execute("""INSERT INTO login_flows(state_hash, provider, verifier, nonce, host, nativ)
+                     VALUES (%s, %s, %s, %s, %s, %s)""",
+                  (crypto.digest("anmeldung", state), provider, verifier, nonce, host, bool(nativ)))
     s = settings()
     p = PROVIDERS[provider]
     if provider == "google":
@@ -170,6 +188,10 @@ def start(provider: str, request: Request):
     resp = RedirectResponse(f"{p['authorize']}?{urllib.parse.urlencode(params)}", status_code=302,
                             headers={"Cache-Control": "no-store"})
     resp.set_cookie(cookie_name(STATE_COOKIE), state, max_age=FLOW_TTL_S, **_state_cookie_kwargs())
+    if nativ:  # auch Fehler vor dem Einlösen des Vorgangs sollen zurück in die App führen
+        resp.set_cookie(cookie_name(NATIVE_COOKIE), "1", max_age=FLOW_TTL_S, **_state_cookie_kwargs())
+    else:
+        resp.delete_cookie(cookie_name(NATIVE_COOKIE), **_state_cookie_kwargs())
     return resp
 
 
@@ -177,11 +199,15 @@ def start(provider: str, request: Request):
 def _finish(request: Request, provider: str, code: str | None, state: str | None, error: str | None,
             apple_user: str | None = None) -> RedirectResponse:
     cookie_state = request.cookies.get(cookie_name(STATE_COOKIE)) or ""
+    app = {"nativ": request.cookies.get(cookie_name(NATIVE_COOKIE)) == "1"}
+
+    def clean(r: RedirectResponse) -> RedirectResponse:
+        r.delete_cookie(cookie_name(STATE_COOKIE), **_state_cookie_kwargs())
+        r.delete_cookie(cookie_name(NATIVE_COOKIE), **_state_cookie_kwargs())
+        return r
 
     def fail(reason: str) -> RedirectResponse:
-        r = _done(False, reason)
-        r.delete_cookie(cookie_name(STATE_COOKIE), **_state_cookie_kwargs())
-        return r
+        return clean(_app_done(False, reason) if app["nativ"] else _done(False, reason))
 
     if error:
         return fail("abgebrochen" if error in ("access_denied", "user_cancelled_authorize") else "anbieter")
@@ -191,8 +217,11 @@ def _finish(request: Request, provider: str, code: str | None, state: str | None
         return fail("nicht-eingerichtet")
     with db.conn() as c:
         flow = c.execute("""DELETE FROM login_flows WHERE state_hash = %s AND provider = %s
-                            RETURNING verifier, nonce, host, created_at > now() - make_interval(secs => %s) AS fresh""",
+                            RETURNING verifier, nonce, host, nativ,
+                                      created_at > now() - make_interval(secs => %s) AS fresh""",
                          (crypto.digest("anmeldung", state), provider, FLOW_TTL_S)).fetchone()
+    if flow:
+        app["nativ"] = bool(flow["nativ"])
     if not flow or not flow["fresh"]:
         return fail("abgelaufen")
     if flow["host"] != host_of(request):
@@ -230,9 +259,14 @@ def _finish(request: Request, provider: str, code: str | None, state: str | None
     with db.conn() as c:
         uid = accounts.user_for_identity(c, provider, str(claims["sub"]), claims.get("email"),
                                          _truthy(claims.get("email_verified")), name)
+        if app["nativ"]:
+            # Keine Sitzung im Browser der Anmeldung: die App tauscht den Einmal-Code gegen ihre eigene Sitzung
+            code = crypto.token(24)
+            c.execute("DELETE FROM native_codes WHERE created_at < now() - interval '1 hour'")
+            c.execute("INSERT INTO native_codes(code_hash, user_id) VALUES (%s, %s)", (crypto.digest("app-code", code), uid))
+            return clean(_app_done(True, code))
         raw = create_session(c, uid, request.headers.get("user-agent", ""))
-    resp = _done(True)
-    resp.delete_cookie(cookie_name(STATE_COOKIE), **_state_cookie_kwargs())
+    resp = clean(_done(True))
     set_session_cookie(resp, raw)
     return resp
 
@@ -252,3 +286,71 @@ async def apple_back(request: Request):
     form = urllib.parse.parse_qs(body.decode("utf-8", "replace"), keep_blank_values=False)
     get = lambda k: (form.get(k) or [None])[0]  # noqa: E731
     return await run_in_threadpool(_finish, request, "apple", get("code"), get("state"), get("error"), get("user"))
+
+
+# ------------------------------------------------------------------ iOS-App
+class AppCodeIn(BaseModel):
+    code: str = Field(max_length=200)
+
+
+class AppleNativeIn(BaseModel):
+    identity_token: str = Field(max_length=8192)
+    nonce: str = Field(min_length=8, max_length=200)
+    name: str | None = Field(default=None, max_length=200)
+
+
+def _user_json(c, uid: str) -> dict:
+    u = c.execute("SELECT id, email, name FROM users WHERE id = %s", (uid,)).fetchone()
+    return {"id": u["id"], "email": u["email"], "name": u["name"], "anbieter": accounts.providers_of(c, uid),
+            "moderator": is_moderator(u)}
+
+
+def _app_session(request: Request, uid: str, c, extra: dict | None = None) -> JSONResponse:
+    raw = create_session(c, uid, request.headers.get("user-agent", ""))
+    return JSONResponse({"ok": True, "sitzung": raw, "user": _user_json(c, uid), **(extra or {})},
+                        headers={"Cache-Control": "no-store"})
+
+
+@router.post("/konto/anmelden/nativ")
+def app_code(body: AppCodeIn, request: Request):
+    """Einmal-Code aus strivon://anmeldung?code=… gegen eine Sitzung der App tauschen (60 s gültig, einmalig)."""
+    check_csrf(request)
+    if not settings().configured:
+        raise ApiError(503, "unavailable", "Konten sind auf diesem Server noch nicht eingerichtet.")
+    with db.conn() as c:
+        ok = rate_ok(c, f"app-code-ip:{client_ip(request)}", 30, 3600)
+    if not ok:
+        raise ApiError(429, "rate_limited", "Zu viele Versuche. Bitte später erneut versuchen.")
+    with db.conn() as c:
+        row = c.execute("""DELETE FROM native_codes WHERE code_hash = %s
+                           RETURNING user_id, created_at > now() - make_interval(secs => %s) AS fresh""",
+                        (crypto.digest("app-code", body.code.strip()), NATIVE_CODE_TTL_S)).fetchone()
+        if row and row["fresh"]:
+            return _app_session(request, row["user_id"], c)
+    raise ApiError(400, "code_ungueltig", "Die Anmeldung ist abgelaufen. Bitte noch einmal anmelden.")
+
+
+@router.post("/konto/anmelden/apple/nativ")
+def apple_native(body: AppleNativeIn, request: Request):
+    """„Mit Apple anmelden“ in der iOS-App: ID-Token von Apple prüfen (Signatur, Aussteller, Empfänger = Bundle-ID,
+    Ablauf, nonce = SHA-256 des von der App gesendeten Rohwerts), dann gleiche Konto-Logik wie im Web."""
+    check_csrf(request)
+    s = settings()
+    if not (s.configured and s.ios_bundle_id):
+        raise ApiError(503, "unavailable", "„Mit Apple anmelden“ ist auf diesem Server nicht eingerichtet.")
+    with db.conn() as c:
+        ok = rate_ok(c, f"login-ip:{client_ip(request)}", 30, 3600)
+    if not ok:
+        raise ApiError(429, "rate_limited", "Zu viele Anmeldeversuche. Bitte später erneut versuchen.")
+    expected_nonce = hashlib.sha256(body.nonce.encode()).hexdigest()
+    claims = verify_id_token("apple", body.identity_token, s.ios_bundle_id, expected_nonce)
+    sub = str(claims["sub"])
+    email = claims.get("email")
+    verified = _truthy(claims.get("email_verified"))
+    name = " ".join((body.name or "").split())[:120] or None
+    with db.conn() as c:
+        known = c.execute("SELECT 1 FROM identities WHERE provider = 'apple' AND subject = %s", (sub,)).fetchone()
+        mail_user = (email and verified and
+                     c.execute("SELECT 1 FROM users WHERE email = %s", (accounts.normalize_email(email),)).fetchone())
+        uid = accounts.user_for_identity(c, "apple", sub, email, verified, name)
+        return _app_session(request, uid, c, {"neu": not known and not mail_user})

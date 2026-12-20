@@ -39,6 +39,13 @@
 #                                                      zeigt die Webhook-Adresse; --aus = Stripe-Daten entfernen)
 #   malinpaulainvestieren strivon verkauf an|aus       Kaufen in der App freigeben (nur mit Stripe) bzw. wieder sperren
 #
+# iOS-App (App Store): Push über APNs, Käufe über Apple (StoreKit 2, unabhängig von `verkauf`), Anmeldung in der App.
+#   malinpaulainvestieren strivon ios                  einrichten: Bundle-ID, APNs-Key (Key ID, Team ID, .p8), Umgebung
+#                                                      der Käufe; zeigt die Adresse für App Store Server Notifications
+#   malinpaulainvestieren strivon ios stand            nur den Stand anzeigen
+#   malinpaulainvestieren strivon ios --aus            APNs-Schlüssel entfernen und Käufe über Apple abschalten
+#   malinpaulainvestieren strivon apns test a@b.de     Test-Mitteilung an alle iPhones dieses Kontos
+#
 # Jede Änderung wird vorher von Caddy geprüft; startet der Webserver danach nicht, wird sie zurückgenommen.
 # Was die Hauptdomain zeigt, ändert nur `hauptdomain`. Die Finanz-Dienste und ihre Daten bleiben immer erhalten.
 # Doku: docs/STRIVON.md
@@ -760,8 +767,83 @@ cmd_verkauf() {
   konten_neustart
 }
 
+ios_stand() {
+  "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli ios 2>/dev/null | sed 's/^/    /' \
+    || warn "Keine Antwort vom Konten-Dienst (malinpaulainvestieren logs strivon-api)"
+}
+
+cmd_ios() {
+  local bundle kid team p8 umg sb d cur
+  case "${1:-}" in
+    stand|status) need_root; need_install; printf '%sSTRIVON iOS-App%s\n' "$B" "$N"; ios_stand; return 0 ;;
+    --aus)
+      konten_vorbereiten
+      env_set STRIVON_APNS_KEY_ID ""; env_set STRIVON_APNS_KEY_P8 ""; env_set STRIVON_APPLE_IAP_UMGEBUNG aus
+      ok "APNs-Schlüssel entfernt, Käufe über Apple abgeschaltet (bestehende Apple-Abos laufen bei Apple weiter)."
+      konten_neustart; return 0 ;;
+    "") ;;
+    *) die "Unbekannt: $1 (ohne Zusatz = einrichten, stand = anzeigen, --aus = abschalten)" ;;
+  esac
+  konten_vorbereiten
+  printf '%sSTRIVON iOS-App%s – braucht das Apple Developer Program, developer.apple.com:\n' "$B" "$N"
+  info "1. Bundle-ID = die App ID der iPhone-App (Xcode › Signing, App Store Connect). Standard: de.strivon.app"
+  info "2. Certificates, Identifiers & Profiles › Keys › neuer Key mit \"Apple Push Notifications service (APNs)\""
+  info "   (ein vorhandener Key mit \"Sign in with Apple\" kann APNs zusätzlich bekommen) › .p8 herunterladen"
+  info "   (geht nur einmal), auf den Server kopieren (z. B. /root/AuthKey_APNS.p8), Key ID notieren."
+  info "3. Die Team ID steht unter Membership details."
+  info "4. App Store Connect › App › In-App-Käufe/Abos: Produkte anlegen (genau diese IDs):"
+  info "     strivon_premium_monat · strivon_premium_jahr (Abo-Gruppe \"STRIVON Premium\") · strivon_premium_lifetime"
+  info "5. App Store Connect › App › App-Informationen › App Store Server Notifications, Version 2,"
+  info "   Produktion und Sandbox, Adresse:"
+  while IFS= read -r d; do [ -z "$d" ] || info "     https://$d/konto/abo/apple/benachrichtigung"; done <<< "$(konten_adressen)"
+  tty_leeren
+  cur="$(env_get STRIVON_IOS_BUNDLE_ID)"; ask bundle "Bundle-ID" "${cur:-de.strivon.app}"
+  [[ "$bundle" =~ ^[A-Za-z0-9][A-Za-z0-9.-]{1,154}$ ]] || die "Ungültige Bundle-ID (z. B. de.strivon.app)."
+  cur="$(env_get STRIVON_APNS_TEAM_ID)"; [ -n "$cur" ] || cur="$(env_get STRIVON_APPLE_TEAM_ID)"
+  ask team "Team ID (10 Zeichen)" "$cur"
+  [[ "$team" =~ ^[A-Z0-9]{10}$ ]] || die "Die Team ID hat 10 Zeichen (Großbuchstaben und Ziffern)."
+  ask kid "APNs Key ID (10 Zeichen, leer = Push an die App aus)" "$(env_get STRIVON_APNS_KEY_ID)"
+  [ -z "$kid" ] || [[ "$kid" =~ ^[A-Z0-9]{10}$ ]] || die "Die Key ID hat 10 Zeichen (Großbuchstaben und Ziffern)."
+  if [ -n "$kid" ]; then
+    ask p8 "Pfad zur APNs-.p8-Datei (Enter = bisherigen Schlüssel behalten)" ""
+    if [ -n "$p8" ]; then
+      [ -f "$p8" ] || die "Datei nicht gefunden: $p8"
+      grep -q "BEGIN PRIVATE KEY" "$p8" || die "Das ist keine .p8-Schlüsseldatei von Apple."
+      env_set STRIVON_APNS_KEY_P8 "$(base64 -w0 < "$p8")"
+      info "Schlüssel übernommen. Die Datei $p8 kannst du jetzt löschen (vorher sicher aufbewahren)."
+    elif [ -z "$(env_get STRIVON_APNS_KEY_P8)" ] && [ -z "$(env_get STRIVON_APNS_KEY_HOST_FILE)" ]; then
+      die "Ohne .p8-Schlüssel geht Push an die App nicht (oder Key ID leer lassen)."
+    fi
+  fi
+  info "Käufe über Apple annehmen aus: beide (App-Prüfung/TestFlight = Sandbox und App Store), production, sandbox, aus"
+  cur="$(env_get STRIVON_APPLE_IAP_UMGEBUNG)"; ask umg "Umgebung" "${cur:-beide}"
+  case "${umg,,}" in beide|production|sandbox|aus) ;; *) die "beide, production, sandbox oder aus angeben." ;; esac
+  ask sb "Alle Geräte über die APNs-Sandbox? Nur für Builds direkt aus Xcode (ja/nein)" \
+    "$( [ "$(env_get STRIVON_APNS_SANDBOX)" = an ] && echo ja || echo nein)"
+  env_set STRIVON_IOS_BUNDLE_ID "$bundle"; env_set STRIVON_APNS_TEAM_ID "$team"; env_set STRIVON_APNS_KEY_ID "$kid"
+  env_set STRIVON_APPLE_IAP_UMGEBUNG "${umg,,}"
+  if ja_nein "$sb"; then env_set STRIVON_APNS_SANDBOX an; else env_set STRIVON_APNS_SANDBOX aus; fi
+  ok "iOS-App eingetragen."
+  info "Mit Apple anmelden in der App nutzt dieselbe Bundle-ID (App ID mit \"Sign in with Apple\")."
+  konten_neustart
+  ios_stand
+}
+
+cmd_apns() {
+  need_root; need_install
+  [ "${1:-}" = test ] || die "So: malinpaulainvestieren strivon apns test du@example.org"
+  valid_email "${2:-}" || die "E-Mail-Adresse angeben: malinpaulainvestieren strivon apns test du@example.org"
+  if "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli apns-test "$2" 2>&1 | sed 's/^/    /'; then
+    ok "Test-Mitteilung verschickt – sie sollte gleich auf dem iPhone erscheinen."
+  else
+    die "Nicht zugestellt – Stand: malinpaulainvestieren strivon ios stand"
+  fi
+}
+
 case "${1:-status}" in
   status) cmd_status ;;
+  ios) shift; cmd_ios "${1:-}" ;;
+  apns) shift; cmd_apns "${1:-}" "${2:-}" ;;
   code|codes) shift; cmd_code "$@" ;;
   premium) shift; cmd_premium "${1:-}" "${2:-}" ;;
   bezahlung) shift; cmd_bezahlung "${1:-}" ;;

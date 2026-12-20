@@ -199,6 +199,41 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE push_subs ADD COLUMN IF NOT EXISTS coach boolean NOT NULL DEFAULT true;
     """,
+    # 7 – iOS-App: APNs-Geräte in push_subs (endpoint = 'apns:<token>'), Web-Anmeldung für die App per Einmal-Code,
+    #     Käufe über Apple (StoreKit 2) als eigene Quelle von Premium
+    """
+    ALTER TABLE push_subs ADD COLUMN IF NOT EXISTS art text NOT NULL DEFAULT 'web';
+    ALTER TABLE push_subs ADD COLUMN IF NOT EXISTS sandbox boolean NOT NULL DEFAULT false;
+    ALTER TABLE push_subs ALTER COLUMN p256dh DROP NOT NULL;
+    ALTER TABLE push_subs ALTER COLUMN auth DROP NOT NULL;
+    ALTER TABLE login_flows ADD COLUMN IF NOT EXISTS nativ boolean NOT NULL DEFAULT false;
+    CREATE TABLE IF NOT EXISTS native_codes (
+      code_hash bytea PRIMARY KEY,
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    ALTER TABLE entitlements DROP CONSTRAINT IF EXISTS entitlements_source_check;
+    ALTER TABLE entitlements ADD CONSTRAINT entitlements_source_check
+      CHECK (source IN ('code', 'stripe', 'betreiber', 'apple'));
+    CREATE TABLE IF NOT EXISTS apple_tokens (
+      token uuid PRIMARY KEY,
+      user_id text NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS apple_transactions (
+      original_transaction_id text PRIMARY KEY,
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      product_id text NOT NULL,
+      plan text NOT NULL CHECK (plan IN ('monat', 'jahr', 'lifetime')),
+      umgebung text NOT NULL,
+      transaction_id text,
+      purchased_at timestamptz,
+      expires_at timestamptz,
+      revoked_at timestamptz,
+      auto_renew boolean,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS apple_transactions_user ON apple_transactions(user_id);
+    """,
 ]
 
 _pool: ConnectionPool | None = None
