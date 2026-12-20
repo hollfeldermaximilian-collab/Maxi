@@ -1,0 +1,12 @@
+// STRIVON – Build-Einstellungen der App. Jeder Wert lässt sich beim Bauen überschreiben, z. B.
+//   xcodebuild … STRIVON_BUNDLE_ID=com.beispiel.strivon DEVELOPMENT_TEAM=ABCDE12345 CURRENT_PROJECT_VERSION=42
+// (der GitHub-Workflow .github/workflows/ios.yml macht das aus Variablen/Secrets).
+STRIVON_BUNDLE_ID = de.strivon.app
+PRODUCT_BUNDLE_IDENTIFIER = $(STRIVON_BUNDLE_ID)
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1
+CODE_SIGN_ENTITLEMENTS = App/App.entitlements
+TARGETED_DEVICE_FAMILY = 1
+SUPPORTS_MACCATALYST = NO
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO

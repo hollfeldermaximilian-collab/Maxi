@@ -1,0 +1,22 @@
+{
+  "name": "strivon-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "STRIVON als iOS-App (Capacitor-Hülle um apps/strivon)",
+  "scripts": {
+    "sync": "cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor-community/background-geolocation": "2.0.1",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.2.0",
+    "@capacitor/push-notifications": "9.0.2",
+    "@capacitor/splash-screen": "9.0.2",
+    "@capacitor/status-bar": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}
