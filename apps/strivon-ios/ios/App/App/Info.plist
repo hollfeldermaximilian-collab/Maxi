@@ -40,17 +40,13 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>STRIVON nutzt die Kamera, wenn du ein Foto deiner Mahlzeit machst, einen Barcode oder eine Nährwerttabelle scannst oder deine Technik prüfen lässt.</string>
+	<string>STRIVON nutzt die Kamera nur, wenn du selbst ein Foto machst: von deiner Mahlzeit, einem Barcode oder einer Nährwerttabelle, für den Technik-Check, für dein Profilbild oder als Einmal-Foto für deine Freunde.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>STRIVON öffnet deine Fotos nur, wenn du selbst ein Bild auswählst, z. B. von einer Mahlzeit oder für dein Profil.</string>
+	<string>STRIVON öffnet deine Fotos nur, wenn du selbst ein Bild auswählst, z. B. von einer Mahlzeit, für dein Profilbild oder für einen Freunde-Chat.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>STRIVON nutzt das Mikrofon nur, solange du einen Text diktierst, z. B. deine Mahlzeit oder eine Frage an den Coach.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Dein Diktat wird in Text umgewandelt, damit STRIVON deine Mahlzeit oder Frage versteht. Die Aufnahme wird nicht gespeichert.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>STRIVON zeichnet deine Strecke beim Laufen, Gehen oder Radfahren auf, solange du eine Aufzeichnung gestartet hast.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Damit eine gestartete Lauf- oder Radaufzeichnung auch bei gesperrtem Bildschirm weiterläuft, braucht STRIVON während der Aufzeichnung Zugriff auf deinen Standort. Ohne laufende Aufzeichnung wird kein Standort gelesen.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>STRIVON liest die Werte, die du freigibst (z. B. Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Trainings), und zeigt sie dir zusammen mit deinem Training an. Die Daten werden nur in deinem STRIVON-Konto gespeichert, nie für Werbung genutzt und nicht weitergegeben.</string>
 	<key>NSHealthUpdateUsageDescription</key>
@@ -60,10 +56,6 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>location</string>
-	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>

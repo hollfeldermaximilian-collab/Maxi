@@ -2,7 +2,7 @@ import SwiftUI
 import WebKit
 import Capacitor
 
-/// Bridge mit dem eigenen STRIVON-Plugin (Apple Health, In-App-Käufe, Anmeldung, Tresor).
+/// Bridge mit dem eigenen STRIVON-Plugin (Apple Health, Anmeldung, Tresor, Einmal-Fotos).
 class StrivonBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(StrivonNativePlugin())

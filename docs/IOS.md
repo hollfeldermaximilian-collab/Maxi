@@ -6,11 +6,13 @@ Die iPhone-App ist die bestehende STRIVON-Web-App (`apps/strivon`) in einer nati
 | Funktion | Wie |
 |---|---|
 | Apple Health direkt lesen (Schritte, Schlaf, Ruhepuls, HRV, Gewicht, Körperfett, VO₂max, Trainings) | HealthKit, nur lesen, inkl. Hintergrund-Lieferung |
-| Mitteilungen (Coach, Erinnerungen an Nahrungsergänzung) | Apple Push Notification service (APNs) |
-| Premium kaufen | In-App-Käufe über Apple (StoreKit 2) |
+| Mitteilungen (Coach, Erinnerungen an Nahrungsergänzung, neue Chat-Nachrichten) | Apple Push Notification service (APNs) |
 | „Mit Apple anmelden“ | nativ; Google-Anmeldung über das sichere Apple-Anmeldefenster |
-| GPS-Aufzeichnung bei gesperrtem Bildschirm | Standort im Hintergrund, nur während einer gestarteten Aufzeichnung |
+| Einmal-Fotos in den Freunde-Chats geschützt anzeigen | natives Vollbild: Bildschirmfotos und -aufnahmen bleiben leer, ein Bildschirmfoto wird dem Absender gemeldet |
 | Sitzung sicher speichern | iOS-Schlüsselbund |
+
+STRIVON ist **kostenlos**: keine In-App-Käufe, keine Abos, keine Werbung. Testkonten melden sich mit einem
+**Testcode** an (Server-Befehl `strivon code neu`).
 
 **Du brauchst keinen Mac.** Gebaut, signiert und zu App Store Connect hochgeladen wird auf GitHub (Workflow
 „iOS-App“, Datei `.github/workflows/ios.yml`) mit einem macOS-Rechner von GitHub. Bei jedem Push auf
@@ -22,8 +24,6 @@ Feste Namen (überall gleich verwenden):
 |---|---|
 | Bundle-ID | `de.strivon.app` (änderbar, siehe Schritt 1) |
 | URL-Schema der App | `strivon` |
-| Produkt-IDs | `strivon_premium_monat`, `strivon_premium_jahr`, `strivon_premium_lifetime` |
-| Abo-Gruppe | `STRIVON Premium` |
 | Server-Adresse in der App | GitHub-Variable `STRIVON_SERVER_URL`, Standard `https://malinpaulainvestieren.com` |
 
 ---
@@ -39,7 +39,6 @@ Feste Namen (überall gleich verwenden):
    - **HealthKit** (mit „Background Delivery“, falls angeboten)
    - **Push Notifications**
    - **Sign In with Apple** (als „Primary App ID“)
-   - **In-App Purchase** ist immer an.
 5. **Continue** → **Register**.
 
 > Hinweis: Mit dem Schlüssel aus Schritt 3 darf GitHub fehlende Profile und Zertifikate selbst anlegen.
@@ -53,9 +52,7 @@ Identifiers → Services ID → Sign In with Apple → Configure → als Primary
 1. <https://appstoreconnect.apple.com> → **Apps** → **+** → **Neue App**.
 2. Plattform **iOS**, Name **STRIVON** (der Name muss im App Store frei sein, sonst z. B. „STRIVON Fitness“),
    Primärsprache **Deutsch**, Bundle-ID aus Schritt 1, SKU `strivon-ios`, Benutzerzugriff „Voller Zugriff“.
-3. **Wichtig für Käufe:** App Store Connect → **Business** (Verträge, Steuern und Bankdaten):
-   Vertrag **„Paid Apps“** annehmen, Bankkonto und Steuerformulare ausfüllen.
-   Erst wenn der Vertrag aktiv ist, liefert der App Store die Produkte aus. Vorher zeigt die App keine Preise an.
+3. Die App ist kostenlos: Der Vertrag „Paid Apps“, Bankdaten und Steuerformulare sind **nicht** nötig.
 
 ## Schritt 3 – Schlüssel für GitHub (App-Store-Connect-API)
 
@@ -112,44 +109,19 @@ Identifiers → Services ID → Sign In with Apple → Configure → als Primary
 
 Diesen Schlüssel braucht nur der Server, **nicht** GitHub.
 
-## Schritt 5 – In-App-Käufe anlegen
-
-App Store Connect → deine App → **Monetarisierung**:
-
-1. **Abonnements** → Abo-Gruppe **+** → Referenzname `STRIVON Premium`.
-   In der Gruppe zwei Abos anlegen:
-
-   | Referenzname | Produkt-ID | Dauer | Preis |
-   |---|---|---|---|
-   | Premium Monat | `strivon_premium_monat` | 1 Monat | 9,99 € |
-   | Premium Jahr | `strivon_premium_jahr` | 1 Jahr | 84,00 € (gibt es den Preispunkt nicht, den nächstliegenden) |
-
-   Für jedes Abo: Verfügbarkeit (alle Länder oder DACH), **Lokalisierung Deutsch** (Anzeigename z. B.
-   „STRIVON Premium – Monat“, Beschreibung „Essen, Ernährungsanalyse und Community“), **Bild zur Prüfung**
-   (Screenshot der Premium-Seite der App) und **Prüfhinweis**. Die Abo-Gruppe braucht ebenfalls eine deutsche Lokalisierung.
-2. **In-App-Käufe** → **+** → Typ **Nicht-Verbrauchsartikel** → Referenzname „Premium Lifetime“,
-   Produkt-ID `strivon_premium_lifetime`, Preis 199,99 €, Lokalisierung und Prüfbild wie oben.
-3. Die **ersten** In-App-Käufe müssen zusammen mit einer App-Version eingereicht werden (Schritt 10:
-   auf der Versionsseite unter „In-App-Käufe und Abonnements“ hinzufügen).
-
-Hinweis: Das Beta-„Verkauf aus“ des Servers gilt nur für Web-Käufe (Stripe). In der App kassiert Apple; ob
-Käufe möglich sind, steuerst du hier über die Verfügbarkeit der Produkte.
-
-## Schritt 6 – Server-Benachrichtigungen von Apple
-
-App Store Connect → App → **App-Informationen** → **App Store Server Notifications**:
-- **Version 2**
-- Produktions-URL **und** Sandbox-URL: `https://<deine Domain>/konto/abo/apple/benachrichtigung`
-
-So erfährt der Server von Verlängerungen, Kündigungen und Rückerstattungen.
-
-## Schritt 7 – Server aktualisieren
+## Schritt 5 – Server aktualisieren
 
 Auf dem Server `malinpaulainvestieren update` ausführen. Der Server erlaubt dann die Anfragen der App
-(Herkunft `capacitor://localhost`). Außerdem prüft er Käufe, nimmt „Mit Apple anmelden“ aus der App an und
-schickt Mitteilungen per APNs.
+(Herkunft `capacitor://localhost`), nimmt „Mit Apple anmelden“ und Testcodes aus der App an, stellt die
+Freunde-Chats bereit und schickt Mitteilungen per APNs.
 
-## Schritt 8 – Testversion bauen und hochladen (TestFlight)
+Testcodes für Testkonten (Klartext erscheint **nur** im Terminal, nie ins Repo schreiben):
+```
+malinpaulainvestieren strivon code neu 2 "Apple Review"
+malinpaulainvestieren strivon code liste
+```
+
+## Schritt 6 – Testversion bauen und hochladen (TestFlight)
 
 1. GitHub → **Actions** → **iOS-App** → **Run workflow** → Branch `main`, Haken bei **hochladen** → **Run**.
 2. Der Workflow baut zuerst ohne Signatur zur Prüfung. Danach signiert er mit deinem Schlüssel
@@ -159,11 +131,11 @@ schickt Mitteilungen per APNs.
    Die Exportfrage zur Verschlüsselung ist schon beantwortet (`ITSAppUsesNonExemptEncryption = NO`: nur HTTPS).
 4. **Interne Tester** (bis 100 Personen aus deinem Team) ohne Prüfung: TestFlight → Interne Gruppe → Tester hinzufügen.
    Auf dem iPhone die App **TestFlight** installieren und die Einladung annehmen.
-5. Käufe in TestFlight laufen im **Sandbox**-Modus, es wird nichts abgebucht.
+5. **Externe Tester** (Freundinnen und Freunde): Texte und Demo-Zugang stehen fertig in `docs/TESTFLIGHT.md`.
 
 Neue Version: in `apps/strivon-ios/package.json` `"version"` erhöhen (z. B. `1.0.1`), pushen, Workflow mit „hochladen“ starten.
 
-## Schritt 9 – App-Datenschutz (Angaben in App Store Connect)
+## Schritt 7 – App-Datenschutz (Angaben in App Store Connect)
 
 App → **App-Datenschutz** → „Ja, wir erheben Daten“. Für **jede** Art gilt: „Mit der Identität verknüpft“ = **Ja**,
 „Tracking“ = **Nein**, Zweck = **App-Funktionalität**:
@@ -172,71 +144,93 @@ App → **App-Datenschutz** → „Ja, wir erheben Daten“. Für **jede** Art g
 |---|---|---|
 | Kontaktinformationen | Name, E-Mail-Adresse | Konto, Anmeldung |
 | Gesundheit & Fitness | Gesundheit, Fitness | Health-Werte, Trainings, Körperwerte, Ernährung |
-| Standort | Genauer Standort | GPS-Strecken, nur während einer gestarteten Aufzeichnung |
-| Benutzerinhalte | Fotos oder Videos | Mahlzeiten- und Technikfotos zur Analyse |
+| Benutzerinhalte | E-Mails oder Textnachrichten | Nachrichten in den Freunde-Chats |
+| Benutzerinhalte | Fotos oder Videos | Mahlzeiten- und Technikfotos zur Analyse, Profilbild, Einmal-Fotos an Freunde |
 | Benutzerinhalte | Sonstige Benutzerinhalte | Community-Beiträge, Fragen an den Coach |
 | Kennungen | Benutzer-ID | Konto |
-| Käufe | Kaufverlauf | Premium |
 
-**Nicht** erhoben: Finanzinfos, Kontakte, Browser- und Suchverlauf, Werbedaten, Diagnosedaten (es gibt kein
-Absturz-Tracking). Das deckt sich mit `apps/strivon-ios/ios/App/App/PrivacyInfo.xcprivacy`.
+**Nicht** erhoben: Standort, Käufe, Finanzinfos, Kontakte, Browser- und Suchverlauf, Werbedaten, Diagnosedaten
+(es gibt kein Absturz-Tracking). Das deckt sich mit `apps/strivon-ios/ios/App/App/PrivacyInfo.xcprivacy`.
 
-**Datenschutzrichtlinie-URL** (Pflicht): eine öffentlich erreichbare Seite mit deinen Datenschutzhinweisen,
-z. B. `https://<deine Domain>/#help` (Hilfe › Rechtliches). Besser ist eine eigene Seite.
-Sie muss nennen:
-- dass Fotos und Texte zur Analyse an einen KI-Dienst gehen (Anthropic)
+**Datenschutzrichtlinie-URL** (Pflicht, auch schon für externe TestFlight-Tester): `https://<deine Domain>/datenschutz.html`
+(öffentlich, ohne Konto lesbar; die Angaben zum Betreiber kommen aus den Server-Einstellungen `STRIVON_LEGAL_*` –
+vorher setzen, sonst steht dort ein Platzhalter). Sie nennt:
+- dass Fotos und Texte zur Analyse an einen KI-Dienst gehen (Anthropic), nur nach Zustimmung
 - dass Gesundheitsdaten nur zur Anzeige im Konto gespeichert und nie für Werbung genutzt werden
+- wie Chat-Nachrichten, Profilbilder und Einmal-Fotos gespeichert und gelöscht werden
 - wie man das Konto löscht
 
-## Schritt 10 – Store-Eintrag und Einreichen
+## Schritt 8 – Store-Eintrag und Einreichen
 
 - **Screenshots:** iPhone 6,9″ (1320 × 2868 px), 3–10 Stück; die App ist nur fürs iPhone (kein iPad nötig).
   Ohne Mac: TestFlight-Build auf einem iPhone Pro Max installieren und Bildschirmfotos machen.
   Alternativ die Web-App im Browser mit Geräte-Emulation 440 × 956 bei 3-fachem Zoom.
 - **Beschreibung, Untertitel, Schlüsselwörter, Support-URL** (z. B. deine Domain mit Kontaktadresse), Kategorie
-  **Gesundheit und Fitness**, Preis **kostenlos** (mit In-App-Käufen).
-- **Altersfreigabe:** den Fragebogen ehrlich beantworten. Wichtig: Es gibt **nutzergenerierte Inhalte** (Community)
-  und **keine** medizinischen Diagnosen. Rechne mit einer Einstufung um 13+.
-- **Build** auswählen, **In-App-Käufe** hinzufügen (Schritt 5), **Prüfnotizen** (unten) ausfüllen → **Zur Prüfung einreichen**.
+  **Gesundheit und Fitness**, Preis **kostenlos**. Beschreibung und Screenshots zeigen nur, was die App wirklich kann
+  (keine GPS-Aufzeichnung, keine Käufe, keine Preise).
+- **Altersfreigabe** (App-Informationen → Altersfreigabe): den Fragebogen ehrlich beantworten. Wichtig:
+  **Nutzergenerierte Inhalte: ja** (Feed, Kommentare, Profilbilder), **Nachrichten/Chat zwischen Nutzern: ja**
+  (Freunde-Chats mit Fotos), **keine** medizinischen Diagnosen, keine Werbung, kein uneingeschränkter Webzugang.
+  Die Einstufung berechnet Apple aus den Antworten; mit Chats ist sie eher höher (mindestens 13+).
+- **Anmeldung für die Prüfung** (App-Prüfungsinformationen → „Anmeldung erforderlich“): Benutzername `Testcode`,
+  Passwort = ein Testcode aus Schritt 5. Den Code nur dort eintragen, **nie** ins Repo.
+- **Build** auswählen, **Prüfnotizen** (unten) ausfüllen → **Zur Prüfung einreichen**.
 
 ### Prüfnotizen für Apple (Vorlage, auf Englisch einfügen)
 
-> **Demo account:** review@<your-domain> / <password> (created on our server; Premium is active so all features can
-> be reviewed. Create it with `strivon premium review@<domain> lifetime`).
+> **Sign-in:** On the start screen tap "Mit Testcode anmelden" and enter test code A: <TESTCODE_A>
+> (the code is the password of a prepared test account; no e-mail needed). "Sign in with Apple" and e-mail sign-up
+> work as well. STRIVON is completely free: no in-app purchases, no subscriptions, no ads.
+>
+> **Friends and chats:** test account A is already friends with test account B (code <TESTCODE_B>), so the chat
+> can be tested right away: Freunde › Chats. One-time photos ("Einmal-Foto") can be opened once per recipient and
+> are deleted from our server afterwards; the sender then sees "Angesehen". In the app the photo is shown in a
+> native full-screen view: screenshots and screen recordings show a blank image and a screenshot is reported to
+> the sender. Chats are only possible between mutual friends.
+>
+> **User-generated content (1.2):** every post, comment, chat message and one-time photo can be reported
+> (flag button / "Melden"), every user can be blocked (Freunde › … › Blockieren; blocked users can no longer
+> message you). Reports are reviewed by our moderators within 24 hours. Contact: <your e-mail>.
 >
 > **HealthKit:** STRIVON only *reads* the data types the user approves (steps, active energy, walking distance,
 > sleep, resting heart rate, HRV, body mass, body fat, VO₂max, workouts). They are shown on the "Gesundheit" screen next to
 > the user's training. Data is stored only in the user's own STRIVON account, never used for advertising and never
 > shared. To test: Profil › Apple Health › "Mit Apple Health verbinden".
 >
-> **Background location:** only used while the user has started a GPS recording (Training › Aufzeichnen), so that a
-> run or ride continues to be recorded while the screen is locked. No location is read otherwise.
->
-> **In-app purchases:** STRIVON Premium (monthly, yearly subscription, lifetime non-consumable) unlocks nutrition
-> tracking/analysis and the community. Training features are free.
-> The app offers no other way to unlock Premium. Our website also offers Premium (incl. promo codes). Premium bought
-> there is honoured in the app after sign-in (guideline 3.1.3(b), multiplatform). The app contains no links to or
-> mentions of external purchasing.
->
-> **Account deletion:** Profil › Konto › "Konto löschen".
->
-> **User-generated content:** posts can be reported and users can be blocked. Reports are reviewed by our moderators
-> within 24 hours. Contact: <your e-mail>.
+> **Account deletion:** Profil › Konto › "Konto löschen" (deletes the account incl. chats, photos and profile picture).
 >
 > **AI features:** meal photos/text and coach questions are sent to our server and analysed by an AI provider
 > (Anthropic) only after the user's explicit consent. Results are estimates, not medical advice.
 
 ## Bekannte Grenzen und Prüfrisiken
 
-- **Erste Prüfung:** Apple lehnt reine „Website-Hüllen“ ab (Richtlinie 4.2). STRIVON hat echte native Funktionen
-  (HealthKit, Push, In-App-Käufe, GPS im Hintergrund, offline nutzbar). Trotzdem kann es Rückfragen geben.
-- **KI und Daten an Dritte (5.1.2):** Die App muss **vor** dem ersten Senden an den KI-Dienst ausdrücklich fragen
-  und den Anbieter nennen.
+Abgleich mit den App Review Guidelines (Stand dieser Version) – was erfüllt ist und wo Rückfragen möglich sind:
+
+- **4.2 Mindestfunktion:** Apple lehnt reine „Website-Hüllen“ ab. STRIVON hat echte native Funktionen
+  (HealthKit, Push, „Mit Apple anmelden“, geschützte Einmal-Fotos, offline nutzbar). Trotzdem kann es Rückfragen geben.
+- **1.2 Nutzerinhalte:** Melden, Blockieren, Moderation (24 h) und Kontaktadresse sind da; Chats nur zwischen
+  gegenseitigen Freunden. Einen **automatischen Filter** für anstößige Bilder gibt es nicht. Fragt Apple danach:
+  auf die Freundes-Beschränkung, Melden/Blockieren und die Moderation verweisen.
+- **Einmal-Fotos:** Der Schutz vor Bildschirmfotos nutzt das Verhalten sicherer Eingabefelder von iOS (keine eigene
+  Apple-Schnittstelle, keine privaten APIs). Findet die App diese Fläche auf einer iOS-Version nicht, meldet das Plugin
+  `geschuetzt: false` und die App sagt das an; das Erkennen von Bildschirmfotos (Meldung an den Absender) bleibt.
+  Ein zweites Gerät, das den Bildschirm abfotografiert, lässt sich nie verhindern.
+- **5.1.1 Konto:** STRIVON braucht ein Konto (Daten liegen auf dem Server, Freunde, Chats, Coach). Konto löschen geht
+  in der App (5.1.1(v)). Fragt Apple, warum ein Konto nötig ist: Synchronisierung, Freunde/Chats, Coach-Verlauf.
+- **4.8 Mit Apple anmelden** ist angeboten, weil es die Google-Anmeldung gibt.
+- **5.1.2 KI und Daten an Dritte:** Die App fragt **vor** dem ersten Senden an den KI-Dienst ausdrücklich und nennt
+  den Anbieter.
+- **5.1.3 Gesundheit:** Health-Daten nur lesen, nur im eigenen Konto, nie für Werbung, nicht in iCloud.
+- **1.4.1 Medizin:** keine Diagnosen; Schätzungen (Kalorien, Werte) sind als solche gekennzeichnet.
+- **2.1 Vollständigkeit / 2.3 Angaben:** Der Server muss aktualisiert und erreichbar sein, die Testcodes müssen gültig
+  sein und `STRIVON_LEGAL_*` gesetzt (Impressum/Datenschutz ohne Platzhalter). Store-Texte und Screenshots dürfen
+  nichts zeigen, was es nicht mehr gibt (Premium, Preise, GPS-Aufzeichnung).
+- **Testcodes** schalten nichts Kostenpflichtiges frei (es gibt nichts zu kaufen); sie sind nur Zugangsdaten für
+  Testkonten. Richtlinie 3.1.1 betrifft sie daher nicht.
 - **Hintergrund-Lieferung von Health-Daten:** iOS weckt die App nur gelegentlich (höchstens stündlich, nach
   eigenem Ermessen). Zuverlässig wird beim Öffnen der App abgeglichen.
-- **GPS im Hintergrund** braucht die Freigabe „Immer“ bzw. „Beim Verwenden“ mit blauem Hinweis. Apple prüft, dass
-  der Standort nur während einer Aufzeichnung gelesen wird.
-- **Codes** (`strivon code neu …`) sind nur auf der Website einlösbar, nicht in der App (Richtlinie 3.1.1).
+- **Push-Umgebung:** `App.entitlements` steht auf `development`; beim Export für App Store Connect setzt Xcode
+  automatisch `production`. Der Server braucht deshalb die Umgebung „beide“ (Schritt 4).
 
 ## Für Entwickler
 
@@ -250,7 +244,8 @@ open ios/App/App.xcodeproj     # nur auf einem Mac mit Xcode
 
 - Build-Einstellungen: `ios/App/Strivon.xcconfig` (Bundle-ID, Version, Entitlements); jeder Wert lässt sich beim
   `xcodebuild` überschreiben (`STRIVON_BUNDLE_ID=…`, `DEVELOPMENT_TEAM=…`, `CURRENT_PROJECT_VERSION=…`).
-- Natives Plugin: `ios/App/App/StrivonNativePlugin.swift`, registriert in `CapacitorView.swift`.
+- Natives Plugin: `ios/App/App/StrivonNativePlugin.swift` (Vollbild für Einmal-Fotos: `EinmalFoto.swift`),
+  registriert in `CapacitorView.swift`.
 - Die Web-App erkennt die App an `window.Capacitor.isNativePlatform()` und liest die Server-Adresse aus
   `js/native-config.js` (im Web leer, in der App vom Skript gesetzt).
 
@@ -262,13 +257,11 @@ open ios/App/App.xcodeproj     # nur auf einem Mac mit Xcode
 | `healthErlauben()` | → `{ok}` (iOS verrät nicht, welche Typen erlaubt wurden) |
 | `healthLesen({tage})` | 1–14 → `{tage:[{datum, schritte, aktive_energie, gehstrecke_km, schlaf_min, ruhepuls, hrv, gewicht, koerperfett, vo2max}], trainings:[{art, start, ende, distanz_km?, kcal?, quelle}]}` |
 | `healthHintergrund({an})` | → `{ok}`; Ereignis `healthGeaendert` `{typ}` |
-| `iapProdukte({ids})` | → `{produkte:[{id, titel, beschreibung, preis, preis_wert, waehrung, typ, zeitraum?}]}` |
-| `iapKaufen({id, appAccountToken})` | → `{status:'ok'│'abgebrochen'│'ausstehend', jws?}` |
-| `iapWiederherstellen()` | → `{jws:[…]}` |
-| `iapVerwalten()` | öffnet „Abos verwalten“ |
-| Ereignis `iapAktualisiert` | `{jws}` (Verlängerung, Kauf auf anderem Gerät …) |
 | `appleAnmelden({nonce})` | → `{identity_token, code, email?, name?}` (an Apple geht sha256(nonce)) |
 | `webAnmelden({url, schema})` | → `{url}` (Rückruf `strivon://…`) |
 | `tresorSetzen/Lesen/Loeschen({schluessel, wert?})` | Schlüsselbund; Lesen → `{wert│null}` |
+| `einmalFotoZeigen({bild, dauer, name, id?})` | `bild` Base64 (JPEG/WebP, mit oder ohne `data:`-Vorsatz), `dauer` 0–60 s (0 = bis zum Schließen) → nach dem Schließen `{geschlossen, gemeldet, geschuetzt, screenshot}` |
+| Ereignis `screenshot` | `{id?}` – Bildschirmfoto, während ein Einmal-Foto offen ist |
+| Ereignis `aufnahme` | `{aktiv, id?}` – Bildschirmaufnahme startet/endet, während ein Einmal-Foto offen ist (Bild wird dabei ausgeblendet) |
 
-Fehler kommen als abgelehntes Promise mit `code` (z. B. `abgebrochen`, `nicht_verfuegbar`, `iap_fehler`).
+Fehler kommen als abgelehntes Promise mit `code` (z. B. `abgebrochen`, `nicht_verfuegbar`, `bild_ungueltig`, `belegt`).

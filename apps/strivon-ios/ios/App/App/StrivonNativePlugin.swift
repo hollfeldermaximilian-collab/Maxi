@@ -2,13 +2,13 @@ import Foundation
 import UIKit
 import Capacitor
 import HealthKit
-import StoreKit
 import AuthenticationServices
 import Security
 import CryptoKit
 
-/// Natives STRIVON-Plugin: Apple Health (nur lesen), In-App-Käufe (StoreKit 2), „Mit Apple anmelden“,
-/// Web-Anmeldung (ASWebAuthenticationSession) und ein kleiner Schlüsselbund-Tresor.
+/// Natives STRIVON-Plugin: Apple Health (nur lesen), „Mit Apple anmelden“,
+/// Web-Anmeldung (ASWebAuthenticationSession), ein kleiner Schlüsselbund-Tresor und die geschützte Anzeige von
+/// Einmal-Fotos aus den Freunde-Chats (EinmalFoto.swift).
 /// Vertrag mit der Web-App: siehe docs/IOS.md („Natives Plugin“). Aufruf in JS: registerPlugin('StrivonNative').
 @objc(StrivonNativePlugin)
 public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControllerDelegate,
@@ -21,41 +21,25 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
         CAPPluginMethod(name: "healthErlauben", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "healthLesen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "healthHintergrund", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "iapProdukte", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "iapKaufen", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "iapWiederherstellen", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "iapVerwalten", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "appleAnmelden", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "webAnmelden", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tresorSetzen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tresorLesen", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "tresorLoeschen", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "tresorLoeschen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "einmalFotoZeigen", returnType: CAPPluginReturnPromise)
     ]
 
     private let healthStore = HKHealthStore()
     private var observerQueries: [HKObserverQuery] = []
-    private var updatesTask: Task<Void, Never>?
     private var appleCall: CAPPluginCall?
     private var webSession: ASWebAuthenticationSession?
+    private weak var einmalFoto: EinmalFotoViewController?
     private static let hintergrundKey = "strivon.health.hintergrund"
 
     override public func load() {
-        // Käufe, die außerhalb eines Kaufvorgangs ankommen (Verlängerung, „Ask to Buy“, anderes Gerät)
-        updatesTask = Task.detached { [weak self] in
-            for await result in Transaction.updates {
-                if case .verified(let transaction) = result {
-                    await transaction.finish()
-                }
-                self?.notifyListeners("iapAktualisiert", data: ["jws": result.jwsRepresentation], retainUntilConsumed: true)
-            }
-        }
         if UserDefaults.standard.bool(forKey: StrivonNativePlugin.hintergrundKey) {
             startObservers()
         }
-    }
-
-    deinit {
-        updatesTask?.cancel()
     }
 
     // MARK: - Apple Health
@@ -319,108 +303,6 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
         observerQueries.removeAll()
     }
 
-    // MARK: - In-App-Käufe (StoreKit 2)
-
-    private static func period(_ period: Product.SubscriptionPeriod) -> String {
-        switch period.unit {
-        case .day: return "P\(period.value)D"
-        case .week: return "P\(period.value)W"
-        case .month: return "P\(period.value)M"
-        case .year: return "P\(period.value)Y"
-        @unknown default: return "P\(period.value)M"
-        }
-    }
-
-    @objc func iapProdukte(_ call: CAPPluginCall) {
-        let ids = (call.getArray("ids") ?? []).compactMap { $0 as? String }
-        Task {
-            do {
-                let products = try await Product.products(for: ids)
-                let list: [[String: Any]] = products.map { product in
-                    var entry: [String: Any] = [
-                        "id": product.id,
-                        "titel": product.displayName,
-                        "beschreibung": product.description,
-                        "preis": product.displayPrice,
-                        "preis_wert": NSDecimalNumber(decimal: product.price).doubleValue,
-                        "waehrung": product.priceFormatStyle.currencyCode,
-                        "typ": product.type == .autoRenewable ? "abo" : "einmalig"
-                    ]
-                    if let subscription = product.subscription {
-                        entry["zeitraum"] = StrivonNativePlugin.period(subscription.subscriptionPeriod)
-                    }
-                    return entry
-                }
-                call.resolve(["produkte": list])
-            } catch {
-                call.reject(error.localizedDescription, "iap_fehler", error)
-            }
-        }
-    }
-
-    @objc func iapKaufen(_ call: CAPPluginCall) {
-        guard let id = call.getString("id"), !id.isEmpty else {
-            call.reject("Produkt fehlt.", "iap_unbekannt")
-            return
-        }
-        let token = call.getString("appAccountToken").flatMap { UUID(uuidString: $0) }
-        Task {
-            do {
-                guard let product = try await Product.products(for: [id]).first else {
-                    call.reject("Produkt im App Store nicht gefunden.", "iap_unbekannt")
-                    return
-                }
-                var options = Set<Product.PurchaseOption>()
-                if let token = token { options.insert(.appAccountToken(token)) }
-                let result = try await product.purchase(options: options)
-                switch result {
-                case .success(let verification):
-                    if case .verified(let transaction) = verification {
-                        await transaction.finish()
-                    }
-                    call.resolve(["status": "ok", "jws": verification.jwsRepresentation])
-                case .userCancelled:
-                    call.resolve(["status": "abgebrochen"])
-                case .pending:
-                    call.resolve(["status": "ausstehend"])
-                @unknown default:
-                    call.resolve(["status": "abgebrochen"])
-                }
-            } catch {
-                call.reject(error.localizedDescription, "iap_fehler", error)
-            }
-        }
-    }
-
-    @objc func iapWiederherstellen(_ call: CAPPluginCall) {
-        Task {
-            // AppStore.sync fragt ggf. nach der Apple-ID; Abbruch ist kein Fehler – dann nur lokale Berechtigungen
-            try? await AppStore.sync()
-            var list: [String] = []
-            for await result in Transaction.currentEntitlements {
-                list.append(result.jwsRepresentation)
-            }
-            call.resolve(["jws": list])
-        }
-    }
-
-    @objc func iapVerwalten(_ call: CAPPluginCall) {
-        DispatchQueue.main.async {
-            guard let scene = self.currentScene() else {
-                call.reject("Kein Fenster verfügbar.", "iap_fehler")
-                return
-            }
-            Task { @MainActor in
-                do {
-                    try await AppStore.showManageSubscriptions(in: scene)
-                    call.resolve()
-                } catch {
-                    call.reject(error.localizedDescription, "iap_fehler", error)
-                }
-            }
-        }
-    }
-
     // MARK: - Mit Apple anmelden
 
     private static func sha256Hex(_ text: String) -> String {
@@ -526,6 +408,56 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
             return window
         }
         return ASPresentationAnchor()
+    }
+
+    // MARK: - Einmal-Foto (Freunde-Chat)
+
+    /// Zeigt ein Einmal-Foto im Vollbild (sicherer Behälter, Countdown, Melden). Löst erst nach dem Schließen auf:
+    /// `{geschlossen, gemeldet, geschuetzt, screenshot}`. Ereignisse währenddessen: `screenshot`, `aufnahme {aktiv}`
+    /// (beide mit `id`, falls mitgegeben). Die Bilddaten werden nirgends gespeichert.
+    @objc func einmalFotoZeigen(_ call: CAPPluginCall) {
+        guard var text = call.getString("bild"), !text.isEmpty else {
+            call.reject("Bild fehlt.", "bild_ungueltig")
+            return
+        }
+        if text.hasPrefix("data:"), let komma = text.firstIndex(of: ",") {
+            text = String(text[text.index(after: komma)...])
+        }
+        guard let daten = Data(base64Encoded: text, options: .ignoreUnknownCharacters), let bild = UIImage(data: daten) else {
+            call.reject("Bild konnte nicht gelesen werden.", "bild_ungueltig")
+            return
+        }
+        let dauer = min(max(call.getInt("dauer") ?? 10, 0), 60)
+        let name = call.getString("name") ?? ""
+        let id = call.getString("id") ?? ""
+        DispatchQueue.main.async {
+            if let alt = self.einmalFoto, alt.offen {
+                call.reject("Es ist schon ein Einmal-Foto offen.", "belegt")
+                return
+            }
+            let zeigen = {
+                guard var oben = self.bridge?.viewController else {
+                    call.reject("Kein Fenster verfügbar.", "nicht_verfuegbar")
+                    return
+                }
+                while let darueber = oben.presentedViewController, !darueber.isBeingDismissed { oben = darueber }
+                let ansicht = EinmalFotoViewController(bild: bild, dauer: dauer, absender: name, ereignis: { [weak self] typ, daten in
+                    var nutzlast = daten
+                    if !id.isEmpty { nutzlast["id"] = id }
+                    self?.notifyListeners(typ, data: nutzlast)
+                }, abschluss: { gemeldet, screenshot, geschuetzt in
+                    call.resolve(["geschlossen": true, "gemeldet": gemeldet, "geschuetzt": geschuetzt, "screenshot": screenshot])
+                })
+                self.einmalFoto = ansicht
+                oben.present(ansicht, animated: true)
+            }
+            // Wird das vorige Einmal-Foto gerade noch ausgeblendet, erst danach das nächste zeigen
+            if let koordinator = self.einmalFoto?.transitionCoordinator {
+                _ = koordinator.animate(alongsideTransition: nil) { _ in zeigen() }
+            } else {
+                zeigen()
+            }
+        }
     }
 
     // MARK: - Tresor (Schlüsselbund)
