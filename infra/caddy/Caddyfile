@@ -10,6 +10,7 @@
 #   STRIVON_TLS         E-Mail für Let's Encrypt bzw. "internal", solange keine Domain gesetzt ist
 #   STRIVON_ROBOTS_TAG  X-Robots-Tag (Standard "noindex, nofollow"; "all" = Suchmaschinen erlaubt)
 #   STRIVON_LEGAL_*     Impressum (Name, Anschrift, E-Mail, Telefon, Hoster) → /legal.json (Caddy-Vorlage)
+#   MI_SEITE            was MI_DOMAIN zeigt: "finanz" (Standard) oder "strivon" (`malinpaulainvestieren strivon hauptdomain`)
 # Vorschau ohne Domain: http://<Server-IP>/strivon/
 #
 # Zeigt die Domain noch nicht auf den Server, startet Caddy trotzdem und holt das Zertifikat
@@ -129,6 +130,14 @@ Disallow: {$MI_ROBOTS_DISALLOW:/}
 	route {
 		@aendern not method GET HEAD
 		respond @aendern 405
+		# Alte Links (z. B. Lesezeichen der Finanzseite) führen zum Start statt ins Leere
+		@unbekannt {
+			not path / /robots.txt
+			not file {
+				root /srv/strivon
+			}
+		}
+		redir @unbekannt / 302
 		handle /robots.txt {
 			respond "User-agent: *
 Disallow: {$STRIVON_ROBOTS_DISALLOW:/}
@@ -156,11 +165,20 @@ http://{$STRIVON_DOMAIN:strivon.localhost}, http://www.{$STRIVON_DOMAIN:strivon.
 	redir https://{$STRIVON_DOMAIN:strivon.localhost}{uri} permanent
 }
 
-# ── malinpaulainvestieren ────────────────────────────────────────────────────
-{$MI_DOMAIN} {
-	tls {$MI_TLS}
+# ── Hauptdomain (MI_DOMAIN): Finanzseite oder STRIVON, je nach MI_SEITE ──────────
+(seite_finanz) {
 	import sicherheit
 	import app
+}
+
+(seite_strivon) {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	import strivon_seite
+}
+
+{$MI_DOMAIN} {
+	tls {$MI_TLS}
+	import seite_{$MI_SEITE:finanz}
 }
 
 # www.<Domain> → <Domain>

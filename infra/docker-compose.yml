@@ -217,6 +217,8 @@ services:
       MI_ROBOTS_DISALLOW: ${MI_ROBOTS_DISALLOW:-/}
       # STRIVON (Fitness-App, apps/strivon): eigene Domain und Impressum – docs/STRIVON.md,
       # setzen mit `malinpaulainvestieren strivon …`. Ohne Domain: Vorschau unter http://<Server-IP>/strivon/
+      # Was MI_DOMAIN zeigt: finanz (Standard) oder strivon – umschalten mit `malinpaulainvestieren strivon hauptdomain`
+      MI_SEITE: ${MI_SEITE:-finanz}
       STRIVON_DOMAIN: ${STRIVON_DOMAIN:-strivon.localhost}
       STRIVON_TLS: ${STRIVON_TLS:-internal}
       STRIVON_ROBOTS_TAG: ${STRIVON_ROBOTS_TAG:-noindex, nofollow}

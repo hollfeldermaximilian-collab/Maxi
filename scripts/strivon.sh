@@ -2,13 +2,17 @@
 # STRIVON (Fitness-App, apps/strivon) auf dem Server einstellen – als root, über den Kurzbefehl:
 #
 #   malinpaulainvestieren strivon                      Stand anzeigen (Adresse, Impressum, Sichtbarkeit, DNS)
-#   malinpaulainvestieren strivon domain strivon-app.de   eigene Domain setzen (HTTPS kommt automatisch)
+#   malinpaulainvestieren strivon hauptdomain          STRIVON auf der Hauptdomain (MI_DOMAIN) zeigen statt der
+#                                                      Finanzseite (fragt vorher das Impressum ab, falls es fehlt)
+#   malinpaulainvestieren strivon hauptdomain --aus    Hauptdomain zeigt wieder die Finanzseite
+#   malinpaulainvestieren strivon domain strivon-app.de   zusätzlich eine eigene Domain setzen (HTTPS automatisch)
 #   malinpaulainvestieren strivon domain --entfernen   Domain wieder entfernen (nur IP-Vorschau)
 #   malinpaulainvestieren strivon impressum            Impressum eintragen (fragt Name, Anschrift, E-Mail …)
 #   malinpaulainvestieren strivon sichtbar ja|nein     Suchmaschinen erlauben bzw. sperren
 #
 # Jede Änderung wird vorher von Caddy geprüft; startet der Webserver danach nicht, wird sie zurückgenommen.
-# Die Finanzseite (MI_DOMAIN) bleibt davon unberührt. Doku: docs/STRIVON.md
+# Was die Hauptdomain zeigt, ändert nur `hauptdomain`. Die Finanz-Dienste und ihre Daten bleiben immer erhalten.
+# Doku: docs/STRIVON.md
 set -Eeuo pipefail
 
 DIR="${SHAREVANE_DIR:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}"
@@ -77,12 +81,13 @@ rollback() {
   "${COMPOSE[@]}" up -d caddy >/dev/null 2>&1 || true
   warn "Änderung zurückgenommen – alter Stand ist wieder aktiv."
 }
+# apply_change [PRÜFUNG] – PRÜFUNG ist eine Funktion, die nach dem Neustart zusätzlich bestehen muss.
 apply_change() {
-  local envs=() k
-  for k in STRIVON_DOMAIN STRIVON_TLS STRIVON_ROBOTS_TAG STRIVON_ROBOTS_DISALLOW STRIVON_LEGAL_NAME STRIVON_LEGAL_ADDRESS \
+  local check="${1:-}" envs=() k
+  for k in MI_SEITE STRIVON_DOMAIN STRIVON_TLS STRIVON_ROBOTS_TAG STRIVON_ROBOTS_DISALLOW STRIVON_LEGAL_NAME STRIVON_LEGAL_ADDRESS \
            STRIVON_LEGAL_EMAIL STRIVON_LEGAL_PHONE STRIVON_LEGAL_HOST; do
     local v; v="$(env_get "$k")"
-    case "$k" in STRIVON_DOMAIN) v="${v:-strivon.localhost}" ;; STRIVON_TLS) v="${v:-internal}" ;;
+    case "$k" in MI_SEITE) v="${v:-finanz}" ;; STRIVON_DOMAIN) v="${v:-strivon.localhost}" ;; STRIVON_TLS) v="${v:-internal}" ;;
                  STRIVON_ROBOTS_TAG) v="${v:-noindex, nofollow}" ;; STRIVON_ROBOTS_DISALLOW) v="${v:-/}" ;; esac
     envs+=(-e "$k=$v")
   done
@@ -93,12 +98,12 @@ apply_change() {
   info "Starte den Webserver mit der neuen Einstellung neu …"
   "${COMPOSE[@]}" up -d caddy >/dev/null
   for _ in $(seq 1 20); do
-    if curl -fsS -m 5 -o /dev/null http://127.0.0.1/strivon/; then
+    if curl --noproxy "*" -fsS -m 5 -o /dev/null http://127.0.0.1/strivon/ && { [ -z "$check" ] || "$check"; }; then
       rm -f "$BACKUP"; BACKUP=""; ok "Übernommen."; return 0
     fi
     sleep 2
   done
-  rollback; die "Webserver antwortet nach der Änderung nicht. Details: malinpaulainvestieren logs caddy"
+  rollback; die "Webserver antwortet nach der Änderung nicht wie erwartet. Details: malinpaulainvestieren logs caddy"
 }
 # shellcheck disable=SC2154  # rc wird im Trap selbst gesetzt
 trap 'rc=$?; [ $rc -eq 0 ] || rollback' EXIT
@@ -118,9 +123,12 @@ cmd_status() {
   d="$(env_get STRIVON_DOMAIN)"; tls="$(env_get STRIVON_TLS)"; robots="$(env_get STRIVON_ROBOTS_TAG)"
   name="$(env_get STRIVON_LEGAL_NAME)"; addr="$(env_get STRIVON_LEGAL_ADDRESS)"; mail="$(env_get STRIVON_LEGAL_EMAIL)"
   ip="$(server_ipv4)"
+  local mi seite; mi="$(env_get MI_DOMAIN)"; seite="$(env_get MI_SEITE)"
   printf '%sSTRIVON%s (%s)\n' "$B" "$N" "$(head -n 1 "$DIR/apps/strivon/BUILD.txt" 2>/dev/null || echo "apps/strivon")"
-  if curl -fsS -m 5 -o /dev/null http://127.0.0.1/strivon/; then ok "Vorschau: http://${ip:-<Server-IP>}/strivon/"
+  if curl --noproxy "*" -fsS -m 5 -o /dev/null http://127.0.0.1/strivon/; then ok "Vorschau: http://${ip:-<Server-IP>}/strivon/"
   else warn "Vorschau antwortet nicht (malinpaulainvestieren logs caddy)"; fi
+  if [ "$seite" = strivon ]; then ok "Hauptdomain: https://$mi zeigt STRIVON (zurück: malinpaulainvestieren strivon hauptdomain --aus)"
+  else info "Hauptdomain: https://$mi zeigt die Finanzseite (STRIVON dort zeigen: malinpaulainvestieren strivon hauptdomain)"; fi
   if [ -n "$d" ]; then
     info "Domain: https://$d  (Zertifikat-E-Mail: ${tls:-fehlt})"
     local resolved; resolved="$({ getent ahostsv4 "$d" 2>/dev/null || true; } | awk 'NR==1{print $1}')"
@@ -128,7 +136,7 @@ cmd_status() {
     elif [ -n "$ip" ] && [ "$resolved" != "$ip" ]; then warn "DNS: $d zeigt auf $resolved, der Server hat $ip."; dns_hint "$d"
     else ok "DNS: $d → $resolved"; fi
   else
-    info "Domain: noch keine (setzen mit: malinpaulainvestieren strivon domain <name>)"
+    info "Eigene Domain: keine (optional: malinpaulainvestieren strivon domain <name>)"
   fi
   if [ -n "$name" ] && [ -n "$addr" ] && [ -n "$mail" ]; then ok "Impressum: $name, $mail"
   else warn "Impressum unvollständig – vor dem öffentlichen Start: malinpaulainvestieren strivon impressum"; fi
@@ -142,7 +150,7 @@ cmd_domain() {
   [ -n "$d" ] || die "Domain angeben, z. B.: malinpaulainvestieren strivon domain strivon-app.de"
   if [ "$d" = "--entfernen" ]; then
     begin_change
-    env_set STRIVON_DOMAIN """"; env_set STRIVON_TLS ""
+    env_set STRIVON_DOMAIN ""; env_set STRIVON_TLS ""
     apply_change
     local ip; ip="$(server_ipv4)"
     info "STRIVON ist nur noch über die Vorschau erreichbar: http://${ip:-<Server-IP>}/strivon/"; return 0
@@ -151,7 +159,7 @@ cmd_domain() {
   valid_domain "$d" || die "Ungültige Domain: $d"
   mi="$(env_get MI_DOMAIN)"
   if [ "$d" = "$mi" ] || [ "$d" = "www.$mi" ]; then
-    die "$d ist die Adresse der Finanzseite. STRIVON braucht eine eigene Domain (oder eine Subdomain wie fitness.$mi)."
+    die "$d ist die Hauptdomain. Für STRIVON darauf: malinpaulainvestieren strivon hauptdomain"
   fi
   tls="$(env_get STRIVON_TLS)"
   if [ -z "$tls" ] || [ "$tls" = internal ]; then tls="$(env_get MI_TLS)"; fi
@@ -164,8 +172,8 @@ cmd_domain() {
   dns_hint "$d"
 }
 
-cmd_impressum() {
-  need_root; need_install
+# Impressum abfragen (setzt L_NAME, L_ADDR, L_MAIL, L_PHONE, L_HOST) bzw. speichern
+impressum_fragen() {
   [ -e /dev/tty ] || die "Kein Terminal für Rückfragen."
   local name street city mail phone host addr
   printf '%sImpressum für STRIVON%s – Pflichtangaben nach § 5 DDG. Leer lassen = bisheriger Wert.\n' "$B" "$N"
@@ -180,11 +188,54 @@ cmd_impressum() {
   ask host "Hosting-Anbieter für die Datenschutzhinweise (optional)" "$host"
   [ -n "$name" ] && [ -n "$street" ] && [ -n "$city" ] || die "Name und vollständige Anschrift sind Pflicht."
   valid_email "$mail" || die "Ungültige E-Mail: $mail"
-  begin_change
-  env_set STRIVON_LEGAL_NAME "$name"; env_set STRIVON_LEGAL_ADDRESS "$street; $city"
-  env_set STRIVON_LEGAL_EMAIL "$mail"; env_set STRIVON_LEGAL_PHONE "$phone"; env_set STRIVON_LEGAL_HOST "$host"
-  apply_change
+  L_NAME="$name"; L_ADDR="$street; $city"; L_MAIL="$mail"; L_PHONE="$phone"; L_HOST="$host"
+}
+impressum_speichern() {
+  env_set STRIVON_LEGAL_NAME "$L_NAME"; env_set STRIVON_LEGAL_ADDRESS "$L_ADDR"
+  env_set STRIVON_LEGAL_EMAIL "$L_MAIL"; env_set STRIVON_LEGAL_PHONE "$L_PHONE"; env_set STRIVON_LEGAL_HOST "$L_HOST"
+}
+impressum_komplett() { [ -n "$(env_get STRIVON_LEGAL_NAME)" ] && [ -n "$(env_get STRIVON_LEGAL_ADDRESS)" ] && [ -n "$(env_get STRIVON_LEGAL_EMAIL)" ]; }
+
+cmd_impressum() {
+  need_root; need_install
+  impressum_fragen
+  begin_change; impressum_speichern; apply_change
   ok "Impressum hinterlegt – sichtbar in der App unter Profil › Hilfe › Rechtliches."
+}
+
+# Prüfungen nach dem Umschalten: antwortet die Hauptdomain mit STRIVON bzw. mit der Finanzseite?
+MI=""
+haupt_zeigt_strivon() {
+  local body; body="$(curl --noproxy "*" -fsSk -m 10 --resolve "$MI:443:127.0.0.1" "https://$MI/manifest.webmanifest" 2>/dev/null || true)"
+  [[ "$body" == *'"name": "STRIVON"'* ]]
+}
+haupt_zeigt_finanz() {
+  local code; code="$(curl --noproxy "*" -sk -m 10 --resolve "$MI:443:127.0.0.1" -o /dev/null -w '%{http_code}' "https://$MI/" 2>/dev/null || true)"
+  [ -n "$code" ] && [ "$code" != 000 ] && ! haupt_zeigt_strivon
+}
+
+cmd_hauptdomain() {
+  need_root; need_install
+  MI="$(env_get MI_DOMAIN)"; [ -n "$MI" ] || die "MI_DOMAIN fehlt in $ENV_FILE."
+  case "${1:-}" in
+    --aus)
+      begin_change; env_set MI_SEITE finanz; apply_change haupt_zeigt_finanz
+      local ip; ip="$(server_ipv4)"
+      ok "https://$MI zeigt wieder die Finanzseite. STRIVON bleibt unter http://${ip:-<Server-IP>}/strivon/ erreichbar." ;;
+    "")
+      if ! impressum_komplett; then
+        info "Vor dem Umschalten braucht STRIVON ein Impressum (Pflicht für eine öffentliche Webseite)."
+        impressum_fragen
+        begin_change; impressum_speichern; apply_change   # Impressum zuerst sichern (bleibt auch bei Rücknahme)
+      fi
+      begin_change
+      env_set MI_SEITE strivon
+      apply_change haupt_zeigt_strivon
+      ok "https://$MI zeigt jetzt STRIVON (www.$MI leitet dorthin um)."
+      info "Die Finanz-Dienste laufen im Hintergrund weiter, ihre Daten bleiben erhalten."
+      info "Zurück zur Finanzseite: malinpaulainvestieren strivon hauptdomain --aus" ;;
+    *) die "Unbekannt: $1 (ohne Zusatz = STRIVON zeigen, --aus = Finanzseite)" ;;
+  esac
 }
 
 cmd_sichtbar() {
@@ -205,6 +256,7 @@ cmd_sichtbar() {
 case "${1:-status}" in
   status) cmd_status ;;
   domain) shift; cmd_domain "${1:-}" ;;
+  hauptdomain) shift; cmd_hauptdomain "${1:-}" ;;
   impressum) cmd_impressum ;;
   sichtbar) shift; cmd_sichtbar "${1:-}" ;;
   hilfe|help|-h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$(readlink -f "${BASH_SOURCE[0]}")" ;;
