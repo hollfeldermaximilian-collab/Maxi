@@ -1,4 +1,4 @@
-"""E-Mail-Versand (Anmeldecodes) über das eingetragene SMTP-Postfach."""
+"""E-Mail-Versand (Anmeldecodes, Codes zum Zurücksetzen des Passworts) über das eingetragene SMTP-Postfach."""
 from __future__ import annotations
 
 import smtplib
@@ -48,3 +48,11 @@ def send_code(to: str, code: str) -> None:
          "Er ist 10 Minuten gültig. Gib ihn in der App ein, um dich anzumelden.\n\n"
          "Du hast keinen Code angefordert? Dann kannst du diese E-Mail einfach ignorieren – ohne den Code "
          "kann sich niemand anmelden.\n\nSTRIVON\n")
+
+
+def send_reset_code(to: str, code: str) -> None:
+    send(to, f"{code} ist dein STRIVON-Code zum Zurücksetzen des Passworts",
+         f"Hallo,\n\nmit diesem Code kannst du in STRIVON ein neues Passwort festlegen:\n\n    {code}\n\n"
+         "Er ist 10 Minuten gültig. Danach bist du auf allen anderen Geräten abgemeldet.\n\n"
+         "Du hast das nicht angefordert? Dann kannst du diese E-Mail einfach ignorieren – dein Passwort bleibt, "
+         "wie es ist.\n\nSTRIVON\n")

@@ -224,6 +224,19 @@ main() {
       fi
     done
   fi
+  # STRIVON E-Mail-Code: früherer Vorlagen-Standard „aus“ einmalig auf „auto“ (an, sobald ein Postfach da ist).
+  # Die Markierung sorgt dafür, dass ein späteres „malinpaulainvestieren strivon anmeldung email --aus“ bleibt.
+  if [ -f "$ENV_FILE" ] && ! grep -q '^# strivon-email-auto$' "$ENV_FILE"; then
+    if [ "$DRY_RUN" = 1 ]; then info "[dry-run] STRIVON_EMAIL_LOGIN: aus → auto"
+    else
+      if grep -q '^STRIVON_EMAIL_LOGIN=aus$' "$ENV_FILE"; then
+        sed -i 's/^STRIVON_EMAIL_LOGIN=aus$/STRIVON_EMAIL_LOGIN=auto/' "$ENV_FILE"
+        ok "STRIVON: Anmeldung per E-Mail-Code automatisch an, sobald ein Postfach eingetragen ist"
+      fi
+      [ -z "$(tail -c1 "$ENV_FILE")" ] || printf '\n' >> "$ENV_FILE"
+      printf '# strivon-email-auto\n' >> "$ENV_FILE"; chmod 600 "$ENV_FILE"
+    fi
+  fi
   # Anzeigename: frühere Standards „malinpaulainvestieren“ / „Malin Paula Investieren“ → „malinpaulainvestieren“
   # (selbst gewählte Namen bleiben)
   if [ -f "$ENV_FILE" ] && grep -Eq '^APP_NAME="?(malinpaulainvestieren|Malin Paula Investieren)"?$' "$ENV_FILE"; then

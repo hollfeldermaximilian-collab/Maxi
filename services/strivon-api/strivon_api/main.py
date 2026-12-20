@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import accounts, community, crypto, data, db, email_login, health, ki, oidc, produkt, push
+from . import accounts, community, crypto, data, db, email_login, health, ki, oidc, passwort, produkt, push
 from .config import settings
 from .security import (ApiError, check_csrf, clear_session_cookie, cookie_name, current_user, host_of,
                        is_moderator, require_user)
@@ -112,8 +112,9 @@ def status(request: Request):
             u = current_user(request)
         except Exception:  # noqa: BLE001
             log.exception("Status: Datenbank nicht erreichbar")
-            return JSONResponse({"verfuegbar": False, "providers": {"google": False, "apple": False, "email": False},
-                                 "ki": False, "push": {"vapid_public_key": None}, "community": False,
+            return JSONResponse({"verfuegbar": False, "providers": {"google": False, "apple": False, "email": False,
+                                                                     "passwort": False},
+                                 "passwort_reset": False, "ki": False, "push": {"vapid_public_key": None}, "community": False,
                                  "health_import": False, "user": None, "fehler": "datenbank"})
         if u:
             with db.conn() as c:
@@ -121,7 +122,9 @@ def status(request: Request):
                         "anbieter": accounts.providers_of(c, u["id"]), "moderator": is_moderator(u)}
     return {
         "verfuegbar": s.configured,
-        "providers": {"google": s.configured and s.google, "apple": s.configured and s.apple, "email": s.configured and s.email},
+        "providers": {"google": s.configured and s.google, "apple": s.configured and s.apple, "email": s.configured and s.email,
+                      "passwort": s.configured},  # E-Mail + Passwort braucht keine Einrichtung
+        "passwort_reset": s.configured and s.smtp,  # „Passwort vergessen“ nur mit Postfach
         "ki": s.configured and s.ki,
         "push": {"vapid_public_key": push.public_key()},
         "community": s.configured and s.community_enabled,
@@ -198,6 +201,6 @@ def export(request: Request):
     return JSONResponse(payload, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
-for r in (oidc.router, email_login.router, data.router, community.router, ki.router, push.router, health.router,
+for r in (oidc.router, email_login.router, passwort.router, data.router, community.router, ki.router, push.router, health.router,
           produkt.router):
     app.include_router(r)

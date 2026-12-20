@@ -21,7 +21,6 @@ router = APIRouter()
 
 CODE_TTL_S = 600
 MAX_ATTEMPTS = 5
-EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s.]{2,63}$")
 
 
 class StartIn(BaseModel):
@@ -39,18 +38,31 @@ def _enabled() -> None:
         raise ApiError(503, "unavailable", "Anmeldung per E-Mail ist auf diesem Server nicht eingerichtet.")
 
 
-def _email(raw: str) -> str:
-    e = accounts.normalize_email(raw) or ""
-    if not EMAIL_RE.match(e):
-        raise ApiError(400, "email", "Bitte eine gültige E-Mail-Adresse eingeben.")
-    return e
+def verify_code(c, table: str, purpose: str, email: str, code: str) -> ApiError | None:
+    """Prüft einen 6-stelligen Code aus `table` (email_codes/password_codes) und verbraucht ihn bei Erfolg.
+    None = richtig. Fehlversuche werden gezählt; nach MAX_ATTEMPTS oder Ablauf ist der Code verworfen."""
+    row = c.execute(f"""SELECT code_hash, attempts, created_at > now() - make_interval(secs => %s) AS fresh
+                        FROM {table} WHERE email = %s FOR UPDATE""", (CODE_TTL_S, email)).fetchone()
+    if not row or not row["fresh"]:
+        c.execute(f"DELETE FROM {table} WHERE email = %s", (email,))
+        return ApiError(400, "abgelaufen", "Der Code ist abgelaufen oder wurde nicht angefordert. "
+                                           "Bitte einen neuen anfordern.")
+    if len(code) != 6 or not hmac.compare_digest(bytes(row["code_hash"]), crypto.digest(purpose, email, code)):
+        attempts = row["attempts"] + 1
+        if attempts >= MAX_ATTEMPTS:
+            c.execute(f"DELETE FROM {table} WHERE email = %s", (email,))
+            return ApiError(400, "zu_viele_versuche", "Zu viele falsche Versuche. Bitte einen neuen Code anfordern.")
+        c.execute(f"UPDATE {table} SET attempts = %s WHERE email = %s", (attempts, email))
+        return ApiError(400, "falscher_code", "Der Code stimmt nicht.", rest=MAX_ATTEMPTS - attempts)
+    c.execute(f"DELETE FROM {table} WHERE email = %s", (email,))
+    return None
 
 
 @router.post("/konto/email/start")
 def start(body: StartIn, request: Request):
     check_csrf(request)
     _enabled()
-    email = _email(body.email)
+    email = accounts.checked_email(body.email)
     ip = client_ip(request)
     with db.conn() as c:
         if not rate_ok(c, f"mail-ip:{ip}", 10, 3600):
@@ -75,7 +87,7 @@ def start(body: StartIn, request: Request):
 def check(body: CheckIn, request: Request):
     check_csrf(request)
     _enabled()
-    email = _email(body.email)
+    email = accounts.checked_email(body.email)
     code = re.sub(r"\D", "", body.code)
     err: ApiError | None = None
     raw = None
@@ -84,22 +96,8 @@ def check(body: CheckIn, request: Request):
         if not rate_ok(c, f"pruef-ip:{client_ip(request)}", 30, 3600):
             err = ApiError(429, "rate_limited", "Zu viele Versuche. Bitte später erneut versuchen.")
         else:
-            row = c.execute("""SELECT code_hash, attempts, created_at > now() - make_interval(secs => %s) AS fresh
-                               FROM email_codes WHERE email = %s FOR UPDATE""", (CODE_TTL_S, email)).fetchone()
-            if not row or not row["fresh"]:
-                c.execute("DELETE FROM email_codes WHERE email = %s", (email,))
-                err = ApiError(400, "abgelaufen", "Der Code ist abgelaufen oder wurde nicht angefordert. "
-                                                  "Bitte einen neuen anfordern.")
-            elif len(code) != 6 or not hmac.compare_digest(bytes(row["code_hash"]), crypto.digest("email-code", email, code)):
-                attempts = row["attempts"] + 1
-                if attempts >= MAX_ATTEMPTS:
-                    c.execute("DELETE FROM email_codes WHERE email = %s", (email,))
-                    err = ApiError(400, "zu_viele_versuche", "Zu viele falsche Versuche. Bitte einen neuen Code anfordern.")
-                else:
-                    c.execute("UPDATE email_codes SET attempts = %s WHERE email = %s", (attempts, email))
-                    err = ApiError(400, "falscher_code", "Der Code stimmt nicht.", rest=MAX_ATTEMPTS - attempts)
-            else:
-                c.execute("DELETE FROM email_codes WHERE email = %s", (email,))
+            err = verify_code(c, "email_codes", "email-code", email, code)
+            if err is None:
                 uid = accounts.user_for_identity(c, "email", email, email, True, None)
                 raw = create_session(c, uid, request.headers.get("user-agent", ""))
     if err:

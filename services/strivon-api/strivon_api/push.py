@@ -355,6 +355,7 @@ class Scheduler:
                         c.execute("DELETE FROM rate_events WHERE at < now() - interval '2 days'")
                         c.execute("DELETE FROM sessions WHERE expires_at < now()")
                         c.execute("DELETE FROM email_codes WHERE created_at < now() - interval '1 day'")
+                        c.execute("DELETE FROM password_codes WHERE created_at < now() - interval '1 day'")
                         c.execute("DELETE FROM login_flows WHERE created_at < now() - interval '1 hour'")
                         c.execute("DELETE FROM produkt_cache WHERE fetched_at < now() - interval '2 days'")
             except Exception:  # noqa: BLE001

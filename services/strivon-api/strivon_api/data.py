@@ -23,7 +23,9 @@ from .security import ApiError, check_csrf, require_user
 
 router = APIRouter()
 
-COLLS = ("meta", "sessions", "foodlog", "foods", "recipes", "metrics", "activities", "xp", "planversions", "templates", "consents")
+COLLS = ("meta", "sessions", "foodlog", "foods", "recipes", "metrics", "activities", "xp", "planversions", "templates", "consents",
+         "photos",  # Fortschrittsfotos: ein Dokument je Foto {id, date, mime, data: Base64-JPEG}, höchstens 1 MB
+         "myexercises")  # eigene Übungen, nur für diese Person: {id, name, category, kg, sets, reps}
 ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,200}$")
 MAX_DOC_BYTES = 1_000_000
 MAX_BODY_BYTES = 1_200_000

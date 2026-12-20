@@ -94,3 +94,34 @@ def test_groessen(client, settings_patch):
     assert r.status_code == 413 and r.json()["code"] == "speicher_voll"
     # Ersetzen desselben Dokuments zählt nur einmal
     assert client.put("/konto/daten/meta/a", json=doc("a", "2026-12-02T10:00:00.000Z", value="y" * 1500), headers=CSRF).status_code == 200
+
+
+def test_fotos_und_eigene_uebungen(client):
+    """Fortschrittsfotos und eigene Übungen: privat, verschlüsselt, im Export und beim Löschen dabei."""
+    import base64
+    from strivon_api import db
+    uid = login_email(client, "a@example.org")
+    jpeg = base64.b64encode(b"\xff\xd8\xff\xe0" + b"\x00" * 600_000).decode()  # ≈ 800 KB als Base64
+    foto = doc("p1", "2026-12-01T10:00:00.000Z", date="2026-12-01", mime="image/jpeg", data=jpeg)
+    assert client.put("/konto/daten/photos/p1", json=foto, headers=CSRF).json()["behalten"] == "neu"
+    uebung = doc("ex1", "2026-12-01T10:00:00.000Z", name="Einbeinige Kniebeuge", category="Beine", kg=20, sets=3, reps=10)
+    assert client.put("/konto/daten/myexercises/ex1", json=uebung, headers=CSRF).json()["behalten"] == "neu"
+    assert client.get("/konto/daten/photos").json()["docs"][0]["data"]["data"] == jpeg
+    assert client.get("/konto/daten/myexercises/ex1").json()["data"]["name"] == "Einbeinige Kniebeuge"
+    with db.conn() as c:
+        raw = bytes(c.execute("SELECT body FROM docs WHERE doc_id = 'ex1'").fetchone()["body"])
+    assert b"Kniebeuge" not in raw
+    ex = client.get("/konto/export").json()
+    assert ex["daten"]["photos"][0]["mime"] == "image/jpeg" and ex["daten"]["myexercises"][0]["kg"] == 20
+    # Zu groß (über 1 MB) wird abgelehnt
+    gross = doc("p2", "2026-12-01T10:00:00.000Z", data="A" * 1_050_000)
+    assert client.put("/konto/daten/photos/p2", json=gross, headers=CSRF).json()["code"] == "zu_gross"
+    # Fremde sehen nichts
+    other = TestClient(client.app, base_url=ORIGIN)
+    other.mails = client.mails
+    login_email(other, "b@example.org")
+    assert other.get("/konto/daten/photos").json()["docs"] == []
+    assert other.get("/konto/daten/myexercises").json()["docs"] == []
+    assert client.request("DELETE", "/konto", json={"bestaetigt": True}, headers=CSRF).json()["ok"]
+    with db.conn() as c:
+        assert c.execute("SELECT count(*) AS n FROM docs WHERE user_id = %s", (uid,)).fetchone()["n"] == 0

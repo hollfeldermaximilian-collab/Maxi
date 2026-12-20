@@ -128,6 +128,12 @@ malinpaulainvestieren strivon moderation a@b.de    # wer Community-Beiträge ent
 malinpaulainvestieren strivon testmail a@b.de      # prüft das Postfach für die Anmeldecodes
 ```
 
+**Konto mit E-Mail + Passwort ist ohne Einrichtung verfügbar:** Direkt nach `malinpaulainvestieren update` kann man
+sich in der App mit E-Mail-Adresse und Passwort ein Konto anlegen – ohne Postfach, Google oder Apple. Sobald ein
+SMTP-Postfach da ist (eigenes über `strivon anmeldung email` oder das der Finanzseite, `SMTP_*`), kommen „Passwort
+vergessen“ (Code per E-Mail) und die Anmeldung per E-Mail-Code automatisch dazu (`STRIVON_EMAIL_LOGIN=auto`,
+Standard; `strivon anmeldung email --aus` schaltet nur den E-Mail-Code ab).
+
 Die Befehle erklären Schritt für Schritt, was einzutragen ist, schreiben `.env` (Rechte 600), starten nur
 `strivon-api` neu und zeigen danach den Stand. Es werden nie Werte erfunden: Ein Weg, der nicht eingerichtet
 ist, wird in der App als „nicht verfügbar“ gezeigt.
@@ -136,6 +142,7 @@ ist, wird in der App als „nicht verfügbar“ gezeigt.
 
 | Funktion | Wo | Kosten | Einzutragen |
 |---|---|---|---|
+| Konto mit E-Mail + Passwort | nichts – geht sofort | kostenlos | – („Passwort vergessen“ braucht das Postfach aus der Zeile E-Mail-Code) |
 | Google-Anmeldung | Google Cloud Console → APIs & Dienste → OAuth-Zustimmungsbildschirm (Typ „Extern“, App-Name, Support-Mail, Datenschutz-Link) → Anmeldedaten → OAuth-Client-ID, Typ „Webanwendung“ | kostenlos | Autorisierte Weiterleitungs-URI: `https://<Domain>/konto/anmelden/google/zurueck` (je Domain eine); Bereiche `openid email profile` |
 | Apple-Anmeldung | Apple Developer Program (Mitgliedschaft nötig) → Certificates, IDs & Profiles: App ID mit „Sign in with Apple“, **Services ID** (= Client-ID), Domain + Return URL `https://<Domain>/konto/anmelden/apple/zurueck`; **Key** mit „Sign in with Apple“ (.p8, nur einmal herunterladbar) | 99 €/Jahr | Services ID, Team ID, Key ID, Inhalt der .p8-Datei |
 | E-Mail-Code | ein SMTP-Postfach (z. B. beim Domain-Anbieter, `noreply@<Domain>`) mit SPF/DKIM für die Absenderdomain | je nach Anbieter | Server, Port (587 STARTTLS oder 465), Benutzer, Passwort, Absender |
@@ -156,6 +163,15 @@ unter „Sign in with Apple for Email Communication“ eingetragen werden (für 
   Adresse (3 in 15 Min., 10 am Tag) und je IP.
 - Gleiche E-Mail bei mehreren Anbietern → dasselbe Konto, aber nur wenn der Anbieter die Adresse als bestätigt
   meldet.
+- Passwort: nur als scrypt-Hash gespeichert (n=2^15, r=8, p=1, 16 Byte Salz), 8–200 Zeichen. Falsche Anmeldung
+  antwortet immer gleich (`falsche_daten`, HTTP 400) und gleich schnell, ob es die Adresse gibt oder nicht; nach
+  10 Fehlversuchen je Adresse bzw. 20 je IP in 15 Min. `zu_viele_versuche`; höchstens 10 neue Konten je IP und
+  Stunde. Ändern verlangt das bisherige Passwort (Konten ohne Passwort dürfen eins setzen) und beendet alle anderen
+  Sitzungen; Zurücksetzen per Code (wie E-Mail-Code) beendet alle Sitzungen und bestätigt die Adresse.
+- Die Adresse eines Passwort-Kontos gilt als unbestätigt. Meldet sich jemand mit derselben Adresse per E-Mail-Code,
+  Google oder Apple an, landet er im selben Konto, die Adresse gilt als bestätigt – und weil offen ist, wer das
+  Passwort gesetzt hat (Schutz gegen vorab mit fremder Adresse angelegte Konten), wird es entfernt und alle anderen
+  Sitzungen enden; ein neues Passwort lässt sich danach ohne das alte setzen.
 - Sitzung: Cookie `__Host-strivon-sitzung` (HttpOnly, Secure, SameSite=Lax), 180 Tage, verlängert sich bei
   Nutzung; nur der Hash liegt in der Datenbank. Ändernde Anfragen brauchen den Header `X-Strivon: 1` und eine
   passende `Origin`.
@@ -168,18 +184,20 @@ unter „Sign in with Apple for Email Communication“ eingetragen werden (für 
 ### Datenschutz (Text für die App, vor dem Start rechtlich prüfen lassen)
 
 > **Konto (freiwillig).** Ohne Konto bleiben alle Daten im Browser. Mit Konto speichern wir Trainings-, Ernährungs-,
-> Körper- und Einstellungsdaten verschlüsselt auf unserem eigenen Server (Betreiber und Hoster: siehe
-> Impressum), damit sie auf allen deinen Geräten gleich sind. Wir geben sie an niemanden weiter und werten sie
+> Körper- und Einstellungsdaten, deine eigenen Übungen und deine Fortschrittsfotos verschlüsselt auf unserem eigenen
+> Server (Betreiber und Hoster: siehe Impressum), damit sie auf allen deinen Geräten gleich sind. Wir geben sie an niemanden weiter und werten sie
 > nicht aus. Für die Anmeldung setzen wir ein notwendiges Cookie; es gibt kein Tracking. Unter Profil kannst du
 > alles exportieren und dein Konto samt aller Daten sofort löschen.
 >
 > **Anmeldung.** Bei Google bzw. Apple erfahren wir deine E-Mail-Adresse und deinen Namen (bei Apple ggf. eine
-> weitergeleitete Adresse). Beim E-Mail-Code verschicken wir den Code über unser Postfach.
+> weitergeleitete Adresse). Beim E-Mail-Code verschicken wir den Code über unser Postfach. Bei der Anmeldung mit
+> E-Mail und Passwort speichern wir deine Adresse und das Passwort nur als nicht umkehrbaren Hash (scrypt) – dein
+> Passwort selbst kennt niemand, auch wir nicht. Codes zum Zurücksetzen schicken wir über unser Postfach.
 >
 > **KI (Coach, Essensfoto, Nährwerttabelle, Ziele).** Nur wenn du eine KI-Funktion nutzt, senden wir deinen Text
 > bzw. dein Foto und die dafür nötigen Angaben an Anthropic PBC (USA) zur Verarbeitung (Claude-API). Laut Anthropic
-> werden API-Daten standardmäßig nicht zum Training genutzt. **STRIVON speichert und protokolliert keine Fotos und keine Inhalte deiner
-> KI-Anfragen und Antworten**; wir zählen nur Anzahl der Anfragen und verbrauchte Token, um Limits und Kosten
+> werden API-Daten standardmäßig nicht zum Training genutzt. **STRIVON speichert und protokolliert weder die an die KI
+> geschickten Fotos noch die Inhalte deiner KI-Anfragen und Antworten**; wir zählen nur Anzahl der Anfragen und verbrauchte Token, um Limits und Kosten
 > einzuhalten. Die KI gibt Schätzungen und Tipps, keine medizinischen Diagnosen.
 >
 > **Push.** Wenn du die tägliche Coach-Nachricht einschaltest, speichern wir dein Browser-Abo, die gewählte Uhrzeit
@@ -246,7 +264,11 @@ Alle Antworten JSON, Fehler als `{"code": "…", "message": "…"}`. Ändernde A
 
 | Endpunkt | Zweck |
 |---|---|
-| `GET /konto/status` | `{verfuegbar, providers{google,apple,email}, ki, push{vapid_public_key}, community, health_import, user}` |
+| `GET /konto/status` | `{verfuegbar, providers{google,apple,email,passwort}, passwort_reset, ki, push{vapid_public_key}, community, health_import, user}` – `passwort` ist immer `true`, `passwort_reset` nur mit Postfach |
+| `POST /konto/registrieren` `{email, passwort, name?}` | Konto mit Passwort anlegen + Sitzung → `{ok}` (`email` 400, `passwort_schwach` 400, `email_vergeben` 409, `rate_limited` 429) |
+| `POST /konto/passwort/anmelden` `{email, passwort}` | Anmelden + Sitzung → `{ok}` (`falsche_daten` **400**, nicht 401; `zu_viele_versuche` 429) |
+| `POST /konto/passwort/aendern` `{alt?, neu}` | angemeldet; `alt` nötig, wenn schon ein Passwort gesetzt ist (`altes_passwort` 400, `passwort_schwach`, `keine_email`, `zu_viele_versuche`); beendet andere Sitzungen |
+| `POST /konto/passwort/vergessen` `{email}` · `POST /konto/passwort/zuruecksetzen` `{email, code, neu}` | nur mit Postfach, sonst `unavailable` 503; `vergessen` antwortet immer `{ok}`; Zurücksetzen wie E-Mail-Code (`falscher_code` + `rest`, `zu_viele_versuche`, `abgelaufen`, `passwort_schwach`), beendet alle Sitzungen, setzt eine neue |
 | `GET /konto/anmelden/{google\|apple}` | Weiterleitung zum Anbieter; zurück auf `/#konto=angemeldet` oder `/#konto=fehler-<code>` |
 | `POST /konto/email/start` `{email}` · `POST /konto/email/pruefen` `{email, code}` | E-Mail-Code (`rate_limited`, `falscher_code` + `rest`, `zu_viele_versuche`, `abgelaufen`) |
 | `POST /konto/abmelden` `{ueberall}` · `GET /konto/export` · `DELETE /konto` `{bestaetigt: true}` | Konto |

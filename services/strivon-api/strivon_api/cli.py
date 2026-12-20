@@ -21,7 +21,8 @@ def status() -> dict:
     out = {
         "konten": s.configured, "hosts": list(s.hosts),
         "anmeldung": {"google": s.google, "apple": s.apple, "email": s.email,
-                      "email_eingeschaltet": s.email_login, "smtp": bool(s.smtp_host and s.smtp_from)},
+                      "email_eingeschaltet": s.email_login, "smtp": s.smtp,
+                      "passwort": s.configured, "passwort_reset": s.configured and s.smtp},
         "ki": {"schluessel": s.ki, "modell": s.ki_model, "tageslimit": s.ki_daily_requests,
                "monatsbudget_usd": s.ki_monthly_budget_usd},
         "push": s.push_enabled, "community": s.community_enabled, "health_import": s.health_import_enabled,
@@ -55,8 +56,10 @@ def bericht(st: dict) -> str:
         f"Adressen: {', '.join(st['hosts']) or 'alle (keine Domain gesetzt)'}",
         f"Anmeldung Google: {ja(a['google'])}",
         f"Anmeldung Apple: {ja(a['apple'])}",
-        "Anmeldung E-Mail-Code: " + ("eingerichtet" if a["email"] else
-                                     "eingeschaltet, aber kein Postfach" if a["email_eingeschaltet"] else "aus"),
+        "Konto mit E-Mail + Passwort: an (ohne Einrichtung) · „Passwort vergessen“: "
+        + ("per E-Mail-Code" if a["passwort_reset"] else "nicht möglich (kein Postfach)"),
+        "Anmeldung E-Mail-Code: " + ("an" if a["email"] else
+                                     "aus (kein Postfach)" if a["email_eingeschaltet"] else "ausgeschaltet"),
         "KI: " + (f"eingerichtet ({k['modell']}, {k['tageslimit']} Anfragen/Tag je Person, Budget {k['monatsbudget_usd']:.0f} $/Monat,"
                   f" diesen Monat {k.get('monat_anfragen', 0)} Anfragen ≈ {k.get('monat_kosten_usd', 0):.2f} $)"
                   if k["schluessel"] else "aus (kein Schlüssel)"),

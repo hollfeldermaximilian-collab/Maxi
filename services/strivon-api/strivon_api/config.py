@@ -74,8 +74,13 @@ class Settings:
         return bool(self.apple_client_id and self.apple_team_id and self.apple_key_id and self.apple_private_key)
 
     @property
+    def smtp(self) -> bool:
+        """Ein Postfach zum Versenden ist eingetragen (eigenes STRIVON_SMTP_* oder das der Finanzseite SMTP_*)."""
+        return bool(self.smtp_host and self.smtp_from)
+
+    @property
     def email(self) -> bool:
-        return self.email_login and bool(self.smtp_host and self.smtp_from)
+        return self.email_login and self.smtp
 
     @property
     def ki(self) -> bool:
@@ -126,7 +131,8 @@ def load() -> Settings:
         apple_team_id=_env("STRIVON_APPLE_TEAM_ID"),
         apple_key_id=_env("STRIVON_APPLE_KEY_ID"),
         apple_private_key=_apple_key(),
-        email_login=_env("STRIVON_EMAIL_LOGIN", "aus").lower() in ("an", "ja", "true", "1"),
+        # E-Mail-Code: "auto" (Standard) und "an" = an, sobald ein Postfach da ist; nur "aus" schaltet ab
+        email_login=_env("STRIVON_EMAIL_LOGIN", "auto").lower() not in ("aus", "nein", "false", "0"),
         smtp_host=smtp_host,
         smtp_port=_int("STRIVON_SMTP_PORT" if own_smtp else "SMTP_PORT", 587),
         smtp_user=pick("SMTP_USER"),

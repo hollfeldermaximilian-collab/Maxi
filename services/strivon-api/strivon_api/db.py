@@ -128,6 +128,16 @@ MIGRATIONS: list[str] = [
       fetched_at timestamptz NOT NULL DEFAULT now()
     );
     """,
+    # 3 – Konto mit E-Mail + Passwort (nur scrypt-Hash) und Codes zum Zurücksetzen (nur Prüfsumme)
+    """
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text;
+    CREATE TABLE IF NOT EXISTS password_codes (
+      email text PRIMARY KEY,
+      code_hash bytea NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      attempts int NOT NULL DEFAULT 0
+    );
+    """,
 ]
 
 _pool: ConnectionPool | None = None

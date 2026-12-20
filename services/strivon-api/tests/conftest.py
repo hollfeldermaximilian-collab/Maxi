@@ -101,8 +101,8 @@ def client(app, monkeypatch):
         c.mails = sent
         yield c
     with db.conn() as cx:
-        cx.execute("""TRUNCATE users, identities, sessions, login_flows, email_codes, rate_events, docs, shared,
-                      ki_usage, ki_month, push_subs, health_tokens, produkt_cache CASCADE""")
+        cx.execute("""TRUNCATE users, identities, sessions, login_flows, email_codes, password_codes, rate_events, docs,
+                      shared, ki_usage, ki_month, push_subs, health_tokens, produkt_cache CASCADE""")
     db.close()
 
 

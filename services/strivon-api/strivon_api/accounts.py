@@ -2,15 +2,32 @@
 
 Verknüpfung nur über eine vom Anbieter bestätigte E-Mail-Adresse: Meldet sich jemand mit Google an und hat schon
 ein Konto mit derselben bestätigten Adresse (z. B. per E-Mail-Code), landet er im selben Konto. Unbestätigte
-Adressen werden nie zur Verknüpfung benutzt (sonst könnte jemand ein fremdes Konto übernehmen)."""
+Adressen werden nie zur Verknüpfung benutzt (sonst könnte jemand ein fremdes Konto übernehmen).
+
+Konten mit E-Mail + Passwort haben anfangs eine unbestätigte Adresse. Meldet sich später jemand mit bestätigter
+Adresse an (E-Mail-Code, Google, Apple), landet er in diesem Konto und die Adresse gilt als bestätigt. Weil nicht
+feststeht, wer das Passwort damals gesetzt hat (jemand könnte ein Konto mit fremder Adresse vorab angelegt haben),
+wird es dabei entfernt und alle anderen Sitzungen enden; ein neues Passwort lässt sich danach ohne das alte setzen."""
 from __future__ import annotations
 
-from .security import new_id
+import re
+
+from .security import ApiError, new_id
+
+EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s.]{2,63}$")
 
 
 def normalize_email(email: str | None) -> str | None:
     e = (email or "").strip().lower()
     return e or None
+
+
+def checked_email(raw: str | None) -> str:
+    """Normalisierte Adresse (getrimmt, klein) oder Fehler `email` (400)."""
+    e = normalize_email(raw) or ""
+    if not EMAIL_RE.match(e):
+        raise ApiError(400, "email", "Bitte eine gültige E-Mail-Adresse eingeben.")
+    return e
 
 
 def user_for_identity(c, provider: str, subject: str, email: str | None, verified: bool, name: str | None) -> str:
@@ -27,8 +44,11 @@ def user_for_identity(c, provider: str, subject: str, email: str | None, verifie
         return uid
     uid = None
     if email and verified:
-        found = c.execute("SELECT id FROM users WHERE email = %s AND email_verified", (email,)).fetchone()
-        uid = found["id"] if found else None
+        found = c.execute("SELECT id, email_verified FROM users WHERE email = %s FOR UPDATE", (email,)).fetchone()
+        if found:
+            uid = found["id"]
+            if not found["email_verified"]:
+                claim_unverified(c, uid)
     if uid is None:
         uid = new_id()
         taken = email and c.execute("SELECT 1 FROM users WHERE email = %s", (email,)).fetchone()
@@ -39,6 +59,13 @@ def user_for_identity(c, provider: str, subject: str, email: str | None, verifie
     return uid
 
 
+def claim_unverified(c, user_id: str) -> None:
+    """Adresse wurde gerade bestätigt: Konto übernehmen, ungeprüft gesetztes Passwort und alle Sitzungen verwerfen."""
+    c.execute("UPDATE users SET email_verified = true, password_hash = NULL WHERE id = %s", (user_id,))
+    c.execute("DELETE FROM identities WHERE user_id = %s AND provider = 'passwort'", (user_id,))
+    c.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+
+
 def providers_of(c, user_id: str) -> list[str]:
     return [r["provider"] for r in c.execute("SELECT provider FROM identities WHERE user_id = %s ORDER BY provider", (user_id,))]
 
@@ -46,4 +73,5 @@ def providers_of(c, user_id: str) -> list[str]:
 def delete_user(c, user_id: str) -> None:
     """Löscht das Konto mit allen Daten (private Daten, geteilte Inhalte, Push, Sitzungen, Health-Token)."""
     c.execute("DELETE FROM ki_usage WHERE user_id = %s", (user_id,))
+    c.execute("DELETE FROM password_codes WHERE email = (SELECT email FROM users WHERE id = %s)", (user_id,))
     c.execute("DELETE FROM users WHERE id = %s", (user_id,))

@@ -15,8 +15,10 @@
 #   malinpaulainvestieren strivon konten               Stand der Konten anzeigen
 #   malinpaulainvestieren strivon anmeldung google     Google-Anmeldung einrichten (fragt Client-ID und Secret)
 #   malinpaulainvestieren strivon anmeldung apple      Apple-Anmeldung einrichten (Services ID, Team ID, Key ID, .p8)
-#   malinpaulainvestieren strivon anmeldung email      Anmeldung per E-Mail-Code einrichten (SMTP-Postfach)
+#   malinpaulainvestieren strivon anmeldung email      eigenes SMTP-Postfach für E-Mail-Code und „Passwort vergessen“
 #   malinpaulainvestieren strivon anmeldung WEG --aus  diesen Anmeldeweg ausschalten
+#   (Konto mit E-Mail + Passwort geht immer, ohne Einrichtung. Der E-Mail-Code ist automatisch an, sobald ein
+#    Postfach da ist – auch das der Finanzseite; „anmeldung email --aus“ schaltet ihn ab.)
 #   malinpaulainvestieren strivon ki                   Claude-API-Schlüssel und Grenzen eintragen (--aus = abschalten)
 #   malinpaulainvestieren strivon push an|aus|neu      tägliche Coach-Nachricht per Push (neu = neue Schlüssel)
 #   malinpaulainvestieren strivon moderation a@b.de    wer Community-Beiträge entfernen darf (mehrere mit Komma)
@@ -464,6 +466,7 @@ anmeldung_apple() {
 anmeldung_email() {
   local eigen=ja antwort host port user pw from
   printf '%sAnmeldung per E-Mail-Code%s – STRIVON schickt einen 6-stelligen Code (10 Minuten gültig).\n' "$B" "$N"
+  info "Dasselbe Postfach verschickt auch die Codes für „Passwort vergessen“ (Konto mit E-Mail + Passwort)."
   if [ -n "$(env_get SMTP_HOST)" ] && [ -n "$(env_get SMTP_FROM)" ]; then
     info "Es gibt schon ein Postfach der Finanzseite ($(env_get SMTP_FROM))."
     ask antwort "Dieses Postfach auch für STRIVON benutzen? (ja/nein)" "ja"
