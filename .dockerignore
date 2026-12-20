@@ -27,3 +27,4 @@ tests/
 .claude/
 apps/web/preview/dist
 apps/web/preview/public/data
+apps/strivon

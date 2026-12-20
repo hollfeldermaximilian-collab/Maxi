@@ -14,6 +14,8 @@
 #   malinpaulainvestieren codes               Börsenpass-Codes anzeigen (beim ersten Mal entstehen 10 Stück)
 #   malinpaulainvestieren codes --neu 3 --name Jonas   weitere Codes erzeugen
 #   malinpaulainvestieren codes --sperren 4   Code Nr. 4 sperren (das Gerät verliert sofort den Zugang)
+#   malinpaulainvestieren strivon             STRIVON (Fitness-App): Stand, Domain, Impressum, Sichtbarkeit
+#   malinpaulainvestieren strivon domain strivon-app.de   eigene Domain für STRIVON setzen
 #   malinpaulainvestieren <compose-befehl>    z. B. malinpaulainvestieren ps, malinpaulainvestieren exec api …
 set -euo pipefail
 self="$(readlink -f "${BASH_SOURCE[0]}")"
@@ -28,5 +30,6 @@ case "${1:-hilfe}" in
   backup) shift; exec bash "$DIR/scripts/backup-server.sh" "$@" ;;
   codes) shift; compose exec api python -m mi_api.cli codes "$@" ;;
   kurse) shift; compose exec api python -m mi_api.cli kurse "$@" ;;
+  strivon) shift; exec bash "$DIR/scripts/strivon.sh" "$@" ;;
   *) compose "$@" ;;
 esac

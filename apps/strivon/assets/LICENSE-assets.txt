@@ -1,0 +1,51 @@
+Herkunft und Lizenz der 3D-Körperdaten (app/assets/human.json, app/assets/human-data.txt)
+==================================================================================
+
+Die Daten wurden mit tools/build_human.py aus Assets des Projekts MakeHuman erzeugt
+(Basismesh „hm08“, Makro- und Muskel-Targets, Standard-Skelett, Standard-Gewichte).
+
+Lizenz der Quell-Assets: Creative Commons CC0 1.0 Universal (Public Domain Dedication).
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/LICENSE.md
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/LICENSE.ASSETS.md
+Laut LICENSE.md (Abschnitt D) unterliegt die Ausgabe von MakeHuman keinen Einschränkungen.
+
+Bearbeitung: Targets angewendet (athletischer Mann), auf das Viewer-Skelett verformt,
+Gewichte zusammengefasst, Muskelregionen, Kleidungsmasken und Greif-Morphs ergänzt, quantisiert.
+Die abgeleiteten Daten werden ebenfalls unter CC0 1.0 bereitgestellt.
+
+Verwendete Dateien:
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/3dobjs/base.obj
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/rigs/default.mhskel
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/rigs/default_weights.mhw
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/universal-male-young-maxmuscle-minweight.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/universal-male-young-maxmuscle-averageweight.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/universal-male-young-averagemuscle-minweight.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/universal-male-young-averagemuscle-averageweight.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/caucasian-male-young.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/african-male-young.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/macrodetails/asian-male-young.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/torso/torso-muscle-pectoral-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/torso/torso-muscle-dorsi-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/torso/torso-vshape-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/stomach/stomach-tone-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/buttocks/buttocks-volume-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/pelvis/bulge-decr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/neck/neck-scale-horiz-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/l-upperarm-muscle-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/l-lowerarm-muscle-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/l-upperleg-muscle-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/l-lowerleg-muscle-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/l-upperarm-shoulder-muscle-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/l-upperarm-fat-decr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/l-upperleg-fat-decr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/l-lowerleg-fat-decr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/r-upperarm-muscle-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/r-lowerarm-muscle-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/r-upperleg-muscle-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/r-lowerleg-muscle-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/r-upperarm-shoulder-muscle-incr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/r-upperarm-fat-decr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/r-upperleg-fat-decr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/targets/armslegs/r-lowerleg-fat-decr.target
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/LICENSE.md
+  https://raw.githubusercontent.com/makehumancommunity/makehuman/master/LICENSE.ASSETS.md

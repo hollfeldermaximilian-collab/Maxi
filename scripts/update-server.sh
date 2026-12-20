@@ -181,6 +181,12 @@ main() {
 
   step "Dienste neu starten"
   run "${COMPOSE[@]}" up -d --remove-orphans
+  # Caddy liest seine Einstellungen nur beim Start: geänderte Caddyfile (z. B. STRIVON) ohne Neustart übernehmen
+  if run "${COMPOSE[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; then
+    ok "Webserver-Einstellungen geladen"
+  else
+    warn "Webserver-Einstellungen nicht neu geladen – Details: malinpaulainvestieren logs caddy"
+  fi
   if [ -f "$INSTALL_DIR/infra/bin/malinpaulainvestieren" ]; then
     run chmod 755 "$INSTALL_DIR/infra/bin/malinpaulainvestieren" "$INSTALL_DIR/infra/bin/sharevane"
     run ln -sfn "$INSTALL_DIR/infra/bin/malinpaulainvestieren" /usr/local/bin/malinpaulainvestieren

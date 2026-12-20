@@ -1,0 +1,1 @@
+{"operator_name": {{env "STRIVON_LEGAL_NAME" | toJson}}, "address": {{env "STRIVON_LEGAL_ADDRESS" | toJson}}, "email": {{env "STRIVON_LEGAL_EMAIL" | toJson}}, "phone": {{env "STRIVON_LEGAL_PHONE" | toJson}}, "host": {{env "STRIVON_LEGAL_HOST" | toJson}}}

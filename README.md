@@ -97,11 +97,13 @@ cd apps/web && npm run preview:build     # Ergebnis: apps/web/preview/dist (rela
 | [docs/RELEASE_MANIFEST.md](docs/RELEASE_MANIFEST.md) | Was fehlt oder abweicht, mit nächstem Schritt |
 | [docs/adr/](docs/adr/) | Architekturentscheidungen |
 | [docs/CONTRACTS.md](docs/CONTRACTS.md), [docs/bereiche/](docs/bereiche/) | Verträge und Doku der 14 Fachbereiche |
+| [docs/STRIVON.md](docs/STRIVON.md) | STRIVON (Fitness-App) auf demselben Server: Domain, Impressum, Updates |
 
 ## Repository
 
 ```
 apps/web            Next.js-Oberfläche
+apps/strivon        STRIVON – Fitness-App als statische Webseite (gebaut, nicht von Hand ändern)
 services/api        FastAPI (mi_api), CLI
 services/worker     Scheduler und Job-Worker (mi_worker)
 packages/core       Fachlogik (mi)

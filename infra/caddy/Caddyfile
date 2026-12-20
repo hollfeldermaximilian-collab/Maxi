@@ -4,11 +4,21 @@
 #   MI_ALLOWED_CIDRS    optionale Sperre auf Quellnetze (Standard: alle – öffentlich)
 #   MI_ROBOTS_TAG       X-Robots-Tag der Seiten (Standard "noindex, nofollow"; "all" = indexieren erlaubt)
 #   MI_ROBOTS_DISALLOW  robots.txt "Disallow:"-Pfad (Standard "/", für Indexierung z. B. "/api/")
+#
+# STRIVON (Fitness-App, statische Dateien aus apps/strivon) – Einstellungen per `malinpaulainvestieren strivon …`:
+#   STRIVON_DOMAIN      eigene Domain (Standard strivon.localhost = noch keine; www.<Domain> leitet dorthin um)
+#   STRIVON_TLS         E-Mail für Let's Encrypt bzw. "internal", solange keine Domain gesetzt ist
+#   STRIVON_ROBOTS_TAG  X-Robots-Tag (Standard "noindex, nofollow"; "all" = Suchmaschinen erlaubt)
+#   STRIVON_LEGAL_*     Impressum (Name, Anschrift, E-Mail, Telefon, Hoster) → /legal.json (Caddy-Vorlage)
+# Vorschau ohne Domain: http://<Server-IP>/strivon/
+#
 # Zeigt die Domain noch nicht auf den Server, startet Caddy trotzdem und holt das Zertifikat
 # automatisch, sobald der DNS-Eintrag stimmt. Bis dahin ist der Stand per http://<Server-IP>/
 # ansehbar (nur lesen; Anmeldung ist dort gesperrt, weil ohne HTTPS).
 {
 	admin localhost:2019
+	# Für strivon.localhost (noch keine Domain) stellt Caddy ein internes Zertifikat aus – nie ins System übernehmen.
+	skip_install_trust
 	# Caddy ist der Rand: ohne trusted_proxies ersetzt Caddy X-Forwarded-For durch die echte Client-IP.
 	servers {
 		timeouts {
@@ -87,6 +97,66 @@ Disallow: {$MI_ROBOTS_DISALLOW:/}
 	}
 }
 
+# ── STRIVON ──────────────────────────────────────────────────────────────────
+# Dateien der App (für Domain und IP-Vorschau gleich). Alles wird bei jedem Aufruf per ETag neu geprüft
+# (Updates kommen sofort an); Schriften ändern sich nie und dürfen lange im Cache bleiben.
+(strivon_dateien) {
+	root * /srv/strivon
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		# "?" = nur setzen, wenn noch nicht gesetzt (die Schriften-Regel unten greift zuerst)
+		?Cache-Control "no-cache"
+		-Server
+	}
+	@schriften path /fonts/*
+	header @schriften Cache-Control "public, max-age=31536000, immutable"
+	encode zstd gzip
+	# Impressum-Angaben aus den Server-Einstellungen (nichts erfunden: leer bleibt leer)
+	@impressum path /legal.json
+	templates @impressum {
+		mime application/json
+	}
+	file_server
+}
+
+(strivon_seite) {
+	route {
+		@aendern not method GET HEAD
+		respond @aendern 405
+		handle /robots.txt {
+			respond "User-agent: *
+Disallow: {$STRIVON_ROBOTS_DISALLOW:/}
+" 200
+		}
+		handle {
+			header X-Robots-Tag "{$STRIVON_ROBOTS_TAG:noindex, nofollow}"
+			import strivon_dateien
+		}
+	}
+}
+
+{$STRIVON_DOMAIN:strivon.localhost} {
+	tls {$STRIVON_TLS:internal}
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	import strivon_seite
+}
+
+www.{$STRIVON_DOMAIN:strivon.localhost} {
+	tls {$STRIVON_TLS:internal}
+	redir https://{$STRIVON_DOMAIN:strivon.localhost}{uri} permanent
+}
+
+http://{$STRIVON_DOMAIN:strivon.localhost}, http://www.{$STRIVON_DOMAIN:strivon.localhost} {
+	redir https://{$STRIVON_DOMAIN:strivon.localhost}{uri} permanent
+}
+
+# ── malinpaulainvestieren ────────────────────────────────────────────────────
 {$MI_DOMAIN} {
 	tls {$MI_TLS}
 	import sicherheit
@@ -120,6 +190,11 @@ http://{$MI_DOMAIN}, http://www.{$MI_DOMAIN} {
 		respond @aendern "Nur ansehen: Anmelden und Ändern bitte über https://{$MI_DOMAIN}" 403
 		@doku path /api/v1/docs /api/v1/docs/* /api/v1/openapi.json /api/v1/redoc
 		respond @doku 404
+		# STRIVON-Vorschau ohne eigene Domain: http://<Server-IP>/strivon/
+		redir /strivon /strivon/ 308
+		handle_path /strivon/* {
+			import strivon_dateien
+		}
 		handle_path /api/* {
 			reverse_proxy api:8000 {
 				flush_interval -1

@@ -215,12 +215,25 @@ services:
       MI_ALLOWED_CIDRS: ${MI_ALLOWED_CIDRS:-0.0.0.0/0 ::/0}
       MI_ROBOTS_TAG: ${MI_ROBOTS_TAG:-noindex, nofollow}
       MI_ROBOTS_DISALLOW: ${MI_ROBOTS_DISALLOW:-/}
+      # STRIVON (Fitness-App, apps/strivon): eigene Domain und Impressum – docs/STRIVON.md,
+      # setzen mit `malinpaulainvestieren strivon …`. Ohne Domain: Vorschau unter http://<Server-IP>/strivon/
+      STRIVON_DOMAIN: ${STRIVON_DOMAIN:-strivon.localhost}
+      STRIVON_TLS: ${STRIVON_TLS:-internal}
+      STRIVON_ROBOTS_TAG: ${STRIVON_ROBOTS_TAG:-noindex, nofollow}
+      STRIVON_ROBOTS_DISALLOW: ${STRIVON_ROBOTS_DISALLOW:-/}
+      STRIVON_LEGAL_NAME: ${STRIVON_LEGAL_NAME:-}
+      STRIVON_LEGAL_ADDRESS: ${STRIVON_LEGAL_ADDRESS:-}
+      STRIVON_LEGAL_EMAIL: ${STRIVON_LEGAL_EMAIL:-}
+      STRIVON_LEGAL_PHONE: ${STRIVON_LEGAL_PHONE:-}
+      STRIVON_LEGAL_HOST: ${STRIVON_LEGAL_HOST:-}
     ports:
       - "${MI_BIND_ADDRESS:-0.0.0.0}:${MI_HTTP_PORT:-80}:80"
       - "${MI_BIND_ADDRESS:-0.0.0.0}:${MI_HTTPS_PORT:-443}:443"
       - "${MI_BIND_ADDRESS:-0.0.0.0}:${MI_HTTPS_PORT:-443}:443/udp"   # HTTP/3
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Ordner statt Einzeldatei: nach `git pull` sieht Caddy die neue Datei (update-server.sh lädt neu)
+      - ./caddy:/etc/caddy:ro
+      - ../apps/strivon:/srv/strivon:ro
       - caddy_data:/data
       - caddy_config:/config
     networks:
