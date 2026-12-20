@@ -1,6 +1,6 @@
 # Strivon – der STRIVON-Coach
 
-Strivon ist ein junger schwarzer Panther im Cartoon-Stil und der KI-Coach der STRIVON-App.
+Strivon ist ein muskulöser schwarzer Panther im Cartoon-Stil und der KI-Coach der STRIVON-App.
 Er erklärt neuen Nutzern die App, baut mit Anfängern den ersten Trainingsplan und feuert beim Training an.
 
 Vorschau: `index.html` in diesem Ordner über einen lokalen Server öffnen, z. B.
@@ -21,7 +21,8 @@ eingebaut wird im STRIVON-Quellprojekt.
 
 ## Charakter
 
-- **Figur:** großer Kopf, große grüne Augen, kompakter Kraftkörper, langer Schwanz. Kindlich, aber mit Präsenz.
+- **Figur:** Athletenkörper mit breiten Schultern, Brustmuskeln, Sixpack, V-Form und kräftigen Armen; großer Kopf
+  und große grüne Augen halten ihn sympathisch. Langer Schwanz.
 - **Erkennung:** grünes Stirnband mit wehenden Enden, Kerbe im linken Ohr, grünes Randlicht in STRIVON-Grün.
 - **Wesen:** stark, ruhig, ehrlich. Lobt echte Leistung, übertreibt nicht.
 - **Sprache:** Deutsch, per du, kurz. Den Ton bestimmt der Coach-Stil der App (`locker`, `streng`, `sachlich`).

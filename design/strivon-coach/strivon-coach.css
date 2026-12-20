@@ -10,7 +10,7 @@
 /* ---------- Ursprünge ---------- */
 .sv-all, .sv-boop { transform-origin: 180px 386px; }
 .sv-body-o { transform-origin: 180px 380px; }
-.sv-head, .sv-head-l, .sv-head-o { transform-origin: 180px 240px; }
+.sv-head, .sv-head-l, .sv-head-o { transform-origin: 180px 218px; }
 .ear-l { transform-origin: 128px 92px; }
 .ear-r { transform-origin: 232px 92px; }
 .sv-tail { transform-origin: 232px 342px; }
@@ -19,11 +19,11 @@
 .eye-r { transform-origin: 219px 158px; }
 .brow-l { transform-origin: 139px 120px; }
 .brow-r { transform-origin: 221px 120px; }
-.pose, .pose-o { transform-origin: 124px 254px; }
-.fa-wave { transform-origin: 76px 268px; }
-.fa-chin { transform-origin: 140px 302px; }
-.fa-gesture { transform-origin: 106px 300px; }
-.bicep { transform-origin: 124px 252px; }
+.pose, .pose-o { transform-origin: 98px 266px; }
+.fa-wave { transform-origin: 62px 272px; }
+.fa-chin { transform-origin: 122px 300px; }
+.fa-gesture { transform-origin: 94px 302px; }
+.bicep { transform-origin: 98px 264px; }
 .talk { transform-origin: 180px 211px; }
 .blush { transform-origin: 110px 198px; }
 .blush-r { transform-origin: 250px 198px; }

@@ -1,6 +1,6 @@
-// STRIVON Coach – die Figur „Strivon“: ein junger schwarzer Panther als animierbares SVG.
-// Gezeichnet als zusammenhängende Figur (Körper und Beine aus einer Form, geschwungene Arme je Pose,
-// Kopf mit Wangenfell). Licht: kühler Glanz von links oben, grünes STRIVON-Randlicht von rechts.
+// STRIVON Coach – die Figur „Strivon“: ein junger, athletischer schwarzer Panther als animierbares SVG.
+// Gezeichnet als zusammenhängende Figur (Körper mit Brust, Sixpack und Beinen aus einer Form, muskulöse Arme
+// je Pose, Kopf mit Wangenfell). Licht: kühler Glanz von links oben, grünes STRIVON-Randlicht von rechts.
 // Stimmungen setzen nur CSS-Klassen (strivon-coach.css). Keine Abhängigkeiten, keine Inline-Skripte.
 
 const W = 360;
@@ -41,36 +41,107 @@ function makeLit(clips) {
 }
 const lightLine = (d, c, w = 5, o = .55) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/>`;
 
+// ------------------------------------------------------------------ Geometrie
+const r1 = n => Math.round(n * 10) / 10;
+/** Weiche geschlossene Kurve durch Punkte (Catmull-Rom → kubische Bézier). */
+function smooth(P, closed = true) {
+  const n = P.length, g = i => P[closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))];
+  let d = `M${r1(P[0][0])} ${r1(P[0][1])}`;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2);
+    d += ` C${r1(p1[0] + (p2[0] - p0[0]) / 6)} ${r1(p1[1] + (p2[1] - p0[1]) / 6)} ${r1(p2[0] - (p3[0] - p1[0]) / 6)} ${r1(p2[1] - (p3[1] - p1[1]) / 6)} ${r1(p2[0])} ${r1(p2[1])}`;
+  }
+  return closed ? `${d} Z` : d;
+}
+const mx = ([x, y]) => [W - x, y];
+/** Symmetrische Form aus der linken Hälfte (von oben Mitte bis unten Mitte). */
+const sym = half => smooth([...half, ...half.slice(1, -1).reverse().map(mx)]);
+/** Lokales Koordinatensystem entlang einer Mittellinie S mit Breiten Wd (Zahl = gesamt, [l, r] = halbe Breite je Seite).
+ *  at(i, u, v): Punkt bei Stützstelle i, u quer (±1 = Rand), v längs (in halben Breiten). */
+function frame(S, Wd) {
+  const n = S.length;
+  const tan = i => { const a = S[Math.max(0, i - 1)], b = S[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const half = (i, u) => { const w = Wd[i]; if (!Array.isArray(w)) return w / 2; return u > 0 ? w[0] : u < 0 ? w[1] : (w[0] + w[1]) / 2; };
+  return (i, u, v) => { const [tx, ty] = tan(i), [x, y] = S[i], h = half(i, u); return [x + (-ty * u + tx * v) * h, y + (tx * u + ty * v) * h]; };
+}
+/** Gliedmaße als eine weiche Form mit runden Enden. */
+function limb(S, Wd) {
+  const n = S.length, at = frame(S, Wd), c = Math.SQRT1_2, L = [], R = [];
+  for (let i = 0; i < n; i++) L.push(at(i, 1, 0));
+  for (let i = n - 1; i >= 0; i--) R.push(at(i, -1, 0));
+  return smooth([...L, at(n - 1, c, c), at(n - 1, 0, 1), at(n - 1, -c, c), ...R, at(0, -c, -c), at(0, 0, -1), at(0, c, -c)]);
+}
+/** Zwei kurze Zehenlinien an der Pfote (Ende der Gliedmaße). */
+function pawLines(S, Wd) {
+  const at = frame(S, Wd), i = S.length - 1, f = ([x, y]) => `${r1(x)} ${r1(y)}`;
+  return [-0.34, 0.34].map(u => `M${f(at(i, u, 0.42))} L${f(at(i, u * 0.9, 0.92))}`).join(' ');
+}
+
+// Athletischer Körper aus einer Form: Trapez, runde Schultern, breiter Rücken, schmale Taille, kräftige Beine.
+const BODY = sym([[180, 204], [156, 206], [134, 215], [114, 227], [98, 237], [87, 251], [85, 267], [91, 282], [103, 292],
+  [113, 306], [123, 320], [131, 332], [131, 342], [124, 351], [117, 361], [112, 370], [100, 374], [92, 382], [100, 391],
+  [124, 391], [146, 388], [158, 380], [164, 368], [171, 358], [180, 354]]);
+// Muskel-Zeichnung (linke Seite; rechts gespiegelt)
+const PEC_SHADOW = [[180, 266], [162, 274], [140, 274], [118, 266], [100, 252], [106, 270], [126, 285], [152, 291], [180, 285]];
+const LAT_SHADOW = [[103, 292], [113, 306], [123, 320], [131, 332], [141, 326], [131, 310], [119, 297]];
+const MUSCLE_LINES = [
+  [[180, 238], [180, 270]],                                   // Brustbein
+  [[180, 292], [180, 318], [180, 346]],                       // Mittellinie Bauch
+  [[155, 303], [167, 306], [178, 304]],                       // Bauch, obere Reihe
+  [[157, 321], [168, 324], [178, 322]],                       // Bauch, mittlere Reihe
+  [[152, 289], [150, 305], [154, 324], [162, 343]],           // Außenkante Bauch
+  [[139, 330], [151, 342], [166, 353]],                       // V-Linie
+  [[141, 351], [149, 362], [152, 374]]                        // Oberschenkel
+];
+const SHEEN_LINES = [
+  [[116, 252], [138, 243], [164, 243]],                       // Brust
+  [[158, 295], [166, 292], [174, 293]], [[160, 312], [167, 310], [174, 311]], [[162, 330], [168, 328], [174, 329]], // Bauch
+  [[94, 258], [100, 246], [112, 237]]                         // Schulter
+];
+
 // ------------------------------------------------------------------ Formen
 const HEAD = 'M180 72 C232 72 270 100 278 140 C281 154 284 166 290 176 L303 185 C293 187 288 190 284 193 L297 205 C287 207 281 209 276 211 L284 223 C276 223 269 224 263 227 C242 242 212 248 180 248 C148 248 118 242 97 227 C91 224 84 223 76 223 L84 211 C79 209 73 207 63 205 L76 193 C72 190 67 187 57 185 L70 176 C76 166 79 154 82 140 C90 100 128 72 180 72 Z';
-const BODY = 'M180 220 C210 220 236 226 248 244 C258 258 256 278 248 294 C242 306 240 316 242 326 C252 334 258 350 256 364 C266 368 272 377 268 384 C262 391 236 391 222 387 C210 384 202 377 198 367 C194 360 188 356 180 356 C172 356 166 360 162 367 C158 377 150 384 138 387 C124 391 98 391 92 384 C88 377 94 368 104 364 C102 350 108 334 118 326 C120 316 118 306 112 294 C104 278 102 258 112 244 C124 226 150 220 180 220 Z';
 const TAIL = 'M230 334 C268 342 298 328 302 298 C305 276 298 260 310 246 C318 238 334 240 337 252 C326 249 318 256 318 268 C318 290 322 320 300 342 C280 360 250 361 226 352 Z';
 const EAR = 'M100 116 C92 86 98 62 116 56 L121 63 L126 55 C142 54 153 67 158 82 Z';
 const EAR_IN = 'M110 104 C106 84 112 70 122 68 C134 68 142 76 147 87 Z';
+// Kopf: um (180 50) auf 86 % verkleinert – Platz für Brust und Schultern.
+const HEAD_T = 'matrix(.86 0 0 .86 25.2 7)';
 const BAND = 'M60 106 Q180 56 300 106 L300 126 Q180 80 60 126 Z';
 
-// Arme: je Pose eine eigene, organische Zeichnung (links); rechts gespiegelt.
-// Drehpunkt Schulter (124 252); Unterarme mit eigenem Gelenk, wo sie sich bewegen.
-const ARMS = {
-  hip: (lit, c) => `${lit('M66 296 C74 310 90 318 102 322 C104 310 116 304 128 308 C140 314 140 332 126 338 C112 344 96 338 84 332 C72 326 62 314 62 302 Z', 'hip-f', c, 4, -2)}
-    ${lit('M126 244 C108 240 88 252 74 268 C62 282 60 296 70 302 C80 308 92 300 104 288 C114 278 124 268 134 262 Z', 'hip-u', c, 4, -2)}`,
-  rest: (lit, c) => `${lit('M130 246 C112 242 100 252 98 270 C96 286 96 298 95 308 C86 314 84 330 94 338 C104 346 122 342 126 330 C128 322 126 314 124 308 C126 292 130 276 134 264 Z', 'rest', c, 4, -2)}
-    <path d="M100 331 q1.5 4 0 7 M110 333 q1.5 4 0 7" fill="none" stroke="${PAL.sheen}" stroke-width="2.4" stroke-linecap="round" opacity=".4"/>`,
-  wave: (lit, c) => `<g class="fa fa-wave">${lit('M68 270 C62 250 60 232 62 216 C52 208 50 192 60 184 C70 176 86 180 88 194 C90 204 84 212 80 216 C82 234 86 254 88 268 Z', 'wave-f', c, 4, -2)}</g>
-    ${lit('M128 248 C112 240 90 242 78 250 C66 258 66 276 80 282 C94 288 114 282 130 274 Z', 'wave-u', c, 3, 4)}`,
-  chin: (lit, c) => `${lit('M122 246 C106 254 104 274 112 290 C120 304 140 306 150 294 C156 282 144 264 134 250 Z', 'chin-u', c, 4, -2)}
-    <g class="fa fa-chin">${lit('M136 300 C146 284 156 266 164 256 C158 244 166 230 180 230 C194 230 198 246 190 256 C184 262 178 266 172 272 C164 284 156 298 148 308 Z', 'chin-f', c, 3, 4)}</g>`,
-  gesture: (lit, c) => `<g class="fa fa-gesture">${lit('M110 306 C98 302 86 296 76 294 C64 298 50 292 50 280 C50 268 64 262 74 268 C82 272 86 276 88 278 C98 282 106 286 114 292 Z', 'gest-f', c, 3, 4)}</g>
-    ${lit('M128 248 C112 244 100 256 98 272 C96 286 98 298 106 304 C116 308 126 298 130 286 Z', 'gest-u', c, 4, -2)}`,
-  flex: (lit, c) => `${lit('M38 262 C32 242 30 222 32 206 C22 200 20 182 30 174 C40 166 58 170 60 184 C62 194 56 202 50 204 C50 222 52 242 56 260 Z', 'flex-f', c, 4, -2)}
-    <g class="bicep">${lit('M128 246 C114 230 90 222 68 228 C48 234 36 250 42 264 C48 278 80 278 106 274 C120 272 130 264 132 254 Z', 'flex-u', c, 2, 5)}</g>`,
-  up: (lit, c) => `${lit('M140 260 C122 252 102 236 88 218 C78 206 70 192 64 180 C46 178 33 162 37 143 C41 124 63 117 76 128 C86 137 88 151 82 164 C90 177 102 192 116 205 C128 216 140 228 150 240 Z', 'up', c, 4, -2)}`
+// Arme: je Pose eigene Teile (Mittellinie + Breiten → eine weiche Form), links gezeichnet, rechts gespiegelt.
+// Drehpunkt Schulter (98 266). Reihenfolge = Zeichenreihenfolge; cls = eigenes Gelenk für Bewegungen.
+const UP_ARM = [42, 53, 34];
+const FORE = [34, 40, 28, 44, 38];
+const POSES = {
+  hip: [
+    { k: 'hip-f', S: [[68, 300], [82, 318], [100, 328], [116, 333], [126, 335]], W: FORE },
+    { k: 'hip-u', S: [[98, 268], [82, 284], [68, 300]], W: UP_ARM }],
+  rest: [
+    { k: 'rest', S: [[98, 266], [93, 284], [90, 301], [91, 317], [95, 331], [98, 341], [100, 349]], W: [[21, 19], [26, 20], [18, 16], [22, 17], [14, 14], [21, 21], [19, 19]] }],
+  wave: [
+    { k: 'wave-f', cls: 'fa fa-wave', S: [[62, 272], [60, 252], [61, 232], [62, 218], [63, 205]], W: [34, 39, 28, 46, 40] },
+    { k: 'wave-u', S: [[98, 268], [80, 272], [62, 272]], W: UP_ARM }],
+  chin: [
+    { k: 'chin-u', S: [[98, 268], [108, 286], [122, 300]], W: UP_ARM },
+    { k: 'chin-f', cls: 'fa fa-chin', S: [[122, 300], [136, 282], [148, 262], [156, 248], [162, 238]], W: FORE }],
+  gesture: [
+    { k: 'gest-f', cls: 'fa fa-gesture', S: [[94, 302], [76, 302], [60, 298], [48, 294], [38, 292]], W: FORE },
+    { k: 'gest-u', S: [[98, 268], [94, 286], [94, 302]], W: UP_ARM }],
+  flex: [
+    { k: 'flex-f', S: [[58, 254], [53, 234], [50, 215], [49, 200], [50, 188]], W: [[20, 20], [24, 19], [15, 15], [24, 24], [21, 21]] },
+    { k: 'flex-u', cls: 'bicep', S: [[98, 266], [86, 258], [72, 254], [58, 254]], W: [[22, 22], [34, 20], [28, 19], [19, 19]] }],
+  up: [
+    { k: 'up', S: [[100, 264], [86, 245], [72, 227], [64, 209], [58, 193], [54, 181], [52, 171]], W: [[21, 21], [21, 24], [18, 18], [18, 20], [15, 15], [22, 22], [20, 20]] }]
 };
-const FRONT_POSES = ['hip', 'rest', 'wave', 'chin', 'gesture', 'flex', 'up'];
+const ARM_D = Object.fromEntries(Object.entries(POSES).map(([k, parts]) => [k, parts.map(p => ({ ...p, d: limb(p.S, p.W), paw: p.k.endsWith('-u') ? '' : pawLines(p.S, p.W) }))]));
+const FRONT_POSES = Object.keys(POSES);
 
 function armSet(lit, poses, side) {
   const c = side === 'l' ? PAL.sheen : PAL.rim;
-  const g = poses.map(k => `<g class="pose p-${k}"><g class="pose-o">${ARMS[k](lit, c)}</g></g>`).join('');
+  const g = poses.map(k => `<g class="pose p-${k}"><g class="pose-o">${ARM_D[k].map(p => {
+    const shape = lit(p.d, p.k, c, 4, -2) + (p.paw ? `<path d="${p.paw}" fill="none" stroke="${PAL.sheen}" stroke-width="2.4" stroke-linecap="round" opacity=".45"/>` : '');
+    return p.cls ? `<g class="${p.cls}">${shape}</g>` : shape;
+  }).join('')}</g></g>`).join('');
   return side === 'l' ? `<g class="arm arm-l">${g}</g>` : mirror(`<g class="arm arm-r">${g}</g>`);
 }
 
@@ -142,6 +213,7 @@ function fxFront() {
   }).join('');
   return `<g class="fx fx-spark" fill="${ACCENT.hi}">${sparks}</g>
     <g class="fx fx-confetti">${conf}</g>
+    <g transform="${HEAD_T}">
     <g class="fx fx-think"><circle cx="240" cy="78" r="5.5" fill="#F5F7F6" stroke="${PAL.line}" stroke-width="2.5"/>
       <circle cx="256" cy="58" r="9" fill="#F5F7F6" stroke="${PAL.line}" stroke-width="2.5"/>
       <path d="M266 44 C262 30 276 18 290 22 C298 10 320 12 324 26 C340 28 342 50 328 54 C326 66 306 68 298 60 C288 68 268 64 268 54 C258 52 258 44 266 44 Z" fill="#F5F7F6" stroke="${PAL.line}" stroke-width="2.5" stroke-linejoin="round"/>
@@ -149,13 +221,13 @@ function fxFront() {
     <g class="fx fx-zzz" fill="${ACCENT.hi}" font-family="Manrope, Inter, system-ui, sans-serif" font-weight="800">
       <text x="262" y="78" font-size="18" style="--i:0">z</text><text x="280" y="56" font-size="24" style="--i:1">z</text><text x="302" y="32" font-size="30" style="--i:2">Z</text></g>
     <g class="fx fx-sound" fill="none" stroke="${ACCENT.base}" stroke-width="4" stroke-linecap="round">
-      <path d="M244 206 Q254 220 246 236" style="--i:0"/><path d="M258 196 Q274 220 260 246" style="--i:1"/><path d="M272 186 Q294 220 274 256" style="--i:2"/></g>
+      <path d="M244 206 Q254 220 246 236" style="--i:0"/><path d="M258 196 Q274 220 260 246" style="--i:1"/><path d="M272 186 Q294 220 274 256" style="--i:2"/></g></g>
     <g class="fx fx-wave" fill="none" stroke="${ACCENT.hi}" stroke-width="4" stroke-linecap="round">
       <path d="M314 160 Q326 176 316 192" style="--i:0"/><path d="M326 150 Q344 176 328 202" style="--i:1"/></g>`;
 }
 
 /** SVG-Markup der Figur. `mood`: Schlüssel aus MOODS. */
-export function coachSVG({ mood = 'idle', label = 'Strivon, der schwarze Panther – dein STRIVON-Coach' } = {}) {
+export function coachSVG({ mood = 'idle', label = 'Strivon, der muskulöse schwarze Panther – dein STRIVON-Coach' } = {}) {
   const id = `sv${++seq}`;
   const clips = new Map();
   const lit = makeLit(clips);
@@ -185,13 +257,20 @@ export function coachSVG({ mood = 'idle', label = 'Strivon, der schwarze Panther
     <g class="sv-body"><g class="sv-body-o">
       ${body}
       <g clip-path="url(#ID-body)">
-        <path d="M96 336 C150 366 214 362 266 318 L266 400 L96 400 Z" fill="${PAL.shade}" opacity=".55"/>
-        ${lightLine('M118 272 C116 252 136 234 166 228', PAL.sheen, 6, .28)}
-        <path d="M140 248 C152 258 168 260 180 254 C192 260 208 258 220 248" fill="none" stroke="${PAL.shade}" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+        <path d="M84 346 C140 362 220 362 276 346 L276 400 L84 400 Z" fill="${PAL.shade}" opacity=".42"/>
+        <path d="${smooth(LAT_SHADOW)}" fill="${PAL.shade}" opacity=".5"/>
+        <path d="${smooth(PEC_SHADOW)}" fill="${PAL.shade}" opacity=".85"/>
+        <path d="${smooth(PEC_SHADOW.map(mx))}" fill="${PAL.shade}" opacity=".85"/>
+        <g fill="none" stroke="${PAL.shade}" stroke-width="4.2" stroke-linecap="round">
+          ${MUSCLE_LINES.map(l => `<path d="${smooth(l, false)}"/><path d="${smooth(l.map(mx), false)}"/>`).join('')}</g>
+        <g fill="none" stroke="${PAL.sheen}" stroke-width="3.6" stroke-linecap="round" opacity=".4">
+          ${SHEEN_LINES.map(l => `<path d="${smooth(l, false)}"/>`).join('')}</g>
+        <g fill="none" stroke="${PAL.rim}" stroke-width="3" stroke-linecap="round" opacity=".28">
+          ${SHEEN_LINES.slice(0, 4).map(l => `<path d="${smooth(l.map(mx), false)}"/>`).join('')}</g>
       </g>
       <path d="M104 384 q2 -5 0 -9 M114 386 q2 -5 0 -9 M246 386 q-2 -5 0 -9 M256 384 q-2 -5 0 -9" fill="none" stroke="${PAL.sheen}" stroke-width="2.4" stroke-linecap="round" opacity=".4"/>
     </g></g>
-    <g class="sv-head"><g class="sv-head-l"><g class="sv-head-o">
+    <g class="sv-head"><g class="sv-head-l"><g class="sv-head-o"><g transform="${HEAD_T}">
       <g class="ear ear-l">${earL}</g>
       <g class="ear ear-r">${mirror(earR)}</g>
       ${head}
@@ -217,7 +296,7 @@ export function coachSVG({ mood = 'idle', label = 'Strivon, der schwarze Panther
         <path d="M120 160 Q141 176 162 160"/><path d="M198 160 Q219 176 240 160"/></g>
       <g class="brows" fill="${PAL.brow}"><path class="brow brow-l" d="${BROW_L}"/><g class="brow brow-r">${mirror(`<path d="${BROW_L}"/>`)}</g></g>
       <g class="mouth">${MOUTHS}</g>
-    </g></g></g>
+    </g></g></g></g>
     <g class="arms-front">${armsFront}</g>
   </g></g>
   <g class="fx-front">${fxFront()}</g>
