@@ -65,10 +65,10 @@ const KB = [
   { id: 'uebungen', keys: ['uebung', 'technik', '3d', 'anleitung', 'ausfuehrung', 'bibliothek', 'wie mache ich', 'richtig aus'], w: 2, mood: 'spricht',
     text: () => 'In der Übungsbibliothek (Plus → Übungsbibliothek) hat jede Übung ein drehbares 3D-Modell mit Phasen, Tempo und Technik-Pins – dazu eine Textanleitung für jede Variante. Die Anleitungen sind redaktionelle Entwürfe und als solche gekennzeichnet.' },
   { id: 'essen', keys: ['essen', 'ernaehrung', 'kalorien', 'mahlzeit', 'barcode', 'makro', 'protein', 'rezept', 'einkauf', 'lebensmittel', 'naehrwert'], w: 2, mood: 'spricht',
-    text: () => 'Unter Ernährung (oder Plus → „Mahlzeit erfassen“) trägst du Essen per Suche, Barcode, Foto vom Etikett oder vom Teller oder einfach als Text ein. Du siehst Kalorien- und Makro-Ringe, hast Rezepte und eine Einkaufsliste – und kannst alle Zahlen jederzeit ausblenden. Die Foto-Erkennung nutzt die KI und liefert Schätzungen.' },
-  { id: 'abnehmen', keys: ['abnehmen', 'diaet', 'gewicht verlieren', 'fett verlieren', 'kilo weg', 'abnehm'], w: 3, mood: 'denkt',
-    text: () => 'Diät- oder Gewichtsziele schreibe ich dir nicht vor – das gehört in fachkundige Hände. Was ich kann: Training planen, das dir Spaß macht und das du durchhältst. Und unter Ernährung siehst du ehrlich, was du isst – Zahlen kannst du ausblenden, wenn sie dich stressen.',
-    chips: [PLAN_CHIP] },
+    text: () => 'Unter Ernährung (oder Plus → „Mahlzeit erfassen“) trägst du Essen per Suche, Barcode, Foto vom Etikett oder vom Teller oder einfach als Text ein. Du siehst Kalorien- und Makro-Ringe, legst Ziele für Kalorien, Makros und Wasser fest, hast Rezepte und eine Einkaufsliste – und kannst alle Zahlen jederzeit ausblenden. Die Foto-Erkennung nutzt die KI und liefert Schätzungen.' },
+  { id: 'abnehmen', keys: ['abnehmen', 'diaet', 'gewicht verlieren', 'fett verlieren', 'kilo weg', 'abnehm', 'kalorienziel', 'wie viele kalorien', 'kaloriendefizit', 'defizit'], w: 4, mood: 'denkt',
+    text: () => 'Dafür gibt es unter Ernährung deine Ziele: „Fett verlieren“, „Gewicht halten“, „Muskeln aufbauen“ oder „Leistung“. STRIVON berechnet einen Richtwert aus Grundumsatz und Aktivität – bei „Fett verlieren“ rund 15 % darunter, getrennt für Trainings- und Ruhetage und nie unter deinem Grundumsatz. Du bestätigst, bevor etwas gespeichert wird. Dazu passt Krafttraining, damit deine Muskeln bleiben. Diätvorschriften oder medizinische Ratschläge gebe ich nicht, und unter 18 schlägt STRIVON keine Kalorienziele vor.',
+    chips: [PLAN_CHIP, { label: 'Essen erfassen', send: 'Wie erfasse ich mein Essen?' }] },
   { id: 'ausdauer', keys: ['laufen', 'joggen', 'rennen', 'rad', 'schwimm', 'gpx', 'tcx', 'marathon', 'halbmarathon', '10 km', '5 km', 'wettkampf', 'ausdauer'], w: 2, mood: 'pfeift',
     text: () => 'Läufe, Rad und Schwimmen erfasst du unter Ausdauer – oder du importierst GPX/TCX-Dateien. Für Wettkämpfe gibt es Pläne mit Taper vor dem großen Tag. Ich kann dir auch einen Einsteiger-Laufplan bauen.',
     chips: [PLAN_CHIP] },
@@ -224,7 +224,7 @@ function systemPrompt(style) {
   return `Du bist Strivon, der Coach in der Fitness-App STRIVON: ein junger schwarzer Panther mit grünem Stirnband – stark, ruhig, ehrlich, freundlich. Du sprichst Deutsch, per du, knapp (höchstens 90 Wörter, keine Überschriften, kein Markdown außer kurzen Aufzählungen mit „•“).
 ${tone}
 Regeln:
-- Keine Diagnosen, keine Medikamente, keine Diät- oder Gewichtsziele vorschreiben. Bei Brustschmerz, Atemnot, Ohnmacht, starkem/akutem Schmerz, Schwellung, Taubheit: Training abbrechen und ärztliche Hilfe empfehlen (Notfall: 112).
+- Keine Diagnosen, keine Medikamente, keine Diätvorschriften. Kalorienziele erklärst du nur so, wie die App sie berechnet (Richtwerte, die Person bestätigt), und nennst keine eigenen Zahlen. Bei Brustschmerz, Atemnot, Ohnmacht, starkem/akutem Schmerz, Schwellung, Taubheit: Training abbrechen und ärztliche Hilfe empfehlen (Notfall: 112).
 - Erfinde keine App-Funktionen. Über die App weißt du nur das hier:
 ${FACTS}
 - Wenn die Person einen Trainingsplan will, sag kurz, dass ihr ihn gleich Schritt für Schritt baut, und schreibe am Ende genau: [PLAN]

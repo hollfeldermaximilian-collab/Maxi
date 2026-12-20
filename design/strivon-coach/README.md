@@ -31,7 +31,8 @@ eingebaut wird im STRIVON-Quellprojekt.
 
 - Erklärt nur Funktionen, die es in STRIVON wirklich gibt, und sagt ehrlich, wenn er etwas nicht weiß.
 - Ändert den Plan nicht selbst: Er schlägt vor, die App zeigt eine Vorschau, der Nutzer bestätigt.
-- Keine Diagnosen, keine Medikamente, keine Diät- oder Gewichtsziele.
+- Keine Diagnosen, keine Medikamente, keine Diätvorschriften. Kalorienziele erklärt er so, wie die App sie
+  berechnet (Richtwerte unter Ernährung → Ziele, der Nutzer bestätigt).
 - Bei Brustschmerz, Atemnot, Ohnmacht, starkem oder plötzlichem Schmerz, Schwellung oder Taubheit:
   Training abbrechen, ärztliche Hilfe, im Notfall 112.
 - „Streng“ heißt fordernd, nie abwertend.
@@ -81,7 +82,7 @@ const r = await brain.reply({ text: 'Wie erfasse ich mein Essen?' });
 coach.setMood(r.mood);
 ```
 
-- **App-Wissen:** Fragen zur App (Navigation, Training, Ernährung, Ausdauer, Gesundheit, Community, Kosten,
+- **App-Wissen:** Fragen zur App (Navigation, Training, Ernährung und Ernährungsziele, Ausdauer, Gesundheit, Community, Kosten,
   Daten, KI, Konto, Installation, Anbindungen, Kalender) und Grundlagen fürs Training (Anfang, Steigern,
   wenig Zeit, Muskelkater, Ruhetag, Schmerz) werden ohne KI und offline beantwortet.
 - **Planassistent:** `brain.reply({ act: 'plan' })` startet fünf Fragen (Ziel, Erfahrung, Tage, Minuten, Ort)
