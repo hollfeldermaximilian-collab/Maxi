@@ -25,7 +25,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from . import accounts, db
-from .security import ApiError, check_csrf, client_ip, create_session, is_moderator, login_response, new_id, rate_ok
+from .security import ApiError, check_csrf, client_ip, create_session, login_response, new_id, rate_ok, rollen
 
 log = logging.getLogger("strivon.codes")
 router = APIRouter()
@@ -201,7 +201,7 @@ def anmelden(body: CodeIn, request: Request):
             raw = create_session(c, uid, request.headers.get("user-agent", ""))
             u = c.execute("SELECT id, email, name FROM users WHERE id = %s", (uid,)).fetchone()
             user = {"id": u["id"], "email": u["email"], "name": u["name"], "anbieter": accounts.providers_of(c, uid),
-                    "moderator": is_moderator(u)}
+                    **rollen(u)}
     if err:
         with db.conn() as c:
             c.execute("INSERT INTO rate_events(bucket) VALUES (%s), (%s)", (b_ip, b_all))

@@ -22,6 +22,9 @@
 #   malinpaulainvestieren strivon ki                   Claude-API-Schlüssel und Grenzen eintragen (--aus = abschalten)
 #   malinpaulainvestieren strivon push an|aus|neu      tägliche Coach-Nachricht per Push (neu = neue Schlüssel)
 #   malinpaulainvestieren strivon moderation a@b.de    wer Community-Beiträge entfernen darf (mehrere mit Komma)
+#   malinpaulainvestieren strivon admin a@b.de         Admin-Panel freischalten (Zahlen zu Konten, Aktivität …; in der
+#                                                      Web-App unter Profil › Admin). Das Konto muss es schon geben.
+#   malinpaulainvestieren strivon admin --aus a@b.de   wieder entfernen · ohne Adresse: Liste zeigen
 #   malinpaulainvestieren strivon testmail a@b.de      Test-E-Mail über das Postfach der Anmeldecodes
 #   malinpaulainvestieren strivon verbindung strava    Apps zum Verbinden einrichten: strava, polar, whoop, oura, fitbit,
 #                                                      withings (fragt Client-ID und Secret, zeigt die Rückruf-Adresse;
@@ -603,6 +606,37 @@ cmd_moderation() {
   konten_neustart
 }
 
+cmd_admin() {
+  need_root; need_install
+  local email="${1:-}" aus="" jetzt neu m
+  if [ "$email" = --aus ]; then aus=1; email="${2:-}"; fi
+  jetzt="$(env_get STRIVON_ADMIN_EMAILS)"
+  if [ -z "$email" ]; then
+    [ -z "$aus" ] || die "Adresse angeben: malinpaulainvestieren strivon admin --aus du@example.org"
+    info "Admin-Panel: ${jetzt:-niemand}"
+    info "Eintragen: malinpaulainvestieren strivon admin du@example.org   (--aus du@example.org = entfernen)"
+    info "Ansehen: in der Web-App mit diesem Konto anmelden › Profil › Admin (Adresse endet auf #admin)"
+    return 0
+  fi
+  email="${email// /}"; email="${email,,}"
+  valid_email "$email" || die "Ungültige E-Mail: $email"
+  neu=""
+  for m in ${jetzt//,/ }; do [ "$m" = "$email" ] || neu="${neu:+$neu,}$m"; done
+  if [ -n "$aus" ]; then
+    [ "$neu" != "$jetzt" ] || { info "$email war nicht eingetragen."; return 0; }
+    env_set STRIVON_ADMIN_EMAILS "$neu"
+    ok "$email entfernt. Admin-Panel: ${neu:-niemand}"
+  else
+    # Nur ein bestehendes Konto freischalten – sonst könnte jemand anderes die Adresse zuerst registrieren
+    "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli admin konto "$email" 2>/dev/null | sed 's/^/    /' \
+      || die "Kein STRIVON-Konto mit $email – erst in der App oder Web-App ein Konto mit genau dieser Adresse anlegen."
+    neu="${neu:+$neu,}$email"
+    env_set STRIVON_ADMIN_EMAILS "$neu"
+    ok "Admin-Panel für $email freigeschaltet: Web-App › Profil › Admin (neu anmelden ist nicht nötig)."
+  fi
+  konten_neustart
+}
+
 cmd_testmail() {
   need_root; need_install
   local an="${1:-}"
@@ -821,6 +855,7 @@ case "${1:-status}" in
   ki) shift; cmd_ki "${1:-}" ;;
   push) shift; cmd_push "${1:-}" ;;
   moderation) shift; cmd_moderation "${1:-}" ;;
+  admin) shift; cmd_admin "${1:-}" "${2:-}" ;;
   testmail) shift; cmd_testmail "${1:-}" ;;
   verbindung|verbindungen) shift; cmd_verbindung "${1:-}" "${2:-}" ;;
   kurzbefehl) shift; cmd_kurzbefehl "${1:-}" ;;

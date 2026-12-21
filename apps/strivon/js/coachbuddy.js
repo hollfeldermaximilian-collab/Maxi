@@ -11,7 +11,7 @@ import { localDate } from './core/util.js';
 import { isNative } from './native.js';
 
 // Hier stört die Figur (Training läuft, Chat selbst, Anmeldung, Onboarding, Aufzeichnung)
-const HIDE_ON = new Set(['coach', 'session', 'onboarding', 'anmelden', 'replay']);
+const HIDE_ON = new Set(['coach', 'session', 'onboarding', 'anmelden', 'replay', 'admin']);
 const M = 10;  // Mindestabstand zum Rand (px)
 const SH = 64, SW = Math.round(SH * RATIO);  // Größe der Figur (px): 58 × 64, wie ihre viewBox (360 × 400)
 

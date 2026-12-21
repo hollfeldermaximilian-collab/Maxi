@@ -63,7 +63,9 @@ const VIEWS = {
   workout: () => import('./views/sport.js').then(m => m.workoutEditor),
   // Verbundene Apps (views/connections.js)
   verbindungen: () => import('./views/connections.js').then(m => m.connectionsView),
-  applehealth: () => import('./views/applehealth.js').then(m => m.appleHealthView)
+  applehealth: () => import('./views/applehealth.js').then(m => m.appleHealthView),
+  // Admin-Kennzahlen (nur mit Admin-Recht; erreichbar über Profil, nicht über die Leiste)
+  admin: () => import('./views/admin.js').then(m => m.adminView)
 };
 // Routen ohne Profil erreichbar
 const PUBLIC = new Set(['onboarding', 'anmelden', 'konto', 'library', 'ex', 'help', 'install']);
@@ -71,7 +73,7 @@ const PUBLIC = new Set(['onboarding', 'anmelden', 'konto', 'library', 'ex', 'hel
 const NO_ACCOUNT = new Set(['anmelden', 'help', 'install']);
 // Untere Leiste: fünf Reiter, „Essen“ in der Mitte. Kein Plus-Knopf – Essen erfassen läuft über den Essen-Reiter.
 const NAV = [
-  { r: 'today', label: 'Start', ic: 'home', match: ['today', 'calendar', 'profile', 'einstellungen', 'privacy', 'progress', 'help', 'install', 'monat', 'zusammenhaenge', 'zyklus', 'verbindungen', 'applehealth', 'konto', 'health', 'coach', 'wochenfazit'] },
+  { r: 'today', label: 'Start', ic: 'home', match: ['today', 'calendar', 'profile', 'einstellungen', 'privacy', 'progress', 'help', 'install', 'monat', 'zusammenhaenge', 'zyklus', 'verbindungen', 'applehealth', 'konto', 'health', 'coach', 'wochenfazit', 'admin'] },
   { r: 'training', label: 'Training', ic: 'dumbbell', match: ['training', 'analysis', 'library', 'ex', 'session', 'replay', 'timer', 'orte', 'ziele', 'cooldown', 'skills', 'skill', 'planimport', 'laufziel', 'sport', 'workout', 'endurance', 'technik'] },
   { r: 'nutrition', label: 'Essen', ic: 'cutlery', match: ['nutrition', 'recipes', 'essensplan'] },
   { r: 'history', label: 'Verlauf', ic: 'clock', match: ['history', 'hist', 'act'] },

@@ -57,6 +57,8 @@ class Settings:
     ki_monthly_budget_usd: float
     # Sonstiges
     moderators: tuple[str, ...]
+    # Admin-Panel (Kennzahlen in der Web-App unter #admin): Konten mit genau diesen E-Mail-Adressen
+    admins: tuple[str, ...]
     push_enabled: bool
     community_enabled: bool
     health_import_enabled: bool
@@ -198,6 +200,7 @@ def load() -> Settings:
         ki_daily_requests=_int("STRIVON_KI_TAGESLIMIT", 40),
         ki_monthly_budget_usd=_float("STRIVON_KI_MONATSBUDGET_USD", 20.0),
         moderators=tuple(_list(_env("STRIVON_MODERATOREN"))),
+        admins=tuple(_list(_env("STRIVON_ADMIN_EMAILS"))),
         push_enabled=_env("STRIVON_PUSH", "an").lower() not in ("aus", "nein", "false", "0"),
         community_enabled=_env("STRIVON_COMMUNITY", "an").lower() not in ("aus", "nein", "false", "0"),
         health_import_enabled=_env("STRIVON_HEALTH_IMPORT", "an").lower() not in ("aus", "nein", "false", "0"),

@@ -1,0 +1,89 @@
+/* Admin-Kennzahlen (#admin, js/views/admin.js): Monolith-Karten, große Zahlen in der Display-Schrift.
+   Handy: eine Spalte; ab 1100 px zwei Spalten (Konten | Aktivität, Verlauf über die ganze Breite, Anmeldewege | Funktionen). */
+.adm-body { display: grid; gap: 14px; }
+.adm-load:empty { display: none; }
+.adm-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.adm-card { display: grid; gap: 14px; align-content: start; }
+.adm-h { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); }
+.adm-h svg { width: 16px; height: 16px; color: var(--ink3); }
+
+/* ---------- Kennzahl-Kacheln ---------- */
+.adm-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.adm-kpi { display: grid; align-content: start; gap: 2px; background: var(--raised); border-radius: var(--r-m); padding: 12px; min-height: 88px; }
+.adm-kpi-l { font-size: 13px; color: var(--ink2); font-weight: 600; }
+.adm-kpi b { font: 800 24px/1.1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.adm-kpi-s { font-size: 12px; color: var(--ink3); display: flex; align-items: center; gap: 6px; }
+.adm-kpi.big { grid-column: 1 / -1; background: var(--accent-soft); border: 1px solid var(--line2); }
+.adm-kpi.big b { font-size: 44px; letter-spacing: -.035em; }
+.adm-live { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(34, 197, 94, .5); animation: admLive 2s ease-out infinite; flex: none; }
+@keyframes admLive { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .45); } 80%, 100% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); } }
+@media (prefers-reduced-motion: reduce) { .adm-live { animation: none; } }
+:root.reduce-motion .adm-live { animation: none; }
+
+/* ---------- Verlauf (SVG-Balken in echten Pixeln) ---------- */
+.adm-charts { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+.adm-chart-box { display: grid; gap: 6px; }
+.adm-chart-h { display: grid; gap: 2px; font-weight: 700; font-size: 14px; }
+.adm-chart { width: 100%; min-height: 150px; }
+.adm-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.adm-svg .adm-gl { stroke: var(--line); stroke-width: 1; }
+.adm-svg .adm-gl.base { stroke: var(--line2); }
+.adm-svg .adm-ax { fill: var(--ink3); font: 500 11px var(--font); font-variant-numeric: tabular-nums; }
+.adm-svg .adm-bar { fill: var(--ink2); transition: fill .15s; }
+.adm-svg .adm-bar.now { fill: var(--accent-fill); }
+.adm-svg .adm-hit { fill: transparent; }
+.adm-svg .adm-slot:hover .adm-hit { fill: var(--accent-dim); }
+.adm-svg .adm-slot:hover .adm-bar { fill: var(--accent-fill); }
+
+/* ---------- Anmeldewege (waagrechte Balken) ---------- */
+.adm-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.adm-bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto 48px; grid-template-areas: 'l n p' 't t t'; align-items: baseline; gap: 6px 10px; }
+.adm-bars-l { grid-area: l; font-size: 14px; font-weight: 600; }
+.adm-bars li > b { grid-area: n; font: 800 17px var(--display); }
+.adm-bars-p { grid-area: p; text-align: right; font-size: 12px; color: var(--ink3); }
+.adm-bars-t { grid-area: t; height: 8px; border-radius: 99px; background: var(--raised); overflow: hidden; }
+.adm-bars-f { display: block; height: 100%; min-width: 4px; border-radius: inherit; background: var(--accent-fill); }
+
+/* ---------- Funktionen ---------- */
+.adm-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.adm-list li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.adm-list li:first-child { border-top: 0; padding-top: 2px; }
+.adm-list li b { font: 800 17px var(--display); }
+.adm-list li.warn b, .adm-list li.warn .grow { color: var(--warn-text); }
+
+/* ---------- Neueste Konten ---------- */
+.adm-table-wrap { margin: 0 -4px; }
+.adm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.adm-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink3); letter-spacing: .04em; padding: 0 8px 8px; border-bottom: 1px solid var(--line2); white-space: nowrap; }
+.adm-table td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.adm-table tr:last-child td { border-bottom: 0; }
+.adm-table td b { font-weight: 700; }
+.adm-mail { color: var(--ink2); overflow-wrap: anywhere; }
+.adm-table td:nth-child(n+3) { white-space: nowrap; color: var(--ink2); }
+/* Handy: jede Zeile als kleiner Block (Name + E-Mail oben, Weg · Erstellt · Zuletzt aktiv darunter) */
+@media (max-width: 699px) {
+  .adm-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .adm-table, .adm-table tbody { display: block; }
+  .adm-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 10px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+  .adm-table tr:last-child { border-bottom: 0; }
+  .adm-table td { display: block; padding: 0; border: 0; }
+  .adm-table td:nth-child(1), .adm-table td:nth-child(2) { grid-column: 1 / -1; }
+  .adm-table td:nth-child(n+3) { margin-top: 6px; font-size: 13px; white-space: normal; }
+  .adm-table td:nth-child(n+3)::before { content: attr(data-l); display: block; font-size: 11px; color: var(--ink3); }
+}
+
+.adm-foot { text-align: center; margin-top: 4px; }
+.adm-none { justify-items: start; }
+.adm-none-ic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); color: var(--ink2); }
+.adm-none-ic svg { width: 20px; height: 20px; }
+
+@media (min-width: 700px) {
+  .adm-kpis { gap: 10px; }
+  .adm-kpi b { font-size: 28px; }
+}
+@media (min-width: 1100px) {
+  .adm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .adm-grid > :is(.adm-verlauf, .adm-letzte) { grid-column: 1 / -1; }
+  .adm-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+  .adm-kpi.big b { font-size: 52px; }
+}

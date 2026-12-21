@@ -2,10 +2,11 @@
 // Startet die App nach dem ersten Besuch auch ohne Internet. Alle Pfade sind relativ zum Ordner der App,
 // damit es unter „/“ und unter „/strivon/“ gleich funktioniert. Daten der Nutzer:innen liegen nicht hier,
 // sondern im Speicher des Browsers (localStorage) – der Service Worker speichert nur die App-Dateien.
-const VERSION = 'e88f6ec3c7c1';
+const VERSION = 'b71e8c1a1379';
 const PRECACHE = [
 "./",
 "manifest.webmanifest",
+"css/admin.css",
 "css/app.css",
 "css/applehealth.css",
 "css/chat.css",
@@ -27,6 +28,7 @@ const PRECACHE = [
 "js/coachbuddy.js",
 "js/coachfigure.js",
 "js/coachtour.js",
+"js/core/adminstats.js",
 "js/core/body.js",
 "js/core/chat.js",
 "js/core/chatapi.js",
@@ -80,6 +82,7 @@ const PRECACHE = [
 "js/vendor/zxing.min.js",
 "js/viewer3d.js",
 "js/views/account.js",
+"js/views/admin.js",
 "js/views/applehealth.js",
 "js/views/avatar.js",
 "js/views/bodysheet.js",

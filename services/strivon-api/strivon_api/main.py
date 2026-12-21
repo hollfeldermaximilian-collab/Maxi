@@ -11,11 +11,11 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import (accounts, chat, codes, community, crypto, data, db, email_login, health, integrations, ki, oidc, passwort,
-               produkt, push)
+from . import (accounts, admin, chat, codes, community, crypto, data, db, email_login, health, integrations, ki, oidc,
+               passwort, produkt, push)
 from .config import settings
-from .security import (NATIVE_ORIGINS, ApiError, check_csrf, clear_session_cookie, current_user, host_of, is_moderator,
-                       require_user, session_raw)
+from .security import (NATIVE_ORIGINS, ApiError, check_csrf, clear_session_cookie, current_user, host_of, require_user,
+                       rollen, session_raw)
 
 log = logging.getLogger("strivon")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -145,7 +145,7 @@ def status(request: Request):
                 code = codes.any_active(c)
                 if u:
                     user = {"id": u["id"], "email": u["email"], "name": u["name"],
-                            "anbieter": accounts.providers_of(c, u["id"]), "moderator": is_moderator(u)}
+                            "anbieter": accounts.providers_of(c, u["id"]), **rollen(u)}
         except Exception:  # noqa: BLE001
             log.exception("Status: Datenbank nicht erreichbar")
             return JSONResponse({"verfuegbar": False, "providers": {"google": False, "apple": False, "email": False,
@@ -260,5 +260,5 @@ def _fruehere_freischaltungen(c, user_id: str) -> dict | None:
 
 
 for r in (oidc.router, email_login.router, passwort.router, codes.router, data.router, community.router, chat.router,
-          ki.router, push.router, health.router, produkt.router, integrations.router):
+          ki.router, push.router, health.router, produkt.router, integrations.router, admin.router):
     app.include_router(r)

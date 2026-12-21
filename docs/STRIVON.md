@@ -172,6 +172,8 @@ malinpaulainvestieren strivon ki                   # Claude-API-Schlüssel, Tage
 malinpaulainvestieren strivon ki --aus
 malinpaulainvestieren strivon push an|aus|neu      # tägliche Coach-Nachricht (neu = neue Schlüssel, alle Abos neu)
 malinpaulainvestieren strivon moderation a@b.de    # wer Community-Beiträge entfernen darf (Komma-getrennt)
+malinpaulainvestieren strivon admin a@b.de         # Admin-Panel für dieses (bestehende) Konto freischalten
+malinpaulainvestieren strivon admin --aus a@b.de   # wieder entfernen; ohne Adresse: Liste zeigen
 malinpaulainvestieren strivon testmail a@b.de      # prüft das Postfach für die Anmeldecodes
 malinpaulainvestieren strivon kurzbefehl LINK      # fertiger Apple-Health-Kurzbefehl (iCloud-Link) für alle
 malinpaulainvestieren strivon verbindung strava    # App zum Verbinden: strava|polar|whoop|oura|fitbit|withings
@@ -471,6 +473,22 @@ malinpaulainvestieren strivon chat meldung 3 loeschen # Nachricht löschen und M
   Meldungen über die Person; der Export enthält Chats, eigene Texte, die Zahl gesendeter Einmal-Fotos und den
   Zeitpunkt des Profilbilds.
 - Push nennt nur den Absender („Neue Nachricht von …“, „… hat dir ein Einmal-Foto geschickt“), nie den Inhalt.
+
+### Admin-Panel (Kennzahlen für den Betreiber)
+
+- **Einrichten:** Zuerst in der App oder Web-App ein Konto mit der gewünschten Adresse anlegen, dann
+  `malinpaulainvestieren strivon admin du@beispiel.de` (prüft, dass es das Konto gibt, trägt die Adresse in
+  `STRIVON_ADMIN_EMAILS` ein und startet den Konten-Dienst neu). Entfernen: `strivon admin --aus du@beispiel.de`.
+- **Ansehen:** In der Web-App (am Mac im Browser) mit diesem Konto anmelden › Profil › Admin, oder die Adresse mit
+  `#admin` am Ende öffnen. `/konto/status` liefert für Admins `user.admin = true`.
+- **Daten:** `GET /konto/admin/uebersicht` (nur Admins, sonst 401/403, `Cache-Control: no-store`): Konten gesamt und neu
+  (heute/7/30 Tage), aktiv (jetzt = letzte 15 Minuten, heute, 7/30 Tage), Anmeldewege, Verlauf der letzten 30 Tage
+  (neue und aktive Konten je Tag), Funktionen (Health-Import, Push-Geräte, verbundene Apps, Beiträge im Freunde-Feed,
+  offene Chat-Meldungen, Sperren) und die 20 neuesten Konten mit gekürzter Adresse (`m***@beispiel.de`). Keine Inhalte,
+  keine Trainings-, Ernährungs- oder Gesundheitsdaten.
+- **Aktivität:** Je Konto wird die letzte Nutzung gespeichert (höchstens alle 10 Minuten, Spalte `last_active_at`), je
+  Tag nur die Anzahl aktiver Konten (Tabelle `aktiv_tage`, Tagesgrenze Europe/Berlin). Gezählt wird ab dem Update mit
+  Migration 11; frühere Tage zeigen keinen Wert. Zeitpunkte gelten als „zuletzt aktiv“, nicht als Protokoll.
 
 ### Moderation: Regeln, Wortfilter, Konten sperren (App-Store-Richtlinie 1.2)
 

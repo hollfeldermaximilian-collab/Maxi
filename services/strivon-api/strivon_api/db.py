@@ -313,7 +313,26 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX IF NOT EXISTS sperren_sperre ON sperren(sperre);
     """,
+    # 11 – Admin-Panel: letzte Aktivität je Konto (höchstens alle 10 Minuten geschrieben) und je Tag nur die ANZAHL
+    #      aktiver Konten (keine Liste, wer wann aktiv war). Startwert: letzte bekannte Sitzung bzw. Anmeldung.
+    """
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS last_active_at timestamptz;
+    UPDATE users u SET last_active_at = greatest(u.last_login_at,
+      (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id)) WHERE u.last_active_at IS NULL;
+    CREATE INDEX IF NOT EXISTS users_last_active ON users(last_active_at);
+    CREATE INDEX IF NOT EXISTS users_created ON users(created_at);
+    CREATE TABLE IF NOT EXISTS aktiv_tage (
+      tag date PRIMARY KEY,
+      anzahl int NOT NULL DEFAULT 0
+    );
+    INSERT INTO aktiv_tage(tag, anzahl)
+      SELECT (now() AT TIME ZONE 'Europe/Berlin')::date, count(*) FROM users
+      WHERE (last_active_at AT TIME ZONE 'Europe/Berlin')::date = (now() AT TIME ZONE 'Europe/Berlin')::date
+      ON CONFLICT (tag) DO NOTHING;
+    """,
 ]
+# Ab dieser Migration werden aktive Konten je Tag gezählt (Admin-Panel: ältere Tage ohne Wert)
+AKTIV_TAGE_VERSION = 11
 
 _pool: ConnectionPool | None = None
 _lock = threading.Lock()

@@ -34,8 +34,8 @@ from starlette.concurrency import run_in_threadpool
 
 from . import accounts, crypto, db
 from .config import settings
-from .security import (ApiError, check_csrf, client_ip, cookie_name, create_session, host_of, is_moderator, origin_of,
-                       rate_ok, set_session_cookie)
+from .security import (ApiError, check_csrf, client_ip, cookie_name, create_session, host_of, origin_of, rate_ok,
+                       rollen, set_session_cookie)
 
 router = APIRouter()
 
@@ -326,7 +326,7 @@ class AppleNativeIn(BaseModel):
 def _user_json(c, uid: str) -> dict:
     u = c.execute("SELECT id, email, name FROM users WHERE id = %s", (uid,)).fetchone()
     return {"id": u["id"], "email": u["email"], "name": u["name"], "anbieter": accounts.providers_of(c, uid),
-            "moderator": is_moderator(u)}
+            **rollen(u)}
 
 
 def _app_session(request: Request, uid: str, c, extra: dict | None = None) -> JSONResponse:

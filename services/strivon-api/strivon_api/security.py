@@ -106,12 +106,30 @@ def rate_ok(c, bucket: str, limit: int, window_s: int) -> bool:
 
 
 # ---------------------------------------------------------------- Sitzungen
+TZ = "Europe/Berlin"  # Tagesgrenze für Kennzahlen (Admin-Panel)
+AKTIV_TAKT = dt.timedelta(minutes=10)
+
+
+def aktivitaet(c, user_id: str) -> None:
+    """Letzte Aktivität des Kontos setzen; beim ersten Mal an einem Tag die Tageszahl aktiver Konten erhöhen
+    (gespeichert wird je Tag nur die Anzahl, nicht wer aktiv war)."""
+    neu = c.execute("""UPDATE users SET last_active_at = now() WHERE id = %s AND (last_active_at IS NULL
+                       OR (last_active_at AT TIME ZONE %s)::date < (now() AT TIME ZONE %s)::date)
+                       RETURNING id""", (user_id, TZ, TZ)).fetchone()
+    if neu:
+        c.execute("""INSERT INTO aktiv_tage(tag, anzahl) VALUES ((now() AT TIME ZONE %s)::date, 1)
+                     ON CONFLICT (tag) DO UPDATE SET anzahl = aktiv_tage.anzahl + 1""", (TZ,))
+    else:
+        c.execute("UPDATE users SET last_active_at = now() WHERE id = %s", (user_id,))
+
+
 def create_session(c, user_id: str, agent: str = "") -> str:
     raw = crypto.token(32)
     exp = now() + dt.timedelta(days=settings().session_days)
     c.execute("INSERT INTO sessions(token_hash, user_id, expires_at, agent) VALUES (%s, %s, %s, %s)",
               (crypto.digest("sitzung", raw), user_id, exp, (agent or "")[:200]))
     c.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (user_id,))
+    aktivitaet(c, user_id)
     return raw
 
 
@@ -142,13 +160,18 @@ def current_user(request: Request) -> dict | None:
     if raw and settings().configured:
         h = crypto.digest("sitzung", raw)
         with db.conn() as c:
-            row = c.execute("""SELECT u.id, u.email, u.name, s.last_seen_at, s.expires_at FROM sessions s
-                               JOIN users u ON u.id = s.user_id WHERE s.token_hash = %s""", (h,)).fetchone()
+            row = c.execute("""SELECT u.id, u.email, u.name, u.last_active_at, s.last_seen_at, s.expires_at,
+                               (u.last_active_at AT TIME ZONE %s)::date < (now() AT TIME ZONE %s)::date AS neuer_tag
+                               FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = %s""",
+                            (TZ, TZ, h)).fetchone()
             if row and row["expires_at"] > now():
                 # Gleitende Gültigkeit: wer die App benutzt, bleibt angemeldet (höchstens alle 10 min schreiben)
-                if now() - row["last_seen_at"] > dt.timedelta(minutes=10):
+                if now() - row["last_seen_at"] > AKTIV_TAKT:
                     c.execute("UPDATE sessions SET last_seen_at = now(), expires_at = %s WHERE token_hash = %s",
                               (now() + dt.timedelta(days=settings().session_days), h))
+                # Letzte Aktivität fürs Admin-Panel: ebenso höchstens alle 10 min (und beim ersten Mal am Tag)
+                if row["last_active_at"] is None or row["neuer_tag"] or now() - row["last_active_at"] > AKTIV_TAKT:
+                    aktivitaet(c, row["id"])
                 user = {"id": row["id"], "email": row["email"], "name": row["name"]}
             elif row:
                 c.execute("DELETE FROM sessions WHERE token_hash = %s", (h,))
@@ -165,6 +188,19 @@ def require_user(request: Request) -> dict:
 
 def is_moderator(user: dict | None) -> bool:
     return bool(user and user.get("email") and user["email"].lower() in settings().moderators)
+
+
+def is_admin(user: dict | None) -> bool:
+    """Admin-Panel: Konto mit einer Adresse aus STRIVON_ADMIN_EMAILS (CLI: strivon admin E-MAIL)."""
+    return bool(user and user.get("email") and user["email"].lower() in settings().admins)
+
+
+def rollen(user: dict | None) -> dict:
+    """Rollen für die Konto-Antworten: moderator immer, admin nur wenn zutreffend."""
+    out = {"moderator": is_moderator(user)}
+    if is_admin(user):
+        out["admin"] = True
+    return out
 
 
 def new_id() -> str:

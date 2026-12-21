@@ -16,6 +16,7 @@
   python -m strivon_api.cli konto gesperrt     alle Sperren (Kennung, seit, Grund) – ohne Adressen
   python -m strivon_api.cli ios               Stand der iOS-App: Bundle-ID, Push (APNs), Anmeldung mit Apple
   python -m strivon_api.cli apns-test E-MAIL  Test-Mitteilung an alle iPhones dieses Kontos (über APNs)
+  python -m strivon_api.cli admin konto E-MAIL   gibt es ein Konto mit dieser Adresse? (vor dem Eintragen als Admin)
 """
 from __future__ import annotations
 
@@ -39,6 +40,7 @@ def status() -> dict:
         "push": s.push_enabled, "community": s.community_enabled, "health_import": s.health_import_enabled,
         "health_kurzbefehl": bool(s.health_shortcut_url),
         "moderatoren": len(s.moderators),
+        "admins": len(s.admins),
         "verbindungen": integrations.configured(),
         "codes": {},
         "ios": {"bundle_id": s.ios_bundle_id, "apns": s.apns, "apns_sandbox": s.apns_sandbox,
@@ -91,6 +93,7 @@ def bericht(st: dict) -> str:
                   if k["schluessel"] else "aus (kein Schlüssel)"),
         f"Push (Coach-Nachricht): {'an' if st['push'] else 'aus'}" + (f" · {st.get('push_abos', 0)} Gerät(e)" if st["push"] else ""),
         f"Community: {'an' if st['community'] else 'aus'} · Moderation: {st['moderatoren']} Person(en)",
+        f"Admin-Panel (Web-App › Profil › Admin): {st.get('admins', 0)} Person(en) · eintragen: strivon admin E-MAIL",
         f"Health-Import (Kurzbefehl): {'an' if st['health_import'] else 'aus'}"
         + (f" · fertiger Kurzbefehl: {'hinterlegt' if st.get('health_kurzbefehl') else 'keiner (Bauanleitung in der App; strivon kurzbefehl LINK)'}"
            if st["health_import"] else ""),
@@ -151,6 +154,8 @@ def main(argv: list[str]) -> int:
         return chat_cmd(argv[1:])
     if cmd == "konto":
         return konto_cmd(argv[1:])
+    if cmd == "admin":
+        return admin_cmd(argv[1:])
     if cmd == "ios":
         print(ios_bericht(status()))
         return 0
@@ -341,6 +346,26 @@ def konto_cmd(args: list[str]) -> int:
             return 0
     print(__doc__)
     return 2
+
+
+def admin_cmd(args: list[str]) -> int:
+    """Vor dem Eintragen als Admin: Konto mit dieser Adresse zeigen (angelegt, Anmeldewege), sonst Exit-Code 1."""
+    sub, email = (args + ["", ""])[:2]
+    if sub != "konto" or not email:
+        print(__doc__)
+        return 2
+    if not _db_bereit():
+        return 1
+    with db.conn() as c:
+        db.migrate(c)
+        u = c.execute("SELECT id, created_at FROM users WHERE email = %s", (email.strip().lower(),)).fetchone()
+        if not u:
+            print("Kein Konto mit dieser Adresse.", file=sys.stderr)
+            return 1
+        wege = [r["provider"] for r in c.execute("SELECT provider FROM identities WHERE user_id = %s ORDER BY provider",
+                                                  (u["id"],)).fetchall()]
+    print(f"Konto gefunden: angelegt {u['created_at']:%d.%m.%Y %H:%M} · Anmeldewege: {', '.join(wege) or '-'}")
+    return 0
 
 
 if __name__ == "__main__":
