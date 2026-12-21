@@ -11,8 +11,8 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import (accounts, appstore, billing, community, crypto, data, db, email_login, health, integrations, ki, oidc,
-               passwort, produkt, push)
+from . import (accounts, chat, codes, community, crypto, data, db, email_login, health, integrations, ki, oidc, passwort,
+               produkt, push)
 from .config import settings
 from .security import (NATIVE_ORIGINS, ApiError, check_csrf, clear_session_cookie, current_user, host_of, is_moderator,
                        require_user, session_raw)
@@ -28,7 +28,7 @@ async def lifespan(app: FastAPI):
     if s.configured:
         try:
             db.migrate()
-            billing.startup()  # Start-Codes (nur Hashes) idempotent übernehmen
+            codes.startup()  # Start-Codes (nur Hashes) idempotent übernehmen
             if s.push_enabled:
                 push.vapid()
             if s.scheduler and s.push_enabled:
@@ -72,14 +72,14 @@ async def unexpected(_: Request, e: Exception):
     return ApiError(500, "server", "Interner Fehler. Bitte später erneut versuchen.").response()
 
 
-CORS_METHODS = "GET, POST, PUT, DELETE"
+CORS_METHODS = "GET, POST, PUT, PATCH, DELETE"
 CORS_HEADERS = "authorization, content-type, x-strivon, x-strivon-client"
 
 
 def _cors(resp, origin: str) -> None:
     """Nur für die iOS-App (feste Origin, keine Cookies): Antworten dürfen von dort gelesen werden."""
     resp.headers["Access-Control-Allow-Origin"] = origin
-    resp.headers["Access-Control-Expose-Headers"] = "Content-Disposition"
+    resp.headers["Access-Control-Expose-Headers"] = "Content-Disposition, X-Dauer"  # X-Dauer: Einmal-Foto
     vary = resp.headers.get("Vary")
     resp.headers["Vary"] = f"{vary}, Origin" if vary and "origin" not in vary.lower() else (vary or "Origin")
 
@@ -136,41 +136,40 @@ def gesund():
 @app.get("/konto/status")
 def status(request: Request):
     s = settings()
-    user = abo = None
+    user = None
+    code = False
     if s.configured:
         try:
             u = current_user(request)
+            with db.conn() as c:
+                code = codes.any_active(c)
+                if u:
+                    user = {"id": u["id"], "email": u["email"], "name": u["name"],
+                            "anbieter": accounts.providers_of(c, u["id"]), "moderator": is_moderator(u)}
         except Exception:  # noqa: BLE001
             log.exception("Status: Datenbank nicht erreichbar")
             return JSONResponse({"verfuegbar": False, "providers": {"google": False, "apple": False, "email": False,
-                                                                     "passwort": False},
+                                                                     "passwort": False, "code": False},
                                  "passwort_reset": False, "ki": False, "push": {"vapid_public_key": None}, "community": False,
-                                 "health_import": False, "user": None, "abo": None,
-                                 "ios": {"bundle_id": s.ios_bundle_id, "apple_anmeldung": False, "iap": False},
-                                 "bezahlung": {**billing.bezahlung(), "verfuegbar": False}, "fehler": "datenbank"})
-        if u:
-            with db.conn() as c:
-                user = {"id": u["id"], "email": u["email"], "name": u["name"],
-                        "anbieter": accounts.providers_of(c, u["id"]), "moderator": is_moderator(u)}
-                abo = billing.state(c, u["id"])
+                                 "chat": False, "health_import": False, "user": None,
+                                 "ios": {"bundle_id": s.ios_bundle_id, "apple_anmeldung": False}, "fehler": "datenbank"})
     return {
         "verfuegbar": s.configured,
         "providers": {"google": s.configured and s.google, "apple": s.configured and s.apple, "email": s.configured and s.email,
-                      "passwort": s.configured},  # E-Mail + Passwort braucht keine Einrichtung
+                      "passwort": s.configured,  # E-Mail + Passwort braucht keine Einrichtung
+                      "code": code},  # Testkonten per Zugangscode (mindestens ein aktiver Code)
         "passwort_reset": s.configured and s.smtp,  # „Passwort vergessen“ nur mit Postfach
         "ki": s.configured and s.ki,
         "push": {"vapid_public_key": push.public_key(), "apns": s.configured and s.push_enabled and s.apns},
         "community": s.configured and s.community_enabled,
+        "chat": s.configured and s.community_enabled,  # Freunde-Chats mit Einmal-Fotos (gehören zur Community)
         "health_import": s.configured and s.health_import_enabled,
         "verbindungen": integrations.configured() if s.configured else [],  # vom Betreiber eingerichtete Apps
         # Fertiger Kurzbefehl für Apple Health (iCloud-Link), sonst zeigt die App die Bauanleitung
         "health_kurzbefehl_url": (s.health_shortcut_url or None) if s.configured and s.health_import_enabled else None,
         "user": user,
-        "abo": abo,  # STRIVON Premium der angemeldeten Person (premium, plan, bis, quelle)
-        "bezahlung": billing.bezahlung(),  # verfuegbar = Verkauf an UND Stripe eingerichtet (Beta: aus)
-        # iOS-App: Bundle-ID, „Mit Apple anmelden“ in der App, Käufe über Apple (StoreKit 2) prüfbar
-        "ios": {"bundle_id": s.ios_bundle_id, "apple_anmeldung": s.configured and bool(s.ios_bundle_id),
-                "iap": s.configured and s.apple_iap},
+        # iOS-App: Bundle-ID und „Mit Apple anmelden“ in der App
+        "ios": {"bundle_id": s.ios_bundle_id, "apple_anmeldung": s.configured and bool(s.ios_bundle_id)},
     }
 
 
@@ -205,7 +204,7 @@ def konto_loeschen(request: Request, body: DeleteIn):
     if not body.bestaetigt:
         raise ApiError(400, "bestaetigung", "Bitte das Löschen bestätigen.")
     with db.conn() as c:
-        billing.forget(c, user["id"])  # laufendes Stripe-Abo beenden, Berechtigungen entfernen
+        chat.forget(c, user["id"])  # Chats, Einmal-Fotos, Profilbild, Meldungen dieser Person
         accounts.delete_user(c, user["id"])
     resp = JSONResponse({"ok": True})
     clear_session_cookie(resp)
@@ -233,19 +232,33 @@ def export(request: Request):
         usage = c.execute("SELECT day, requests, input_tokens, output_tokens, searches FROM ki_usage WHERE user_id = %s ORDER BY day",
                           (user["id"],)).fetchall()
         verbindungen = integrations.export_rows(c, user["id"])
-        premium = billing.export(c, user["id"])
+        frueher = _fruehere_freischaltungen(c, user["id"])
+        nachrichten = chat.export(c, user["id"])
 
     def plain(rows):
         return [{k: (v.isoformat() if isinstance(v, (dt.date, dt.datetime)) else v) for k, v in r.items()} for r in rows]
     payload = {"format": "strivon-export-v1", "erstellt": dt.datetime.now(dt.UTC).isoformat(),
                "konto": plain([u])[0], "anmeldewege": plain(ids), "sitzungen": plain(sess), "push": plain(subs),
                "health_token": plain([tok])[0] if tok else None, "ki_nutzung": plain(usage), "verbindungen": verbindungen,
-               "premium": premium,
+               "fruehere_freischaltungen": frueher, "chats": nachrichten,
                "daten": privat, "gemeinsam": gemeinsam}
     name = f"strivon-export-{dt.date.today().isoformat()}.json"
     return JSONResponse(payload, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
-for r in (oidc.router, email_login.router, passwort.router, data.router, community.router, ki.router, push.router, health.router,
-          produkt.router, integrations.router, billing.router, appstore.router):
+def _fruehere_freischaltungen(c, user_id: str) -> dict | None:
+    """Gespeicherte Freischaltungen aus der Premium-Zeit (die Tabellen bleiben, haben aber keine Wirkung mehr)."""
+    def plain(rows):
+        return [{k: (v.isoformat() if isinstance(v, (dt.date, dt.datetime)) else v) for k, v in r.items()} for r in rows]
+    out = {"berechtigungen": plain(c.execute("SELECT source, plan, until, status, updated_at FROM entitlements WHERE user_id = %s",
+                                             (user_id,)).fetchall()),
+           "eingeloeste_codes": plain(c.execute("SELECT used_at FROM code_uses WHERE user_id = %s ORDER BY used_at",
+                                                (user_id,)).fetchall()),
+           "apple_kaeufe": plain(c.execute("""SELECT product_id, umgebung, purchased_at, expires_at, revoked_at
+                                              FROM apple_transactions WHERE user_id = %s""", (user_id,)).fetchall())}
+    return out if any(out.values()) else None
+
+
+for r in (oidc.router, email_login.router, passwort.router, codes.router, data.router, community.router, chat.router,
+          ki.router, push.router, health.router, produkt.router, integrations.router):
     app.include_router(r)

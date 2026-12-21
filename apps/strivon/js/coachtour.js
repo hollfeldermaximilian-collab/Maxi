@@ -5,7 +5,6 @@ import { mountFigure } from './coachfigure.js';
 import { store } from './store.js';
 import { prefs } from './app.js';
 import { closeSheet } from './ui.js';
-import { premium } from './platform.js';
 import { hasRoute } from './main.js';
 import { setTouring, buddySpot, cheer, showTip } from './coachbuddy.js';
 
@@ -14,7 +13,6 @@ let active = false;
 
 const nav = r => `#nav a[data-r="${r}"]`;
 function steps() {
-  const pro = premium();
   const pos = prefs().coachPos;
   const on = prefs().coachBuddy !== false;
   const hasPath = !!document.querySelector('#main .startpath');
@@ -22,9 +20,9 @@ function steps() {
     { id: 'hello', title: 'Hi, ich bin Strivon!', text: 'Ich bin dein STRIVON-Coach. In sieben kurzen Schritten zeige ich dir, wie STRIVON aufgebaut ist. Du kannst jederzeit überspringen.' },
     { id: 'today', sel: [nav('today'), '#main .startpath'], title: 'Start', text: `Dein Tag auf einen Blick: Training für heute, Kalorien und Wasser.${hasPath ? ' Unter „Dein Start“ führen dich ein paar kurze Schritte durch das Wichtigste – tipp einfach drauf.' : ''}` },
     { id: 'training', sel: [nav('training')], title: 'Training', text: `Dein Wochenplan: Training starten, Sätze live eintragen, Übungen tauschen.${hasRoute('sport') ? ' Auch Laufen, Radfahren und eigene Workouts findest du hier.' : ''}` },
-    { id: 'nutrition', sel: [nav('nutrition')], title: 'Essen', text: `Mahlzeiten per Suche, Barcode oder Foto eintragen, Wasser und Nahrungsergänzung abhaken.${pro ? '' : ' Gehört zu STRIVON Premium.'}` },
+    { id: 'nutrition', sel: [nav('nutrition')], title: 'Essen', text: `Mahlzeiten per Suche, Barcode oder Foto eintragen, Wasser und Nahrungsergänzung abhaken.` },
     { id: 'history', sel: [nav('history')], title: 'Verlauf', text: 'Alle deine Einheiten und Aktivitäten. Tipp eine an, dann siehst du alle Details.' },
-    { id: 'community', sel: [nav('community')], title: 'Freunde', text: `Freunde finden und gemeinsam Challenges machen.${pro ? '' : ' Gehört zu STRIVON Premium.'}` },
+    { id: 'community', sel: [nav('community')], title: 'Freunde', text: 'Freunde finden, Pläne teilen und gemeinsam Challenges machen.' },
     { id: 'ask', title: 'Frag mich!', buddy: true, text: on
       ? `${pos === 'bl' ? 'Ich sitze unten links' : pos === 'tr' ? 'Ich sitze oben rechts' : 'Ich tauche auf jeder Seite an einer anderen Stelle auf'} und gebe dir ab und zu einen Tipp. Tipp mich an, dann kannst du mich alles zur App fragen oder dir einen Trainingsplan bauen lassen.`
       : 'Du hast mich ausgeblendet. Unter Einstellungen → „STRIVON-Coach“ holst du mich zurück – dann kannst du mich alles zur App fragen oder dir einen Trainingsplan bauen lassen.' }

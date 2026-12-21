@@ -13,7 +13,7 @@ const AUTO_MIN_MS = 60 * 60 * 1000;
 const MARKS = {
   strava: ['St', '#c2532b'], polar: ['Po', '#b3243a'], whoop: ['Wh', '#3d3d45'], oura: ['Ou', '#6b5b95'],
   fitbit: ['Fb', '#1f8a8a'], withings: ['Wi', '#3b6ea8'], garmin: ['Ga', '#2f5d8a'], more: ['+', '#5a6270'],
-  apple: ['AH', '#d0405a'], android: ['HC', '#3f8f4f'], gps: ['GPS', '#2c8c5a'], files: ['Da', '#7a6a3a']
+  apple: ['AH', '#d0405a'], android: ['HC', '#3f8f4f'], files: ['Da', '#7a6a3a']
 };
 const mark = k => { const [t, c] = MARKS[k] || ['?', '#666']; return `<span class="cx-mark" style="background:${c}" aria-hidden="true">${esc(t)}</span>`; };
 
@@ -118,24 +118,20 @@ export function connectionsView(el, param) {
   const others = () => {
     const strava = list?.find(a => a.id === 'strava');
     const viaStrava = strava?.verbunden && strava.fehler !== 'getrennt';
-    const gps = native() || (standalone() && 'geolocation' in navigator);
     const health = !!cap.server?.health_import;
     return [
       otherRow('apple', 'Apple Health & Apple Watch', health ? '<span class="pill ok">verfügbar – verbinden</span>' : '<span class="pill">auf diesem Server aus</span>',
-        health ? (native() ? 'Direkt aus Apple Health: einmal erlauben (du wählst in iOS die Werte), danach holt die App neue Werte beim Öffnen selbst – auch von der Apple Watch.' : 'Ein Kurzbefehl auf deinem iPhone liest die freigegebenen Werte aus Health (du bestätigst den Zugriff in iOS) und schickt sie täglich in dein Konto – auch von der Apple Watch. Oder: Health-Export als Datei importieren.')
-          : native() ? 'Der Health-Import ist auf dem Server gerade ausgeschaltet. Alternative: Health-Export als Datei importieren.' : 'Direkt geht Apple Health nur in einer App aus dem App Store. Alternative: Health-Export als Datei importieren.',
-        health ? 'applehealth' : 'datenimport', health ? 'Apple Health verbinden' : 'Datei importieren'),
+        health ? (native() ? 'Direkt aus Apple Health: einmal erlauben (du wählst in iOS die Werte), danach holt die App neue Werte beim Öffnen selbst – auch von der Apple Watch.' : 'Ein Kurzbefehl auf deinem iPhone liest die freigegebenen Werte aus Health (du bestätigst den Zugriff in iOS) und schickt sie täglich in dein Konto – auch von der Apple Watch.')
+          : native() ? 'Der Health-Import ist auf dem Server gerade ausgeschaltet.' : 'Direkt geht Apple Health in der STRIVON-App für das iPhone.',
+        health ? 'applehealth' : null, 'Apple Health verbinden'),
       otherRow('garmin', 'Garmin Connect', viaStrava ? '<span class="pill acc">über Strava</span>' : '<span class="pill">über Strava</span>',
         `Garmin gibt seine Schnittstelle nur nach Freigabe im Partnerprogramm heraus. Der Weg ohne Freigabe: Garmin Connect lädt jedes Training automatisch zu Strava hoch${viaStrava ? ' – bei dir ist Strava verbunden, Garmin-Trainings kommen also an.' : ' – verbinde Strava (in Garmin Connect: Einstellungen › Verbundene Apps › Strava).'}`),
       otherRow('more', 'Suunto, Coros, Wahoo, Zwift', viaStrava ? '<span class="pill acc">über Strava</span>' : '<span class="pill">über Strava</span>',
-        'Diese Apps laden Trainings automatisch zu Strava hoch – mit verbundenem Strava kommen sie in STRIVON an. Einzelne Dateien (FIT, GPX, TCX) gehen auch über den Datei-Import.'),
+        'Diese Apps laden Trainings automatisch zu Strava hoch – mit verbundenem Strava kommen sie in STRIVON an. Einzelne GPX- oder TCX-Dateien importierst du unter Ausdauer.'),
       native() ? '' : otherRow('android', 'Health Connect (Android)', '<span class="pill warn">nicht verfügbar</span>',
         'Health Connect lässt sich nur aus einer Android-App lesen, nicht aus einer Webseite. Wer eine Uhr von Fitbit, Withings, Oura, Polar oder WHOOP nutzt, verbindet diese oben direkt.'),
-      otherRow('gps', 'Live-GPS-Aufzeichnung', gps ? '<span class="pill ok">verfügbar</span>' : '<span class="pill warn">nicht verfügbar</span>',
-        gps ? (native() ? 'Läufe, Radfahrten und Spaziergänge direkt mit dem iPhone aufzeichnen – auch bei gesperrtem Bildschirm.' : 'Läufe, Radfahrten und Spaziergänge direkt mit dem Handy aufzeichnen. Der Bildschirm bleibt dabei an (Safari pausiert GPS bei gesperrtem Bildschirm).')
-          : 'Standortzugriff ist im eingebetteten Fenster gesperrt. Auf der STRIVON-Webseite verfügbar.', gps ? 'aufzeichnen/run' : null, 'Aufzeichnen'),
-      otherRow('files', 'Dateien importieren', '<span class="pill ok">verfügbar</span>',
-        'Apple-Health-Export, FIT-, GPX- und TCX-Dateien aus Uhren und Apps (Garmin, Polar, Suunto, Coros, Wahoo, Strava-Export).', 'datenimport', 'Datei importieren')
+      otherRow('files', 'GPX/TCX-Dateien', '<span class="pill ok">verfügbar</span>',
+        'Aktivitäten aus Uhren und Apps (Garmin, Polar, Suunto, Coros, Wahoo) als GPX- oder TCX-Datei importieren.', 'endurance', 'Zu Ausdauer')
     ].join('');
   };
 

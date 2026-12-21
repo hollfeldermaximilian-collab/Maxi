@@ -28,8 +28,6 @@ export const MOODS = {
   schlaeft: { name: 'Ruhetag', when: 'Ruhetag im Plan, Erholung, spät am Abend.' }
 };
 
-/** Grundstimmung je Coach-Stil der App (prefs.coachStyle). */
-export const STYLE_MOOD = { locker: 'hallo', streng: 'power', sachlich: 'idle' };
 
 const OL = `stroke="${PAL.line}" stroke-width="7" stroke-linejoin="round" paint-order="stroke"`;
 const fill = 'fill="url(#ID-fur)"';

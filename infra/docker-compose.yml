@@ -269,17 +269,10 @@ services:
       STRIVON_FITBIT_CLIENT_SECRET: ${STRIVON_FITBIT_CLIENT_SECRET:-}
       STRIVON_WITHINGS_CLIENT_ID: ${STRIVON_WITHINGS_CLIENT_ID:-}
       STRIVON_WITHINGS_CLIENT_SECRET: ${STRIVON_WITHINGS_CLIENT_SECRET:-}
-      # STRIVON Premium: Beta = Verkauf aus, Zugang nur per Code (strivon code …); Stripe: strivon bezahlung, verkauf an|aus
-      STRIVON_VERKAUF: ${STRIVON_VERKAUF:-aus}
-      STRIVON_STRIPE_SECRET_KEY: ${STRIVON_STRIPE_SECRET_KEY:-}
-      STRIVON_STRIPE_WEBHOOK_SECRET: ${STRIVON_STRIPE_WEBHOOK_SECRET:-}
-      STRIVON_STRIPE_PRICE_MONAT: ${STRIVON_STRIPE_PRICE_MONAT:-}
-      STRIVON_STRIPE_PRICE_JAHR: ${STRIVON_STRIPE_PRICE_JAHR:-}
-      STRIVON_STRIPE_PRICE_LIFETIME: ${STRIVON_STRIPE_PRICE_LIFETIME:-}
       STRIVON_LEGAL_EMAIL: ${STRIVON_LEGAL_EMAIL:-}
       STRIVON_SPEICHER_MB: ${STRIVON_SPEICHER_MB:-200}
       STRIVON_SITZUNG_TAGE: ${STRIVON_SITZUNG_TAGE:-180}
-      # iOS-App (malinpaulainvestieren strivon ios): Bundle-ID, Push über APNs, Käufe über Apple (StoreKit 2)
+      # iOS-App (malinpaulainvestieren strivon ios): Bundle-ID, Push über APNs
       STRIVON_IOS_BUNDLE_ID: ${STRIVON_IOS_BUNDLE_ID:-de.strivon.app}
       STRIVON_APNS_KEY_ID: ${STRIVON_APNS_KEY_ID:-}
       STRIVON_APNS_TEAM_ID: ${STRIVON_APNS_TEAM_ID:-}
@@ -287,7 +280,6 @@ services:
       # alternativ zum Schlüssel in .env: Datei auf dem Server (STRIVON_APNS_KEY_HOST_FILE), hier nur lesbar eingebunden
       STRIVON_APNS_KEY_FILE: /run/strivon/apns.p8
       STRIVON_APNS_SANDBOX: ${STRIVON_APNS_SANDBOX:-aus}
-      STRIVON_APPLE_IAP_UMGEBUNG: ${STRIVON_APPLE_IAP_UMGEBUNG:-beide}
     volumes:
       # APNs-Schlüssel (.p8) als Datei – optional; ohne STRIVON_APNS_KEY_HOST_FILE wird /dev/null eingebunden (= keiner).
       # Die Datei muss für den Dienst (uid 10002) lesbar sein: chown 10002 DATEI && chmod 0400 DATEI

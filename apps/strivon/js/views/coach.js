@@ -2,7 +2,7 @@
 // Trainingspläne über kurze Fragen mit der Plan-Engine – beides ohne KI. Mit KI-Dienst liefert Claude zusätzlich
 // strukturierte Vorschläge (Antworten als „Antwort per KI“ gekennzeichnet); Änderungen am Plan führt ausschließlich die
 // deterministische Engine aus – mit Vorschau und Bestätigung.
-import { icon, esc, openSheet, toast, confirmDialog, closeSheet } from '../ui.js';
+import { icon, esc, openSheet, toast, confirmDialog, closeSheet, reducedMotion } from '../ui.js';
 import { store } from '../store.js';
 import { app, V, vname, prefs, setPrefs, plan, savePlan, profile, doneSessions, plannedFor, activities, mod, regeneratePlan, schedule, setSchedule } from '../app.js';
 import { localDate, addDays, WEEKDAYS_LONG, weekdayMon0, uid } from '../core/util.js';
@@ -13,16 +13,10 @@ import { cap, standalone, native } from '../platform.js';
 import { dictate } from '../dictation.js';
 import { pageHead, delegate, aiErrorText, MUSCLE_NAMES } from './common.js';
 import { go, hasRoute } from '../main.js';
-import { mountFigure, NAME } from '../coachfigure.js';
-import { KB, available, matchKB, isPlanRequest, focusFromText, goalFromText, kbContext } from '../core/coachkb.js';
-import { loadingBar } from '../loader.js';
+import { mountFigure } from '../coachfigure.js';
+import { available, matchKB, isPlanRequest, focusFromText, goalFromText, kbContext } from '../core/coachkb.js';
 import { stylePrompt, COACH_STYLES, normStyle } from '../core/weekly.js';
 
-const COACH_VERSION = 'coach-2.0';
-// Schnellfragen, die immer gehen (ohne KI): [Text, Aktion] – kb: Antwort aus der Hilfe, wiz: Plan-Fragen
-const QUICK_BASE = [['Wie funktioniert die App?', 'kb:overview'], ['Erstelle mir einen Trainingsplan', 'wiz'], ['Wie trage ich Essen ein?', 'kb:food_log'], ['Was bringt mir Premium?', 'kb:premium', 'premium'], ['Einführung nochmal', 'kb:tour']];
-// Zusätzlich mit KI-Dienst: freie Trainingsfragen
-const QUICK_AI = ['Wie trainiere ich am effektivsten Brust?', 'Ich habe heute nur 20 Minuten.', 'Ein Gerät ist besetzt – Alternative für die erste Übung?', 'Wann soll ich das Gewicht steigern?', 'Ich bin heute sehr müde. Was tun?', 'Verschiebe mein Training von heute auf morgen.', 'Ich trainiere Mo, Mi, Fr um 18 Uhr.'];
 let turns = []; // nur für diese Sitzung im Speicher (nicht gespeichert)
 let wiz = null;  // laufende Plan-Fragen
 
@@ -147,34 +141,44 @@ function actionPreview(a) {
 }
 
 // ------------------------------------------------------------------ Ansicht
+// Chat wie in einer KI-App: leerer Zustand nur mit Strivon und dem Eingabefeld, Antworten mit Tipp-Anzeige und
+// Wort-für-Wort-Einblendung (nicht bei „Weniger Bewegung“). Ohne KI antwortet die eingebaute Hilfe in ganzen Sätzen.
+const YES = /^(ja|jo|jep|klar|gern|gerne|ok|okay|bitte|ja bitte|ja gerne|mach das|mach mal|los|leg los|los gehts)$/;
+const WORD_MS = 26, WORD_MAX_MS = 1500;
+
+/** Text als Wörter mit gestaffelter Einblendung (nur für frisch erschienene Antworten). */
+function revealHTML(text) {
+  const parts = String(text || '').split(/(\s+)/);
+  const n = parts.filter(x => x && !/^\s+$/.test(x)).length || 1;
+  const step = Math.min(WORD_MS, WORD_MAX_MS / n);
+  let k = 0;
+  return { n, ms: Math.round(n * step), html: parts.map(x => (!x || /^\s+$/.test(x)) ? esc(x) : `<span class="cc-w" style="animation-delay:${Math.round(k++ * step)}ms">${esc(x)}</span>`).join('') };
+}
+
 export function coach(el, param, { compact = false, ask = '' } = {}) {
   if (!mod('coach')) { el.innerHTML = `${compact ? '' : pageHead('STRIVON-Coach')}<div class="empty">${icon('chat')}<p>Der STRIVON-Coach ist ausgeschaltet.</p><a class="btn" href="#einstellungen">In Einstellungen aktivieren</a></div>`; return; }
-  let ctl = null, busy = false, figTimer = 0;
+  let ctl = null, busy = false, typing = false, figTimer = 0, alive = true;
   const ai = () => !!cap.sample;
-  const quick = () => [...QUICK_BASE.filter(q => !q[2] || hasRoute(q[2])).map(([t, a]) => [t, a]), ...(ai() ? QUICK_AI.map(t => [t, 'ai']) : [])];
-  // Kopf mit Strivon bleibt stehen (Figur wird einmal eingehängt); draw() zeichnet nur den Bereich darunter neu
-  el.innerHTML = `${compact ? '' : pageHead('STRIVON-Coach', 'Fragen zur App, Trainingsplan erstellen und anpassen – mit Vorschau', `<button class="btn icon ghost" data-act="settings" aria-label="Einstellungen des STRIVON-Coach">${icon('settings')}</button>`)}
-    <div class="cc-head"><div class="cc-fig"></div><div><b>${NAME}</b><span class="small muted">${ai() ? 'Fragen zur App und zum Training · Trainingsplan · Antworten zum Training per KI' : 'Fragen zur App · Trainingsplan erstellen'}</span></div></div>
-    <div class="cc-main"></div>`;
-  const main = el.querySelector('.cc-main');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  // Kopf mit Strivon und Eingabefeld werden einmal gezeichnet; draw() erneuert nur den Verlauf (getippter Text bleibt stehen)
+  el.innerHTML = `${compact ? '' : pageHead('STRIVON-Coach', '', `<button class="btn icon ghost" data-act="settings" aria-label="Einstellungen des STRIVON-Coach">${icon('settings')}</button>`)}
+    <div class="cc-head"><div class="cc-fig"></div><div class="cc-id"><b>Strivon</b><span class="cc-sub small muted" aria-live="polite"></span></div></div>
+    <div class="chatlog" id="log" aria-live="polite"></div>
+    <form id="cf" class="row nowrap coach-form${compact ? ' in-sheet' : ''}">
+      ${cap.dictation && prefs().voice ? `<button type="button" class="btn icon" data-act="mic" aria-label="Diktieren">${icon('mic')}</button>` : ''}
+      <input class="input grow" id="ci" placeholder="Frag den STRIVON-Coach …" maxlength="1000" autocomplete="off" enterkeyhint="send" aria-label="Nachricht an den STRIVON-Coach">
+      <button class="btn primary" id="cs">Senden</button></form>
+    <p class="tiny cc-foot">Keine medizinische Beratung${ai() ? '' : ' · Antworten ohne KI'}${compact ? ' · <a href="#coach" data-act="nav">Vollansicht</a>' : ''}</p>`;
+  const head = el.querySelector('.cc-head'), log = el.querySelector('#log');
   const fig = mountFigure(el.querySelector('.cc-fig'), { deco: true });
-  if (!turns.length) fig.set('hallo', 2200);
   const draw = () => {
-    const p = prefs(); const cd = p.coachData || {};
-    const mem = store.meta('coach', {}).memory || [];
-    main.innerHTML = `${!ai() ? `<p class="note" style="margin-bottom:12px">Fragen zur App beantworte ich aus der eingebauten STRIVON-Hilfe, Trainingspläne baue ich mit der Plan-Engine – das geht immer. Freie Trainingsfragen brauchen einen KI-Dienst: ${standalone() ? 'der ist auf dieser Webseite noch nicht eingerichtet' : 'der nutzt Claude und ist nur verfügbar, wenn STRIVON angemeldet in Claude geöffnet ist'}. Regelbasierte Anpassungen findest du direkt im Plan (Weniger Zeit, Übung ersetzen, Verschieben).</p>` : ''}
-      ${ai() ? `<div class="row" style="margin-bottom:10px;gap:6px"><span class="small muted">KI sieht:</span>${[['training', 'Training'], ['nutrition', 'Ernährung'], ['health', 'Gesundheit']].map(([k, l]) => `<button class="chip" data-act="consent" data-k="${k}" aria-pressed="${k === 'training' ? cd.training !== false : !!cd[k]}">${l}</button>`).join('')}${mem.length && p.coachMemory ? `<span class="pill">${mem.length} gemerkt</span>` : ''}</div>` : ''}
-      ${compact ? '' : `<div class="row cx-coach-extras" style="margin-bottom:10px;gap:6px"><button class="chip" data-act="cstyle" aria-label="Coach-Stil ändern">${icon('settings', 'width="15" height="15"')}Stil: ${COACH_STYLES[normStyle(p.coachStyle)].name}</button><a class="chip" href="#technik">${icon('camera', 'width="15" height="15"')}Technik-Check</a><a class="chip" href="#wochenfazit">${icon('calendar', 'width="15" height="15"')}Wochenfazit</a></div>`}
-      <div class="chatlog" id="log" aria-live="polite">${turns.length ? turns.map(msgHTML).join('') : `<div class="msg ai"><p>Hi, ich bin Strivon, dein STRIVON-Coach! Frag mich, wie die App funktioniert, oder lass dir einen Trainingsplan bauen.${ai() ? ` Bei Trainingsfragen kenne ich deinen Plan${cd.training !== false ? ' und deine letzten Einheiten' : ''}. Änderungen schlage ich nur vor – du bestätigst sie.` : ''}</p></div>`}</div>
-      <div class="chips" style="margin:12px 0" id="quick">${quick().map(([t, a]) => `<button class="chip" data-act="q" data-q="${esc(a)}">${esc(t)}</button>`).join('')}</div>
-      <form id="cf" class="row nowrap coach-form${compact ? ' in-sheet' : ''}">
-        ${cap.dictation && p.voice ? `<button type="button" class="btn icon" data-act="mic" aria-label="Diktieren">${icon('mic')}</button>` : ''}
-        <input class="input grow" id="ci" placeholder="${ai() ? 'Frag deinen Coach …' : 'Frag mich zur App oder zum Trainingsplan …'}" maxlength="1000" autocomplete="off" aria-label="Nachricht an den STRIVON-Coach">
-        <button class="btn primary" id="cs">${busy ? 'Stopp' : 'Senden'}</button></form>
-      <p class="tiny" style="margin-top:6px">Keine medizinische Beratung. Verlauf wird nicht gespeichert (nur diese Sitzung). ${COACH_VERSION}${compact ? ' · <a href="#coach" data-act="nav">Vollansicht &amp; Einstellungen</a>' : ''}</p>`;
-    // Ladebalken laufender/fehlgeschlagener Antworten in die neu gezeichneten Blasen hängen (Zustand bleibt)
-    turns.forEach((m, i) => { if (m.bar) m.bar.mount(el.querySelector(`[data-ldb-slot="${i}"]`)); });
-    el.querySelector('#log').lastElementChild?.scrollIntoView({ block: 'end' });
+    const anim = !reducedMotion();
+    head.classList.toggle('is-empty', !turns.length);
+    el.querySelector('.cc-sub').textContent = typing || busy ? 'schreibt …' : '';
+    el.querySelector('#cs').textContent = busy ? 'Stopp' : 'Senden';
+    log.innerHTML = turns.map((m, i) => msgHTML(m, i, anim && m.fresh)).join('');
+    turns.forEach(m => { m.fresh = false; }); // nur einmal einblenden
+    log.lastElementChild?.scrollIntoView({ block: 'end' });
   };
   // Figur reagiert: denkt beim Warten, spricht bei der Antwort, jubelt beim übernommenen Plan
   const react = mood => {
@@ -185,43 +189,63 @@ export function coach(el, param, { compact = false, ask = '' } = {}) {
   };
 
   function linksHTML(links) {
-    return links.filter(([h]) => hasRoute(h.slice(1).split('/')[0])).map(([h, l]) => `<a class="chip" href="${esc(h)}" data-act="nav">${esc(l)}</a>`).join('');
+    return links.filter(([h]) => hasRoute(h.slice(1).split(/[-/]/)[0])).map(([h, l]) => `<a class="chip" href="${esc(h)}" data-act="nav">${esc(l)}</a>`).join('');
   }
 
-  function msgHTML(m, i) {
+  // Antwortblase: Text (frisch: Wort für Wort), danach Knöpfe/Vorschau, die erst nach dem Text einblenden
+  function bubble(text, after = '', fresh = false, cls = '') {
+    const r = fresh ? revealHTML(text) : null;
+    return `<div class="msg ai${cls}${r ? ' cc-fresh' : ''}"${r ? ` style="--cc-after:${r.ms}ms"` : ''}><p>${r ? r.html : esc(text)}</p>${after ? `<div class="cc-after">${after}</div>` : ''}</div>`;
+  }
+
+  function msgHTML(m, i, fresh) {
     if (m.role === 'user') return `<div class="msg me">${esc(m.content)}</div>`;
-    if (m.kb) { // Antwort aus der STRIVON-Hilfe (ohne KI)
+    if (m.typing) return '<div class="msg ai cc-typing" role="status" aria-label="STRIVON-Coach schreibt"><i></i><i></i><i></i></div>';
+    if (m.kb) { // Antwort aus der eingebauten STRIVON-Hilfe (ohne KI)
       const e = kbEntry(m.kb); if (!e) return '';
-      const extra = `${e.tour ? '<button class="chip" data-act="tour">Einführung starten</button>' : ''}${e.plan && GOALS[e.plan] ? `<button class="chip" data-act="wiz" data-goal="${esc(e.plan)}"${e.level ? ` data-level="${esc(e.level)}"` : ''}>Plan „${esc(GOALS[e.plan])}“ erstellen</button>` : ''}${e.id === 'plan_create' ? '<button class="chip" data-act="wiz">Jetzt Plan erstellen</button>' : ''}`;
-      return `<div class="msg ai"><p>${esc(e.answer)}</p>${(e.links?.length || extra) ? `<div class="cc-links">${linksHTML(e.links || [])}${extra}</div>` : ''}<span class="cc-src">Aus der STRIVON-Hilfe</span></div>`;
+      const extra = `${e.plan && GOALS[e.plan] ? `<button class="chip" data-act="wiz" data-goal="${esc(e.plan)}"${e.level ? ` data-level="${esc(e.level)}"` : ''}>Plan „${esc(GOALS[e.plan])}“ erstellen</button>` : ''}${e.id === 'plan_create' ? '<button class="chip" data-act="wiz">Jetzt Plan erstellen</button>' : ''}`;
+      const links = linksHTML(e.links || []) + extra;
+      return bubble(e.answer, links ? `<div class="cc-links">${links}</div>` : '', fresh);
     }
-    if (m.fallback) {
-      const topics = ['overview', 'food_log', 'plan_adjust', 'start_training', 'history'].map(kbEntry).filter(Boolean);
-      return `<div class="msg ai"><p>Dazu habe ich ohne KI-Dienst keine Antwort – ich erfinde nichts. Hierzu kann ich dir helfen:</p><div class="cc-links"><button class="chip" data-act="wiz">Trainingsplan erstellen</button>${topics.map(e => `<button class="chip" data-act="kb" data-id="${esc(e.id)}">${esc(e.title)}</button>`).join('')}</div><span class="cc-src">Aus der STRIVON-Hilfe</span></div>`;
+    if (m.more) { // Rückfrage zum selben Thema, zu dem die Hilfe nicht mehr weiß
+      const e = kbEntry(m.more); const links = e ? linksHTML(e.links || []) : '';
+      const txt = m.where && links ? 'Das findest du direkt hier:' : `Mehr als eben zu „${e?.title || 'diesem Thema'}“ weiß ich ohne KI-Anbindung nicht sicher – und raten will ich nicht.${links ? ' Direkt nachsehen kannst du hier:' : ''}`;
+      return bubble(txt, links ? `<div class="cc-links">${links}</div>` : '', fresh);
     }
-    if (m.wq) { // Frage des Plan-Assistenten
+    if (m.fallback) return bubble('Dazu kann ich dir ohne KI-Anbindung nichts Verlässliches sagen – und ich erfinde nichts. Gut Bescheid weiß ich über die App, deinen Trainingsplan und Grundlagen zum Training. Wenn du magst, baue ich dir auch einen neuen Plan.', '', fresh);
+    if (m.wq) { // Frage des Plan-Assistenten (Antwort-Knöpfe sind Teil der Antwort)
       const st = WIZ.find(w => w.k === m.wq); const live = wiz && wiz.at === i;
-      return `<div class="msg ai"><p>${esc(st.q)}</p>${live ? `<div class="cc-pick" role="group" aria-label="${esc(st.q)}">${st.opts().map(([v, l]) => `<button class="chip" data-act="pick" data-v="${esc(v)}">${esc(l)}</button>`).join('')}<button class="chip" data-act="wizstop">Abbrechen</button></div>` : ''}</div>`;
+      return bubble(st.q, live ? `<div class="cc-pick" role="group" aria-label="${esc(st.q)}">${st.opts().map(([v, l]) => `<button class="chip" data-act="pick" data-v="${esc(v)}">${esc(l)}</button>`).join('')}<button class="chip" data-act="wizstop">Abbrechen</button></div>` : '', fresh);
     }
-    if (m.pending || (m.error && m.bar)) return `<div class="msg ai msg-load" data-ldb-slot="${i}"></div>`;
-    if (m.error) return `<div class="msg ai"><span class="muted">${esc(m.error)}</span></div>`;
+    if (m.error) return `<div class="msg ai"><p class="muted">${esc(m.error)}</p>${m.q && !m.cancelled ? `<div class="cc-links"><button class="chip" data-act="retry" data-i="${i}">Nochmal versuchen</button></div>` : ''}</div>`;
     const d = m.data || {};
     const prev = d.proposed_action ? actionPreview(d.proposed_action) : null;
     const src = m.engine ? 'Erstellt mit der STRIVON-Plan-Engine' : 'Antwort per KI';
-    return `<div class="msg ai"><p>${esc(d.reply || m.content)}</p>${(d.warnings || []).map(w => `<p class="note warn" style="margin-top:6px">${esc(w)}</p>`).join('')}${prev ? `<div class="proposal" data-i="${i}" style="margin-top:8px"><b>${esc(prev.title)}</b>${prev.html}<div class="row" style="margin-top:6px">${prev.buttons.map(([k, l]) => `<button class="btn small ${k === 'save' || k === 'ok' ? 'primary' : ''}" data-act="apply" data-k="${esc(k)}" data-i="${i}">${esc(l)}</button>`).join('')}</div>${m.applied ? '<p class="tiny">✓ übernommen</p>' : ''}</div>` : ''}${m.engine ? '' : `<details style="margin-top:6px"><summary class="tiny">Warum? · Sicherheit ${esc(d.confidence || '–')}</summary><p class="tiny">${esc(d.reasoning_summary || '')}</p><p class="tiny">Genutzt: ${esc((d.inputs_used || []).join(', ') || '–')} · Freigegeben: ${esc((m.used || []).join(', '))}</p></details>`}${d.memory_add && prefs().coachMemory && !m.memSaved ? `<div class="row" style="margin-top:6px"><span class="tiny grow">Merken: „${esc(d.memory_add)}“?</span><button class="btn small ghost" data-act="mem" data-i="${i}">Merken</button></div>` : ''}<span class="cc-src">${src}</span></div>`;
+    const after = `${(d.warnings || []).map(w => `<p class="note warn" style="margin-top:6px">${esc(w)}</p>`).join('')}${prev ? `<div class="proposal" data-i="${i}" style="margin-top:8px"><b>${esc(prev.title)}</b>${prev.html}<div class="row" style="margin-top:6px">${prev.buttons.map(([k, l]) => `<button class="btn small ${k === 'save' || k === 'ok' ? 'primary' : ''}" data-act="apply" data-k="${esc(k)}" data-i="${i}">${esc(l)}</button>`).join('')}</div>${m.applied ? '<p class="tiny">✓ übernommen</p>' : ''}</div>` : ''}${m.engine ? '' : `<details style="margin-top:6px"><summary class="tiny">Warum? · Sicherheit ${esc(d.confidence || '–')}</summary><p class="tiny">${esc(d.reasoning_summary || '')}</p><p class="tiny">Genutzt: ${esc((d.inputs_used || []).join(', ') || '–')} · Freigegeben: ${esc((m.used || []).join(', '))}</p></details>`}${d.memory_add && prefs().coachMemory && !m.memSaved ? `<div class="row" style="margin-top:6px"><span class="tiny grow">Merken: „${esc(d.memory_add)}“?</span><button class="btn small ghost" data-act="mem" data-i="${i}">Merken</button></div>` : ''}<span class="cc-src">${src}</span>`;
+    return bubble(d.reply || m.content || '', after, fresh);
   }
+
+  /** Lokale Antwort wie im Chat: kurz „schreibt …“, dann erscheint sie (bei „Weniger Bewegung“ sofort). */
+  async function reply(t, ms = 600) {
+    if (reducedMotion()) { turns.push({ role: 'assistant', ...t }); draw(); react('spricht'); return; }
+    const m = { role: 'assistant', typing: true }; turns.push(m); typing = true; draw(); react('denkt');
+    await wait(ms);
+    typing = false; if (!alive) return;
+    Object.assign(m, t, { typing: false, fresh: true }); draw(); react('spricht');
+  }
+  const replyMs = text => Math.min(1100, 380 + String(text || '').length * 3);
 
   // ---- Plan-Assistent: nutzt die bestehende Plan-Erstellung (actionPreview create_plan → regeneratePlan)
   function wizAsk() {
     const st = WIZ.find(w => wiz[w.k] === undefined);
-    if (st) { turns.push({ role: 'assistant', wq: st.k }); wiz.at = turns.length - 1; draw(); react('spricht'); return; }
+    if (st) { wiz.at = turns.length; reply({ wq: st.k }, 450); return; }
     const f = FOCUS_OPTS.find(x => x[0] === wiz.focus);
     const focus = Array.isArray(wiz.focus) ? wiz.focus : (f ? f[2] : []);
     const action = { type: 'create_plan', goal: wiz.goal, experience: wiz.level, days: Number(wiz.days), minutes: Number(wiz.minutes), focus, balanced: !focus.length };
     if (wiz.location !== 'profile') action.location = wiz.location;
     const fat = wiz.goal === 'fatloss' && hasRoute('nutrition') && mod('nutrition');
-    turns.push({ role: 'assistant', engine: true, data: { reply: `Hier ist dein Vorschlag – ${GOALS[wiz.goal] || 'dein Ziel'}, ${wiz.days} Tage pro Woche, je ca. ${wiz.minutes} Minuten. Schau ihn dir an und übernimm ihn, wenn er passt.${fat ? ' Tipp: Im Essen-Reiter kannst du unter Ziele „Fett verlieren“ wählen.' : ''}`, proposed_action: action } });
-    wiz = null; draw(); react('spricht');
+    const text = `Hier ist dein Vorschlag – ${GOALS[wiz.goal] || 'dein Ziel'}, ${wiz.days} Tage pro Woche, je ca. ${wiz.minutes} Minuten. Schau ihn dir an und übernimm ihn, wenn er passt.${fat ? ' Tipp: Im Essen-Reiter kannst du unter Ziele „Fett verlieren“ wählen.' : ''}`;
+    wiz = null; reply({ engine: true, data: { reply: text, proposed_action: action } }, 800);
   }
   function startWizard(pre = {}) {
     wiz = { at: -1 };
@@ -232,67 +256,76 @@ export function coach(el, param, { compact = false, ask = '' } = {}) {
   }
 
   function answerKB(id) {
-    const e = kbEntry(id); if (!e) { turns.push({ role: 'assistant', fallback: true }); draw(); return; }
-    turns.push({ role: 'assistant', kb: e.id }); draw(); react('spricht');
-    if (e.action === 'tour') setTimeout(startTourNow, 700);
+    const e = kbEntry(id); if (!e) { reply({ fallback: true }); return; }
+    reply({ kb: e.id }, replyMs(e.answer));
   }
-  function startTourNow() { import('../coachtour.js').then(m => m.startTour({ force: true })); }
+  const lastAnswer = () => turns.slice(0, -1).reverse().find(t => t.role !== 'user') || null; // vor der neuen Frage
+  const lastQuestion = () => turns.slice(0, -1).reverse().find(t => t.role === 'user')?.content || '';
 
-  async function send(text, how = '') {
-    if (busy) return;
+  async function send(text) {
+    if (busy || typing) return;
     text = String(text || '').trim(); if (!text) return;
     turns.push({ role: 'user', content: text });
+    const low = text.toLowerCase().replace(/[.!?]+$/, '').trim();
     if (wiz) { // getippte Antwort auf die offene Plan-Frage (z. B. „4“, „4 Tage“, „Abnehmen“)?
-      const st = WIZ.find(w => w.k === turns[wiz.at]?.wq), t = text.toLowerCase().replace(/[.!]+$/, '');
-      const o = st?.opts().find(([v, l]) => v === t || l.toLowerCase() === t || l.toLowerCase().startsWith(`${t} `) || t.startsWith(`${v} `));
+      const st = WIZ.find(w => w.k === turns[wiz.at]?.wq);
+      const o = st?.opts().find(([v, l]) => v === low || l.toLowerCase() === low || l.toLowerCase().startsWith(`${low} `) || low.startsWith(`${v} `));
       if (o) { wiz[st.k] = o[0]; wizAsk(); return; }
       wiz = null; // sonst: freie Eingabe beendet die Plan-Fragen
     }
-    if (how === 'wiz') { startWizard({}); return; }
-    if (how.startsWith('kb:')) { answerKB(how.slice(3)); return; }
+    // „Ja“ auf ein Plan-Angebot in der letzten Antwort → Plan-Fragen
+    const prevE = lastAnswer()?.kb ? kbEntry(lastAnswer().kb) : null;
+    if (prevE && (prevE.plan || prevE.id === 'plan_create') && YES.test(low)) { startWizard({ goal: prevE.plan, level: prevE.level }); return; }
     // 1) Plan-Wunsch → Fragen-Assistent (Ziel/Schwerpunkt aus dem Text vorbelegt)
-    if (how !== 'ai' && isPlanRequest(text)) { startWizard({ goal: goalFromText(text), focus: focusFromText(text) }); return; }
+    if (isPlanRequest(text)) { startWizard({ goal: goalFromText(text), focus: focusFromText(text) }); return; }
     // 2) Frage zur App → Antwort aus der Hilfe (mit KI nur bei eindeutigen Treffern, Sicherheit immer)
-    const hit = how === 'ai' ? null : matchKB(text, { ...kbOpts(), min: ai() ? 6 : 3 });
+    const opts = { ...kbOpts(), min: ai() ? 6 : 3 };
+    const hit = matchKB(text, opts);
     if (hit) { answerKB(hit.entry.id); return; }
-    // 3) KI-Dienst
+    // 3) KI-Dienst (bekommt den Verlauf und versteht Folgefragen selbst)
     if (ai()) { await askAI(text); return; }
-    // 4) ohne KI: ehrlich sagen, was geht
-    turns.push({ role: 'assistant', fallback: true }); draw(); clearTimeout(figTimer); fig.set('denkt', 1800);
+    // 4) ohne KI: kurze Folgefrage („und wo sehe ich das?“) zusammen mit der vorigen Frage verstehen
+    const prevQ = lastQuestion();
+    if (prevQ && low.split(/\s+/).length <= 8) {
+      const h2 = matchKB(`${prevQ} ${text}`, opts);
+      if (h2) { if (h2.entry.id === lastAnswer()?.kb) reply({ more: h2.entry.id, where: /\b(wo|wohin|finde\w*|zeig\w*)\b/.test(low) }); else answerKB(h2.entry.id); return; }
+    }
+    // 5) ehrlich sagen, dass es dazu ohne KI keine verlässliche Antwort gibt
+    reply({ fallback: true });
   }
 
   async function askAI(text) {
     const ctx = context();
-    // Antwortzeit ist nicht messbar: Balken kriecht Richtung 90 % und wird erst grün, wenn die Antwort da ist
-    const pending = { role: 'assistant', pending: true, bar: loadingBar(null, { label: 'STRIVON-Coach antwortet …', expect: 9000, className: 'ldb-inmsg' }) };
-    turns.push(pending);
+    const m = { role: 'assistant', typing: true, q: text };
+    turns.push(m);
     busy = true; draw(); react('denkt');
     ctl = new AbortController();
-    const hist = turns.filter(t => !t.pending && !t.error && !t.wq && !t.fallback).slice(-12).map(t => ({ role: t.role, content: t.role === 'user' ? t.content : (t.kb ? kbEntry(t.kb)?.answer || '…' : t.data?.reply || t.content || '…') }));
+    const hist = turns.filter(t => !t.typing && !t.error && !t.wq && !t.fallback && !t.more).slice(-12).map(t => ({ role: t.role, content: t.role === 'user' ? t.content : (t.kb ? kbEntry(t.kb)?.answer || '…' : t.data?.reply || t.content || '…') }));
     while (hist.length && hist[0].role !== 'user') hist.shift();
     try {
       const data = await cap.sample.json([{ role: 'user', content: `${RULES}\n${stylePrompt(prefs().coachStyle)}\n\nAPP-WISSEN (eingebaute STRIVON-Hilfe):\n${kbContext(kbOpts())}\n\nKONTEXT (nur freigegebene Daten):\n${ctx.text}` }, ...hist], { cache: false, signal: ctl.signal });
-      await pending.bar.done();
-      Object.assign(pending, { pending: false, bar: null, data: data && typeof data === 'object' ? data : { reply: String(data) }, content: data?.reply || '', used: ctx.used });
+      Object.assign(m, { typing: false, fresh: true, data: data && typeof data === 'object' ? data : { reply: String(data) }, content: data?.reply || '', used: ctx.used });
     } catch (e) {
-      const error = e?.code === 'cancelled' ? 'Abgebrochen.' : aiErrorText(e);
-      pending.bar.fail(error); // Balken bleibt stehen und nennt den Grund
-      Object.assign(pending, { pending: false, error });
+      const cancelled = e?.code === 'cancelled';
+      Object.assign(m, { typing: false, cancelled, error: cancelled ? 'Abgebrochen.' : aiErrorText(e) });
     }
-    busy = false; ctl = null; draw(); react(pending.error ? 'idle' : 'spricht');
+    busy = false; ctl = null; if (!alive) return;
+    draw(); react(m.error ? 'idle' : 'spricht');
   }
 
   draw();
-  el.addEventListener('submit', e => { if (e.target.id !== 'cf') return; e.preventDefault(); if (busy) { ctl?.abort(); return; } const i = el.querySelector('#ci'); const v = i.value; i.value = ''; send(v); });
+  el.addEventListener('submit', e => {
+    if (e.target.id !== 'cf') return; e.preventDefault();
+    if (busy) { ctl?.abort(); return; }
+    if (typing) return;
+    const i = el.querySelector('#ci'); const v = i.value; i.value = ''; send(v);
+  });
   const off = delegate(el, {
-    q: b => send(b.textContent, b.dataset.q || ''),
-    kb: b => { turns.push({ role: 'user', content: b.textContent }); answerKB(b.dataset.id); },
-    wiz: b => { turns.push({ role: 'user', content: b.textContent }); startWizard({ goal: b.dataset.goal, level: b.dataset.level }); },
-    pick: b => { if (!wiz) return; const st = WIZ.find(w => w.k === turns[wiz.at]?.wq); if (!st) return; wiz[st.k] = b.dataset.v; turns.push({ role: 'user', content: b.textContent }); wizAsk(); },
-    wizstop: () => { wiz = null; turns.push({ role: 'user', content: 'Abbrechen' }); turns.push({ role: 'assistant', engine: true, data: { reply: 'Alles klar, kein neuer Plan. Frag mich einfach, wenn du es dir anders überlegst.' } }); draw(); },
-    tour: () => startTourNow(),
+    wiz: b => { if (busy || typing) return; turns.push({ role: 'user', content: b.textContent }); startWizard({ goal: b.dataset.goal, level: b.dataset.level }); },
+    pick: b => { if (!wiz || typing) return; const st = WIZ.find(w => w.k === turns[wiz.at]?.wq); if (!st) return; wiz[st.k] = b.dataset.v; turns.push({ role: 'user', content: b.textContent }); wizAsk(); },
+    wizstop: () => { if (typing) return; wiz = null; turns.push({ role: 'user', content: 'Abbrechen' }); reply({ engine: true, data: { reply: 'Alles klar, kein neuer Plan. Sag einfach Bescheid, wenn du es dir anders überlegst.' } }, 450); },
+    retry: b => { const i = Number(b.dataset.i), m = turns[i]; if (busy || typing || !m?.q) return; turns.splice(i, 1); askAI(m.q); },
     nav: () => { if (compact) closeSheet(); },
-    consent: b => { const k = b.dataset.k; const cd = { training: true, ...(prefs().coachData || {}) }; cd[k] = !(k === 'training' ? cd.training !== false : cd[k]); setPrefs({ coachData: cd }); draw(); },
     apply: async b => {
       const m = turns[Number(b.dataset.i)]; const prev = actionPreview(m.data.proposed_action); if (!prev) return;
       if (!compact && !await confirmDialog(`${prev.title} – übernehmen?`, { ok: 'Übernehmen' })) return;
@@ -300,38 +333,39 @@ export function coach(el, param, { compact = false, ask = '' } = {}) {
     },
     mem: b => { const m = turns[Number(b.dataset.i)]; const c = store.meta('coach', {}); const memory = [...(c.memory || []), { id: uid('mem'), text: String(m.data.memory_add).slice(0, 200), at: new Date().toISOString() }].slice(-30); store.setMeta('coach', { ...c, memory }); m.memSaved = true; toast('Gemerkt. Verwalten unter Coach-Einstellungen.'); draw(); },
     settings: () => coachSettings(draw),
-    cstyle: () => import('./coachx.js').then(m => m.styleSheet(draw)),
     // Diktat (dictation.js): hängt an den getippten Text an, endet nach dem Satz bzw. kurzer Pause
     mic: () => dictate({ once: true, maxMs: 45000, base: el.querySelector('#ci')?.value || '', button: () => el.querySelector('[data-act=mic]'),
       onText: t => { const i = el.querySelector('#ci'); if (i) i.value = t; },
       onDone: () => el.querySelector('#ci')?.focus() })
   });
   if (ask) send(ask);
-  return () => { off(); ctl?.abort(); clearTimeout(figTimer); fig.destroy(); };
+  return () => { alive = false; off(); ctl?.abort(); clearTimeout(figTimer); fig.destroy(); };
 }
 
-/** Einstellungen des STRIVON-Coach: Figur & Platz, Einführung, Gedächtnis, Verlauf. */
+/** Einstellungen des STRIVON-Coach: Figur & Platz, Stil, KI-Freigaben, Gedächtnis, Verlauf. */
 export function coachSettings(redraw = () => {}) {
   const p = prefs(); const mem = store.meta('coach', {}).memory || [];
+  const cd = p.coachData || {};
   const posv = p.coachPos === 'bl' || p.coachPos === 'tr' ? p.coachPos : 'auto';
   const sh = openSheet(`<div class="stack">
     <label class="switch"><span>STRIVON-Coach anzeigen<br><span class="tiny">Die Figur gibt dir auf den Seiten kurze Tipps; antippen öffnet den Chat.</span></span><input type="checkbox" id="cb-on" ${p.coachBuddy !== false ? 'checked' : ''}></label>
     <div class="stack" style="gap:6px"><span>Position</span><div class="seg" role="group" aria-label="Position der Figur">${[['auto', 'Wechselnd'], ['bl', 'Unten links'], ['tr', 'Oben rechts']].map(([k, l]) => `<button type="button" data-pos="${k}" aria-pressed="${posv === k}">${l}</button>`).join('')}</div><span class="tiny">Wechselnd: Ich tauche auf jeder Seite woanders auf. Unten links / Oben rechts: fester Platz.</span></div>
-    <button class="btn" data-tour>${icon('play')} Einführung nochmal ansehen</button>
+    <button class="btn" data-style>${icon('settings')} Stil: ${esc(COACH_STYLES[normStyle(p.coachStyle)].name)}</button>
+    ${cap.sample ? `<div class="stack" style="gap:6px"><span>Das darf die KI sehen</span>${[['training', 'Training', 'Plan und letzte Einheiten'], ['nutrition', 'Ernährung', 'Kalorien und Protein der letzten 3 Tage'], ['health', 'Gesundheit', 'Schlaf, Ruhepuls, HRV der letzten 7 Tage']].map(([k, l, t]) => `<label class="switch"><span>${l}<br><span class="tiny">${t}</span></span><input type="checkbox" data-consent="${k}" ${(k === 'training' ? cd.training !== false : !!cd[k]) ? 'checked' : ''}></label>`).join('')}</div>` : ''}
     <label class="switch"><span>Coach-Gedächtnis<br><span class="tiny">Kurze Hinweise, die du bestätigst, fließen in künftige KI-Antworten ein.</span></span><input type="checkbox" id="cm" ${p.coachMemory ? 'checked' : ''}></label>
     <div class="list">${mem.map(m => `<div class="li static"><span class="grow small">${esc(m.text)}</span><button class="btn icon small ghost" data-del="${esc(m.id)}" aria-label="Vergessen">${icon('trash')}</button></div>`).join('') || '<p class="small muted">Nichts gemerkt.</p>'}</div>
     ${mem.length ? '<button class="btn ghost" data-all style="color:var(--err)">Alles vergessen</button>' : ''}
     <button class="btn ghost" data-clear>Chatverlauf dieser Sitzung leeren</button>
-    <p class="tiny">Fragen zur App und Trainingspläne laufen ohne KI direkt auf deinem Gerät. An Claude gesendet werden nur die freigegebenen Bereiche und nur bei einer freien Frage, wenn ein KI-Dienst verfügbar ist.</p>
-    <div class="card tight"><b>WhatsApp-Coach</b> <span class="pill">kommt mit der Server-Version</span><p class="small muted" style="margin-top:4px">Geplant: täglich um 12:00 eine kurze Nachricht (Uhrzeit änderbar, abschaltbar), Fragen per WhatsApp und Pläne, die direkt in der App landen. Dafür braucht STRIVON einen eigenen Server mit WhatsApp-Business-Anbindung – ${standalone() ? 'das ist noch nicht eingerichtet' : 'in dieser Claude-Version ist das noch nicht möglich'}.</p></div></div>`, { title: 'STRIVON-Coach · Einstellungen' });
+    <p class="tiny">Fragen zur App und Trainingspläne laufen ohne KI direkt auf deinem Gerät. An Claude gesendet werden nur die freigegebenen Bereiche und nur bei einer freien Frage, wenn ein KI-Dienst verfügbar ist.</p></div>`, { title: 'STRIVON-Coach · Einstellungen' });
   sh.el.querySelector('#cm').onchange = e => setPrefs({ coachMemory: e.target.checked });
   sh.el.querySelector('#cb-on').onchange = e => setPrefs({ coachBuddy: e.target.checked });
+  sh.el.querySelectorAll('[data-consent]').forEach(c => { c.onchange = () => setPrefs({ coachData: { training: true, ...(prefs().coachData || {}), [c.dataset.consent]: c.checked } }); });
   sh.el.onclick = e => {
     const d = e.target.closest('[data-del]'); const c = store.meta('coach', {});
     if (d) { store.setMeta('coach', { ...c, memory: (c.memory || []).filter(m => m.id !== d.dataset.del) }); d.closest('.li').remove(); }
     const ps = e.target.closest('[data-pos]');
     if (ps) { setPrefs({ coachPos: ps.dataset.pos }); sh.el.querySelectorAll('[data-pos]').forEach(b => b.setAttribute('aria-pressed', String(b === ps))); }
-    if (e.target.closest('[data-tour]')) { sh.close(); import('../coachtour.js').then(m => m.startTour({ force: true })); }
+    if (e.target.closest('[data-style]')) { sh.close(); import('./coachx.js').then(m => m.styleSheet(redraw)); }
     if (e.target.closest('[data-all]')) { store.setMeta('coach', { ...c, memory: [] }); sh.close(); toast('Gedächtnis geleert.'); }
     if (e.target.closest('[data-clear]')) { turns = []; wiz = null; sh.close(); redraw(); }
   };

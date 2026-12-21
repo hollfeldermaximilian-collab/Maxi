@@ -1,7 +1,7 @@
 // Öffentliche Startseite (Kap. 48) und geführtes Onboarding (Kap. 8).
-import { icon, esc, WORDMARK, toast, openSheet } from '../ui.js';
+import { icon, esc, LOGO, toast } from '../ui.js';
 import { app, profile, savePlan, regeneratePlan, setPrefs, prefs, setConsent, consent, V } from '../app.js';
-import { GOALS, LEVELS, EQUIPMENT_PRESETS, EQUIPMENT_NAMES, AVOID, estimateDay } from '../core/plan.js';
+import { EQUIPMENT_PRESETS, EQUIPMENT_NAMES, AVOID } from '../core/plan.js';
 import { WEEKDAYS, WEEKDAYS_LONG } from '../core/util.js';
 import { store } from '../store.js';
 import { cap, standalone, native } from '../platform.js';
@@ -14,16 +14,16 @@ import { normalize } from '../core/nutrition.js';
 const FEATURES = [
   ['dumbbell', 'Kraft', 'Plan aus Zeit, Erfahrung und Ausrüstung. Sätze in Sekunden erfassen, Pausentimer, Ersatzübungen, PRs und Replay.'],
   ['cube', '360°-Übungshandbuch', 'Drehbares 3D-Modell mit Phasen, Tempo und Technik-Pins – plus Textanleitung für jede Variante.'],
-  ['food', 'Ernährung · Premium', 'Suche, Barcode, Etikett- und Foto-Erkennung, Rezepte und Einkaufsliste. Zahlen jederzeit ausblendbar.'],
+  ['food', 'Ernährung', 'Suche, Barcode, Etikett- und Foto-Erkennung, Rezepte und Einkaufsliste. Zahlen jederzeit ausblendbar.'],
   ['run', 'Ausdauer', 'Läufe, Rad und Schwimmen erfassen oder als GPX/TCX importieren, Wettkampfpläne mit Taper.'],
   ['heart', 'Recovery', 'Schlaf, Ruhepuls und HRV mit Quelle. Ein Wert nur, wenn deine Baseline reicht.'],
-  ['users', 'Community · Premium', 'Freunde, geteilte Pläne, Challenges – jede Freigabe bewusst und widerrufbar.']
+  ['users', 'Freunde', 'Freunde, geteilte Pläne, Challenges – jede Freigabe bewusst und widerrufbar.']
 ];
 const FAQ = [
-  ['Was kostet STRIVON?', () => (native() ? 'Training ist kostenlos – ohne Werbung und ohne Begrenzung der Trainings. STRIVON Premium schaltet Ernährung (Essen, Rezepte, Essensplan) und Freunde/Community frei. Du kaufst es in der App über dein Apple-Konto (Monat, Jahr oder einmalig; Preise unter Profil › Premium). Niemand muss kaufen.' : standalone() ? 'Training ist kostenlos – ohne Werbung und ohne Begrenzung der Trainings. STRIVON Premium schaltet Ernährung (Essen, Rezepte, Essensplan) und Freunde/Community frei: 9,99 € im Monat, 84 € im Jahr oder 199,99 € einmalig, jeweils inkl. MwSt. Niemand muss kaufen. In der Beta gibt es Premium nur mit einem Code; kaufen ist noch nicht möglich.' : 'Training ist kostenlos; Premium (Ernährung, Freunde/Community) gibt es in der Web-App. In dieser Testversion in Claude ist alles offen.')],
+  ['Was kostet STRIVON?', 'Nichts. STRIVON ist komplett kostenlos – ohne Abo, ohne In-App-Käufe und ohne Werbung. Alle Funktionen sind für alle offen.'],
   ['Wo werden meine Daten gespeichert?', () => (standalone() ? 'In deinem kostenlosen STRIVON-Konto, verschlüsselt auf unserem eigenen Server – damit du sie auf jedem Gerät siehst. Wir geben sie an niemanden weiter und werten sie nicht aus. Export und vollständige Löschung des Kontos sind jederzeit im Profil möglich.' : 'In deinem Claude-Konto, in einer privaten Ablage, die nur du lesen kannst – auf jedem Gerät, auf dem du mit Claude angemeldet bist. Export und vollständige Löschung sind jederzeit im Profil möglich.')],
   ['Brauche ich ein Konto?', 'Ja. Ein kostenloses Konto sorgt dafür, dass deine Trainings, Mahlzeiten und Werte sicher gespeichert sind und auf jedem Gerät gleich aussehen. Du stimmst beim Erstellen ausdrücklich zu, dass wir sie dafür auf unserem Server speichern – weitergegeben werden sie nicht.'],
-  ['Funktioniert STRIVON mit Apple Health, Garmin oder Strava?', 'Noch nicht direkt. Diese Anbindungen brauchen eine native App bzw. eine Partnerfreigabe des Anbieters. Bis dahin kannst du GPX/TCX-Dateien importieren und Werte manuell erfassen. Der Status jeder Anbindung steht ehrlich im Integrations-Center.'],
+  ['Funktioniert STRIVON mit Apple Health, Garmin oder Strava?', () => (native() ? 'Apple Health: ja, direkt in der iPhone-App (du entscheidest, welche Werte). Strava, Polar, WHOOP, Oura, Fitbit und Withings lassen sich verbinden, sofern sie auf dem Server eingerichtet sind; Garmin, Suunto und Coros laufen über Strava. GPX/TCX-Dateien kannst du unter Ausdauer importieren.' : standalone() ? 'Apple Health: in der iPhone-App direkt, auf der Webseite über einen Kurzbefehl. Strava, Polar, WHOOP, Oura, Fitbit und Withings lassen sich verbinden, sofern sie auf dem Server eingerichtet sind; Garmin, Suunto und Coros laufen über Strava. GPX/TCX-Dateien kannst du unter Ausdauer importieren. Den Stand jeder Anbindung zeigt das Integrations-Center.' : 'In dieser Testversion in Claude nicht direkt. GPX/TCX-Dateien kannst du unter Ausdauer importieren, Werte manuell erfassen.')],
   ['Ersetzt STRIVON eine ärztliche oder therapeutische Beratung?', 'Nein. STRIVON stellt keine Diagnosen. Bei Schmerzen, Schwindel oder Beschwerden: Training abbrechen und fachliche Hilfe suchen.'],
   ['Sind die Übungsanleitungen geprüft?', 'Die Anleitungen sind redaktionelle Entwürfe und als solche gekennzeichnet. Sie werden vor einer offiziellen Veröffentlichung von Fachpersonen geprüft.']
 ];
@@ -33,10 +33,10 @@ export function welcome(el) {
   el.innerHTML = `<div class="landing">
     <section class="land-hero">
       <div>
-        <div class="wordmark">${WORDMARK}</div>
+        <div class="wordmark">${LOGO}</div>
         <p class="kicker" style="margin-top:10px">Trainieren · Essen · Erholen · Wachsen</p>
         <h1 style="margin-top:18px">Dein ganzes Training. Eine App.</h1>
-        <p class="lead">Training, Ernährung, Ausdauer, Erholung und Community in einer App – Training kostenlos, Premium für Ernährung und Community.</p>
+        <p class="lead">Training, Ernährung, Ausdauer, Erholung und Freunde in einer App – komplett kostenlos.</p>
         <div class="row" style="margin-top:24px">
           <a class="btn primary" href="#${startTarget()}">Kostenlos starten ${icon('right')}</a>
         </div>
@@ -62,7 +62,7 @@ export function welcome(el) {
       </div></section>
     <section><h2>Häufige Fragen</h2><div style="margin-top:8px">${FAQ.map(([q, a]) => `<details class="faq"><summary>${q}</summary><p>${typeof a === 'function' ? a() : a}</p></details>`).join('')}</div></section>
     <footer class="small muted" style="border-top:1px solid var(--line);padding-top:16px;display:flex;gap:16px;flex-wrap:wrap">
-      <a href="#help">Hilfe &amp; Support</a>${isWebBuild() && !isInstalled() ? '<a href="#install">Als App installieren</a>' : ''}<a href="#help-legal">Impressum &amp; Datenschutz</a><span>Training kostenlos, Premium für Ernährung und Community.</span>
+      <a href="#help">Hilfe &amp; Support</a>${isWebBuild() && !isInstalled() ? '<a href="#install">Als App installieren</a>' : ''}<a href="#help-legal">Impressum &amp; Datenschutz</a><span>Kostenlos, ohne Werbung.</span>
     </footer>
   </div>`;
 }

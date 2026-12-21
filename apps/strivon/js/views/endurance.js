@@ -1,13 +1,12 @@
 // Ausdauer (Kap. 21, 22, 23): Aktivitäten, GPX/TCX-Import, Routen mit Privatzone, Laufplan, Schuhe.
-// Live-GPS: auf der Webseite über #aufzeichnen-<sport> (views/gpsrec.js); im eingebetteten Claude-Fenster gesperrt → ehrlicher Hinweis.
 import { icon, esc, openSheet, toast, confirmDialog, lineChart, bars } from '../ui.js';
 import { store } from '../store.js';
 import { prefs, activities, grantXP, SPORTS, profile, mod } from '../app.js';
-import { localDate, addDays, uid, parseNum, startOfWeek, isoWeek, parseLocalDate, round, WEEKDAYS } from '../core/util.js';
+import { localDate, addDays, uid, parseNum, startOfWeek, isoWeek, parseLocalDate, round } from '../core/util.js';
 import { fmtNum, fmtDist, fmtDuration, fmtPace } from '../core/units.js';
 import { parseTrack, trackStats, applyPrivacy, routePath, toGPX, MAX_FILE_BYTES } from '../core/gpx.js';
 import { makeRacePlan } from '../core/plan.js';
-import { saveFile, standalone } from '../platform.js';
+import { saveFile } from '../platform.js';
 import { pageHead, delegate } from './common.js';
 import { sportOfActivity, sportInfo } from '../core/sports.js';
 import { go } from '../main.js';
@@ -191,10 +190,8 @@ export function endurance(el, param) {
     const wkKm = weeks.map(wk => { const e = addDays(wk, 7); const xs = acts.filter(a => a.date >= wk && a.date < e && a.distance_m); return { label: `KW${isoWeek(wk)}`, value: xs.length ? round(xs.reduce((s, a) => s + a.distance_m, 0) / 1000, 1) : null, title: xs.length ? `${fmtNum(xs.reduce((s, a) => s + a.distance_m, 0) / 1000, 1)} km` : 'keine Daten' }; });
     const sh = shoes();
     el.innerHTML = `${pageHead('Ausdauer', 'Laufen, Rad, Schwimmen und mehr', `<button class="btn primary" data-act="add">${icon('plus')}Erfassen</button>`)}
-      <div class="row" style="margin-bottom:12px"><label class="btn">${icon('upload')}GPX/TCX importieren<input type="file" id="en-f" accept=".gpx,.tcx,application/gpx+xml,application/xml,text/xml" hidden></label><a class="btn ghost" href="#datenimport">${icon('upload')}FIT, Apple Health, Strava …</a></div>
+      <div class="row" style="margin-bottom:12px"><label class="btn">${icon('upload')}GPX/TCX importieren<input type="file" id="en-f" accept=".gpx,.tcx,application/gpx+xml,application/xml,text/xml" hidden></label><a class="btn ghost" href="#training">${icon('list')}Workouts nach Sportart</a></div>
       <div id="en-imp"></div>
-      ${standalone() ? `<div class="row" style="margin-bottom:12px"><a class="btn" href="#aufzeichnen-run">${icon('pin')}Live mit GPS aufzeichnen</a><a class="btn ghost" href="#training">${icon('list')}Workouts nach Sportart</a></div>`
-        : `<p class="note" style="margin-bottom:14px">${icon('info', 'width="14" height="14"')} Live-GPS-Aufzeichnung ist im eingebetteten Fenster nicht möglich (Standortzugriff gesperrt). Auf der STRIVON-Webseite bzw. als App auf dem Home-Bildschirm geht es; sonst mit Uhr oder Handy aufzeichnen und die GPX/TCX-Datei importieren.</p>`}
       <div class="grid4"><div class="tile metric"><b>${week.length}</b><span>Einheiten diese Woche</span></div><div class="tile metric"><b>${fmtNum(week.reduce((s, a) => s + (a.distance_m || 0), 0) / 1000, 1)}</b><span>km diese Woche</span></div><div class="tile metric"><b>${fmtDuration(week.reduce((s, a) => s + (a.duration_sec || 0), 0))}</b><span>Zeit diese Woche</span></div></div>
       <div class="card" style="margin-top:12px"><h3>Kilometer pro Woche</h3><div style="margin-top:8px">${bars(wkKm)}</div></div>
       <div style="margin-top:12px">${racePlanCard()}</div>

@@ -34,7 +34,7 @@ export async function initCapabilities() {
 }
 
 // ---------- Eigene Webseite: Konto, Sync und KI über den STRIVON-Server (/konto/*) ----------
-// cap.server = {verfuegbar, providers{google,apple,email}, ki, push, community, health_import, user} – ohne Server alles false.
+// cap.server = {verfuegbar, providers{passwort,google,apple,email,code}, ki, push, community, health_import, user} – ohne Server alles false.
 let serverInit = null;
 async function initServer() {
   const S = await import('./server.js');
@@ -52,7 +52,7 @@ export function refreshAccount() { return standalone() ? initServer() : Promise.
 /** Kann dieses Gerät Push-Nachrichten bekommen? App: Apple Push (APNs) auf dem Server eingerichtet; Web: Web-Push (VAPID). */
 export function pushAvailable() { const p = cap.server?.push; return isNative() ? !!p?.apns : !!p?.vapid_public_key; }
 /** Bietet dieser Server Konten an? (mindestens ein Anmeldeweg eingerichtet) */
-export function accountsAvailable() { const p = cap.server?.verfuegbar && cap.server.providers; return !!(p && (p.passwort || p.google || p.apple || p.email)); }
+export function accountsAvailable() { const p = cap.server?.verfuegbar && cap.server.providers; return !!(p && (p.passwort || p.google || p.apple || p.email || p.code)); }
 
 /** Datei anbieten: Downloads-Fähigkeit, sonst Kopieren in die Zwischenablage. */
 export async function saveFile(filename, data, mime = 'application/json') {
@@ -70,11 +70,6 @@ export async function speak(text) {
   try { await cap.tts.speak(text, { language: 'de' }); return true; } catch { return false; }
 }
 
-/** Claude fragen. Gibt {text} oder wirft {code,message}. */
-export async function askClaude(input, opts = {}) {
-  if (!cap.sample) throw { code: 'unavailable', message: 'KI ist in dieser Ansicht nicht verfügbar.' };
-  return cap.sample(input, { cache: false, ...opts });
-}
 export async function askClaudeJSON(input, opts = {}) {
   if (!cap.sample) throw { code: 'unavailable', message: 'KI ist in dieser Ansicht nicht verfügbar.' };
   if (cap.sample.json) return cap.sample.json(input, opts);
@@ -82,9 +77,6 @@ export async function askClaudeJSON(input, opts = {}) {
   const m = r.text.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
   if (!m) throw { code: 'parse', message: 'Antwort war kein JSON.' };
   return JSON.parse(m[0]);
-}
-export async function sampleLimits() {
-  try { return cap.sample?.limits ? await cap.sample.limits() : {}; } catch { return {}; }
 }
 
 // ---------- Fremdbibliotheken: CDN (mit Integritätsprüfung, identisch zu npm) bzw. lokale Kopie ----------
@@ -139,9 +131,10 @@ export function loadLegal() {
 }
 /** true, wenn die App als eigene Webseite läuft (nicht in Claude). */
 export const standalone = () => !window.claude?.use;
-
-// ---------- STRIVON Premium (Ernährung, Freunde/Community) ----------
-/** Eigene Webseite: laut Server (/konto/status → abo.premium). In Claude gibt es keinen Server: Testversion, alles offen. */
-export function premium() { return standalone() ? !!cap.server?.abo?.premium : true; }
-/** Testversion in Claude (ohne Server, ohne Codes und Käufe)? */
-export function premiumTest() { return !standalone(); }
+/** Öffentliche Datenschutzerklärung (datenschutz.html, ohne Konto lesbar; auch Datenschutz-URL für den App Store).
+ *  Webseite: neben index.html · iPhone-App: auf dem STRIVON-Server (öffnet in Safari) · in Claude: null. */
+export function privacyUrl() {
+  if (!standalone()) return null;
+  if (isNative()) return nativeServer() ? `${nativeServer()}/datenschutz.html` : null;
+  return new URL('../datenschutz.html', import.meta.url).href;
+}

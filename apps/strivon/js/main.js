@@ -1,7 +1,7 @@
 // Einstieg: Boot, Navigation (Kap. 3), Hash-Router, Session-Leiste, Sync-Status.
 
 import { store, COLLS } from './store.js';
-import { cap, initCapabilities, onCap, premium } from './platform.js';
+import { cap, initCapabilities, onCap } from './platform.js';
 import { app, loadCatalog, profile, activeSession, prefs, applyA11y, applyTheme, vname } from './app.js';
 import { icon, esc, WORDMARK, toast, confirmDialog } from './ui.js';
 import { fmtDuration } from './core/units.js';
@@ -34,6 +34,7 @@ const VIEWS = {
   health: () => import('./views/health.js').then(m => m.health),
   coach: () => import('./views/coach.js').then(m => m.coach),
   community: () => import('./views/community.js').then(m => m.community),
+  chat: () => import('./views/chat.js').then(m => m.chatView),
   profile: () => import('./views/profile.js').then(m => m.profileView),
   einstellungen: () => import('./views/profile.js').then(m => m.settings),
   integrations: () => import('./views/profile.js').then(m => m.integrations),
@@ -62,29 +63,21 @@ const VIEWS = {
   // Training nach Sportart, eigene Workouts & Übungen (views/sport.js)
   sport: () => import('./views/sport.js').then(m => m.sportView),
   workout: () => import('./views/sport.js').then(m => m.workoutEditor),
-  // Live-Aufzeichnung & Datei-Import (views/gpsrec.js, views/imports.js)
-  aufzeichnen: () => import('./views/gpsrec.js').then(m => m.recordView),
-  datenimport: () => import('./views/imports.js').then(m => m.dataImportView),
   // Verbundene Apps (views/connections.js)
   verbindungen: () => import('./views/connections.js').then(m => m.connectionsView),
-  applehealth: () => import('./views/applehealth.js').then(m => m.appleHealthView),
-  // STRIVON Premium: Preise, Code aktivieren, Abo verwalten (views/premium.js)
-  premium: () => import('./views/premium.js').then(m => m.premiumView)
+  applehealth: () => import('./views/applehealth.js').then(m => m.appleHealthView)
 };
 // Routen ohne Konto-Profil erreichbar (öffentliche Inhalte)
 const PUBLIC = new Set(['welcome', 'onboarding', 'anmelden', 'konto', 'library', 'ex', 'help', 'install']);
 // Ohne Konto nur: Startseite, Konto erstellen/Anmelden, Hilfe (Impressum/Datenschutz), Installationsanleitung
 const NO_ACCOUNT = new Set(['welcome', 'anmelden', 'help', 'install']);
-// STRIVON Premium: ohne Premium zeigen diese Bereiche die Sperrseite (views/premium.js); Training bleibt frei
-const PREMIUM_ROUTES = new Set(['nutrition', 'recipes', 'essensplan', 'community']);
-const PREMIUM_NAV = new Set(['nutrition', 'community']);
 // Untere Leiste: fünf Reiter, „Essen“ in der Mitte. Kein Plus-Knopf – Essen erfassen läuft über den Essen-Reiter.
 const NAV = [
-  { r: 'today', label: 'Start', ic: 'home', match: ['today', 'calendar', 'profile', 'einstellungen', 'integrations', 'privacy', 'progress', 'help', 'install', 'monat', 'zusammenhaenge', 'zyklus', 'verbindungen', 'datenimport', 'applehealth', 'konto', 'health', 'coach', 'wochenfazit', 'premium'] },
-  { r: 'training', label: 'Training', ic: 'dumbbell', match: ['training', 'analysis', 'library', 'ex', 'session', 'replay', 'timer', 'orte', 'ziele', 'cooldown', 'skills', 'skill', 'planimport', 'laufziel', 'sport', 'workout', 'aufzeichnen', 'endurance', 'technik'] },
+  { r: 'today', label: 'Start', ic: 'home', match: ['today', 'calendar', 'profile', 'einstellungen', 'integrations', 'privacy', 'progress', 'help', 'install', 'monat', 'zusammenhaenge', 'zyklus', 'verbindungen', 'applehealth', 'konto', 'health', 'coach', 'wochenfazit'] },
+  { r: 'training', label: 'Training', ic: 'dumbbell', match: ['training', 'analysis', 'library', 'ex', 'session', 'replay', 'timer', 'orte', 'ziele', 'cooldown', 'skills', 'skill', 'planimport', 'laufziel', 'sport', 'workout', 'endurance', 'technik'] },
   { r: 'nutrition', label: 'Essen', ic: 'cutlery', match: ['nutrition', 'recipes', 'essensplan'] },
   { r: 'history', label: 'Verlauf', ic: 'clock', match: ['history', 'hist', 'act'] },
-  { r: 'community', label: 'Freunde', ic: 'users', match: ['community'] }
+  { r: 'community', label: 'Freunde', ic: 'users', match: ['community', 'chat'] }
 ];
 const SUBNAV = [
   { r: 'endurance', label: 'Ausdauer', ic: 'run' }, { r: 'health', label: 'Gesundheit', ic: 'heart' },
@@ -100,7 +93,9 @@ export function parseHash() {
   const i = h.search(/[-/]/); // #ansicht-param und #ansicht/param
   const name = i > 0 && VIEWS[h.slice(0, i)] && !VIEWS[h] ? h.slice(0, i) : h;
   const param = name === h ? null : h.slice(name.length + 1);
-  return VIEWS[name] ? { name, param } : { name: 'today', param: null };
+  if (VIEWS[name]) return { name, param };
+  history.replaceState(null, '', `${location.pathname}${location.search}#today`); // alte/unbekannte Adresse (z. B. #premium) → Start, auch in der Adresszeile
+  return { name: 'today', param: null };
 }
 
 export function go(route) {
@@ -117,16 +112,6 @@ function renderNav(name) {
     nav.dataset.built = '2';
     initNavLens(nav);
   }
-  // Kleines Schloss an Essen und Freunde, solange Premium fehlt (die Reiter bleiben sichtbar)
-  const locked = !premium();
-  for (const a of nav.querySelectorAll('a[data-r]')) {
-    if (!PREMIUM_NAV.has(a.dataset.r)) continue;
-    let b = a.querySelector('.nav-lock');
-    if (locked && !b) { b = document.createElement('span'); b.className = 'nav-lock'; b.innerHTML = icon('lock'); a.appendChild(b); }
-    if (!locked && b) b.remove();
-    a.classList.toggle('locked', locked);
-    if (locked) a.setAttribute('aria-label', `${a.textContent.trim()} – mit Premium`); else a.removeAttribute('aria-label');
-  }
   for (const a of nav.querySelectorAll('a[data-r]')) {
     const n = !a.classList.contains('sub') && NAV.find(x => x.r === a.dataset.r);
     if (n ? n.match.includes(name) : a.dataset.r === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -137,45 +122,86 @@ function renderNav(name) {
 
 // ---------- Glas-Linse der unteren Leiste (Handy) ----------
 // Drücken: die Linse wächst und glänzt. Halten und ziehen: sie folgt dem Finger, der Reiter darunter leuchtet auf.
-// Loslassen: sie rastet ein und öffnet den Reiter. Am Computer (Seitenleiste) ist sie aus.
+// Loslassen: sie rastet federnd ein und öffnet den Reiter. Am Computer (Seitenleiste) ist sie aus.
+// Bewegt wird sie mit Federn in requestAnimationFrame (nur transform) – keine CSS-Übergänge, die bei jedem
+// Fingerzug neu starten und ruckeln.
 const DESK = matchMedia('(min-width: 900px)');
-function placeLens(nav, el = nav.querySelector('a[data-r][aria-current=page]:not(.sub)')) {
-  const lens = nav.querySelector('.nav-lens');
-  if (!lens) return;
-  if (!el || DESK.matches || nav.hidden) { lens.style.opacity = '0'; return; }
-  const first = !lens.dataset.placed;
-  if (first) lens.classList.add('instant');
-  lens.style.setProperty('--lens-x', `${el.offsetLeft}px`);
-  lens.style.setProperty('--lens-w', `${el.offsetWidth}px`);
-  lens.style.opacity = '1';
-  lens.dataset.placed = '1';
-  if (first) requestAnimationFrame(() => requestAnimationFrame(() => lens.classList.remove('instant')));
+const CALM = matchMedia('(prefers-reduced-motion: reduce)');
+// [Steifigkeit, Dämpfung]: Folgen straff ohne Überschwingen, Drücken/Einrasten leicht federnd
+const SPRING = { follow: [1400, 75], press: [900, 48], settle: [420, 28], grow: [700, 30] };
+const lenses = new WeakMap();
+function lensOf(nav) {
+  let s = lenses.get(nav);
+  const el = nav.querySelector('.nav-lens');
+  if (!el) return null;
+  if (!s || s.el !== el) { s = { el, x: 0, w: 0, p: 0, vx: 0, vw: 0, vp: 0, tx: 0, tw: 0, tp: 0, mode: 'settle', raf: 0, last: 0, placed: false, held: false, shown: '' }; lenses.set(nav, s); }
+  return s;
+}
+function drawLens(s) {
+  const stretch = s.mode === 'follow' ? Math.min(Math.abs(s.vx) / 2600, 0.12) : 0; // schnelles Ziehen zieht die Linse etwas lang
+  const sx = 1 + 0.16 * s.p + stretch, sy = 1 + 0.2 * s.p - stretch * 0.4;
+  s.el.style.transform = `translate3d(${s.x.toFixed(2)}px,0,0) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
+  const w = `${s.w.toFixed(1)}px`;
+  if (w !== s.shown) { s.el.style.width = w; s.shown = w; }
+}
+function stepLens(s, now) {
+  let dt = Math.min(s.last ? (now - s.last) / 1000 : 1 / 60, 1 / 20);
+  s.last = now;
+  const [k, d] = SPRING[s.mode], [kp, dp] = SPRING.grow;
+  for (; dt > 0; dt -= 1 / 240) { // kleine Teilschritte: stabil auch bei hoher Dämpfung
+    const h = Math.min(dt, 1 / 240);
+    s.vx += (k * (s.tx - s.x) - d * s.vx) * h; s.x += s.vx * h;
+    s.vw += (k * (s.tw - s.w) - d * s.vw) * h; s.w += s.vw * h;
+    s.vp += (kp * (s.tp - s.p) - dp * s.vp) * h; s.p += s.vp * h;
+  }
+  const rest = Math.abs(s.tx - s.x) < 0.15 && Math.abs(s.vx) < 4 && Math.abs(s.tw - s.w) < 0.15 && Math.abs(s.vw) < 4 && Math.abs(s.tp - s.p) < 0.002 && Math.abs(s.vp) < 0.02;
+  if (rest && !s.held) { s.x = s.tx; s.w = s.tw; s.p = s.tp; s.vx = s.vw = s.vp = 0; }
+  drawLens(s);
+  s.raf = rest && !s.held ? 0 : requestAnimationFrame(t => stepLens(s, t));
+}
+function kickLens(s) {
+  if (CALM.matches) { s.x = s.tx; s.w = s.tw; s.p = 0; s.vx = s.vw = s.vp = 0; drawLens(s); return; }
+  if (!s.raf) { s.last = 0; s.raf = requestAnimationFrame(t => stepLens(s, t)); }
+}
+function placeLens(nav, el = nav.querySelector('a[data-r][aria-current=page]:not(.sub)'), { snap = false } = {}) {
+  const s = lensOf(nav);
+  if (!s) return;
+  if (!el || DESK.matches || nav.hidden) { s.el.style.opacity = '0'; s.placed = false; return; }
+  if (s.held) return; // solange der Finger auf der Leiste ist, führt er die Linse
+  s.tx = el.offsetLeft; s.tw = el.offsetWidth; s.tp = 0; s.mode = 'settle';
+  if (snap || !s.placed) { s.x = s.tx; s.w = s.tw; s.p = 0; s.vx = s.vw = s.vp = 0; drawLens(s); s.placed = true; }
+  s.el.style.opacity = '1';
+  kickLens(s);
 }
 function initNavLens(nav) {
-  const lens = nav.querySelector('.nav-lens');
+  const s = lensOf(nav);
+  if (!s) return;
   let press = null, swallowClick = false;
-  const items = () => [...nav.querySelectorAll('a[data-r]:not(.sub)')];
-  const follow = x => {
-    const rect = nav.getBoundingClientRect();
+  // Maße einmal beim Aufsetzen lesen – beim Ziehen wird nichts mehr gemessen
+  const measure = () => [...nav.querySelectorAll('a[data-r]:not(.sub)')].map(a => ({ a, l: a.offsetLeft, w: a.offsetWidth }));
+  const follow = clientX => {
+    const x = clientX - press.left;
     let best = null;
-    for (const a of items()) { const r = a.getBoundingClientRect(); const d = Math.abs(r.left + r.width / 2 - x); if (!best || d < best.d) best = { a, d, w: r.width }; }
+    for (const it of press.items) { const d = Math.abs(it.l + it.w / 2 - x); if (!best || d < best.d) best = { ...it, d }; }
     if (!best) return;
-    if (press.target !== best.a) { press.target = best.a; for (const a of items()) a.classList.toggle('hover', a === best.a); haptic(); }
-    const left = press.moved ? Math.min(Math.max(x - rect.left - best.w / 2, 4), rect.width - best.w - 4) : best.a.offsetLeft;
-    lens.style.setProperty('--lens-x', `${left}px`);
-    lens.style.setProperty('--lens-w', `${best.w}px`);
-    lens.style.opacity = '1';
+    if (press.target !== best.a) { press.target = best.a; for (const it of press.items) it.a.classList.toggle('hover', it.a === best.a); haptic(); }
+    s.tw = best.w;
+    s.tx = press.moved ? Math.min(Math.max(x - best.w / 2, 4), press.width - best.w - 4) : best.l;
+    kickLens(s);
   };
   nav.addEventListener('pointerdown', e => {
     if (DESK.matches || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    press = { id: e.pointerId, x0: e.clientX, moved: false, target: null };
+    const r = nav.getBoundingClientRect();
+    press = { id: e.pointerId, x0: e.clientX, moved: false, target: null, left: r.left, width: r.width, items: measure() };
+    if (!s.placed) placeLens(nav, undefined, { snap: true });
+    s.held = true; s.mode = 'press'; s.tp = 1; s.el.style.opacity = '1';
     nav.classList.add('pressing');
     follow(e.clientX);
   });
   nav.addEventListener('pointermove', e => {
     if (!press || e.pointerId !== press.id) return;
     if (!press.moved && Math.abs(e.clientX - press.x0) > 8) {
-      press.moved = true; nav.classList.add('dragging');
+      press.moved = true; s.mode = 'follow'; nav.classList.add('dragging');
       try { nav.setPointerCapture(e.pointerId); } catch { /* */ }
     }
     if (press.moved) follow(e.clientX);
@@ -183,19 +209,21 @@ function initNavLens(nav) {
   const end = (e, cancel) => {
     if (!press || e.pointerId !== press.id) return;
     const p = press; press = null;
+    s.held = false;
     nav.classList.remove('pressing', 'dragging');
-    for (const a of items()) a.classList.remove('hover');
+    for (const it of p.items) it.a.classList.remove('hover');
     if (p.moved && !cancel && p.target) {
       swallowClick = true; setTimeout(() => { swallowClick = false; }, 350);
+      placeLens(nav, p.target); // sofort zum Ziel einrasten, nicht erst nach dem Laden der Ansicht
       const href = p.target.getAttribute('href');
-      if (location.hash !== href) location.hash = href; else placeLens(nav);
+      if (location.hash !== href) location.hash = href;
     } else placeLens(nav);
   };
   nav.addEventListener('pointerup', e => end(e));
   nav.addEventListener('pointercancel', e => end(e, true));
   nav.addEventListener('click', e => { if (swallowClick) { e.preventDefault(); e.stopPropagation(); } }, true);
-  addEventListener('resize', () => placeLens(nav));
-  DESK.addEventListener?.('change', () => placeLens(nav));
+  addEventListener('resize', () => placeLens(nav, undefined, { snap: true }));
+  DESK.addEventListener?.('change', () => placeLens(nav, undefined, { snap: true }));
 }
 
 /** Ansicht zeichnen; dauert es länger als 150 ms, zeigt ein schmaler Balken oben den Fortschritt (loader.js). */
@@ -218,12 +246,11 @@ async function renderView() {
     renderGate(main, name); updateSessionBar(); updateBuddy(current, { hasRoute }); return;
   }
   try {
-    const locked = PREMIUM_ROUTES.has(name) && !premium();
-    const view = locked ? (await import('./views/premium.js')).paywallFor(name) : await VIEWS[name]();
+    const view = await VIEWS[name]();
     if (token !== renderToken) return;
     // Frischer Container je Ansicht: Listener einer alten Ansicht können nicht weiterfeuern.
     main.innerHTML = '';
-    const host = document.createElement('div'); host.className = 'view'; host.dataset.view = locked ? 'paywall' : name;
+    const host = document.createElement('div'); host.className = 'view'; host.dataset.view = name;
     main.appendChild(host);
     const r = await view(host, param);
     if (token !== renderToken) { if (typeof r === 'function') r(); return; }
@@ -241,7 +268,6 @@ async function renderView() {
   if (!param || name !== current?.name) window.scrollTo({ top: 0 });
 }
 
-export function currentRoute() { return current; }
 
 /** Gibt es diese Ansicht? (STRIVON-Coach zeigt nur Tipps/Links zu echten Bereichen) */
 export const hasRoute = n => !!VIEWS[n];
@@ -291,10 +317,9 @@ async function boot() {
   bar?.set(0.3).creep(0.55, 1200);
   store.loadScope(store.constructor.lastScope ? store.constructor.lastScope() : 'local');
   applyA11y();
-  // iOS-App: Statusleiste, Mitteilungen, Kauf-Updates, Apple-Health-Abgleich (im Web passiert hier nichts)
+  // iOS-App: Statusleiste, Mitteilungen, Apple-Health-Abgleich (im Web passiert hier nichts)
   if (isNative()) {
     initNative({ onOpenUrl: h => { location.hash = h; } }).catch(() => {});
-    import('./views/premium.js').then(m => m.initNativePremium()).catch(() => {});
     import('./views/applehealth.js').then(m => m.initNativeHealth()).catch(() => {});
   }
   initPWA(); // früh, damit das Installationsangebot (Android/Chrome) nicht verpasst wird
@@ -309,15 +334,6 @@ async function boot() {
     if (booted && (c === '*' || (c === 'meta' && !current))) render();
   });
   // Ansichten mit Farben im Markup (SVG-Muskelkarten) neu zeichnen; Live-Training, Coach und Einstellungen behalten ihren Zustand.
-  // Premium freigeschaltet bzw. abgelaufen: Schlösser und gesperrte Bereiche sofort aktualisieren
-  document.addEventListener('strivon:premium', () => {
-    lastPremium = premium();
-    if (lastPremium) store.releaseHold();
-    if (booted && current && (PREMIUM_ROUTES.has(current.name) || ['today', 'profile'].includes(current.name))) render();
-    else if (current) renderNav(current.name);
-  });
-  let lastPremium = premium(); // Konto/Status später geladen (z. B. langsames Netz): Stand angleichen
-  document.addEventListener('athvx:cap', () => { if (premium() !== lastPremium) { lastPremium = premium(); document.dispatchEvent(new CustomEvent('strivon:premium')); } });
   document.addEventListener('strivon:theme', () => { if (booted && current && !['session', 'einstellungen', 'coach'].includes(current.name)) render(); });
   setInterval(tick, 1000);
 
@@ -333,7 +349,6 @@ async function boot() {
   });
   // Rückkehr von der Anmeldung bei Google/Apple (#konto=angemeldet bzw. #konto=fehler-…)
   let login = null;
-  const kauf = /(?:^#|&)premium=(ok|abbruch)\b/.exec(location.hash)?.[1] || null;
   if (/(?:^#|&)konto=/.test(location.hash)) { try { login = (await import('./server.js')).anmeldeErgebnis(); } catch { login = null; } }
   initCapabilities();
   // Angemeldete sollen nie die Startseite sehen: ohne lokalen Stand kurz auf Konto & Sync warten.
@@ -343,20 +358,6 @@ async function boot() {
   const setHash = h => history.replaceState(null, '', `${location.pathname}${location.search}#${h}`);
   if (login?.ok) { setHash(profile() ? 'today' : 'onboarding'); setTimeout(() => toast(cap.server?.user?.email ? `Angemeldet als ${cap.server.user.email}` : 'Angemeldet.', { type: 'ok' }), 400); }
   else if (login) { (await import('./views/account.js')).setLoginError(login.code); setHash('anmelden'); }
-  // Rückkehr von der Bezahlseite (#premium=ok bzw. #premium=abbruch): Stand neu laden, ehrlich melden
-  if (kauf) {
-    setHash('premium');
-    if (kauf === 'abbruch') setTimeout(() => toast('Kauf abgebrochen – es wurde nichts abgebucht.'), 400);
-    else {
-      setTimeout(() => toast('Danke! Premium wird freigeschaltet, sobald die Zahlung bestätigt ist.', { type: 'ok', ms: 6000 }), 400);
-      (async () => {
-        const { syncAbo } = await import('./views/premium.js');
-        for (let i = 0; i < 6 && !premium(); i++) { await new Promise(r => setTimeout(r, 3000)); try { await syncAbo(); } catch { /* nächster Versuch */ } }
-        document.dispatchEvent(new CustomEvent('strivon:premium'));
-      })();
-    }
-  }
-  if (premium()) store.releaseHold();
   // Tipp auf die tägliche Coach-Nachricht (sw.js): passende Ansicht öffnen
   navigator.serviceWorker?.addEventListener('message', e => {
     if (e.data?.type !== 'strivon:push-oeffnen') return;
@@ -364,6 +365,7 @@ async function boot() {
   });
   bar?.set(0.8).creep(0.9, 900);
   booted = true;
+  import('./core/chatapi.js').then(m => m.initChatBadge()).catch(() => {}); // Punkt am Freunde-Reiter bei ungelesenen Chats
   // Abdeckung aus <main> lösen: render() leert <main>, der Balken bleibt stehen, bis die erste Ansicht fertig ist.
   if (bootEl) document.body.appendChild(bootEl);
   await render();

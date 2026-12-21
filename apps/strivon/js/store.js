@@ -32,9 +32,10 @@ class Store {
     this.scope = scope;
     for (const c of COLLS) { this.data[c] = lsGet(this.key(c), {}); this.bump(c); }
     this.outbox = lsGet(this.key('_outbox'), []);
+    for (const o of this.outbox) delete o.hold; // ältere Versionen hielten Ernährungs-Uploads zurück – jetzt alles frei
     this.tomb = lsGet(this.key('_tomb'), {});
     this.synced = lsGet(this.key('_synced'), {});
-    this.status.pending = this.outbox.filter(x => !x.hold).length;
+    this.status.pending = this.outbox.length;
     lsSet(`${LS}:lastScope`, scope);
     this.emit('*');
   }
@@ -199,7 +200,7 @@ class Store {
     this.outbox = this.outbox.filter(o => !(o.c === c && o.id === id));
     this.outbox.push({ c, id, op, at: Date.now(), tries: 0 });
     lsSet(this.key('_outbox'), this.outbox);
-    this.status.pending = this.outbox.filter(x => !x.hold).length;
+    this.status.pending = this.outbox.length;
     this.emit('status');
     clearTimeout(this.flushTimer);
     this.flushTimer = setTimeout(() => this.flush(), 400);
@@ -212,7 +213,6 @@ class Store {
       let i = 0;
       while (i < this.outbox.length) {
         const o = this.outbox[i];
-        if (o.hold) { i++; continue; } // wartet auf Premium (Ernährung) – blockiert den Rest nicht
         if (o.retryAt && o.retryAt > Date.now()) break;
         try {
           const ref = this.db.doc(`${this.path(o.c)}/${o.id}`);
@@ -225,8 +225,6 @@ class Store {
           if (o.op === 'delete') delete this.synced[`${o.c}/${o.id}`]; else this.synced[`${o.c}/${o.id}`] = 1;
           this.status.lastSync = new Date().toISOString(); this.status.error = null; this.status.failed = 0;
         } catch (e) {
-          // Ohne STRIVON Premium nimmt der Server keine Ernährungsdaten an (402): lokal behalten, später nachreichen
-          if (e?.code === 'premium_noetig') { o.hold = 'premium'; i++; this.status.held = this.outbox.filter(x => x.hold).length; continue; }
           o.tries++; o.retryAt = Date.now() + Math.min(60000, 1000 * 2 ** o.tries);
           this.status.failed = this.outbox.filter(x => x.tries).length;
           this.status.error = `Upload ausstehend (${e?.code || e?.message || 'Netz'}) – Daten bleiben lokal gesichert.`;
@@ -235,19 +233,10 @@ class Store {
           break;
         } finally {
           lsSet(this.key('_outbox'), this.outbox); lsSet(this.key('_synced'), this.synced);
-          this.status.pending = this.outbox.filter(x => !x.hold).length; this.emit('status');
+          this.status.pending = this.outbox.length; this.emit('status');
         }
       }
     } finally { this.flushing = false; }
-  }
-
-  /** Nach dem Freischalten von Premium: zurückgehaltene Ernährungs-Uploads erneut senden. */
-  releaseHold() {
-    let n = 0;
-    for (const o of this.outbox) if (o.hold) { delete o.hold; o.tries = 0; delete o.retryAt; n++; }
-    this.status.held = 0;
-    if (n) { lsSet(this.key('_outbox'), this.outbox); this.flush(); }
-    return n;
   }
 
   // ---------- Ereignisse ----------

@@ -34,7 +34,7 @@
 /* Start (index.html #boot): Vollbild-Abdeckung, bis die erste Ansicht fertig ist */
 #boot.boot { position: fixed; inset: 0; z-index: 55; min-height: 0; margin: 0; background: var(--bg, #050505);
   display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; transition: opacity .18s ease; }
-#boot.boot .logo-mark { width: 64px; height: 64px; }
+#boot.boot .logo-stack { width: auto; height: 104px; color: var(--ink, #fff); }
 #boot.boot .ldb { width: min(240px, 64vw); opacity: 1; }
 #boot.boot.boot-out { opacity: 0; pointer-events: none; }
 /* Vorlauf ohne Skript: Spur füllt sich langsam bis 30 % (HTML/CSS geladen), danach übernimmt loader.js */

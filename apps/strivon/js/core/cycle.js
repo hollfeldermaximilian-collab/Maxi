@@ -4,7 +4,6 @@
 
 import { addDays, daysBetween, mean, sd, round } from './util.js';
 
-export const CYCLE_VERSION = 'cycle-1.0';
 export const PLAUSIBLE = [15, 60];   // Zykluslängen außerhalb gelten als Lücke/Eingabefehler und zählen nicht
 export const MAX_CYCLES = 6;         // Mittelwert über die letzten bis zu 6 Zyklen
 export const MID_OFFSET = 14;        // Zyklusmitte ≈ 14 Tage vor der nächsten Periode (Lehrbuchwert, individuell verschieden)

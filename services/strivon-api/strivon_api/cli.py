@@ -5,12 +5,13 @@
   python -m strivon_api.cli gesund            Datenbank erreichbar? (Exit-Code 0/1)
   python -m strivon_api.cli testmail ADRESSE  Test-E-Mail über das eingetragene Postfach
   python -m strivon_api.cli vapid-neu         neue Push-Schlüssel (alle Geräte müssen Push neu einschalten)
-  python -m strivon_api.cli code neu monat|lifetime [ANZAHL] [NOTIZ]   neue Einmal-Codes (Klartext nur jetzt sichtbar)
-  python -m strivon_api.cli code liste        alle Codes (Kennung, Art, benutzt, angelegt, Notiz) – ohne Klartext
-  python -m strivon_api.cli code sperren KENNUNG|CODE                   Code sperren (Kennung aus `code liste`)
-  python -m strivon_api.cli premium E-MAIL monat|lifetime|aus           Premium von Hand vergeben oder entziehen
-  python -m strivon_api.cli bezahlung         Stand von Stripe/Verkauf (ohne Geheimnisse)
-  python -m strivon_api.cli ios               Stand der iOS-App: Bundle-ID, Push (APNs), Käufe über Apple
+  python -m strivon_api.cli code neu ANZAHL [NOTIZ]      neue Zugangscodes für Testkonten (Klartext nur jetzt sichtbar)
+  python -m strivon_api.cli code liste        alle Codes (Kennung, Zustand, Konto, zuletzt, erratbar, Notiz) – ohne Klartext
+  python -m strivon_api.cli code sperren KENNUNG|CODE    Code sperren (Kennung aus `code liste`)
+  python -m strivon_api.cli chat meldungen [alle]        gemeldete Chat-Nachrichten und Einmal-Fotos (offene bzw. alle)
+  python -m strivon_api.cli chat meldung ID loeschen|erledigt   gemeldete Nachricht löschen bzw. Meldung abhaken
+  python -m strivon_api.cli chat meldung ID bild         gemeldetes Foto als Bilddaten ausgeben (> datei.jpg)
+  python -m strivon_api.cli ios               Stand der iOS-App: Bundle-ID, Push (APNs), Anmeldung mit Apple
   python -m strivon_api.cli apns-test E-MAIL  Test-Mitteilung an alle iPhones dieses Kontos (über APNs)
 """
 from __future__ import annotations
@@ -19,7 +20,7 @@ import datetime as dt
 import json
 import sys
 
-from . import apns, appstore, billing, db, integrations, mail, push
+from . import apns, chat, codes, db, integrations, mail, push
 from .config import settings
 
 
@@ -36,10 +37,9 @@ def status() -> dict:
         "health_kurzbefehl": bool(s.health_shortcut_url),
         "moderatoren": len(s.moderators),
         "verbindungen": integrations.configured(),
-        "premium": {"verkauf": s.verkauf, "stripe": s.stripe, "preise": billing.PREISE},
+        "codes": {},
         "ios": {"bundle_id": s.ios_bundle_id, "apns": s.apns, "apns_sandbox": s.apns_sandbox,
-                "apple_anmeldung": s.configured and bool(s.ios_bundle_id), "apple_web": s.apple, "iap": s.apple_iap, "iap_umgebung": s.apple_iap_umgebung,
-                "produkte": list(appstore.PRODUKTE)},
+                "apple_anmeldung": s.configured and bool(s.ios_bundle_id), "apple_web": s.apple},
     }
     if s.configured:
         try:
@@ -53,14 +53,14 @@ def status() -> dict:
                 out["ki"]["monat_kosten_usd"] = round(float(m["cost_usd"]), 2) if m else 0.0
                 out["verbunden"] = {r["provider"]: r["n"] for r in c.execute(
                     "SELECT provider, count(*) AS n FROM connections GROUP BY provider").fetchall()}
-                out["premium"].update(c.execute(
-                    """SELECT (SELECT count(DISTINCT user_id) FROM entitlements WHERE until IS NULL OR until > now()) AS aktiv,
-                              (SELECT count(*) FROM codes WHERE NOT disabled AND uses < max_uses) AS codes_frei,
-                              (SELECT count(*) FROM codes WHERE uses > 0) AS codes_benutzt""").fetchone())
-                out["ios"].update(c.execute(
-                    """SELECT (SELECT count(*) FROM push_subs WHERE art = 'apns' AND aktiv) AS iphones,
-                              (SELECT count(*) FROM apple_transactions WHERE revoked_at IS NULL
-                                 AND (expires_at IS NULL OR expires_at > now())) AS apple_kaeufe_aktiv""").fetchone())
+                liste = codes.listing(c)
+                out["codes"] = {"aktiv": sum(r["zustand"] == "aktiv" for r in liste),
+                                "mit_konto": sum(r["gebunden"] for r in liste),
+                                "erratbar_aktiv": sum(r["erratbar"] and r["zustand"] == "aktiv" for r in liste)}
+                out["chat_meldungen_offen"] = c.execute(
+                    "SELECT count(*) AS n FROM chat_meldungen WHERE erledigt_at IS NULL").fetchone()["n"]
+                out["ios"]["iphones"] = c.execute(
+                    "SELECT count(*) AS n FROM push_subs WHERE art = 'apns' AND aktiv").fetchone()["n"]
             out["datenbank"] = True
         except Exception as e:  # noqa: BLE001
             out["datenbank"] = False
@@ -92,17 +92,18 @@ def bericht(st: dict) -> str:
         + (f" · fertiger Kurzbefehl: {'hinterlegt' if st.get('health_kurzbefehl') else 'keiner (Bauanleitung in der App; strivon kurzbefehl LINK)'}"
            if st["health_import"] else ""),
     ]
-    p = st.get("premium") or {}
-    zeilen.append("Premium: Verkauf " + ("an" if p.get("verkauf") else "aus (Beta – Zugang nur per Code)")
-                  + f" · Stripe {'eingerichtet' if p.get('stripe') else 'nicht eingerichtet'}"
-                  + (f" · {p['aktiv']} Person(en) mit Premium · Codes: {p['codes_frei']} frei, {p['codes_benutzt']} benutzt"
-                     if "aktiv" in p else ""))
+    k = st.get("codes") or {}
+    if k:
+        zeilen.append(f"Testzugänge per Code: {k['aktiv']} aktiv, {k['mit_konto']} mit Konto"
+                      + (f" · {k['erratbar_aktiv']} davon erratbar (reine Namen – besser sperren: strivon code liste)"
+                         if k["erratbar_aktiv"] else "") + " · neue: strivon code neu ANZAHL")
+    if st["community"] and "chat_meldungen_offen" in st:
+        zeilen.append(f"Freunde-Chats: an · offene Meldungen: {st['chat_meldungen_offen']}"
+                      + (" (strivon chat meldungen)" if st["chat_meldungen_offen"] else ""))
     i = st.get("ios") or {}
     if i:
         zeilen.append(f"iOS-App ({i['bundle_id']}): Push {'eingerichtet' if i['apns'] else 'nicht eingerichtet'}"
-                      + (f" ({i.get('iphones', 0)} iPhone(s))" if i["apns"] else "")
-                      + " · Käufe über Apple " + (f"an ({i['iap_umgebung']})" if i["iap"] else "aus")
-                      + " · einrichten: strivon ios")
+                      + (f" ({i.get('iphones', 0)} iPhone(s))" if i["apns"] else "") + " · einrichten: strivon ios")
     alle = integrations.PROVIDERS
     an = [f"{alle[k].name} ({st.get('verbunden', {}).get(k, 0)} verbunden)" for k in st.get("verbindungen", [])]
     zeilen.append("Verbundene Apps: " + (", ".join(an) if an else "keine eingerichtet")
@@ -141,8 +142,10 @@ def main(argv: list[str]) -> int:
             v = push.vapid(c, regenerate=True)
         print(v["public_key"])
         return 0
-    if cmd in ("code", "premium", "bezahlung"):
-        return premium_cmd(cmd, argv[1:])
+    if cmd == "code":
+        return code_cmd(argv[1:])
+    if cmd == "chat":
+        return chat_cmd(argv[1:])
     if cmd == "ios":
         print(ios_bericht(status()))
         return 0
@@ -165,10 +168,7 @@ def ios_bericht(st: dict) -> str:
         + (" · ALLE Geräte über die Sandbox (STRIVON_APNS_SANDBOX=an)" if i["apns_sandbox"] else ""),
         "Mit Apple anmelden in der App: " + ("an (App ID braucht „Sign in with Apple“)" if i["apple_anmeldung"] else "aus")
         + " · im Web: " + ("eingerichtet" if i["apple_web"] else "nicht eingerichtet (strivon anmeldung apple)"),
-        "Käufe über Apple (StoreKit 2): " + (f"an – Umgebung: {i['iap_umgebung']}" if i["iap"] else "aus")
-        + (f" · {i.get('apple_kaeufe_aktiv', 0)} laufende(r) Kauf/Käufe" if "apple_kaeufe_aktiv" in i else ""),
-        "Produkt-IDs (in App Store Connect anlegen): " + ", ".join(i["produkte"]),
-        f"Adresse für App Store Server Notifications (V2): https://{host}/konto/abo/apple/benachrichtigung",
+        f"Datenschutzerklärung für App Store Connect: https://{host}/datenschutz.html",
     ]
     if not st["konten"]:
         zeilen.insert(0, "Konten: aus – zuerst Konten einrichten (malinpaulainvestieren update).")
@@ -220,81 +220,86 @@ def _db_bereit() -> bool:
     return True
 
 
-def premium_cmd(cmd: str, args: list[str]) -> int:
-    """Codes und Premium von Hand (nur für den Betreiber, im Container)."""
-    if cmd == "bezahlung":
-        s = settings()
-        print(json.dumps({"verkauf": s.verkauf, "stripe": s.stripe, "schluessel": bool(s.stripe_secret_key),
-                          "testmodus": s.stripe_secret_key.startswith(("sk_test_", "rk_test_")),
-                          "webhook_geheimnis": bool(s.stripe_webhook_secret),
-                          "preise": {"monat": bool(s.stripe_price_monat), "jahr": bool(s.stripe_price_jahr),
-                                     "lifetime": bool(s.stripe_price_lifetime)},
-                          "webhook_pfad": "/konto/abo/webhook", "ereignisse": list(billing.EREIGNISSE)},
-                         ensure_ascii=False, indent=2))
-        return 0
+def code_cmd(args: list[str]) -> int:
+    """Zugangscodes für Testkonten (nur für den Betreiber, im Container)."""
     if not _db_bereit():
         return 1
     sub = args[0] if args else ""
     with db.conn() as c:
         db.migrate(c)
-        billing.load_seed(c)
-        if cmd == "code" and sub == "neu":
-            art = args[1] if len(args) > 1 else ""
+        codes.load_seed(c)
+        if sub == "neu":
             try:
-                anzahl = int(args[2]) if len(args) > 2 else 1
+                anzahl = int(args[1]) if len(args) > 1 else 1
             except ValueError:
                 anzahl = 0
-            if art not in ("monat", "lifetime") or not 1 <= anzahl <= 500:
-                print("Aufruf: code neu monat|lifetime [ANZAHL 1–500] [NOTIZ]", file=sys.stderr)
+            if not 1 <= anzahl <= 500:
+                print("Aufruf: code neu ANZAHL [NOTIZ]  (ANZAHL 1–500)", file=sys.stderr)
                 return 2
-            notiz = " ".join(args[3:])[:200] or None
-            for code in billing.create_codes(c, art, anzahl, notiz):
+            for code in codes.create_codes(c, anzahl, " ".join(args[2:])[:200] or None):
                 print(code)
             return 0
-        if cmd == "code" and sub == "liste":
-            rows = c.execute("SELECT hash, prefix, kind, max_uses, uses, disabled, expires_at, note, created_at FROM codes "
-                             "ORDER BY created_at, hash").fetchall()
-            print(f"{'Kennung':<12} {'Art':<9} {'benutzt':<8} {'Zustand':<10} {'angelegt':<11} Notiz")
+        if sub == "liste":
+            rows = codes.listing(c)
+            print(f"{'Kennung':<12} {'Zustand':<10} {'Konto':<6} {'zuletzt':<11} {'angelegt':<11} Notiz")
             for r in rows:
-                zustand = ("gesperrt" if r["disabled"] else "verbraucht" if r["uses"] >= r["max_uses"]
-                           else "abgelaufen" if r["expires_at"] and r["expires_at"] <= dt.datetime.now(dt.UTC) else "frei")
-                print(f"{(r['prefix'] or r['hash'][:10]):<12} {r['kind']:<9} {r['uses']}/{r['max_uses']:<6} {zustand:<10} "
-                      f"{r['created_at']:%Y-%m-%d}  {r['note'] or ''}")
-            print(f"{len(rows)} Code(s); Klartext ist nirgends gespeichert.")
+                zuletzt = f"{r['zuletzt']:%Y-%m-%d}" if r["zuletzt"] else "-"
+                print(f"{r['kennung']:<12} {r['zustand']:<10} {'ja' if r['gebunden'] else 'nein':<6} {zuletzt:<11} "
+                      f"{r['angelegt']:%Y-%m-%d}  {r['notiz']}{'  ⚠ ERRATBAR (reiner Name)' if r['erratbar'] else ''}")
+            print(f"{len(rows)} Code(s); Klartext ist nirgends gespeichert. Ein Code meldet immer dasselbe Testkonto an.")
+            if any(r["erratbar"] and r["zustand"] == "aktiv" for r in rows):
+                print("Hinweis: Erratbare Codes (reine Vornamen) sind als Anmeldung unsicher – sperren mit: code sperren KENNUNG")
             return 0
-        if cmd == "code" and sub == "sperren":
+        if sub == "sperren":
             ziel = args[1] if len(args) > 1 else ""
-            row = billing.find_code(c, ziel) if ziel else None
-            if not row and ziel:
-                h = ziel.strip().lower()
-                treffer = c.execute("SELECT hash FROM codes WHERE prefix = %s OR (length(%s) >= 6 AND hash LIKE %s)",
-                                    (ziel.strip().upper(), h, h + "%")).fetchall()
-                if len(treffer) > 1:
-                    print("Mehrdeutig – bitte mehr Zeichen angeben.", file=sys.stderr)
-                    return 1
-                row = treffer[0] if treffer else None
+            row = codes.find_for_cli(c, ziel) if ziel else None
+            if row == "mehrdeutig":
+                print("Mehrdeutig – bitte mehr Zeichen angeben.", file=sys.stderr)
+                return 1
             if not row:
                 print("Kein solcher Code.", file=sys.stderr)
                 return 1
             c.execute("UPDATE codes SET disabled = true WHERE hash = %s", (row["hash"],))
-            print("Gesperrt.")
+            c.execute("""DELETE FROM sessions WHERE user_id IN (SELECT user_id FROM identities
+                         WHERE provider = %s AND subject = %s)""", (codes.PROVIDER, row["hash"]))
+            print("Gesperrt (laufende Sitzungen dieses Testkontos beendet).")
             return 0
-        if cmd == "premium":
-            email, art = (args + ["", ""])[:2]
-            u = c.execute("SELECT id FROM users WHERE lower(email) = lower(%s)", (email.strip(),)).fetchone()
-            if not u or art not in ("monat", "lifetime", "aus"):
-                print("Aufruf: premium E-MAIL monat|lifetime|aus (Konto mit dieser E-Mail muss existieren)", file=sys.stderr)
-                return 1 if art in ("monat", "lifetime", "aus") else 2
-            if art == "aus":
-                n = billing.revoke(c, u["id"])
-                print(f"Premium entzogen ({n} Freischaltung(en) per Code/Betreiber entfernt).")
-            else:
-                billing.grant(c, u["id"], art, "betreiber")
-            st = billing.state(c, u["id"])
-            print("Stand: " + ("Premium Lifetime" if st["lifetime"] else f"Premium bis {st['bis']}" if st["premium"] else "Free"))
-            if st["abo_laeuft"]:
-                print("Hinweis: Es läuft ein bezahltes Stripe-Abo – kündigen/erstatten nur im Stripe-Dashboard.")
+    print(__doc__)
+    return 2
+
+
+def chat_cmd(args: list[str]) -> int:
+    """Moderation der Freunde-Chats: gemeldete Texte und Einmal-Fotos."""
+    if not _db_bereit():
+        return 1
+    with db.conn() as c:
+        db.migrate(c)
+        if args[:1] == ["meldungen"]:
+            rows = chat.meldungen(c, alle=args[1:2] == ["alle"])
+            for r in rows:
+                inhalt = (f"Text: {r['text']}" if r["text"] is not None
+                          else "Einmal-Foto (anzeigen: chat meldung ID bild)" if r["bild"]
+                          else f"{'Einmal-Foto' if r['art'] == 'foto' else 'Text'} – Kopie nach der Prüfung gelöscht")
+                print(f"#{r['id']} {r['zeit']:%Y-%m-%d %H:%M} · gemeldet: {r['gemeldet'] or '-'} · Grund: {r['grund'] or '-'}"
+                      + (" · erledigt" if r["erledigt"] else "") + ("" if r["nachricht_noch_da"] else " · Nachricht schon gelöscht"))
+                print(f"    {inhalt}")
+            print(f"{len(rows)} Meldung(en)." + (" Bearbeiten: chat meldung ID loeschen|erledigt" if rows else ""))
             return 0
+        if args[:1] == ["meldung"] and len(args) >= 3 and args[1].isdigit():
+            rid, aktion = int(args[1]), args[2]
+            if aktion == "bild":
+                bild = chat.meldung_bild(c, rid)
+                if not bild:
+                    print("Zu dieser Meldung gibt es kein Bild.", file=sys.stderr)
+                    return 1
+                sys.stdout.buffer.write(bild[1])
+                return 0
+            if aktion in ("loeschen", "erledigt"):
+                if not chat.meldung_erledigen(c, rid, loeschen=aktion == "loeschen"):
+                    print("Keine solche Meldung.", file=sys.stderr)
+                    return 1
+                print("Nachricht gelöscht, Meldung erledigt." if aktion == "loeschen" else "Meldung erledigt.")
+                return 0
     print(__doc__)
     return 2
 

@@ -29,21 +29,20 @@
 #   malinpaulainvestieren strivon kurzbefehl LINK      fertigen Apple-Health-Kurzbefehl (iCloud-Link) für alle hinterlegen
 #                                                      (--aus = entfernen; die App zeigt dann wieder die Bauanleitung)
 #
-# STRIVON Premium (Training kostenlos; Ernährung und Freunde/Community mit Premium). Beta: Verkauf aus, nur Codes.
-#   malinpaulainvestieren strivon code neu monat 5     5 neue Einmal-Codes für 1 Monat (lifetime = für immer);
-#                                                      die Codes erscheinen nur jetzt – gleich notieren
-#   malinpaulainvestieren strivon code liste           alle Codes: Kennung, Art, benutzt, Datum (ohne Klartext)
-#   malinpaulainvestieren strivon code sperren KENNUNG Code sperren (Kennung aus der Liste oder der Code selbst)
-#   malinpaulainvestieren strivon premium a@b.de monat|lifetime|aus   Premium von Hand vergeben/entziehen
-#   malinpaulainvestieren strivon bezahlung            Stripe einrichten (fragt Schlüssel, Webhook-Geheimnis, Preis-IDs;
-#                                                      zeigt die Webhook-Adresse; --aus = Stripe-Daten entfernen)
-#   malinpaulainvestieren strivon verkauf an|aus       Kaufen in der App freigeben (nur mit Stripe) bzw. wieder sperren
+# STRIVON ist kostenlos. Testkonten melden sich mit einem Zugangscode an (ein Code = immer dasselbe Testkonto):
+#   malinpaulainvestieren strivon code neu 5 [NOTIZ]   5 neue Zugangscodes – erscheinen nur jetzt, gleich notieren
+#   malinpaulainvestieren strivon code liste           alle Codes: Kennung, Zustand, Konto, zuletzt, erratbar (ohne Klartext)
+#   malinpaulainvestieren strivon code sperren KENNUNG Code sperren und das Testkonto abmelden
 #
-# iOS-App (App Store): Push über APNs, Käufe über Apple (StoreKit 2, unabhängig von `verkauf`), Anmeldung in der App.
-#   malinpaulainvestieren strivon ios                  einrichten: Bundle-ID, APNs-Key (Key ID, Team ID, .p8), Umgebung
-#                                                      der Käufe; zeigt die Adresse für App Store Server Notifications
+# Freunde-Chats (Einmal-Fotos): gemeldete Inhalte prüfen
+#   malinpaulainvestieren strivon chat meldungen [alle]          offene (bzw. alle) Meldungen
+#   malinpaulainvestieren strivon chat meldung ID loeschen|erledigt   Nachricht löschen bzw. Meldung abhaken
+#   malinpaulainvestieren strivon chat meldung ID bild > bild.jpg     gemeldetes Foto ansehen (Datei danach löschen)
+#
+# iOS-App (App Store): Push über APNs, Anmeldung in der App.
+#   malinpaulainvestieren strivon ios                  einrichten: Bundle-ID, APNs-Key (Key ID, Team ID, .p8)
 #   malinpaulainvestieren strivon ios stand            nur den Stand anzeigen
-#   malinpaulainvestieren strivon ios --aus            APNs-Schlüssel entfernen und Käufe über Apple abschalten
+#   malinpaulainvestieren strivon ios --aus            APNs-Schlüssel entfernen
 #   malinpaulainvestieren strivon apns test a@b.de     Test-Mitteilung an alle iPhones dieses Kontos
 #
 # Jede Änderung wird vorher von Caddy geprüft; startet der Webserver danach nicht, wird sie zurückgenommen.
@@ -686,17 +685,17 @@ cmd_verbindung() {
   konten_neustart
 }
 
-# ------------------------------------------------------------------ STRIVON Premium
+# ------------------------------------------------------------------ Testzugänge, Chat-Meldungen
 cmd_code() {
   need_root; need_install
   case "${1:-}" in
     neu)
-      case "${2:-}" in monat|lifetime) ;; *) die "Art angeben: malinpaulainvestieren strivon code neu monat|lifetime [ANZAHL]" ;; esac
-      [[ "${3:-1}" =~ ^[0-9]{1,3}$ ]] && [ "${3:-1}" -ge 1 ] && [ "${3:-1}" -le 500 ] || die "Anzahl 1 bis 500."
-      printf '%sNeue Einmal-Codes (%s)%s – nur jetzt sichtbar, gespeichert ist nur eine Prüfsumme:\n' "$B" "$2" "$N"
-      "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli code neu "$2" "${3:-1}" "${@:4}" \
+      [[ "${2:-}" =~ ^[0-9]{1,3}$ ]] && [ "$2" -ge 1 ] && [ "$2" -le 500 ] \
+        || die "Anzahl 1 bis 500 angeben: malinpaulainvestieren strivon code neu 5 [NOTIZ]"
+      printf '%sNeue Zugangscodes für Testkonten%s – nur jetzt sichtbar, gespeichert ist nur eine Prüfsumme:\n' "$B" "$N"
+      "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli code neu "$2" "${@:3}" \
         || die "Konnte keine Codes anlegen (läuft der Konten-Dienst? malinpaulainvestieren strivon konten)"
-      info "Jeder Code funktioniert genau einmal. Einlösen: App › Profil › Code aktivieren." ;;
+      info "Anmelden: App › Anmelden › Mit Testcode anmelden. Ein Code meldet immer dasselbe Testkonto an." ;;
     liste) "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli code liste || die "Konten-Dienst antwortet nicht." ;;
     sperren)
       [ -n "${2:-}" ] || die "Kennung oder Code angeben: malinpaulainvestieren strivon code sperren STRV-AB12"
@@ -705,66 +704,22 @@ cmd_code() {
   esac
 }
 
-cmd_premium() {
+cmd_chat() {
   need_root; need_install
-  valid_email "${1:-}" || die "E-Mail angeben: malinpaulainvestieren strivon premium a@b.de monat|lifetime|aus"
-  case "${2:-}" in monat|lifetime|aus) ;; *) die "monat, lifetime oder aus angeben" ;; esac
-  "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli premium "$1" "$2" || die "Nicht geändert."
-}
-
-cmd_bezahlung() {
-  [ -z "${1:-}" ] || [ "$1" = --aus ] || die "Unbekannt: $1 (ohne Zusatz = einrichten, --aus = Stripe-Daten entfernen)"
-  konten_vorbereiten
-  local k key whsec pm pj pl d
-  if [ "${1:-}" = --aus ]; then
-    for k in SECRET_KEY WEBHOOK_SECRET PRICE_MONAT PRICE_JAHR PRICE_LIFETIME; do env_set "STRIVON_STRIPE_$k" ""; done
-    env_set STRIVON_VERKAUF aus
-    ok "Stripe-Daten entfernt, Verkauf aus. Bestehende Abos laufen bei Stripe weiter – dort kündigen/verwalten."
-    konten_neustart; return 0
-  fi
-  printf '%sBezahlung über Stripe%s (Karte, Apple Pay, Google Pay, PayPal – je nach Freischaltung im Stripe-Konto)\n' "$B" "$N"
-  info "1. dashboard.stripe.com: Konto anlegen und verifizieren (Firma/Anschrift, Bankkonto, Steuer)."
-  info "2. Produktkatalog › Produkt „STRIVON Premium“ mit drei Preisen, jeweils „inkl. Steuern“:"
-  info "     9,99 € monatlich (wiederkehrend) · 84 € jährlich (wiederkehrend) · 199,99 € einmalig (Lifetime)"
-  info "   Von jedem Preis die ID kopieren (beginnt mit price_)."
-  info "3. Einstellungen › Kundenportal aktivieren (Kündigen erlauben) – das ist der Kündigungsbutton der App."
-  info "4. Entwickler › Webhooks › Endpunkt hinzufügen, Adresse:"
-  while IFS= read -r d; do [ -z "$d" ] || info "     https://$d/konto/abo/webhook"; done <<< "$(konten_adressen)"
-  info "   Ereignisse: checkout.session.completed, checkout.session.async_payment_succeeded,"
-  info "   customer.subscription.updated, customer.subscription.deleted, invoice.paid"
-  info "   Danach das Signatur-Geheimnis kopieren (beginnt mit whsec_)."
-  info "5. Entwickler › API-Schlüssel: geheimer Schlüssel (sk_live_… bzw. zum Testen sk_test_…)."
-  info "Geheimnisse stehen nur in $ENV_FILE (nie im Repo). Verkauf bleibt aus, bis: malinpaulainvestieren strivon verkauf an"
-  tty_leeren
-  ask_geheim key "Geheimer Schlüssel (sk_live_/sk_test_/rk_…)" "$(env_get STRIVON_STRIPE_SECRET_KEY)"
-  [[ "$key" =~ ^(sk|rk)_(live|test)_[A-Za-z0-9]{10,}$ ]] || die "Das sieht nicht wie ein Stripe-Schlüssel aus."
-  ask_geheim whsec "Webhook-Signaturgeheimnis (whsec_…)" "$(env_get STRIVON_STRIPE_WEBHOOK_SECRET)"
-  [[ "$whsec" =~ ^whsec_[A-Za-z0-9]{10,}$ ]] || die "Das sieht nicht wie ein Webhook-Geheimnis aus."
-  ask pm "Preis-ID Monat (9,99 €)" "$(env_get STRIVON_STRIPE_PRICE_MONAT)"
-  ask pj "Preis-ID Jahr (84 €)" "$(env_get STRIVON_STRIPE_PRICE_JAHR)"
-  ask pl "Preis-ID Lifetime (199,99 €)" "$(env_get STRIVON_STRIPE_PRICE_LIFETIME)"
-  for k in "$pm" "$pj" "$pl"; do [[ "$k" =~ ^price_[A-Za-z0-9]{6,}$ ]] || die "Ungültige Preis-ID: ${k:-leer} (beginnt mit price_)"; done
-  env_set STRIVON_STRIPE_SECRET_KEY "$key"; env_set STRIVON_STRIPE_WEBHOOK_SECRET "$whsec"
-  env_set STRIVON_STRIPE_PRICE_MONAT "$pm"; env_set STRIVON_STRIPE_PRICE_JAHR "$pj"; env_set STRIVON_STRIPE_PRICE_LIFETIME "$pl"
-  ok "Stripe eingetragen$([[ "$key" == *_test_* ]] && printf ' (Testmodus)'). Verkauf ist weiterhin: $(env_get STRIVON_VERKAUF | sed 's/^$/aus/')"
-  info "Vor dem Freischalten nötig: AGB und Widerrufsbelehrung im Impressum/Rechtstext (stellst du bereit)."
-  konten_neustart
-}
-
-cmd_verkauf() {
-  case "${1:-}" in an|aus) ;; *) die "an oder aus angeben, z. B.: malinpaulainvestieren strivon verkauf aus" ;; esac
-  konten_vorbereiten
-  if [ "$1" = an ]; then
-    local s; for s in SECRET_KEY WEBHOOK_SECRET PRICE_MONAT PRICE_JAHR PRICE_LIFETIME; do
-      [ -n "$(env_get "STRIVON_STRIPE_$s")" ] || die "Stripe ist nicht vollständig eingerichtet: malinpaulainvestieren strivon bezahlung"
-    done
-    warn "Ab jetzt können Personen in der App echt bezahlen. AGB, Widerrufsbelehrung und Preise inkl. MwSt. müssen stehen."
-    local antwort; tty_leeren; ask antwort "Verkauf wirklich einschalten? (ja/nein)" "nein"
-    ja_nein "$antwort" || { info "Nichts geändert."; return 0; }
-  fi
-  env_set STRIVON_VERKAUF "$1"
-  if [ "$1" = an ]; then ok "Verkauf eingeschaltet."; else ok "Verkauf aus – Kaufen bricht in der App ehrlich ab, Codes gehen weiter."; fi
-  konten_neustart
+  case "${1:-}" in
+    meldungen)
+      "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli chat meldungen ${2:+"$2"} || die "Konten-Dienst antwortet nicht." ;;
+    meldung)
+      [[ "${2:-}" =~ ^[0-9]{1,12}$ ]] || die "Nummer angeben: malinpaulainvestieren strivon chat meldung 3 loeschen|erledigt|bild"
+      case "${3:-}" in
+        loeschen|erledigt) "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli chat meldung "$2" "$3" || die "Nicht geändert." ;;
+        bild)
+          [ ! -t 1 ] || die "Das Bild als Datei speichern: malinpaulainvestieren strivon chat meldung $2 bild > /root/meldung-$2.jpg"
+          "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli chat meldung "$2" bild || die "Kein Bild." ;;
+        *) die "loeschen, erledigt oder bild angeben" ;;
+      esac ;;
+    *) die "meldungen oder meldung angeben (malinpaulainvestieren strivon hilfe)" ;;
+  esac
 }
 
 ios_stand() {
@@ -773,13 +728,13 @@ ios_stand() {
 }
 
 cmd_ios() {
-  local bundle kid team p8 umg sb d cur
+  local bundle kid team p8 sb cur
   case "${1:-}" in
     stand|status) need_root; need_install; printf '%sSTRIVON iOS-App%s\n' "$B" "$N"; ios_stand; return 0 ;;
     --aus)
       konten_vorbereiten
-      env_set STRIVON_APNS_KEY_ID ""; env_set STRIVON_APNS_KEY_P8 ""; env_set STRIVON_APPLE_IAP_UMGEBUNG aus
-      ok "APNs-Schlüssel entfernt, Käufe über Apple abgeschaltet (bestehende Apple-Abos laufen bei Apple weiter)."
+      env_set STRIVON_APNS_KEY_ID ""; env_set STRIVON_APNS_KEY_P8 ""
+      ok "APNs-Schlüssel entfernt (Push an die iPhone-App aus)."
       konten_neustart; return 0 ;;
     "") ;;
     *) die "Unbekannt: $1 (ohne Zusatz = einrichten, stand = anzeigen, --aus = abschalten)" ;;
@@ -791,11 +746,6 @@ cmd_ios() {
   info "   (ein vorhandener Key mit \"Sign in with Apple\" kann APNs zusätzlich bekommen) › .p8 herunterladen"
   info "   (geht nur einmal), auf den Server kopieren (z. B. /root/AuthKey_APNS.p8), Key ID notieren."
   info "3. Die Team ID steht unter Membership details."
-  info "4. App Store Connect › App › In-App-Käufe/Abos: Produkte anlegen (genau diese IDs):"
-  info "     strivon_premium_monat · strivon_premium_jahr (Abo-Gruppe \"STRIVON Premium\") · strivon_premium_lifetime"
-  info "5. App Store Connect › App › App-Informationen › App Store Server Notifications, Version 2,"
-  info "   Produktion und Sandbox, Adresse:"
-  while IFS= read -r d; do [ -z "$d" ] || info "     https://$d/konto/abo/apple/benachrichtigung"; done <<< "$(konten_adressen)"
   tty_leeren
   cur="$(env_get STRIVON_IOS_BUNDLE_ID)"; ask bundle "Bundle-ID" "${cur:-de.strivon.app}"
   [[ "$bundle" =~ ^[A-Za-z0-9][A-Za-z0-9.-]{1,154}$ ]] || die "Ungültige Bundle-ID (z. B. de.strivon.app)."
@@ -815,13 +765,9 @@ cmd_ios() {
       die "Ohne .p8-Schlüssel geht Push an die App nicht (oder Key ID leer lassen)."
     fi
   fi
-  info "Käufe über Apple annehmen aus: beide (App-Prüfung/TestFlight = Sandbox und App Store), production, sandbox, aus"
-  cur="$(env_get STRIVON_APPLE_IAP_UMGEBUNG)"; ask umg "Umgebung" "${cur:-beide}"
-  case "${umg,,}" in beide|production|sandbox|aus) ;; *) die "beide, production, sandbox oder aus angeben." ;; esac
   ask sb "Alle Geräte über die APNs-Sandbox? Nur für Builds direkt aus Xcode (ja/nein)" \
     "$( [ "$(env_get STRIVON_APNS_SANDBOX)" = an ] && echo ja || echo nein)"
   env_set STRIVON_IOS_BUNDLE_ID "$bundle"; env_set STRIVON_APNS_TEAM_ID "$team"; env_set STRIVON_APNS_KEY_ID "$kid"
-  env_set STRIVON_APPLE_IAP_UMGEBUNG "${umg,,}"
   if ja_nein "$sb"; then env_set STRIVON_APNS_SANDBOX an; else env_set STRIVON_APNS_SANDBOX aus; fi
   ok "iOS-App eingetragen."
   info "Mit Apple anmelden in der App nutzt dieselbe Bundle-ID (App ID mit \"Sign in with Apple\")."
@@ -845,9 +791,7 @@ case "${1:-status}" in
   ios) shift; cmd_ios "${1:-}" ;;
   apns) shift; cmd_apns "${1:-}" "${2:-}" ;;
   code|codes) shift; cmd_code "$@" ;;
-  premium) shift; cmd_premium "${1:-}" "${2:-}" ;;
-  bezahlung) shift; cmd_bezahlung "${1:-}" ;;
-  verkauf) shift; cmd_verkauf "${1:-}" ;;
+  chat) shift; cmd_chat "$@" ;;
   konten) cmd_konten ;;
   anmeldung) shift; cmd_anmeldung "${1:-}" "${2:-}" ;;
   ki) shift; cmd_ki "${1:-}" ;;

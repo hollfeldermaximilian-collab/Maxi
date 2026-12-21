@@ -1,7 +1,7 @@
 # STRIVON auf dem Server
 
-STRIVON ist eine Fitness-App (Training, Ernährung, Ausdauer, Gesundheit): Training kostenlos, **STRIVON Premium** für
-Ernährung und Freunde/Community (siehe „STRIVON Premium“; in der Beta nur per Code). Sie läuft auf demselben
+STRIVON ist eine kostenlose Fitness-App (Training, Ernährung, Ausdauer, Gesundheit, Freunde) – ohne Käufe, ohne
+Abo. Testkonten melden sich mit einem Zugangscode an (siehe „Testzugänge per Code“). Sie läuft auf demselben
 Server wie malinpaulainvestieren und kann die Hauptdomain (`MI_DOMAIN`, malinpaulainvestieren.com) übernehmen.
 Technisch bleibt sie davon getrennt:
 
@@ -211,6 +211,21 @@ unter „Sign in with Apple for Email Communication“ eingetragen werden (für 
 > **Community.** Was du in der Community teilst, sehen andere angemeldete Nutzer. Du kannst es jederzeit löschen;
 > gemeldete Beiträge können Moderatoren entfernen.
 >
+> **Freunde-Chats und Einmal-Fotos.** Chatten geht nur mit Freunden (beide haben sich hinzugefügt) und nie mit
+> jemandem, den einer von beiden blockiert hat. Nachrichten liegen verschlüsselt auf unserem Server; eigene kannst du
+> jederzeit löschen, mit deinem Konto löschen wir alle. Ein Einmal-Foto kann jeder Empfänger genau einmal ansehen; sobald alle es gesehen
+> haben – spätestens nach 7 Tagen – löschen wir das Bild endgültig, übrig bleibt nur der Vermerk „angesehen“. Die App
+> bietet kein Speichern an und blendet das Bild bei Bildschirmaufnahmen aus. Ganz verhindern lassen sich Screenshots
+> nicht (im Browser gar nicht); erkennt die App einen, erfährt es der Absender. Meldest du eine Nachricht, bekommt nur
+> der Betreiber eine verschlüsselte Kopie (bei Fotos das Bild, das du gesehen hast); nach der Prüfung löschen wir die
+> Kopie. Push-Mitteilungen nennen nur den Absender, nie den Inhalt.
+>
+> **Profilbild.** Ein Profilbild, das du aus deinen Fotos wählst, sehen nur angemeldete Nutzer; du kannst es jederzeit
+> entfernen.
+>
+> **Testzugang per Code.** Mit einem Zugangscode legen wir ein Testkonto ohne E-Mail-Adresse an; gespeichert ist nur
+> eine Prüfsumme des Codes.
+>
 > **Health-Import (Apple Health).** Nur wenn du es einrichtest und iOS den Zugriff erlaubst: Mit deinem persönlichen
 > Import-Schlüssel schickt ein iOS-Kurzbefehl die freigegebenen Tageswerte und Trainings direkt an unseren Server; sie
 > liegen verschlüsselt in deinem Konto. Wir geben sie an niemanden weiter. Du kannst den Schlüssel jederzeit widerrufen
@@ -328,67 +343,61 @@ Inhalte unter Creative Commons BY-SA; Link auf die Produktseite
 `https://world.openfoodfacts.org/product/<GTIN>`. Die App zeigt das beim Produkt an. Werte sind von Nutzern
 eingetragen und können fehlen oder falsch sein.
 
-### STRIVON Premium (Codes, später Stripe)
+### Testzugänge per Code
 
-**Kostenlos:** Konto, Training (Kraft, Cardio, Workouts, eigene Übungen, Verlauf, Statistik, GPS), Apple Health und
-verbundene Apps, Coach. **Premium:** Ernährung (Essen inkl. Rezepte, Essensplan, Mahlzeit-Analyse, Barcode) und
-Freunde/Community. Niemand muss kaufen: ohne Premium sind Essen und Freunde mit einem ehrlichen Hinweis gesperrt.
+STRIVON hat keine Käufe und kein Abo – alles ist für alle frei. Für Testerinnen und Tester (z. B. TestFlight, App-Prüfung
+bei Apple) gibt es **Zugangscodes**: App › Anmelden › „Mit Testcode anmelden“. Ein Code meldet immer **dasselbe
+Testkonto** an (Name „Testkonto“, ohne E-Mail), auf beliebig vielen Geräten; das erste Anmelden legt es an.
 
-| Preis (inkl. MwSt.) | Art |
-|---|---|
-| 9,99 €/Monat | Abo, monatlich kündbar |
-| 84 €/Jahr (12 × 7 €) | Abo, jährlich |
-| 199,99 € einmalig | Lifetime |
-
-**Beta (jetzt): Verkauf aus.** `STRIVON_VERKAUF=aus` ist Standard. Die App zeigt den ganzen Kaufweg (Plan,
-Zahlungsart, Zustimmung, „Bezahlen“), bricht dort aber immer ehrlich ab: „Kaufen ist in der Beta noch nicht
-verfügbar – es wurde nichts abgebucht.“ Zugang gibt es nur über **Codes**, die nur der Betreiber hat.
-
-**Codes** – jeder funktioniert **genau einmal** (Zähler wird gesperrt hochgezählt, zweiter Versuch → `code_verbraucht`,
-auch für andere Konten). Gespeichert ist nur `sha256(normalisierter Code)`, nie der Klartext. Normalisiert wird
-mit Großbuchstaben und ohne alles außer A–Z/0–9 (`strv-35tr muf2` = `STRV-35TR-MUF2`). Ein Monats-Code verlängert
-ab dem Ende eines laufenden Monats; Lifetime schlägt alles (ein Monats-Code bleibt dann unverbraucht).
-Start-Codes: `services/strivon-api/strivon_api/seed_codes.json` (nur Hashes) wird bei jedem Start ergänzt, nie
-zurückgesetzt. Einlösen: App › Profil › „Code aktivieren“ (auch in der kostenlosen Version), höchstens 10 Versuche
-je Konto und 30 je IP-Adresse pro Stunde.
+- Gespeichert ist nur `sha256(normalisierter Code)`, nie der Klartext (Großbuchstaben, nur A–Z/0–9:
+  `strv-7kqp 2wxe` = `STRV-7KQP-2WXE`; `7KQP2WXE` ohne `STRV` geht auch). Neue Codes: `STRV-XXXX-XXXX` aus 31 Zeichen
+  ohne Verwechsler (≈ 40 Bit).
+- Start-Codes: `services/strivon-api/strivon_api/seed_codes.json` (nur Hashes) wird bei jedem Start ergänzt, nie
+  zurückgesetzt. Frühere Premium-Codes gelten weiter – jetzt als Zugangscodes.
+- Schutz gegen Raten: nach 5 Fehlversuchen je IP in 15 Min. bzw. 100 insgesamt `rate_limited` 429; höchstens 30
+  Versuche je IP und Stunde. Falsch → 401 `code_ungueltig`, gesperrt/abgelaufen → 403 `code_gesperrt`.
+- **Erratbare Codes** (reine Vornamen aus der Beta, Notiz „Name-Code“) markiert `code liste` mit „⚠ ERRATBAR“ und
+  `strivon konten` warnt. Sperren und durch neue ersetzen, sobald sie nicht mehr gebraucht werden.
 
 ```bash
-malinpaulainvestieren strivon code neu monat 5        # 5 Einmal-Codes für 1 Monat – nur jetzt sichtbar, notieren
-malinpaulainvestieren strivon code neu lifetime 1     # Lifetime-Code
-malinpaulainvestieren strivon code liste              # Kennung (STRV-XXXX bzw. Hash-Anfang), Art, benutzt, Datum
-malinpaulainvestieren strivon code sperren STRV-AB12  # Code sperren
-malinpaulainvestieren strivon premium a@b.de lifetime # von Hand vergeben (monat | lifetime | aus)
+malinpaulainvestieren strivon code neu 5 TestFlight   # 5 neue Codes (Notiz optional) – nur jetzt sichtbar, notieren
+malinpaulainvestieren strivon code liste              # Kennung, Zustand, Konto, zuletzt, angelegt, Notiz, erratbar
+malinpaulainvestieren strivon code sperren STRV-AB12  # Code sperren, Testkonto sofort abmelden
 ```
 
-**Sperre auf dem Server:** ohne Premium antworten `PUT /konto/daten/{foodlog|foods|recipes}/…` und
-`/konto/gemeinsam/*` (lesen und schreiben) mit **402 `premium_noetig`**. Lesen, Export und Löschen eigener Daten
-gehen immer (DSGVO); läuft Premium ab, bleiben alte Einträge sichtbar, neue gehen nicht. Moderatoren dürfen
-immer moderieren. KI-Anfragen haben keinen Zweck-Kennzeichner; die Sperre für die Mahlzeit-Analyse liegt deshalb
-in der App (Essen ist ohne Premium gesperrt). Konto löschen beendet ein laufendes Stripe-Abo und entfernt alle
-Berechtigungen.
+Für die App-Prüfung bei Apple einen eigenen Code anlegen und in App Store Connect › App-Prüfung › Anmeldedaten
+eintragen (nie ins Repo). Frühere Freischaltungen (Codes, Stripe, Apple) bleiben in der Datenbank und erscheinen im
+Export unter `fruehere_freischaltungen`; sie schalten nichts mehr frei.
 
-**Stripe später einrichten (Schritt für Schritt)**
+### Freunde-Chats, Einmal-Fotos, Profilbilder
 
-1. Stripe-Konto anlegen und verifizieren (Firma/Anschrift, Bankkonto, Steuernummer/USt-IdNr.).
-2. Produktkatalog: Produkt „STRIVON Premium“ mit drei Preisen, jeweils **inkl. Steuern**: 9,99 € monatlich,
-   84 € jährlich (wiederkehrend), 199,99 € einmalig. Zahlungsarten (Karte, Apple Pay, Google Pay, PayPal) unter
-   Einstellungen › Zahlungsmethoden freischalten.
-3. Einstellungen › **Kundenportal** aktivieren, Kündigen erlauben – das ist der Kündigungsbutton der App
-   („Abo verwalten / Verträge hier kündigen“, § 312k BGB).
-4. Entwickler › Webhooks › Endpunkt `https://<Domain>/konto/abo/webhook` mit den Ereignissen
-   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`,
-   `customer.subscription.deleted`, `invoice.paid`. Die Signatur (`Stripe-Signature`, HMAC-SHA256, höchstens
-   5 min alt) wird geprüft; Abos werden bei jedem Ereignis frisch bei Stripe abgerufen.
-5. `malinpaulainvestieren strivon bezahlung` – fragt geheimen Schlüssel, Webhook-Geheimnis und die drei Preis-IDs
-   (`STRIVON_STRIPE_*` nur in `.env`, nie im Repo; `--aus` entfernt sie). Erst mit Testschlüssel (`sk_test_`) prüfen.
-6. Erst wenn alles steht: `malinpaulainvestieren strivon verkauf an` (fragt nach; `verkauf aus` sperrt wieder).
+Gehören zur Community (`STRIVON_COMMUNITY=aus` schaltet sie mit ab, dann 503). Freundschaft und Blockieren kommen aus
+den Community-Daten (`social`): Einzelchats und neue Gruppenmitglieder nur mit gegenseitigen Freunden; Blockierte
+(egal in welche Richtung) sehen einander in Gruppen nicht, Einzelchats mit ihnen verschwinden aus der Liste.
 
-**Rechtliches (vor dem Verkauf, rechtlich prüfen lassen):** Preise immer inkl. MwSt. anzeigen (macht die App).
-Digitale Inhalte: vor dem Bezahlen ausdrücklich zustimmen lassen, dass die Leistung sofort beginnt und das
-Widerrufsrecht damit erlischt (Häkchen in der App; der Server verlangt `zustimmung: true` und gibt den Zeitpunkt
-an Stripe mit). **AGB und Widerrufsbelehrung stellt der Betreiber bereit** (Impressum/Rechtstexte), ebenso eine
-Bestätigung per E-Mail (Stripe-Belege einschalten). Kündigen muss jederzeit leicht möglich sein: Kundenportal.
-Erstattungen und Rückbuchungen bei Lifetime: im Stripe-Dashboard, dann `strivon premium <E-Mail> aus`.
+- Texte (bis 2000 Zeichen), Gruppennamen und Fotos liegen AES-256-GCM-verschlüsselt (an Chat bzw. Nachricht
+  gebunden). Gruppen bis 20 Personen. Grenzen: 60 Nachrichten in 10 Min., 30 Fotos bzw. 30 neue Chats je Stunde.
+- **Einmal-Foto:** JPEG oder WebP bis 1,5 MB (Dateikopf geprüft), Anzeigedauer 3/5/10 s oder bis zum Schließen.
+  `…/oeffnen` liefert das Bild genau einmal je Empfänger (`no-store`), danach 410 `foto_weg`; der Absender bekommt es
+  nie (403). Haben alle es gesehen oder ist es 7 Tage alt, löscht der Server die Bilddaten (auch stündlich im
+  Planer); übrig bleiben Prüfsumme und Status. Bildschirmfotos meldet die App (`…/screenshot`), der Chat zeigt es.
+- **Melden:** `POST /konto/freunde/melden` legt eine verschlüsselte Kopie für die Moderation ab; bei Fotos schickt die App
+  das gesehene Bild mit, der Server nimmt es nur, wenn seine sha256 zur gespeicherten passt (sonst 400
+  `bild_passt_nicht`). Ist eine Meldung bearbeitet (`loeschen` oder `erledigt`), wird die Kopie gelöscht, nur der
+  Grund bleibt. Prüfen:
+
+```bash
+malinpaulainvestieren strivon chat meldungen          # offene Meldungen (alle: chat meldungen alle)
+malinpaulainvestieren strivon chat meldung 3 bild > /root/meldung-3.jpg   # gemeldetes Foto ansehen, danach löschen
+malinpaulainvestieren strivon chat meldung 3 loeschen # Nachricht löschen und Meldung schließen (erledigt = nur schließen)
+```
+
+- **Profilbild:** JPEG/WebP bis 300 KB (die App verkleinert vorher), nur für angemeldete Nutzer abrufbar.
+- **Konto löschen** löscht Einzelchats, verlässt Gruppen, entfernt eigene Nachrichten, Fotos, Profilbild und
+  Meldungen über die Person; der Export enthält Chats, eigene Texte, die Zahl gesendeter Einmal-Fotos und den
+  Zeitpunkt des Profilbilds.
+- Push nennt nur den Absender („Neue Nachricht von …“, „… hat dir ein Einmal-Foto geschickt“), nie den Inhalt.
+- Eine Sperre ganzer Konten gibt es nicht; Moderation heißt Inhalte löschen (Testkonten: `code sperren`).
 
 ### iOS-App: Server-Einstellungen
 
@@ -396,30 +405,28 @@ Die iPhone-App (Capacitor, siehe `docs/IOS.md`) spricht dieselbe API wie die Web
 am `Origin` `capacitor://localhost` (bzw. `ionic://localhost`) oder am Kopf `X-Strivon-Client: ios…`.
 
 **Einrichten (als root):** `malinpaulainvestieren strivon ios` fragt Bundle-ID, Team ID, APNs Key ID, den Pfad zur
-APNs-`.p8`-Datei und die Umgebung der Käufe; danach startet der Konten-Dienst neu und zeigt den Stand
-(`strivon ios stand`). `strivon ios --aus` entfernt den APNs-Schlüssel und schaltet Käufe über Apple ab.
+APNs-`.p8`-Datei; danach startet der Konten-Dienst neu und zeigt den Stand (`strivon ios stand`).
+`strivon ios --aus` entfernt den APNs-Schlüssel.
 `strivon apns test <E-Mail>` schickt eine Test-Mitteilung an alle iPhones dieses Kontos.
 
 | Variable (`.env`) | Bedeutung |
 |---|---|
-| `STRIVON_IOS_BUNDLE_ID` | Bundle-ID der App (Standard `de.strivon.app`) – APNs-Topic, `aud` bei „Mit Apple anmelden“ in der App, `bundleId` der Käufe |
+| `STRIVON_IOS_BUNDLE_ID` | Bundle-ID der App (Standard `de.strivon.app`) – APNs-Topic, `aud` bei „Mit Apple anmelden“ in der App |
 | `STRIVON_APNS_KEY_ID`, `STRIVON_APNS_TEAM_ID` | APNs-Key (developer.apple.com › Keys, „Apple Push Notifications service“); Team ID fällt auf `STRIVON_APPLE_TEAM_ID` zurück |
 | `STRIVON_APNS_KEY_P8` | Inhalt der `.p8`-Datei, base64 (macht `strivon ios`; nur in `.env`, nie im Repo) |
 | `STRIVON_APNS_KEY_HOST_FILE` | Alternative: Pfad der `.p8` auf dem Server; wird nur lesend als `/run/strivon/apns.p8` eingebunden (`STRIVON_APNS_KEY_FILE`). Für den Dienst lesbar machen: `chown 10002 DATEI && chmod 0400 DATEI` |
 | `STRIVON_APNS_SANDBOX` | `an` = alle Geräte über die APNs-Sandbox (nur für Builds direkt aus Xcode). Sonst meldet die App selbst, ob ihr Gerät Sandbox ist (`sandbox` beim Registrieren); TestFlight und App Store = Produktion |
-| `STRIVON_APPLE_IAP_UMGEBUNG` | Käufe über Apple annehmen aus `beide` (Standard: App-Prüfung/TestFlight = Sandbox **und** App Store), `production`, `sandbox` oder `aus` |
 
-Auch ohne Variablen (Kurzformen `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_FILE`, `APNS_SANDBOX`,
-`APPLE_IAP_UMGEBUNG` werden ebenfalls gelesen) läuft alles andere; `/konto/status` meldet ehrlich
-`push.apns: false` bzw. `ios.iap: false`.
+Auch ohne Variablen (Kurzformen `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_FILE`, `APNS_SANDBOX` werden
+ebenfalls gelesen) läuft alles andere; `/konto/status` meldet ehrlich `push.apns: false`.
 
 **Sitzung in der App:** Statt des Cookies schickt die App `Authorization: Bearer <sitzung>` (Health-Schlüssel
-`stv_…` zählen nicht als Sitzung). Jede Anmeldung aus der App (Passwort, Registrieren, E-Mail-Code, Einmal-Code,
-Apple) liefert `"sitzung"` im JSON statt eines Cookies; `POST /konto/abmelden` löscht auch eine Bearer-Sitzung.
+`stv_…` zählen nicht als Sitzung). Jede Anmeldung aus der App (Passwort, Registrieren, E-Mail-Code, Testcode,
+Einmal-Code, Apple) liefert `"sitzung"` im JSON statt eines Cookies; `POST /konto/abmelden` löscht auch eine Bearer-Sitzung.
 CSRF: `X-Strivon: 1` bleibt Pflicht; der Origin der App ist erlaubt, reine Bearer-Anfragen ohne Cookie brauchen
 keinen CSRF-Schutz. CORS gibt es nur für die App-Origins (Preflight `OPTIONS` wird vor der Host-Prüfung
-beantwortet; Methoden GET/POST/PUT/DELETE, Köpfe `authorization, content-type, x-strivon, x-strivon-client`,
-ohne Credentials, `Vary: Origin`, `Cross-Origin-Resource-Policy: cross-origin`).
+beantwortet; Methoden GET/POST/PUT/PATCH/DELETE, Köpfe `authorization, content-type, x-strivon, x-strivon-client`,
+sichtbar `Content-Disposition, X-Dauer`, ohne Credentials, `Vary: Origin`, `Cross-Origin-Resource-Policy: cross-origin`).
 
 **Google-Anmeldung in der App:** Die App öffnet `GET /konto/anmelden/google?nativ=1` im System-Browser
 (ASWebAuthenticationSession). Nach dem Rückruf leitet der Server auf `strivon://anmeldung?code=<Einmal-Code>`
@@ -435,30 +442,13 @@ ES256-JWT (50 min zwischengespeichert), Topic = Bundle-ID. Coach-Nachricht und E
 (Nahrungsergänzung) gehen an Web-Push **und** iPhones. Meldet Apple 410/`BadDeviceToken`/`Unregistered`, wird das
 Gerät entfernt. Geräte stehen in `push_subs` (`endpoint = apns:<token>`, `art = 'apns'`).
 
-**Käufe über Apple (StoreKit 2):** In App Store Connect drei Produkte anlegen – `strivon_premium_monat`,
-`strivon_premium_jahr` (Auto-Abo, gleiche Abo-Gruppe) und `strivon_premium_lifetime` (nicht verbrauchbar); Preise
-legt man dort fest. App Store Connect › App › App-Informationen › **App Store Server Notifications, Version 2**,
-Produktion und Sandbox: `https://<domain>/konto/abo/apple/benachrichtigung`. Die App kauft mit
-`appAccountToken` = `abo.apple.app_account_token` (uuid5 je Konto) und schickt die signierte Transaktion an
-`POST /konto/abo/apple`. Der Server prüft ohne Netz die Zertifikatskette bis **Apple Root CA – G3** (öffentliches
-Zertifikat im Repo: `services/strivon-api/strivon_api/apple_root_ca_g3.pem`, SHA-256
-`63343abf…3653e9179`, beim Start gegen den Fingerabdruck geprüft), Apples Kennungen im Blatt- und
-Zwischenzertifikat, die Gültigkeit zum Signaturzeitpunkt, die ES256-Signatur, Bundle-ID, Umgebung und Produkt.
-Premium (Quelle `apple`): Monat/Jahr bis `expiresDate` (Kulanzfrist bei Zahlungsproblemen eingerechnet),
-Lifetime unbegrenzt – **Lifetime aus der Sandbox gilt höchstens 7 Tage**. Rückerstattung/Widerruf
-(`revocationDate`, `REFUND`, `REVOKE`) entzieht Premium, `REFUND_REVERSED` gibt es zurück. Ein Kauf bleibt bei dem
-Konto, mit dem er zuerst verknüpft wurde (anderes Konto: 409 `apple_fremdes_konto`). Käufe über Apple sind
-unabhängig vom Beta-Schalter `verkauf`. **Kündigen/Erstatten geht nur bei Apple** (iPhone › Einstellungen ›
-Abos bzw. reportaproblem.apple.com) – auch beim Löschen des Kontos beendet der Server ein Apple-Abo nicht (darauf
-muss die App vor dem Löschen hinweisen).
-
 ### API (Kurzfassung)
 
 Alle Antworten JSON, Fehler als `{"code": "…", "message": "…"}`. Ändernde Anfragen: `X-Strivon: 1` + `Origin`.
 
 | Endpunkt | Zweck |
 |---|---|
-| `GET /konto/status` | `{verfuegbar, providers{google,apple,email,passwort}, passwort_reset, ki, push{vapid_public_key, apns}, ios{bundle_id, apple_anmeldung, iap}, community, health_import, verbindungen[], user}` – `passwort` ist immer `true`, `passwort_reset` nur mit Postfach |
+| `GET /konto/status` | `{verfuegbar, providers{google,apple,email,passwort,code}, passwort_reset, ki, push{vapid_public_key, apns}, ios{bundle_id, apple_anmeldung}, community, chat, health_import, verbindungen[], user}` – `passwort` ist immer `true`, `passwort_reset` nur mit Postfach, `code` mit mindestens einem aktiven Zugangscode |
 | `POST /konto/registrieren` `{email, passwort, name?}` | Konto mit Passwort anlegen + Sitzung → `{ok}` (`email` 400, `passwort_schwach` 400, `email_vergeben` 409, `rate_limited` 429) |
 | `POST /konto/passwort/anmelden` `{email, passwort}` | Anmelden + Sitzung → `{ok}` (`falsche_daten` **400**, nicht 401; `zu_viele_versuche` 429) |
 | `POST /konto/passwort/aendern` `{alt?, neu}` | angemeldet; `alt` nötig, wenn schon ein Passwort gesetzt ist (`altes_passwort` 400, `passwort_schwach`, `keine_email`, `zu_viele_versuche`); beendet andere Sitzungen |
@@ -477,18 +467,18 @@ Alle Antworten JSON, Fehler als `{"code": "…", "message": "…"}`. Ändernde A
 | `GET /konto/verbindungen/{app}/verbinden` · `GET …/{app}/rueckruf` | Weiterleitung zum Anbieter; zurück auf `/#verbindungen/ok-<app>` oder `/#verbindungen/fehler-<code>-<app>` (`abgebrochen`, `anbieter`, `sitzung`, `abgelaufen`, `nicht-eingerichtet`, `anmelden`, `zu-oft`) |
 | `POST /konto/verbindungen/{app}/abrufen` · `POST /konto/verbindungen/abrufen[?auto=1]` | jetzt abrufen → `{neu, doppelt, bekannt, tage}`; Fehler 502 `getrennt`/`limit`/`netz`/`anbieter` |
 | `DELETE /konto/verbindungen/{app}[?loeschen=1]` | trennen → `{beim_anbieter_beendet, geloescht}` |
-| `POST /konto/code` `{code}` | Code einlösen → `{ok, art, hinweis, abo}` (`code_ungueltig` 400, `code_verbraucht` 409, `code_abgelaufen` 410, `schon_lifetime`/`abo_laeuft` 409, `zu_viele` 429) |
-| `GET /konto/abo` | `{abo{premium, plan, lifetime, bis, quelle, abo_laeuft, kuendigt_zum, verwaltbar, apple{aktiv, produkte[], app_account_token, premium, laeuft, kuendigt_zum}}, bezahlung{verfuegbar, preise{monat, jahr, lifetime}, waehrung, inkl_mwst}}` (beides auch in `/konto/status`) |
-| `POST /konto/abo/kaufen` `{plan: monat\|jahr\|lifetime, zustimmung: true}` | Stripe-Checkout → `{url}`; zurück auf `/#premium=ok\|abbruch`. Beta: **503 `verkauf_aus`** |
-| `POST /konto/abo/verwalten` | Stripe-Kundenportal → `{url}` (`kein_abo` 404) · `POST /konto/abo/webhook` nur für Stripe (signiert) |
+| `POST /konto/code/anmelden` `{code}` | Testkonto per Zugangscode → `{ok, user, neu}` + Sitzung (App: `sitzung`); `code_ungueltig` **401**, `code_gesperrt` 403, `rate_limited` 429 |
+| `GET/POST /konto/freunde/chats` `{mitglieder[], name?}` · `PATCH /konto/freunde/chats/{id}` `{name}` | Chats (1 Mitglied ohne Name = Einzelchat, sonst Gruppe; `nicht_befreundet`/`blockiert` 403, `mitglieder` 400) |
+| `POST /konto/freunde/chats/{id}/verlassen` · `…/gelesen` `{bis}` · `GET …/nachrichten?vor=&n=` · `POST …/nachrichten` `{text}` · `DELETE /konto/freunde/nachrichten/{id}` | Nachrichten (nur eigene löschen) |
+| `POST /konto/freunde/chats/{id}/fotos?dauer=3\|5\|10\|0` (Bild als Body) · `POST /konto/freunde/fotos/{id}/oeffnen` · `…/screenshot` | Einmal-Fotos (`bildformat` 415, `zu_gross` 413, `keine_empfaenger` 409, `eigenes_foto` 403, `foto_weg` 410, `nicht_geoeffnet` 409) |
+| `POST /konto/freunde/melden` `{nachricht_id, grund, bild_base64?}` | Melden (`nicht_meldbar`, `bild_passt_nicht` 400) |
+| `PUT/DELETE /konto/freunde/profilbild` (Bild als Body) · `GET /konto/freunde/profilbild/{uid}` | Profilbild (`kein_bild` 404) |
 | `GET /konto/anmelden/{google\|apple}?nativ=1` · `POST /konto/anmelden/nativ` `{code}` | App: Anmeldung im System-Browser → `strivon://anmeldung?code=…\|fehler=…`; Code (60 s, einmal) → `{ok, sitzung, user}` (`code_ungueltig` 400) |
 | `POST /konto/anmelden/apple/nativ` `{identity_token, nonce, name?}` | App: Mit Apple anmelden → `{ok, sitzung, user, neu}` |
 | `POST /konto/push` `{apns_token, sandbox, uhrzeit, zeitzone, aktiv, coach}` · `DELETE /konto/push` `{apns_token}` · `GET /konto/push?apns_token=` | iPhone registrieren (`apns_aus` 503 ohne APNs-Schlüssel) |
-| `POST /konto/abo/apple` `{jws}` | Kauf aus der App bestätigen → `{ok, abo}` (`apple_signatur`/`apple_app`/`apple_umgebung`/`apple_produkt` 400, `apple_fremdes_konto` 409, `apple_aus` 503) |
-| `POST /konto/abo/apple/benachrichtigung` `{signedPayload}` | nur für Apple (App Store Server Notifications V2, signiert) → `{ok, ergebnis}` |
 | `GET /konto/gesund` | Gesundheitscheck des Containers |
 
-Häufige Codes: 401 `session_expired`, 402 `premium_noetig`, 403 `csrf`/`permission_denied`, 413 `zu_gross`/`speicher_voll`
+Häufige Codes: 401 `session_expired`, 403 `csrf`/`permission_denied`, 413 `zu_gross`/`speicher_voll`
 (Standard 200 MB je Nutzer), 503 `unavailable`/`nicht_eingerichtet`.
 
 Tests: `services/strivon-api/README.md` (pytest mit eigener Test-Datenbank, Anbieter und Anthropic gemockt).

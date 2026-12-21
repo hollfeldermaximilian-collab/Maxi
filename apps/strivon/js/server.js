@@ -22,7 +22,8 @@ export function onAbmeldung(fn) { authListeners.add(fn); return () => authListen
 
 function err(code, message, extra = {}) { return { code, message, ...extra }; }
 
-async function call(method, path, body, { signal, raw = false } = {}) {
+/** Anfrage an den eigenen Server. body: JSON-Objekt – oder rohe Daten (Blob/Bytes) mit `type` (z. B. image/jpeg). */
+export async function call(method, path, body, { signal, raw = false, type } = {}) {
   const native = isNative();
   const opts = { method, credentials: native ? 'omit' : 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal };
   if (native) {
@@ -30,7 +31,7 @@ async function call(method, path, body, { signal, raw = false } = {}) {
     const token = await sitzung.get();
     if (token) opts.headers.Authorization = `Bearer ${token}`;
   } else if (method !== 'GET' && method !== 'HEAD') Object.assign(opts.headers, CSRF);
-  if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  if (body !== undefined) { opts.headers['Content-Type'] = type || 'application/json'; opts.body = type ? body : JSON.stringify(body); }
   let res;
   try { res = await fetch(base() + path, opts); }
   catch (e) {
@@ -38,15 +39,16 @@ async function call(method, path, body, { signal, raw = false } = {}) {
     throw err('network', 'Server nicht erreichbar – bitte Internetverbindung prüfen.');
   }
   if (raw && res.ok) return res;
-  const type = res.headers.get('content-type') || '';
+  if (res.status === 204) return {};
+  const ctype = res.headers.get('content-type') || '';
   let data = null;
-  if (type.includes('application/json')) { try { data = await res.json(); } catch { data = null; } }
+  if (ctype.includes('application/json')) { try { data = await res.json(); } catch { data = null; } }
   if (res.ok && data !== null) {
     // App: Anmelde-Antworten enthalten die Sitzung (Bearer) – sicher im Schlüsselbund ablegen
     if (native && typeof data.sitzung === 'string' && data.sitzung) { await sitzung.set(data.sitzung); delete data.sitzung; }
     return data;
   }
-  if (res.status === 401) {
+  if (res.status === 401 && data?.code !== 'code_ungueltig') { // falscher Testcode ist keine abgelaufene Sitzung
     me = null;
     if (native) await sitzung.clear();
     authListeners.forEach(f => { try { f(); } catch (e) { console.error(e); } });
@@ -59,7 +61,7 @@ async function call(method, path, body, { signal, raw = false } = {}) {
 const enc = encodeURIComponent;
 
 // ------------------------------------------------------------------ Status & Anmeldung
-const OFF = { verfuegbar: false, providers: { google: false, apple: false, email: false, passwort: false }, passwort_reset: false, ki: false, push: { vapid_public_key: null }, community: false, health_import: false, user: null };
+const OFF = { verfuegbar: false, providers: { google: false, apple: false, email: false, passwort: false, code: false }, passwort_reset: false, ki: false, push: { vapid_public_key: null }, community: false, health_import: false, user: null };
 
 /** Was der Server kann und wer angemeldet ist. Ohne Server (Vorschau, offline) → alles false, wirft nie. */
 export async function status() {
@@ -123,8 +125,10 @@ export async function emailPruefen(email, code) { const r = await call('POST', '
 export async function registrieren(email, passwort, name = '') { const r = await call('POST', 'registrieren', { email: String(email).trim(), passwort, name: String(name || '').trim() || undefined }); await status(); return r; }
 /** Anmelden mit E-Mail + Passwort → {ok}. Fehler: falsche_daten, zu_viele_versuche, rate_limited. */
 export async function passwortAnmelden(email, passwort) { const r = await call('POST', 'passwort/anmelden', { email: String(email).trim(), passwort }); await status(); return r; }
-/** Passwort ändern bzw. erstmals setzen (angemeldet). */
-export function passwortAendern(alt, neu) { return call('POST', 'passwort/aendern', alt ? { alt, neu } : { neu }); }
+/** Testkonto: mit einem Zugangscode anmelden (erstes Mal legt der Server das Konto an) → {ok, user, neu}.
+ *  Fehler: code_ungueltig, code_gesperrt, rate_limited. Normalisiert wie der Server: Großbuchstaben, nur A–Z und 0–9. */
+export async function codeAnmelden(code) { const r = await call('POST', 'code/anmelden', { code: normCode(code) }); await status(); return r; }
+export const normCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 /** Code zum Zurücksetzen per E-Mail anfordern (nur mit Postfach auf dem Server). */
 export function passwortVergessen(email) { return call('POST', 'passwort/vergessen', { email: String(email).trim() }); }
 export async function passwortZuruecksetzen(email, code, neu) { const r = await call('POST', 'passwort/zuruecksetzen', { email: String(email).trim(), code: String(code).replace(/\s+/g, ''), neu }); await status(); return r; }
@@ -409,13 +413,9 @@ export async function pushTest() {
 }
 
 // ------------------------------------------------------------------ Health-Import (iOS-Kurzbefehl)
-/** {aktiv, erstellt, zuletzt_benutzt} – der Schlüssel selbst ist nicht mehr abrufbar. */
-export function healthToken() { return call('GET', 'health/token'); }
 /** Neuen Schlüssel erzeugen (alter wird ungültig) → {token:'stv_…', adresse}; nur jetzt sichtbar. */
 export function healthTokenNeu() { return call('POST', 'health/token', {}); }
 export function healthTokenWiderrufen() { return call('DELETE', 'health/token'); }
-/** Adresse für den Kurzbefehl. */
-export function healthUrl() { return /^https?:/.test(base()) ? `${base()}health` : `${location.origin}${base()}health`; }
 /** iOS-App: Werte aus Apple Health (core/nativehealth.js → healthPayload) mit der Sitzung senden. */
 export function healthSenden(payload) { return call('POST', 'health', payload); }
 
@@ -448,22 +448,3 @@ export function verbindungAbrufen(app) { return call('POST', `verbindungen/${enc
 export function verbindungenAbrufen({ auto = false } = {}) { return call('POST', `verbindungen/abrufen${auto ? '?auto=1' : ''}`, {}); }
 /** Trennen (Zugriff beim Anbieter beenden, Tokens löschen); loeschen = auch die importierten Daten entfernen. */
 export function verbindungTrennen(app, { loeschen = false } = {}) { return call('DELETE', `verbindungen/${enc(app)}${loeschen ? '?loeschen=1' : ''}`); }
-
-// ------------------------------------------------------------------ STRIVON Premium (#premium)
-// Beta: Verkauf aus – Kaufen endet mit 503 verkauf_aus (ehrlicher Abbruch, nichts abgebucht); Zugang nur per Code.
-/** Code einlösen → {ok, art:'monat'|'lifetime', hinweis, abo}. Fehler: code_ungueltig, code_verbraucht, code_abgelaufen,
- *  schon_lifetime, abo_laeuft, zu_viele. */
-export async function codeEinloesen(code) { const r = await call('POST', 'code', { code: String(code || '') }); return r; }
-/** {abo{premium, plan, lifetime, bis, quelle, abo_laeuft, kuendigt_zum, verwaltbar}, bezahlung{verfuegbar, preise, waehrung, inkl_mwst}} */
-export function abo({ signal } = {}) { return call('GET', 'abo', undefined, { signal }); }
-/** Bezahlseite von Stripe → {url}. zustimmung = Häkchen „sofortiger Beginn, Widerrufsrecht erlischt“ (Pflicht). */
-export function aboKaufen(plan, zustimmung) { return call('POST', 'abo/kaufen', { plan, zustimmung: zustimmung === true }); }
-/** Kundenportal von Stripe (Abo kündigen, Zahlungsart, Rechnungen) → {url}; ohne gekauftes Abo: kein_abo. */
-export function aboVerwalten() { return call('POST', 'abo/verwalten', {}); }
-/** iOS-App: signierte App-Store-Transaktion (StoreKit 2, JWS) prüfen lassen → Abo-Stand ({abo} oder Abo direkt). */
-export function aboApple(jws) { return call('POST', 'abo/apple', { jws: String(jws || '') }); }
-/** Rückkehr von Stripe (#premium=ok bzw. #premium=abbruch): Ergebnis lesen; null, wenn keins in der Adresse steht. */
-export function kaufErgebnis() {
-  const m = /(?:^#|&)premium=(ok|abbruch)\b/.exec(location.hash);
-  return m ? m[1] : null;
-}

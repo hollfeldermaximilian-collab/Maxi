@@ -35,18 +35,24 @@ def _mac_key() -> bytes:
     return _derive(settings().data_secret, b"strivon-pruefsumme-v1")
 
 
-def encrypt_json(value, aad: str) -> bytes:
-    raw = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
+def encrypt_bytes(raw: bytes, aad: str) -> bytes:
     nonce = os.urandom(12)
     return _VERSION + nonce + AESGCM(_data_key()).encrypt(nonce, raw, aad.encode())
 
 
-def decrypt_json(blob: bytes, aad: str):
+def decrypt_bytes(blob: bytes, aad: str) -> bytes:
     blob = bytes(blob)
     if not blob or blob[:1] != _VERSION:
         raise ValueError("unbekanntes Format")
-    raw = AESGCM(_data_key()).decrypt(blob[1:13], blob[13:], aad.encode())
-    return json.loads(raw)
+    return AESGCM(_data_key()).decrypt(blob[1:13], blob[13:], aad.encode())
+
+
+def encrypt_json(value, aad: str) -> bytes:
+    return encrypt_bytes(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode(), aad)
+
+
+def decrypt_json(blob: bytes, aad: str):
+    return json.loads(decrypt_bytes(blob, aad))
 
 
 def digest(*parts: str) -> bytes:

@@ -2,7 +2,7 @@
 // Belastungstrend, Körpergewicht (ausblendbar), private Fortschrittsfotos nur auf diesem Gerät.
 import { icon, esc, openSheet, toast, confirmDialog, lineChart, shrinkImage } from '../ui.js';
 import { store } from '../store.js';
-import { app, prefs, setPrefs, doneSessions, activities, mod } from '../app.js';
+import { app, prefs, doneSessions, activities, mod } from '../app.js';
 import { localDate, addDays, parseNum, round, mean, parseLocalDate, uid } from '../core/util.js';
 import { fmtNum, fmtDuration } from '../core/units.js';
 import { recoveryScore, loadTrend, RECOVERY_INPUTS, RECOVERY_VERSION, MIN_BASELINE_DAYS } from '../core/recovery.js';

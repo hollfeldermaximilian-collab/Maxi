@@ -3,7 +3,7 @@ import { icon, esc, openSheet, toast, lineChart, reducedMotion, confirmDialog } 
 import { store } from '../store.js';
 import { app, V, vname, prefs, setPrefs, profile, doneSessions, activeSession, plan, savePlan, regeneratePlan, customExercises } from '../app.js';
 import { normalize } from '../core/nutrition.js';
-import { EQUIPMENT_NAMES, substitutes, availableEquipment, LEVEL_SKILL } from '../core/plan.js';
+import { EQUIPMENT_NAMES, substitutes, availableEquipment } from '../core/plan.js';
 import { computePRs, lastPerformance, plateCalc, e1rm, e1rmEligible, isWork, E1RM_METHOD, suggestProgression } from '../core/stats.js';
 import { fmtNum, fromKg, toKg } from '../core/units.js';
 import { parseNum, uid } from '../core/util.js';

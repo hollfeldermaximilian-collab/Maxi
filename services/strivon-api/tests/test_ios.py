@@ -1,22 +1,18 @@
-"""iOS-App: Bearer-Sitzung, CORS/CSRF für capacitor://localhost, Anmeldung aus der App, APNs, Käufe über Apple
-(StoreKit 2, mit eigener Test-CA statt Apple Root CA – G3) und Health-Import mit normaler Sitzung."""
-import base64
+"""iOS-App: Bearer-Sitzung, CORS/CSRF für capacitor://localhost, Anmeldung aus der App, APNs und Health-Import mit
+normaler Sitzung."""
 import datetime as dt
 import hashlib
 import json
 import time
 import urllib.parse
-import uuid
 
 import jwt
 import pytest
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
-from cryptography.x509.oid import NameOID
 
 from conftest import CSRF, ORIGIN, login_email
-from test_push import KREATIN, PLAN, _premium
+from test_push import KREATIN, PLAN
 
 APP = "capacitor://localhost"
 NATIVE = {"x-strivon": "1", "origin": APP}
@@ -75,7 +71,7 @@ def test_cors_vorabpruefung(client):
                                                        "access-control-request-headers": "authorization, content-type"})
     assert r.status_code == 204
     assert r.headers["access-control-allow-origin"] == APP and "Origin" in r.headers["vary"]
-    assert r.headers["access-control-allow-methods"] == "GET, POST, PUT, DELETE"
+    assert r.headers["access-control-allow-methods"] == "GET, POST, PUT, PATCH, DELETE"
     assert r.headers["access-control-allow-headers"] == "authorization, content-type, x-strivon, x-strivon-client"
     assert "access-control-allow-credentials" not in r.headers
     assert r.headers["cross-origin-resource-policy"] == "cross-origin"
@@ -103,7 +99,8 @@ def test_csrf_fuer_die_app(client):
 
 def test_status_fuer_die_app(client):
     st = client.get("/konto/status").json()
-    assert st["ios"] == {"bundle_id": "de.strivon.app", "apple_anmeldung": True, "iap": True}
+    assert st["ios"] == {"bundle_id": "de.strivon.app", "apple_anmeldung": True}
+    assert "abo" not in st and "bezahlung" not in st
     assert st["push"]["apns"] is False
 
 
@@ -244,8 +241,7 @@ def test_apns_registrieren_senden_entfernen(client, apns_on):
     assert jwt.get_unverified_header(tok)["kid"] == "KEYAPNS123"
     assert jwt.decode(tok, APNS_KEY.public_key(), algorithms=["ES256"])["iss"] == "TEAM123456"
     assert payload["aps"]["alert"]["title"] == "Heute: Oberkörper" and payload["tag"] == "strivon-coach"
-    # Erinnerung (Nahrungsergänzung, Premium) geht ebenfalls ans iPhone
-    _premium("app@example.org")
+    # Erinnerung (Nahrungsergänzung) geht ebenfalls ans iPhone
     put_meta_bearer(client, raw, "supplements", [KREATIN])
     assert push.run_once(dt.datetime(2026, 12, 21, 7, 5, tzinfo=dt.UTC)) == 1  # 08:05 in Berlin
     assert apns_on["sent"][1][2]["aps"]["alert"]["title"] == "Erinnerung: Kreatin"
@@ -276,234 +272,6 @@ def put_meta_bearer(client, raw, key, value):
     r = client.put(f"/konto/daten/meta/{key}", json={"id": key, "value": value, "updated_at": "2026-12-01T10:00:00.000Z"},
                    headers=bearer(raw))
     assert r.status_code == 200, r.text
-
-
-# ------------------------------------------------------------------ Käufe über Apple (Test-CA statt Apple Root CA – G3)
-def _name(cn):
-    return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
-
-
-def _cert(subject, issuer, pub, signer, *, ca, oid=None, days=(-30, 365)):
-    now = dt.datetime.now(dt.UTC)
-    b = (x509.CertificateBuilder().subject_name(_name(subject)).issuer_name(_name(issuer)).public_key(pub)
-         .serial_number(x509.random_serial_number()).not_valid_before(now + dt.timedelta(days=days[0]))
-         .not_valid_after(now + dt.timedelta(days=days[1]))
-         .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True))
-    if oid:
-        b = b.add_extension(x509.UnrecognizedExtension(x509.ObjectIdentifier(oid), b"\x05\x00"), critical=False)
-    return b.sign(signer, hashes.SHA256())
-
-
-def make_ca(name="Test Root CA", leaf_oid="1.2.840.113635.100.6.11.1", inter_oid="1.2.840.113635.100.6.2.1"):
-    rk, ik, lk = (ec.generate_private_key(ec.SECP256R1()) for _ in range(3))
-    root = _cert(name, name, rk.public_key(), rk, ca=True)
-    inter = _cert("Test WWDR", name, ik.public_key(), rk, ca=True, oid=inter_oid)
-    leaf = _cert("Test App Store", "Test WWDR", lk.public_key(), ik, ca=False, oid=leaf_oid)
-    x5c = [base64.b64encode(c.public_bytes(serialization.Encoding.DER)).decode() for c in (leaf, inter, root)]
-    return {"root": root, "key": lk, "x5c": x5c}
-
-
-CA = make_ca()
-
-
-def sign(payload, ca=CA):
-    return jwt.encode({"signedDate": int(time.time() * 1000), **payload}, ca["key"], algorithm="ES256",
-                      headers={"x5c": ca["x5c"]})
-
-
-def ms(days=0.0):
-    return int((time.time() + days * 86400) * 1000)
-
-
-def tx(user_token, tid="1000", otid="1000", product="strivon_premium_monat", env="Sandbox", **over):
-    t = {"transactionId": tid, "originalTransactionId": otid, "bundleId": "de.strivon.app", "productId": product,
-         "purchaseDate": ms(-1), "expiresDate": ms(29), "type": "Auto-Renewable Subscription", "environment": env,
-         "appAccountToken": user_token, "inAppOwnershipType": "PURCHASED"}
-    t.update(over)
-    return {k: v for k, v in t.items() if v is not None}
-
-
-def note(typ, transaction, renewal=None, ca=CA):
-    data = {"bundleId": "de.strivon.app", "environment": transaction.get("environment", "Sandbox"),
-            "signedTransactionInfo": sign(transaction, ca)}
-    if renewal is not None:
-        data["signedRenewalInfo"] = sign(renewal, ca)
-    return {"signedPayload": sign({"notificationType": typ, "notificationUUID": str(uuid.uuid4()), "data": data,
-                                   "version": "2.0"}, ca)}
-
-
-@pytest.fixture()
-def test_ca(monkeypatch):
-    from strivon_api import appstore
-    monkeypatch.setattr(appstore, "ROOTS", [CA["root"]])
-    return CA
-
-
-def kaufen(client, jws, headers=CSRF):
-    return client.post("/konto/abo/apple", json={"jws": jws}, headers=headers)
-
-
-def test_apple_root_ist_gepinnt():
-    from strivon_api import appstore
-    root = appstore._load_roots()[0]
-    assert root.subject.rfc4514_string() == "C=US,O=Apple Inc.,OU=Apple Certification Authority,CN=Apple Root CA - G3"
-    assert hashlib.sha256(root.public_bytes(serialization.Encoding.DER)).hexdigest() == appstore.ROOT_SHA256
-
-
-def test_apple_abo_kauf_verlaengerung_widerruf(client, test_ca):
-    uid = login_email(client, "kauf@example.org")
-    a = client.get("/konto/abo").json()["abo"]
-    assert a["premium"] is False
-    assert a["apple"]["aktiv"] is True and a["apple"]["produkte"] == ["strivon_premium_monat", "strivon_premium_jahr",
-                                                                       "strivon_premium_lifetime"]
-    tok = a["apple"]["app_account_token"]
-    assert tok == str(uuid.uuid5(uuid.UUID("6f1c2d4e-6a59-5b8e-9c1a-5354524956ce"), uid))
-    assert client.get("/konto/status").json()["abo"]["apple"]["app_account_token"] == tok
-    first = sign(tx(tok))
-    r = kaufen(client, first)
-    assert r.status_code == 200, r.text
-    abo = r.json()["abo"]
-    assert abo["premium"] and abo["quelle"] == "apple" and abo["plan"] == "monat" and not abo["lifetime"]
-    assert abo["apple"]["premium"] and abo["apple"]["laeuft"]
-    bis1 = abo["bis"]
-    # Verlängerung (Benachrichtigung von Apple)
-    renew = tx(tok, tid="1001", purchaseDate=ms(0), expiresDate=ms(60))
-    r = client.post("/konto/abo/apple/benachrichtigung", json=note("DID_RENEW", renew, {"autoRenewStatus": 1,
-                                                                                       "originalTransactionId": "1000"}))
-    assert r.json() == {"ok": True, "ergebnis": "did_renew"}
-    abo = client.get("/konto/abo").json()["abo"]
-    assert abo["bis"] > bis1
-    # automatische Verlängerung abgeschaltet → kündigt zum Ende
-    client.post("/konto/abo/apple/benachrichtigung", json=note("DID_CHANGE_RENEWAL_STATUS", renew, {"autoRenewStatus": 0}))
-    abo = client.get("/konto/abo").json()["abo"]
-    assert abo["premium"] and abo["apple"]["laeuft"] is False and abo["apple"]["kuendigt_zum"] == abo["bis"]
-    # Erstattung → Premium weg; erneut geschickte (ältere oder gleiche) Transaktionen holen es nicht zurück
-    r = client.post("/konto/abo/apple/benachrichtigung", json=note("REFUND", {**renew, "revocationDate": ms(0),
-                                                                              "revocationReason": 0}))
-    assert r.json()["ergebnis"] == "refund"
-    assert client.get("/konto/abo").json()["abo"]["premium"] is False
-    assert kaufen(client, first).json()["abo"]["premium"] is False
-    assert kaufen(client, sign(renew)).json()["abo"]["premium"] is False
-    client.post("/konto/abo/apple/benachrichtigung", json=note("REFUND_REVERSED", renew))
-    assert client.get("/konto/abo").json()["abo"]["premium"] is True
-    # Ablauf
-    client.post("/konto/abo/apple/benachrichtigung",
-                json=note("EXPIRED", tx(tok, tid="1002", purchaseDate=ms(0.5), expiresDate=ms(-0.1)), {"autoRenewStatus": 0}))
-    assert client.get("/konto/abo").json()["abo"]["premium"] is False
-    export = client.get("/konto/export").json()
-    assert json.dumps(export).count("strivon_premium_monat") >= 1
-
-
-def test_apple_lifetime_und_sandbox_grenze(client, test_ca):
-    login_email(client, "life@example.org")
-    tok = client.get("/konto/abo").json()["abo"]["apple"]["app_account_token"]
-    life = dict(product="strivon_premium_lifetime", expiresDate=None, type="Non-Consumable")
-    abo = kaufen(client, sign(tx(tok, tid="2000", otid="2000", **life))).json()["abo"]
-    assert abo["premium"] and abo["plan"] == "lifetime" and abo["bis"]  # Sandbox: höchstens 7 Tage
-    bis = dt.datetime.fromisoformat(abo["bis"].replace("Z", "+00:00"))
-    assert dt.timedelta(days=5) < bis - dt.datetime.now(dt.UTC) < dt.timedelta(days=7)
-    abo = kaufen(client, sign(tx(tok, tid="3000", otid="3000", env="Production", **life))).json()["abo"]
-    assert abo["premium"] and abo["lifetime"] and abo["bis"] is None
-    client.post("/konto/abo/apple/benachrichtigung",
-                json=note("REVOKE", tx(tok, tid="3000", otid="3000", env="Production", revocationDate=ms(0), **life)))
-    abo = client.get("/konto/abo").json()["abo"]
-    assert not abo["lifetime"]  # Sandbox-Kauf gilt noch, Lifetime aus Produktion widerrufen
-
-
-def test_apple_kauf_pruefungen(client, test_ca, settings_patch, monkeypatch):
-    from strivon_api import appstore
-    login_email(client, "pruef@example.org")
-    tok = client.get("/konto/abo").json()["abo"]["apple"]["app_account_token"]
-    r = kaufen(client, sign(tx(tok, bundleId="de.andere.app")))
-    assert r.status_code == 400 and r.json()["code"] == "apple_app"
-    r = kaufen(client, sign(tx(tok, product="strivon_premium_woche")))
-    assert r.json()["code"] == "apple_produkt"
-    # fremde Kette (nicht von der gepinnten Wurzel)
-    r = kaufen(client, sign(tx(tok), make_ca("Boese Root")))
-    assert r.status_code == 400 and r.json()["code"] == "apple_signatur"
-    # Zertifikate ohne Apples Kennungen (Kette selbst wäre vertrauenswürdig)
-    ohne_blatt, ohne_zwischen = make_ca("Ohne Blatt-OID", leaf_oid=None), make_ca("Ohne WWDR-OID", inter_oid=None)
-    monkeypatch.setattr(appstore, "ROOTS", [CA["root"], ohne_blatt["root"], ohne_zwischen["root"]])
-    for ca in (ohne_blatt, ohne_zwischen):
-        r = kaufen(client, sign(tx(tok), ca))
-        assert r.status_code == 400 and r.json()["code"] == "apple_signatur"
-    # Zwischenzertifikat einer fremden Wurzel, Wurzel im x5c gefälscht (gepinnte Wurzel angehängt)
-    boese = make_ca("Boese Root 2")
-    fake = {**boese, "x5c": boese["x5c"][:2] + [CA["x5c"][2]]}
-    assert kaufen(client, sign(tx(tok), fake)).json()["code"] == "apple_signatur"
-    # abgelaufenes Blattzertifikat
-    lk = ec.generate_private_key(ec.SECP256R1())
-    ik = ec.generate_private_key(ec.SECP256R1())
-    rk = ec.generate_private_key(ec.SECP256R1())
-    root = _cert("Alt Root", "Alt Root", rk.public_key(), rk, ca=True, days=(-900, 900))
-    inter = _cert("Test WWDR", "Alt Root", ik.public_key(), rk, ca=True, oid="1.2.840.113635.100.6.2.1", days=(-900, 900))
-    leaf = _cert("Test App Store", "Test WWDR", lk.public_key(), ik, ca=False, oid="1.2.840.113635.100.6.11.1",
-                 days=(-800, -400))
-    alt = {"root": root, "key": lk, "x5c": [base64.b64encode(c.public_bytes(serialization.Encoding.DER)).decode()
-                                            for c in (leaf, inter, root)]}
-    monkeypatch.setattr(appstore, "ROOTS", [CA["root"], root])
-    assert kaufen(client, sign(tx(tok), alt)).json()["code"] == "apple_signatur"
-    # Inhalt nachträglich verändert
-    h, p, s = sign(tx(tok)).split(".")
-    fake = base64.urlsafe_b64encode(json.dumps(tx(tok, product="strivon_premium_lifetime")).encode()).decode().rstrip("=")
-    assert kaufen(client, f"{h}.{fake}.{s}").json()["code"] == "apple_signatur"
-    # x5c ohne Root, aber Zwischenzertifikat von der gepinnten Wurzel: erlaubt; anderes Verfahren: nicht
-    two = jwt.encode(tx(tok), CA["key"], algorithm="ES256", headers={"x5c": CA["x5c"][:2]})
-    assert kaufen(client, two).status_code == 200
-    rs = jwt.encode(tx(tok), "geheim-geheim-geheim-geheim-geheim", algorithm="HS256", headers={"x5c": CA["x5c"]})
-    assert kaufen(client, rs).json()["code"] == "apple_signatur"
-    # Umgebung eingeschränkt
-    settings_patch(apple_iap_umgebung="Production")
-    assert kaufen(client, sign(tx(tok, tid="9", otid="9"))).json()["code"] == "apple_umgebung"
-    settings_patch(apple_iap_umgebung="aus")
-    r = kaufen(client, sign(tx(tok)))
-    assert r.status_code == 503 and r.json()["code"] == "apple_aus"
-    assert client.get("/konto/abo").json()["abo"]["apple"]["aktiv"] is False
-    # ohne Anmeldung
-    client.cookies.clear()
-    assert kaufen(client, sign(tx(tok))).status_code == 401
-
-
-def test_apple_kauf_gehoert_zum_konto(client, test_ca):
-    login_email(client, "erst@example.org")
-    tok_a = client.get("/konto/abo").json()["abo"]["apple"]["app_account_token"]
-    assert kaufen(client, sign(tx(tok_a, tid="5", otid="5"))).status_code == 200
-    client.cookies.clear()
-    login_email(client, "zweit@example.org")
-    r = kaufen(client, sign(tx(tok_a, tid="5", otid="5")))
-    assert r.status_code == 409 and r.json()["code"] == "apple_fremdes_konto"
-    r = kaufen(client, sign(tx(None, tid="5", otid="5")))  # ohne appAccountToken: schon mit Konto A verknüpft
-    assert r.status_code == 409
-    tok_b = client.get("/konto/abo").json()["abo"]["apple"]["app_account_token"]
-    assert tok_b != tok_a
-    # Kauf aus der App mit Bearer-Sitzung (ohne Cookie/CSRF)
-    client.cookies.clear()
-    raw = register_app(client, "drei@example.org")
-    tok_c = client.get("/konto/abo", headers=bearer(raw)).json()["abo"]["apple"]["app_account_token"]
-    r = kaufen(client, sign(tx(tok_c, tid="6", otid="6")), headers=bearer(raw))
-    assert r.status_code == 200 and r.json()["abo"]["premium"]
-
-
-def test_apple_benachrichtigungen(client, test_ca):
-    r = client.post("/konto/abo/apple/benachrichtigung", json={"signedPayload": sign({"notificationType": "TEST"})})
-    assert r.json() == {"ok": True, "ergebnis": "test"}
-    r = client.post("/konto/abo/apple/benachrichtigung",
-                    json=note("SUBSCRIBED", tx(str(uuid.uuid4()), tid="77", otid="77")))
-    assert r.json()["ergebnis"] == "unbekannt"
-    r = client.post("/konto/abo/apple/benachrichtigung",
-                    json={"signedPayload": sign({"notificationType": "TEST"}, make_ca("Boese Root"))})
-    assert r.status_code == 400 and r.json()["code"] == "apple_signatur"
-    assert client.post("/konto/abo/apple/benachrichtigung", json={}).status_code == 400
-    # Kauf in der App noch nicht gemeldet, Apple meldet ihn zuerst: Zuordnung über appAccountToken
-    uid = login_email(client, "zuerst@example.org")
-    tok = client.get("/konto/abo").json()["abo"]["apple"]["app_account_token"]
-    client.cookies.clear()
-    r = client.post("/konto/abo/apple/benachrichtigung", json=note("SUBSCRIBED", tx(tok, tid="88", otid="88"),
-                                                                   {"autoRenewStatus": 1}))
-    assert r.json()["ergebnis"] == "subscribed"
-    from strivon_api import billing, db
-    with db.conn() as c:
-        assert billing.state(c, uid)["premium"] is True
 
 
 # ------------------------------------------------------------------ Health-Import mit normaler Sitzung

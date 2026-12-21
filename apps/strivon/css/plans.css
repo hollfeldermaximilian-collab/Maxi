@@ -2,10 +2,6 @@
    Knöpfe, Umschalter und Chips kommen aus app.css (.btn / .seg / .chip, Kapselform) – hier keine eigenen Knopf-Radien. */
 
 /* ---------- Einstiegskacheln im Trainings-Hub ---------- */
-.pl-entry { margin: 0 0 16px; }
-.pl-entry .tile.link { justify-items: start; text-align: left; }
-.pl-entry .tile svg { width: 22px; height: 22px; color: var(--accent); margin-bottom: 4px; }
-.pl-entry .tile b { font-size: 14px; }
 
 /* ---------- Plan übernehmen ---------- */
 .pi-seg { margin-top: 4px; }

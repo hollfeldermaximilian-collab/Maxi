@@ -113,8 +113,8 @@ function nativeHealthView(el) {
     if (!alive) return;
     const n = natState();
     let body;
-    if (avail === false) body = `<div class="card ah-card"><div class="ah-hero">${heartIcon()}<div><h2>Apple Health ist auf diesem Gerät nicht verfügbar</h2><p class="muted small" style="margin-top:6px">iOS meldet, dass Apple Health hier nicht genutzt werden kann. Alternative: Health-Export-Datei importieren.</p></div></div>
-      <div class="row" style="margin-top:14px"><a class="btn" href="#datenimport">${icon('download')}Datei importieren</a></div></div>`;
+    if (avail === false) body = `<div class="card ah-card"><div class="ah-hero">${heartIcon()}<div><h2>Apple Health ist auf diesem Gerät nicht verfügbar</h2><p class="muted small" style="margin-top:6px">iOS meldet, dass Apple Health hier nicht genutzt werden kann (z. B. auf manchen iPads). Werte kannst du unter Gesundheit selbst eintragen.</p></div></div>
+      <div class="row" style="margin-top:14px"><a class="btn" href="#health">${icon('heart')}Zu Gesundheit</a></div></div>`;
     else if (!on()) body = `<div class="card ah-card"><div class="ah-hero">${heartIcon()}<div><h2>Mit Apple Health verbinden</h2><p class="muted small" style="margin-top:6px">STRIVON liest die Werte, die du in iOS freigibst, und speichert sie in deinem Konto. Danach geht das beim Öffnen der App automatisch.</p></div></div>
       <p class="label" style="margin-top:14px">Diese Werte kann STRIVON lesen</p>
       <div class="ah-values">${TYPES.map(t => `<span class="ah-val on">${icon('heart')}${esc(t.name)}</span>`).join('')}<span class="ah-val on">${icon('run')}Trainings (auch Apple Watch)</span></div>
@@ -198,8 +198,8 @@ export function appleHealthView(el) {
     el.innerHTML = `${pageHead('Apple Health', 'Werte aus Health in STRIVON', '', { r: 'health', label: 'Gesundheit' })}
       <div class="card ah-card"><div class="ah-hero">${heartIcon()}<div><h2>Automatische Verbindung hier nicht möglich</h2><p class="muted small" style="margin-top:6px">${esc(why)}</p></div></div>
         <p class="small" style="margin-top:12px">Eine Web-App darf Apple Health grundsätzlich nicht direkt lesen – das können nur native Apps aus dem App Store. Auf der STRIVON-Webseite mit Konto übernimmt das Apples App „Kurzbefehle“: Sie liest die freigegebenen Werte und schickt sie täglich in dein Konto.</p>
-        <div class="row" style="margin-top:14px">${standalone() && S?.verfuegbar && !cap.uid ? `<a class="btn primary" href="#anmelden">Anmelden</a>` : ''}<a class="btn${standalone() && S?.verfuegbar && !cap.uid ? '' : ' primary'}" href="#datenimport">${icon('download')}Health-Export-Datei importieren</a></div>
-        <p class="small muted" style="margin-top:10px">Export: iPhone › Health › Profilbild › „Alle Gesundheitsdaten exportieren“ – die Datei <code>export.zip</code> kannst du hier einlesen (einmalig, nicht automatisch).</p></div>`;
+        <div class="row" style="margin-top:14px">${standalone() && S?.verfuegbar && !cap.uid ? `<a class="btn primary" href="#anmelden">Anmelden</a>` : ''}<a class="btn${standalone() && S?.verfuegbar && !cap.uid ? '' : ' primary'}" href="#health">${icon('heart')}Werte selbst eintragen</a></div>
+        <p class="small muted" style="margin-top:10px">Am einfachsten geht es mit der STRIVON-App für das iPhone: Sie liest die freigegebenen Werte direkt aus Apple Health.</p></div>`;
     return;
   }
 
@@ -336,7 +336,7 @@ export function appleHealthView(el) {
           <li>Hauptteil anfordern: <b>JSON</b> – je Wert ein Feld: Schlüssel = <b>Feldname</b> aus der Tabelle, Typ <b>Text</b>, Wert = die Variable aus „Details von Health-Samples abrufen“.</li>
           <li>Ein Datum brauchst du nicht – ohne Datum gilt „heute“. Listen und Einheiten („7 Std., 12 Min.“, „81,4 kg“) liest STRIVON selbst.</li>
         </ul></li>
-      <li>Optional <b>Trainings</b> (auch Apple Watch): „Health-Samples suchen“ mit Typ <b>Workouts</b> (falls deine iOS-Version ihn anbietet), Startdatum heute → <b>„Wiederholen mit jedem“</b> → <b>„Wörterbuch“</b> mit <code>art</code> (Typ), <code>start</code> und <code>ende</code> (Start-/Enddatum, Datumsformat <b>ISO 8601</b>), optional <code>distanz_km</code>, <code>kcal</code> → im JSON ein Feld <code>trainings</code> vom Typ <b>Array</b> mit den „Wiederholungsergebnissen“. Bietet iOS keine Workouts an: Trainings über den <a href="#datenimport">Datei-Import</a>.</li>
+      <li>Optional <b>Trainings</b> (auch Apple Watch): „Health-Samples suchen“ mit Typ <b>Workouts</b> (falls deine iOS-Version ihn anbietet), Startdatum heute → <b>„Wiederholen mit jedem“</b> → <b>„Wörterbuch“</b> mit <code>art</code> (Typ), <code>start</code> und <code>ende</code> (Start-/Enddatum, Datumsformat <b>ISO 8601</b>), optional <code>distanz_km</code>, <code>kcal</code> → im JSON ein Feld <code>trainings</code> vom Typ <b>Array</b> mit den „Wiederholungsergebnissen“. Bietet iOS keine Workouts an: Trainings in der STRIVON-App für das iPhone oder als GPX/TCX unter <a href="#endurance">Ausdauer</a>.</li>
       <li>Optional zum Testen: <b>„Ergebnis anzeigen“</b> ans Ende – dann siehst du die Antwort des Servers.</li>
     </ol>`;
   }
@@ -450,9 +450,3 @@ function heartIcon() {
   return `<span class="ah-badge" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M12 20.5s-8-4.9-8-10.9A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.6c0 6-8 10.9-8 10.9z"/></svg></span>`;
 }
 
-/** Kurzer Stand für andere Ansichten (z. B. Gesundheit): {verbunden, letzte} aus dem synchronisierten meta-Dokument. */
-export function appleHealthSummary() {
-  const m = store.meta(META, {}) || {};
-  const imp = store.meta('health_import', null);
-  return { verbunden: !!m.verbunden_am && !m.getrennt_am, letzte: imp?.am || null, werte: imp?.werte || [] };
-}

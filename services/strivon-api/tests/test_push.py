@@ -125,14 +125,6 @@ def test_vapid_bleibt_und_neu(client):
 
 
 # ------------------------------------------------------------------ Erinnerungen Nahrungsergänzung
-def _premium(email):
-    from strivon_api import billing, db
-    with db.conn() as c:
-        uid = c.execute("SELECT u.id FROM users u WHERE lower(u.email) = %s", (email,)).fetchone()["id"]
-        billing.grant(c, uid, "lifetime")
-    return uid
-
-
 KREATIN = {"id": "sp_k", "name": "Kreatin", "dose": "5 g", "remind": {"on": True, "times": ["08:00", "20:00"], "days": [0, 1, 2, 3, 4]}}
 
 
@@ -140,7 +132,6 @@ def test_erinnerung_nahrungsergaenzung(client, sent, settings_patch):
     from strivon_api import push
     settings_patch(ki_key="")
     login_email(client, "s@example.org")
-    _premium("s@example.org")
     put_meta(client, "supplements", [KREATIN, {"id": "sp_d", "name": "Vitamin D", "remind": {"on": False, "times": ["08:00"]}}])
     # nur Erinnerungen, keine Coach-Nachricht auf diesem Gerät
     assert client.post("/konto/push", json={"subscription": SUB, "uhrzeit": "07:30", "zeitzone": "Europe/Berlin", "coach": False},
@@ -164,7 +155,7 @@ def test_erinnerung_nahrungsergaenzung(client, sent, settings_patch):
     assert len(sent) == 2
 
 
-def test_erinnerung_nur_mit_premium_und_coach_schalter(client, sent, settings_patch):
+def test_erinnerung_und_coach_schalter(client, sent, settings_patch):
     from strivon_api import push
     settings_patch(ki_key="")
     login_email(client, "f@example.org")
@@ -172,11 +163,10 @@ def test_erinnerung_nur_mit_premium_und_coach_schalter(client, sent, settings_pa
     client.post("/konto/push", json={"subscription": SUB, "uhrzeit": "08:00", "zeitzone": "Europe/Berlin"}, headers=CSRF)
     assert client.get("/konto/push").json()["abos"][0]["coach"] is True  # neues Gerät: Coach an
     t = dt.datetime(2026, 12, 21, 7, 5, tzinfo=dt.UTC)
-    assert push.run_once(t) == 1 and sent[0][1]["tag"] == "strivon-coach"  # nur die Coach-Nachricht, ohne Premium keine Erinnerung
+    assert push.run_once(t) == 2 and sorted(x[1]["tag"] for x in sent) == ["strivon-coach", "strivon-supp-sp_k"]
     # Coach aus, Abo bleibt (ohne coach-Feld bleibt der Wert erhalten)
     client.post("/konto/push", json={"subscription": SUB, "uhrzeit": "08:00", "zeitzone": "Europe/Berlin", "coach": False}, headers=CSRF)
     client.post("/konto/push", json={"subscription": SUB, "uhrzeit": "08:00", "zeitzone": "Europe/Berlin"}, headers=CSRF)
     assert client.get("/konto/push").json()["abos"][0]["coach"] is False
-    _premium("f@example.org")
     assert push.run_once(dt.datetime(2026, 12, 22, 7, 5, tzinfo=dt.UTC)) == 1
     assert sent[-1][1]["tag"] == "strivon-supp-sp_k"

@@ -1,7 +1,7 @@
 // STRIVON als iOS-App (App Store): Die App ist eine Capacitor-Hülle (apps/strivon-ios) um genau diese Web-App.
 // Dieses Modul ist die einzige Stelle, die von der Hülle weiß – Erkennung, Server-Adresse, Sitzung im Schlüsselbund
-// und die Aufrufe der nativen Plugins (StrivonNative, PushNotifications, App, StatusBar, SplashScreen, Haptics,
-// BackgroundGeolocation). In der Web-Version und in Claude ist isNative() false: Es wird nichts geladen, kein Aufruf
+// und die Aufrufe der nativen Plugins (StrivonNative, PushNotifications, App, StatusBar, SplashScreen, Haptics).
+// In der Web-Version und in Claude ist isNative() false: Es wird nichts geladen, kein Aufruf
 // wirft unerwartet, alles fällt auf den Web-Weg zurück.
 import { NATIVE_SERVER, NATIVE_APNS_SANDBOX } from './native-config.js';
 
@@ -108,7 +108,6 @@ async function loadAppInfo() {
   try { const i = await nativeCall('App', 'getInfo'); appVersion = String(i?.version || '').slice(0, 20) || null; } catch { /* bleibt ios/0 */ }
   return appVersion;
 }
-export const appInfoVersion = () => appVersion;
 
 async function statusBar(theme) {
   // Dunkles Design → helle Schrift (Style DARK), helles Design → dunkle Schrift (Style LIGHT)
@@ -182,12 +181,6 @@ export const healthErlauben = () => nativeCall('StrivonNative', 'healthErlauben'
 export const healthLesen = tage => nativeCall('StrivonNative', 'healthLesen', { tage: Math.max(1, Math.min(14, Math.round(tage) || 1)) });
 export const healthHintergrund = an => nativeCall('StrivonNative', 'healthHintergrund', { an: !!an });
 
-// ------------------------------------------------------------------ In-App-Käufe (StoreKit 2 über StrivonNative)
-export const iapProdukte = ids => nativeCall('StrivonNative', 'iapProdukte', { ids });
-export const iapKaufen = (id, appAccountToken) => nativeCall('StrivonNative', 'iapKaufen', appAccountToken ? { id, appAccountToken } : { id });
-export const iapWiederherstellen = () => nativeCall('StrivonNative', 'iapWiederherstellen');
-export const iapVerwalten = () => nativeCall('StrivonNative', 'iapVerwalten');
-
 // ------------------------------------------------------------------ Anmeldung
 /** „Mit Apple anmelden“ (nativ). nonce roh; das Plugin schickt sha256(nonce) an Apple. */
 export const appleAnmelden = nonce => nativeCall('StrivonNative', 'appleAnmelden', { nonce });
@@ -199,32 +192,9 @@ export function zufall(bytes = 32) {
   return [...a].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-// ------------------------------------------------------------------ GPS im Hintergrund (Bildschirm gesperrt)
-/** Startet eine Standort-Beobachtung, die auch bei gesperrtem Bildschirm weiterläuft. Gibt stop() zurück oder null. */
-export async function gpsBeobachten(onLoc, onErr, { distanceFilter = 0 } = {}) {
-  const P = (await plugin('BackgroundGeolocation'))?.P;
-  if (!P || !await hasPlugin('BackgroundGeolocation')) return null;
-  try {
-    const id = await P.addWatcher({
-      backgroundMessage: 'STRIVON zeichnet deine Aktivität auf.', backgroundTitle: 'Aufzeichnung läuft',
-      requestPermissions: true, stale: false, distanceFilter
-    }, (loc, err) => { if (err) onErr?.(err); else if (loc) onLoc(loc); });
-    return () => { P.removeWatcher({ id }).catch(() => {}); };
-  } catch (e) { onErr?.(e); return null; }
-}
-export const gpsEinstellungen = () => nativeCall('BackgroundGeolocation', 'openSettings').catch(() => {});
-/** Plugin-Standort → Form von navigator.geolocation (coords, timestamp), damit gpsrec.js beides gleich auswertet. */
-export function nativeLocToPos(loc) {
-  if (!loc || !Number.isFinite(loc.latitude) || !Number.isFinite(loc.longitude) || Math.abs(loc.latitude) > 90 || Math.abs(loc.longitude) > 180) return null;
-  return {
-    coords: { latitude: loc.latitude, longitude: loc.longitude, accuracy: Number.isFinite(loc.accuracy) ? loc.accuracy : Infinity, altitude: Number.isFinite(loc.altitude) ? loc.altitude : null },
-    timestamp: Number.isFinite(loc.time) ? loc.time : Date.now()
-  };
-}
-
 // ------------------------------------------------------------------ Start der App
 let started = false;
-/** Einmal beim Start (main.js): Statusleiste, Rückkehr in die App, Tipp auf Mitteilungen, Kauf-Updates, Links. */
+/** Einmal beim Start (main.js): Statusleiste, Rückkehr in die App, Tipp auf Mitteilungen, Links. */
 export async function initNative({ onOpenUrl } = {}) {
   if (!isNative() || started) return;
   started = true;
@@ -232,7 +202,7 @@ export async function initNative({ onOpenUrl } = {}) {
   loadAppInfo();
   statusBar(document.documentElement.dataset.theme);
   document.addEventListener('strivon:theme', e => statusBar(e.detail?.theme || document.documentElement.dataset.theme));
-  // Rückkehr in die App: Ansichten können frische Daten holen (Health-Abgleich, Premium-Stand)
+  // Rückkehr in die App: Ansichten können frische Daten holen (z. B. Health-Abgleich)
   onNative('App', 'appStateChange', s => { if (s?.isActive) document.dispatchEvent(new CustomEvent('strivon:resume')); });
   // Tipp auf eine Mitteilung (Coach, Erinnerung): passende Ansicht öffnen
   onNative('PushNotifications', 'pushNotificationActionPerformed', a => {
@@ -240,7 +210,6 @@ export async function initNative({ onOpenUrl } = {}) {
     try { const u = new URL(url || '#coach', location.href); onOpenUrl?.(u.hash ? u.hash.slice(1) : 'coach'); } catch { onOpenUrl?.('coach'); }
   });
   onNative('StrivonNative', 'healthGeaendert', () => document.dispatchEvent(new CustomEvent('strivon:health-geaendert')));
-  onNative('StrivonNative', 'iapAktualisiert', d => { if (d?.jws) document.dispatchEvent(new CustomEvent('strivon:iap', { detail: { jws: d.jws } })); });
   // Fremde Links nie in der App-Ansicht öffnen, sondern in Safari
   document.addEventListener('click', e => {
     const a = e.target.closest?.('a[href]');

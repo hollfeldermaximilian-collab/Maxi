@@ -55,7 +55,8 @@ def google_token(n, **over):
 def test_status_ohne_anmeldung(client):
     s = client.get("/konto/status").json()
     assert s["verfuegbar"] is True
-    assert s["providers"] == {"google": True, "apple": True, "email": True, "passwort": True}
+    assert s["providers"] == {"google": True, "apple": True, "email": True, "passwort": True,
+                              "code": True}  # mitgelieferte Start-Codes
     assert s["passwort_reset"] is True
     assert s["ki"] is True and s["community"] is True and s["health_import"] is True
     assert s["push"]["vapid_public_key"] and len(s["push"]["vapid_public_key"]) > 80

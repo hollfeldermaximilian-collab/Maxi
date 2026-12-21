@@ -36,7 +36,8 @@ def test_status_felder(client, settings_patch):
     settings_patch(google_client_id="", apple_client_id="", smtp_host="")
     s = client.get("/konto/status").json()
     assert s["verfuegbar"] is True
-    assert s["providers"] == {"google": False, "apple": False, "email": False, "passwort": True}
+    assert s["providers"] == {"google": False, "apple": False, "email": False, "passwort": True,
+                              "code": True}
     assert s["passwort_reset"] is False
 
 

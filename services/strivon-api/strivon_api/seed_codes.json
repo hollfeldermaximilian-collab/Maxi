@@ -4,12 +4,6 @@
  "normalisierung": "Großbuchstaben, nur A-Z und 0-9 (Bindestriche/Leerzeichen ignoriert), dann SHA-256 hex",
  "codes": [
   {
-   "hash": "d318de8dc263b1a65688785566e7a85fc89bc38f287ab8652049df1b9ee1cf8c",
-   "art": "monat",
-   "max": 1,
-   "notiz": "Start-Code 1"
-  },
-  {
    "hash": "bce16e20ea1073e4e9bb121e6b85593e46e189210a0f675137379224955d9671",
    "art": "monat",
    "max": 1,

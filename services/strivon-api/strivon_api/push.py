@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from . import apns, crypto, data, db
+from . import apns, chat, crypto, data, db
 from .config import settings
 from .security import ApiError, check_csrf, rate_ok, require_user
 
@@ -404,12 +404,6 @@ def supp_due_times(s: dict, local: dt.datetime) -> list[str]:
     return out
 
 
-def _supp_allowed(c, user_id: str) -> bool:
-    """Erinnerungen gehören zum Essen-Bereich (Premium)."""
-    from . import billing
-    return billing.is_premium(c, user_id)
-
-
 def supplement_jobs(c, now_utc: dt.datetime) -> list[tuple[str, dict]]:
     """Fällige Erinnerungen als (user_id, Nachricht); im selben Durchgang als versendet vermerkt."""
     jobs: list[tuple[str, dict]] = []
@@ -427,17 +421,12 @@ def supplement_jobs(c, now_utc: dt.datetime) -> list[tuple[str, dict]]:
             continue
         day = local.date().isoformat()
         taken = None
-        allowed = None
         for s in items[:15]:
             if not isinstance(s, dict) or not s.get("id"):
                 continue
             times = supp_due_times(s, local)
             if not times:
                 continue
-            if allowed is None:
-                allowed = _supp_allowed(c, uid)
-            if not allowed:
-                break
             if taken is None:
                 m = data.read_doc(c, uid, "metrics", day) or {}
                 taken = {str(x) for x in m.get("supps") or []} if isinstance(m.get("supps"), list) else set()
@@ -530,5 +519,6 @@ class Scheduler:
                         c.execute("DELETE FROM login_flows WHERE created_at < now() - interval '1 hour'")
                         c.execute("DELETE FROM native_codes WHERE created_at < now() - interval '1 hour'")
                         c.execute("DELETE FROM produkt_cache WHERE fetched_at < now() - interval '2 days'")
+                        chat.purge(c)  # abgelaufene Einmal-Fotos (7 Tage ungesehen) endgültig löschen
             except Exception:  # noqa: BLE001
                 log.exception("Planer-Durchlauf fehlgeschlagen")

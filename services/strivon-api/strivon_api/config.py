@@ -66,24 +66,13 @@ class Settings:
     scheduler: bool
     # Fertiger Apple-Kurzbefehl als iCloud-Link (Health-Import mit einem Tipp installieren); leer = Bauanleitung
     health_shortcut_url: str
-    # STRIVON Premium über Stripe (nur per Umgebung, nie im Repo); leer = Kaufen ehrlich nicht verfügbar
-    stripe_secret_key: str = ""
-    stripe_webhook_secret: str = ""
-    stripe_price_monat: str = ""
-    stripe_price_jahr: str = ""
-    stripe_price_lifetime: str = ""
-    # Beta: Verkauf aus (Standard). Erst mit STRIVON_VERKAUF=an UND vollständigem Stripe erzeugt /konto/abo/kaufen Zahlungen
-    verkauf: bool = False
-    # iOS-App (App Store): Bundle-ID (= Empfänger der „Mit Apple anmelden“-Tokens, APNs-Topic, bundleId der Käufe)
+    # iOS-App (App Store): Bundle-ID (= Empfänger der „Mit Apple anmelden“-Tokens, APNs-Topic)
     ios_bundle_id: str = "de.strivon.app"
     # APNs (Push an die iOS-App): Token-Schlüssel (.p8) von developer.apple.com › Keys mit „Apple Push Notifications service“
     apns_key_id: str = ""
     apns_team_id: str = ""
     apns_private_key: str = ""  # PEM (aus STRIVON_APNS_KEY_P8 oder der Datei STRIVON_APNS_KEY_FILE)
     apns_sandbox: bool = False  # an = alle Geräte über die Sandbox (nur zum Testen mit Xcode-Builds)
-    # In-App-Käufe (StoreKit 2): welche Umgebung gilt – "beide" (Standard: App-Prüfung und TestFlight kaufen in der
-    # Sandbox), "Production" oder "Sandbox"; "aus" schaltet die Prüfung von Apple-Käufen ab
-    apple_iap_umgebung: str = "beide"
     extra: dict = field(default_factory=dict)
 
     @property
@@ -108,19 +97,9 @@ class Settings:
         return bool(self.ki_key)
 
     @property
-    def stripe(self) -> bool:
-        """Kaufen geht nur mit Schlüssel, Webhook-Geheimnis und allen drei Preis-IDs."""
-        return bool(self.stripe_secret_key and self.stripe_webhook_secret and self.stripe_price_monat
-                    and self.stripe_price_jahr and self.stripe_price_lifetime)
-
-    @property
     def apns(self) -> bool:
         """Push an die iOS-App geht nur mit Key ID, Team ID, privatem Schlüssel und Bundle-ID (Topic)."""
         return bool(self.apns_key_id and self.apns_team_id and self.apns_private_key and self.ios_bundle_id)
-
-    @property
-    def apple_iap(self) -> bool:
-        return bool(self.ios_bundle_id) and self.apple_iap_umgebung != "aus"
 
     @property
     def configured(self) -> bool:
@@ -166,12 +145,6 @@ def _apns_key() -> str:
             return _p8(f.read(16384))
     except OSError:
         return ""
-
-
-def _iap_env(raw: str) -> str:
-    v = (raw or "beide").strip().lower()
-    return {"production": "Production", "produktion": "Production", "sandbox": "Sandbox", "aus": "aus", "nein": "aus",
-            "false": "aus", "0": "aus"}.get(v, "beide")
 
 
 def _bundle_id(raw: str) -> str:
@@ -233,18 +206,11 @@ def load() -> Settings:
         session_days=_int("STRIVON_SITZUNG_TAGE", 180),
         scheduler=_env("STRIVON_PLANER", "an").lower() not in ("aus", "nein", "false", "0"),
         health_shortcut_url=_shortcut_url(_env("STRIVON_HEALTH_SHORTCUT_URL")),
-        stripe_secret_key=_env("STRIVON_STRIPE_SECRET_KEY"),
-        stripe_webhook_secret=_env("STRIVON_STRIPE_WEBHOOK_SECRET"),
-        stripe_price_monat=_env("STRIVON_STRIPE_PRICE_MONAT"),
-        stripe_price_jahr=_env("STRIVON_STRIPE_PRICE_JAHR"),
-        stripe_price_lifetime=_env("STRIVON_STRIPE_PRICE_LIFETIME"),
-        verkauf=_env("STRIVON_VERKAUF", "aus").lower() in ("an", "ja", "true", "1"),
         ios_bundle_id=_bundle_id(_env("STRIVON_IOS_BUNDLE_ID")),
         apns_key_id=_env("STRIVON_APNS_KEY_ID") or _env("APNS_KEY_ID"),
         apns_team_id=_env("STRIVON_APNS_TEAM_ID") or _env("APNS_TEAM_ID") or _env("STRIVON_APPLE_TEAM_ID"),
         apns_private_key=_apns_key(),
         apns_sandbox=(_env("STRIVON_APNS_SANDBOX") or _env("APNS_SANDBOX")).lower() in ("an", "ja", "true", "1"),
-        apple_iap_umgebung=_iap_env(_env("STRIVON_APPLE_IAP_UMGEBUNG") or _env("APPLE_IAP_UMGEBUNG")),
     )
 
 

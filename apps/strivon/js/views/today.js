@@ -2,15 +2,14 @@
 import { startPathCard, startPathSheet } from './startpath.js';
 import { icon, esc, bars, ring, openSheet, toast, confirmDialog } from '../ui.js';
 import { store } from '../store.js';
-import { cap, premium } from '../platform.js';
-import { premiumTeaser } from './premium.js';
+import { cap } from '../platform.js';
 import { app, prefs, setPrefs, plan, plannedFor, schedule, setSchedule, activeSession, doneSessions, activities, greeting, mod, DAYTYPE_ICON, V } from '../app.js';
 import { localDate, addDays, startOfWeek, weekdayMon0, WEEKDAYS, WEEKDAYS_LONG, parseLocalDate, isoWeek } from '../core/util.js';
 import { sessionSummary } from '../core/stats.js';
 import { recoveryScore } from '../core/recovery.js';
 import { nutritionCards } from './nutri-overview.js';
 import { streak, levelFor, totalXP } from '../core/xp.js';
-import { fmtDuration, fmtNum } from '../core/units.js';
+import { fmtDuration } from '../core/units.js';
 import { syncChip, bindSync, delegate, aiAvailable } from './common.js';
 import { go } from '../main.js';
 import { hintCards, dismissHint, hintSheet } from './extras.js';
@@ -114,7 +113,6 @@ function recoveryCard() {
 
 function nutritionCard() {
   if (!mod('nutrition')) return '';
-  if (!premium()) return premiumTeaser(); // Ernährung gehört zu STRIVON Premium: kleiner Hinweis statt der Karte
   const p = prefs();
   if (!p.showEnergy && !p.showMacros) return '';
   return `<section class="n-home" aria-label="Ernährung heute"><div class="row between"><h2>Ernährung heute</h2><a class="btn small ghost" href="#nutrition">Öffnen${icon('right')}</a></div>

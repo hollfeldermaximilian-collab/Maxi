@@ -376,8 +376,3 @@ async function save(S) {
   }
 }
 
-/** Gelerntes löschen (Ziele-Sheet). */
-export function forgetMealMemory() { store.setMeta('mealMemory', null); }
-export function mealMemoryStats() { const m = memory(); return { portions: Object.keys(m.portions || {}).length, meals: (m.meals || []).length, weighings: MC.calibration(m).n }; }
-// für Tests im Browser
-export const _internals = { entryFood };

@@ -4,8 +4,6 @@
 import { hash, deepCopy, clamp } from './util.js';
 import { variantAllowed, availableEquipment, substitutes, estimateDay, fitToBudget, EQUIPMENT_PRESETS, LEVEL_SKILL, ON_REQUEST_FAMILIES } from './plan.js';
 
-export const WORKOUTS_VERSION = 'workouts-1.0';
-
 // ------------------------------------------------------------------ Intervall-Timer
 export const TIMER_PRESETS = {
   tabata: { name: 'Tabata', work: 20, rest: 10, rounds: 8, sets: 1, setRest: 60, desc: '20 s Belastung, 10 s Pause, 8 Runden' },

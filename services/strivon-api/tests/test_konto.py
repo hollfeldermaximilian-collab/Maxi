@@ -2,10 +2,10 @@ from conftest import CSRF, login_email
 
 
 def test_export_und_loeschen(client):
-    from strivon_api import billing, db
+    from strivon_api import db
     uid = login_email(client, "a@example.org")
-    with db.conn() as c:
-        billing.grant(c, uid, "monat", "code")
+    with db.conn() as c:  # Freischaltung aus der Premium-Zeit: bleibt gespeichert, steht im Export, wirkt nicht mehr
+        c.execute("INSERT INTO entitlements(user_id, source, plan) VALUES (%s, 'code', 'code-lifetime')", (uid,))
     client.put("/konto/daten/meta/plan", json={"id": "plan", "value": {"days": []}, "updated_at": "2026-12-01T10:00:00.000Z"}, headers=CSRF)
     client.put(f"/konto/gemeinsam/profiles/{uid}", json={"display_name": "Anna"}, headers=CSRF)
     client.post("/konto/health/token", headers=CSRF)
@@ -14,7 +14,8 @@ def test_export_und_loeschen(client):
     ex = r.json()
     assert ex["konto"]["email"] == "a@example.org" and ex["daten"]["meta"][0]["id"] == "plan"
     assert ex["gemeinsam"]["profiles"]["display_name"] == "Anna" and ex["health_token"]["created_at"]
-    assert ex["premium"]["berechtigungen"][0]["plan"] == "code-monat"
+    assert ex["fruehere_freischaltungen"]["berechtigungen"][0]["plan"] == "code-lifetime"
+    assert ex["chats"] == {"chats": [], "nachrichten": [], "einmal_fotos_gesendet": 0, "profilbild": None}
     assert "token_hash" not in r.text
     assert client.request("DELETE", "/konto", json={}, headers=CSRF).json()["code"] == "bestaetigung"
     assert client.request("DELETE", "/konto", json={"bestaetigt": True}, headers=CSRF).json()["ok"]

@@ -2,10 +2,10 @@
 import { icon, esc, openSheet, toast, confirmDialog, promptDialog, lineChart, bars } from '../ui.js';
 import { store } from '../store.js';
 import { app, V, vname, prefs, plan, savePlan, regeneratePlan, profile, doneSessions, sessions, mod, DAYTYPE_ICON } from '../app.js';
-import { WEEKDAYS, WEEKDAYS_LONG, localDate, addDays, startOfWeek, isoWeek, uid, weekdayMon0 } from '../core/util.js';
+import { WEEKDAYS, WEEKDAYS_LONG, localDate, addDays, startOfWeek, isoWeek, uid } from '../core/util.js';
 import { fmtDuration, fmtNum, fromKg } from '../core/units.js';
 import { sessionSummary, computePRs, muscleLoad, VOLUME_DEFINITION, E1RM_METHOD, SET_TYPES, isWork, e1rm, e1rmEligible, STATS_VERSION, lastPerformance } from '../core/stats.js';
-import { substitutes, estimateDay, shortenDay, ENGINE_VERSION, GOALS, LEVELS } from '../core/plan.js';
+import { substitutes, estimateDay, ENGINE_VERSION, GOALS } from '../core/plan.js';
 import { pageHead, setLine, MUSCLE_NAMES, delegate, w, wv } from './common.js';
 import { go } from '../main.js';
 import { trainingExtras } from './extras.js';
@@ -54,14 +54,11 @@ export function trainingHub(el) {
       ['#planimport', 'upload', 'Plan abfotografieren', 'Foto, Text oder Diktat'],
       ['#laufziel', 'run', 'Laufziel', store.meta('runPlan', null)?.weeks ? 'Plan aktiv · Fortschritt' : 'z. B. 10 km bis Datum'],
       ['#technik', 'spark', 'Technik-Check', 'Foto deiner Ausführung'],
-      ['#aufzeichnen-run', 'route', 'Live mit GPS', 'Lauf, Rad, Gehen'],
-      ['#datenimport', 'download', 'Daten importieren', 'GPX, Exporte anderer Apps'],
       ...(mod('endurance') ? [['#endurance', 'bolt', 'Ausdauer', 'Aktivitäten & Wettkampfplan']] : [])
     ];
     el.innerHTML = `${pageHead('Training', p ? `${esc(GOALS[p.inputs?.goal] || '')} · ${p.days.length} Tage · Version ${p.version || 1}` : 'Sportarten, Workouts, Plan und Verlauf', `<button class="btn primary" data-act="start">${icon('play')}Starten</button>`)}
       <section aria-labelledby="tr-sp"><h2 class="sp-h2" id="tr-sp">Sportarten</h2><div class="sp-tiles">${sportTiles()}</div></section>
-      <div class="grid4" style="margin:16px 0">
-        <a class="tile link" href="#history">${icon('history')}<b>Verlauf</b><span>${hist.length} Einheiten</span></a>
+      <div class="tr-tiles">
         <a class="tile link" href="#analysis">${icon('body')}<b>Analyse</b><span>Muskeln &amp; PRs</span></a>
         <a class="tile link" href="#library">${icon('list')}<b>Übungen</b><span>${app.catalog.length || '…'} Varianten</span></a>
         <a class="tile link" href="#calendar">${icon('calendar')}<b>Kalender</b><span>Woche ${isoWeek(t)}: ${weekDone.length} erledigt</span></a>

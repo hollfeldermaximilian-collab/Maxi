@@ -1,18 +1,16 @@
 // Training nach Sportart: Sportarten, eigene Übungen, Workouts (Vorlagen), Intervall-Schritte und Statistik.
 // Rein und deterministisch, ohne DOM und ohne Speicher – in Node testbar.
 
-export const SPORTS_VERSION = 'sports-1.0';
-
 /**
  * Sportarten der Trainings-Übersicht. mode: 'sets' = Übungen mit Sätzen (Krafttraining),
  * 'cardio' = Dauer/Distanz/Intervalle. acts = Sportarten-Schlüssel gespeicherter Aktivitäten (activities.sport).
  */
 export const SPORT_TYPES = [
   { key: 'strength', name: 'Krafttraining', mode: 'sets', acts: [] },
-  { key: 'run', name: 'Laufen', mode: 'cardio', acts: ['run'], pace: true, gps: true },
-  { key: 'bike', name: 'Radfahren', mode: 'cardio', acts: ['bike'], speed: true, gps: true },
-  { key: 'walk', name: 'Gehen', mode: 'cardio', acts: ['walk'], pace: true, gps: true },
-  { key: 'hike', name: 'Wandern', mode: 'cardio', acts: ['hike'], pace: true, gps: true },
+  { key: 'run', name: 'Laufen', mode: 'cardio', acts: ['run'], pace: true },
+  { key: 'bike', name: 'Radfahren', mode: 'cardio', acts: ['bike'], speed: true },
+  { key: 'walk', name: 'Gehen', mode: 'cardio', acts: ['walk'], pace: true },
+  { key: 'hike', name: 'Wandern', mode: 'cardio', acts: ['hike'], pace: true },
   { key: 'swim', name: 'Schwimmen', mode: 'cardio', acts: ['swim'], per100: true },
   { key: 'row', name: 'Rudern', mode: 'cardio', acts: ['row'], per500: true },
   { key: 'hiit', name: 'HIIT/Intervalle', mode: 'cardio', acts: ['hiit'], intervalDefault: true },

@@ -5,7 +5,7 @@
 import { icon, esc, openSheet, toast, confirmDialog, promptDialog } from '../ui.js';
 import { store } from '../store.js';
 import { app, vname, prefs, setPrefs, plan, savePlan, doneSessions, activities, grantXP, consent, setConsent, mod, SPORTS, profile } from '../app.js';
-import { localDate, addDays, uid, round, startOfWeek } from '../core/util.js';
+import { localDate, addDays, uid, round } from '../core/util.js';
 import { fmtNum, fmtDuration, fmtDist, fmtPace, fromKg } from '../core/units.js';
 import { sessionSummary } from '../core/stats.js';
 import { applyPrivacy, routePath } from '../core/gpx.js';
@@ -13,6 +13,9 @@ import { cap, standalone } from '../platform.js';
 import { pageHead, delegate } from './common.js';
 import { go } from '../main.js';
 import { loadingBar } from '../loader.js';
+import { avatarHTML, hydrateAvatars, profilbildSheet } from './avatar.js';
+import { chatVerfuegbar, chats as apiChats, chatNeu, setUngelesen, onUngelesen, ungelesen, profilbildLoeschen } from '../core/chatapi.js';
+import { chatTitle, unreadTotal, zeitLabel } from '../core/chat.js';
 
 const MAX_POSTS = 40, MAX_COMMENTS = 120, MAX_REACTIONS = 300;
 const REACTIONS = ['👏', '💪', '🔥'];
@@ -21,7 +24,7 @@ const errText = e => /not_granted|permission|denied|forbidden|insufficient/i.tes
   ? 'Keine Schreibrechte für geteilte Bereiche. Bitte die Person, die STRIVON mit dir teilt, um Mitwirkenden-Rechte.' : `Nicht gespeichert (${e?.code || e?.message || 'Netzwerk'}). Bitte später erneut versuchen.`;
 
 async function readDoc(path) { const s = await net().db.doc(path).get(); return s.exists ? s.data() : null; }
-async function readColl(c) {
+export async function readColl(c) {
   const s = await Promise.race([net().db.collection(c).get(), new Promise((_, r) => setTimeout(() => r(new Error('Zeitüberschreitung')), 10000))]);
   return Object.fromEntries(s.docs.map(d => [d.id, d.data()]));
 }
@@ -34,6 +37,10 @@ async function mutateOwn(c, fn) {
   return next;
 }
 const joined = () => !!store.meta('social', {})?.handle && consent('community');
+/** Person blockieren: aus den Freunden nehmen und auf die eigene Sperrliste setzen (auch aus dem Chat heraus). */
+export async function blockieren(id) {
+  await mutateOwn('social', d => ({ ...d, friends: (d.friends || []).filter(x => x !== id), blocked: [...new Set([...(d.blocked || []), id])] }));
+}
 
 // ------------------------------------------------------------------ Teilen-Vorschauen
 function audienceNote(n) { return `<p class="tiny">${icon('users', 'width="12" height="12"')} Sichtbar für alle Mitglieder dieser STRIVON-Instanz${n ? ` (${n} Profile)` : ''}. Im Feed erscheint es bei deinen Freunden. Du kannst es jederzeit löschen.</p>`; }
@@ -126,7 +133,6 @@ function postBody(p) {
   if (p.type === 'challenge') return `<p class="kicker">CHALLENGE</p><p>${esc(p.text)}</p>`;
   return `<p>${esc(p.text || '')}</p>`;
 }
-const initials = n => esc(String(n || '?').trim().split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase());
 const ago = iso => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? 'gerade' : m < 60 ? `vor ${m} min` : m < 1440 ? `vor ${Math.round(m / 60)} h` : new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }); };
 
 // ------------------------------------------------------------------ Challenges
@@ -139,8 +145,8 @@ function myProgress(ch) {
 }
 
 // ------------------------------------------------------------------ Ansicht
-export function community(el) {
-  let tab = 'feed', data = null, loading = false, error = null, isMod = false, bar = null;
+export function community(el, param) {
+  let tab = param === 'chats' ? 'chats' : 'feed', data = null, loading = false, error = null, isMod = false, bar = null, chatList = null, chatErr = null;
   const s = () => store.meta('social', {});
 
   async function load() {
@@ -164,6 +170,13 @@ export function community(el) {
     if (!error) bar = null;
     loading = false; draw();
     syncChallengeProgress();
+    loadChats();
+  }
+  async function loadChats() {
+    if (!chatVerfuegbar()) return;
+    try { chatList = (await apiChats()).chats || []; chatErr = null; setUngelesen(unreadTotal(chatList)); }
+    catch (e) { chatErr = e?.message || 'Chats konnten nicht geladen werden.'; }
+    draw();
   }
 
   const me = () => net()?.me;
@@ -171,6 +184,7 @@ export function community(el) {
   const isFriend = id => (myS().friends || []).includes(id) && (data.social[id]?.friends || []).includes(me());
   const blocked = id => (myS().blocked || []).includes(id);
   const nameOf = id => data?.profiles?.[id]?.display_name || 'Unbekannt';
+  const av = (id, cls) => avatarHTML(id, nameOf(id), data?.profiles?.[id]?.avatar_v, cls);
 
   async function syncChallengeProgress() {
     if (!data || !joined()) return;
@@ -185,7 +199,7 @@ export function community(el) {
 
   function joinView() {
     const u = cap.user;
-    el.innerHTML = `${pageHead('Community', 'Mit Freunden trainieren – freiwillig')}
+    el.innerHTML = `${pageHead('Freunde', 'Mit Freunden trainieren – freiwillig')}
       <div class="card stack"><h2>Community beitreten</h2>
         <p class="small">Du legst ein Profil mit selbst gewähltem Namen an. Geteilt wird nur, was du einzeln in einer Vorschau freigibst. Trainingsdaten, Ernährung und Gesundheitswerte bleiben privat.</p>
         <p class="note">Ehrlicher Hinweis: Geteilte Inhalte und dein Profil sind für alle Personen lesbar, die diese STRIVON-Instanz öffnen dürfen. „Freunde“ steuert, was dein Feed zeigt – es ist keine serverseitige Zugriffsbeschränkung. Teile deshalb nichts, was nur engste Kontakte sehen sollen.</p>
@@ -198,14 +212,17 @@ export function community(el) {
   }
 
   function draw() {
-    if (!mod('community')) { el.innerHTML = `${pageHead('Community')}<div class="empty">${icon('users')}<p>Das Community-Modul ist ausgeschaltet.</p><a class="btn" href="#einstellungen">In Einstellungen aktivieren</a></div>`; return; }
+    if (!mod('community')) { el.innerHTML = `${pageHead('Freunde')}<div class="empty">${icon('users')}<p>Das Community-Modul ist ausgeschaltet.</p><a class="btn" href="#einstellungen">In Einstellungen aktivieren</a></div>`; return; }
     if (!joined()) { joinView(); return; }
-    if (!net()) { el.innerHTML = `${pageHead('Community')}<div class="empty">${icon('cloud')}<p>${standalone() ? 'Community braucht Konten und einen gemeinsamen Speicher – das gibt es auf der Webseite noch nicht.' : 'Keine Verbindung zum gemeinsamen Speicher. Community ist nur angemeldet in Claude verfügbar.'}</p></div>`; return; }
-    const tabs = [['feed', 'Feed'], ['friends', 'Freunde'], ['challenges', 'Challenges'], ['plans', 'Pläne'], ...(isMod ? [['mod', 'Moderation']] : [])];
-    el.innerHTML = `${pageHead('Community', `Du: ${esc(s().display_name)} · @${esc(s().handle)}`, `<button class="btn icon ghost" data-act="reload" aria-label="Aktualisieren">${icon('refresh')}</button><button class="btn icon ghost" data-act="me" aria-label="Profil">${icon('settings')}</button>`)}
-      <div class="seg" role="tablist" style="margin-bottom:14px">${tabs.map(([k, l]) => `<button role="tab" data-act="tab" data-k="${k}" aria-pressed="${tab === k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
-      ${bar ? '<div data-ldb-slot></div>' : ''}${loading && !data ? '' : error ? '<button class="btn" data-act="reload">Erneut versuchen</button>' : data ? ({ feed: feedHTML, friends: friendsHTML, challenges: challengesHTML, plans: plansHTML, mod: modHTML }[tab])() : ''}`;
+    if (!net()) { el.innerHTML = `${pageHead('Freunde')}<div class="empty">${icon('cloud')}<p>${standalone() ? 'Community braucht Konten und einen gemeinsamen Speicher – das gibt es auf der Webseite noch nicht.' : 'Keine Verbindung zum gemeinsamen Speicher. Community ist nur angemeldet in Claude verfügbar.'}</p></div>`; return; }
+    if (tab === 'chats' && !chatVerfuegbar()) tab = 'feed';
+    const n = ungelesen();
+    const tabs = [['feed', 'Feed'], ...(chatVerfuegbar() ? [['chats', `Chats${n ? ` <span class="seg-badge" aria-label="${n} ungelesen">${n > 99 ? '99+' : n}</span>` : ''}`]] : []), ['friends', 'Freunde'], ['challenges', 'Challenges'], ['plans', 'Pläne'], ...(isMod ? [['mod', 'Moderation']] : [])];
+    el.innerHTML = `${pageHead('Freunde', `Du: ${esc(s().display_name)} · @${esc(s().handle)}`, `<button class="btn icon ghost" data-act="reload" aria-label="Aktualisieren">${icon('refresh')}</button><button class="btn icon ghost" data-act="me" aria-label="Profil">${icon('settings')}</button>`)}
+      <div class="seg scroll" role="tablist" style="margin-bottom:14px">${tabs.map(([k, l]) => `<button role="tab" data-act="tab" data-k="${k}" aria-pressed="${tab === k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
+      ${bar ? '<div data-ldb-slot></div>' : ''}${loading && !data ? '' : error ? '<button class="btn" data-act="reload">Erneut versuchen</button>' : data ? ({ feed: feedHTML, chats: chatsHTML, friends: friendsHTML, challenges: challengesHTML, plans: plansHTML, mod: modHTML }[tab])() : ''}`;
     if (bar) bar.mount(el.querySelector('[data-ldb-slot]'));
+    hydrateAvatars(el);
   }
 
   function liveStrip() {
@@ -228,7 +245,7 @@ export function community(el) {
       <div class="row" style="margin-bottom:12px"><button class="btn small" data-act="post">${icon('edit')}Beitrag</button><span class="tiny">Trainings und Aktivitäten teilst du direkt aus der jeweiligen Ansicht.</span></div>
       ${items.length ? items.slice(0, 60).map(p => {
         const k = key(p); const rs = reacts[k] || []; const mine = rs.find(x => x.u === me())?.r; const cs = (comms[k] || []).sort((a, b) => a.at.localeCompare(b.at));
-        return `<article class="card feed-item" data-post="${esc(k)}" data-uid="${esc(p.author)}"><div class="row nowrap"><span class="avatar">${initials(nameOf(p.author))}</span><div class="grow"><b>${esc(nameOf(p.author))}</b><br><span class="tiny">${ago(p.at)}</span></div>${p.author === me() ? `<button class="btn icon small ghost" data-act="delpost" aria-label="Beitrag löschen">${icon('trash')}</button>` : `<button class="btn icon small ghost" data-act="report" aria-label="Beitrag melden" title="Melden">${icon('flag')}</button><button class="btn icon small ghost" data-act="block" aria-label="${esc(nameOf(p.author))} blockieren" title="Blockieren">${icon('shield')}</button>`}</div>
+        return `<article class="card feed-item" data-post="${esc(k)}" data-uid="${esc(p.author)}"><div class="row nowrap">${av(p.author)}<div class="grow"><b>${esc(nameOf(p.author))}</b><br><span class="tiny">${ago(p.at)}</span></div>${p.author === me() ? `<button class="btn icon small ghost" data-act="delpost" aria-label="Beitrag löschen">${icon('trash')}</button>` : `<button class="btn icon small ghost" data-act="report" aria-label="Beitrag melden" title="Melden">${icon('flag')}</button><button class="btn icon small ghost" data-act="block" aria-label="${esc(nameOf(p.author))} blockieren" title="Blockieren">${icon('shield')}</button>`}</div>
           <div>${postBody(p)}</div>
           <div class="row">${REACTIONS.map(r => { const n = rs.filter(x => x.r === r).length; return `<button class="chip" data-act="react" data-r="${r}" aria-pressed="${mine === r}" aria-label="Reaktion ${r}${n ? `, ${n}` : ''}">${r}${n ? ` ${n}` : ''}</button>`; }).join('')}</div>
           ${cs.length ? `<div class="stack" style="gap:4px">${cs.map(c => `<p class="small" data-uid="${esc(c.u)}"><b>${esc(nameOf(c.u))}:</b> ${esc(c.text)}${c.u === me() ? ` <button class="linkbtn tiny" data-act="delcomment" data-cid="${esc(c.id)}">löschen</button>` : ` <button class="linkbtn tiny" data-act="reportc" data-cid="${esc(c.id)}">melden</button> <button class="linkbtn tiny" data-act="block">blockieren</button>`}</p>`).join('')}</div>` : ''}
@@ -236,12 +253,28 @@ export function community(el) {
       }).join('') : `<div class="empty">${icon('users')}<p>Noch keine Beiträge.</p></div>`}`;
   }
 
+  function chatsHTML() {
+    const list = (chatList || []).filter(c => c.art === 'gruppe' || !(c.mitglieder || []).some(u => u !== me() && blocked(u)));
+    const row = c => {
+      const o = (c.mitglieder || []).filter(u => u !== me());
+      const z = c.zuletzt;
+      return `<a class="li chat-row${c.ungelesen ? ' unread' : ''}" href="#chat/${esc(c.id)}">${c.art === 'gruppe' ? `<span class="avatar grp" aria-hidden="true">${icon('users')}</span>` : av(o[0])}
+        <span class="grow"><span class="ttl">${esc(chatTitle(c, me(), nameOf))}</span><br><span class="sub">${z ? `${z.von === me() ? 'Du: ' : c.art === 'gruppe' && z.von ? `${esc(nameOf(z.von))}: ` : ''}${z.art === 'foto' ? icon('camera', 'width="12" height="12"') : ''}${esc(z.vorschau || '')}` : 'Noch keine Nachrichten'}</span></span>
+        <span class="chat-meta"><span class="tiny">${z ? esc(zeitLabel(z.zeit)) : ''}</span>${c.ungelesen ? `<span class="chat-unread" aria-label="${c.ungelesen} ungelesen">${c.ungelesen > 99 ? '99+' : c.ungelesen}</span>` : ''}</span></a>`;
+    };
+    return `<div class="row" style="margin-bottom:12px"><button class="btn small primary" data-act="newchat">${icon('plus')}Neuer Chat</button><span class="tiny">Chats sehen nur ihre Mitglieder. Einmal-Fotos werden nach dem Ansehen gelöscht.</span></div>
+      ${chatErr ? `<p class="note warn">${esc(chatErr)}</p><button class="btn small" data-act="reload" style="margin-top:8px">Erneut versuchen</button>`
+        : !chatList ? '<p class="small muted">Chats werden geladen …</p>'
+        : list.length ? `<div class="card list chat-list">${list.map(row).join('')}</div>`
+        : `<div class="empty">${icon('chat')}<p>Noch keine Chats. Starte einen mit einem Freund oder einer Gruppe.</p></div>`}`;
+  }
+
   function friendsHTML() {
     const ids = Object.keys(data.profiles).filter(id => id !== me());
     const incoming = ids.filter(id => (data.social[id]?.friends || []).includes(me()) && !(myS().friends || []).includes(id) && !blocked(id));
     const outgoing = ids.filter(id => (myS().friends || []).includes(id) && !(data.social[id]?.friends || []).includes(me()));
     const friends = ids.filter(isFriend);
-    const row = (id, btns) => `<div class="li static" data-uid="${esc(id)}"><span class="avatar">${initials(nameOf(id))}</span><span class="grow"><span class="ttl">${esc(nameOf(id))}</span><br><span class="sub">@${esc(data.profiles[id]?.handle || '')}</span></span>${btns}</div>`;
+    const row = (id, btns) => `<div class="li static" data-uid="${esc(id)}">${av(id)}<span class="grow"><span class="ttl">${esc(nameOf(id))}</span><br><span class="sub">@${esc(data.profiles[id]?.handle || '')}</span></span>${btns}</div>`;
     return `${incoming.length ? `<div class="card"><h3>Anfragen</h3><div class="list">${incoming.map(id => row(id, `<button class="btn small primary" data-act="accept">Annehmen</button><button class="btn small ghost" data-act="block">Blockieren</button>`)).join('')}</div></div>` : ''}
       <div class="card" style="margin-top:12px"><h3>Freunde (${friends.length})</h3>${friends.length ? `<div class="list">${friends.map(id => row(id, `<button class="btn small ghost" data-act="unfriend">Entfernen</button>`)).join('')}</div>` : '<p class="small muted">Noch keine.</p>'}</div>
       ${outgoing.length ? `<div class="card" style="margin-top:12px"><h3>Gesendet</h3><div class="list">${outgoing.map(id => row(id, `<button class="btn small ghost" data-act="unfriend">Zurückziehen</button>`)).join('')}</div></div>` : ''}
@@ -284,8 +317,26 @@ export function community(el) {
   const postKey = b => b.closest('[data-post]').dataset.post;
   const uidOf = b => b.closest('[data-uid]').dataset.uid;
   const off = delegate(el, {
-    tab: b => { tab = b.dataset.k; draw(); },
+    tab: b => { tab = b.dataset.k; draw(); if (tab === 'chats') loadChats(); },
     reload: () => load(),
+    newchat: () => {
+      const friends = Object.keys(data.profiles).filter(id => id !== me() && isFriend(id) && !blocked(id)).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'de'));
+      if (!friends.length) { toast('Füge zuerst Freunde hinzu – Chats gibt es nur zwischen Freunden.', { action: { label: 'Freunde', run: () => { tab = 'friends'; draw(); } } }); return; }
+      const sh = openSheet(`<form class="stack"><p class="small muted">Eine Person = Einzelchat, mehrere = Gruppe.</p>
+        <div class="list">${friends.map(id => `<label class="li">${av(id)}<span class="grow ttl">${esc(nameOf(id))}</span><input type="checkbox" name="m" value="${esc(id)}"></label>`).join('')}</div>
+        <label class="field" data-gname hidden><span>Name der Gruppe</span><input class="input" name="n" maxlength="40" placeholder="z. B. Montagslauf"></label>
+        <button class="btn primary" disabled>Chat starten</button></form>`, { title: 'Neuer Chat' });
+      hydrateAvatars(sh.el);
+      const f = sh.el.querySelector('form'), picked = () => [...f.querySelectorAll('[name=m]:checked')].map(x => x.value);
+      f.onchange = () => { const n = picked().length; f.querySelector('[data-gname]').hidden = n < 2; f.querySelector('.btn.primary').disabled = !n; };
+      f.onsubmit = async e => {
+        e.preventDefault(); const m = picked(); if (!m.length) return;
+        const name = m.length > 1 ? (f.querySelector('[name=n]').value.trim() || m.map(nameOf).join(', ')).slice(0, 40) : '';
+        f.querySelector('.btn.primary').disabled = true;
+        try { const r = await chatNeu(m, name); sh.close(); go(`chat/${r.chat.id}`); }
+        catch (err) { f.querySelector('.btn.primary').disabled = false; toast(err?.message || 'Chat konnte nicht erstellt werden.', { type: 'err' }); }
+      };
+    },
     join: withNet(async () => {
       const n = el.querySelector('#cj-n').value.trim(), h = el.querySelector('#cj-h').value.trim().toLowerCase();
       if (!el.querySelector('#cj-c').checked) { toast('Bitte Hinweise bestätigen.', { type: 'err' }); return; }
@@ -300,10 +351,12 @@ export function community(el) {
       toast('Willkommen in der Community!', { type: 'ok' }); load();
     }),
     me: () => {
-      const sh = openSheet(`<div class="stack"><label class="field"><span>Anzeigename</span><input class="input" id="me-n" value="${esc(s().display_name)}" maxlength="40"></label>
+      const sh = openSheet(`<div class="stack">${chatVerfuegbar() ? `<button class="li av-row" data-avpick type="button">${avatarHTML(me(), s().display_name, s().avatar_v ?? data?.profiles?.[me()]?.avatar_v)}<span class="grow"><span class="ttl">Profilbild</span><br><span class="sub">Aus Fotos wählen oder aufnehmen</span></span>${icon('right')}</button>` : ''}<label class="field"><span>Anzeigename</span><input class="input" id="me-n" value="${esc(s().display_name)}" maxlength="40"></label>
         <label class="switch"><span>Live-Status „trainiert gerade“ für Freunde<br><span class="tiny">Titel und Anzahl Sätze, aktualisiert ca. jede Minute</span></span><input type="checkbox" id="me-l" ${prefs().liveShare && consent('live') ? 'checked' : ''}></label>
         <button class="btn primary" data-save>Speichern</button>
         <button class="btn ghost" data-leave style="color:var(--err)">Community verlassen &amp; geteilte Inhalte löschen</button></div>`, { title: 'Community-Profil' });
+      hydrateAvatars(sh.el);
+      sh.el.querySelector('[data-avpick]')?.addEventListener('click', () => { sh.close(); profilbildSheet({ onSaved: () => load() }); });
       sh.el.querySelector('[data-save]').onclick = withNet(async () => {
         const n = sh.el.querySelector('#me-n').value.trim(); const live = sh.el.querySelector('#me-l').checked;
         if (n && n !== s().display_name) { await net().db.doc(`profiles/${net().me}`).set({ ...(await readDoc(`profiles/${net().me}`)), display_name: n, updated_at: new Date().toISOString() }); store.setMeta('social', { ...s(), display_name: n }); }
@@ -311,7 +364,7 @@ export function community(el) {
         sh.close(); toast('Gespeichert.', { type: 'ok' }); load();
       });
       sh.el.querySelector('[data-leave]').onclick = async () => {
-        if (!await confirmDialog('Community verlassen? Profil, Beiträge, Kommentare, Reaktionen, geteilte Pläne, Challenges und Live-Status werden gelöscht.', { ok: 'Verlassen & löschen', danger: true })) return;
+        if (!await confirmDialog('Community verlassen? Profil, Profilbild, Beiträge, Kommentare, Reaktionen, geteilte Pläne, Challenges und Live-Status werden gelöscht.', { ok: 'Verlassen & löschen', danger: true })) return;
         const errs = await leaveCommunity(); load();
         toast(errs.length ? `Teilweise gelöscht (${errs.length} Fehler) – bitte erneut versuchen.` : 'Community verlassen, Inhalte gelöscht.', { type: errs.length ? 'err' : 'ok' });
       };
@@ -337,7 +390,7 @@ export function community(el) {
     accept: withNet(async b => { const id = uidOf(b); await mutateOwn('social', d => ({ ...d, friends: [...new Set([...(d.friends || []), id])], blocked: d.blocked || [] })); grantXP(`friend:${id}`, 'friend_added'); load(); }),
     add: withNet(async b => { const id = uidOf(b); await mutateOwn('social', d => ({ ...d, friends: [...new Set([...(d.friends || []), id])], blocked: (d.blocked || []).filter(x => x !== id) })); toast('Anfrage gesendet.', { type: 'ok' }); load(); }),
     unfriend: withNet(async b => { const id = uidOf(b); await mutateOwn('social', d => ({ ...d, friends: (d.friends || []).filter(x => x !== id) })); load(); }),
-    block: withNet(async b => { const id = uidOf(b); if (!await confirmDialog(`${nameOf(id)} blockieren? Inhalte und Anfragen dieser Person werden dir nicht mehr angezeigt.`, { ok: 'Blockieren', danger: true })) return; await mutateOwn('social', d => ({ ...d, friends: (d.friends || []).filter(x => x !== id), blocked: [...new Set([...(d.blocked || []), id])] })); load(); }),
+    block: withNet(async b => { const id = uidOf(b); if (!await confirmDialog(`${nameOf(id)} blockieren? Inhalte, Anfragen und Chat-Nachrichten dieser Person werden dir nicht mehr angezeigt.`, { ok: 'Blockieren', danger: true })) return; await blockieren(id); load(); }),
     unblock: withNet(async b => { const id = uidOf(b); await mutateOwn('social', d => ({ ...d, blocked: (d.blocked || []).filter(x => x !== id) })); load(); }),
     newch: () => {
       const t = localDate();
@@ -383,14 +436,20 @@ export function community(el) {
     if (e.target.id !== 'cf-q') return;
     const q = e.target.value.trim().toLowerCase().replace(/^@/, '');
     const res = q.length < 2 ? [] : Object.entries(data.profiles).filter(([id, p]) => id !== me() && !blocked(id) && (p.handle?.includes(q) || p.display_name?.toLowerCase().includes(q))).slice(0, 10);
-    el.querySelector('#cf-res').innerHTML = res.map(([id, p]) => `<div class="li static" data-uid="${esc(id)}"><span class="avatar">${initials(p.display_name)}</span><span class="grow"><span class="ttl">${esc(p.display_name)}</span><br><span class="sub">@${esc(p.handle)}</span></span>${isFriend(id) ? '<span class="pill">Freund</span>' : (myS().friends || []).includes(id) ? '<span class="pill">angefragt</span>' : '<button class="btn small" data-act="add">Anfragen</button>'}</div>`).join('') || (q.length >= 2 ? '<p class="small muted">Niemand gefunden.</p>' : '');
+    el.querySelector('#cf-res').innerHTML = res.map(([id, p]) => `<div class="li static" data-uid="${esc(id)}">${avatarHTML(id, p.display_name, p.avatar_v)}<span class="grow"><span class="ttl">${esc(p.display_name)}</span><br><span class="sub">@${esc(p.handle)}</span></span>${isFriend(id) ? '<span class="pill">Freund</span>' : (myS().friends || []).includes(id) ? '<span class="pill">angefragt</span>' : '<button class="btn small" data-act="add">Anfragen</button>'}</div>`).join('') || (q.length >= 2 ? '<p class="small muted">Niemand gefunden.</p>' : '');
+    hydrateAvatars(el.querySelector('#cf-res'));
   });
 
   draw();
   if (joined() && net()) load();
   const onCap = () => { if (joined() && net() && !data) load(); else draw(); };
   document.addEventListener('athvx:cap', onCap);
-  return () => { off(); document.removeEventListener('athvx:cap', onCap); };
+  const offUnread = onUngelesen(n => {
+    if (tab === 'chats' && data && !loading) { loadChats(); return; }
+    const t = el.querySelector('[data-act=tab][data-k=chats]');
+    if (t) t.innerHTML = `Chats${n ? ` <span class="seg-badge" aria-label="${n} ungelesen">${n > 99 ? '99+' : n}</span>` : ''}`;
+  });
+  return () => { off(); offUnread(); document.removeEventListener('athvx:cap', onCap); };
 }
 
 /** Alle eigenen geteilten Inhalte löschen (Konto-/Community-Löschung). Gibt Fehlerliste zurück. */
@@ -399,6 +458,7 @@ export async function leaveCommunity() {
   if (net()) for (const c of ['posts', 'reactions', 'comments', 'sharedplans', 'challenges', 'chparts', 'live', 'social', 'reports', 'profiles']) {
     try { await net().db.doc(`${c}/${net().me}`).delete(); } catch (e) { errs.push(c); }
   }
+  if (chatVerfuegbar()) { try { await profilbildLoeschen(); } catch (e) { if (e?.status !== 404) errs.push('profilbild'); } }
   setConsent('community', false); setConsent('live', false); setPrefs({ liveShare: false });
   store.setMeta('social', {});
   return errs;

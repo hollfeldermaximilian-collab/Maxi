@@ -234,6 +234,73 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX IF NOT EXISTS apple_transactions_user ON apple_transactions(user_id);
     """,
+    # 8 – Kostenlos: Freunde-Chats (einzeln und Gruppen), Einmal-Fotos, Profilbilder, Meldungen aus Chats.
+    #     Texte, Namen und Bilder nur verschlüsselt. (Testkonten per Code brauchen nichts Neues: identities 'code'.)
+    """
+    CREATE TABLE IF NOT EXISTS chats (
+      id text PRIMARY KEY,
+      art text NOT NULL CHECK (art IN ('einzel', 'gruppe')),
+      name bytea,
+      paar text UNIQUE,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS chat_mitglieder (
+      chat_id text NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      gelesen_bis bigint NOT NULL DEFAULT 0,
+      PRIMARY KEY (chat_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS chat_mitglieder_user ON chat_mitglieder(user_id);
+    CREATE TABLE IF NOT EXISTS chat_nachrichten (
+      id bigserial PRIMARY KEY,
+      chat_id text NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+      von text REFERENCES users(id) ON DELETE CASCADE,
+      art text NOT NULL CHECK (art IN ('text', 'foto', 'info')),
+      body bytea,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS chat_nachrichten_chat ON chat_nachrichten(chat_id, id);
+    CREATE TABLE IF NOT EXISTS chat_fotos (
+      nachricht_id bigint PRIMARY KEY REFERENCES chat_nachrichten(id) ON DELETE CASCADE,
+      mime text NOT NULL,
+      dauer int NOT NULL,
+      sha256 text NOT NULL,
+      bild bytea,
+      laeuft_ab timestamptz NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS chat_fotos_laeuft_ab ON chat_fotos(laeuft_ab) WHERE bild IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS chat_foto_empfaenger (
+      nachricht_id bigint NOT NULL REFERENCES chat_fotos(nachricht_id) ON DELETE CASCADE,
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      angesehen_at timestamptz,
+      screenshot_at timestamptz,
+      PRIMARY KEY (nachricht_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS chat_foto_empfaenger_user ON chat_foto_empfaenger(user_id);
+    CREATE TABLE IF NOT EXISTS chat_meldungen (
+      id bigserial PRIMARY KEY,
+      melder text REFERENCES users(id) ON DELETE SET NULL,
+      gemeldet text REFERENCES users(id) ON DELETE CASCADE,
+      nachricht_id bigint NOT NULL,
+      chat_id text,
+      art text NOT NULL,
+      body bytea NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      erledigt_at timestamptz
+    );
+    CREATE TABLE IF NOT EXISTS profilbilder (
+      user_id text PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      mime text NOT NULL,
+      bild bytea NOT NULL,
+      version int NOT NULL DEFAULT 1,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    """,
+    # 9 – Ein Start-Code stand als Beispiel in der öffentlichen Doku: sperren (Codes sind jetzt Anmeldedaten von Testkonten)
+    """
+    UPDATE codes SET disabled = true, note = coalesce(note, '') || ' – gesperrt: war öffentlich als Beispiel genannt'
+      WHERE hash = 'd318de8dc263b1a65688785566e7a85fc89bc38f287ab8652049df1b9ee1cf8c' AND NOT disabled;
+    """,
 ]
 
 _pool: ConnectionPool | None = None

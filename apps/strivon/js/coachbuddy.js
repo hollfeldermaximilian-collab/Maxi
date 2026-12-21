@@ -11,7 +11,7 @@ import { localDate } from './core/util.js';
 import { standalone } from './platform.js';
 
 // Hier stört die Figur (Training läuft, Chat selbst, Anmeldung, Onboarding, Aufzeichnung)
-const HIDE_ON = new Set(['coach', 'session', 'onboarding', 'welcome', 'anmelden', 'replay', 'aufzeichnen']);
+const HIDE_ON = new Set(['coach', 'session', 'onboarding', 'welcome', 'anmelden', 'replay']);
 const M = 10;  // Mindestabstand zum Rand (px)
 const SH = 64, SW = Math.round(SH * RATIO);  // Größe der Figur (px): 58 × 64, wie ihre viewBox (360 × 400)
 
@@ -48,7 +48,7 @@ const enterKind = name => ENTER[name] || KINDS[[...(name || '')].reduce((a, c) =
 // Ankerpunkte; bl und tr sind die Basis (und die festen Plätze)
 const ANCHORS = ['bl', 'bl-hi', 'tl', 'tr', 'rm', 'br'];
 // Darf nie verdeckt werden …
-const HARD = 'input, textarea, select, [contenteditable="true"], .btn.primary, .es-fab, .nav, .sessionbar, .pwabar, .coach-form';
+const HARD = 'input, textarea, select, [contenteditable="true"], .btn.primary, .es-fab, .nav, .sessionbar, .pwabar, .coach-form, [role="tablist"]';
 // … und möglichst auch nichts anderes Antippbares
 const SOFT = 'button, a[href], .chip, [role="button"], label, summary';
 
@@ -328,9 +328,7 @@ export function updateBuddy(route, opts = {}) {
     tipTimer = setTimeout(() => { if (cur === 'today' && enabled()) import('./coachtour.js').then(m => m.startTour({ auto: true })); }, 600);
     return;
   }
-  // Gesperrte Bereiche (Premium-Seite statt Inhalt): kein Tipp zu Funktionen, die gerade nicht sichtbar sind
-  const locked = document.querySelector('#main > .view')?.dataset.view === 'paywall';
-  const tip = locked ? null : pickTip(cur);
+  const tip = pickTip(cur);
   const name = cur;
   appear(enterKind(cur), () => {
     if (tip && cur === name) tipTimer = setTimeout(() => { if (cur === name && !root.hidden) showTip(tip.t, name); }, 250);

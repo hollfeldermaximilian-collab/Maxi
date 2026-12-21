@@ -1,7 +1,7 @@
 // Konto auf der eigenen Webseite (Dienst strivon-api): Anmeldung mit Apple, Google oder E-Mail-Code,
 // Konto-Verwaltung, tägliche Coach-Nachricht (Push) und Health-Import per iOS-Kurzbefehl.
 // Ehrlich: Was der Server nicht eingerichtet hat, wird nicht angeboten. Ohne Konto funktioniert alles lokal.
-import { icon, esc, toast, confirmDialog, WORDMARK } from '../ui.js';
+import { icon, esc, toast, confirmDialog, LOGO } from '../ui.js';
 import { store } from '../store.js';
 import { cap, standalone, refreshAccount, accountsAvailable, saveFile, native, pushAvailable } from '../platform.js';
 import { profile, consent, setConsent } from '../app.js';
@@ -35,6 +35,8 @@ const ERR = {
   push_denied: 'Benachrichtigungen sind für STRIVON nicht erlaubt (iPhone: Einstellungen › Mitteilungen › STRIVON; im Browser: Website-Einstellungen).',
   apple_token: 'Apple hat die Anmeldung nicht bestätigt. Bitte erneut versuchen.',
   code: 'Die Anmeldung ist abgelaufen. Bitte erneut versuchen.',
+  code_ungueltig: 'Diesen Testcode gibt es nicht. Bitte genau so eingeben, wie du ihn bekommen hast.',
+  code_gesperrt: 'Dieser Testcode ist gesperrt.',
   push_unavailable: 'Mitteilungen sind auf diesem Gerät gerade nicht verfügbar.'
 };
 export function errText(e) {
@@ -75,11 +77,11 @@ function recordAccountConsent() { if (!consent('account')) setConsent('account',
 
 // ------------------------------------------------------------------ Konto erstellen / Anmelden (#anmelden)
 export function loginView(el) {
-  let mode = 'register', step = 'form', email = '', name = '', busy = false, agreed = false, showPw = false, info = null;
+  let mode = 'register', step = 'form', email = '', name = '', busy = false, agreed = false, showPw = false, info = null, tcode = '';
   let error = lastLoginError ? errText({ code: lastLoginError }) : null;
   lastLoginError = null;
   const P = () => cap.server?.providers || {};
-  const wrap = (inner) => `<div class="login"><div class="login-head"><div class="wordmark">${WORDMARK}</div>${inner}</div>`;
+  const wrap = (inner) => `<div class="login"><div class="login-head"><div class="wordmark">${LOGO}</div>${inner}</div>`;
 
   let pwKeep = ''; // nur im Speicher dieser Ansicht, damit ein Hinweis oder „Anzeigen“ das Eingetippte nicht löscht
   const keepForm = () => {
@@ -121,6 +123,15 @@ export function loginView(el) {
         <div class="login-load"></div><button class="login-skip" data-act="back">Zurück</button></div>`);
       el.querySelector('input')?.focus(); return;
     }
+    if (step === 'testcode') {
+      el.innerHTML = wrap(`<h1>Mit Testcode anmelden</h1><p class="muted">Für Testkonten: Gib den Zugangscode ein, den du bekommen hast. Beim ersten Mal wird dein Testkonto angelegt, danach meldet dich derselbe Code immer wieder in diesem Konto an.</p></div>
+        ${error ? `<p class="note warn" role="alert">${esc(error)}</p>` : ''}
+        <form id="lf-test" class="stack" novalidate><input class="input login-code login-testcode" name="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="40" placeholder="Testcode" aria-label="Testcode" value="${esc(tcode)}" required>
+          <label class="login-consent"><input type="checkbox" id="lg-ok" ${agreed ? 'checked' : ''}><span>${esc(ACCOUNT_CONSENT)} <a href="#help-legal">Datenschutz</a></span></label>
+          <button class="btn primary block" ${busy ? 'disabled' : ''}>${busy ? 'Einen Moment …' : 'Anmelden'}</button></form>
+        <div class="login-load"></div><button class="login-skip" data-act="back">Zurück</button></div>`);
+      el.querySelector('input')?.focus(); return;
+    }
     if (step === 'forgot' || step === 'reset') {
       el.innerHTML = wrap(`<h1>Passwort vergessen</h1><p class="muted">${step === 'reset' ? `Code an <b>${esc(email)}</b> geschickt. Gib ihn mit deinem neuen Passwort ein.` : 'Wir schicken dir einen Code an deine E-Mail-Adresse.'}</p></div>
         ${error ? `<p class="note warn" role="alert">${esc(error)}</p>` : ''}
@@ -141,6 +152,7 @@ export function loginView(el) {
         ${!reg && cap.server?.passwort_reset ? `<button type="button" class="btn ghost small" data-act="forgot" style="align-self:center">Passwort vergessen?</button>` : ''}
       </form>` : ''}
       ${hasProv ? `${pwOK ? '<div class="login-or"><span>oder</span></div>' : ''}<div class="login-btns">${providerBtns}</div>` : ''}
+      ${p.code ? `<button class="btn ghost block login-test" data-act="testcode" type="button">${icon('lock')}Mit Testcode anmelden</button>` : ''}
       <div class="login-load"></div>
       <button class="login-skip" data-act="mode">${reg ? 'Schon ein Konto? <b>Anmelden</b>' : 'Noch kein Konto? <b>Konto erstellen</b>'}</button>
     </div>`);
@@ -217,6 +229,14 @@ export function loginView(el) {
       catch (err) { busy = false; error = errText(err); draw(); }
       return;
     }
+    if (f.id === 'lf-test') {
+      const S = await server();
+      tcode = S.normCode(f.code.value);
+      if (tcode.length < 4) { error = ERR.code_ungueltig; draw(); return; }
+      agreed = !!el.querySelector('#lg-ok')?.checked;
+      loginWith(() => S.codeAnmelden(tcode), { ask: false });
+      return;
+    }
     if (f.id === 'lf-forgot') {
       email = f.email.value.trim(); if (!okEmail(email)) { error = ERR.email; draw(); return; }
       busy = true; error = null; draw();
@@ -232,16 +252,17 @@ export function loginView(el) {
     }
   });
   el.addEventListener('change', e => { if (e.target.id === 'lg-ok') { agreed = e.target.checked; if (agreed && error && /zustimme|stimme/.test(error)) { error = null; draw(); } } });
-  // iOS-App: Anmeldung ohne Seitenwechsel – Sitzung kommt direkt in den Schlüsselbund
-  const nativeLogin = async fn => {
-    if (busy || !needConsent()) return;
+  // Anmeldung ohne Seitenwechsel (iOS-App mit Apple/Google, überall mit Testcode) – in der App kommt die Sitzung
+  // direkt in den Schlüsselbund. Neues Konto ohne Häkchen: Zustimmung danach einholen, sonst wieder löschen.
+  const loginWith = async (fn, { ask = true } = {}) => {
+    if (busy || (ask && !needConsent())) return;
     busy = true; error = null; draw();
     try {
       const r = await fn(await server());
       busy = false;
       if (r?.name && !name) name = r.name;
       // Neues Konto über „Anmelden“ ohne Häkchen: Zustimmung jetzt einholen – ohne sie wird nichts gespeichert
-      if (r?.neu && mode !== 'register' && !agreed) {
+      if (r?.neu && !agreed) {
         const ok = await confirmDialog(ACCOUNT_CONSENT, { ok: 'Zustimmen', title: 'Neues Konto' });
         if (!ok) { try { await (await server()).kontoLoeschen(); } catch { /* */ } await refreshAccount(); error = 'Ohne Zustimmung kann STRIVON deine Daten nicht speichern – das neue Konto wurde wieder gelöscht.'; draw(); return; }
         agreed = true;
@@ -250,8 +271,9 @@ export function loginView(el) {
     } catch (e) { busy = false; if (e?.code !== 'abgebrochen') error = errText(e); draw(); }
   };
   const off = delegate(el, {
-    applenativ: () => nativeLogin(S => S.appleNativ()),
-    googlenativ: () => nativeLogin(S => S.webNativ('google')),
+    applenativ: () => loginWith(S => S.appleNativ()),
+    googlenativ: () => loginWith(S => S.webNativ('google')),
+    testcode: () => { agreed = !!el.querySelector('#lg-ok')?.checked; step = 'testcode'; error = null; draw(); },
     apple: async () => { if (!needConsent()) return; rememberConsent(); (await server()).anmelden('apple'); },
     google: async () => { if (!needConsent()) return; rememberConsent(); (await server()).anmelden('google'); },
     code: () => { agreed = !!el.querySelector('#lg-ok')?.checked; step = 'code'; error = null; draw(); },
@@ -338,10 +360,7 @@ export function accountView(el) {
       const S = await server(); leave(() => S.abmelden(true), 'Auf allen Geräten abgemeldet.');
     },
     delete: async () => {
-      // Ein Abo über Apple kann nur Apple beenden – vor dem Löschen ehrlich darauf hinweisen (App-Store-Richtlinie 5.1.1(v))
-      const appleAbo = cap.server?.abo?.quelle === 'apple' || cap.server?.abo?.apple?.aktiv;
-      const aboHint = native() || appleAbo ? ' Wichtig: Ein Abo über Apple läuft weiter, bis du es selbst kündigst (Einstellungen › dein Name › Abonnements).' : '';
-      if (!await confirmDialog(`Konto mit allen Trainings-, Ernährungs- und Gesundheitsdaten auf dem Server endgültig löschen? Tipp: vorher den Server-Export sichern.${aboHint}`, { ok: 'Weiter', danger: true })) return;
+      if (!await confirmDialog('Konto mit allen Trainings-, Ernährungs- und Gesundheitsdaten auf dem Server endgültig löschen? Tipp: vorher den Server-Export sichern.', { ok: 'Weiter', danger: true })) return;
       if (!await confirmDialog('Letzte Bestätigung: Konto und alle Daten jetzt endgültig löschen?', { ok: 'Endgültig löschen', danger: true, title: 'Konto löschen' })) return;
       const S = await server(); leave(() => S.kontoLoeschen(), 'Konto und alle Server-Daten gelöscht.');
     },

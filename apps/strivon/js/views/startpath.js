@@ -3,7 +3,7 @@
 import { icon, esc, openSheet } from '../ui.js';
 import { store } from '../store.js';
 import { profile } from '../app.js';
-import { cap, standalone, premium } from '../platform.js';
+import { cap, standalone } from '../platform.js';
 
 const STEPS = [
   { k: 'account', t: 'Konto erstellen', d: 'Deine Daten sicher auf jedem Gerät', href: '#konto', done: () => !!cap.uid },
@@ -15,37 +15,30 @@ const STEPS = [
   { k: 'friends', t: 'Freunde finden', d: 'Gemeinsam trainieren, Challenges', href: '#community', done: () => !!store.meta('social', null)?.display_name }
 ];
 
-// Essen und Freunde gehören zu STRIVON Premium: ohne Premium führt der Schritt zur Premium-Seite (ehrlich gekennzeichnet)
-const PREMIUM_STEPS = new Set(['food', 'friends']);
-
 function state() {
-  const locked = !premium();
   const list = STEPS.filter(s => s.k !== 'health' || standalone()).map(s => ({
-    ...s, ...(locked && PREMIUM_STEPS.has(s.k) ? { href: '#premium', d: `${s.d} · mit Premium`, premium: true } : {}),
-    ok: (() => { try { return !!s.done(); } catch { return false; } })()
+    ...s, ok: (() => { try { return !!s.done(); } catch { return false; } })()
   }));
-  // Gesperrte Premium-Schritte zählen nicht mit: niemand muss kaufen, um „Dein Start“ abzuschließen
-  const core = list.filter(s => !s.premium);
-  return { list, core, n: core.filter(s => s.ok).length, total: core.length, next: core.find(s => !s.ok) };
+  return { list, n: list.filter(s => s.ok).length, total: list.length, next: list.find(s => !s.ok) };
 }
 
 /** Karte für „Start“ – leer, wenn ausgeblendet oder alles erledigt. */
 export function startPathCard() {
   if (store.meta('startpath', null)?.hidden) return '';
-  const { core, n, total, next } = state();
+  const { list, n, total, next } = state();
   if (!next) return '';
   return `<button class="card link startpath" data-act="startpath" type="button">
     <span class="sp-ic">${icon('flag')}</span>
     <span class="grow"><span class="row between"><span class="kicker">Dein Start</span><span class="tiny">${n} von ${total}</span></span>
       <span class="sp-next"><b>Weiter:</b> ${esc(next.t)}</span>
-      <span class="sp-dots" aria-hidden="true">${core.map(s => `<i class="${s.ok ? 'ok' : s === next ? 'cur' : ''}"></i>`).join('')}</span></span>
+      <span class="sp-dots" aria-hidden="true">${list.map(s => `<i class="${s.ok ? 'ok' : s === next ? 'cur' : ''}"></i>`).join('')}</span></span>
     ${icon('right')}</button>`;
 }
 
 export function startPathSheet() {
   const { list, n, total } = state();
   const s = openSheet(`<p class="muted">${n} von ${total} erledigt. Tippe auf einen Schritt, um direkt hinzukommen.</p>
-    <div class="list" style="margin-top:10px">${list.map(x => `<a class="li" href="${x.href}" data-close><span class="thumb ${x.ok ? 'acc' : ''}">${icon(x.ok ? 'check' : x.premium ? 'lock' : 'right')}</span><span class="grow"><span class="ttl">${esc(x.t)}</span><br><span class="sub">${x.ok ? 'Erledigt' : esc(x.d)}</span></span></a>`).join('')}</div>
+    <div class="list" style="margin-top:10px">${list.map(x => `<a class="li" href="${x.href}" data-close><span class="thumb ${x.ok ? 'acc' : ''}">${icon(x.ok ? 'check' : 'right')}</span><span class="grow"><span class="ttl">${esc(x.t)}</span><br><span class="sub">${x.ok ? 'Erledigt' : esc(x.d)}</span></span></a>`).join('')}</div>
     <button class="btn ghost small" data-hide style="margin-top:12px">Ausblenden</button>`, { title: 'Dein Start' });
   s.el.addEventListener('click', e => {
     if (e.target.closest('[data-close]')) s.close();

@@ -14,6 +14,9 @@
 .sp-tile > span:last-child { font-size: 12px; color: var(--ink2); line-height: 1.25; }
 .sp-ic { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-dim); color: var(--accent); flex: none; }
 .sp-ic svg { width: 22px; height: 22px; }
+/* Trainingsseite: Analyse · Übungen · Kalender (Verlauf steht unten in der Leiste) */
+.tr-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+.tr-tiles .tile span { overflow-wrap: anywhere; }
 .sp-newtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 10px; }
 .sp-newtiles .tile.link { justify-items: start; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .sp-newtiles .tile b { font-size: 14px; }
