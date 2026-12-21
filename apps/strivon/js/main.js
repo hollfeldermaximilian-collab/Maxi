@@ -344,6 +344,7 @@ function trackViewport() {
   let raf = 0;
   const upd = () => {
     raf = 0;
+    if (root.classList.contains('kb-open')) return; // App: die Tastaturhöhe kommt von iOS (native.js)
     root.style.setProperty('--vv-top', `${Math.max(0, Math.round(vv.offsetTop))}px`);
     root.style.setProperty('--vv-h', `${Math.round(vv.height)}px`);
     root.classList.toggle('vv-kb', window.innerHeight - vv.height > 120);

@@ -57,6 +57,35 @@ export async function nativeCall(name, method, options) {
   try { return await P[method](options); } catch (e) { throw normalize(e); }
 }
 /** Auf ein Ereignis eines Plugins hören; gibt eine Funktion zum Abmelden zurück (Web: tut nichts). */
+// ------------------------------------------------------------------ Tastatur (iOS-App)
+let kbHoehe = 0;
+
+/** Tastaturhöhe übernehmen: der sichtbare Bereich (--vv-h) endet über der Tastatur, kb-open blendet die Leiste aus. */
+export function tastatur(h, root = document.documentElement, fensterHoehe = window.innerHeight) {
+  kbHoehe = Math.max(0, Math.round(h || 0));
+  root.classList.toggle('kb-open', kbHoehe > 0);
+  root.style.setProperty('--kb-h', `${kbHoehe}px`);
+  root.style.setProperty('--vv-top', '0px');
+  root.style.setProperty('--vv-h', `${Math.max(160, fensterHoehe - kbHoehe)}px`);
+  if (kbHoehe > 0 && typeof document !== 'undefined') zeigeFokus();
+  return kbHoehe;
+}
+
+/** Das gerade bearbeitete Feld sichtbar über der Tastatur halten (in Fenstern scrollt das Fenster selbst). */
+function zeigeFokus() {
+  const el = document.activeElement;
+  if (!el || !(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return;
+  setTimeout(() => {
+    if (el.closest?.('.overlay')) { el.scrollIntoView?.({ block: 'nearest' }); return; }
+    // Coach-Vollansicht: Eingabe klebt über der Tastatur, die neuesten Nachrichten direkt darüber zeigen
+    if (el.closest?.('.coach-form')) { window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }); return; }
+    const r = el.getBoundingClientRect();
+    const frei = window.innerHeight - kbHoehe - 16;
+    if (r.bottom > frei) window.scrollBy({ top: r.bottom - frei, behavior: 'smooth' });
+    else if (r.top < 8) window.scrollBy({ top: r.top - 72, behavior: 'smooth' });
+  }, 80);
+}
+
 export async function onNative(name, event, fn) {
   const P = (await plugin(name))?.P;
   if (!P) return () => {};
@@ -240,11 +269,12 @@ export async function initNative({ onOpenUrl } = {}) {
     const url = a?.notification?.data?.url || a?.notification?.data?.aps?.url || '';
     try { const u = new URL(url || '#coach', location.href); onOpenUrl?.(u.hash ? u.hash.slice(1) : 'coach'); } catch { onOpenUrl?.('coach'); }
   });
-  // Tastatur wie in nativen Apps: keine Leiste mit Pfeilen/„Fertig“ darüber; die Ansicht endet über der Tastatur
-  // (Keyboard resize „native“), Fenster sitzen so direkt auf der Tastatur. kb-open blendet u. a. die untere Leiste aus.
+  // Tastatur wie in nativen Apps: keine Leiste mit Pfeilen/„Fertig“ darüber. Die App kennt die Tastaturhöhe selbst
+  // (Keyboard resize „none“) und legt Fenster, Chat-Eingabe und das gerade bearbeitete Feld direkt darüber.
   hasPlugin('Keyboard').then(ok => { if (ok) nativeCall('Keyboard', 'setAccessoryBarVisible', { isVisible: false }).catch(() => {}); });
-  onNative('Keyboard', 'keyboardWillShow', () => document.documentElement.classList.add('kb-open'));
-  onNative('Keyboard', 'keyboardWillHide', () => document.documentElement.classList.remove('kb-open'));
+  onNative('Keyboard', 'keyboardWillShow', d => tastatur(Number(d?.keyboardHeight) || 0));
+  onNative('Keyboard', 'keyboardWillHide', () => tastatur(0));
+  document.addEventListener('focusin', () => { if (kbHoehe > 0) zeigeFokus(); });
   onNative('StrivonNative', 'healthGeaendert', () => document.dispatchEvent(new CustomEvent('strivon:health-geaendert')));
   // Fremde Links nie in der App-Ansicht öffnen, sondern in Safari
   document.addEventListener('click', e => {
