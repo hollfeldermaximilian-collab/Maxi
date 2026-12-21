@@ -158,3 +158,12 @@ def test_cli_codes(client, codes, capsys):
     assert cli.main(["code", "neu", "0"]) == 2
     for alt in (["premium", "a@b.de", "lifetime"], ["bezahlung"]):
         assert cli.main(alt) == 2
+
+
+def test_testkonto_heisst_wie_in_der_notiz(client, app, codes):
+    from strivon_api import codes as mod
+    (code,) = codes(1, "Testkonto Benny")
+    body = anmelden(client, code).json()
+    assert body["neu"] is True and body["user"]["name"] == "Benny"
+    assert mod.kontoname("Start-Code 3") == "Testkonto" and mod.kontoname(None) == "Testkonto"
+    assert mod.kontoname("Testkonto ") == "Testkonto"

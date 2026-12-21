@@ -34,6 +34,13 @@ PROVIDER = "code"
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # ohne 0/O und 1/I/L – beim Abschreiben eindeutig
 SEED_FILE = Path(__file__).with_name("seed_codes.json")
 NAME_CODE = "Name-Code"  # Notiz der erratbaren Start-Codes (reine Vornamen)
+KONTO_NOTIZ = "Testkonto "  # Notiz „Testkonto Jonas“: das Testkonto heißt beim ersten Anmelden gleich „Jonas“
+
+
+def kontoname(note: str | None) -> str:
+    """Name des neuen Testkontos aus der Notiz („Testkonto Jonas“ → „Jonas“), sonst „Testkonto“."""
+    rest = (note or "")[len(KONTO_NOTIZ):].strip() if (note or "").startswith(KONTO_NOTIZ) else ""
+    return rest[:40] if rest else "Testkonto"
 FAIL_WINDOW_S = 900
 FAIL_LIMIT_IP = 5  # Fehlversuche je IP in 15 min
 FAIL_LIMIT_ALL = 100  # Fehlversuche insgesamt in 15 min (Bremse gegen verteiltes Raten)
@@ -195,7 +202,8 @@ def anmelden(body: CodeIn, request: Request):
                 uid = ident["user_id"]
             else:
                 uid = new_id()
-                c.execute("INSERT INTO users(id, email, email_verified, name) VALUES (%s, NULL, false, 'Testkonto')", (uid,))
+                c.execute("INSERT INTO users(id, email, email_verified, name) VALUES (%s, NULL, false, %s)",
+                          (uid, kontoname(row["note"])))
                 c.execute("INSERT INTO identities(provider, subject, user_id, email) VALUES (%s, %s, %s, NULL)",
                           (PROVIDER, row["hash"], uid))
             raw = create_session(c, uid, request.headers.get("user-agent", ""))
