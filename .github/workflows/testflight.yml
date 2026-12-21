@@ -1,0 +1,161 @@
+# STRIVON TestFlight aufräumen: alle Builds außer einem ablaufen lassen (Standard: der neueste), den behaltenen Build
+# der externen Gruppe hinzufügen und zur Beta-App-Prüfung einreichen. Nur auf Knopfdruck; Schlüssel aus GitHub-Secrets.
+name: TestFlight aufräumen
+
+on:
+  workflow_dispatch:
+    inputs:
+      behalten:
+        description: "Build-Nummer, die bleibt (leer = neuester Build)"
+        type: string
+        default: ""
+      gruppe:
+        description: "Externe TestFlight-Gruppe"
+        type: string
+        default: "Freunde"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+env:
+  STRIVON_BUNDLE_ID: ${{ vars.STRIVON_BUNDLE_ID || 'de.strivon.app' }}
+
+jobs:
+  aufraeumen:
+    name: Alte Builds ablaufen lassen, neuesten einreichen
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: API-Schlüssel bereitstellen
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          key="$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+          umask 077
+          if [ -n "$ASC_KEY_P8" ]; then
+            printf '%s\n' "$ASC_KEY_P8" > "$key"
+          else
+            printf '%s' "$ASC_KEY_P8_BASE64" | tr -d ' \r\n' | base64 --decode > "$key"
+          fi
+          if ! grep -qx -- "-----BEGIN PRIVATE KEY-----" "$key"; then
+            body=$(tr -d ' \r\n\t' < "$key" | sed -e 's/-----BEGINPRIVATEKEY-----//' -e 's/-----ENDPRIVATEKEY-----//')
+            { echo "-----BEGIN PRIVATE KEY-----"; echo "$body" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$key"
+          fi
+          openssl pkey -in "$key" -noout 2>/dev/null || { echo "::error::App-Store-Connect-Schlüssel ungültig."; exit 1; }
+
+      - name: Aufräumen und einreichen
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          BEHALTEN: ${{ inputs.behalten }}
+          GRUPPE: ${{ inputs.gruppe }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/asc" && "$RUNNER_TEMP/asc/bin/pip" install --quiet pyjwt cryptography
+          "$RUNNER_TEMP/asc/bin/python" - <<'PY'
+          import json, os, sys, time, urllib.error, urllib.parse, urllib.request, jwt
+          kid = os.environ['ASC_KEY_ID']
+          key = open(os.path.join(os.environ['RUNNER_TEMP'], 'keys', f'AuthKey_{kid}.p8')).read()
+          API = 'https://api.appstoreconnect.apple.com/v1'
+
+          def token():
+              now = int(time.time())
+              return jwt.encode({'iss': os.environ['ASC_ISSUER_ID'], 'iat': now, 'exp': now + 600,
+                                 'aud': 'appstoreconnect-v1'}, key, algorithm='ES256', headers={'kid': kid, 'typ': 'JWT'})
+
+          def call(method, path, body=None):
+              data = json.dumps(body).encode() if body is not None else None
+              req = urllib.request.Request(API + path, data=data, method=method,
+                                           headers={'Authorization': f'Bearer {token()}', 'Content-Type': 'application/json'})
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r:
+                      raw = r.read()
+                      return json.loads(raw) if raw else {}
+              except urllib.error.HTTPError as e:
+                  detail = e.read().decode(errors='replace')
+                  try:
+                      errs = json.loads(detail).get('errors') or []
+                      detail = ' | '.join(f"{x.get('title')}: {x.get('detail')}" for x in errs) or detail
+                  except ValueError:
+                      pass
+                  raise RuntimeError(f'{method} {path} → {e.code}: {detail}') from None
+
+          q = urllib.parse.quote
+          apps = call('GET', f"/apps?filter%5BbundleId%5D={q(os.environ['STRIVON_BUNDLE_ID'])}").get('data') or []
+          if not apps:
+              sys.exit('::error::App mit dieser Bundle-ID nicht gefunden.')
+          app_id = apps[0]['id']
+
+          builds = call('GET', f'/builds?filter%5Bapp%5D={app_id}&filter%5Bexpired%5D=false&limit=200').get('data') or []
+          if not builds:
+              sys.exit('::error::Keine aktiven Builds gefunden.')
+          nummer = lambda b: int(b['attributes'].get('version') or 0)
+          wunsch = (os.environ.get('BEHALTEN') or '').strip()
+          keep = next((b for b in builds if wunsch and b['attributes'].get('version') == wunsch), None) if wunsch \
+              else max(builds, key=nummer)
+          if not keep:
+              sys.exit(f'::error::Build {wunsch} ist nicht (mehr) aktiv.')
+          print(f"Bleibt: Build {keep['attributes']['version']} ({keep['attributes'].get('processingState')})")
+
+          for b in sorted(builds, key=nummer):
+              if b['id'] == keep['id']:
+                  continue
+              try:
+                  call('PATCH', f"/builds/{b['id']}", {'data': {'type': 'builds', 'id': b['id'], 'attributes': {'expired': True}}})
+                  print(f"Abgelaufen: Build {b['attributes']['version']}")
+              except RuntimeError as e:
+                  print(f"::warning::Build {b['attributes']['version']} nicht abgelaufen: {e}")
+
+          # „Was testen?“ setzen, falls noch leer (für externe Tester nötig)
+          try:
+              locs = call('GET', f"/builds/{keep['id']}/betaBuildLocalizations").get('data') or []
+              if not any((l['attributes'].get('whatsNew') or '').strip() for l in locs):
+                  app_locs = call('GET', f'/apps/{app_id}/betaAppLocalizations').get('data') or []
+                  locale = (app_locs[0]['attributes'].get('locale') if app_locs else None) or 'de-DE'
+                  text = ('Bitte teste Training, Essen und den Coach-Chat. Anmelden mit dem Testcode, den du bekommen hast. '
+                          'Fehler gern über „Feedback senden“ in TestFlight melden.')
+                  vorhanden = next((l for l in locs if l['attributes'].get('locale') == locale), None)
+                  if vorhanden:
+                      call('PATCH', f"/betaBuildLocalizations/{vorhanden['id']}", {'data': {
+                          'type': 'betaBuildLocalizations', 'id': vorhanden['id'], 'attributes': {'whatsNew': text}}})
+                  else:
+                      call('POST', '/betaBuildLocalizations', {'data': {
+                          'type': 'betaBuildLocalizations', 'attributes': {'locale': locale, 'whatsNew': text},
+                          'relationships': {'build': {'data': {'type': 'builds', 'id': keep['id']}}}}})
+                  print(f'„Was testen?“ gesetzt ({locale}).')
+          except RuntimeError as e:
+              print(f'::warning::„Was testen?“ nicht gesetzt: {e}')
+
+          groups = call('GET', f'/apps/{app_id}/betaGroups?limit=200').get('data') or []
+          gruppe = next((g for g in groups if g['attributes'].get('name') == os.environ['GRUPPE']), None)
+          if not gruppe:
+              sys.exit(f"::error::Gruppe „{os.environ['GRUPPE']}“ nicht gefunden. Vorhanden: "
+                       + ', '.join(g['attributes'].get('name') or '?' for g in groups))
+          call('POST', f"/betaGroups/{gruppe['id']}/relationships/builds", {'data': [{'type': 'builds', 'id': keep['id']}]})
+          print(f"Build {keep['attributes']['version']} ist in der Gruppe „{gruppe['attributes']['name']}“.")
+
+          if gruppe['attributes'].get('isInternalGroup'):
+              print('Interne Gruppe: keine Beta-App-Prüfung nötig.')
+              sys.exit(0)
+          sub = call('GET', f"/builds/{keep['id']}/betaAppReviewSubmission").get('data')
+          if sub:
+              print('Schon eingereicht, Status:', sub['attributes'].get('betaReviewState'))
+              sys.exit(0)
+          for versuch in range(6):
+              try:
+                  r = call('POST', '/betaAppReviewSubmissions', {'data': {'type': 'betaAppReviewSubmissions',
+                           'relationships': {'build': {'data': {'type': 'builds', 'id': keep['id']}}}}})
+                  print('Zur Beta-App-Prüfung eingereicht, Status:', r['data']['attributes'].get('betaReviewState'))
+                  break
+              except RuntimeError as e:
+                  if versuch == 5:
+                      sys.exit(f'::error::Einreichen fehlgeschlagen: {e}')
+                  print(f'Noch nicht möglich ({e}) – neuer Versuch in 30 s')
+                  time.sleep(30)
+          PY
