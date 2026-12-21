@@ -145,6 +145,15 @@ function actionPreview(a) {
 // Wort-für-Wort-Einblendung (nicht bei „Weniger Bewegung“). Ohne KI antwortet die eingebaute Hilfe in ganzen Sätzen.
 const YES = /^(ja|jo|jep|klar|gern|gerne|ok|okay|bitte|ja bitte|ja gerne|mach das|mach mal|los|leg los|los gehts)$/;
 const WORD_MS = 26, WORD_MAX_MS = 1500;
+const PH = 'Frag den STRIVON-Coach …';
+const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const GO_ICON = {
+  send: svg('<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/>'),
+  mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'),
+  rec: svg('<rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor" stroke="none"/>'),
+  stop: svg('<rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor" stroke="none"/>')
+};
+const GO_LABEL = { send: 'Senden', mic: 'Diktieren', rec: 'Zuhören beenden', stop: 'Antwort abbrechen' };
 
 /** Text als Wörter mit gestaffelter Einblendung (nur für frisch erschienene Antworten). */
 function revealHTML(text) {
@@ -164,18 +173,46 @@ export function coach(el, param, { compact = false, ask = '' } = {}) {
   el.innerHTML = `${compact ? '' : pageHead('STRIVON-Coach', '', `<button class="btn icon ghost" data-act="settings" aria-label="Einstellungen des STRIVON-Coach">${icon('settings')}</button>`)}
     <div class="cc-head"><div class="cc-fig"></div><div class="cc-id"><b>Strivon</b><span class="cc-sub small muted" aria-live="polite"></span></div></div>
     <div class="chatlog" id="log" aria-live="polite"></div>
-    <form id="cf" class="row nowrap coach-form${compact ? ' in-sheet' : ''}">
-      ${cap.dictation && prefs().voice ? `<button type="button" class="btn icon" data-act="mic" aria-label="Diktieren">${icon('mic')}</button>` : ''}
-      <input class="input grow" id="ci" placeholder="Frag den STRIVON-Coach …" maxlength="1000" autocomplete="off" enterkeyhint="send" aria-label="Nachricht an den STRIVON-Coach">
-      <button class="btn primary" id="cs">Senden</button></form>
+    <form id="cf" class="coach-form cc-bar${compact ? ' in-sheet' : ''}">
+      <label class="cc-field"><span class="cc-rec" aria-hidden="true"></span>
+        <input id="ci" placeholder="${PH}" maxlength="1000" autocomplete="off" enterkeyhint="send" aria-label="Nachricht an den STRIVON-Coach"></label>
+      <button type="button" class="cc-go" id="cs" data-act="go"></button></form>
     <p class="tiny cc-foot">Keine medizinische Beratung${ai() ? '' : ' · Antworten ohne KI'}${compact ? ' · <a href="#coach" data-act="nav">Vollansicht</a>' : ''}</p>`;
   const head = el.querySelector('.cc-head'), log = el.querySelector('#log');
   const fig = mountFigure(el.querySelector('.cc-fig'), { deco: true });
+  // Ein runder Knopf rechts neben dem Feld wie in Messengern: leer → Mikrofon, mit Text → Senden,
+  // beim Zuhören → Stopp (rot), während der Antwort → Antwort abbrechen. Das Zuhören zeigt das Feld selbst an.
+  let rec = false;
+  const canMic = () => !!(cap.dictation && prefs().voice);
+  const input = () => el.querySelector('#ci');
+  const setGo = () => {
+    const b = el.querySelector('#cs'), i = input(); if (!b || !i) return;
+    const has = !!i.value.trim();
+    const mode = busy ? 'stop' : rec ? 'rec' : has || !canMic() ? 'send' : 'mic';
+    el.querySelector('#cf').classList.toggle('is-rec', rec);
+    b.disabled = mode === 'send' && !has;
+    if (b.dataset.mode === mode) return;
+    b.dataset.mode = mode;
+    b.innerHTML = GO_ICON[mode];
+    b.setAttribute('aria-label', GO_LABEL[mode]);
+  };
+  const submit = () => {
+    if (busy) { ctl?.abort(); return; }
+    if (typing) return;
+    if (rec) { dictate(); return; } // Enter beim Zuhören: erst Diktat beenden, Text bleibt zum Prüfen stehen
+    const i = input(); const v = i.value; if (!v.trim()) return;
+    i.value = ''; setGo(); send(v);
+  };
+  const mic = () => dictate({ once: true, maxMs: 45000, base: input()?.value || '',
+    status: t => { rec = !!t; const i = input(); if (i) i.placeholder = t || PH; setGo(); },
+    onText: t => { const i = input(); if (i) i.value = t; },
+    onDone: () => { rec = false; setGo(); input()?.focus(); } });
+  input().addEventListener('input', setGo);
   const draw = () => {
     const anim = !reducedMotion();
     head.classList.toggle('is-empty', !turns.length);
     el.querySelector('.cc-sub').textContent = typing || busy ? 'schreibt …' : '';
-    el.querySelector('#cs').textContent = busy ? 'Stopp' : 'Senden';
+    setGo();
     log.innerHTML = turns.map((m, i) => msgHTML(m, i, anim && m.fresh)).join('');
     turns.forEach(m => { m.fresh = false; }); // nur einmal einblenden
     log.lastElementChild?.scrollIntoView({ block: 'end' });
@@ -315,10 +352,7 @@ export function coach(el, param, { compact = false, ask = '' } = {}) {
 
   draw();
   el.addEventListener('submit', e => {
-    if (e.target.id !== 'cf') return; e.preventDefault();
-    if (busy) { ctl?.abort(); return; }
-    if (typing) return;
-    const i = el.querySelector('#ci'); const v = i.value; i.value = ''; send(v);
+    if (e.target.id !== 'cf') return; e.preventDefault(); submit();
   });
   const off = delegate(el, {
     wiz: b => { if (busy || typing) return; turns.push({ role: 'user', content: b.textContent }); startWizard({ goal: b.dataset.goal, level: b.dataset.level }); },
@@ -333,10 +367,9 @@ export function coach(el, param, { compact = false, ask = '' } = {}) {
     },
     mem: b => { const m = turns[Number(b.dataset.i)]; const c = store.meta('coach', {}); const memory = [...(c.memory || []), { id: uid('mem'), text: String(m.data.memory_add).slice(0, 200), at: new Date().toISOString() }].slice(-30); store.setMeta('coach', { ...c, memory }); m.memSaved = true; toast('Gemerkt. Verwalten unter Coach-Einstellungen.'); draw(); },
     settings: () => coachSettings(draw),
-    // Diktat (dictation.js): hängt an den getippten Text an, endet nach dem Satz bzw. kurzer Pause
-    mic: () => dictate({ once: true, maxMs: 45000, base: el.querySelector('#ci')?.value || '', button: () => el.querySelector('[data-act=mic]'),
-      onText: t => { const i = el.querySelector('#ci'); if (i) i.value = t; },
-      onDone: () => el.querySelector('#ci')?.focus() })
+    // runder Knopf: Mikrofon (Diktat hängt an den getippten Text an, endet nach dem Satz bzw. kurzer Pause),
+    // Diktat beenden, Senden oder Antwort abbrechen
+    go: b => { const m = b.dataset.mode; if (m === 'mic' || m === 'rec') mic(); else submit(); }
   });
   if (ask) send(ask);
   return () => { alive = false; off(); ctl?.abort(); clearTimeout(figTimer); fig.destroy(); };

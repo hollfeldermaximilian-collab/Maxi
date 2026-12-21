@@ -30,6 +30,7 @@ const ERR = {
   abgebrochen: 'Anmeldung abgebrochen.',
   sitzung: 'Die Anmeldung konnte nicht abgeschlossen werden. Bitte erneut versuchen.',
   anbieter: 'Der Anbieter hat die Anmeldung nicht bestätigt. Bitte erneut versuchen.',
+  token: 'Die Anmeldung konnte nicht bestätigt werden. Bitte erneut versuchen.', // Rückweg von Google/Apple
   passwort_schwach: 'Das Passwort braucht mindestens 8 Zeichen.',
   email_vergeben: 'Für diese Adresse gibt es schon ein Konto – bitte anmelden.',
   falsche_daten: 'E-Mail oder Passwort stimmt nicht.',
@@ -96,7 +97,7 @@ export function hasAccount() {
 // Ein Bildschirm ohne Scrollen: Logo, Apple/Google/E-Mail, darunter klein der Testcode (für Testkonten und die App-Prüfung).
 export function loginView(el) {
   let step = 'start', mode = 'register', email = '', name = '', busy = false, showPw = false, info = null, tcode = '';
-  let error = lastLoginError ? errText({ code: lastLoginError }) : null;
+  let error = lastLoginError ? (ERR[lastLoginError] ? errText({ code: lastLoginError }) : ERR.anbieter) : null;
   lastLoginError = null;
   const P = () => cap.server?.providers || {};
   const app = native();
@@ -119,7 +120,8 @@ export function loginView(el) {
     if (!standalone()) return drawClaude();
     const p = P();
     const pwOK = p.passwort !== false && (p.passwort || p.email || p.google || p.apple);
-    const apple = app && !!cap.server?.ios?.apple_anmeldung; // „Mit Apple“ nur in der iOS-App, nie auf der Webseite
+    // „Mit Apple“: in der iOS-App nativ (Bundle-ID), auf der Webseite über die Services-ID des Servers (providers.apple)
+    const apple = app ? !!cap.server?.ios?.apple_anmeldung : !!p.apple;
     const anyWay = cap.server?.verfuegbar && (apple || p.google || pwOK || p.email || p.code);
     if (step === 'start') {
       el.innerHTML = page('login-start login-photo', `<div class="mono-photo" aria-hidden="true"><img src="${LOGIN_FOTO.src}" alt="" width="1200" height="800" decoding="async" fetchpriority="high"></div>
@@ -127,7 +129,7 @@ export function loginView(el) {
         <div class="login-hero"><p class="mono-label">Training · Essen · Erholung</p><h1 class="mono-h">Stärker.<br>Jeden Tag.</h1></div>
         <div class="login-actions">${note()}
           ${anyWay ? `<div class="login-btns">
-            ${apple ? `<button class="btn block login-apple" data-act="applenativ" ${busy ? 'disabled' : ''}>${APPLE}Mit Apple fortfahren</button>` : ''}
+            ${apple ? `<button class="btn block login-apple" data-act="${app ? 'applenativ' : 'apple'}" ${busy ? 'disabled' : ''}>${APPLE}Mit Apple fortfahren</button>` : ''}
             ${p.google ? `<button class="btn block login-google" data-act="${app ? 'googlenativ' : 'google'}" ${busy ? 'disabled' : ''}>${GOOGLE}Mit Google fortfahren</button>` : ''}
             ${pwOK || p.email ? `<button class="btn block login-mail" data-act="${pwOK ? 'email' : 'code'}" ${busy ? 'disabled' : ''}>${icon('mail')}Mit E-Mail fortfahren</button>` : ''}</div>
             ${p.code ? `<button class="login-skip" data-act="testcode" type="button">Testcode eingeben</button>` : ''}`
@@ -268,6 +270,7 @@ export function loginView(el) {
     applenativ: () => { loginWith(S => S.appleNativ()); },
     googlenativ: () => { loginWith(S => S.webNativ('google')); },
     google: async () => (await server()).anmelden('google'),
+    apple: async () => (await server()).anmelden('apple'),
     email: to('email'), code: to('code'), testcode: to('testcode'),
     back: to('start'), codeback: to('code'), toemail: to('email'),
     register: () => { mode = 'register'; error = null; draw(); },

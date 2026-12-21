@@ -347,6 +347,7 @@ async function boot() {
     initTapHaptics();
     import('./views/applehealth.js').then(m => m.initNativeHealth()).catch(() => {});
     import('./core/erinnerungen.js').then(m => m.startErinnerungen()).catch(() => {}); // Nahrungsergänzung: lokale Mitteilungen
+    import('./core/widgets.js').then(m => m.startWidgets()).catch(() => {}); // Home-Bildschirm-Widgets: Datenstand + Links
   }
   initPWA(); // früh, damit das Installationsangebot (Android/Chrome) nicht verpasst wird
   await loadCatalog();

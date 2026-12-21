@@ -128,3 +128,22 @@ body:has(#overlay:not([hidden])) .cb-bubble { display: none; }
   .cb.cb-enter.cb-hop, .cb.cb-enter.cb-pop, .cb.cb-enter.cb-swing { animation: cbFade .35s ease both; }
 }
 :root.reduce-motion .cb-bubble.cb-in, :root.reduce-motion .ct-ring { animation: none; }
+/* Eingabe wie in einem Messenger: Feld über die ganze Breite, rechts ein runder Knopf
+   (leer → Mikrofon, mit Text → Senden, beim Zuhören → rotes Stopp). Das Zuhören zeigt das Feld selbst – nichts schwebt darüber. */
+.cc-bar { display: flex; align-items: center; gap: 8px; }
+.cc-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 18px; border-radius: 999px; background: var(--raised); border: 1px solid var(--line); cursor: text; transition: border-color .18s, box-shadow .18s; }
+.cc-field:focus-within { border-color: var(--accent-line); }
+.cc-field input { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; outline: none; -webkit-appearance: none; appearance: none; }
+.cc-field input::placeholder { color: var(--ink3); opacity: 1; }
+.cc-rec { display: none; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ampel-rot); animation: ccRec 1.2s ease-in-out infinite; }
+.cc-bar.is-rec .cc-rec { display: block; }
+.cc-bar.is-rec .cc-field { border-color: var(--err-line); box-shadow: none; }
+.cc-bar.is-rec .cc-field input::placeholder { color: var(--ink); }
+.cc-go { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--pill); color: var(--pill-ink); cursor: pointer; transition: background .18s, color .18s, transform .12s, opacity .18s; -webkit-tap-highlight-color: transparent; }
+.cc-go svg { width: 22px; height: 22px; }
+.cc-go:active:not(:disabled) { transform: scale(.92); }
+.cc-go:disabled { opacity: .3; cursor: default; }
+.cc-go[data-mode=rec] { background: var(--ampel-rot); color: #fff; }
+.cc-go[data-mode=stop] { background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line2); }
+@keyframes ccRec { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .cc-rec { animation: none; } }

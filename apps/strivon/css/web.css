@@ -1,0 +1,116 @@
+/* STRIVON im Querformat: die Webseite auf Desktop und Tablet quer (ab 900 px Breite).
+   Gleiches Monolith-Aussehen wie auf dem Handy (schwarz, weißer Akzent, Fotos, Karten), aber die Inhalte nutzen die
+   Breite: Seitenleiste links (app.css), Fotokopf über die ganze Breite, Karten in Spalten, Fenster als Dialog in der
+   Mitte, Coach-Figur unten in der Seitenleiste, Anmeldung zweigeteilt (Foto links, Knöpfe rechts).
+   Alles Sichtbare hier gilt erst ab 900 px – darunter (Handy, iOS-App, Tablet hochkant) ändert diese Datei nichts. */
+
+/* Reiner Gruppier-Rahmen ohne eigenes Aussehen (nutrition.js: Wasser + Nahrungsergänzung); erst ab 900 px eine Spalte */
+.es-side { display: contents; }
+
+@media (min-width: 900px) {
+  :root {
+    --page-max: 1180px;
+    --side-w: calc(232px + var(--safe-l));
+    /* Abstand vom Inhalt bis zur Seitenleiste bzw. zum Fensterrand – so weit reichen die Fotoköpfe */
+    --bleed: max(32px, calc((100vw - var(--side-w) - var(--page-max)) / 2 + 32px));
+  }
+  body:has(#nav[hidden]) { --side-w: 0px; }
+  .main { max-width: var(--page-max); }
+
+  /* ---------- Fotokopf: über die ganze Breite, Text bleibt bündig mit den Karten ---------- */
+  .mono-head { margin-left: calc(-1 * var(--bleed)); margin-right: calc(-1 * var(--bleed)); padding-left: var(--bleed); padding-right: var(--bleed); }
+  .home-mono { min-height: clamp(340px, 44dvh, 520px); }
+
+  /* ---------- Fenster: Dialog in der Mitte statt Blatt von unten ---------- */
+  .sheet { width: min(640px, calc(100% - 64px)); max-height: 86dvh; padding: 14px 24px 24px; }
+  .sheet .grab { display: none; }
+  .sheet .sheet-head { top: -14px; }
+
+  /* ---------- Start: Karten in zwei Spalten (ohne Lücken), „Dein Start“ und die Gruppen über die ganze Breite ---------- */
+  [data-view=today] > .stack { display: block; columns: 2; column-gap: 16px; }
+  [data-view=today] > .stack > .grid2 { display: contents; }
+  [data-view=today] > .stack > :not(.grid2), [data-view=today] > .stack > .grid2 > * { break-inside: avoid; margin: 0 0 16px; }
+  [data-view=today] > .stack > :is(.startpath, .grp-row, .linkbtn) { column-span: all; }
+  [data-view=today] > .stack > .linkbtn { display: table; margin: 0 auto; }
+  .home-mono .mono-pill { justify-self: start; }
+
+  /* ---------- Training: Wochenplan-Tage nebeneinander ---------- */
+  [data-view=training] > .stack { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; }
+
+  /* ---------- Essen: „+“ oben rechts in der Kopfzeile (kein schwebender Knopf über den Karten);
+     ab 1100 px 6 Kacheln in einer Reihe, Mahlzeiten links, Wasser + Nahrungsergänzung rechts (unten) ---------- */
+  .view[data-view=nutrition] { position: relative; padding-bottom: 0; }
+  [data-view=nutrition] > .es-top { align-items: flex-start; padding-right: 48px; }
+  [data-view=nutrition] > .es-fab { position: absolute; top: 0; right: 0; bottom: auto; width: 40px; height: 40px; box-shadow: none; }
+  [data-view=nutrition] > .es-fab svg { width: 20px; height: 20px; }
+
+  /* ---------- Verlauf: Einheiten in zwei Spalten ---------- */
+  [data-view=history] > #h-q { max-width: 560px; }
+  [data-view=history] > .list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+  [data-view=history] > .list > :nth-child(2) { border-top: 0; }
+
+  /* ---------- Profil: Bereiche in zwei Spalten ---------- */
+  [data-view=profile] > .pg-list:has(> details.pg) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
+  [data-view=profile] > .pg-list > details.pg:nth-child(2) { border-top: 0; }
+
+  /* ---------- Gesundheit: Erholung und Körper nebeneinander ---------- */
+  .view[data-view=health] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; align-content: start; }
+  [data-view=health] > * { grid-column: 1 / -1; }
+  [data-view=health] > :is(.card:has([data-act=recset]), .body-card) { grid-column: auto; }
+
+  /* ---------- Coach-Figur: unten in der Seitenleiste, dort verdeckt sie nie Inhalt ---------- */
+  @media (min-height: 700px) {
+    body:has(#nav:not([hidden])) .cb { left: calc(20px + var(--safe-l)) !important; top: auto !important; bottom: calc(20px + var(--safe-b)); }
+    body.cb-on .main { padding-bottom: calc(48px + var(--safe-b)); }
+    body.cb-on.cb-fixtr .main { padding-top: calc(28px + var(--safe-t)); }
+  }
+
+  /* ---------- Anmeldung mit Foto: zweigeteilt, links Foto mit Wortmarke und Headline, rechts die Knöpfe ---------- */
+  body:has(#nav[hidden]) .main:has(.login-photo) { max-width: none; padding: 0; }
+  .login.login-photo { --split: 56%; position: relative; max-width: none; margin: 0; min-height: 100dvh; justify-content: center; background: #050505;
+    padding: calc(48px + var(--safe-t)) calc(64px + var(--safe-r)) calc(48px + var(--safe-b)) calc(var(--split) + 64px); }
+  .login-photo > .mono-photo { position: absolute; inset: 0 auto 0 0; width: var(--split); }
+  .login-photo > .login-brand { position: absolute; top: calc(40px + var(--safe-t)); left: calc(48px + var(--safe-l)); padding: 0; }
+  .login-photo > .login-hero { position: absolute; left: calc(48px + var(--safe-l)); bottom: calc(48px + var(--safe-b)); width: calc(var(--split) - 96px); margin: 0; padding: 0; }
+  .login-photo .login-hero .mono-h { font-size: clamp(56px, 6.4vw, 96px); }
+  .login-photo > :not(.mono-photo, .login-brand, .login-hero) { width: 100%; max-width: 400px; align-self: center; }
+}
+
+@media (min-width: 1100px) {
+  .view[data-view=nutrition] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; column-gap: 16px; align-content: start; }
+  [data-view=nutrition] > * { grid-column: 1 / -1; }
+  [data-view=nutrition] > .es-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  [data-view=nutrition] > .es-meals { grid-column: 1; }
+  [data-view=nutrition] > .es-side { grid-column: 2; display: grid; gap: 12px; align-content: start; margin-top: 12px; }
+  [data-view=nutrition] > .es-side > * { margin-top: 0; }
+  [data-view=nutrition] > .es-side:empty { display: none; }
+  [data-view=nutrition]:not(:has(> .es-side > *)) > .es-meals { grid-column: 1 / -1; }
+  /* Platz genug: „+ Hinzufügen“ mit Text. Im Raster fällt der obere Rand der Kopfzeile nicht mehr zusammen → 2 px tiefer. */
+  [data-view=nutrition] > .es-top { padding-right: 150px; }
+  [data-view=nutrition] > .es-fab { grid-column: auto; top: 2px; width: 140px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px 0 10px; font: 600 15px var(--font); }
+  [data-view=nutrition] > .es-fab::after { content: 'Hinzufügen'; }
+  /* Schmale rechte Spalte: „Einrichten“ unter den Text, damit die Überschrift nicht dreimal umbricht */
+  [data-view=nutrition] > .es-side { container-type: inline-size; }
+  @container (max-width: 520px) {
+    .es-supp.empty { display: grid; grid-template-columns: 22px minmax(0, 1fr) 36px; gap: 10px 12px; }
+    .es-supp.empty > .es-supp-ck { grid-area: 1 / 1; }
+    .es-supp.empty > .grow { grid-area: 1 / 2; }
+    .es-supp.empty > .es-rnd { grid-area: 1 / 3; }
+    .es-supp.empty > .btn { grid-area: 2 / 2; justify-self: center; }
+  }
+
+  /* ---------- Freunde beitreten: Formular links, Community-Regeln rechts (8 Zeilen Formular, die letzte Zeile nimmt den Rest) ---------- */
+  [data-view=community] .card.stack:has(> details) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(8, auto) 1fr; grid-auto-flow: row dense; column-gap: 28px; }
+  [data-view=community] .card.stack:has(> details) > * { grid-column: 1; }
+  [data-view=community] .card.stack:has(> details) > details { grid-column: 2; grid-row: 1 / -1; align-self: start; }
+}
+
+/* Sehr breite Bildschirme (Full HD): Inhalt etwas breiter, damit links und rechts nicht zu viel leer bleibt */
+@media (min-width: 1680px) { :root { --page-max: 1360px; } }
+
+/* Breite Bildschirme: Gruß links, Kennzahlen rechts im Fotokopf */
+@media (min-width: 1200px) {
+  .home-mono .mono-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 440px); column-gap: 48px; align-items: end; }
+  .home-mono .mono-body > * { grid-column: 1; }
+  .home-mono .mono-stats { grid-column: 2; grid-row: 2 / span 2; align-self: end; margin-top: 0; }
+}

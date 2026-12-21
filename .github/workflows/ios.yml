@@ -167,6 +167,45 @@ jobs:
           fi
           echo "Schlüssel ${ASC_KEY_ID} bereit."
 
+      - name: Alte CI-Entwicklerzertifikate entfernen
+        # Jeder GitHub-Mac legt beim automatischen Signieren ein Entwicklerzertifikat „Created via API“ an; dessen
+        # privater Schlüssel verschwindet mit dem Mac. Beim nächsten Lauf bricht Xcode dann ab („private key is not
+        # installed … revoking your existing certificate“). Deshalb werden vorher NUR diese per API angelegten
+        # Entwicklerzertifikate widerrufen – nie Verteilungszertifikate, nie das eigene Mac-Zertifikat.
+        # Fertige Builds, TestFlight und die App im Store sind davon nicht betroffen.
+        continue-on-error: true
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/asc" && "$RUNNER_TEMP/asc/bin/pip" install --quiet pyjwt cryptography
+          "$RUNNER_TEMP/asc/bin/python" - <<'PY'
+          import json, os, time, urllib.request, jwt
+          kid = os.environ['ASC_KEY_ID']
+          key = open(os.path.join(os.environ['RUNNER_TEMP'], 'keys', f'AuthKey_{kid}.p8')).read()
+          now = int(time.time())
+          tok = jwt.encode({'iss': os.environ['ASC_ISSUER_ID'], 'iat': now, 'exp': now + 600, 'aud': 'appstoreconnect-v1'},
+                           key, algorithm='ES256', headers={'kid': kid, 'typ': 'JWT'})
+          API = 'https://api.appstoreconnect.apple.com/v1/certificates'
+          def call(method, url):
+              req = urllib.request.Request(url, method=method, headers={'Authorization': f'Bearer {tok}'})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  body = r.read()
+                  return json.loads(body) if body else {}
+          certs = call('GET', API + '?filter%5BcertificateType%5D=DEVELOPMENT,IOS_DEVELOPMENT&limit=200').get('data', [])
+          n = 0
+          for c in certs:
+              a = c.get('attributes') or {}
+              if a.get('certificateType') not in ('DEVELOPMENT', 'IOS_DEVELOPMENT'):
+                  continue
+              if 'Created via API' not in f"{a.get('displayName') or ''} {a.get('name') or ''}":
+                  continue
+              call('DELETE', f"{API}/{c['id']}")
+              n += 1
+              print('widerrufen:', a.get('name'), a.get('serialNumber'))
+          print(f'{n} alte CI-Entwicklerzertifikat(e) widerrufen, {len(certs) - n} andere unberührt.')
+          PY
+
       - name: Archiv bauen (signiert)
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

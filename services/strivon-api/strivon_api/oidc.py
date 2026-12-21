@@ -8,6 +8,9 @@ prüft dessen Signatur gegen die öffentlichen Schlüssel des Anbieters (JWKS), 
 Apple: Rückweg per form_post (Cross-Site-POST) – deshalb ist das state-Cookie SameSite=None. PKCE wird von Apple
 nicht dokumentiert und daher nicht benutzt; state + nonce + geheimes Client-Secret (ES256-JWT) schützen den Ablauf.
 
+Webseite: `?zurueck=/strivon/` (Finanz-Seite, App im Unterpfad) bzw. `/` (STRIVON-Domain) bestimmt, wohin der Browser
+am Ende zurückkehrt (`<pfad>#konto=angemeldet` bzw. `#konto=fehler-…`); andere Werte werden zu "/".
+
 iOS-App: `?nativ=1` startet denselben Ablauf in ASWebAuthenticationSession. Statt Cookie und Weiterleitung in die
 Web-App gibt es am Ende einen Einmal-Code (60 s, einmalig, nur gehasht gespeichert) über `strivon://anmeldung?code=…`;
 die App tauscht ihn bei POST /konto/anmelden/nativ gegen ihre Sitzung. „Mit Apple anmelden“ direkt in der App:
@@ -39,6 +42,10 @@ router = APIRouter()
 FLOW_TTL_S = 600
 STATE_COOKIE = "anmeldung"
 NATIVE_COOKIE = "anmeldung-app"
+ZIEL_COOKIE = "anmeldung-ziel"
+# Wohin der Browser nach Google/Apple zurückkehrt: STRIVON-Domain → "/", Finanz-Seite → App unter "/strivon/".
+# Nur diese festen Pfade, damit der Rückweg nie auf fremde Adressen umleiten kann.
+ZIELE = ("/", "/strivon/")
 NATIVE_CODE_TTL_S = 60
 APP_CALLBACK = "strivon://anmeldung"
 
@@ -137,10 +144,20 @@ def _redirect_uri(request: Request, provider: str) -> str:
     return f"{origin_of(request)}/konto/anmelden/{provider}/zurueck"
 
 
-def _done(ok: bool, code: str = "") -> RedirectResponse:
-    # Zurück in die App; die App liest den Hinweis aus dem Fragment und fragt /konto/status ab
-    target = "/#konto=angemeldet" if ok else f"/#konto=fehler-{urllib.parse.quote(code or 'unbekannt')}"
-    return RedirectResponse(target, status_code=303, headers={"Cache-Control": "no-store"})
+def _ziel(value: str | None) -> str:
+    """Rückweg der Web-App prüfen: nur "/" oder "/strivon/" (auch mit index.html bzw. ohne Schrägstrich am Ende)."""
+    v = (value or "").strip()
+    if v.endswith("/index.html"):
+        v = v[: -len("index.html")]
+    if v == "/strivon":
+        v = "/strivon/"
+    return v if v in ZIELE else "/"
+
+
+def _done(ok: bool, code: str = "", ziel: str = "/") -> RedirectResponse:
+    # Zurück in die Web-App; sie liest den Hinweis aus dem Fragment und fragt /konto/status ab
+    hint = "angemeldet" if ok else f"fehler-{urllib.parse.quote(code or 'unbekannt')}"
+    return RedirectResponse(f"{_ziel(ziel)}#konto={hint}", status_code=303, headers={"Cache-Control": "no-store"})
 
 
 def _app_done(ok: bool, value: str) -> RedirectResponse:
@@ -161,7 +178,7 @@ def _enabled(provider: str) -> bool:
 
 # ------------------------------------------------------------------ Start
 @router.get("/konto/anmelden/{provider}")
-def start(provider: str, request: Request, nativ: int = 0):
+def start(provider: str, request: Request, nativ: int = 0, zurueck: str = ""):
     if provider not in PROVIDERS:
         raise ApiError(404, "unbekannt", "Unbekannter Anmeldeweg.")
     if not _enabled(provider):
@@ -190,8 +207,11 @@ def start(provider: str, request: Request, nativ: int = 0):
     resp.set_cookie(cookie_name(STATE_COOKIE), state, max_age=FLOW_TTL_S, **_state_cookie_kwargs())
     if nativ:  # auch Fehler vor dem Einlösen des Vorgangs sollen zurück in die App führen
         resp.set_cookie(cookie_name(NATIVE_COOKIE), "1", max_age=FLOW_TTL_S, **_state_cookie_kwargs())
+        resp.delete_cookie(cookie_name(ZIEL_COOKIE), **_state_cookie_kwargs())
     else:
         resp.delete_cookie(cookie_name(NATIVE_COOKIE), **_state_cookie_kwargs())
+        # SameSite=None wie das state-Cookie: Apple schickt den Rückweg als Formular von appleid.apple.com
+        resp.set_cookie(cookie_name(ZIEL_COOKIE), _ziel(zurueck), max_age=FLOW_TTL_S, **_state_cookie_kwargs())
     return resp
 
 
@@ -200,14 +220,15 @@ def _finish(request: Request, provider: str, code: str | None, state: str | None
             apple_user: str | None = None) -> RedirectResponse:
     cookie_state = request.cookies.get(cookie_name(STATE_COOKIE)) or ""
     app = {"nativ": request.cookies.get(cookie_name(NATIVE_COOKIE)) == "1"}
+    ziel = _ziel(request.cookies.get(cookie_name(ZIEL_COOKIE)))
 
     def clean(r: RedirectResponse) -> RedirectResponse:
-        r.delete_cookie(cookie_name(STATE_COOKIE), **_state_cookie_kwargs())
-        r.delete_cookie(cookie_name(NATIVE_COOKIE), **_state_cookie_kwargs())
+        for kind in (STATE_COOKIE, NATIVE_COOKIE, ZIEL_COOKIE):
+            r.delete_cookie(cookie_name(kind), **_state_cookie_kwargs())
         return r
 
     def fail(reason: str) -> RedirectResponse:
-        return clean(_app_done(False, reason) if app["nativ"] else _done(False, reason))
+        return clean(_app_done(False, reason) if app["nativ"] else _done(False, reason, ziel))
 
     if error:
         return fail("abgebrochen" if error in ("access_denied", "user_cancelled_authorize") else "anbieter")
@@ -269,7 +290,7 @@ def _finish(request: Request, provider: str, code: str | None, state: str | None
             c.execute("INSERT INTO native_codes(code_hash, user_id) VALUES (%s, %s)", (crypto.digest("app-code", code), uid))
             return clean(_app_done(True, code))
         raw = create_session(c, uid, request.headers.get("user-agent", ""))
-    resp = clean(_done(True))
+    resp = clean(_done(True, ziel=ziel))
     set_session_cookie(resp, raw)
     return resp
 

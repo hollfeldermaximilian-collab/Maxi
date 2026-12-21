@@ -60,6 +60,9 @@
 
 /* ---------- Gruppenkacheln (views/groups.js): wenige Kacheln, jede öffnet ein Fenster mit ihren Zielen ---------- */
 .grp-row { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 8px; }
+/* Immer etwas Luft zum nächsten Kasten (in .stack sorgt schon gap dafür) */
+.grp-row + * { margin-top: 14px; }
+.stack > .grp-row + * { margin-top: 0; }
 .grp { text-decoration: none; display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 74px; padding: 10px 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); color: var(--ink); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
 .grp svg { width: 22px; height: 22px; color: var(--accent); }
 .grp b { font-size: 12.5px; font-weight: 600; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }

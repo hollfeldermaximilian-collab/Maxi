@@ -149,10 +149,11 @@ function pill(onStop) {
  * Diktat starten – direkt aus dem Klick heraus aufrufen (nichts vorher awaiten).
  * opts: button (Element oder Funktion → Element, wird markiert), onText(gesamt, {final}) laufend,
  * onDone(gesamt, grund) am Ende, base (vorhandener Text), maxMs (Höchstdauer), joiner (zwischen Sätzen),
- * once (nach dem ersten fertigen Satz bzw. kurzer Pause selbst beenden – für Befehle), silenceMs (Pause → Ende).
+ * once (nach dem ersten fertigen Satz bzw. kurzer Pause selbst beenden – für Befehle), silenceMs (Pause → Ende),
+ * status(text|null) (Zustand selbst anzeigen; dann keine schwebende Kapsel).
  * Ein zweiter Aufruf während eines Diktats beendet das laufende (Umschalter). Gibt den Vorgang oder null zurück.
  */
-export function dictate({ button = null, onText = () => {}, onDone = () => {}, base = '', maxMs = 60000, startMs = 15000, joiner = ' ', once = false, silenceMs = once ? 2500 : 0, toastFn = null } = {}) {
+export function dictate({ button = null, onText = () => {}, onDone = () => {}, base = '', maxMs = 60000, startMs = 15000, joiner = ' ', once = false, silenceMs = once ? 2500 : 0, toastFn = null, status = null } = {}) {
   if (active) { active.stop(); return null; }
   const d = cap.dictation;
   if (!d) { report('not_available', toastFn); return null; }
@@ -167,7 +168,9 @@ export function dictate({ button = null, onText = () => {}, onDone = () => {}, b
   const schedule = () => { if (!raf) raf = requestAnimationFrame(paint); };
   const mark = on => { const b = btn(); if (b) { b.classList.toggle('primary', on); b.classList.toggle('listening', on); b.setAttribute('aria-pressed', String(on)); } };
   const timers = [];
-  const ui = pill(() => op.stop());
+  // status(text|null): Zustand im eigenen Eingabefeld anzeigen statt mit der schwebenden Kapsel (überdeckt sonst Felder)
+  const ui = status ? { text: t => status(t), remove: () => status(null) } : pill(() => op.stop());
+  if (status) status('Startet …');
   const onHide = () => { if (document.visibilityState === 'hidden') op.stop(); };
   const onNav = () => op.stop();
 

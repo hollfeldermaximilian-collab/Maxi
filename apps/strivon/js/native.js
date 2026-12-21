@@ -189,6 +189,25 @@ export const essenErkennen = bild => nativeCall('StrivonNative', 'essenErkennen'
 /** Text auf dem Foto lesen → { zeilen:[{text, conf, x, y, w, h}] } (normiert, Ursprung oben links). */
 export const textErkennen = bild => nativeCall('StrivonNative', 'textErkennen', { bild });
 
+// ------------------------------------------------------------------ Home-Bildschirm-Widgets (StrivonWidgets)
+/** Datenstand der Widgets (JSON-Text) in den App-Group-Speicher dieses iPhones schreiben; null löscht ihn. Bleibt auf dem Gerät. */
+export const widgetDatenSetzen = text => nativeCall('StrivonNative', 'widgetDatenSetzen', { daten: text == null ? null : String(text) });
+/** Links in die App (strivon://…, z. B. Tipp auf ein Widget) – beim Kaltstart und solange die App läuft. fn(url).
+ *  Beim Kaltstart melden sich derselbe Link als Ereignis und als Start-Adresse: er wird nur einmal weitergegeben. */
+export async function onAppLink(fn) {
+  if (!isNative()) return () => {};
+  let zuletzt = '', zeit = 0;
+  const einmal = url => {
+    const u = String(url || '');
+    if (!u || (u === zuletzt && Date.now() - zeit < 4000)) return;
+    zuletzt = u; zeit = Date.now();
+    try { fn(u); } catch (e) { console.error(e); }
+  };
+  const ab = await onNative('App', 'appUrlOpen', d => einmal(d?.url));
+  try { einmal((await nativeCall('App', 'getLaunchUrl'))?.url); } catch { /* keine Start-Adresse */ }
+  return ab;
+}
+
 // ------------------------------------------------------------------ Anmeldung
 /** „Mit Apple anmelden“ (nativ). nonce roh; das Plugin schickt sha256(nonce) an Apple. */
 export const appleAnmelden = nonce => nativeCall('StrivonNative', 'appleAnmelden', { nonce });

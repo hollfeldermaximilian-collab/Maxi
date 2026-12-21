@@ -945,8 +945,7 @@ export function nutrition(el, param) {
       ${p.showEnergy !== false ? kcalCardHTML(t, goals, es) : ''}
       ${tilesHTML(t, goals, es, dm.water_ml || 0, p)}
       ${es.some(e => NUTRIENTS.slice(0, 4).some(n => e.food[n.k] == null)) ? '<p class="tiny" style="margin-top:8px">≥ = Mindestwert: Einträge ohne vollständige Angaben.</p>' : ''}
-      ${p.water ? waterBarHTML(dm.water_ml || 0, goals, p) : ''}
-      ${p.supps !== false ? suppHTML(dm) : ''}
+      <div class="es-side">${p.water ? waterBarHTML(dm.water_ml || 0, goals, p) : ''}${p.supps !== false ? suppHTML(dm) : ''}</div>
       ${mealsHTML(date, es, goals, p, open)}
       <p class="tiny" style="margin-top:14px">Keine Ernährungsberatung · Werte sind Näherungen.</p>
       <button type="button" class="es-fab" data-act="fab" aria-label="Essen hinzufügen (${esc(mealName(isToday ? mealNow() : 'snack'))})">${icon('plus')}</button>`;

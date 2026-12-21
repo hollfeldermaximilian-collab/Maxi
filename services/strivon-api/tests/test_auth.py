@@ -153,6 +153,76 @@ def test_apple_ablauf_und_verknuepfung(client, providers):
     assert user["anbieter"] == ["apple", "email"]
 
 
+def apple_token(n, sub="apple-002", email="ben@example.org"):
+    now = int(time.time())
+    return jwt.encode({"iss": "https://appleid.apple.com", "aud": "de.strivon.web", "sub": sub, "email": email,
+                       "email_verified": "true", "nonce": n, "iat": now, "exp": now + 600},
+                      APPLE_ID_KEY, algorithm="RS256", headers={"kid": "a1"})
+
+
+def ziel_cookie(r):
+    return next((c for c in r.headers.get_list("set-cookie") if c.startswith("__Host-strivon-anmeldung-ziel=")), "")
+
+
+def test_web_rueckweg_finanzseite_google(client, providers):
+    # Finanz-Seite: die Web-App liegt unter /strivon/ – nach Google muss man genau dorthin zurück
+    r = client.get("/konto/anmelden/google", params={"zurueck": "/strivon/"}, follow_redirects=False)
+    assert r.status_code == 302
+    c = ziel_cookie(r)
+    assert c.startswith("__Host-strivon-anmeldung-ziel=/strivon/;") or c.startswith('__Host-strivon-anmeldung-ziel="/strivon/";')
+    assert "HttpOnly" in c and "Secure" in c and "SameSite=none" in c and "Path=/" in c
+    q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))
+    providers["token"] = google_token(q["nonce"])
+    r = client.get("/konto/anmelden/google/zurueck", params={"code": "abc", "state": q["state"]}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/strivon/#konto=angemeldet"
+    assert "Max-Age=0" in ziel_cookie(r) or "expires=" in ziel_cookie(r).lower()  # Rückweg-Cookie wird gelöscht
+    assert client.get("/konto/status").json()["user"]["anbieter"] == ["google"]
+
+
+def test_web_rueckweg_apple_form_post(client, providers):
+    # Apple im Browser: Rückweg als Cross-Site-POST; state- und Rückweg-Cookie müssen SameSite=None sein
+    r = client.get("/konto/anmelden/apple", params={"zurueck": "/strivon/index.html"}, follow_redirects=False)
+    q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))
+    assert q["redirect_uri"] == f"{ORIGIN}/konto/anmelden/apple/zurueck" and q["client_id"] == "de.strivon.web"
+    assert q["response_mode"] == "form_post"
+    sets = r.headers.get_list("set-cookie")
+    for name in ("__Host-strivon-anmeldung=", "__Host-strivon-anmeldung-ziel="):
+        c = next(x for x in sets if x.startswith(name))
+        assert "SameSite=none" in c and "Secure" in c and "HttpOnly" in c
+    providers["token"] = apple_token(q["nonce"])
+    r = client.post("/konto/anmelden/apple/zurueck", data={"code": "c1", "state": q["state"]},
+                    headers={"origin": "https://appleid.apple.com"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/strivon/#konto=angemeldet"
+    user = client.get("/konto/status").json()["user"]
+    assert user["email"] == "ben@example.org" and user["anbieter"] == ["apple"]
+
+
+def test_web_rueckweg_apple_abgebrochen(client, providers):
+    client.get("/konto/anmelden/apple", params={"zurueck": "/strivon/"}, follow_redirects=False)
+    r = client.post("/konto/anmelden/apple/zurueck", data={"error": "user_cancelled_authorize"},
+                    headers={"origin": "https://appleid.apple.com"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/strivon/#konto=fehler-abgebrochen"
+    assert client.get("/konto/status").json()["user"] is None
+
+
+@pytest.mark.parametrize("zurueck", ["https://boese.example/", "//boese.example/", "/strivon/../x", "/anderes/",
+                                     "/strivon/#x", "javascript:alert(1)", ""])
+def test_web_rueckweg_nur_feste_pfade(client, providers, zurueck):
+    r = client.get("/konto/anmelden/google", params={"zurueck": zurueck}, follow_redirects=False)
+    q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))
+    providers["token"] = google_token(q["nonce"])
+    r = client.get("/konto/anmelden/google/zurueck", params={"code": "abc", "state": q["state"]}, follow_redirects=False)
+    assert r.headers["location"] == "/#konto=angemeldet"
+
+
+def test_web_rueckweg_gefaelschtes_cookie(client, providers):
+    q = start(client, "google")
+    client.cookies.set("__Host-strivon-anmeldung-ziel", "https://boese.example/", domain=urllib.parse.urlsplit(ORIGIN).hostname)
+    providers["token"] = google_token(q["nonce"])
+    r = client.get("/konto/anmelden/google/zurueck", params={"code": "abc", "state": q["state"]}, follow_redirects=False)
+    assert r.headers["location"] == "/#konto=angemeldet"
+
+
 def test_unbestaetigte_email_wird_nicht_verknuepft(client, providers):
     uid = login_email(client, "anna@example.org")
     client.post("/konto/abmelden", headers=CSRF)

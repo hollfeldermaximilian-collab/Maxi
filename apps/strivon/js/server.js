@@ -74,10 +74,12 @@ export async function status() {
 }
 export function angemeldet() { return me; }
 
-/** Weiterleitung zu Google bzw. Apple; zurück kommt die App auf #konto=angemeldet oder #konto=fehler-<code>. */
+/** Weiterleitung zu Google bzw. Apple; zurück kommt die Web-App auf #konto=angemeldet oder #konto=fehler-<code>.
+ *  `zurueck` = Pfad der Web-App ("/" oder "/strivon/" auf der Finanz-Seite); der Server lässt nur diese beiden zu. */
 export function anmelden(provider) {
   if (provider !== 'google' && provider !== 'apple') throw err('eingabe', 'Unbekannter Anmeldeweg.');
-  location.assign(`${base()}anmelden/${provider}`);
+  const pfad = location.pathname.replace(/index\.html$/, '') || '/';
+  location.assign(`${base()}anmelden/${provider}?zurueck=${enc(pfad)}`);
 }
 /** iOS-App: „Mit Apple anmelden“ nativ → {ok, user, neu}; die Sitzung landet im Schlüsselbund.
  *  Fehler: abgebrochen, unavailable, apple_token, … */
