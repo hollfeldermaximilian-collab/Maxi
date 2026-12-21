@@ -8,6 +8,7 @@
   python -m strivon_api.cli code neu ANZAHL [NOTIZ]      neue Zugangscodes für Testkonten (Klartext nur jetzt sichtbar)
   python -m strivon_api.cli code liste        alle Codes (Kennung, Zustand, Konto, zuletzt, erratbar, Notiz) – ohne Klartext
   python -m strivon_api.cli code sperren KENNUNG|CODE    Code sperren (Kennung aus `code liste`)
+  python -m strivon_api.cli code zuruecksetzen CODE      Code wieder frei (Testkonto dazu wird gelöscht)
   python -m strivon_api.cli chat meldungen [alle]        gemeldete Chat-Nachrichten und Einmal-Fotos (offene bzw. alle)
   python -m strivon_api.cli chat meldung ID loeschen|erledigt   gemeldete Nachricht löschen bzw. Meldung abhaken
   python -m strivon_api.cli chat meldung ID bild         gemeldetes Foto als Bilddaten ausgeben (> datei.jpg)
@@ -259,6 +260,19 @@ def code_cmd(args: list[str]) -> int:
             print(f"{len(rows)} Code(s); Klartext ist nirgends gespeichert. Ein Code meldet immer dasselbe Testkonto an.")
             if any(r["erratbar"] and r["zustand"] == "aktiv" for r in rows):
                 print("Hinweis: Erratbare Codes (reine Vornamen) sind als Anmeldung unsicher – sperren mit: code sperren KENNUNG")
+            return 0
+        if sub == "zuruecksetzen":
+            ziel = args[1] if len(args) > 1 else ""
+            row = codes.find_for_cli(c, ziel) if ziel else None
+            if row == "mehrdeutig":
+                print("Mehrdeutig – bitte mehr Zeichen angeben.", file=sys.stderr)
+                return 1
+            if not row:
+                print("Kein solcher Code.", file=sys.stderr)
+                return 1
+            r = codes.zuruecksetzen(c, row["hash"])
+            print(f"Zurückgesetzt: Code ist wieder frei ({r['geloescht']} Testkonto gelöscht"
+                  + (f", {r['geloest']} Konto nur gelöst" if r["geloest"] else "") + ").")
             return 0
         if sub == "sperren":
             ziel = args[1] if len(args) > 1 else ""

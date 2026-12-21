@@ -36,6 +36,7 @@
 #   malinpaulainvestieren strivon code neu 5 [NOTIZ]   5 neue Zugangscodes – erscheinen nur jetzt, gleich notieren
 #   malinpaulainvestieren strivon code liste           alle Codes: Kennung, Zustand, Konto, zuletzt, erratbar (ohne Klartext)
 #   malinpaulainvestieren strivon code sperren KENNUNG Code sperren und das Testkonto abmelden
+#   malinpaulainvestieren strivon code zuruecksetzen JONAS  Code wieder frei (Testkonto dazu wird gelöscht)
 #
 # Freunde-Chats (Einmal-Fotos): gemeldete Inhalte prüfen
 #   malinpaulainvestieren strivon chat meldungen [alle]          offene (bzw. alle) Meldungen
@@ -743,7 +744,10 @@ cmd_code() {
     sperren)
       [ -n "${2:-}" ] || die "Kennung oder Code angeben: malinpaulainvestieren strivon code sperren STRV-AB12"
       "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli code sperren "$2" || die "Nicht gesperrt." ;;
-    *) die "neu, liste oder sperren angeben (malinpaulainvestieren strivon hilfe)" ;;
+    zuruecksetzen|zurücksetzen)
+      [ -n "${2:-}" ] || die "Code angeben: malinpaulainvestieren strivon code zuruecksetzen JONAS"
+      "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli code zuruecksetzen "$2" || die "Nicht zurückgesetzt." ;;
+    *) die "neu, liste, sperren oder zuruecksetzen angeben (malinpaulainvestieren strivon hilfe)" ;;
   esac
 }
 

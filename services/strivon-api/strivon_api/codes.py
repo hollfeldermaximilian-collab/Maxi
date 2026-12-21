@@ -8,8 +8,10 @@ Wird das Konto gelöscht, legt der Code beim nächsten Mal ein neues an.
 Gespeichert wird nur sha256(normalisierter Code) – nie der Klartext. Normalisierung: Großbuchstaben, alles außer A–Z und
 0–9 entfernt (STRV-7KQP-2WXE → STRV7KQP2WXE, niklas → NIKLAS). Der Code ist das einzige Geheimnis eines Testkontos:
 darum strenge Mengenbegrenzung (Fehlversuche je IP und insgesamt) und neue Codes mit 8 zufälligen Zeichen aus 31
-(≈ 8,5·10^11 Möglichkeiten). Reine Namen (Notiz „Name-Code“ in seed_codes.json) sind erratbar und in `code liste`
-markiert. Die Spalten kind/max_uses/uses der Tabelle codes stammen aus der Premium-Zeit und haben keine Wirkung mehr.
+(≈ 8,5·10^11 Möglichkeiten). Reine Namen (Notiz „Name-Code“ in seed_codes.json, z. B. JONAS) sind erratbar und in
+`code liste` markiert; sie gelten nur EINMAL: Ist das Konto angelegt, lehnt der Code jede weitere Anmeldung ab (wer ihn
+errät, kommt nicht in ein fremdes Konto). `code zuruecksetzen` macht einen Code wieder frei (das Testkonto dazu wird
+gelöscht). Die Spalten kind/max_uses/uses der Tabelle codes stammen aus der Premium-Zeit und haben keine Wirkung mehr.
 """
 from __future__ import annotations
 
@@ -168,6 +170,26 @@ def _too_many() -> ApiError:
     return ApiError(429, "rate_limited", "Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.")
 
 
+def _used() -> ApiError:
+    return ApiError(403, "code_benutzt", "Dieser Code wurde schon benutzt – er gilt nur einmal.")
+
+
+def zuruecksetzen(c, code_hash: str) -> dict:
+    """Code wieder freigeben: reines Testkonto dazu löschen (hat es zusätzlich E-Mail oder andere Anmeldung: nur den Code
+    lösen), Code entsperren. Rückgabe: {"geloescht": n, "geloest": n}."""
+    rows = c.execute("""SELECT i.user_id, u.email IS NULL AND NOT EXISTS (SELECT 1 FROM identities j
+                               WHERE j.user_id = i.user_id AND j.provider <> %s) AS rein
+                        FROM identities i JOIN users u ON u.id = i.user_id
+                        WHERE i.provider = %s AND i.subject = %s""", (PROVIDER, PROVIDER, code_hash)).fetchall()
+    for r in rows:
+        if r["rein"]:
+            accounts.delete_user(c, r["user_id"])
+    c.execute("DELETE FROM identities WHERE provider = %s AND subject = %s", (PROVIDER, code_hash))
+    c.execute("UPDATE codes SET disabled = false WHERE hash = %s", (code_hash,))
+    n = sum(1 for r in rows if r["rein"])
+    return {"geloescht": n, "geloest": len(rows) - n}
+
+
 def _invalid() -> ApiError:
     return ApiError(401, "code_ungueltig", "Dieser Code ist ungültig. Bitte prüfe die Schreibweise.")
 
@@ -198,18 +220,23 @@ def anmelden(body: CodeIn, request: Request):
             ident = c.execute("SELECT user_id FROM identities WHERE provider = %s AND subject = %s",
                               (PROVIDER, row["hash"])).fetchone()
             neu = not ident
-            if ident:
+            if ident and guessable(row):
+                err = _used()  # Namens-Code: nur einmal
+            elif ident:
                 uid = ident["user_id"]
             else:
                 uid = new_id()
+                # Namens-Code JONAS → Konto „Jonas“; sonst Notiz „Testkonto NAME“ bzw. „Testkonto“
+                name = norm.capitalize()[:40] if guessable(row) else kontoname(row["note"])
                 c.execute("INSERT INTO users(id, email, email_verified, name) VALUES (%s, NULL, false, %s)",
-                          (uid, kontoname(row["note"])))
+                          (uid, name))
                 c.execute("INSERT INTO identities(provider, subject, user_id, email) VALUES (%s, %s, %s, NULL)",
                           (PROVIDER, row["hash"], uid))
-            raw = create_session(c, uid, request.headers.get("user-agent", ""))
-            u = c.execute("SELECT id, email, name FROM users WHERE id = %s", (uid,)).fetchone()
-            user = {"id": u["id"], "email": u["email"], "name": u["name"], "anbieter": accounts.providers_of(c, uid),
-                    **rollen(u)}
+            if not err:
+                raw = create_session(c, uid, request.headers.get("user-agent", ""))
+                u = c.execute("SELECT id, email, name FROM users WHERE id = %s", (uid,)).fetchone()
+                user = {"id": u["id"], "email": u["email"], "name": u["name"],
+                        "anbieter": accounts.providers_of(c, uid), **rollen(u)}
     if err:
         with db.conn() as c:
             c.execute("INSERT INTO rate_events(bucket) VALUES (%s), (%s)", (b_ip, b_all))

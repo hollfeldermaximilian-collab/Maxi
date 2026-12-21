@@ -167,3 +167,40 @@ def test_testkonto_heisst_wie_in_der_notiz(client, app, codes):
     assert body["neu"] is True and body["user"]["name"] == "Benny"
     assert mod.kontoname("Start-Code 3") == "Testkonto" and mod.kontoname(None) == "Testkonto"
     assert mod.kontoname("Testkonto ") == "Testkonto"
+
+
+def test_namens_code_nur_einmal_und_zuruecksetzen(client, app, codes, capsys):
+    from strivon_api import cli, codes as mod, db
+    with db.conn() as c:
+        c.execute("INSERT INTO codes(hash, kind, note) VALUES (%s, 'lifetime', 'Name-Code')", (mod.code_hash("JONAS"),))
+    r = anmelden(client, "jonas")
+    assert r.status_code == 200 and r.json()["neu"] is True and r.json()["user"]["name"] == "Jonas"
+    uid = r.json()["user"]["id"]
+    zweiter = TestClient(app, base_url=ORIGIN)
+    r2 = anmelden(zweiter, "JONAS")  # Namens-Code gilt nur einmal: niemand kommt danach in das Konto
+    assert r2.status_code == 403 and r2.json()["code"] == "code_benutzt"
+    assert client.get("/konto/status").json()["user"]["id"] == uid  # wer schon drin ist, bleibt angemeldet
+
+    assert cli.main(["code", "zuruecksetzen", "Jonas"]) == 0
+    assert "1 Testkonto gelöscht" in capsys.readouterr().out
+    with db.conn() as c:
+        assert not c.execute("SELECT 1 FROM users WHERE id = %s", (uid,)).fetchone()
+    r3 = anmelden(zweiter, "JONAS")
+    assert r3.status_code == 200 and r3.json()["neu"] is True and r3.json()["user"]["id"] != uid
+
+    # Konto mit eigener E-Mail wird beim Zurücksetzen nicht gelöscht, nur vom Code gelöst
+    uid3 = r3.json()["user"]["id"]
+    with db.conn() as c:
+        c.execute("UPDATE users SET email = 'jonas@example.org' WHERE id = %s", (uid3,))
+        c.execute("UPDATE codes SET disabled = true WHERE hash = %s", (mod.code_hash("JONAS"),))
+        c.execute(db.MIGRATIONS[11])  # Migration 12: JONAS, NIKLAS, BENNI, HOLLI wieder frei
+    with db.conn() as c:
+        assert c.execute("SELECT 1 FROM users WHERE id = %s", (uid3,)).fetchone()
+        assert not c.execute("SELECT 1 FROM identities WHERE user_id = %s AND provider = 'code'", (uid3,)).fetchone()
+    r4 = anmelden(TestClient(app, base_url=ORIGIN), "JONAS")
+    assert r4.status_code == 200 and r4.json()["neu"] is True and r4.json()["user"]["id"] not in (uid, uid3)
+
+    # Zufalls-Codes (z. B. für die App-Prüfung) melden weiter immer dasselbe Konto an
+    (code,) = codes(1)
+    a, b = anmelden(client, code).json(), anmelden(TestClient(app, base_url=ORIGIN), code).json()
+    assert a["user"]["id"] == b["user"]["id"]

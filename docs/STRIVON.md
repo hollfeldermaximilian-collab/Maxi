@@ -433,12 +433,16 @@ Testkonto** an (Name „Testkonto“, ohne E-Mail), auf beliebig vielen Geräten
 - Schutz gegen Raten: nach 5 Fehlversuchen je IP in 15 Min. bzw. 100 insgesamt `rate_limited` 429; höchstens 30
   Versuche je IP und Stunde. Falsch → 401 `code_ungueltig`, gesperrt/abgelaufen → 403 `code_gesperrt`.
 - **Erratbare Codes** (reine Vornamen aus der Beta, Notiz „Name-Code“) markiert `code liste` mit „⚠ ERRATBAR“ und
-  `strivon konten` warnt. Sperren und durch neue ersetzen, sobald sie nicht mehr gebraucht werden.
+  `strivon konten` warnt. Sie gelten **nur einmal**: Ist das Konto angelegt (Name „Jonas“ bei JONAS), lehnt der Code
+  jede weitere Anmeldung ab (403 `code_benutzt`); wer schon angemeldet ist, bleibt es. `code zuruecksetzen` gibt einen
+  Code wieder frei und löscht das reine Testkonto dazu (Konten mit E-Mail oder anderer Anmeldung werden nur gelöst).
+  Zufalls-Codes (`STRV-…`, z. B. für die App-Prüfung) melden weiter immer dasselbe Konto an.
 
 ```bash
 malinpaulainvestieren strivon code neu 5 TestFlight   # 5 neue Codes (Notiz optional) – nur jetzt sichtbar, notieren
 malinpaulainvestieren strivon code liste              # Kennung, Zustand, Konto, zuletzt, angelegt, Notiz, erratbar
 malinpaulainvestieren strivon code sperren STRV-AB12  # Code sperren, Testkonto sofort abmelden
+malinpaulainvestieren strivon code zuruecksetzen JONAS  # Namens-Code wieder frei (Testkonto dazu wird gelöscht)
 ```
 
 Für die App-Prüfung bei Apple einen eigenen Code anlegen und in App Store Connect › App-Prüfung › Anmeldedaten

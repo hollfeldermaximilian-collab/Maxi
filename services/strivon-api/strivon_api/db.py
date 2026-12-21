@@ -330,6 +330,18 @@ MIGRATIONS: list[str] = [
       WHERE (last_active_at AT TIME ZONE 'Europe/Berlin')::date = (now() AT TIME ZONE 'Europe/Berlin')::date
       ON CONFLICT (tag) DO NOTHING;
     """,
+    # 12 – Namens-Codes JONAS, NIKLAS, BENNI, HOLLI wieder freigeben (ab jetzt gilt jeder nur einmal, siehe codes.py):
+    #      reine Testkonten dazu löschen (wie accounts.delete_user), Konten mit E-Mail/anderer Anmeldung nur lösen
+    """
+    DELETE FROM ki_usage WHERE user_id IN (SELECT i.user_id FROM identities i JOIN users u ON u.id = i.user_id
+      WHERE i.provider = 'code' AND i.subject = ANY(ARRAY['ec97ed388c99cbfff5429105b3383be9eb8f53e24194483d10497591107670ce', 'e91cc60f7dc7c00060f377cb0ff02240c82684e048e03d4b64852a584a1bce5f', 'f96067d55f900d3cddbede5191fec912f8a136629e0f3a4127ce113d50badf82', '352c57f69386d4cd00a4e046d86a065683cff03c04f61e67eb3bc70a5ce9ea83'])
+        AND u.email IS NULL AND NOT EXISTS (SELECT 1 FROM identities j WHERE j.user_id = i.user_id AND j.provider <> 'code'));
+    DELETE FROM users WHERE id IN (SELECT i.user_id FROM identities i JOIN users u ON u.id = i.user_id
+      WHERE i.provider = 'code' AND i.subject = ANY(ARRAY['ec97ed388c99cbfff5429105b3383be9eb8f53e24194483d10497591107670ce', 'e91cc60f7dc7c00060f377cb0ff02240c82684e048e03d4b64852a584a1bce5f', 'f96067d55f900d3cddbede5191fec912f8a136629e0f3a4127ce113d50badf82', '352c57f69386d4cd00a4e046d86a065683cff03c04f61e67eb3bc70a5ce9ea83'])
+        AND u.email IS NULL AND NOT EXISTS (SELECT 1 FROM identities j WHERE j.user_id = i.user_id AND j.provider <> 'code'));
+    DELETE FROM identities WHERE provider = 'code' AND subject = ANY(ARRAY['ec97ed388c99cbfff5429105b3383be9eb8f53e24194483d10497591107670ce', 'e91cc60f7dc7c00060f377cb0ff02240c82684e048e03d4b64852a584a1bce5f', 'f96067d55f900d3cddbede5191fec912f8a136629e0f3a4127ce113d50badf82', '352c57f69386d4cd00a4e046d86a065683cff03c04f61e67eb3bc70a5ce9ea83']);
+    UPDATE codes SET disabled = false WHERE hash = ANY(ARRAY['ec97ed388c99cbfff5429105b3383be9eb8f53e24194483d10497591107670ce', 'e91cc60f7dc7c00060f377cb0ff02240c82684e048e03d4b64852a584a1bce5f', 'f96067d55f900d3cddbede5191fec912f8a136629e0f3a4127ce113d50badf82', '352c57f69386d4cd00a4e046d86a065683cff03c04f61e67eb3bc70a5ce9ea83']);
+    """,
 ]
 # Ab dieser Migration werden aktive Konten je Tag gezählt (Admin-Panel: ältere Tage ohne Wert)
 AKTIV_TAGE_VERSION = 11
