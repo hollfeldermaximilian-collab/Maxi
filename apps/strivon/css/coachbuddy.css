@@ -8,7 +8,7 @@
 body:has(#overlay:not([hidden])) .cb, .cb.cb-kb { display: none; }
 .cb-fig { display: block; width: 58px; height: 64px; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; appearance: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); transition: transform .15s; }
 :root[data-theme=light] .cb-fig { filter: drop-shadow(0 2px 3px rgba(16, 40, 24, .22)); }
-.cb-fig:hover { transform: translateY(-3px); }
+@media (hover: hover) and (pointer: fine) { .cb-fig:hover { transform: translateY(-3px); } }
 .cb-fig:active { transform: scale(.94); }
 .cb-fig:focus-visible { outline: 3px solid var(--accent); outline-offset: 0; border-radius: 16px; }
 .cb-fig svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -51,7 +51,7 @@ body:has(#overlay:not([hidden])) .cb-bubble { display: none; }
 .cb-say:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .cb-name { font: 800 11px var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--acc-text); }
 .cb-x { position: absolute; top: 4px; right: 4px; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink3); cursor: pointer; }
-.cb-x:hover { background: var(--raised); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .cb-x:hover { background: var(--raised); color: var(--ink); } }
 .cb-x svg { width: 16px; height: 16px; }
 .cb-arrow { position: absolute; width: 14px; height: 14px; background: var(--surface); border: 1px solid var(--line2); transform: rotate(45deg); pointer-events: none; }
 .cb-bubble[data-side=top] .cb-arrow { bottom: -8px; left: calc(var(--cb-ax, 24px) - 7px); border-width: 0 1px 1px 0; }

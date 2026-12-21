@@ -8,14 +8,14 @@ import { prefs, profile, mod } from './app.js';
 import { store } from './store.js';
 import { icon } from './ui.js';
 import { localDate } from './core/util.js';
-import { standalone } from './platform.js';
+import { isNative } from './native.js';
 
 // Hier stört die Figur (Training läuft, Chat selbst, Anmeldung, Onboarding, Aufzeichnung)
-const HIDE_ON = new Set(['coach', 'session', 'onboarding', 'welcome', 'anmelden', 'replay']);
+const HIDE_ON = new Set(['coach', 'session', 'onboarding', 'anmelden', 'replay']);
 const M = 10;  // Mindestabstand zum Rand (px)
 const SH = 64, SW = Math.round(SH * RATIO);  // Größe der Figur (px): 58 × 64, wie ihre viewBox (360 × 400)
 
-// Tipps je Seite – nur echte Funktionen. needs: Ansicht muss existieren; web: nur Webseiten-Version.
+// Tipps je Seite – nur echte Funktionen. needs: Ansicht muss existieren; app: nur in der iPhone-App.
 const TIPS = {
   today: [
     { t: 'Unter „Dein Start“ siehst du deine nächsten Schritte – ein Tipp bringt dich direkt hin.' },
@@ -25,18 +25,18 @@ const TIPS = {
   training: [
     { t: 'Mit ▶ bei einem Tag startest du das Training und trägst Sätze, Wiederholungen und Gewicht live ein.' },
     { t: 'Unter „Details & bearbeiten“ ersetzt du Übungen oder legst einen Tag auf einen anderen Wochentag.' },
-    { t: 'Unter „Neu & Werkzeuge“ baust du dein eigenes Workout.', needs: 'workout' }
+    { t: 'Unter „Erstellen“ baust du dein eigenes Workout.', needs: 'workout' }
   ],
   nutrition: [
-    { t: 'Mit dem grünen + trägst du Essen ein – per Suche, Barcode oder Kamera.' },
+    { t: 'Mit dem + trägst du Essen ein – per Suche oder Kamera (Barcode, Nährwerttabelle oder Foto).' },
     { t: 'Wasser geht ganz schnell: einfach auf „+250 ml“ tippen.' },
-    { t: 'Nahrungsergänzung abhaken und dich ans Nehmen erinnern lassen: unter „Einrichten“.' }
+    { t: 'Nahrungsergänzung und Erinnerungen richtest du über das Zahnrad oben ein.' }
   ],
   history: [{ t: 'Tippe eine Einheit an – dann siehst du alle Sätze und Details.' }],
   community: [{ t: 'Mit einem Anzeigenamen finden dich deine Freunde – dann könnt ihr gemeinsam Challenges machen.' }],
   library: [{ t: 'Tippe eine Übung an: Anleitung und Muskelfigur in 3D.' }],
   recipes: [{ t: 'Eigene Rezepte rechnen die Nährwerte pro Portion aus – inklusive Einkaufsliste.' }],
-  health: [{ t: 'Hier trägst du Schlaf, Ruhepuls, Gewicht und mehr ein.' }, { t: 'Werte aus Apple Health kannst du automatisch übernehmen.', needs: 'applehealth', web: true }],
+  health: [{ t: 'Hier trägst du Schlaf, Ruhepuls, Gewicht und mehr ein.' }, { t: 'Werte aus Apple Health kannst du automatisch übernehmen.', needs: 'applehealth', app: true }],
   profile: [{ t: 'In den Einstellungen kannst du mich ausblenden oder mir einen festen Platz geben.' }],
   analysis: [{ t: 'Hier siehst du, welche Muskeln du wie oft trainierst, und deine Bestleistungen.' }]
 };
@@ -64,7 +64,7 @@ function seenToday() {
 function markSeen(name) { try { const v = seenToday(); if (!v.seen.includes(name)) v.seen.push(name); localStorage.setItem(tipKey, JSON.stringify(v)); } catch { /* privat */ } }
 
 function pickTip(name) {
-  const list = (TIPS[name] || []).filter(x => (!x.needs || hasRoute(x.needs)) && (!x.web || standalone()));
+  const list = (TIPS[name] || []).filter(x => (!x.needs || hasRoute(x.needs)) && (!x.app || isNative()));
   if (!list.length || seenToday().seen.includes(name)) return null;
   const day = Math.floor(Date.parse(localDate()) / 864e5);
   return list[day % list.length];
@@ -136,8 +136,6 @@ function ensure() {
 }
 
 function syncKeyboard() { if (!root) return; root.classList.toggle('cb-kb', keyboardOpen()); if (root.classList.contains('cb-kb')) hideBubble(); }
-let placeRaf = 0;
-function placeSoon() { cancelAnimationFrame(placeRaf); placeRaf = requestAnimationFrame(() => { if (!bubble.hidden) placeBubble(); }); }
 
 // ------------------------------------------------------------------ Platz finden
 /** Sichtbarer Bereich, in dem die Figur stehen darf (über der Leiste, neben der Seitenleiste, in der Safe-Area). */

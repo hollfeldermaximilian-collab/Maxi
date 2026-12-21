@@ -72,7 +72,7 @@ export function setLine(s) {
   const u = prefs().units;
   if (s.sec) return `${s.sec} s${s.weight_kg ? ` · ${fmtNum(fromKg(s.weight_kg, u))} ${u}` : ''}`;
   if (s.dist_m) return `${fmtNum(s.dist_m)} m${s.weight_kg ? ` · ${fmtNum(fromKg(s.weight_kg, u))} ${u}` : ''}`;
-  if (s.weight_kg) return `${fmtNum(fromKg(s.weight_kg, u))} × ${s.reps ?? '–'}`;
+  if (s.weight_kg) return `${fmtNum(fromKg(s.weight_kg, u))} ${u} × ${s.reps ?? '–'} Wdh.`;
   return `${s.reps ?? '–'} Wdh.`;
 }
 

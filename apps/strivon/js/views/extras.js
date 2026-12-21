@@ -1,4 +1,4 @@
-// Leichte Einstiege der Trainings-Extras: aktueller Trainingsort, Kacheln im Trainings-Hub
+// Leichte Einstiege der Trainings-Extras: aktueller Trainingsort
 // und Hinweis-Karten für „Heute“ (Plateau, Balance, Kraftziel). Die großen Ansichten liegen in tools.js/skills.js.
 import { icon, esc, openSheet, toast } from '../ui.js';
 import { store } from '../store.js';
@@ -32,26 +32,6 @@ export function placeSheet(onDone) {
     if (b) { setActivePlace(b.dataset.place); s.close(); toast(`Ort: ${placesState().place.name}`, { type: 'ok' }); onDone && onDone(); return; }
     if (e.target.closest('[data-manage]')) s.close();
   };
-}
-
-// ------------------------------------------------------------------ Trainings-Hub
-/** Kacheln + Ort-Chip für den Trainings-Hub (Aktionen: xplace, xsurprise). */
-export function trainingExtras() {
-  const st = placesState();
-  const goals = store.meta('strengthGoals', []) || [];
-  const tiles = [
-    ['#timer', 'timer', 'Intervall-Timer', 'Tabata, EMOM, HIIT'],
-    ['xsurprise', 'spark', 'Überraschung', 'Zeit + Ziel → los'],
-    ['#skills', 'flag', 'Skill-Wege', 'Klimmzug, Handstand …'],
-    ['#ziele', 'trophy', 'Kraftziele', goals.length ? `${goals.length} ${goals.length === 1 ? 'Ziel' : 'Ziele'}` : 'Mit Prognose'],
-    ['#cooldown', 'body', 'Cooldown', 'Dehnen danach'],
-    ['#monat', 'calendar', 'Monatsziele', 'Wechselnde Abzeichen']
-  ];
-  return `<section class="xr-hub" aria-label="Trainings-Extras"><div class="row between nowrap"><h2>Extras</h2>
-      <button class="chip" data-act="xplace" aria-label="Trainingsort: ${esc(st.place.name)} – wechseln">${icon(placeIcon(st.place), 'width="16" height="16"')}${esc(st.place.name)}${icon('down', 'width="14" height="14"')}</button></div>
-    <div class="xr-tiles">${tiles.map(([h, ic, t, d]) => h.startsWith('#')
-      ? `<a class="tile link" href="${h}">${icon(ic)}<b>${t}</b><span>${esc(d)}</span></a>`
-      : `<button class="tile link" data-act="${h}">${icon(ic)}<b>${t}</b><span>${esc(d)}</span></button>`).join('')}</div></section>`;
 }
 
 // ------------------------------------------------------------------ Hinweis-Karten für „Heute“

@@ -88,7 +88,7 @@ function remTiles(rem, goals) {
 
 export function openIdea(k, { date = localDate() } = {}) {
   if (k === 'left') return leftSheet(date);
-  if (k === 'fridge') return fridgeSheet(date);
+  if (k === 'fridge') return fridgeSheet();
   if (k === 'menu') return menuSheet(date);
   location.hash = 'essensplan';
 }
@@ -141,7 +141,7 @@ Antworte NUR mit JSON: {"dishes":[{"name":string,"minutes":number,"ingredients":
     if (a) {
       const s = state().sug.items[Number(a.dataset.add)]; if (!s) return;
       if (s.kind === 'recipe') { const r = store.get('recipes', s.id); const f = recipeAsFood(r); amountSheet({ ...f, _src: 'recipe', servings: [{ label: '1 Portion', g: s.amount }, ...(f.servings || [])] }, { meal: mealNow(), date, source: 'recipe', onSaved: draw }); }
-      else { const f = app.foods.find(x => x.id === s.id); if (f) amountSheet({ ...f, _src: 'catalog', servings: [{ label: 'Vorschlag', g: s.amount }, ...(f.servings || [])] }, { meal: mealNow(), date, source: 'catalog', onSaved: draw }); }
+      else { const f = app.foods.find(x => x.id === s.id); if (f) amountSheet({ ...f, _src: 'catalog', servings: [{ label: '1 Portion (Vorschlag)', g: s.amount }, ...(f.servings || [])] }, { meal: mealNow(), date, source: 'catalog', onSaved: draw }); }
       return;
     }
     if (e.target.closest('[data-goals]')) { e.preventDefault(); sh.close(); import('./goals.js').then(m => m.goalsSheet()); return; }
@@ -168,7 +168,7 @@ function localMatches(terms, np) {
   return out.sort((a, b) => b.score - a.score).slice(0, 6);
 }
 
-export async function fridgeSheet(date = localDate()) {
+export async function fridgeSheet() {
   await loadFoods();
   let preview = null;
   const sh = openSheet('<div class="cx-fridge stack"></div>', { title: 'Kühlschrank → Rezeptideen', onClose: () => { if (preview) URL.revokeObjectURL(preview); preview = null; } });
@@ -331,18 +331,18 @@ export async function mealPlanView(el) {
   const draw = () => {
     const raw = get(), np = nprefs(), ai = aiAvailable();
     if (!raw) {
-      el.innerHTML = `${pageHead('Wochen-Essensplan', 'Eigene Rezepte + Basis-Vorlagen · mit Einkaufsliste', '', { r: 'nutrition', label: 'Ernährung' })}
-        <div class="card stack"><div><p class="label">Woche</p><div class="seg" style="margin-top:6px">${[[thisWs, 'Diese Woche'], [addDays(thisWs, 7), 'Nächste Woche']].map(([d, l]) => `<button data-act="ws" data-d="${d}" aria-pressed="${setup.ws === d}">${l} · KW ${isoWeek(d)}</button>`).join('')}</div></div>
+      el.innerHTML = `${pageHead('Wochen-Essensplan', 'Mit Einkaufsliste', '', { r: 'nutrition', label: 'Essen' })}
+        <div class="card stack"><div><p class="label">Woche</p><div class="seg" style="margin-top:6px">${[[thisWs, 'Diese Woche'], [addDays(thisWs, 7), 'Nächste Woche']].map(([d, l]) => `<button data-act="ws" data-d="${d}" aria-pressed="${setup.ws === d}" aria-label="${l}, KW ${isoWeek(d)}">${l}</button>`).join('')}</div></div>
           <div><p class="label">Mahlzeiten</p><div class="chips" style="margin-top:6px">${Object.entries(SLOTS).map(([k, l]) => `<button class="chip" data-act="slot" data-k="${k}" aria-pressed="${setup.slots.includes(k)}">${l}</button>`).join('')}</div></div>
-          <p class="small muted">${esc(prefLine(np))} · Portionen passend zu deinem Kalorienziel${goalsFor(setup.ws).kcal ? '' : ' (noch kein Ziel – je 1 Portion)'}.</p>
+          <p class="tiny">${esc(prefLine(np))} · Portionen ${goalsFor(setup.ws).kcal ? 'passend zu deinem Kalorienziel' : 'je 1 (noch kein Kalorienziel)'}.</p>
           <div data-slot></div>
           <button class="btn primary block" data-act="make" ${busy || !setup.slots.length ? 'disabled' : ''}>${icon('calendar')}Plan erstellen (ohne KI)</button>
           ${ai ? `<button class="btn block" data-act="makeai" ${busy || !setup.slots.length ? 'disabled' : ''}>${icon('spark')}Mit KI planen</button><p class="tiny">KI-Plan: Claude wählt Gerichte und Mengen, STRIVON berechnet die Nährwerte aus dem Basiskatalog.</p>` : aiMissingNote('Die KI-Planung')}
-          <p class="tiny">Ohne KI nutzt STRIVON deine eigenen Rezepte (Mittag/Abend) und ${MEAL_TEMPLATES.length} einfache Vorlagen aus dem Basiskatalog. Mengen sind Vorschläge, Werte: ${CATALOG_NOTE}.</p></div>`;
+          <p class="tiny">Ohne KI: deine Rezepte und ${MEAL_TEMPLATES.length} Vorlagen aus dem Basiskatalog. Mengen sind Vorschläge.</p></div>`;
       return;
     }
     const p = expand(raw);
-    el.innerHTML = `${pageHead('Wochen-Essensplan', `KW ${isoWeek(p.start)} · ${p.source === 'ai' ? 'KI-Plan, Werte aus Basiskatalog' : 'eigene Rezepte + Vorlagen'}`, `<button class="btn icon ghost" data-act="del" aria-label="Plan löschen">${icon('trash')}</button>`, { r: 'nutrition', label: 'Ernährung' })}
+    el.innerHTML = `${pageHead('Wochen-Essensplan', `KW ${isoWeek(p.start)} · ${p.source === 'ai' ? 'KI-Plan, Werte aus Basiskatalog' : 'eigene Rezepte + Vorlagen'}`, `<button class="btn icon ghost" data-act="del" aria-label="Plan löschen">${icon('trash')}</button>`, { r: 'nutrition', label: 'Essen' })}
       <div class="row" style="margin-bottom:12px"><button class="btn primary grow" data-act="shop">${icon('list')}Einkaufsliste</button><button class="btn grow" data-act="redo">${icon('refresh')}Neu planen</button></div>
       <div class="stack">${p.days.map((d, di) => {
         const sum = d.meals.reduce((a, m) => a + (m.nut.kcal || 0), 0), part = d.meals.some(m => m.partial || m.nut.kcal == null), g = kcalFor(d.date);
@@ -403,7 +403,7 @@ Antworte NUR mit JSON: {"days":[{"meals":[{"slot":${JSON.stringify(slots)}[i],"n
     const p = expand(get()); const d = p.days[di], m = d.meals[mi];
     const f = recipeAsFood(m.recipe), n = recipeNutrition(m.recipe);
     const g = round(n.portionWeight * m.portions, 0);
-    amountSheet({ ...f, _src: 'recipe', source: m.kind === 'ai' ? 'Essensplan (KI-Idee, Werte aus Basiskatalog)' : m.kind === 'recipe' ? 'Eigenes Rezept' : 'Essensplan-Vorlage (Basiskatalog)', servings: [{ label: m.portions === 1 ? '1 Portion' : `${fmtNum(m.portions, 1)} Portionen`, g }, ...(f.servings || [])] }, { meal: m.slot, date: d.date, source: 'recipe' });
+    amountSheet({ ...f, _src: 'recipe', source: m.kind === 'ai' ? 'Essensplan (KI-Idee, Werte aus Basiskatalog)' : m.kind === 'recipe' ? 'Eigenes Rezept' : 'Essensplan-Vorlage (Basiskatalog)', servings: [{ label: m.portions === 1 ? '1 Portion' : `1 Planmenge (${fmtNum(m.portions, 1)} Portionen)`, g }, ...(f.servings || [])] }, { meal: m.slot, date: d.date, source: 'recipe' });
   }
 
   function shop() {

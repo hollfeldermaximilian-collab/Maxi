@@ -147,11 +147,14 @@ Disallow: {$MI_ROBOTS_DISALLOW:/}
 	}
 }
 
-# Nur die öffentliche Datenschutzerklärung (Pflicht-Link im App Store) samt Betreiberangaben – keine Web-App
-(strivon_datenschutz) {
-	@nicht_oeffentlich not path /datenschutz.html /legal.json /css/app.css /js/datenschutz.js
-	respond @nicht_oeffentlich 404
-	import strivon_dateien
+# Web-App unter /strivon/ (auf beiden Seiten gleich): voll nutzbar im Browser, auf Android über
+# „Zum Startbildschirm hinzufügen“. Dort liegt auch die Datenschutzerklärung für den App Store.
+(strivon_unterpfad) {
+	redir /strivon /strivon/ 308
+	handle_path /strivon/* {
+		header X-Robots-Tag "{$STRIVON_ROBOTS_TAG:noindex, nofollow}"
+		import strivon_dateien
+	}
 }
 
 (strivon_seite) {
@@ -161,10 +164,8 @@ Disallow: {$MI_ROBOTS_DISALLOW:/}
 		handle /konto/* {
 			import strivon_konto
 		}
-		# Datenschutzerklärung auch unter /strivon/ (gleiche Adresse wie auf der Hauptdomain, für App Store Connect)
-		handle_path /strivon/* {
-			import strivon_datenschutz
-		}
+		# Web-App und Datenschutzerklärung auch unter /strivon/ (gleiche Adresse wie auf der Hauptdomain)
+		import strivon_unterpfad
 		@aendern not method GET HEAD
 		respond @aendern 405
 		# Alte Links (z. B. Lesezeichen der Finanzseite) führen zum Start statt ins Leere
@@ -203,16 +204,13 @@ http://{$STRIVON_DOMAIN:strivon.localhost}, http://www.{$STRIVON_DOMAIN:strivon.
 }
 
 # ── Hauptdomain (MI_DOMAIN): Finanzseite oder STRIVON, je nach MI_SEITE ──────────
-# Finanzseite; daneben nur, was die iPhone-App von STRIVON braucht (keine STRIVON-Webseite):
-# /konto/* → Konten-Dienst, /strivon/datenschutz.html → Datenschutzerklärung für den App Store
+# Finanzseite; daneben STRIVON: /konto/* → Konten-Dienst, /strivon/ → Web-App (samt Datenschutzerklärung)
 (seite_finanz) {
 	route {
 		handle /konto/* {
 			import strivon_konto
 		}
-		handle_path /strivon/* {
-			import strivon_datenschutz
-		}
+		import strivon_unterpfad
 		handle {
 			import sicherheit
 			import app

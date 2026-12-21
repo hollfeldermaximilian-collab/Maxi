@@ -43,10 +43,12 @@ Hinweis: Wird Caddy außerhalb von Compose gestartet, darf `MI_SEITE` nicht leer
 greift nur, wenn die Variable fehlt; leer → „File to import not found: seite_“). Compose fängt das mit
 `${MI_SEITE:-finanz}` ab.
 
-**Nur iPhone-App, keine STRIVON-Webseite (Standard `MI_SEITE=finanz`):** Die Hauptdomain zeigt die Finanzseite;
-für die iPhone-App leitet Caddy dort nur `/konto/*` an `strivon-api` und liefert unter `/strivon/` allein die
-Datenschutzerklärung (`/strivon/datenschutz.html`, Datenschutz-URL für App Store Connect) und `/strivon/legal.json`
-(Betreiberangaben). Alles andere unter `/strivon/` antwortet 404. Umschalten von STRIVON zurück:
+**Finanzseite an der Wurzel, STRIVON unter `/strivon/` (Standard `MI_SEITE=finanz`):** Die Hauptdomain zeigt die
+Finanzseite. Caddy leitet dort `/konto/*` an `strivon-api` und liefert unter `https://<Domain>/strivon/` die volle
+Web-App (mit Anmeldung; auf Android über „Zum Startbildschirm hinzufügen“ installierbar, eigener Service Worker mit
+Bereich `/strivon/`). Dort liegen auch die Datenschutzerklärung (`/strivon/datenschutz.html`, Datenschutz-URL für
+App Store Connect) und `/strivon/legal.json` (Betreiberangaben). `/strivon` ohne Schrägstrich leitet auf `/strivon/`
+um. Mit `MI_SEITE=strivon` gilt `/strivon/` ebenso. Umschalten von STRIVON zurück:
 `malinpaulainvestieren strivon hauptdomain --aus`.
 
 Mit `MI_SEITE=strivon` laufen API, Worker und Datenbank der Finanzseite unverändert weiter; nur die Hauptdomain
@@ -303,7 +305,19 @@ Körperfett als Anteil (0,182). Trainings: `start` und `ende` (ISO 8601 oder „
 um 07:10“) oder `dauer` mit Einheit („1 Std., 5 Min.“). Datum: letzte 60 Tage. Werte, die man in STRIVON von Hand geändert hat, werden nicht
 überschrieben; Trainings mit gleichem Start (±2 Min.) nicht doppelt angelegt. Grenze: 60 Sendungen pro Stunde.
 
-### Verbundene Apps (Strava, Polar, WHOOP, Oura, Fitbit, Withings)
+### Startseite: Apple Health heute (iPhone-App)
+
+Mit verbundenem Apple Health zeigt die Startseite Schritte (Ring zum Tagesziel, Standard 10.000, antippen zum Ändern),
+aktive Kilokalorien, Schlaf der letzten Nacht und den **STRIVON-Schlafindex** (0–100) – eine eigene, einfache Schätzung,
+kein medizinischer Wert: Dauer 50 % (8 Std. = voll), Tief- und REM-Anteil 25 % (40 % = voll; nur wenn Phasen mindestens
+die Hälfte der Nacht abdecken), Regelmäßigkeit der Einschlafzeit 25 % (Streuung über bis zu 7 Nächte, mind. 3).
+Fehlende Teile fallen weg, fehlende Werte zeigen „–“ (`core/nativehealth.js`: `todayHealth`, `sleepIndex`). Gelesen
+wird beim Öffnen der Startseite und bei Rückkehr in die App, nur auf dem iPhone; ohne Freigabe steht dort eine kleine
+Karte „Apple Health verbinden“. Im Web gibt es die Karte nicht. Das Plugin liefert dafür je Nacht zusätzlich
+`schlaf_kern_min`, `schlaf_tief_min`, `schlaf_rem_min`, `schlaf_wach_min` (aus der Quelle mit den meisten
+Phasen-Minuten) sowie `schlaf_beginn_min`/`schlaf_ende_min` (Minuten relativ zur Mitternacht des Aufwachtags).
+
+### Verbundene Apps (Strava, Polar, WHOOP, Oura, Fitbit, Withings; Garmin, Suunto, COROS über Apple Health)
 
 Jede Person verbindet in der App (Profil › Verbundene Apps, `#verbindungen`) ihr eigenes Konto beim Anbieter und
 bestätigt dort, was STRIVON lesen darf. STRIVON liest nur, schreibt nie zurück. Vorher registriert der Betreiber
@@ -320,9 +334,25 @@ STRIVON **einmal je Anbieter** (offene Entwicklerprogramme, kostenlos) und träg
 | Fitbit | dev.fitbit.com/apps/new (Typ „Server“) | Trainings, Schlaf, Ruhepuls, HRV, Schritte, Gewicht, Körperfett | PKCE; Google stellt Fitbit schrittweise auf die Google-Health-API um – fällt die alte Schnittstelle weg, zeigt die App den Fehler statt Daten. |
 | Withings | developer.withings.com/dashboard | Gewicht, Körperfett, Muskelmasse, Schlaf, Puls im Schlaf, Schritte, Trainings | Withings kennt keinen Widerruf ohne Signatur: Beim Trennen löscht STRIVON die Tokens; den Zugriff entfernt man zusätzlich in der Withings-App (Partner-Apps). |
 
-Nicht dabei (keine offene Schnittstelle): **Garmin Connect** (Partnerprogramm mit Freigabe; Weg über Strava),
-**Apple Health/Apple Watch** (Kurzbefehl, siehe unten, und Datei-Import in der App), **Health Connect** (Android,
-braucht eine native App; Alternativen Fitbit, Withings, Oura, Strava).
+**In der iPhone-App** (ohne Webseite): „Verbinden“ legt mit der Sitzung der App einen Vorgang an
+(`POST /konto/verbindungen/<app>/nativ` → Anbieter-Adresse), die App öffnet den Anbieter in
+`ASWebAuthenticationSession`, der Anbieter kommt über die normale Rückruf-Adresse zurück, und der Server leitet nach
+`strivon://verbindung?app=…&state=…&code=…` weiter (Vorgänge der App tragen `state` mit `n.`; der Rückruf löst nichts
+ein). Die App löst den Code mit **derselben** Sitzung ein (`POST …/<app>/nativ/abschliessen`) – nur die Person, die
+den Vorgang begonnen hat, kann so eine Verbindung anlegen; einmalig, 10 Minuten gültig, Tokens nur auf dem Server.
+
+**Apple Health als Sammelstelle (iPhone-App):** Garmin Connect, Polar Flow, Oura, WHOOP, Withings, Suunto, COROS und
+Strava schreiben auf Wunsch nach Apple Health; STRIVON liest Apple Health direkt (HealthKit). Ist für eine Marke keine
+direkte Verbindung eingerichtet, zeigt „Verbinden“ zwei Schritte: (1) in der Hersteller-App Apple Health einschalten
+(Menüpfad je Marke in `app/js/brands.js`), (2) STRIVON den Zugriff auf Apple Health erlauben. Danach steht dort „über
+Apple Health verbunden“ bzw. „Daten von Garmin erhalten“, sobald HealthKit die Marke als Quelle meldet
+(`HKSourceQuery`, Feld `quellen` von `healthLesen`). **Garmin** gibt seine Schnittstelle nur Partnern mit Freigabe –
+in der App deshalb immer über Apple Health, im Web über Strava. **Fitbit** schreibt nicht nach Apple Health: nur direkt,
+sonst „bald verfügbar“. Nicht eingerichtete Anbieter zeigen in App und Web nur „bald verfügbar“ – nie Befehle.
+
+Logos: Strava, Garmin und Fitbit aus Simple Icons (CC0); für Polar, WHOOP, Oura, Withings, Suunto und COROS gibt es keine
+frei nutzbare Datei – dort steht der Name als Schriftzug, bis offizielle Logodateien (mit Erlaubnis) in `brands.js`
+eingetragen sind. **Health Connect** (Android) braucht eine native Android-App und ist nicht dabei.
 
 Ablauf und Sicherheit: OAuth2-Code-Flow mit einmaligem `state` (10 Minuten, nur für dieselbe angemeldete Person im
 selben Browser – ein untergeschobener Rückweg wird abgelehnt), Fitbit zusätzlich PKCE (S256). Tokens liegen nur
@@ -498,8 +528,9 @@ Alle Antworten JSON, Fehler als `{"code": "…", "message": "…"}`. Ändernde A
 | `GET/POST/DELETE /konto/push` · `POST /konto/push/test` | Push-Abo mit `uhrzeit` (HH:MM), `zeitzone`, `aktiv` |
 | `GET/POST/DELETE /konto/health/token` · `POST /konto/health` | Health-Import (Health-Schlüssel oder normale Sitzung; optional `{tage: [{datum, …}]}` bis 14 Tage, `quelle: "ios-app"`) |
 | `GET /konto/produkt/{gtin}` | Produktsuche (siehe oben) |
-| `GET /konto/verbindungen` | je App `{id, name, eingerichtet, verbunden, seit, letzter_abruf, fehler, ergebnis, liefert[], befehl}` |
-| `GET /konto/verbindungen/{app}/verbinden` · `GET …/{app}/rueckruf` | Weiterleitung zum Anbieter; zurück auf `/#verbindungen/ok-<app>` oder `/#verbindungen/fehler-<code>-<app>` (`abgebrochen`, `anbieter`, `sitzung`, `abgelaufen`, `nicht-eingerichtet`, `anmelden`, `zu-oft`) |
+| `GET /konto/verbindungen` | je App `{id, name, eingerichtet, verbunden, seit, letzter_abruf, fehler, ergebnis, liefert[]}` |
+| `GET /konto/verbindungen/{app}/verbinden` · `GET …/{app}/rueckruf` | Web: Weiterleitung zum Anbieter; zurück auf `/#verbindungen/ok-<app>` oder `/#verbindungen/fehler-<code>-<app>` (`abgebrochen`, `anbieter`, `sitzung`, `abgelaufen`, `nicht-eingerichtet`, `anmelden`, `zu-oft`). App-Vorgänge (`state` mit `n.`): Rückruf → `strivon://verbindung?app=…&state=…&code=…` bzw. `?app=…&fehler=…` |
+| `POST /konto/verbindungen/{app}/nativ` · `POST …/{app}/nativ/abschliessen` `{state, code}` | iPhone-App: Vorgang anlegen → `{url}`; mit derselben Sitzung einlösen → `{ok}`. Fehler `nicht-eingerichtet` 409, `abgelaufen` 400, `sitzung` 403, `anbieter` 502, `zu-oft` 429 |
 | `POST /konto/verbindungen/{app}/abrufen` · `POST /konto/verbindungen/abrufen[?auto=1]` | jetzt abrufen → `{neu, doppelt, bekannt, tage}`; Fehler 502 `getrennt`/`limit`/`netz`/`anbieter` |
 | `DELETE /konto/verbindungen/{app}[?loeschen=1]` | trennen → `{beim_anbieter_beendet, geloescht}` |
 | `POST /konto/code/anmelden` `{code}` | Testkonto per Zugangscode → `{ok, user, neu}` + Sitzung (App: `sitzung`); `code_ungueltig` **401**, `code_gesperrt` 403, `rate_limited` 429 |

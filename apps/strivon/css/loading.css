@@ -52,11 +52,9 @@
 /* 3D-Platzhalter (views/exercise.js), bis viewer3d.js seine Bühne aufgebaut hat – gleiche Maße wie .v3d-stage */
 .v3d-ph { position: relative; width: 100%; aspect-ratio: 4 / 5; max-height: 72vh; min-height: 300px; border-radius: 20px; overflow: hidden; }
 
-/* In Chat-Blasen (Coach) und als Zeile im Inhalt (Community, Import) */
-.ldb.ldb-inmsg { width: min(220px, 58vw); max-width: none; margin: 2px 0; justify-items: stretch; }
-.ldb.ldb-inmsg .ldb-label, .ldb.ldb-inline .ldb-label { text-align: left; }
-.ldb.ldb-inmsg .ldb-retry, .ldb.ldb-inline .ldb-retry { justify-self: start; }
-.msg.msg-load { min-width: min(240px, 70%); }
+/* Als Zeile im Inhalt (Community, Import) */
+.ldb.ldb-inline .ldb-label { text-align: left; }
+.ldb.ldb-inline .ldb-retry { justify-self: start; }
 
 /* Start hängt (z. B. Skript lädt nicht): nach 15 s ehrlicher Hinweis statt endlosem Warten */
 #boot .boot-slow { margin: 0; max-width: 280px; text-align: center; font-size: 13px; color: var(--ink2, #B8B8B8); opacity: 0; animation: boot-slow 1ms 15s forwards; }

@@ -204,8 +204,8 @@ export function community(el, param) {
     const u = cap.user;
     el.innerHTML = `${pageHead('Freunde', 'Mit Freunden trainieren – freiwillig')}
       <div class="card stack"><h2>Community beitreten</h2>
-        <p class="small">Du legst ein Profil mit selbst gewähltem Namen an. Geteilt wird nur, was du einzeln in einer Vorschau freigibst. Trainingsdaten, Ernährung und Gesundheitswerte bleiben privat.</p>
-        <p class="note">Ehrlicher Hinweis: Geteilte Inhalte und dein Profil sind für alle Personen lesbar, die diese STRIVON-Instanz öffnen dürfen. „Freunde“ steuert, was dein Feed zeigt – es ist keine serverseitige Zugriffsbeschränkung. Teile deshalb nichts, was nur engste Kontakte sehen sollen.</p>
+        <p class="small">Profil mit selbst gewähltem Namen. Geteilt wird nur, was du einzeln freigibst – Training, Essen und Gesundheit bleiben privat.</p>
+        <p class="note">Wichtig: Profil und Geteiltes sind für alle mit Zugang zu dieser STRIVON-Instanz lesbar; „Freunde“ filtert nur deinen Feed. Teile nichts, was nur engste Kontakte sehen sollen.</p>
         <label class="field"><span>Anzeigename</span><input class="input" id="cj-n" maxlength="40" placeholder="z. B. Alex"></label>
         <label class="field"><span>Kurzname (zum Finden)</span><input class="input" id="cj-h" maxlength="24" placeholder="z. B. alex_lauft" pattern="[a-z0-9_]{3,24}"></label>
         <details class="card raised" open><summary><b>Community-Regeln</b></summary>${regelnHTML()}</details>
@@ -225,7 +225,7 @@ export function community(el, param) {
   }
 
   function draw() {
-    if (!mod('community')) { el.innerHTML = `${pageHead('Freunde')}<div class="empty">${icon('users')}<p>Das Community-Modul ist ausgeschaltet.</p><a class="btn" href="#einstellungen">In Einstellungen aktivieren</a></div>`; return; }
+    if (!mod('community')) { el.innerHTML = `${pageHead('Freunde')}<div class="empty">${icon('users')}<p>Das Community-Modul ist ausgeschaltet.</p><a class="btn" href="#einstellungen-bereiche">In Einstellungen aktivieren</a></div>`; return; }
     if (!member()) { joinView(); return; }
     if (!joined()) { regelnView(); return; }
     if (!net()) { el.innerHTML = `${pageHead('Freunde')}<div class="empty">${icon('cloud')}<p>${standalone() ? 'Community braucht Konten und einen gemeinsamen Speicher – das gibt es auf der Webseite noch nicht.' : 'Keine Verbindung zum gemeinsamen Speicher. Community ist nur angemeldet in Claude verfügbar.'}</p></div>`; return; }

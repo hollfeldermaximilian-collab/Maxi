@@ -32,6 +32,22 @@ export function scale(snap, amount) {
   return out;
 }
 
+// ---------- Portionen: Mengen werden zuerst in Portionen angeboten, gespeichert wird immer in g bzw. ml
+/** Portion ohne Angabe des Lebensmittels (z. B. Foto einer ganzen Packung): 100 g bzw. ml. */
+export const DEFAULT_PORTION_G = 100;
+/** Portion eines Lebensmittels: erste Portion mit Grammangabe, sonst „1 Portion = 100 g“. */
+export function portionOf(servings) {
+  const s = (servings || []).find(x => x && Number(x.g) > 0);
+  return s ? { label: String(s.label || '1 Portion'), g: Number(s.g) } : { label: '1 Portion', g: DEFAULT_PORTION_G };
+}
+const PLURAL = { Portion: 'Portionen', Scheibe: 'Scheiben', Tasse: 'Tassen', Dose: 'Dosen', Flasche: 'Flaschen', Tafel: 'Tafeln', Packung: 'Packungen', Kugel: 'Kugeln',
+  Ei: 'Eier', Zehe: 'Zehen', Schale: 'Schalen', 'Schüssel': 'Schüsseln', Kartoffel: 'Kartoffeln', Kirschtomate: 'Kirschtomaten', Rippe: 'Rippen', Traube: 'Trauben', 'Tüte': 'Tüten' };
+/** Bezeichnung einer Portion ohne die führende „1“, für n ≠ 1 in der Mehrzahl: („1 Portion (roh)“, 2) → „Portionen (roh)“. */
+export function portionNoun(label, n = 1) {
+  const base = String(label || '').replace(/^\s*1\s+(?=\D)/, '').trim() || 'Portion';
+  return n === 1 ? base : base.replace(/[A-Za-zÄÖÜäöüß]+/g, w => PLURAL[w] || w);
+}
+
 /** Summe über Einträge: { kcal: {value, partial}, ... } – partial = mind. ein Eintrag ohne Angabe. */
 export function totals(entries) {
   const t = {};

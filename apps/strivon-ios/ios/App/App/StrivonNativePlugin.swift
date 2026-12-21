@@ -153,7 +153,9 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
         collect(.vo2Max, .mostRecent, HKUnit(from: "ml/kg*min"), "vo2max")
 
         // Schlaf: nur echte Schlafphasen (nicht „Im Bett“, nicht „Wach“), Überschneidungen mehrerer Quellen
-        // (iPhone + Watch) zusammenführen, dem Tag des Aufwachens zuordnen.
+        // (iPhone + Watch) zusammenführen, dem Tag des Aufwachens zuordnen. Zusätzlich je Nacht: Beginn/Ende
+        // (Minuten relativ zur Mitternacht des Aufwachtags, Blöcke mit Ende vor 14 Uhr) und Phasen (Kern/Tief/REM/Wach)
+        // aus der Quelle mit den meisten Phasen-Minuten – nie aus mehreren Quellen addiert.
         if let sleepType = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) {
             group.enter()
             let sleepStart = start.addingTimeInterval(-12 * 3600)
@@ -161,33 +163,95 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
             let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)
             let query = HKSampleQuery(sampleType: sleepType, predicate: predicate, limit: HKObjectQueryNoLimit,
                                       sortDescriptors: [sort]) { _, samples, _ in
-                // 1 = schlafend (ohne Phase), 3 = Kern, 4 = Tief, 5 = REM
+                // 1 = schlafend (ohne Phase), 2 = wach, 3 = Kern, 4 = Tief, 5 = REM (iOS 16)
                 let asleep: Set<Int> = [1, 3, 4, 5]
-                var intervals: [(Date, Date)] = []
-                for case let sample as HKCategorySample in samples ?? [] where asleep.contains(sample.value) {
-                    intervals.append((sample.startDate, sample.endDate))
-                }
-                intervals.sort { $0.0 < $1.0 }
-                var merged: [(Date, Date)] = []
-                for interval in intervals {
-                    if let last = merged.last, interval.0 <= last.1 {
-                        merged[merged.count - 1].1 = max(last.1, interval.1)
-                    } else {
-                        merged.append(interval)
+                let phases: Set<Int> = [3, 4, 5]
+                func merge(_ list: [(Date, Date)]) -> [(Date, Date)] {
+                    var merged: [(Date, Date)] = []
+                    for interval in list.sorted(by: { $0.0 < $1.0 }) {
+                        if let last = merged.last, interval.0 <= last.1 {
+                            merged[merged.count - 1].1 = max(last.1, interval.1)
+                        } else {
+                            merged.append(interval)
+                        }
                     }
+                    return merged
                 }
+                var intervals: [(Date, Date)] = []
+                var staged: [String: [Int: [(Date, Date)]]] = [:]
+                var awake: [String: [(Date, Date)]] = [:]
+                for case let sample as HKCategorySample in samples ?? [] {
+                    let source = sample.sourceRevision.source.bundleIdentifier
+                    let span = (sample.startDate, sample.endDate)
+                    if asleep.contains(sample.value) { intervals.append(span) }
+                    if phases.contains(sample.value) { staged[source, default: [:]][sample.value, default: []].append(span) }
+                    if sample.value == 2 { awake[source, default: []].append(span) }
+                }
+                let merged = merge(intervals)
                 var perDay: [Date: Double] = [:]
+                var night: [Date: (Date, Date)] = [:]
                 for (from, to) in merged {
                     let day = calendar.startOfDay(for: to)
                     guard day >= start else { continue }
                     perDay[day, default: 0] += to.timeIntervalSince(from) / 60
+                    if to.timeIntervalSince(day) < 14 * 3600 {
+                        if let current = night[day] {
+                            night[day] = (min(current.0, from), max(current.1, to))
+                        } else {
+                            night[day] = (from, to)
+                        }
+                    }
                 }
                 for (day, minutes) in perDay where minutes > 0 {
                     put(day, "schlaf_min", minutes.rounded())
                 }
+                for (day, span) in night {
+                    put(day, "schlaf_beginn_min", (span.0.timeIntervalSince(day) / 60).rounded())
+                    put(day, "schlaf_ende_min", (span.1.timeIntervalSince(day) / 60).rounded())
+                }
+                var phaseMinutes: [Date: [String: [Int: Double]]] = [:]
+                for (source, byValue) in staged {
+                    for (value, list) in byValue {
+                        for (from, to) in merge(list) {
+                            let day = calendar.startOfDay(for: to)
+                            guard day >= start else { continue }
+                            phaseMinutes[day, default: [:]][source, default: [:]][value, default: 0] += to.timeIntervalSince(from) / 60
+                        }
+                    }
+                }
+                for (day, perSource) in phaseMinutes {
+                    guard let best = perSource.max(by: { $0.value.values.reduce(0, +) < $1.value.values.reduce(0, +) }) else {
+                        continue
+                    }
+                    put(day, "schlaf_kern_min", (best.value[3] ?? 0).rounded())
+                    put(day, "schlaf_tief_min", (best.value[4] ?? 0).rounded())
+                    put(day, "schlaf_rem_min", (best.value[5] ?? 0).rounded())
+                    var wach = 0.0
+                    for (from, to) in merge(awake[best.key] ?? []) where calendar.startOfDay(for: to) == day {
+                        wach += to.timeIntervalSince(from) / 60
+                    }
+                    put(day, "schlaf_wach_min", wach.rounded())
+                }
                 group.leave()
             }
             healthStore.execute(query)
+        }
+
+        // Quellen: welche Apps und Geräte in Apple Health schreiben (für „Daten von Garmin erhalten“)
+        var sources: [String: [String: String]] = [:]
+        let sourcePredicate = HKQuery.predicateForSamples(withStart: start, end: now, options: [])
+        for type in readTypes {
+            guard let sampleType = type as? HKSampleType else { continue }
+            group.enter()
+            let sourceQuery = HKSourceQuery(sampleType: sampleType, samplePredicate: sourcePredicate) { _, found, _ in
+                lock.sync {
+                    for source in found ?? [] {
+                        sources[source.bundleIdentifier] = ["name": source.name, "bundle": source.bundleIdentifier]
+                    }
+                }
+                group.leave()
+            }
+            healthStore.execute(sourceQuery)
         }
 
         // Trainings (auch von der Apple Watch)
@@ -233,7 +297,8 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
                 }
             }
             let trainings = lock.sync { workouts }
-            call.resolve(["tage": result, "trainings": trainings])
+            let quellen = lock.sync { sources.keys.sorted().compactMap { sources[$0] } }
+            call.resolve(["tage": result, "trainings": trainings, "quellen": quellen])
         }
     }
 

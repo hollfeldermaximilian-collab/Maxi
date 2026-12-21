@@ -2,7 +2,7 @@
 // → Tage, Übungen, Sätze, Wiederholungen, Gewicht, Pausen → Abgleich mit dem Übungskatalog.
 // Reine Logik ohne DOM, damit sie in Node testbar ist. Die KI liest nur; gerechnet und
 // zugeordnet wird hier im Code.
-import { estimateDay } from './plan.js';
+import { estimateDay, DEFAULT_SETS } from './plan.js';
 import { WEEKDAYS_LONG } from './util.js';
 
 export const IMPORT_VERSION = 'import-1.0';
@@ -368,7 +368,7 @@ export function fromStructured(json, catalog, { aliases = {} } = {}) {
   const days = []; const warnings = []; const skipped = [];
   const list = Array.isArray(json?.days) ? json.days : Array.isArray(json) ? [{ exercises: json }] : [];
   const num = (v, lo, hi) => { const n = typeof v === 'string' ? toNum(v) : v; return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
-  for (const [i, d] of list.entries()) {
+  for (const d of list) {
     const items = [];
     for (const e of Array.isArray(d?.exercises) ? d.exercises : []) {
       const name = cleanName(String(e?.name || '').slice(0, 80));
@@ -435,7 +435,7 @@ export function buildImportedPlan(parsed, byId, { now = new Date().toISOString()
       let reps = it.reps;
       if (v.log_type === 'time' && unit === 'reps' && reps && !it.unitExplicit) { unit = 'sec'; timeAssumed++; }
       if (!reps) { reps = unit === 'sec' || v.log_type === 'time' ? [30, 45] : [8, 12]; if (v.log_type === 'time') unit = 'sec'; }
-      const nSets = it.sets || (it.perSet ? it.perSet.length : 3);
+      const nSets = it.sets || (it.perSet ? it.perSet.length : DEFAULT_SETS);
       if (!it.reps || (!it.sets && !it.perSet)) defaultScheme++;
       if (it.rest == null) defaultRest++;
       const rest = it.rest ?? v.rest ?? (unit === 'sec' ? 45 : 90);
@@ -452,7 +452,7 @@ export function buildImportedPlan(parsed, byId, { now = new Date().toISOString()
     day.budget_min = Math.max(15, Math.ceil(day.est_min / 5) * 5);
     return day;
   }).filter(d => d.exercises.length);
-  if (defaultScheme) assumptions.push(`${defaultScheme} Übung(en) ohne vollständiges Satzschema: fehlende Werte mit 3 Sätzen bzw. 8–12 Wdh. (Halteübungen 30–45 s) ergänzt.`);
+  if (defaultScheme) assumptions.push(`${defaultScheme} Übung(en) ohne vollständiges Satzschema: fehlende Werte mit ${DEFAULT_SETS} Sätzen bzw. 8–12 Wdh. (Halteübungen 30–45 s) ergänzt.`);
   if (defaultRest) assumptions.push(`${defaultRest} Übung(en) ohne Pausenangabe: übliche Pause der Übung genutzt.`);
   if (timeAssumed) assumptions.push(`${timeAssumed} Halteübung(en): Zahlen als Sekunden gelesen.`);
   if (unmatched) warnings.push(`${unmatched} Zeile(n) ohne passende Übung ausgelassen.`);

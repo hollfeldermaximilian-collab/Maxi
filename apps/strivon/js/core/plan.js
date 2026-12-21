@@ -10,6 +10,8 @@ export const GOALS = {
 };
 export const LEVELS = { beginner: 'Einsteiger', intermediate: 'Fortgeschritten', advanced: 'Erfahren' };
 export const LEVEL_SKILL = { beginner: 1, intermediate: 2, advanced: 3 };
+/** Arbeitssätze je Übung, wenn nichts anderes angegeben ist (Wunsch: standardmäßig 2 statt 3). */
+export const DEFAULT_SETS = 2;
 
 export const EQUIPMENT_PRESETS = {
   gym: ['barbell', 'dumbbell', 'kettlebell', 'cable', 'machine', 'smith', 'bench', 'rack', 'pullup_bar', 'dip_bars', 'bands',
@@ -88,32 +90,32 @@ export function variantAllowed(v, ctx) {
 function schemeFor(v, slot, profile) {
   const goal = profile.goal || 'general', lvl = profile.experience || 'beginner';
   const iso = !v.compound;
-  let sets, reps, rest;
+  const sets = DEFAULT_SETS;
+  let reps, rest;
   if (v.log_type === 'time' || v.log_type === 'weight_time') {
-    sets = 3; reps = lvl === 'beginner' ? [20, 30] : [30, 45]; rest = 60;
+    reps = lvl === 'beginner' ? [20, 30] : [30, 45]; rest = 60;
     return finish({ sets, reps, rest, unit: 'sec' });
   }
-  if (v.log_type === 'weight_distance') return finish({ sets: 3, reps: [20, 30], rest: 90, unit: 'm' });
+  if (v.log_type === 'weight_distance') return finish({ sets, reps: [20, 30], rest: 90, unit: 'm' });
   if (goal === 'strength') {
-    if (slot.main) { sets = 4; reps = [3, 6]; rest = 180; }
-    else if (!iso) { sets = 3; reps = [5, 8]; rest = 150; }
-    else { sets = 3; reps = [8, 12]; rest = 90; }
+    if (slot.main) { reps = [3, 6]; rest = 180; }
+    else if (!iso) { reps = [5, 8]; rest = 150; }
+    else { reps = [8, 12]; rest = 90; }
   } else if (goal === 'hypertrophy') {
-    if (slot.main) { sets = 4; reps = [6, 10]; rest = 120; }
-    else if (!iso) { sets = 3; reps = [8, 12]; rest = 105; }
-    else { sets = 3; reps = [10, 15]; rest = 75; }
+    if (slot.main) { reps = [6, 10]; rest = 120; }
+    else if (!iso) { reps = [8, 12]; rest = 105; }
+    else { reps = [10, 15]; rest = 75; }
   } else if (goal === 'fatloss') {
     // Abnehmen: Krafttraining erhält die Muskulatur im Kaloriendefizit; etwas kürzere Pausen, mittlere Wiederholungen
-    if (slot.main) { sets = 3; reps = [8, 12]; rest = 90; }
-    else if (!iso) { sets = 3; reps = [10, 12]; rest = 75; }
-    else { sets = 3; reps = [12, 15]; rest = 60; }
+    if (slot.main) { reps = [8, 12]; rest = 90; }
+    else if (!iso) { reps = [10, 12]; rest = 75; }
+    else { reps = [12, 15]; rest = 60; }
   } else {
-    if (slot.main) { sets = 3; reps = [6, 10]; rest = 120; }
-    else if (!iso) { sets = 3; reps = [8, 12]; rest = 90; }
-    else { sets = 2; reps = [10, 15]; rest = 60; }
+    if (slot.main) { reps = [6, 10]; rest = 120; }
+    else if (!iso) { reps = [8, 12]; rest = 90; }
+    else { reps = [10, 15]; rest = 60; }
   }
   if (v.log_type === 'reps' && reps[1] < 8) reps = [6, 12];
-  if (lvl === 'beginner') sets = Math.max(2, sets - 1);
   return finish({ sets, reps, rest, unit: 'reps' });
 
   function finish(s) {
@@ -200,7 +202,8 @@ function chooseSplit(n, level) {
   if (n === 3) return level === 'beginner' ? ['full_a', 'full_b', 'full_c'] : ['push', 'pull', 'legs'];
   if (n === 4) return ['upper_a', 'lower_a', 'upper_b', 'lower_b'];
   if (n === 5) return ['upper_a', 'lower_a', 'push', 'pull', 'legs'];
-  return ['push', 'pull', 'legs', 'upper_b', 'lower_b', 'full_c'].slice(0, n);
+  // 6–7 Tage: Push/Pull/Beine + Ober-/Unterkörper, dazu Ganzkörper (7 Tage = jeder Tag eine eigene Vorlage)
+  return ['push', 'pull', 'legs', 'upper_b', 'lower_b', 'full_c', 'full_a'].slice(0, n);
 }
 
 const DEFAULT_DAYS = { 1: [2], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6] };
@@ -397,41 +400,18 @@ export function fitToBudget(day, byId, tradeoffs = []) {
     day.exercises.splice(victim.i, 1);
     tradeoffs.push(`${name(victim.pe)} (${day.title}) verschoben – Zeitbudget ${day.budget_min} min.`);
   }
-  // 2. Sätze der Nicht-Hauptübungen auf 2 reduzieren
-  for (const pe of [...day.exercises].reverse()) {
-    if (est() <= budget) break;
-    if (pe.priority === 'main') continue;
-    const work = pe.sets.filter(s => s.type === 'work');
-    if (work.length > 2) { pe.sets.splice(pe.sets.lastIndexOf(work[work.length - 1]), 1); tradeoffs.push(`${name(pe)}: ein Satz weniger (Zeit).`); }
-  }
-  // 3. Aufwärmsätze reduzieren
+  // 2. Aufwärmsätze reduzieren
   for (const pe of day.exercises) {
     if (est() <= budget) break;
     const w = pe.sets.filter(s => s.type === 'warmup');
     if (w.length > 1) { pe.sets.splice(pe.sets.indexOf(w[1]), 1); tradeoffs.push(`${name(pe)}: ein Aufwärmsatz weniger.`); }
   }
-  // 4. Hauptübung auf 2 Arbeitssätze
-  for (const pe of day.exercises) {
-    while (est() > budget && pe.sets.filter(s => s.type === 'work').length > 2) {
-      const w = pe.sets.filter(s => s.type === 'work'); pe.sets.splice(pe.sets.lastIndexOf(w[w.length - 1]), 1);
-      tradeoffs.push(`${name(pe)}: Arbeitssätze reduziert (Zeit).`);
-    }
-  }
-  // 5. Kernübungen von hinten streichen, mindestens 2 behalten
+  // 3. Kernübungen von hinten streichen, mindestens 2 behalten
   while (est() > budget && day.exercises.length > 2) {
     const pe = day.exercises.pop();
     tradeoffs.push(`${name(pe)} (${day.title}) gestrichen – passt nicht ins Zeitbudget.`);
   }
   if (est() > budget) day.notes.push(`Geschätzt ${Math.round(est() / 60)} min – über dem Budget von ${day.budget_min} min. Teilplan: Pausen individuell kürzen oder Zeit erhöhen.`);
-  // Auffüllen, wenn deutlich Zeit übrig ist: +1 Satz bei Nicht-Hauptübungen (max. 4)
-  let guard = 0;
-  while (est() < budget * 0.72 && guard++ < 12) {
-    const pe = day.exercises.filter(p => p.priority !== 'main' && p.sets.filter(s => s.type === 'work').length < 4)
-      .sort((a, b) => (b.focus ? 1 : 0) - (a.focus ? 1 : 0))[0];
-    if (!pe) break;
-    const last = pe.sets[pe.sets.length - 1]; pe.sets.push({ ...last, type: 'work' });
-    if (est() > budget) { pe.sets.pop(); break; }
-  }
   return day;
 }
 

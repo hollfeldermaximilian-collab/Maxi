@@ -5,11 +5,12 @@ import { app, V, vname, prefs, plan, savePlan, regeneratePlan, profile, doneSess
 import { WEEKDAYS, WEEKDAYS_LONG, localDate, addDays, startOfWeek, isoWeek, uid } from '../core/util.js';
 import { fmtDuration, fmtNum, fromKg } from '../core/units.js';
 import { sessionSummary, computePRs, muscleLoad, VOLUME_DEFINITION, E1RM_METHOD, SET_TYPES, isWork, e1rm, e1rmEligible, STATS_VERSION, lastPerformance } from '../core/stats.js';
-import { substitutes, estimateDay, ENGINE_VERSION, GOALS } from '../core/plan.js';
+import { substitutes, estimateDay, ENGINE_VERSION, GOALS, DEFAULT_SETS } from '../core/plan.js';
 import { pageHead, setLine, MUSCLE_NAMES, delegate, w, wv } from './common.js';
 import { go } from '../main.js';
-import { trainingExtras } from './extras.js';
+import { placesState } from './extras.js';
 import { sportTiles } from './sport.js';
+import { groupRow, bindGroups, progressGroup } from './groups.js';
 
 const round1 = x => Math.round(x * 10) / 10;
 const setsSummary = sets => {
@@ -43,36 +44,44 @@ function enduranceBlock(d) {
 }
 
 export function trainingHub(el) {
+  /** Vier Gruppen statt vieler Kacheln: Sportarten, Erstellen, Helfer, Fortschritt. */
+  const hubGroups = () => [
+    {
+      key: 'sport', icon: 'dumbbell', title: 'Sportarten', items: () => [
+        { href: '#library', icon: 'list', title: 'Übungen', sub: `${app.catalog.length || 'Alle'} Varianten mit Anleitung` },
+        mod('endurance') && { href: '#endurance', icon: 'bolt', title: 'Ausdauer', sub: 'Aktivitäten und Wettkampfplan' }
+      ],
+      extra: () => `<div class="sp-tiles grp-sports">${sportTiles()}</div>`
+    },
+    {
+      key: 'neu', icon: 'plus', title: 'Erstellen', items: () => [
+        { href: '#workout-new:strength', icon: 'plus', title: 'Workout erstellen', sub: 'Übungen, Sätze, Gewicht' },
+        { run: newExercise, icon: 'edit', title: 'Übung erstellen', sub: 'Eigene Übung, nur für dich' },
+        { href: '#planimport', icon: 'upload', title: 'Plan übernehmen', sub: 'Foto, Text oder Diktat' },
+        { href: '#laufziel', icon: 'run', title: 'Laufziel', sub: store.meta('runPlan', null)?.weeks ? 'Plan aktiv · Fortschritt' : 'z. B. 10 km bis zu einem Datum' }
+      ]
+    },
+    {
+      key: 'helfer', icon: 'timer', title: 'Helfer', items: () => [
+        { href: '#timer', icon: 'timer', title: 'Intervall-Timer', sub: 'Tabata, EMOM, HIIT' },
+        { run: () => import('./tools.js').then(m => m.surpriseSheet()), icon: 'spark', title: 'Überraschung', sub: 'Zeit und Ziel wählen, los' },
+        { href: '#cooldown', icon: 'body', title: 'Cooldown', sub: 'Dehnen nach dem Training' },
+        { run: () => import('./extras.js').then(m => m.placeSheet(draw)), icon: 'pin', title: 'Trainingsort', sub: placesState().place.name }
+      ]
+    },
+    progressGroup()
+  ];
+  const newExercise = () => import('./sport.js').then(m => m.customExerciseSheet(null, id => { if (id) go('ex-' + id); }));
   const draw = () => {
     const p = plan();
     const hist = doneSessions();
-    const t = localDate(), ws = startOfWeek(t);
-    const weekDone = hist.filter(s => s.date >= ws);
-    const newTiles = [
-      ['#workout-new:strength', 'plus', 'Workout erstellen', 'Übungen, Sätze, Gewicht'],
-      ['newex', 'edit', 'Übung erstellen', 'Eigene Übung, nur für dich'],
-      ['#planimport', 'upload', 'Plan abfotografieren', 'Foto, Text oder Diktat'],
-      ['#laufziel', 'run', 'Laufziel', store.meta('runPlan', null)?.weeks ? 'Plan aktiv · Fortschritt' : 'z. B. 10 km bis Datum'],
-      ['#technik', 'spark', 'Technik-Check', 'Foto deiner Ausführung'],
-      ...(mod('endurance') ? [['#endurance', 'bolt', 'Ausdauer', 'Aktivitäten & Wettkampfplan']] : [])
-    ];
-    el.innerHTML = `${pageHead('Training', p ? `${esc(GOALS[p.inputs?.goal] || '')} · ${p.days.length} Tage · Version ${p.version || 1}` : 'Sportarten, Workouts, Plan und Verlauf', `<button class="btn primary" data-act="start">${icon('play')}Starten</button>`)}
-      <section aria-labelledby="tr-sp"><h2 class="sp-h2" id="tr-sp">Sportarten</h2><div class="sp-tiles">${sportTiles()}</div></section>
-      <div class="tr-tiles">
-        <a class="tile link" href="#analysis">${icon('body')}<b>Analyse</b><span>Muskeln &amp; PRs</span></a>
-        <a class="tile link" href="#library">${icon('list')}<b>Übungen</b><span>${app.catalog.length || '…'} Varianten</span></a>
-        <a class="tile link" href="#calendar">${icon('calendar')}<b>Kalender</b><span>Woche ${isoWeek(t)}: ${weekDone.length} erledigt</span></a>
-      </div>
-      <section aria-labelledby="tr-new" style="margin-bottom:16px"><h2 class="sp-h2" id="tr-new">Neu &amp; Werkzeuge</h2>
-        <div class="sp-newtiles">${newTiles.map(([h, ic, tt, d]) => h.startsWith('#')
-          ? `<a class="tile link" href="${h}">${icon(ic)}<b>${tt}</b><span>${esc(d)}</span></a>`
-          : `<button class="tile link" data-act="${h}">${icon(ic)}<b>${tt}</b><span>${esc(d)}</span></button>`).join('')}</div></section>
-      ${trainingExtras()}
+    const ws = startOfWeek(localDate());
+    el.innerHTML = `${pageHead('Training', p ? `${esc(GOALS[p.inputs?.goal] || '')} · ${p.days.length} ${p.days.length === 1 ? 'Tag' : 'Tage'} pro Woche` : 'Plan, Sportarten und Workouts', `<button class="btn primary" data-act="start">${icon('play')}Starten</button>`)}
+      ${groupRow(hubGroups(), 'Training')}
       ${!p ? `<div class="card hero"><h2>Noch kein Plan</h2><p class="muted" style="margin-top:6px">In 2–3 Minuten zu einem Wochenplan, der zu Ziel, Zeit und Ausrüstung passt.</p><div class="row" style="margin-top:12px"><a class="btn primary" href="#onboarding">Plan erstellen</a><a class="btn ghost" href="#planimport">Eigenen Plan übernehmen</a></div></div>` : `
-      <div class="card"><div class="row between"><h2>Dein Wochenplan</h2><div class="row"><button class="btn small ghost" data-act="why">${icon('help')}Warum?</button><button class="btn small ghost" data-act="planmenu" aria-label="Planoptionen">${icon('more')}</button></div></div>
-        <p class="small muted" style="margin-top:4px">${esc(p.rationale?.summary || '')}</p>
-        ${(p.rationale?.warnings || []).map(x => `<p class="note warn" style="margin-top:8px">${esc(x)}</p>`).join('')}</div>
-      <div class="stack" style="margin-top:12px">${p.days.slice().sort((a, b) => a.weekday - b.weekday).map(d => dayCard(d, hist, ws)).join('')}</div>`}`;
+      <div class="row between tr-planhead"><h2>Dein Wochenplan</h2><div class="row"><button class="btn small ghost" data-act="why">${icon('help')}Warum?</button><button class="btn icon small ghost" data-act="planmenu" aria-label="Planoptionen">${icon('more')}</button></div></div>
+      ${(p.rationale?.warnings || []).map(x => `<p class="note warn" style="margin-top:8px">${esc(x)}</p>`).join('')}
+      <div class="stack" style="margin-top:10px">${p.days.slice().sort((a, b) => a.weekday - b.weekday).map(d => dayCard(d, hist, ws)).join('')}</div>`}`;
   };
 
   /** Trainingshandbuch: was du zuletzt bei dieser Übung geschafft hast. */
@@ -111,10 +120,7 @@ export function trainingHub(el) {
   draw();
   const off = delegate(el, {
     start: () => import('./session.js').then(m => m.startSheet()),
-    newex: () => import('./sport.js').then(m => m.customExerciseSheet(null, id => { if (id) go('ex-' + id); })),
     startday: b => import('./tools.js').then(m => m.startDayAtPlace(dayOf(b))),
-    xplace: () => import('./extras.js').then(m => m.placeSheet(draw)),
-    xsurprise: () => import('./tools.js').then(m => m.surpriseSheet()),
     why: () => whySheet(plan()),
     daywhy: b => dayWhySheet(plan().days.find(d => d.id === dayOf(b))),
     exswap: b => {
@@ -149,7 +155,7 @@ export function trainingHub(el) {
       import('./exercise.js').then(m => m.pickExercise(vid => editPlan(p => {
         const v = V(vid); const unit = v.log_type === 'time' ? 'sec' : 'reps';
         const own = v.custom ? v.defaults || {} : null; // eigene Übung: deine Startwerte
-        const sets = own ? Array.from({ length: Math.max(1, Math.min(20, own.sets || 3)) }, () => ({ type: 'work', reps: [own.reps || 10, own.reps || 10], unit: 'reps', rest: v.rest || 90, weight_kg: own.kg ?? null }))
+        const sets = own ? Array.from({ length: Math.max(1, Math.min(20, own.sets || DEFAULT_SETS)) }, () => ({ type: 'work', reps: [own.reps || 10, own.reps || 10], unit: 'reps', rest: v.rest || 90, weight_kg: own.kg ?? null }))
           : [1, 2, 3].map(() => ({ type: 'work', reps: unit === 'sec' ? [30, 45] : [8, 12], unit, rest: v.rest || 90 }));
         p.days.find(y => y.id === id).exercises.push({ variant_id: vid, priority: 'optional', reason: 'Von dir ergänzt', sets, alternatives: [] });
       }, `Übung ergänzt: ${vname(vid)}`)));
@@ -202,8 +208,9 @@ export function trainingHub(el) {
     sh.el.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = store.get('planversions', b.dataset.v); savePlan({ ...v.plan }, `Wiederhergestellt aus Version ${v.version}`); sh.close(); toast('Version wiederhergestellt.', { type: 'ok' }); draw(); };
   }
 
+  const offGroups = bindGroups(el, hubGroups);
   const offStore = store.on(c => { if (c === 'meta' || c === 'sessions') draw(); });
-  return () => { off(); offStore(); };
+  return () => { off(); offStore(); offGroups(); };
 }
 
 // ------------------------------------------------------------------ Verlauf

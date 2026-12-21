@@ -5,7 +5,7 @@
 // Server prüft zusätzlich Origin). Der Server liegt immer an der Wurzel der Domain (/konto/), auch wenn die App
 // unter /strivon/ läuft; die IP-Vorschau (nur http) hat keine Konten.
 
-import { isNative, apiBase, sitzung, clientId, apnsToken, apnsTokenBekannt, pushErlaubnis, apnsSandbox, appleAnmelden as nativeAppleAnmelden, webAnmelden as nativeWebAnmelden, zufall, openExternal, webUrl } from './native.js';
+import { isNative, apiBase, sitzung, clientId, apnsToken, apnsTokenBekannt, pushErlaubnis, apnsSandbox, appleAnmelden as nativeAppleAnmelden, webAnmelden as nativeWebAnmelden, zufall } from './native.js';
 
 // Web: relativ (/konto/). iOS-App: absolute Server-Adresse, Sitzung als Bearer-Token aus dem Schlüsselbund (native.js),
 // keine Cookies (credentials: 'omit'); jede Anfrage trägt X-Strivon: 1 und X-Strivon-Client: ios/<Version>.
@@ -412,10 +412,7 @@ export async function pushTest() {
   return call('POST', 'push/test', { endpoint: sub.endpoint });
 }
 
-// ------------------------------------------------------------------ Health-Import (iOS-Kurzbefehl)
-/** Neuen Schlüssel erzeugen (alter wird ungültig) → {token:'stv_…', adresse}; nur jetzt sichtbar. */
-export function healthTokenNeu() { return call('POST', 'health/token', {}); }
-export function healthTokenWiderrufen() { return call('DELETE', 'health/token'); }
+// ------------------------------------------------------------------ Health-Import (iOS-App)
 /** iOS-App: Werte aus Apple Health (core/nativehealth.js → healthPayload) mit der Sitzung senden. */
 export function healthSenden(payload) { return call('POST', 'health', payload); }
 
@@ -423,24 +420,34 @@ export function healthSenden(payload) { return call('POST', 'health', payload); 
 /** Barcode → {found, gtin, name, brand, quantity, serving_g, per, kcal, protein, carbs, fat, satfat, sugar, fiber, salt, source, license, url}. */
 export function produkt(gtin, { signal } = {}) { return call('GET', `produkt/${enc(String(gtin).replace(/\D/g, ''))}`, undefined, { signal }); }
 
-// ------------------------------------------------------------------ Community-Moderation
-/** Ob die angemeldete Person Beiträge anderer entfernen darf. */
-export function moderator() { return !!me?.moderator; }
-
-// ------------------------------------------------------------------ Apple-Health-Assistent (#applehealth)
-/** {eingeschaltet, aktiv, erstellt, zuletzt_benutzt, letzte_uebertragung, datum, werte[], uebernommen[], anzahl_trainings,
- *  trainings_neu, hinweise[], fehler{code,meldung,am}|null, kurzbefehl_url} */
-export function healthStatus({ signal } = {}) { return call('GET', 'health/status', undefined, { signal }); }
-
 // ------------------------------------------------------------------ Verbundene Apps (#verbindungen)
 // Strava, Polar, WHOOP, Oura, Fitbit, Withings über deren OAuth; der Server liest, speichert verschlüsselt im Konto.
-/** {anbieter: [{id, name, eingerichtet, verbunden, seit, letzter_abruf, fehler, ergebnis, liefert[], hinweis, befehl}]} */
+/** {anbieter: [{id, name, eingerichtet, verbunden, seit, letzter_abruf, fehler, ergebnis, liefert[]}]} */
 export function verbindungen({ signal } = {}) { return call('GET', 'verbindungen', undefined, { signal }); }
-/** Weiterleitung zum Anbieter; zurück kommt die App auf #verbindungen/ok-<app> bzw. #verbindungen/fehler-<code>-<app>. */
-export function verbinden(app) {
-  // App: Der Anbieter bestätigt im Browser – dort auf der STRIVON-Webseite anmelden und verbinden; die Daten kommen ins Konto.
-  if (isNative()) { openExternal(webUrl('verbindungen')); return; }
-  location.assign(`${base()}verbindungen/${enc(app)}/verbinden`);
+/**
+ * App verbinden (OAuth beim Anbieter).
+ * Web: Weiterleitung; zurück kommt die Seite auf #verbindungen/ok-<app> bzw. #verbindungen/fehler-<code>-<app>.
+ * iOS-App: ohne Webseite – der Server legt den Vorgang für diese Sitzung an, die App öffnet den Anbieter in
+ * ASWebAuthenticationSession, kommt über strivon://verbindung?app=…&state=…&code=… zurück und löst den Code mit
+ * derselben Sitzung ein (nur sie kann das). → {ok:true}; Fehler {code: abgebrochen | abgelaufen | sitzung | …}.
+ */
+export async function verbinden(app) {
+  if (!isNative()) { location.assign(`${base()}verbindungen/${enc(app)}/verbinden`); return null; }
+  const { url } = await call('POST', `verbindungen/${enc(app)}/nativ`, {});
+  const r = await nativeWebAnmelden(url);
+  const back = verbindungRueckruf(r?.url, app);
+  if (!back.code) throw err(back.fehler, back.fehler === 'abgebrochen' ? 'Verbinden abgebrochen.' : 'Der Anbieter hat die Verbindung nicht bestätigt.');
+  return call('POST', `verbindungen/${enc(app)}/nativ/abschliessen`, { state: back.state, code: back.code });
+}
+/** strivon://verbindung?app=…&state=…&code=… bzw. ?app=…&fehler=… lesen (rein, getestet). */
+export function verbindungRueckruf(url, app) {
+  try {
+    const u = new URL(String(url || ''));
+    if (u.protocol !== 'strivon:' || u.host !== 'verbindung' || (app && u.searchParams.get('app') !== app)) return { fehler: 'anbieter' };
+    const code = u.searchParams.get('code') || '', state = u.searchParams.get('state') || '';
+    if (code && code.length <= 2000 && /^n\.[A-Za-z0-9_-]{8,190}$/.test(state)) return { code, state };
+    return { fehler: (u.searchParams.get('fehler') || 'anbieter').replace(/[^a-z-]/g, '').slice(0, 40) || 'anbieter' };
+  } catch { return { fehler: 'anbieter' }; }
 }
 /** Jetzt abrufen → {ok, neu, doppelt, bekannt, tage}. Fehler: getrennt, limit, netz, anbieter, nicht_verbunden. */
 export function verbindungAbrufen(app) { return call('POST', `verbindungen/${enc(app)}/abrufen`, {}); }

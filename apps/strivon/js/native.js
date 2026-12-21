@@ -20,8 +20,6 @@ export const nativeServer = () => (isNative() ? String(NATIVE_SERVER || '').trim
 export const apiBase = () => `${nativeServer()}/konto/`;
 /** Entwickler-Build (Push über Apples Test-Server)? */
 export const apnsSandbox = () => !!NATIVE_APNS_SANDBOX;
-/** Adresse einer Seite der Web-Version (z. B. Datenschutz), um sie aus der App im Browser zu öffnen. */
-export const webUrl = (hash = '') => `${nativeServer() || location.origin}/${hash ? `#${String(hash).replace(/^#/, '')}` : ''}`;
 
 // ------------------------------------------------------------------ Plugins
 let corePromise = null;
@@ -73,7 +71,7 @@ function off(h) { try { Promise.resolve(h?.remove?.()).catch(() => {}); } catch 
 
 // ------------------------------------------------------------------ Tresor (iOS-Schlüsselbund) – z. B. die Sitzung
 const memo = new Map();
-export async function tresorLesen(schluessel) {
+async function tresorLesen(schluessel) {
   if (!isNative()) return null;
   if (memo.has(schluessel)) return memo.get(schluessel);
   try {
@@ -83,12 +81,12 @@ export async function tresorLesen(schluessel) {
     return v;
   } catch { return null; } // nicht merken: beim nächsten Aufruf erneut versuchen
 }
-export async function tresorSetzen(schluessel, wert) {
+async function tresorSetzen(schluessel, wert) {
   if (!isNative()) return;
   memo.set(schluessel, wert || null);
   try { await nativeCall('StrivonNative', 'tresorSetzen', { schluessel, wert: String(wert) }); } catch (e) { console.warn('Tresor', e?.message); }
 }
-export async function tresorLoeschen(schluessel) {
+async function tresorLoeschen(schluessel) {
   if (!isNative()) return;
   memo.set(schluessel, null);
   try { await nativeCall('StrivonNative', 'tresorLoeschen', { schluessel }); } catch { /* */ }
@@ -121,8 +119,12 @@ export async function hideSplash() {
   try { await nativeCall('SplashScreen', 'hide', { fadeOutDuration: 200 }); } catch { /* */ }
 }
 /** Kurzes haptisches Feedback (App); im Web navigator.vibrate, wo es das gibt. */
+let lastHaptic = 0;
 export function haptic(style = 'LIGHT') {
   if (!isNative()) { try { navigator.vibrate?.(4); } catch { /* */ } return; }
+  const now = performance.now();
+  if (now - lastHaptic < 60) return; // entprellt: ein Antippen = ein Impuls
+  lastHaptic = now;
   nativeCall('Haptics', 'impact', { style }).catch(() => {});
 }
 /** Fremde Adresse im System-Browser (Safari) öffnen – in der App nie in der App-Ansicht. */
@@ -199,6 +201,10 @@ export async function initNative({ onOpenUrl } = {}) {
   if (!isNative() || started) return;
   started = true;
   document.documentElement.classList.add('is-native');
+  // Wie eine App: kein Zoomen per Doppeltipp oder Zwei-Finger-Geste, kein Kontextmenü bei langem Druck
+  // (außer in Eingabefeldern und Chat-Texten, wo Kopieren und Einfügen gebraucht wird).
+  document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+  document.addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea, [contenteditable], .selectable, .msg, .cm-bub')) e.preventDefault(); });
   loadAppInfo();
   statusBar(document.documentElement.dataset.theme);
   document.addEventListener('strivon:theme', e => statusBar(e.detail?.theme || document.documentElement.dataset.theme));

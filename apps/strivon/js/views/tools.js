@@ -160,7 +160,6 @@ export function timerView(el) {
   draw();
 
   const saveActivity = (res, ph) => {
-    const p = TIMER_PRESETS[cfg.mode];
     const doneWork = res.complete ? workSec(ph) : null;
     const s = openSheet(`<form class="stack">
       <p class="small muted">${res.complete ? 'Komplett geschafft' : 'Vorzeitig beendet'} · ${clock(res.activeSec)} aktiv (ohne Pausen-Taste)${doneWork ? ` · ${clock(doneWork)} Belastung` : ''}.</p>

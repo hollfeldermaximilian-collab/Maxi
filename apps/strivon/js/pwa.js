@@ -13,7 +13,7 @@ export const isWebBuild = () => standalone() && !isNative() && !!document.queryS
 /** Läuft STRIVON als installierte App (vom Home-Bildschirm gestartet)? */
 export const isInstalled = () => isNative() || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
 /** Gerät grob erkennen – nur, um die passende Anleitung zu zeigen. */
-export function devicePlatform() {
+function devicePlatform() {
   const ua = navigator.userAgent || '';
   const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (ios) return { os: 'ios', safari: !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo|YaBrowser/.test(ua) };

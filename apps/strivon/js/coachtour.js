@@ -20,18 +20,17 @@ function steps() {
     { id: 'hello', title: 'Hi, ich bin Strivon!', text: 'Ich bin dein STRIVON-Coach. In sieben kurzen Schritten zeige ich dir, wie STRIVON aufgebaut ist. Du kannst jederzeit überspringen.' },
     { id: 'today', sel: [nav('today'), '#main .startpath'], title: 'Start', text: `Dein Tag auf einen Blick: Training für heute, Kalorien und Wasser.${hasPath ? ' Unter „Dein Start“ führen dich ein paar kurze Schritte durch das Wichtigste – tipp einfach drauf.' : ''}` },
     { id: 'training', sel: [nav('training')], title: 'Training', text: `Dein Wochenplan: Training starten, Sätze live eintragen, Übungen tauschen.${hasRoute('sport') ? ' Auch Laufen, Radfahren und eigene Workouts findest du hier.' : ''}` },
-    { id: 'nutrition', sel: [nav('nutrition')], title: 'Essen', text: `Mahlzeiten per Suche, Barcode oder Foto eintragen, Wasser und Nahrungsergänzung abhaken.` },
+    { id: 'nutrition', sel: [nav('nutrition')], title: 'Essen', text: `Mahlzeiten per Suche oder Kamera eintragen, Wasser und Nahrungsergänzung abhaken.` },
     { id: 'history', sel: [nav('history')], title: 'Verlauf', text: 'Alle deine Einheiten und Aktivitäten. Tipp eine an, dann siehst du alle Details.' },
     { id: 'community', sel: [nav('community')], title: 'Freunde', text: 'Freunde finden, Pläne teilen und gemeinsam Challenges machen.' },
     { id: 'ask', title: 'Frag mich!', buddy: true, text: on
       ? `${pos === 'bl' ? 'Ich sitze unten links' : pos === 'tr' ? 'Ich sitze oben rechts' : 'Ich tauche auf jeder Seite an einer anderen Stelle auf'} und gebe dir ab und zu einen Tipp. Tipp mich an, dann kannst du mich alles zur App fragen oder dir einen Trainingsplan bauen lassen.`
-      : 'Du hast mich ausgeblendet. Unter Einstellungen → „STRIVON-Coach“ holst du mich zurück – dann kannst du mich alles zur App fragen oder dir einen Trainingsplan bauen lassen.' }
+      : 'Du hast mich ausgeblendet. Unter Profil › Einstellungen › „Bereiche & Coach“ holst du mich zurück – dann kannst du mich alles zur App fragen oder dir einen Trainingsplan bauen lassen.' }
   ];
 }
 
 const visible = el => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
 const pad = (r, p = 6) => ({ left: r.left - p, top: r.top - p, right: r.right + p, bottom: r.bottom + p, width: r.width + 2 * p, height: r.height + 2 * p });
-const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function until(fn, ms, step = 100) { for (let t = 0; t < ms; t += step) { if (fn()) return true; await wait(step); } return !!fn(); }
 

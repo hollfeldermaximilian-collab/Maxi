@@ -241,11 +241,10 @@ def test_apns_registrieren_senden_entfernen(client, apns_on):
     assert jwt.get_unverified_header(tok)["kid"] == "KEYAPNS123"
     assert jwt.decode(tok, APNS_KEY.public_key(), algorithms=["ES256"])["iss"] == "TEAM123456"
     assert payload["aps"]["alert"]["title"] == "Heute: Oberkörper" and payload["tag"] == "strivon-coach"
-    # Erinnerung (Nahrungsergänzung) geht ebenfalls ans iPhone
+    # Erinnerungen (Nahrungsergänzung) plant die App selbst als lokale Mitteilung – kein zweiter Versand per APNs
     put_meta_bearer(client, raw, "supplements", [KREATIN])
-    assert push.run_once(dt.datetime(2026, 12, 21, 7, 5, tzinfo=dt.UTC)) == 1  # 08:05 in Berlin
-    assert apns_on["sent"][1][2]["aps"]["alert"]["title"] == "Erinnerung: Kreatin"
-    assert apns_on["sent"][1][1]["apns-collapse-id"] == "strivon-supp-sp_k"
+    assert push.run_once(dt.datetime(2026, 12, 21, 7, 5, tzinfo=dt.UTC)) == 0  # 08:05 in Berlin
+    assert len(apns_on["sent"]) == 1
     # Apple meldet das Gerät als ungültig → entfernt
     apns_on["answers"].append((410, {"reason": "Unregistered"}))
     with db.conn() as c:

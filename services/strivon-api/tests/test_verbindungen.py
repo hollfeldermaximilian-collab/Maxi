@@ -5,6 +5,7 @@ import urllib.parse
 
 import pytest
 from conftest import CSRF, login_email
+from test_ios import bearer, register_app
 
 APPS = ("strava", "polar", "whoop", "oura", "fitbit", "withings")
 
@@ -102,7 +103,9 @@ def test_uebersicht_ohne_einrichtung(client):
     ov = overview(client)
     assert set(ov) == set(APPS)
     assert not any(a["eingerichtet"] or a["verbunden"] for a in ov.values())
-    assert ov["strava"]["befehl"] == "malinpaulainvestieren strivon verbindung strava"
+    # Clients bekommen nur „eingerichtet ja/nein“ – keine Betreiber-Befehle, keine Domain des Betreibers
+    raw = client.get("/konto/verbindungen").text
+    assert "befehl" not in raw and "malinpaulainvestieren" not in raw and "hinweis" not in raw
     r = client.get("/konto/verbindungen/strava/verbinden", follow_redirects=False)
     assert r.headers["location"] == "/#verbindungen/fehler-nicht-eingerichtet-strava"
     assert client.get("/konto/status").json()["verbindungen"] == []
@@ -216,6 +219,80 @@ def test_trennen_mit_und_ohne_loeschen(client, apps):
     connect(client, "strava")
     r = client.request("DELETE", "/konto/verbindungen/strava?loeschen=1", headers=CSRF).json()
     assert r["geloescht"]["trainings"] == 1 and "strava_1" not in docs(client, "activities")
+
+
+# ------------------------------------------------------------------ iOS-App: Verbinden ohne Webseite
+def native_start(client, raw, app="strava"):
+    r = client.post(f"/konto/verbindungen/{app}/nativ", headers=bearer(raw))
+    assert r.status_code == 200, r.text
+    loc = urllib.parse.urlsplit(r.json()["url"])
+    q = dict(urllib.parse.parse_qsl(loc.query))
+    assert q["state"].startswith("n.")
+    return loc, q
+
+
+def app_back(r):
+    assert r.status_code == 303
+    back = urllib.parse.urlsplit(r.headers["location"])
+    assert (back.scheme, back.netloc) == ("strivon", "verbindung")
+    return dict(urllib.parse.parse_qsl(back.query))
+
+
+def test_nativ_verbinden_ohne_webseite(client, apps):
+    raw = register_app(client)
+    setup_strava(apps, [strava_activity(5, T1)])
+    loc, q = native_start(client, raw)
+    assert loc.netloc == "www.strava.com" and q["redirect_uri"] == "https://strivon.test/konto/verbindungen/strava/rueckruf"
+    # Rückruf im Browser der App: nichts wird eingelöst, state und Code gehen zurück in die App
+    back = app_back(client.get("/konto/verbindungen/strava/rueckruf", params={"code": "c-nativ", "state": q["state"]},
+                               follow_redirects=False))
+    assert back == {"app": "strava", "state": q["state"], "code": "c-nativ"}
+    assert not any(c["url"].endswith("/oauth/token") for c in apps.calls)
+    ov = {a["id"]: a for a in client.get("/konto/verbindungen", headers=bearer(raw)).json()["anbieter"]}
+    assert not ov["strava"]["verbunden"]
+    # Eine andere Sitzung kann den Vorgang nicht übernehmen (und er ist danach verbraucht)
+    other = register_app(client, "andere@example.org")
+    r = client.post("/konto/verbindungen/strava/nativ/abschliessen", json={"state": back["state"], "code": back["code"]},
+                    headers=bearer(other))
+    assert r.status_code == 403 and r.json()["code"] == "sitzung"
+    r = client.post("/konto/verbindungen/strava/nativ/abschliessen", json={"state": back["state"], "code": back["code"]},
+                    headers=bearer(raw))
+    assert r.status_code == 400 and r.json()["code"] == "abgelaufen"
+    # Neuer Vorgang, diesmal von der richtigen Sitzung abgeschlossen
+    _, q = native_start(client, raw)
+    back = app_back(client.get("/konto/verbindungen/strava/rueckruf", params={"code": "c2", "state": q["state"]},
+                               follow_redirects=False))
+    r = client.post("/konto/verbindungen/strava/nativ/abschliessen", json={"state": back["state"], "code": back["code"]},
+                    headers=bearer(raw))
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    tok_call = [c for c in apps.calls if c["url"].endswith("/oauth/token")][-1]
+    assert tok_call["data"]["code"] == "c2" and tok_call["data"]["client_secret"] == "strava-geheim"
+    ov = {a["id"]: a for a in client.get("/konto/verbindungen", headers=bearer(raw)).json()["anbieter"]}
+    assert ov["strava"]["verbunden"]
+    acts = {d["id"] for d in client.get("/konto/daten/activities", headers=bearer(raw)).json()["docs"]}
+    assert "strava_5" in acts
+
+
+def test_nativ_abbruch_fehler_und_web_vorgang(client, apps):
+    raw = register_app(client)
+    _, q = native_start(client, raw, "oura")
+    back = app_back(client.get("/konto/verbindungen/oura/rueckruf", params={"error": "access_denied", "state": q["state"]},
+                               follow_redirects=False))
+    assert back == {"app": "oura", "fehler": "abgebrochen"}
+    # Abbruch ohne state (kein Cookie im Browser der App) → ebenfalls zurück in die App
+    back = app_back(client.get("/konto/verbindungen/oura/rueckruf", params={"error": "server_error"}, follow_redirects=False))
+    assert back == {"app": "oura", "fehler": "anbieter"}
+    # Ein Web-Vorgang (ohne Kennzeichen der App) lässt sich nicht über die App einlösen
+    r = client.post("/konto/verbindungen/oura/nativ/abschliessen", json={"state": "x" * 32, "code": "c"}, headers=bearer(raw))
+    assert r.status_code == 403 and r.json()["code"] == "sitzung"
+    assert client.post("/konto/verbindungen/oura/nativ", headers=CSRF).status_code == 401
+    assert client.post("/konto/verbindungen/nix/nativ", headers=bearer(raw)).status_code == 404
+
+
+def test_nativ_nicht_eingerichtet(client):
+    raw = register_app(client)
+    r = client.post("/konto/verbindungen/fitbit/nativ", headers=bearer(raw))
+    assert r.status_code == 409 and r.json()["code"] == "nicht-eingerichtet"
 
 
 # ------------------------------------------------------------------ Tageswerte: Handeintrag bleibt, Löschen räumt auf

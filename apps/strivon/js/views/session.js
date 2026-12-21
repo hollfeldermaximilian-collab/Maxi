@@ -7,7 +7,7 @@ import { app, V, prefs, plan, plannedFor, activeSession, doneSessions, sessions,
 import { uid, localDate, parseNum, round } from '../core/util.js';
 import { toKg, fromKg, fmtNum, fmtDuration } from '../core/units.js';
 import { lastPerformance, suggestProgression, sessionSummary, newPRs, sessionDurationSec, VOLUME_DEFINITION, SET_TYPES, replayTimeline } from '../core/stats.js';
-import { substitutes } from '../core/plan.js';
+import { substitutes, DEFAULT_SETS } from '../core/plan.js';
 import { parseSetCommand } from '../core/voice.js';
 import { dictate } from '../dictation.js';
 import { cap, speak } from '../platform.js';
@@ -76,7 +76,7 @@ function setGear(variantId, patch) {
 function defaultSets(v) {
   if (v?.custom) { // eigene Übung: deine Startwerte (Sätze × Wdh., Gewicht)
     const r = v.defaults?.reps || 10;
-    return Array.from({ length: Math.max(1, Math.min(20, v.defaults?.sets || 3)) }, () => ({ type: 'work', reps: [r, r], unit: 'reps', rest: v.rest || prefs().restDefault, weight_kg: v.defaults?.kg ?? null }));
+    return Array.from({ length: Math.max(1, Math.min(20, v.defaults?.sets || DEFAULT_SETS)) }, () => ({ type: 'work', reps: [r, r], unit: 'reps', rest: v.rest || prefs().restDefault, weight_kg: v.defaults?.kg ?? null }));
   }
   const unit = v?.log_type === 'time' || v?.log_type === 'weight_time' ? 'sec' : v?.log_type === 'weight_distance' || v?.log_type === 'distance_time' ? 'm' : 'reps';
   const reps = unit === 'sec' ? [30, 45] : unit === 'm' ? [20, 30] : v?.compound ? [6, 10] : [10, 15];
@@ -196,7 +196,7 @@ export function liveSession(el) {
   }
 
   // Kopf einer Übungskarte (Name, Letztes Mal, Geräte-Notiz, Vorschlag, Vergleich) – gleich in Fokus- und Tabellenansicht
-  function exHead(ex, v) {
+  function exHead(ex, v, { compact = false } = {}) {
     const showW = v?.log_type !== 'reps' && v?.log_type !== 'time' && v?.load_basis !== 'bodyweight';
     const allDone = ex.sets.length && ex.sets.every(x => x.done);
     const prog = ex.progression;
@@ -204,13 +204,25 @@ export function liveSession(el) {
     const gear = gearOf(ex.variant_id);
     const cmp = compareToLast(ex.sets, L(ex)?.sets, v);
     const progOpen = prog && (prog.action === 'increase' || prog.action === 'reduce') && !allDone && !ex.prog_applied;
+    const cmpText = c => c.pct > 0.005 ? `▲ ${fmtNum(c.pct * 100, 0)} % ${compact ? 'mehr als letztes Mal' : 'vor deinem letzten Mal'}` : c.pct < -0.005 ? `▼ ${fmtNum(-c.pct * 100, 0)} % ${compact ? 'weniger als letztes Mal' : 'hinter deinem letzten Mal'}` : 'Gleichauf mit deinem letzten Mal';
+    if (compact) {
+      // Fokusansicht: nur Name, Geräte-Notiz und – wenn offen – ein kurzer Gewichtsvorschlag; „Letztes Mal“ steht beim Satz
+      const sub = [showW && v?.load_basis && v.load_basis !== 'total' ? LOAD_NOTE[v.load_basis] : '', gear.note || ''].filter(Boolean).join(' · ');
+      return `<div class="ex-head"><button class="thumb" data-act="info" aria-label="${v?.custom ? 'Details' : 'Anleitung und 3D-Ansicht'}: ${esc(v?.name)}">${icon(v?.custom ? 'edit' : 'cube')}</button>
+        <div class="grow"><h3>${esc(v?.name || 'Unbekannt')}</h3>
+          ${sub ? `<p class="small muted">${esc(sub)}</p>` : ''}
+          ${progOpen ? `<p class="small" style="margin-top:4px;color:var(--acc-text)">${icon('spark', 'width="13" height="13"')} Vorschlag: ${fmtNum(fromKg(prog.weight_kg, unit))} ${unit} <button class="linkbtn small" data-act="applyprog">übernehmen</button></p>` : ''}
+          ${allDone && cmp ? `<p class="small vslast ${cmp.pct > 0.005 ? 'up' : cmp.pct < -0.005 ? 'down' : ''}">${cmpText(cmp)}</p>` : ''}
+          ${ex.note ? `<p class="small muted" style="margin-top:4px">📝 ${esc(ex.note)}</p>` : ''}
+        </div>${ss}<button class="btn icon small ghost" data-act="menu" aria-label="Optionen für ${esc(v?.name)}">${icon('more')}</button></div>`;
+    }
     return `<div class="ex-head"><button class="thumb" data-act="info" aria-label="${v?.custom ? 'Details' : 'Anleitung und 3D-Ansicht'}: ${esc(v?.name)}">${icon(v?.custom ? 'edit' : 'cube')}</button>
         <div class="grow"><h3>${esc(v?.name || 'Unbekannt')}</h3>
           <p class="small muted">${L(ex) ? `Letztes Mal: ${L(ex).sets.filter(x => x.type !== 'warmup').slice(0, 4).map(setLine).map(esc).join(', ')}` : ex.tpl_pref ? 'Erstes Mal – Startwerte aus deinem Workout' : 'Erstes Mal – Startwert frei wählen'}${showW && v?.load_basis && v.load_basis !== 'total' ? ` · ${LOAD_NOTE[v.load_basis] || ''}` : ''}</p>
           ${ex.tpl_pref && L(ex) ? `<p class="tiny" style="margin-top:2px">Gewichte aus deinem Workout (nach dem letzten Training geändert)</p>` : ''}
           ${gear.note ? `<p class="small gearnote">${icon('settings', 'width="13" height="13"')} ${esc(gear.note)}</p>` : ''}
           ${prog && prog.action !== 'none' && !allDone ? `<p class="small" style="margin-top:4px;color:var(--acc-text)">${icon('spark', 'width="13" height="13"')} ${esc(prog.action === 'increase' ? `Vorschlag: ${fmtNum(fromKg(prog.weight_kg, unit))} ${unit} (letztes Mal alle Sätze am oberen Ende). Du entscheidest – eingetragen ist dein Gewicht vom letzten Mal.` : prog.reason)}</p>${progOpen ? `<button class="btn small" data-act="applyprog" style="margin-top:6px">${icon('check')}${fmtNum(fromKg(prog.weight_kg, unit))} ${unit} übernehmen</button>` : ''}` : ''}
-          ${cmp ? `<p class="small vslast ${cmp.pct > 0.005 ? 'up' : cmp.pct < -0.005 ? 'down' : ''}">${cmp.pct > 0.005 ? `▲ ${fmtNum(cmp.pct * 100, 0)} % vor deinem letzten Mal` : cmp.pct < -0.005 ? `▼ ${fmtNum(-cmp.pct * 100, 0)} % hinter deinem letzten Mal` : 'Gleichauf mit deinem letzten Mal'} <span class="muted">(${cmp.sets} ${cmp.sets === 1 ? 'Satz' : 'Sätze'} verglichen)</span></p>` : ''}
+          ${cmp ? `<p class="small vslast ${cmp.pct > 0.005 ? 'up' : cmp.pct < -0.005 ? 'down' : ''}">${cmpText(cmp)} <span class="muted">(${cmp.sets} ${cmp.sets === 1 ? 'Satz' : 'Sätze'} verglichen)</span></p>` : ''}
           ${ex.swapped_from ? `<p class="tiny">Ersatz für ${esc(V(ex.swapped_from)?.name || '')}</p>` : ''}
           ${ex.note ? `<p class="small muted" style="margin-top:4px">📝 ${esc(ex.note)}</p>` : ''}
         </div>${ss}<button class="btn icon small ghost" data-act="menu" aria-label="Optionen für ${esc(v?.name)}">${icon('more')}</button></div>`;
@@ -251,6 +263,11 @@ export function liveSession(el) {
   const selSet = ex => ex.sets.find(x => x.id === fxSel[ex.uid]) || ex.sets.find(x => !x.done) || ex.sets[ex.sets.length - 1] || null;
   const prevOf = (ex, set) => { const i = ex.sets.indexOf(set); return L(ex)?.sets.filter(x => x.type === set.type)[ex.sets.filter((y, j) => j < i && y.type === set.type).length] || null; };
   const chipLabel = (ex, set) => set.type === 'warmup' ? 'Aufw.' : `Satz ${ex.sets.filter(x => x.type !== 'warmup').indexOf(set) + 1}${set.type !== 'work' ? ' ' + (TYPE_SHORT[set.type] || '') : ''}`;
+  // Erledigter Satz: Werte direkt im Chip (ersetzt das Protokoll unter der Karte)
+  const chipDone = (set, v) => {
+    const w = set.weight_kg > 0 && v?.load_basis !== 'bodyweight' ? ` × ${fmtNum(fromKg(set.weight_kg, unit))}` : '';
+    return set.sec != null ? `${set.sec} s${w}` : set.dist_m != null ? `${fmtNum(set.dist_m)} m${w}` : `${set.reps ?? '–'}${w}`;
+  };
   function fxAdvance(ex, set) {
     if (ex.superset) { // Superset: abwechselnd zur nächsten Übung der Gruppe
       const grp = s.exercises.filter(e => e.superset === ex.superset); const i = grp.indexOf(ex);
@@ -263,14 +280,13 @@ export function liveSession(el) {
     const nx = s.exercises.find((e, k) => k > j && e.sets.some(x => !x.done)) || s.exercises.find(e => e.sets.some(x => !x.done));
     if (nx) fxEx = nx.uid;
   }
-  function focusCard(ex, idx) {
+  function focusCard(ex) {
     const v = V(ex.variant_id);
     const showW = v?.log_type !== 'reps' && v?.log_type !== 'time' && v?.load_basis !== 'bodyweight';
     const ps = ex.per_side && perSideOK(v);
     const set = selSet(ex);
-    const doneSets = ex.sets.filter(x => x.done);
-    const chips = `<div class="fx-chips" role="group" aria-label="Sätze">${ex.sets.map(x => `<button class="fx-chip${x.done ? ' done' : ''}${x.type === 'warmup' ? ' w' : ''}" data-act="fxsel" data-sid="${esc(x.id)}" aria-pressed="${x === set}" aria-label="${esc(setLabel(ex, x))}${x.done ? ' – erledigt' : ''}">${x.done ? icon('check', 'width="13" height="13"') : ''}${esc(chipLabel(ex, x))}</button>`).join('')}<button class="fx-chip add" data-act="addset" aria-label="Satz hinzufügen">${icon('plus', 'width="15" height="15"')}</button></div>`;
-    if (!set) return `<article class="ex-card fx cur" data-ex="${esc(ex.uid)}" aria-label="${esc(v?.name)}">${exHead(ex, v)}${chips}</article>`;
+    const chips = `<div class="fx-chips" role="group" aria-label="Sätze">${ex.sets.map(x => `<button class="fx-chip${x.done ? ' done' : ''}${x.type === 'warmup' ? ' w' : ''}" data-act="fxsel" data-sid="${esc(x.id)}" aria-pressed="${x === set}" aria-label="${esc(setLabel(ex, x))}${x.done ? ' – erledigt' : ''}">${x.done ? `${icon('check', 'width="13" height="13"')}${esc(chipDone(x, v))}` : esc(chipLabel(ex, x))}</button>`).join('')}<button class="fx-chip add" data-act="addset" aria-label="Satz hinzufügen">${icon('plus', 'width="15" height="15"')}</button></div>`;
+    if (!set) return `<article class="ex-card fx cur" data-ex="${esc(ex.uid)}" aria-label="${esc(v?.name)}">${exHead(ex, v, { compact: true })}${chips}</article>`;
     const prev = prevOf(ex, set);
     const isTime = set.unit === 'sec', isDist = set.unit === 'm';
     const tgt = set.target ? `${set.target[0]}${set.target[1] !== set.target[0] ? '–' + set.target[1] : ''}` : '';
@@ -284,17 +300,16 @@ export function liveSession(el) {
     const zielW = ex.tpl_pref && set.weight_kg != null && showW ? ` · ${fmtNum(fromKg(set.weight_kg, unit))} ${unit}` : '';
     const ziel = tgt ? `${tgt} ${isTime ? 's' : isDist ? 'm' : 'Wdh.'}${zielW}${set.rir_target ? ` · RIR ${set.rir_target.join('–')}` : ''}` : '–';
     return `<article class="ex-card fx cur" data-ex="${esc(ex.uid)}" aria-label="${esc(v?.name)}">
-      ${exHead(ex, v)}
+      ${exHead(ex, v, { compact: true })}
       ${chips}
       <div class="fx-set${set.done ? ' done' : ''}" data-set="${esc(set.id)}">
         <div class="fx-entry">${repF}${wF}</div>
         ${p.rir ? `<label class="field fx-rir"><span>RIR (Wdh. im Tank)</span><input class="cell input" data-f="rir" inputmode="numeric" value="${set.rir ?? ''}" placeholder="${set.rir_target ? set.rir_target.join('–') : ''}" aria-label="RIR ${esc(lbl)}"></label>` : ''}
         <div class="fx-ref"><div><span>Ziel</span><b>${esc(ziel)}</b></div><div><span>Letztes Mal</span><b>${prev ? esc(setLine(prev)) : 'Erstes Mal'}</b></div></div>
-        <div class="fx-adj" role="group" aria-label="Schnell anpassen">${showW ? `<button class="btn small" data-act="fxadj" data-k="w" data-d="-1">−${wStep(ps)}</button><button class="btn small" data-act="fxadj" data-k="w" data-d="1">+${wStep(ps)}</button>` : ''}${isTime ? '<button class="btn small" data-act="fxadj" data-k="s" data-d="-5">−5 s</button><button class="btn small" data-act="fxadj" data-k="s" data-d="5">+5 s</button>' : isDist ? '' : '<button class="btn small" data-act="fxadj" data-k="r" data-d="-1">−1</button><button class="btn small" data-act="fxadj" data-k="r" data-d="1">+1</button>'}<button class="btn small ghost" data-act="fxtype" aria-label="Satztyp ändern: ${esc(SET_TYPES[set.type])}">${esc(SET_TYPES[set.type])}</button></div>
+        <div class="fx-adj" role="group" aria-label="Schnell anpassen">${showW ? `<button class="btn small" data-act="fxadj" data-k="w" data-d="-1">−${wStep(ps)}</button><button class="btn small" data-act="fxadj" data-k="w" data-d="1">+${wStep(ps)}</button>` : ''}${isTime ? '<button class="btn small" data-act="fxadj" data-k="s" data-d="-5">−5 s</button><button class="btn small" data-act="fxadj" data-k="s" data-d="5">+5 s</button>' : isDist ? '' : '<button class="btn small" data-act="fxadj" data-k="r" data-d="-1">−1</button><button class="btn small" data-act="fxadj" data-k="r" data-d="1">+1</button>'}${set.type !== 'work' ? `<span class="pill">${esc(SET_TYPES[set.type])}</span>` : ''}</div>
         <button class="btn ${set.done ? 'ghost' : 'primary'} block fx-done" data-act="check" aria-pressed="${set.done}">${set.done ? `${icon('check')}Erledigt – rückgängig` : `${icon('check')}${esc(lbl)} abschließen`}</button>
       </div>
-      ${loadModeRow(ex, v)}
-      ${doneSets.length ? `<div class="setlog" aria-label="Protokoll">${logLines(ex, v).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+      ${ps ? loadModeRow(ex, v) : ''}
     </article>`;
   }
   function miniCard(ex) {
@@ -308,7 +323,7 @@ export function liveSession(el) {
   }
   function exCard(ex, idx) {
     if (!focusMode()) return tableCard(ex, idx);
-    return ex.uid === focusUid() ? focusCard(ex, idx) : miniCard(ex);
+    return ex.uid === focusUid() ? focusCard(ex) : miniCard(ex);
   }
 
   function restBar() {
@@ -448,9 +463,13 @@ export function liveSession(el) {
   function exMenu(exUid) {
     const ex = s.exercises.find(e => e.uid === exUid); const v = V(ex.variant_id);
     const idx = s.exercises.indexOf(ex);
+    // Fokusansicht: Satztyp und „Gewicht pro Seite“ stehen hier statt als eigene Zeilen in der Karte
+    const fx = focusMode(), cur = fx ? selSet(ex) : null;
     const sh = openSheet(`<div class="list">
       <button class="li" data-m="info"><span class="thumb">${icon('cube')}</span><span class="grow">Anleitung &amp; 3D</span></button>
       <button class="li" data-m="swap"><span class="thumb">${icon('swap')}</span><span class="grow">Alternative wählen<br><span class="sub">Gerät besetzt oder fehlt</span></span></button>
+      ${cur ? `<button class="li" data-m="settype"><span class="thumb">${icon('edit')}</span><span class="grow">Satztyp ändern<br><span class="sub">${esc(setLabel(ex, cur))}: ${esc(SET_TYPES[cur.type])}</span></span></button>` : ''}
+      ${fx && perSideOK(v) ? `<button class="li" data-m="pside"><span class="thumb">${icon('dumbbell')}</span><span class="grow">${ex.per_side ? 'Gesamtgewicht eingeben' : 'Gewicht pro Seite eingeben'}<br><span class="sub">${ex.per_side ? 'statt Scheiben pro Seite' : 'Scheiben pro Seite, Stange wird dazugerechnet'}</span></span></button>` : ''}
       <button class="li" data-m="note"><span class="thumb">${icon('edit')}</span><span class="grow">Notiz</span></button>
       <button class="li" data-m="gear"><span class="thumb">${icon('settings')}</span><span class="grow">Geräte-Einstellung merken<br><span class="sub">${esc(gearOf(ex.variant_id).note || 'z. B. Sitz 4, Lehne 2, Griff mittel – erscheint beim nächsten Mal')}</span></span></button>
       <button class="li" data-m="ss" ${idx >= s.exercises.length - 1 && !ex.superset ? 'disabled' : ''}><span class="thumb">${icon('link')}</span><span class="grow">${ex.superset ? 'Superset auflösen' : 'Superset mit nächster Übung'}</span></button>
@@ -463,6 +482,8 @@ export function liveSession(el) {
       const m = b.dataset.m; sh.close();
       if (m === 'info') { const { exerciseSheet } = await import('./exercise.js'); exerciseSheet(ex.variant_id); return; }
       if (m === 'swap') { swapSheet(ex); return; }
+      if (m === 'settype') { const i = TYPE_CYCLE.indexOf(cur.type); cur.type = TYPE_CYCLE[(i + 1) % TYPE_CYCLE.length]; save(); patchEx(ex.uid); toast(`Satztyp: ${SET_TYPES[cur.type]}`, { ms: 1500 }); return; }
+      if (m === 'pside') { ex.per_side = !ex.per_side; setGear(ex.variant_id, { perSide: ex.per_side, bar_kg: ex.bar_kg }); save(); patchEx(ex.uid); return; }
       if (m === 'gear') {
         const { promptDialog } = await import('../ui.js');
         const t = await promptDialog('Geräte-Einstellung (Sitzhöhe, Griff, Lehne …)', gearOf(ex.variant_id).note || ''); if (t == null) return;
@@ -624,7 +645,7 @@ export function liveSession(el) {
   // Ereignisse
   const offDel = delegate(el, {
     check: b => toggleCheck(b),
-    stype: b => { const { ex, set, exUid } = findSet(b); const i = TYPE_CYCLE.indexOf(set.type); set.type = TYPE_CYCLE[(i + 1) % TYPE_CYCLE.length]; save(); patchEx(exUid); toast(`Satztyp: ${SET_TYPES[set.type]}`, { ms: 1500 }); },
+    stype: b => { const { set, exUid } = findSet(b); const i = TYPE_CYCLE.indexOf(set.type); set.type = TYPE_CYCLE[(i + 1) % TYPE_CYCLE.length]; save(); patchEx(exUid); toast(`Satztyp: ${SET_TYPES[set.type]}`, { ms: 1500 }); },
     addset: b => {
       const ex = s.exercises.find(e => e.uid === b.closest('[data-ex]').dataset.ex);
       const last = ex.sets[ex.sets.length - 1];
@@ -646,7 +667,6 @@ export function liveSession(el) {
       if (set.done) ev('set_edit', { set_id: set.id, f: b.dataset.k, v: b.dataset.k === 'w' ? set.weight_kg : b.dataset.k === 's' ? set.sec : set.reps });
       save(); patchEx(ex.uid);
     },
-    fxtype: b => { const ex = s.exercises.find(e => e.uid === b.closest('[data-ex]').dataset.ex); const set = ex && selSet(ex); if (!set) return; const i = TYPE_CYCLE.indexOf(set.type); set.type = TYPE_CYCLE[(i + 1) % TYPE_CYCLE.length]; save(); patchEx(ex.uid); toast(`Satztyp: ${SET_TYPES[set.type]}`, { ms: 1500 }); },
     logview: b => { const v = b.dataset.v === 'table' ? 'table' : 'focus'; if (v === (focusMode() ? 'focus' : 'table')) return; p.logView = v; setPrefs({ logView: v }); draw(); },
     adj: b => {
       const ex = s.exercises.find(e => e.uid === b.closest('[data-ex]').dataset.ex);
@@ -726,7 +746,7 @@ export function liveSession(el) {
   };
   document.addEventListener('athvx:tick', onTick);
   const liveTimer = setInterval(() => { if (mod('community') && p.liveShare) import('./community.js').then(m => m.updateLive(s)).catch(() => { }); }, 60000);
-  const offStore = store.on((c, id) => {
+  const offStore = store.on(c => {
     if (writing) return;
     if (c === 'sessions' || c === '*') {
       const fresh = activeSession();
@@ -742,7 +762,6 @@ export function replay(el, id) {
   const s = store.get('sessions', id);
   if (!s) { el.innerHTML = `<div class="empty">${icon('info')}<p>Training nicht gefunden.</p><a class="btn" href="#history">Zum Verlauf</a></div>`; return; }
   const tl = replayTimeline(s, app.byId);
-  const unit = prefs().units;
   let t = 0, playing = !reducedMotion(), speed = 30, raf = null, last = null;
   el.innerHTML = `<a class="back" href="#hist-${esc(id)}">${icon('left', 'width="16" height="16"')}Zurück</a>
     <header class="pagehead"><div><h1>Replay</h1><p>${esc(s.title)} · ${new Date(s.started_at).toLocaleDateString('de-DE')} · aus ${tl.items.length} aufgezeichneten Ereignissen</p></div></header>

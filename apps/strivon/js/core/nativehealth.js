@@ -1,8 +1,8 @@
 // Apple Health in der iOS-App: Antwort des nativen Plugins (StrivonNative.healthLesen) → Anfrage an POST /konto/health.
-// Reine Logik ohne DOM (getestet in tests/native.test.mjs). Nichts wird erfunden: fehlende oder unplausible Werte
+// Reine Logik ohne DOM (getestet in tests/native.test.mjs und tests/healthtoday.test.mjs). Nichts wird erfunden: fehlende oder unplausible Werte
 // fallen weg; der Server prüft Grenzen zusätzlich (health.py, FIELDS).
 
-/** Feld im Plugin bzw. in der Anfrage → Feld der App (wie im Kurzbefehl-Assistenten) und erlaubter Bereich. */
+/** Feld im Plugin bzw. in der Anfrage → Feld der App und erlaubter Bereich. */
 export const HEALTH_FIELDS = {
   schritte: { k: 'steps', min: 0, max: 150000, dec: 0 },
   aktive_energie: { k: 'active_kcal', min: 0, max: 10000, dec: 0 },
@@ -70,4 +70,72 @@ export function healthKeys(payload) {
 export function syncDue(last, now = Date.now(), minMs = 30 * 60e3) {
   const t = typeof last === 'number' ? last : Date.parse(last || '');
   return !Number.isFinite(t) || now - t >= minMs || t > now + 60e3;
+}
+
+// ------------------------------------------------------------------ Startseite: heute aus Apple Health
+const DAUER_ZIEL = 480; // 8 Std.
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const sd = xs => { const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length); };
+const min = (v, hi = 1440) => num(v, { min: 0, max: hi, dec: 0 });
+
+/** Lokaler Kalendertag JJJJ-MM-TT (wie die Tage im Plugin). */
+export function localDay(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Schlafindex 0–100: eine eigene, einfache STRIVON-Schätzung – kein medizinischer Wert.
+ * Teile (fehlende Teile fallen weg, die Gewichte werden auf die vorhandenen verteilt):
+ *  · Dauer (50 %): 8 Std. = voll; darunter linear bis 3 Std. = 0; über 10 Std. leicht abgewertet.
+ *  · Tief- und REM-Schlaf (25 %): Anteil an den erkannten Phasen, 40 % = voll – nur wenn Phasen
+ *    mindestens die Hälfte der Schlafzeit abdecken (sonst zu unsicher).
+ *  · Regelmäßigkeit (25 %): Streuung der Einschlafzeit über bis zu 7 Nächte (mind. 3): 0 min = voll, ≥ 90 min = 0.
+ * tage: Tage aus healthLesen (Schlaf zählt zum Tag des Aufwachens); tag: die Nacht, die bewertet wird.
+ * → {wert, dauer, phasen, regel} mit den Teilwerten 0–1 (bzw. null) oder null ohne Schlaf in dieser Nacht.
+ */
+export function sleepIndex(tage, tag) {
+  const list = (Array.isArray(tage) ? tage : []).filter(t => t && DAY.test(String(t.datum || '')) && String(t.datum) <= tag)
+    .sort((a, b) => a.datum.localeCompare(b.datum));
+  const t = list.find(x => x.datum === tag);
+  const dauerMin = min(t?.schlaf_min);
+  if (!dauerMin) return null;
+  const dauer = dauerMin <= 600 ? clamp01((dauerMin - 180) / (DAUER_ZIEL - 180)) : Math.max(0.6, 1 - (dauerMin - 600) / 300);
+  const kern = min(t.schlaf_kern_min), tief = min(t.schlaf_tief_min), rem = min(t.schlaf_rem_min);
+  const phasenMin = (kern || 0) + (tief || 0) + (rem || 0);
+  const phasen = phasenMin >= dauerMin / 2 ? clamp01(((tief || 0) + (rem || 0)) / phasenMin / 0.4) : null;
+  const beginne = list.slice(-7).map(x => num(x.schlaf_beginn_min, { min: -720, max: 840, dec: 0 })).filter(v => v != null);
+  const streuung = beginne.length >= 3 ? sd(beginne) : null;
+  const regel = streuung == null ? null : clamp01(1 - streuung / 90);
+  const teile = [[dauer, 0.5], [phasen, 0.25], [regel, 0.25]].filter(([v]) => v != null);
+  const w = teile.reduce((a, [, g]) => a + g, 0);
+  return {
+    wert: Math.round(100 * teile.reduce((a, [v, g]) => a + v * g, 0) / w),
+    dauer, phasen, regel,
+    dauer_min: dauerMin, tief_rem_anteil: phasen == null ? null : Math.round(((tief || 0) + (rem || 0)) / phasenMin * 100) / 100,
+    streuung_min: streuung == null ? null : Math.round(streuung), naechte: beginne.length
+  };
+}
+
+/** Antwort von healthLesen → Werte für die Startseite (heute). Fehlende Werte bleiben null – nichts wird geschätzt. */
+export function todayHealth(res, now = new Date()) {
+  const tag = localDay(now);
+  const tage = Array.isArray(res?.tage) ? res.tage : [];
+  const t = tage.find(x => x?.datum === tag) || {};
+  const schlaf = min(t.schlaf_min);
+  return {
+    tag,
+    schritte: num(t.schritte, HEALTH_FIELDS.schritte),
+    kcal: num(t.aktive_energie, HEALTH_FIELDS.aktive_energie),
+    schlaf_min: schlaf || null,
+    phasen: schlaf ? { kern: min(t.schlaf_kern_min), tief: min(t.schlaf_tief_min), rem: min(t.schlaf_rem_min), wach: min(t.schlaf_wach_min) } : null,
+    index: sleepIndex(tage, tag)
+  };
+}
+
+/** Quellen in Apple Health (Apps und Geräte) zusammenführen: {name, bundle, zuletzt}, höchstens 40, neueste zuerst. */
+export function mergeQuellen(alt, neu, now = new Date()) {
+  const by = new Map();
+  for (const q of Array.isArray(alt) ? alt : []) if (q?.bundle) by.set(String(q.bundle), { name: String(q.name || '').slice(0, 80), bundle: String(q.bundle).slice(0, 200), zuletzt: q.zuletzt || null });
+  for (const q of Array.isArray(neu) ? neu : []) if (q?.bundle) by.set(String(q.bundle), { name: String(q.name || '').slice(0, 80), bundle: String(q.bundle).slice(0, 200), zuletzt: now.toISOString() });
+  return [...by.values()].sort((a, b) => String(b.zuletzt || '').localeCompare(String(a.zuletzt || ''))).slice(0, 40);
 }

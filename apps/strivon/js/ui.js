@@ -1,17 +1,15 @@
 // UI-Bausteine: Icons, Escaping, Toasts, Sheets, Dialoge, Ringe, Diagramme.
 // Alle Nutzer-/Fremddaten werden escaped (esc) bevor sie in HTML-Strings landen.
+import { isNative, haptic as nativeHaptic } from './native.js';
 
 export function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-export const $ = (s, r = document) => r.querySelector(s);
-export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 const P = {
   home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   dumbbell: '<path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/>',
   food: '<path d="M12 7.6c-1.7-1.1-5.3-1.4-6.6 1.8-1.5 3.6.5 9 3.4 10.6 1.3.7 2.1.2 3.2.2s1.9.5 3.2-.2c2.9-1.6 4.9-7 3.4-10.6-1.3-3.2-4.9-2.9-6.6-1.8z"/><path d="M12 7.6c-.1-1.6.3-3 1.3-4.1"/><path d="M13.4 5.6c.7-1.4 2.2-2 3.6-1.7-.4 1.5-1.8 2.3-3.6 1.7z"/>',
-  bowl: '<path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z"/><path d="M8 20h8"/><path d="M9 8.5c0-1.5 1.2-2 1.2-3.5M13 8.5c0-1.5 1.2-2 1.2-3.5"/>',
   chat: '<path d="M4.5 5h15A1.5 1.5 0 0 1 21 6.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17h-1A1.5 1.5 0 0 1 3 15.5v-9A1.5 1.5 0 0 1 4.5 5z"/><path d="M8 10h8M8 13h5"/>',
   pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
   send: '<path d="M4 12 20 4l-5 16-3-7z"/><path d="m12 13 8-9"/>',
@@ -74,7 +72,6 @@ const P = {
   help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.8-2.4 2.2-2.4 3.8M12 17h.01"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/><path d="M12 8v4l3 2"/>',
   grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
-  speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="m4.5 7.5 7.5 6 7.5-6"/>',
   bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
   logout: '<path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h7"/><path d="M11 12h9.5M17 8.5l3.5 3.5-3.5 3.5"/>'
@@ -213,7 +210,11 @@ export function reducedMotion() {
   return document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function haptic(ms = 12) { try { navigator.vibrate && navigator.vibrate(ms); } catch { /* nicht verfügbar */ } }
+/** Kurzes Vibrieren: in der iOS-App über die Taptic Engine (kurz = leicht, lang/Muster = mittel), sonst navigator.vibrate. */
+export function haptic(ms = 12) {
+  if (isNative()) { nativeHaptic(Array.isArray(ms) || ms >= 40 ? 'MEDIUM' : 'LIGHT'); return; }
+  try { navigator.vibrate && navigator.vibrate(ms); } catch { /* nicht verfügbar */ }
+}
 
 /** Datei lesen (Text oder DataURL). */
 export function readFile(file, as = 'text') {

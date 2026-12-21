@@ -2,7 +2,7 @@
 // Startet die App nach dem ersten Besuch auch ohne Internet. Alle Pfade sind relativ zum Ordner der App,
 // damit es unter „/“ und unter „/strivon/“ gleich funktioniert. Daten der Nutzer:innen liegen nicht hier,
 // sondern im Speicher des Browsers (localStorage) – der Service Worker speichert nur die App-Dateien.
-const VERSION = '7cc02dbcb3e8';
+const VERSION = '11a78731a521';
 const PRECACHE = [
 "./",
 "manifest.webmanifest",
@@ -22,6 +22,7 @@ const PRECACHE = [
 "css/strivon-coach.css",
 "js/app.js",
 "js/bodymap.js",
+"js/brands.js",
 "js/coachbuddy.js",
 "js/coachfigure.js",
 "js/coachtour.js",
@@ -31,6 +32,7 @@ const PRECACHE = [
 "js/core/coachkb.js",
 "js/core/correlate.js",
 "js/core/cycle.js",
+"js/core/erinnerungen.js",
 "js/core/gpx.js",
 "js/core/insights.js",
 "js/core/mealcalc.js",
@@ -88,12 +90,15 @@ const PRECACHE = [
 "js/views/exercise.js",
 "js/views/extras.js",
 "js/views/goals.js",
+"js/views/groups.js",
 "js/views/health.js",
+"js/views/healthtoday.js",
 "js/views/insights.js",
 "js/views/mealscan.js",
 "js/views/nutri-ai.js",
 "js/views/nutri-overview.js",
 "js/views/nutrition.js",
+"js/views/onboarding.js",
 "js/views/planimport.js",
 "js/views/profile.js",
 "js/views/rungoal.js",
@@ -104,7 +109,6 @@ const PRECACHE = [
 "js/views/today.js",
 "js/views/tools.js",
 "js/views/training.js",
-"js/views/welcome.js",
 "fonts/inter-latin-ext.woff2",
 "fonts/inter-latin.woff2",
 "fonts/manrope-latin-ext.woff2",

@@ -7,25 +7,39 @@ import { app, prefs, setPrefs, plan, plannedFor, schedule, setSchedule, activeSe
 import { localDate, addDays, startOfWeek, weekdayMon0, WEEKDAYS, WEEKDAYS_LONG, parseLocalDate, isoWeek } from '../core/util.js';
 import { sessionSummary } from '../core/stats.js';
 import { recoveryScore } from '../core/recovery.js';
-import { nutritionCards } from './nutri-overview.js';
+import { entriesFor, goalsFor, arc } from './nutri-overview.js';
+import { totals } from '../core/nutrition.js';
+import { goalsSheet } from './goals.js';
 import { streak, levelFor, totalXP } from '../core/xp.js';
 import { fmtDuration } from '../core/units.js';
-import { syncChip, bindSync, delegate, aiAvailable } from './common.js';
-import { go } from '../main.js';
+import { syncChip, bindSync, delegate } from './common.js';
 import { hintCards, dismissHint, hintSheet } from './extras.js';
 import { runPlanTodayCard, runPlanCalendarItems, hasRunSession } from './rungoal.js';
 import { insightHint } from './insights.js';
 import { weeklyCard } from './coachx.js';
+import { healthTodaySlot, mountHealthToday } from './healthtoday.js';
+import { groupRow, bindGroups, progressGroup, bodyGroup, coachGroup } from './groups.js';
+import { einnahmenAm, icsEinnahmen, hatErinnerung } from '../core/erinnerungen.js';
 
 const CARDS = {
-  today: 'Heutige Einheit', week: 'Diese Woche', recovery: 'Erholung', nutrition: 'Ernährung heute', quick: 'Bereiche', trend: 'Langfristiger Trend', streak: 'Serie & Level'
+  today: 'Heutige Einheit', nutrition: 'Ernährung heute', week: 'Diese Woche', quick: 'Bereiche', recovery: 'Erholung', trend: 'Langfristiger Trend', streak: 'Serie & Level'
 };
+/** Kompakte Startseite: nur das Wichtigste; Erholung, Trend und Serie lassen sich unter „Startseite anpassen“ zuschalten. */
+const COMPACT = ['today', 'nutrition', 'week', 'quick'];
 const PRESETS = {
-  gym: ['today', 'week', 'trend', 'quick', 'streak'],
-  endurance: ['today', 'week', 'recovery', 'quick', 'trend'],
-  hybrid: ['today', 'nutrition', 'week', 'recovery', 'quick', 'trend', 'streak'],
-  wellbeing: ['today', 'nutrition', 'recovery', 'quick', 'streak']
+  gym: ['today', 'week', 'quick'],
+  endurance: ['today', 'week', 'recovery', 'quick'],
+  hybrid: COMPACT,
+  wellbeing: ['today', 'nutrition', 'recovery', 'quick']
 };
+/** Einmalig: bestehende Startseiten auf die kompakte Auswahl kürzen (Wunsch: weniger, übersichtlicher). */
+function compactOnce() {
+  if (store.meta('dashKompakt', false)) return;
+  const cur = prefs().dashboard || [];
+  const next = COMPACT.filter(k => k === 'quick' || cur.includes(k) || k === 'today');
+  setPrefs({ dashboard: next });
+  store.setMeta('dashKompakt', true);
+}
 
 function minutesByDay(from, n) {
   const out = {};
@@ -51,15 +65,14 @@ function todayCard() {
     const nextD = [1, 2, 3, 4, 5, 6, 7].map(i => addDays(t, i)).find(d => plannedFor(d)?.day);
     const nx = nextD ? plannedFor(nextD) : null;
     return `<div class="card hero"><p class="kicker">HEUTE</p><h2 style="margin-top:6px">${pf?.skipped ? 'Ausgelassen – ganz ohne Strafe' : 'Ruhetag'}</h2><p class="muted" style="margin-top:6px">${nx ? `Nächste Einheit: ${WEEKDAYS_LONG[weekdayMon0(nextD)]}${nx.time ? ` um ${esc(nx.time)} Uhr` : ''} – ${esc(nx.day.title)}` : 'Erholung gehört zum Plan.'}</p>
-      <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="free">Trotzdem trainieren</button>${mod('endurance') ? '<a class="btn ghost" href="#endurance-add">Aktivität erfassen</a>' : ''}</div>
-      ${!Object.keys(schedule().times).length ? `<button class="linkbtn small" data-act="times" style="margin-top:6px">${icon('clock', 'width="14" height="14"')} Trainingszeiten festlegen</button>` : ''}</div>`;
+      <div class="row" style="margin-top:14px"><button class="btn ghost" data-act="free">Trotzdem trainieren</button>${mod('endurance') ? '<a class="btn ghost" href="#endurance-add">Aktivität erfassen</a>' : ''}</div></div>`;
   }
   const d = pf.day;
   const isStrength = d.type === 'strength' || d.type === 'mobility';
   return `<div class="card hero"><div class="row between"><p class="kicker">HEUTE${pf.time ? ` · ${esc(pf.time)} UHR` : ''}${pf.moved ? ' · VERSCHOBEN' : ''}</p><span class="pill">${icon('clock', 'width="13" height="13"')} ca. ${d.est_min} min</span></div>
     <div class="row between" style="margin-top:6px;align-items:flex-end"><div><h2>${esc(d.title)}</h2><p class="muted small" style="margin-top:4px">${isStrength ? `${d.exercises.length} Übungen · ${d.exercises.slice(0, 3).map(pe => esc(V(pe.variant_id)?.name || '')).join(', ')}${d.exercises.length > 3 ? ' …' : ''}` : esc(d.endurance.segments.map(s => s.label).join(' · '))}</p></div>
     ${isStrength ? `<button class="btn primary" data-act="start" data-day="${esc(d.id)}">${icon('play')}Start</button>` : `<a class="btn primary" href="#endurance-add">${icon('plus')}Erfassen</a>`}</div>
-    <div class="row" style="margin-top:12px"><button class="linkbtn small" data-act="short">Weniger Zeit?</button><button class="linkbtn small" data-act="skip">Heute auslassen</button><button class="linkbtn small" data-act="move">Auf morgen</button>${!Object.keys(schedule().times).length ? '<button class="linkbtn small" data-act="times">Trainingszeiten festlegen</button>' : ''}</div></div>`;
+    <button class="linkbtn small" data-act="adjust" style="margin-top:10px">${icon('edit', 'width="14" height="14"')} Heute anpassen</button></div>`;
 }
 
 /** Trainingszeiten je Wochentag + Ort. Ehrlich: keine automatische Standort-Erkennung in dieser Version. */
@@ -111,22 +124,36 @@ function recoveryCard() {
   return `<a class="card link" href="#health"><div class="row between"><div><h3>Erholung</h3><p class="small muted" style="margin-top:4px">${esc(r.band)}</p><p class="tiny" style="margin-top:6px">Quelle: manuelle Einträge · Modell ${r.version} · Sicherheit ${Math.round(r.confidence * 100)} %</p></div>${ring(r.score / 100, { size: 76, label: String(r.score), title: `Erholung ${r.score} von 100` })}</div></a>`;
 }
 
+/** Ernährung kompakt: Kalorienring + drei Makro-Balken in einer Karte, ein Knopf zum Erfassen. */
+const MACRO_BARS = [['protein', 'Protein', 'var(--m-protein)'], ['carbs', 'Kohlenhydrate', 'var(--m-carbs)'], ['fat', 'Fett', 'var(--m-fat)']];
 function nutritionCard() {
   if (!mod('nutrition')) return '';
   const p = prefs();
   if (!p.showEnergy && !p.showMacros) return '';
-  return `<section class="n-home" aria-label="Ernährung heute"><div class="row between"><h2>Ernährung heute</h2><a class="btn small ghost" href="#nutrition">Öffnen${icon('right')}</a></div>
-    ${nutritionCards(localDate(), undefined, undefined, undefined, p)}
-    <div class="row" style="margin-top:10px"><a class="btn small" href="#nutrition-add">${icon('plus')}Essen erfassen</a>${aiAvailable() ? `<label class="btn small">${icon('camera')}Foto<input type="file" accept="image/*" capture="environment" data-nphoto hidden></label>` : ''}</div></section>`;
+  const d = localDate(), es = entriesFor(d), t = totals(es), g = goalsFor(d);
+  const kcal = t.kcal.value ?? 0, gk = g.kcal || null;
+  const kcalTxt = gk ? (kcal <= gk ? `<b class="tnum">${fmtInt(gk - kcal)}</b><span>kcal übrig</span>` : `<b class="tnum">${fmtInt(kcal - gk)}</b><span>kcal über Ziel</span>`) : `<b class="tnum">${fmtInt(kcal)}</b><span>kcal gegessen</span>`;
+  return `<section class="card td-nutri" aria-label="Ernährung heute"><a class="td-nlink" href="#nutrition">
+      ${p.showEnergy !== false ? `<span class="nring td-nring" role="img" aria-label="${gk ? `${Math.round(Math.min(9.99, kcal / gk) * 100)} % des Kalorienziels` : 'kein Kalorienziel'}">${arc(gk ? kcal / gk : 0, 64, 7, 'var(--accent)')}<span class="td-nk">${kcalTxt}</span></span>` : ''}
+      ${p.showMacros !== false ? `<span class="td-macros">${MACRO_BARS.map(([k, n, col]) => { const v = t[k].value ?? 0, gm = g[k] || null; return `<span class="td-m"><span class="row between nowrap"><span>${n}</span><span class="tnum">${fmtInt(v)}${gm ? ` / ${gm}` : ''} g</span></span><span class="hbar"><i style="width:${gm ? Math.round(Math.min(1, v / gm) * 100) : 0}%;background:${col}"></i></span></span>`; }).join('')}</span>` : ''}
+    </a>
+    <div class="row between" style="margin-top:10px"><a class="btn small" href="#nutrition-add">${icon('plus')}Essen erfassen</a>${gk ? '' : '<button class="linkbtn small" data-act="ngoals">Ziel festlegen</button>'}</div></section>`;
 }
+const fmtInt = v => Math.round(v).toLocaleString('de-DE');
 
-function quickCard() {
-  const items = [
-    mod('endurance') && ['endurance', 'run', 'Ausdauer'], mod('health') && ['health', 'heart', 'Gesundheit'], mod('coach') && ['coach', 'chat', 'Coach'],
-    ['calendar', 'calendar', 'Kalender'], ['analysis', 'body', 'Muskelkarte'], ['library', 'cube', 'Übungen']
-  ].filter(Boolean);
-  return `<div class="card"><h3>Bereiche</h3><div class="grid3" style="margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(96px,1fr))">${items.map(([r, ic, n]) => `<a class="tile" href="#${r}" style="text-decoration:none;color:inherit;display:grid;gap:6px;justify-items:start">${icon(ic, 'width="22" height="22" style="color:var(--accent)"')}<b class="small">${n}</b></a>`).join('')}</div></div>`;
+/** Planen: Kalender, Zeiten, Laufziel, Ausdauer. */
+function planGroup() {
+  return {
+    key: 'planen', icon: 'calendar', title: 'Planen', items: () => [
+      { href: '#calendar', icon: 'calendar', title: 'Kalender', sub: 'Training und Nahrungsergänzung' },
+      { run: () => scheduleSheet(), icon: 'clock', title: 'Trainingszeiten', sub: Object.keys(schedule().times).length ? 'Zeiten je Wochentag ändern' : 'Noch nicht festgelegt' },
+      { href: '#laufziel', icon: 'run', title: 'Laufziel', sub: store.meta('runPlan', null)?.weeks ? 'Plan aktiv · Fortschritt' : 'z. B. 10 km bis zu einem Datum' },
+      mod('endurance') && { href: '#endurance', icon: 'bolt', title: 'Ausdauer', sub: 'Aktivitäten und Wettkampfplan' }
+    ]
+  };
 }
+const homeGroups = () => [planGroup(), bodyGroup(), coachGroup(), progressGroup()];
+function quickCard() { return groupRow(homeGroups(), 'Bereiche'); }
 
 function trendCard() {
   const t = localDate(), ws = startOfWeek(t);
@@ -154,18 +181,19 @@ function streakCard() {
   return `<a class="card link" href="#progress"><div class="row between"><div class="metric"><b>${s.days} ${s.days === 1 ? 'Tag' : 'Tage'}</b><span>Serie (Ruhetage zählen)</span></div><div class="metric" style="text-align:right"><b>Level ${L.level}</b><span>${xp} XP</span></div></div><div class="hbar" style="margin-top:12px"><i style="width:${Math.round(L.progress * 100)}%"></i></div></a>`;
 }
 
-/** Erste Karte und die Ernährungs-Übersicht volle Breite, alle anderen im Raster. */
+/** Erste Karte, Ernährung und Bereiche volle Breite, alle anderen im Raster. */
 function layout(cards, renderCard) {
   const out = []; let grid = [];
-  let hints = runPlanTodayCard() + hintCards(2) + insightHint(); // Hinweise (Plateau, Balance, Kraftziel) direkt nach der ersten Karte
+  let hints = runPlanTodayCard() + (hintCards(1) || insightHint()); // höchstens ein Hinweis (Plateau, Balance, Kraftziel …) nach der ersten Karte
   const flush = () => { if (grid.length) out.push(`<div class="grid2">${grid.join('')}</div>`); grid = []; };
-  cards.forEach((k, i) => { const html = renderCard(k); if (!html) return; if (i === 0 || k === 'nutrition') { flush(); out.push(html); } else grid.push(html); if (hints) { flush(); out.push(hints); hints = ''; } });
+  cards.forEach((k, i) => { const html = renderCard(k); if (!html) return; if (i === 0 || k === 'nutrition' || k === 'quick') { flush(); out.push(html); } else grid.push(html); if (hints) { flush(); out.push(hints); hints = ''; } });
   if (hints) out.push(hints);
   flush();
   return out.join('');
 }
 
 export function today(el) {
+  compactOnce();
   const p = prefs();
   const name = store.meta('social', {})?.display_name || store.meta('account', null)?.name || cap.server?.user?.name || '';
   const cards = (p.dashboard || []).filter(k => CARDS[k]);
@@ -173,37 +201,52 @@ export function today(el) {
   const draw = () => {
     const sc = store.status.mode === 'cloud' && !store.status.pending && !store.status.loading && store.status.online !== false ? '' : syncChip(); // nur bei Problemen
     el.innerHTML = `<header class="pagehead home-head"><div class="grow"><p class="muted">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${greeting()}${name ? `, ${esc(name)}` : ''}</h1>${sc ? `<div style="margin-top:8px">${sc}</div>` : ''}</div><div class="home-actions">${headStreak()}<a class="avatar-btn" href="#profile" aria-label="Profil und Einstellungen">${name ? esc(name.trim()[0].toUpperCase()) : icon('user')}</a></div></header>
-      <div class="stack">${startPathCard()}${weeklyCard()}${layout(cards, renderCard)}<button class="btn ghost small" data-act="edit" style="justify-self:center">${icon('grid')}Startseite anpassen</button></div>`;
+      <div class="stack">${startPathCard()}${healthTodaySlot()}${weeklyCard()}${layout(cards, renderCard)}<button class="linkbtn small" data-act="edit" style="justify-self:center">Startseite anpassen</button></div>`;
   };
   draw();
   const offSync = bindSync(el);
+  const offHealth = mountHealthToday(el);
+  const offGroups = bindGroups(el, homeGroups);
   const offStore = store.on(c => { if (['sessions', 'meta', 'foodlog', 'metrics', 'activities', 'xp', '*'].includes(c)) draw(); });
   const off = delegate(el, {
-    nview: () => setPrefs({ nutriView: prefs().nutriView === 'eaten' ? 'left' : 'eaten' }),
-    ngoals: () => import('./nutrition.js').then(m => m.goalsSheet()),
-    times: () => scheduleSheet(),
+    ngoals: () => goalsSheet(),
     free: () => import('./session.js').then(m => m.startFree()),
     start: b => import('./tools.js').then(m => m.startDayAtPlace(b.dataset.day)),
     hintx: b => dismissHint(b.dataset.k),
     hintmore: b => hintSheet(b.dataset.k),
-    short: () => shortSheet(),
-    skip: async () => {
-      if (!await confirmDialog('Die heutige Einheit wird ausgelassen. Es gibt keine Strafe und sie wird nicht automatisch nachgeholt.', { ok: 'Auslassen' })) return;
-      const ov = { ...store.meta('overrides', {}) }; ov[localDate()] = { skip: true, reason: 'ausgelassen', at: new Date().toISOString() };
-      store.setMeta('overrides', ov); toast('Ausgelassen. Morgen geht es normal weiter.');
-    },
-    move: () => {
-      const t = localDate(), pf = plannedFor(t); if (!pf?.day) return;
-      const ov = { ...store.meta('overrides', {}) };
-      ov[t] = { skip: true, reason: 'verschoben auf morgen' };
-      ov[addDays(t, 1)] = { day_id: pf.day.id, from: t };
-      store.setMeta('overrides', ov); toast('Auf morgen verschoben. Ein ggf. geplanter Tag morgen wird dadurch ersetzt – im Kalender änderbar.');
-    },
+    adjust: () => adjustSheet(),
     edit: () => editDashboard(),
     startpath: () => startPathSheet()
   });
-  el.addEventListener('change', e => { if (e.target.matches('[data-nphoto]')) { const f = e.target.files?.[0]; e.target.value = ''; if (f) { go('nutrition'); import('./nutrition.js').then(m => m.photoAI(f)); } } });
-  return () => { off(); offStore(); offSync(); };
+  return () => { off(); offStore(); offSync(); offHealth(); offGroups(); };
+}
+
+/** „Heute anpassen“: kürzer, verschieben, auslassen, Zeiten – ein Fenster statt vier Knöpfe. */
+function adjustSheet() {
+  const s = openSheet(`<div class="list grp-list">
+    <button class="li" data-a="short"><span class="thumb">${icon('timer')}</span><span class="grow"><span class="ttl">Weniger Zeit</span><br><span class="sub">Kürzer trainieren, der Kern bleibt</span></span>${icon('right')}</button>
+    <button class="li" data-a="move"><span class="thumb">${icon('calendar')}</span><span class="grow"><span class="ttl">Auf morgen verschieben</span></span>${icon('right')}</button>
+    <button class="li" data-a="skip"><span class="thumb">${icon('x')}</span><span class="grow"><span class="ttl">Heute auslassen</span><br><span class="sub">Ohne Strafe</span></span>${icon('right')}</button>
+    <button class="li" data-a="times"><span class="thumb">${icon('clock')}</span><span class="grow"><span class="ttl">Trainingszeiten</span><br><span class="sub">Uhrzeit je Wochentag</span></span>${icon('right')}</button></div>`, { title: 'Heute anpassen' });
+  s.el.addEventListener('click', e => {
+    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    s.close();
+    ({ short: shortSheet, times: scheduleSheet, skip: skipToday, move: moveToday })[a]();
+  });
+}
+
+async function skipToday() {
+  if (!await confirmDialog('Die heutige Einheit wird ausgelassen. Es gibt keine Strafe und sie wird nicht automatisch nachgeholt.', { ok: 'Auslassen' })) return;
+  const ov = { ...store.meta('overrides', {}) }; ov[localDate()] = { skip: true, reason: 'ausgelassen', at: new Date().toISOString() };
+  store.setMeta('overrides', ov); toast('Ausgelassen. Morgen geht es normal weiter.');
+}
+
+function moveToday() {
+  const t = localDate(), pf = plannedFor(t); if (!pf?.day) return;
+  const ov = { ...store.meta('overrides', {}) };
+  ov[t] = { skip: true, reason: 'verschoben auf morgen' };
+  ov[addDays(t, 1)] = { day_id: pf.day.id, from: t };
+  store.setMeta('overrides', ov); toast('Auf morgen verschoben. Ein ggf. geplanter Tag morgen wird dadurch ersetzt – im Kalender änderbar.');
 }
 
 function shortSheet() {
@@ -260,27 +303,29 @@ export function calendar(el) {
     const actByDate = new Map(); for (const a of activities()) (actByDate.get(a.date) || actByDate.set(a.date, []).get(a.date)).push(a);
     const cell = d => {
       const pf = plannedFor(d); const ds = sessByDate.get(d) || [], da = actByDate.get(d) || [];
-      const dots = [...ds.map(() => '<i></i>'), ...da.map(() => '<i class="end"></i>'), pf?.day && !ds.length && !da.length && d >= t ? '<i class="plan"></i>' : '', !da.length && d >= t && hasRunSession(d) ? '<i class="plan rg-dot"></i>' : ''].join('');
+      const dots = [...ds.map(() => '<i></i>'), ...da.map(() => '<i class="end"></i>'), pf?.day && !ds.length && !da.length && d >= t ? '<i class="plan"></i>' : '', !da.length && d >= t && hasRunSession(d) ? '<i class="plan rg-dot"></i>' : '', d <= t && store.get('metrics', d)?.supps?.length ? '<i style="background:var(--warn)"></i>' : ''].join('');
       return `<button data-d="${d}" class="${d.slice(0, 7) !== cur ? 'out' : ''} ${d === t ? 'today' : ''}" aria-pressed="${d === sel}" aria-label="${parseLocalDate(d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}${pf?.day ? ', geplant: ' + pf.day.title : ''}${ds.length ? ', ' + ds.length + ' Training' : ''}"><span>${Number(d.slice(8))}</span><span class="dots">${dots}</span></button>`;
     };
     const pf = plannedFor(sel);
-    el.innerHTML = `<header class="pagehead"><div><h1>Kalender</h1><p>Geplante und tatsächliche Einheiten</p></div><div class="row"><button class="btn small" data-act="times">${icon('clock')}Trainingszeiten</button><button class="btn small ghost" data-act="ics">${icon('download')}Kalenderdatei (ICS)</button></div></header>
+    const supps = einnahmenAm(store.meta('supplements', []) || [], sel, store.get('metrics', sel)?.supps);
+    el.innerHTML = `<header class="pagehead"><div><h1>Kalender</h1><p>Training, Ausdauer und Nahrungsergänzung</p></div><div class="row"><button class="btn small" data-act="times">${icon('clock')}Trainingszeiten</button><button class="btn small ghost" data-act="ics">${icon('download')}Kalenderdatei (ICS)</button></div></header>
       <div class="grid2"><div class="card"><div class="row between" style="margin-bottom:10px"><button class="btn icon small ghost" data-act="prev" aria-label="Vorheriger Monat">${icon('left')}</button><h3>${first.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h3><button class="btn icon small ghost" data-act="next" aria-label="Nächster Monat">${icon('right')}</button></div>
         <div class="cal">${WEEKDAYS.map(w => `<span class="h">${w}</span>`).join('')}${days.map(cell).join('')}</div>
-        <div class="legend" style="margin-top:12px"><span><i style="background:var(--accent)"></i>Training</span><span><i style="background:var(--info)"></i>Ausdauer</span><span><i style="border:1.5px solid var(--ink3)"></i>geplant</span></div></div>
+        <div class="legend" style="margin-top:12px"><span><i style="background:var(--accent)"></i>Training</span><span><i style="background:var(--info)"></i>Ausdauer</span><span><i style="border:1.5px solid var(--ink3)"></i>geplant</span><span><i style="background:var(--warn)"></i>Nahrungsergänzung</span></div></div>
       <div class="card"><h3>${parseLocalDate(sel).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
         <div class="list" style="margin-top:8px">
         ${(sessByDate.get(sel) || []).map(s => `<a class="li" href="#hist-${esc(s.id)}"><span class="thumb">${icon('dumbbell')}</span><span class="grow"><span class="ttl">${esc(s.title)}</span><br><span class="sub">${fmtDuration(sessionSummary(s, app.byId).duration_sec)} · erledigt</span></span>${icon('right')}</a>`).join('')}
         ${(actByDate.get(sel) || []).map(a => `<a class="li" href="#act-${esc(a.id)}"><span class="thumb">${icon(DAYTYPE_ICON[a.sport] || 'route')}</span><span class="grow"><span class="ttl">${esc(a.title)}</span><br><span class="sub">${fmtDuration(a.duration_sec)}</span></span>${icon('right')}</a>`).join('')}
         ${pf?.day ? `<div class="li" style="cursor:default"><span class="thumb">${icon(DAYTYPE_ICON[pf.day.type] || 'dumbbell')}</span><span class="grow"><span class="ttl">${esc(pf.day.title)}</span><br><span class="sub">geplant${pf.time ? ` · ${esc(pf.time)} Uhr` : ''} · ca. ${pf.day.est_min} min${pf.moved ? ' · verschoben' : ''}</span></span>${sel >= t ? `<button class="btn small ghost" data-act="dtime">${icon('clock')}${pf.time ? 'Zeit ändern' : 'Uhrzeit'}</button>` : ''}</div>` : pf?.skipped ? `<p class="small muted" style="padding:10px 0">Ausgelassen/verschoben.</p>` : ''}
         ${runPlanCalendarItems(sel)}
-        ${!pf?.day && !hasRunSession(sel) && !(sessByDate.get(sel) || []).length && !(actByDate.get(sel) || []).length ? '<p class="small muted" style="padding:10px 0">Nichts geplant.</p>' : ''}
+        ${supps.map(x => { const inner = `<span class="thumb">${icon(x.genommen ? 'check' : 'clock')}</span><span class="grow"><span class="ttl">${esc(x.name)}${x.dose ? ` · ${esc(x.dose)}` : ''}</span><br><span class="sub">${x.zeiten.length ? `${x.zeiten.join(', ')} Uhr · ` : ''}${x.genommen ? 'genommen ✓' : sel < t ? 'nicht abgehakt' : 'Nahrungsergänzung'}</span></span>`; return sel === t ? `<a class="li" href="#nutrition">${inner}${icon('right')}</a>` : `<div class="li" style="cursor:default">${inner}</div>`; }).join('')}
+        ${!pf?.day && !hasRunSession(sel) && !(sessByDate.get(sel) || []).length && !(actByDate.get(sel) || []).length && !supps.length ? '<p class="small muted" style="padding:10px 0">Nichts geplant.</p>' : ''}
         </div>
         ${sel >= t && plan() ? `<div class="row" style="margin-top:12px">${pf?.day ? `<button class="btn small" data-act="mv">Verschieben</button><button class="btn small ghost" data-act="sk">Auslassen</button>` : `<button class="btn small" data-act="add">Einheit hierher legen</button>`}${store.meta('overrides', {})[sel] ? `<button class="btn small ghost" data-act="reset">Zurücksetzen</button>` : ''}</div>` : ''}
       </div></div>`;
   };
   draw();
-  const offStore = store.on(c => { if (['sessions', 'meta', 'activities', '*'].includes(c)) draw(); });
+  const offStore = store.on(c => { if (['sessions', 'meta', 'activities', 'metrics', '*'].includes(c)) draw(); });
   el.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { sel = b.dataset.d; draw(); } });
   const off = delegate(el, {
     prev: () => { const d = parseLocalDate(cur + '-01'); d.setMonth(d.getMonth() - 1); cur = localDate(d).slice(0, 7); draw(); },
@@ -314,10 +359,11 @@ function pickDate(title, cb) {
 }
 
 async function exportICS() {
-  const p = plan(); if (!p) { toast('Kein Plan vorhanden.'); return; }
+  const p = plan(), supps = (store.meta('supplements', []) || []).filter(hatErinnerung);
+  if (!p && !supps.length) { toast('Kein Plan und keine Erinnerungen für Nahrungsergänzung vorhanden.'); return; }
   const t = localDate();
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//STRIVON//Trainingsplan//DE', 'CALSCALE:GREGORIAN'];
-  for (let i = 0; i < 56; i++) {
+  for (let i = 0; p && i < 56; i++) {
     const d = addDays(t, i); const pf = plannedFor(d); if (!pf?.day) continue;
     const ds = d.replace(/-/g, '');
     const sc = schedule(); const icsTxt = v => String(v).replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
@@ -332,7 +378,7 @@ async function exportICS() {
     if (pf.time && sc.remindMin) ev.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsTxt(`Zeit für dein Training: ${pf.day.title}`)}`, `TRIGGER:-PT${sc.remindMin}M`, 'END:VALARM');
     ev.push('END:VEVENT'); lines.push(...ev);
   }
-  lines.push('END:VCALENDAR');
+  lines.push(...icsEinnahmen(supps, { heute: t, stamp: `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z` }), 'END:VCALENDAR');
   const { saveFile } = await import('../platform.js');
   const r = await saveFile('strivon-plan.ics', lines.join('\r\n'), 'text/calendar');
   toast(r === 'saved' ? 'Kalenderdatei gespeichert.' : r === 'copied' ? 'Download nicht verfügbar – ICS in die Zwischenablage kopiert.' : 'Export nicht möglich.');

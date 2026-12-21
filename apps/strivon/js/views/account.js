@@ -1,10 +1,10 @@
-// Konto auf der eigenen Webseite (Dienst strivon-api): Anmeldung mit Apple, Google oder E-Mail-Code,
-// Konto-Verwaltung, tägliche Coach-Nachricht (Push) und Health-Import per iOS-Kurzbefehl.
-// Ehrlich: Was der Server nicht eingerichtet hat, wird nicht angeboten. Ohne Konto funktioniert alles lokal.
+// Konto (Dienst strivon-api): Anmelden mit Apple, Google, E-Mail oder Testcode, Konto-Verwaltung und tägliche
+// Coach-Nachricht. Angeboten wird nur, was der Server wirklich kann. Die Zustimmung zur Speicherung holt
+// die Einrichtung (onboarding.js) direkt nach der Anmeldung als eigenen Schritt ein.
 import { icon, esc, toast, confirmDialog, LOGO } from '../ui.js';
 import { store } from '../store.js';
 import { cap, standalone, refreshAccount, accountsAvailable, saveFile, native, pushAvailable } from '../platform.js';
-import { profile, consent, setConsent } from '../app.js';
+import { profile } from '../app.js';
 import { go } from '../main.js';
 import { pageHead, delegate } from './common.js';
 import { loadingBar } from '../loader.js';
@@ -20,19 +20,19 @@ const ERR = {
   email: 'Bitte eine gültige E-Mail-Adresse eingeben.',
   rate_limited: 'Zu viele Versuche – bitte in ein paar Minuten erneut.',
   mail: 'Die E-Mail konnte gerade nicht verschickt werden. Bitte später erneut versuchen.',
-  unavailable: 'Anmeldung ist auf diesem Server nicht eingerichtet.',
-  'nicht-eingerichtet': 'Dieser Anmeldeweg ist auf dem Server nicht eingerichtet.',
-  network: 'Server nicht erreichbar – bitte Internetverbindung prüfen.',
+  unavailable: 'Anmeldung gerade nicht möglich. Bitte später erneut versuchen.',
+  'nicht-eingerichtet': 'Dieser Anmeldeweg ist gerade nicht verfügbar.',
+  network: 'Keine Verbindung – bitte Internet prüfen und erneut versuchen.',
   falscher_code: 'Der Code stimmt nicht.',
   zu_viele_versuche: 'Zu viele falsche Codes. Bitte einen neuen Code anfordern.',
   abgelaufen: 'Die Anmeldung hat zu lange gedauert. Bitte erneut versuchen.',
   abgebrochen: 'Anmeldung abgebrochen.',
-  sitzung: 'Die Anmeldung konnte nicht zugeordnet werden (Cookies blockiert oder anderer Browser). Bitte erneut versuchen.',
+  sitzung: 'Die Anmeldung konnte nicht abgeschlossen werden. Bitte erneut versuchen.',
   anbieter: 'Der Anbieter hat die Anmeldung nicht bestätigt. Bitte erneut versuchen.',
   passwort_schwach: 'Das Passwort braucht mindestens 8 Zeichen.',
   email_vergeben: 'Für diese Adresse gibt es schon ein Konto – bitte anmelden.',
   falsche_daten: 'E-Mail oder Passwort stimmt nicht.',
-  push_denied: 'Benachrichtigungen sind für STRIVON nicht erlaubt (iPhone: Einstellungen › Mitteilungen › STRIVON; im Browser: Website-Einstellungen).',
+  push_denied: () => native() ? 'Mitteilungen sind für STRIVON nicht erlaubt (Einstellungen › Mitteilungen › STRIVON).' : 'Benachrichtigungen sind für STRIVON nicht erlaubt (Website-Einstellungen des Browsers).',
   apple_token: 'Apple hat die Anmeldung nicht bestätigt. Bitte erneut versuchen.',
   code: 'Die Anmeldung ist abgelaufen. Bitte erneut versuchen.',
   code_ungueltig: 'Diesen Testcode gibt es nicht. Bitte genau so eingeben, wie du ihn bekommen hast.',
@@ -40,30 +40,48 @@ const ERR = {
   'konto-gesperrt': 'Dieses Konto ist wegen Verstößen gegen die Community-Regeln gesperrt.', // Rückweg von Google/Apple
   push_unavailable: 'Mitteilungen sind auf diesem Gerät gerade nicht verfügbar.'
 };
-export function errText(e) {
-  const base = ERR[e?.code] || e?.message || 'Unbekannter Fehler.';
+function errText(e) {
+  const m = ERR[e?.code];
+  const base = (typeof m === 'function' ? m() : m) || e?.message || 'Unbekannter Fehler.';
   return e?.code === 'falscher_code' && Number.isFinite(e.rest) ? `${base} Noch ${e.rest} Versuch${e.rest === 1 ? '' : 'e'}.` : base;
 }
 
-/** Ergebnis der Rückkehr von Google/Apple (main.js setzt es beim Start). */
+/** Ergebnis der Rückkehr von Google/Apple im Web (main.js setzt es beim Start). */
 let lastLoginError = null;
 export function setLoginError(code) { lastLoginError = code; }
+
+// Gerade erst angelegtes Konto: Lehnt jemand danach die Speicherung ab, wird es wieder gelöscht (statt nur abgemeldet).
+const NEW_KEY = 'strivon.neuesKonto';
+function markNewAccount() { try { sessionStorage.setItem(NEW_KEY, '1'); } catch { /* */ } }
+export function isNewAccount() { try { return sessionStorage.getItem(NEW_KEY) === '1'; } catch { return false; } }
+export function clearNewAccount() { try { sessionStorage.removeItem(NEW_KEY); } catch { /* */ } }
 
 /** Wartet, bis main.js nach einer Konto-Änderung synchronisiert hat (Ereignis strivon:cloud). */
 function cloudSettled(ms = 15000) {
   return new Promise(r => { const t = setTimeout(r, ms); document.addEventListener('strivon:cloud', () => { clearTimeout(t); r(); }, { once: true }); });
 }
-/** Nach erfolgreicher Anmeldung: Fähigkeiten neu laden, Daten holen, weiter zu Heute bzw. zu den Fragen. */
-export async function afterLogin(bar, { consent: agreed = false, name = '' } = {}) {
+/** Nach erfolgreicher Anmeldung: Fähigkeiten neu laden, Daten holen, weiter zu Heute bzw. zur Einrichtung. */
+async function afterLogin(bar, { name = '' } = {}) {
   const settled = cloudSettled();
   await refreshAccount();
   bar?.set(0.6, 'Deine Daten werden geladen …').creep(0.9, 4000);
   await settled;
-  if (agreed) recordAccountConsent();
   if (name && !store.meta('account', null)?.name) store.setMeta('account', { ...(store.meta('account', null) || {}), name, created_at: store.meta('account', null)?.created_at || new Date().toISOString(), via: 'server' });
   if (bar) await bar.done();
-  toast(cap.server?.user?.email ? `Angemeldet als ${cap.server.user.email}` : 'Angemeldet.', { type: 'ok' });
   go(profile() ? 'today' : 'onboarding');
+}
+
+/** Abmelden ('logout', 'all') oder Konto löschen ('delete'), danach zurück zur Anmeldung. */
+export async function signOut(how, msg) {
+  try {
+    const S = await server();
+    await (how === 'delete' ? S.kontoLoeschen() : S.abmelden(how === 'all'));
+  } catch (e) { if (e?.status !== 401) { toast(errText(e), { type: 'err' }); return false; } }
+  store.disconnect({ forget: true });
+  await refreshAccount();
+  toast(msg, { type: 'ok' });
+  go('anmelden');
+  return true;
 }
 
 // ------------------------------------------------------------------ Konto-Pflicht
@@ -72,114 +90,105 @@ export function hasAccount() {
   if (standalone()) return !!cap.uid || (!!store.scope && store.scope !== 'local' && !!cap.server?.fehler);
   return !!cap.uid && !!(store.meta('account', null) || profile());
 }
-/** Zustimmung zur Speicherung auf dem Server – Pflicht beim Erstellen des Kontos (wird im Konto protokolliert). */
-export const ACCOUNT_CONSENT = 'Ich stimme zu, dass STRIVON meine Trainings-, Ernährungs-, Körper- und Gesundheitsdaten in meinem Konto auf dem Server speichert, damit ich sie auf jedem Gerät sehe. Die Daten werden verschlüsselt gespeichert und an niemanden weitergegeben.';
-function recordAccountConsent() { if (!consent('account')) setConsent('account', true); }
 
-// ------------------------------------------------------------------ Konto erstellen / Anmelden (#anmelden)
+// ------------------------------------------------------------------ Anmelden (#anmelden) – der Start der App
+// Ein Bildschirm ohne Scrollen: Logo, Apple/Google/E-Mail, darunter klein der Testcode (für Testkonten und die App-Prüfung).
 export function loginView(el) {
-  let mode = 'register', step = 'form', email = '', name = '', busy = false, agreed = false, showPw = false, info = null, tcode = '';
+  let step = 'start', mode = 'register', email = '', name = '', busy = false, showPw = false, info = null, tcode = '';
   let error = lastLoginError ? errText({ code: lastLoginError }) : null;
   lastLoginError = null;
   const P = () => cap.server?.providers || {};
-  const wrap = (inner) => `<div class="login"><div class="login-head"><div class="wordmark">${LOGO}</div>${inner}</div>`;
+  const app = native();
+  const note = () => error ? `<p class="note warn login-note" role="alert">${esc(error)}</p>` : '';
+  const back = (act = 'back') => `<button class="ob-back login-back" data-act="${act}" aria-label="Zurück" type="button">${icon('left')}</button>`;
+  const page = (cls, inner) => `<div class="login ${cls}">${inner}<div class="login-load"></div></div>`;
 
-  let pwKeep = ''; // nur im Speicher dieser Ansicht, damit ein Hinweis oder „Anzeigen“ das Eingetippte nicht löscht
+  let pwKeep = ''; // nur im Speicher dieser Ansicht, damit „Anzeigen“ oder ein Hinweis das Eingetippte nicht löscht
   const keepForm = () => {
     const f = el.querySelector('#lf-pw'); if (!f) return;
     const v = n => f.elements.namedItem(n)?.value; // nicht f.name: das ist das name-Attribut des Formulars
     if (v('email') != null) email = v('email').trim();
     if (v('name') != null) name = v('name').trim();
     if (v('passwort') != null) pwKeep = v('passwort');
-    const ok = el.querySelector('#lg-ok'); if (ok) agreed = ok.checked;
   };
   const draw = () => { keepForm(); drawInner(); const pw = el.querySelector('#lf-pw [name=passwort]'); if (pw && pwKeep) pw.value = pwKeep; };
   const drawInner = () => {
-    if (!cap.resolved) { el.innerHTML = `<div class="login"><div class="login-load"></div></div>`; loadingBar(el.querySelector('.login-load'), { label: 'Verbindung wird geprüft …', delay: 150 }); return; }
+    if (!cap.resolved) { el.innerHTML = page('login-start', ''); loadingBar(el.querySelector('.login-load'), { label: 'Verbindung wird geprüft …', delay: 150 }); return; }
     if (hasAccount() && step !== 'busy') { go(profile() ? 'today' : 'onboarding'); return; }
     if (!standalone()) return drawClaude();
-    if (!cap.server?.verfuegbar) {
-      el.innerHTML = wrap(`<h1>Konto nötig</h1><p class="muted">Für STRIVON brauchst du ein Konto. Der Konto-Server ist gerade nicht erreichbar${cap.server?.fehler === 'network' ? ' – bitte Internetverbindung prüfen' : ''}.</p></div>
-        <button class="btn primary block" data-act="retry">${icon('refresh')}Erneut versuchen</button>
-        <details class="faq"><summary>Hinweis für den Betreiber</summary><p class="small">Der Dienst strivon-api antwortet nicht unter /konto/status. Auf dem Server: <code>malinpaulainvestieren update</code>, danach <code>malinpaulainvestieren strivon konten</code>.</p></details></div>`);
+    const p = P();
+    const pwOK = p.passwort !== false && (p.passwort || p.email || p.google || p.apple);
+    const apple = app && !!cap.server?.ios?.apple_anmeldung; // „Mit Apple“ nur in der iOS-App, nie auf der Webseite
+    const anyWay = cap.server?.verfuegbar && (apple || p.google || pwOK || p.email || p.code);
+    if (step === 'start') {
+      el.innerHTML = page('login-start', `<div class="login-brand">${LOGO}<p class="login-claim">Trainieren. Essen. Erholen.</p></div>
+        <div class="login-actions">${note()}
+          ${anyWay ? `<div class="login-btns">
+            ${apple ? `<button class="btn block login-apple" data-act="applenativ" ${busy ? 'disabled' : ''}>${APPLE}Mit Apple fortfahren</button>` : ''}
+            ${p.google ? `<button class="btn block login-google" data-act="${app ? 'googlenativ' : 'google'}" ${busy ? 'disabled' : ''}>${GOOGLE}Mit Google fortfahren</button>` : ''}
+            ${pwOK || p.email ? `<button class="btn block login-mail" data-act="${pwOK ? 'email' : 'code'}" ${busy ? 'disabled' : ''}>${icon('mail')}Mit E-Mail fortfahren</button>` : ''}</div>
+            ${p.code ? `<button class="login-skip" data-act="testcode" type="button">Testcode eingeben</button>` : ''}`
+          : `<p class="muted login-off">${cap.server?.fehler === 'network' ? 'Keine Verbindung. Bitte Internet prüfen.' : 'STRIVON ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.'}</p>
+            <button class="btn primary block" data-act="retry">${icon('refresh')}Erneut versuchen</button>`}</div>`);
       return;
     }
-    const p = P(), pwOK = p.passwort !== false && (p.passwort || p.email || p.google || p.apple);
-    const reg = mode === 'register';
-    // iOS-App: „Mit Apple anmelden“ nativ und ganz oben (App-Store-Richtlinie 4.8); Google über den Browser
-    const app = native(), appleApp = app && !!cap.server?.ios?.apple_anmeldung;
-    const appleBtn = `<button class="btn block login-apple" data-act="${app ? 'applenativ' : 'apple'}" ${busy ? 'disabled' : ''}>${APPLE}${reg ? 'Mit Apple registrieren' : 'Mit Apple anmelden'}</button>`;
-    const providerBtns = `${!app && p.apple ? appleBtn : ''}
-        ${p.google ? `<button class="btn block login-google" data-act="${app ? 'googlenativ' : 'google'}" ${busy ? 'disabled' : ''}>${GOOGLE}${reg ? 'Mit Google registrieren' : 'Mit Google anmelden'}</button>` : ''}
-        ${p.email ? `<button class="btn block" data-act="code">${icon('mail')}${reg ? 'Mit E-Mail-Code registrieren' : 'Mit E-Mail-Code anmelden'}</button>` : ''}`;
-    const hasProv = (!app && p.apple) || p.google || p.email;
-    const appleTop = appleApp ? `<div class="login-btns">${appleBtn}</div>${pwOK || hasProv ? '<div class="login-or"><span>oder</span></div>' : ''}` : '';
-    const consentBox = reg ? `<label class="login-consent"><input type="checkbox" id="lg-ok" ${agreed ? 'checked' : ''}><span>${esc(ACCOUNT_CONSENT)} <a href="#help-legal">Datenschutz</a></span></label>` : '';
+    if (step === 'email') {
+      const reg = mode === 'register';
+      el.innerHTML = page('login-form', `${back()}<h1>${reg ? 'Konto erstellen' : 'Anmelden'}</h1>
+        <div class="seg login-seg" role="group" aria-label="Konto"><button type="button" data-act="register" aria-pressed="${reg}">Neu hier</button><button type="button" data-act="login" aria-pressed="${!reg}">Ich habe ein Konto</button></div>
+        ${note()}
+        <form id="lf-pw" class="stack" novalidate>
+          ${reg ? `<input class="input" name="name" autocomplete="given-name" placeholder="Vorname (optional)" aria-label="Vorname" value="${esc(name)}" maxlength="60">` : ''}
+          <input class="input" type="email" name="email" autocomplete="${reg ? 'email' : 'username'}" inputmode="email" autocapitalize="off" placeholder="E-Mail-Adresse" aria-label="E-Mail-Adresse" value="${esc(email)}" required>
+          <div class="login-pw"><input class="input" type="${showPw ? 'text' : 'password'}" name="passwort" autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="${reg ? 'Passwort (mind. 8 Zeichen)' : 'Passwort'}" aria-label="Passwort" minlength="${reg ? 8 : 1}" required><button type="button" class="btn ghost small" data-act="showpw" aria-label="${showPw ? 'Passwort verbergen' : 'Passwort anzeigen'}">${showPw ? 'Verbergen' : 'Anzeigen'}</button></div>
+          <button class="btn primary block" ${busy ? 'disabled' : ''}>${busy ? 'Einen Moment …' : reg ? 'Konto erstellen' : 'Anmelden'}</button>
+        </form>
+        ${!reg && cap.server?.passwort_reset ? `<button type="button" class="login-skip" data-act="forgot">Passwort vergessen?</button>` : ''}
+        ${p.email ? `<button type="button" class="login-skip" data-act="code">Lieber mit Code per E-Mail</button>` : ''}`);
+      return;
+    }
     if (step === 'code' || step === 'codeverify') {
-      el.innerHTML = wrap(`<h1>${step === 'codeverify' ? 'Code eingeben' : 'E-Mail-Code'}</h1><p class="muted">${step === 'codeverify' ? `Wir haben einen Code an <b>${esc(email)}</b> geschickt${info?.gueltig_min ? ` – gültig ${info.gueltig_min} Minuten` : ''}.` : 'Wir schicken dir einen Anmeldecode. Kein Passwort nötig.'}</p></div>
-        ${error ? `<p class="note warn" role="alert">${esc(error)}</p>` : ''}
-        ${step === 'code' ? `<form id="lf-mail" class="stack" novalidate><input class="input" type="email" name="email" autocomplete="email" inputmode="email" placeholder="E-Mail-Adresse" aria-label="E-Mail-Adresse" value="${esc(email)}" required>${consentBox}<button class="btn primary block" ${busy ? 'disabled' : ''}>${busy ? 'Wird gesendet …' : 'Code senden'}</button></form>`
+      el.innerHTML = page('login-form', `${back(step === 'codeverify' ? 'codeback' : 'back')}<h1>${step === 'codeverify' ? 'Code eingeben' : 'Code per E-Mail'}</h1>
+        <p class="muted">${step === 'codeverify' ? `Wir haben einen Code an <b>${esc(email)}</b> geschickt${info?.gueltig_min ? ` – gültig ${info.gueltig_min} Minuten` : ''}.` : 'Wir schicken dir einen Anmeldecode. Kein Passwort nötig.'}</p>
+        ${note()}
+        ${step === 'code' ? `<form id="lf-mail" class="stack" novalidate><input class="input" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" placeholder="E-Mail-Adresse" aria-label="E-Mail-Adresse" value="${esc(email)}" required><button class="btn primary block" ${busy ? 'disabled' : ''}>${busy ? 'Wird gesendet …' : 'Code senden'}</button></form>`
           : `<form id="lf-code" class="stack" novalidate><input class="input login-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Code" aria-label="Anmeldecode" required><button class="btn primary block" ${busy ? 'disabled' : ''}>${busy ? 'Wird geprüft …' : 'Bestätigen'}</button></form>
-          <button class="btn ghost small" data-act="resend" style="align-self:center">Neuen Code senden</button>`}
-        <div class="login-load"></div><button class="login-skip" data-act="back">Zurück</button></div>`);
+          <button class="login-skip" data-act="resend" type="button">Neuen Code senden</button>`}`);
       el.querySelector('input')?.focus(); return;
     }
     if (step === 'testcode') {
-      el.innerHTML = wrap(`<h1>Mit Testcode anmelden</h1><p class="muted">Für Testkonten: Gib den Zugangscode ein, den du bekommen hast. Beim ersten Mal wird dein Testkonto angelegt, danach meldet dich derselbe Code immer wieder in diesem Konto an.</p></div>
-        ${error ? `<p class="note warn" role="alert">${esc(error)}</p>` : ''}
-        <form id="lf-test" class="stack" novalidate><input class="input login-code login-testcode" name="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="40" placeholder="Testcode" aria-label="Testcode" value="${esc(tcode)}" required>
-          <label class="login-consent"><input type="checkbox" id="lg-ok" ${agreed ? 'checked' : ''}><span>${esc(ACCOUNT_CONSENT)} <a href="#help-legal">Datenschutz</a></span></label>
-          <button class="btn primary block" ${busy ? 'disabled' : ''}>${busy ? 'Einen Moment …' : 'Anmelden'}</button></form>
-        <div class="login-load"></div><button class="login-skip" data-act="back">Zurück</button></div>`);
+      el.innerHTML = page('login-form', `${back()}<h1>Testcode eingeben</h1>
+        <p class="muted">Für Testkonten: Derselbe Code meldet dich immer im selben Testkonto an.</p>
+        ${note()}
+        <form id="lf-test" class="stack" novalidate><input class="input login-code login-testcode" name="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="40" placeholder="STRV-XXXX-XXXX" aria-label="Testcode" value="${esc(tcode)}" required>
+          <button class="btn primary block" ${busy ? 'disabled' : ''}>${busy ? 'Einen Moment …' : 'Anmelden'}</button></form>`);
       el.querySelector('input')?.focus(); return;
     }
     if (step === 'forgot' || step === 'reset') {
-      el.innerHTML = wrap(`<h1>Passwort vergessen</h1><p class="muted">${step === 'reset' ? `Code an <b>${esc(email)}</b> geschickt. Gib ihn mit deinem neuen Passwort ein.` : 'Wir schicken dir einen Code an deine E-Mail-Adresse.'}</p></div>
-        ${error ? `<p class="note warn" role="alert">${esc(error)}</p>` : ''}
-        ${step === 'forgot' ? `<form id="lf-forgot" class="stack" novalidate><input class="input" type="email" name="email" autocomplete="email" placeholder="E-Mail-Adresse" aria-label="E-Mail-Adresse" value="${esc(email)}" required><button class="btn primary block" ${busy ? 'disabled' : ''}>Code senden</button></form>`
-          : `<form id="lf-reset" class="stack" novalidate><input class="input login-code" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code" aria-label="Code" required><input class="input" type="password" name="neu" autocomplete="new-password" placeholder="Neues Passwort (mind. 8 Zeichen)" aria-label="Neues Passwort" minlength="8" required><button class="btn primary block" ${busy ? 'disabled' : ''}>Passwort speichern</button></form>`}
-        <div class="login-load"></div><button class="login-skip" data-act="back">Zurück zur Anmeldung</button></div>`);
-      el.querySelector('input')?.focus(); return;
+      el.innerHTML = page('login-form', `${back('toemail')}<h1>Passwort vergessen</h1>
+        <p class="muted">${step === 'reset' ? `Code an <b>${esc(email)}</b> geschickt. Gib ihn mit deinem neuen Passwort ein.` : 'Wir schicken dir einen Code an deine E-Mail-Adresse.'}</p>
+        ${note()}
+        ${step === 'forgot' ? `<form id="lf-forgot" class="stack" novalidate><input class="input" type="email" name="email" autocomplete="email" autocapitalize="off" placeholder="E-Mail-Adresse" aria-label="E-Mail-Adresse" value="${esc(email)}" required><button class="btn primary block" ${busy ? 'disabled' : ''}>Code senden</button></form>`
+          : `<form id="lf-reset" class="stack" novalidate><input class="input login-code" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code" aria-label="Code" required><input class="input" type="password" name="neu" autocomplete="new-password" placeholder="Neues Passwort (mind. 8 Zeichen)" aria-label="Neues Passwort" minlength="8" required><button class="btn primary block" ${busy ? 'disabled' : ''}>Passwort speichern</button></form>`}`);
+      el.querySelector('input')?.focus();
     }
-    el.innerHTML = wrap(`<h1>${reg ? 'Konto erstellen' : 'Anmelden'}</h1><p class="muted">${reg ? 'Kostenlos. Deine Daten liegen sicher in deinem Konto und sind auf jedem Gerät gleich.' : 'Willkommen zurück! Melde dich mit deinem Konto an.'}</p></div>
-      ${error ? `<p class="note warn" role="alert">${esc(error)}</p>` : ''}
-      ${appleTop}
-      ${pwOK ? `<form id="lf-pw" class="stack" novalidate>
-        ${reg ? `<input class="input" name="name" autocomplete="given-name" placeholder="Vorname (optional)" aria-label="Vorname" value="${esc(name)}" maxlength="60">` : ''}
-        <input class="input" type="email" name="email" autocomplete="${reg ? 'email' : 'username'}" inputmode="email" placeholder="E-Mail-Adresse" aria-label="E-Mail-Adresse" value="${esc(email)}" required>
-        <div class="login-pw"><input class="input" type="${showPw ? 'text' : 'password'}" name="passwort" autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="${reg ? 'Passwort (mind. 8 Zeichen)' : 'Passwort'}" aria-label="Passwort" minlength="${reg ? 8 : 1}" required><button type="button" class="btn ghost small" data-act="showpw" aria-label="${showPw ? 'Passwort verbergen' : 'Passwort anzeigen'}">${showPw ? 'Verbergen' : 'Anzeigen'}</button></div>
-        ${consentBox}
-        <button class="btn primary block" ${busy ? 'disabled' : ''}>${busy ? 'Einen Moment …' : reg ? 'Konto erstellen' : 'Anmelden'}</button>
-        ${!reg && cap.server?.passwort_reset ? `<button type="button" class="btn ghost small" data-act="forgot" style="align-self:center">Passwort vergessen?</button>` : ''}
-      </form>` : ''}
-      ${hasProv ? `${pwOK ? '<div class="login-or"><span>oder</span></div>' : ''}<div class="login-btns">${providerBtns}</div>` : ''}
-      ${p.code ? `<button class="btn ghost block login-test" data-act="testcode" type="button">${icon('lock')}Mit Testcode anmelden</button>` : ''}
-      <div class="login-load"></div>
-      <button class="login-skip" data-act="mode">${reg ? 'Schon ein Konto? <b>Anmelden</b>' : 'Noch kein Konto? <b>Konto erstellen</b>'}</button>
-    </div>`);
   };
 
   // In Claude: Das Konto ist dein Claude-Konto (private Ablage, auf allen Geräten gleich) – kein eigenes Passwort.
   const drawClaude = () => {
-    if (!cap.uid) {
-      el.innerHTML = wrap(`<h1>Konto nötig</h1><p class="muted">STRIVON braucht ein Konto, damit deine Daten sicher gespeichert und auf jedem Gerät gleich sind. In Claude ist dein Claude-Konto dein STRIVON-Konto – die Anmeldung ist hier gerade nicht verfügbar.</p></div>
-        <button class="btn primary block" data-act="retry">${icon('refresh')}Erneut versuchen</button></div>`);
-      return;
-    }
-    el.innerHTML = wrap(`<h1>Konto erstellen</h1><p class="muted">Dein STRIVON-Konto wird mit deinem Claude-Konto verknüpft – kein extra Passwort. Deine Daten liegen in einer privaten Ablage, die nur du lesen kannst, und sind auf jedem Gerät gleich.</p></div>
-      ${error ? `<p class="note warn" role="alert">${esc(error)}</p>` : ''}
-      <form id="lf-claude" class="stack" novalidate>
-        <input class="input" name="name" autocomplete="given-name" placeholder="Vorname (optional)" aria-label="Vorname" value="${esc(name)}" maxlength="60">
-        <label class="login-consent"><input type="checkbox" id="lg-ok" ${agreed ? 'checked' : ''}><span>${esc(ACCOUNT_CONSENT.replace('auf dem Server', 'in meiner privaten Claude-Ablage'))}</span></label>
-        <button class="btn primary block">Konto erstellen</button></form></div>`);
+    el.innerHTML = page('login-start', `<div class="login-brand">${LOGO}<p class="login-claim">Trainieren. Essen. Erholen.</p></div>
+      <div class="login-actions">${note()}
+      ${cap.uid ? `<form id="lf-claude" class="stack" novalidate><p class="small muted login-off">Dein STRIVON-Konto wird mit deinem Claude-Konto verknüpft – kein extra Passwort.</p>
+          <input class="input" name="name" autocomplete="given-name" placeholder="Vorname (optional)" aria-label="Vorname" value="${esc(name)}" maxlength="60">
+          <button class="btn primary block">Los geht's</button></form>`
+        : `<p class="muted login-off">Die Anmeldung über dein Claude-Konto ist gerade nicht verfügbar.</p><button class="btn primary block" data-act="retry">${icon('refresh')}Erneut versuchen</button>`}</div>`);
   };
 
-  const needConsent = () => { agreed = !!el.querySelector('#lg-ok')?.checked; if (mode === 'register' && !agreed) { error = 'Bitte stimme der Speicherung in deinem Konto zu – ohne sie kann STRIVON deine Daten nicht speichern.'; draw(); return false; } return true; };
   const finish = async () => {
     const bar = loadingBar(el.querySelector('.login-load') || el, { label: 'Dein Konto wird eingerichtet …' });
     step = 'busy';
-    try { await afterLogin(bar, { consent: mode === 'register' || agreed, name }); }
-    finally { step = 'form'; }
+    try { await afterLogin(bar, { name }); }
+    finally { step = 'start'; }
   };
   const sendCode = async () => {
     busy = true; error = null; draw();
@@ -187,17 +196,27 @@ export function loginView(el) {
     busy = false; draw();
   };
   const okEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  // Anmeldung ohne Seitenwechsel (App mit Apple/Google, überall Passwort und Testcode); neue Konten merken
+  const loginWith = async fn => {
+    if (busy) return;
+    busy = true; error = null; draw();
+    try {
+      const r = await fn(await server());
+      busy = false;
+      if (r?.name && !name) name = r.name;
+      if (r?.neu) markNewAccount();
+      await finish();
+    } catch (e) { busy = false; if (e?.code !== 'abgebrochen') error = errText(e); draw(); }
+  };
 
   el.addEventListener('submit', async e => {
     e.preventDefault();
     if (busy) return;
     const f = e.target;
     if (f.id === 'lf-claude') {
-      if (!needConsent()) return;
       name = (f.elements.namedItem('name')?.value || '').trim();
       store.setMeta('account', { created_at: new Date().toISOString(), via: 'claude', name: name || null });
-      recordAccountConsent();
-      toast('Konto erstellt.', { type: 'ok' });
+      markNewAccount();
       go(profile() ? 'today' : 'onboarding');
       return;
     }
@@ -207,35 +226,25 @@ export function loginView(el) {
       if (!okEmail(email)) { error = ERR.email; draw(); return; }
       if (mode === 'register' && pw.length < 8) { error = ERR.passwort_schwach; draw(); return; }
       if (!pw) return;
-      if (!needConsent()) return;
-      busy = true; error = null; draw();
-      try {
-        const S = await server();
-        if (mode === 'register') await S.registrieren(email, pw, name); else await S.passwortAnmelden(email, pw);
-        busy = false; await finish();
-      } catch (err) { busy = false; error = errText(err); draw(); }
+      loginWith(async S => mode === 'register' ? { ...(await S.registrieren(email, pw, name)), neu: true } : S.passwortAnmelden(email, pw));
       return;
     }
     if (f.id === 'lf-mail') {
       email = f.email.value.trim();
       if (!okEmail(email)) { error = ERR.email; draw(); return; }
-      if (!needConsent()) return;
       sendCode();
       return;
     }
     if (f.id === 'lf-code') {
       const code = f.code.value.replace(/\s+/g, ''); if (!code) return;
-      busy = true; error = null; draw();
-      try { await (await server()).emailPruefen(email, code); busy = false; await finish(); }
-      catch (err) { busy = false; error = errText(err); draw(); }
+      loginWith(S => S.emailPruefen(email, code));
       return;
     }
     if (f.id === 'lf-test') {
       const S = await server();
       tcode = S.normCode(f.code.value);
       if (tcode.length < 4) { error = ERR.code_ungueltig; draw(); return; }
-      agreed = !!el.querySelector('#lg-ok')?.checked;
-      loginWith(() => S.codeAnmelden(tcode), { ask: false });
+      loginWith(() => S.codeAnmelden(tcode));
       return;
     }
     if (f.id === 'lf-forgot') {
@@ -247,59 +256,31 @@ export function loginView(el) {
     if (f.id === 'lf-reset') {
       const code = f.code.value, neu = f.neu.value;
       if (neu.length < 8) { error = ERR.passwort_schwach; draw(); return; }
-      busy = true; error = null; draw();
-      try { await (await server()).passwortZuruecksetzen(email, code, neu); busy = false; mode = 'login'; await finish(); }
-      catch (err) { busy = false; error = errText(err); draw(); }
+      mode = 'login';
+      loginWith(S => S.passwortZuruecksetzen(email, code, neu));
     }
   });
-  el.addEventListener('change', e => { if (e.target.id === 'lg-ok') { agreed = e.target.checked; if (agreed && error && /zustimme|stimme/.test(error)) { error = null; draw(); } } });
-  // Anmeldung ohne Seitenwechsel (iOS-App mit Apple/Google, überall mit Testcode) – in der App kommt die Sitzung
-  // direkt in den Schlüsselbund. Neues Konto ohne Häkchen: Zustimmung danach einholen, sonst wieder löschen.
-  const loginWith = async (fn, { ask = true } = {}) => {
-    if (busy || (ask && !needConsent())) return;
-    busy = true; error = null; draw();
-    try {
-      const r = await fn(await server());
-      busy = false;
-      if (r?.name && !name) name = r.name;
-      // Neues Konto über „Anmelden“ ohne Häkchen: Zustimmung jetzt einholen – ohne sie wird nichts gespeichert
-      if (r?.neu && !agreed) {
-        const ok = await confirmDialog(ACCOUNT_CONSENT, { ok: 'Zustimmen', title: 'Neues Konto' });
-        if (!ok) { try { await (await server()).kontoLoeschen(); } catch { /* */ } await refreshAccount(); error = 'Ohne Zustimmung kann STRIVON deine Daten nicht speichern – das neue Konto wurde wieder gelöscht.'; draw(); return; }
-        agreed = true;
-      }
-      await finish();
-    } catch (e) { busy = false; if (e?.code !== 'abgebrochen') error = errText(e); draw(); }
-  };
+  const to = s => () => { step = s; error = null; draw(); };
   const off = delegate(el, {
-    applenativ: () => loginWith(S => S.appleNativ()),
-    googlenativ: () => loginWith(S => S.webNativ('google')),
-    testcode: () => { agreed = !!el.querySelector('#lg-ok')?.checked; step = 'testcode'; error = null; draw(); },
-    apple: async () => { if (!needConsent()) return; rememberConsent(); (await server()).anmelden('apple'); },
-    google: async () => { if (!needConsent()) return; rememberConsent(); (await server()).anmelden('google'); },
-    code: () => { agreed = !!el.querySelector('#lg-ok')?.checked; step = 'code'; error = null; draw(); },
-    back: () => { step = 'form'; error = null; draw(); },
+    applenativ: () => { loginWith(S => S.appleNativ()); },
+    googlenativ: () => { loginWith(S => S.webNativ('google')); },
+    google: async () => (await server()).anmelden('google'),
+    email: to('email'), code: to('code'), testcode: to('testcode'),
+    back: to('start'), codeback: to('code'), toemail: to('email'),
+    register: () => { mode = 'register'; error = null; draw(); },
+    login: () => { mode = 'login'; error = null; draw(); },
     resend: () => sendCode(),
     forgot: () => { const v = el.querySelector('input[name=email]')?.value.trim(); if (v) email = v; step = 'forgot'; error = null; draw(); },
-    mode: () => { const v = el.querySelector('input[name=email]')?.value.trim(); if (v) email = v; mode = mode === 'register' ? 'login' : 'register'; error = null; draw(); },
-    showpw: () => { const v = el.querySelector('input[name=passwort]')?.value || ''; const ev = el.querySelector('input[name=email]')?.value || email; email = ev; showPw = !showPw; draw(); const i = el.querySelector('input[name=passwort]'); if (i) { i.value = v; i.focus(); } },
-    retry: async () => { el.innerHTML = '<div class="login"><div class="login-load"></div></div>'; const bar = loadingBar(el.querySelector('.login-load'), { label: 'Verbindung wird geprüft …' }); await refreshAccount(); bar.remove(); draw(); }
+    showpw: () => { showPw = !showPw; draw(); el.querySelector('input[name=passwort]')?.focus(); },
+    retry: async () => { el.innerHTML = page('login-start', ''); const bar = loadingBar(el.querySelector('.login-load'), { label: 'Verbindung wird geprüft …' }); await refreshAccount(); bar.remove(); draw(); }
   });
-  const onCap = () => { if (step === 'form' && !busy) draw(); };
+  const onCap = () => { if (!busy && step !== 'busy') draw(); };
   document.addEventListener('athvx:cap', onCap);
   draw();
   return () => { off(); document.removeEventListener('athvx:cap', onCap); };
 }
-// Rückkehr von Google/Apple: Zustimmung, die vor der Weiterleitung gegeben wurde, nach der Anmeldung protokollieren
-function rememberConsent() { try { sessionStorage.setItem('strivon.kontoZustimmung', '1'); } catch { /* */ } }
-export function pendingConsent() { try { const v = sessionStorage.getItem('strivon.kontoZustimmung') === '1'; sessionStorage.removeItem('strivon.kontoZustimmung'); return v; } catch { return false; } }
-export { recordAccountConsent };
-
-/** Ziel für „Kostenlos starten“: ohne Konto immer erst die Konto-Seite. */
-export function startTarget() { return hasAccount() ? (profile() ? 'today' : 'onboarding') : 'anmelden'; }
 
 // ------------------------------------------------------------------ Konto-Seite (#konto)
-const fmtDate = iso => iso ? new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
 const PROV = { google: 'Google', apple: 'Apple', email: 'E-Mail-Code' };
 
 export function accountView(el) {
@@ -312,11 +293,11 @@ export function accountView(el) {
   const draw = () => {
     const s = cap.server, u = s?.user, st = store.status;
     if (!standalone() || !s?.verfuegbar) {
-      el.innerHTML = `${pageHead('Konto', '', '', { r: 'profile', label: 'Profil' })}<div class="card"><p class="muted">${standalone() ? 'Auf diesem Server sind keine Konten eingerichtet. Deine Daten bleiben in diesem Browser.' : 'In Claude nutzt STRIVON dein Claude-Konto – hier gibt es kein eigenes Konto.'}</p></div>`;
+      el.innerHTML = `${pageHead('Konto', '', '', { r: 'profile', label: 'Profil' })}<div class="card"><p class="muted">${standalone() ? 'Dein Konto ist gerade nicht erreichbar. Bitte später erneut versuchen.' : 'In Claude nutzt STRIVON dein Claude-Konto – hier gibt es kein eigenes Konto.'}</p></div>`;
       return;
     }
     if (!u) {
-      el.innerHTML = `${pageHead('Konto', '', '', { r: 'profile', label: 'Profil' })}<div class="card"><h3>Nicht angemeldet</h3><p class="small muted" style="margin-top:6px">Mit einem kostenlosen Konto sind deine Daten auf allen Geräten gleich – verschlüsselt auf unserem Server, an niemanden weitergegeben.</p>${accountsAvailable() ? `<a class="btn primary" href="#anmelden" style="margin-top:12px">Anmelden</a>` : '<p class="note" style="margin-top:8px">Auf diesem Server ist noch kein Anmeldeweg eingerichtet.</p>'}</div>`;
+      el.innerHTML = `${pageHead('Konto', '', '', { r: 'profile', label: 'Profil' })}<div class="card"><h3>Nicht angemeldet</h3><p class="small muted" style="margin-top:6px">Mit einem kostenlosen Konto sind deine Daten auf allen Geräten gleich – verschlüsselt gespeichert, an niemanden weitergegeben.</p>${accountsAvailable() ? `<a class="btn primary" href="#anmelden" style="margin-top:12px">Anmelden</a>` : '<p class="note" style="margin-top:8px">Anmeldung gerade nicht möglich. Bitte später erneut versuchen.</p>'}</div>`;
       return;
     }
     const time = push?.server?.uhrzeit || '12:00';
@@ -334,36 +315,29 @@ export function accountView(el) {
         <div class="row" style="margin-top:10px"><label class="row nowrap small">Uhrzeit <input class="input" type="time" id="push-t" value="${esc(time)}" style="width:120px"></label>
           ${coachOn ? `<button class="btn small primary" data-act="pushon">Speichern</button><button class="btn small" data-act="pushtest">Test senden</button><button class="btn small ghost" data-act="pushoff">Ausschalten</button>` : `<button class="btn small primary" data-act="pushon" ${busy === 'push' ? 'disabled' : ''}>${icon('bell')}Einschalten</button>`}</div></div>` : ''}
 
-      ${s.health_import ? `<a class="card link row" href="#applehealth" style="margin-top:12px"><span class="thumb acc">${icon('heart')}</span><span class="grow"><b>Apple Health</b><br><span class="small muted">${native() ? 'Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Trainings direkt aus Apple Health – mit einem Tipp verbinden.' : 'Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Trainings täglich automatisch in dein Konto – Schritt für Schritt einrichten.'}</span></span>${icon('right')}</a>`
+      ${s.health_import && native() ? `<a class="card link row" href="#applehealth" style="margin-top:12px"><span class="thumb acc">${icon('heart')}</span><span class="grow"><b>Apple Health</b><br><span class="small muted">${native() ? 'Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Trainings direkt aus Apple Health – mit einem Tipp verbinden.' : 'Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Trainings täglich automatisch in dein Konto – Schritt für Schritt einrichten.'}</span></span>${icon('right')}</a>`
         : ''}
 
       <div class="card" style="margin-top:12px"><h3>Deine Daten im Konto</h3>
-        <p class="small muted" style="margin-top:6px">Verschlüsselt auf unserem eigenen Server gespeichert, an niemanden weitergegeben, nicht ausgewertet.</p>
-        <div class="row" style="margin-top:10px"><button class="btn small" data-act="export">${icon('download')}Server-Export (JSON)</button><button class="btn small ghost" data-act="logoutall">Auf allen Geräten abmelden</button></div>
+        <p class="small muted" style="margin-top:6px">Verschlüsselt gespeichert, an niemanden weitergegeben, nicht ausgewertet.</p>
+        <div class="row" style="margin-top:10px"><button class="btn small" data-act="export">${icon('download')}Konto exportieren (JSON)</button><button class="btn small ghost" data-act="logoutall">Auf allen Geräten abmelden</button></div>
         <button class="btn danger small" data-act="delete" style="margin-top:12px">${icon('trash')}Konto und alle Daten löschen</button></div>`;
   };
 
-  const leave = async (fn, msg) => {
-    try { await fn(); } catch (e) { if (e?.status !== 401) { toast(errText(e), { type: 'err' }); return; } }
-    store.disconnect({ forget: true });
-    await refreshAccount();
-    toast(msg, { type: 'ok' });
-    go('anmelden');
-  };
   const off = delegate(el, {
     sync: async () => { await store.pull(); store.flush(); draw(); },
     logout: async () => {
       if (store.status.pending && !await confirmDialog(`${store.status.pending} Änderung(en) sind noch nicht hochgeladen und gehen beim Abmelden auf diesem Gerät verloren. Trotzdem abmelden?`, { ok: 'Abmelden', danger: true })) return;
-      const S = await server(); leave(() => S.abmelden(false), 'Abgemeldet. Deine Daten bleiben im Konto.');
+      signOut('logout', 'Abgemeldet. Deine Daten bleiben im Konto.');
     },
     logoutall: async () => {
       if (!await confirmDialog('Auf allen Geräten abmelden? Du musst dich danach überall neu anmelden.', { ok: 'Überall abmelden' })) return;
-      const S = await server(); leave(() => S.abmelden(true), 'Auf allen Geräten abgemeldet.');
+      signOut('all', 'Auf allen Geräten abgemeldet.');
     },
     delete: async () => {
-      if (!await confirmDialog('Konto mit allen Trainings-, Ernährungs- und Gesundheitsdaten auf dem Server endgültig löschen? Tipp: vorher den Server-Export sichern.', { ok: 'Weiter', danger: true })) return;
+      if (!await confirmDialog('Konto mit allen Trainings-, Ernährungs- und Gesundheitsdaten endgültig löschen? Tipp: vorher das Konto exportieren.', { ok: 'Weiter', danger: true })) return;
       if (!await confirmDialog('Letzte Bestätigung: Konto und alle Daten jetzt endgültig löschen?', { ok: 'Endgültig löschen', danger: true, title: 'Konto löschen' })) return;
-      const S = await server(); leave(() => S.kontoLoeschen(), 'Konto und alle Server-Daten gelöscht.');
+      signOut('delete', 'Konto und alle Daten gelöscht.');
     },
     export: async () => {
       try { const d = await (await server()).exportieren(); const r = await saveFile(`strivon-konto-${localDate()}.json`, JSON.stringify(d, null, 2)); toast(r === 'saved' ? 'Export gespeichert.' : r === 'copied' ? 'Export in die Zwischenablage kopiert.' : 'Export nicht möglich.', { type: r === 'failed' ? 'err' : 'ok' }); }
@@ -395,9 +369,9 @@ export function accountSummary() {
   const st = store.status;
   if (standalone()) {
     const u = cap.server?.user;
-    if (u && st.mode === 'cloud') return { mode: 'cloud', text: `Dein STRIVON-Konto${u.email ? ` (${u.email})` : ''} – verschlüsselt auf unserem Server, auf allen Geräten gleich. ${st.pending ? `${st.pending} Änderung(en) warten auf Upload.` : 'Alles synchronisiert.'}` };
-    if (accountsAvailable()) return { mode: 'local', text: 'Deine Daten sind nur in diesem Browser. Mit einem kostenlosen Konto sind sie auf all deinen Geräten gleich.', login: true };
-    return { mode: 'local', text: 'Deine Daten bleiben in diesem Browser auf deinem Gerät. Sichere sie ab und zu per Export.' };
+    if (u && st.mode === 'cloud') return { mode: 'cloud', text: `Dein STRIVON-Konto${u.email ? ` (${u.email})` : ''} – verschlüsselt gespeichert, auf allen Geräten gleich. ${st.pending ? `${st.pending} Änderung(en) warten auf Upload.` : 'Alles synchronisiert.'}` };
+    if (accountsAvailable()) return { mode: 'local', text: 'Deine Daten sind nur auf diesem Gerät. Mit einem kostenlosen Konto sind sie auf all deinen Geräten gleich.', login: true };
+    return { mode: 'local', text: 'Deine Daten bleiben auf diesem Gerät. Sichere sie ab und zu per Export.' };
   }
   if (st.mode === 'cloud') return { mode: 'cloud', text: `Private Ablage in deinem Claude-Konto. ${st.pending ? `${st.pending} Änderung(en) warten auf Upload.` : 'Alles synchronisiert.'}` };
   return { mode: 'local', text: 'Ohne Anmeldung über Claude bleiben Daten in diesem Browser. Für Geräte-Sync STRIVON angemeldet in Claude öffnen.' };

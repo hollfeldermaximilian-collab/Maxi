@@ -5,7 +5,8 @@
   "ios": {
     "contentInset": "never",
     "backgroundColor": "#000000",
-    "limitsNavigationsToAppBoundDomains": false
+    "limitsNavigationsToAppBoundDomains": false,
+    "allowsLinkPreview": false
   },
   "plugins": {
     "SplashScreen": {

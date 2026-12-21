@@ -378,7 +378,7 @@ def deliver_web(sub: dict, payload: dict) -> bool:
 
 # ------------------------------------------------------------------ Erinnerungen Nahrungsergänzung
 def supp_message(s: dict) -> dict:
-    """Gleicher Satz wie remindText() in der App (views/nutrition.js)."""
+    """Gleicher Satz wie remindText() in der App (core/erinnerungen.js)."""
     name = str(s.get("name") or "Nahrungsergänzung").strip()[:40]
     dose = str(s.get("dose") or "").strip()[:30]
     sid = re.sub(r"[^A-Za-z0-9_-]", "", str(s.get("id") or ""))[:40]
@@ -481,7 +481,8 @@ def run_once(now_utc: dt.datetime | None = None) -> int:
     sent = len(claimed)
     for uid, msg in reminders:
         with db.conn() as c:
-            subs = c.execute("SELECT * FROM push_subs WHERE user_id = %s AND aktiv", (uid,)).fetchall()
+            # Die iOS-App plant Erinnerungen selbst als lokale Mitteilungen (core/erinnerungen.js) – nicht doppelt per APNs
+            subs = c.execute("SELECT * FROM push_subs WHERE user_id = %s AND aktiv AND art <> 'apns'", (uid,)).fetchall()
         for sub in subs:
             try:
                 deliver(sub, msg)

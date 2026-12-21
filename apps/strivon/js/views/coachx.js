@@ -86,7 +86,7 @@ const signed = (v, f) => (v > 0 ? '+' : v < 0 ? '−' : '±') + f(Math.abs(v));
 const dRange = (a, b) => `${parseLocalDate(a).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })} – ${parseLocalDate(b).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
 export async function weeklyView(el, param) {
-  if (!mod('coach')) { el.innerHTML = `${pageHead('Wochenfazit')}<div class="empty">${icon('chat')}<p>Der Coach ist ausgeschaltet.</p><a class="btn" href="#einstellungen">In Einstellungen aktivieren</a></div>`; return; }
+  if (!mod('coach')) { el.innerHTML = `${pageHead('Wochenfazit')}<div class="empty">${icon('chat')}<p>Der Coach ist ausgeschaltet.</p><a class="btn" href="#einstellungen-bereiche">In Einstellungen aktivieren</a></div>`; return; }
   await loadCatalog();
   const nowWs = startOfWeek(localDate()), defWs = reviewWeekFor(localDate());
   let ws = /^\d{4}-\d{2}-\d{2}$/.test(param || '') ? startOfWeek(param) : defWs;
@@ -175,7 +175,7 @@ function findExercises(q, limit = 30) {
 }
 
 export async function techView(el, param) {
-  if (!mod('coach')) { el.innerHTML = `${pageHead('Technik-Check')}<div class="empty">${icon('chat')}<p>Der Coach ist ausgeschaltet.</p><a class="btn" href="#einstellungen">In Einstellungen aktivieren</a></div>`; return; }
+  if (!mod('coach')) { el.innerHTML = `${pageHead('Technik-Check')}<div class="empty">${icon('chat')}<p>Der Coach ist ausgeschaltet.</p><a class="btn" href="#einstellungen-bereiche">In Einstellungen aktivieren</a></div>`; return; }
   await loadCatalog();
   let v = param ? app.byId.get(param) || null : null;
   let q = '', photos = [], result = null, busy = false, imgs = null; // photos: [{blob, url}] – nur im Speicher

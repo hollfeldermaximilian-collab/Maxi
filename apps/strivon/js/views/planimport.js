@@ -10,6 +10,7 @@ import { normalize } from '../core/nutrition.js';
 import { parsePlanText, fromStructured, buildImportedPlan, assignWeekdays, reviewStats, norm, PHOTO_PROMPT } from '../core/planimport.js';
 import { pageHead, delegate, aiAvailable, aiImages, aiErrorText, aiMissingNote } from './common.js';
 import { loadingBar } from '../loader.js';
+import { DEFAULT_SETS } from '../core/plan.js';
 import { dictate, canDictate, isDictating, stopDictation } from '../dictation.js';
 
 const DRAFT = 'importDraft';
@@ -32,8 +33,8 @@ function schemeText(it) {
   if (it.perSet) parts.push(`${it.perSet.length} Sätze: ${it.perSet.join('/')}`);
   else if (it.sets || it.reps) {
     const r = it.reps ? (it.reps[0] === it.reps[1] ? it.reps[0] : `${it.reps[0]}–${it.reps[1]}`) : '8–12';
-    parts.push(`${it.sets || 3}× ${r}${it.unit === 'sec' ? ' s' : ''}`);
-  } else parts.push('Schema fehlt → 3× 8–12');
+    parts.push(`${it.sets || DEFAULT_SETS}× ${r}${it.unit === 'sec' ? ' s' : ''}`);
+  } else parts.push(`Schema fehlt → ${DEFAULT_SETS}× 8–12`);
   if (it.weight_kg != null) { const u = prefs().units; parts.push(`${fmtNum(fromKg(it.weight_kg, u), 1)} ${u}`); }
   if (it.rest != null) parts.push(`Pause ${restTxt(it.rest)}`);
   return parts.join(' · ');

@@ -1,26 +1,20 @@
 /* Training nach Sportarten: Kacheln, Workouts, Verlauf/Statistik, Workout-Editor, Intervall-Timer,
    eigene Übungen und die Fokus-Satzeingabe der Live-Session. Nur STRIVON-Variablen (dunkel, grüner Akzent). */
 
-/* ---------- Sportarten-Kacheln (Training-Übersicht) */
+/* ---------- Sportarten-Kacheln (Fenster „Sportarten“ im Training) */
 .sp-h2 { font: 700 18px var(--display); margin: 4px 0 10px; }
 .sp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 10px; }
 .sp-tile { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; row-gap: 2px; align-items: center;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 12px; color: inherit; text-decoration: none;
   min-height: 64px; transition: border-color .15s, transform .15s; }
-.sp-tile:hover, .sp-tile:focus-visible { border-color: var(--line2); }
+.sp-tile:focus-visible { border-color: var(--line2); }
+@media (hover: hover) and (pointer: fine) { .sp-tile:hover { border-color: var(--line2); } }
 .sp-tile:active { transform: scale(.98); }
 .sp-tile .sp-ic { grid-row: 1 / 3; }
 .sp-tile b { font-weight: 700; font-size: 14px; line-height: 1.2; }
 .sp-tile > span:last-child { font-size: 12px; color: var(--ink2); line-height: 1.25; }
 .sp-ic { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-dim); color: var(--accent); flex: none; }
 .sp-ic svg { width: 22px; height: 22px; }
-/* Trainingsseite: Analyse · Übungen · Kalender (Verlauf steht unten in der Leiste) */
-.tr-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
-.tr-tiles .tile span { overflow-wrap: anywhere; }
-.sp-newtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 10px; }
-.sp-newtiles .tile.link { justify-items: start; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-.sp-newtiles .tile b { font-size: 14px; }
-.sp-newtiles .tile span { font-size: 12px; color: var(--ink2); }
 
 /* ---------- Seite einer Sportart */
 .sp-tabs { width: 100%; margin: 4px 0 14px; }
@@ -124,5 +118,10 @@
 
 @media (max-width: 380px) {
   .fx-in { font-size: 32px; min-height: 64px; }
-  .we-nums .input { font-size: 15px; }
+  .we-nums .input { font-size: 16px; }
 }
+
+/* ---------- Trainingsseite: Planüberschrift unter den Gruppenkacheln */
+.tr-planhead { margin-top: 18px; align-items: center; }
+.tr-planhead h2 { font: 700 18px var(--display); }
+.grp-sports { margin-top: 14px; }

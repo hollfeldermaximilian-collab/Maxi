@@ -190,10 +190,11 @@ export function endurance(el, param) {
     const wkKm = weeks.map(wk => { const e = addDays(wk, 7); const xs = acts.filter(a => a.date >= wk && a.date < e && a.distance_m); return { label: `KW${isoWeek(wk)}`, value: xs.length ? round(xs.reduce((s, a) => s + a.distance_m, 0) / 1000, 1) : null, title: xs.length ? `${fmtNum(xs.reduce((s, a) => s + a.distance_m, 0) / 1000, 1)} km` : 'keine Daten' }; });
     const sh = shoes();
     el.innerHTML = `${pageHead('Ausdauer', 'Laufen, Rad, Schwimmen und mehr', `<button class="btn primary" data-act="add">${icon('plus')}Erfassen</button>`)}
-      <div class="row" style="margin-bottom:12px"><label class="btn">${icon('upload')}GPX/TCX importieren<input type="file" id="en-f" accept=".gpx,.tcx,application/gpx+xml,application/xml,text/xml" hidden></label><a class="btn ghost" href="#training">${icon('list')}Workouts nach Sportart</a></div>
+      <div class="row" style="margin-bottom:12px"><label class="btn small">${icon('upload')}GPX/TCX importieren<input type="file" id="en-f" accept=".gpx,.tcx,application/gpx+xml,application/xml,text/xml" hidden></label></div>
       <div id="en-imp"></div>
-      <div class="grid4"><div class="tile metric"><b>${week.length}</b><span>Einheiten diese Woche</span></div><div class="tile metric"><b>${fmtNum(week.reduce((s, a) => s + (a.distance_m || 0), 0) / 1000, 1)}</b><span>km diese Woche</span></div><div class="tile metric"><b>${fmtDuration(week.reduce((s, a) => s + (a.duration_sec || 0), 0))}</b><span>Zeit diese Woche</span></div></div>
-      <div class="card" style="margin-top:12px"><h3>Kilometer pro Woche</h3><div style="margin-top:8px">${bars(wkKm)}</div></div>
+      <div class="card"><div class="row between"><h3>Diese Woche</h3><span class="small muted">km pro Woche</span></div>
+        <div class="row" style="margin:10px 0 12px;gap:22px"><div class="metric"><b>${week.length}</b><span>Einheiten</span></div><div class="metric"><b>${fmtNum(week.reduce((s, a) => s + (a.distance_m || 0), 0) / 1000, 1)}</b><span>km</span></div><div class="metric"><b>${fmtDuration(week.reduce((s, a) => s + (a.duration_sec || 0), 0))}</b><span>Zeit</span></div></div>
+        ${bars(wkKm)}</div>
       <div style="margin-top:12px">${racePlanCard()}</div>
       <div class="card" style="margin-top:12px"><div class="row between"><h3>Schuhe</h3><button class="btn small ghost" data-act="shoe">${icon('plus')}Schuh</button></div>
         ${sh.length ? `<div class="list" style="margin-top:4px">${sh.map(x => { const km = shoeKm(x.id); return `<div class="li static"><span class="grow"><span class="ttl">${esc(x.name)}</span>${x.retired ? ' <span class="pill">ausgemustert</span>' : ''}<br><span class="sub">${fmtNum(km, 0)} von ${x.limit_km} km${km >= x.limit_km && !x.retired ? ' · Grenze erreicht – Zustand prüfen' : ''}</span></span><span class="hbar" style="width:90px"><i style="width:${Math.min(100, km / x.limit_km * 100)}%;${km >= x.limit_km ? 'background:var(--warn)' : ''}"></i></span><button class="btn icon small ghost" data-act="shoeedit" data-id="${esc(x.id)}" aria-label="Schuh bearbeiten">${icon('edit')}</button></div>`; }).join('')}</div>` : '<p class="small muted" style="margin-top:4px">Lege Schuhe an, um Kilometer automatisch zu zählen.</p>'}</div>
@@ -201,7 +202,7 @@ export function endurance(el, param) {
       ${acts.length ? `<div class="list">${acts.slice(0, 50).map(a => `<a class="li" href="#act-${esc(a.id)}"><span class="thumb">${icon(SPORTS[a.sport]?.icon || 'route')}</span><span class="grow"><span class="ttl">${esc(a.title)}</span><br><span class="sub">${parseLocalDate(a.date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${statsLine(a) || '–'} · ${esc(a.source)}</span></span>${icon('right')}</a>`).join('')}</div>` : `<div class="empty">${icon('run')}<p>Noch keine Aktivitäten. Erfasse eine Einheit manuell oder importiere eine GPX/TCX-Datei.</p></div>`}`;
     el.querySelector('#en-f').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f, el.querySelector('#en-imp')); };
   };
-  if (!mod('endurance')) { el.innerHTML = `${pageHead('Ausdauer')}<div class="empty">${icon('run')}<p>Das Ausdauermodul ist ausgeschaltet.</p><a class="btn" href="#einstellungen">In Einstellungen aktivieren</a></div>`; return; }
+  if (!mod('endurance')) { el.innerHTML = `${pageHead('Ausdauer')}<div class="empty">${icon('run')}<p>Das Ausdauermodul ist ausgeschaltet.</p><a class="btn" href="#einstellungen-bereiche">In Einstellungen aktivieren</a></div>`; return; }
   draw();
   if (param === 'add') setTimeout(() => { activityForm(); history.replaceState(null, '', '#endurance'); }, 50);
   const off = delegate(el, {

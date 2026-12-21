@@ -125,7 +125,7 @@ function plannedRaw(dateStr) {
   // Wenn ein Tag dieses Wochentags auf ein anderes Datum verschoben wurde, hier nicht mehr anzeigen
   const d = p.days.find(x => x.weekday === wd);
   if (!d) return null;
-  const movedAway = Object.entries(store.meta('overrides', {})).some(([dt, o]) => o.day_id === d.id && o.from === dateStr);
+  const movedAway = Object.entries(store.meta('overrides', {})).some(([, o]) => o.day_id === d.id && o.from === dateStr);
   if (movedAway) return { skipped: true, reason: 'verschoben' };
   return { day: d };
 }
@@ -172,7 +172,7 @@ export const CONSENTS = {
   health: 'Gesundheitswerte speichern',
   voice: 'Spracheingabe',
   cycle: 'Zyklusdaten speichern und auswerten',
-  applehealth: 'Apple-Health-Import per Kurzbefehl'
+  applehealth: 'Apple Health'
 };
 export function consent(scope) {
   const c = store.get('consents', scope);

@@ -1,29 +1,27 @@
-// Verbundene Apps (#verbindungen): Strava, Polar, WHOOP, Oura, Fitbit, Withings über den STRIVON-Server (OAuth beim
-// Anbieter, Tokens nur verschlüsselt auf dem Server) – plus ehrlich, was nur auf anderem Weg geht (Garmin & Co. über
-// Strava, Apple Health über den Kurzbefehl, Dateien über den Import). Nie simulierte Verbindungen oder Werte.
+// Verbundene Apps (#verbindungen).
+// iOS-App: Apple Health ist die Sammelstelle – was Garmin Connect, Polar Flow, Oura, WHOOP, Withings, Suunto, COROS
+// oder Strava dorthin schreiben, übernimmt STRIVON automatisch (zwei kurze Schritte, keine Webseite). Ist für eine Marke
+// die direkte Server-Verbindung freigeschaltet, öffnet „Verbinden“ den Anbieter direkt in der App (server.verbinden:
+// ASWebAuthenticationSession, Rückweg strivon://verbindung). Web: direkte Verbindungen über den Server, sonst
+// „bald verfügbar“. Nie simulierte Verbindungen oder Werte.
 import { icon, esc, toast, confirmDialog, openSheet } from '../ui.js';
 import { cap, standalone, native } from '../platform.js';
 import { pageHead, delegate } from './common.js';
 import { loadingBar } from '../loader.js';
+import { BRANDS, BRAND_ORDER, brandName, brandSeen, logo } from '../brands.js';
+import { natState, nativeUsable, healthOn, healthEinschalten, healthFehlerText, nativeHealthSync, merkeQuellen, HEALTH_CONSENT } from './applehealth.js';
 
 const AUTO_KEY = 'strivon.verbindungen.auto';
 const AUTO_MIN_MS = 60 * 60 * 1000;
+const VIA_KEY = 'strivon.verbindungen.health'; // Marken, die jemand über Apple Health eingerichtet hat (je Gerät)
+const QUELLEN_MIN_MS = 20e3;
 
-// Eigene Kennzeichen (Monogramme in neutralen Farben) – keine Logos der Anbieter
-const MARKS = {
-  strava: ['St', '#c2532b'], polar: ['Po', '#b3243a'], whoop: ['Wh', '#3d3d45'], oura: ['Ou', '#6b5b95'],
-  fitbit: ['Fb', '#1f8a8a'], withings: ['Wi', '#3b6ea8'], garmin: ['Ga', '#2f5d8a'], more: ['+', '#5a6270'],
-  apple: ['AH', '#d0405a'], android: ['HC', '#3f8f4f'], files: ['Da', '#7a6a3a']
-};
-const mark = k => { const [t, c] = MARKS[k] || ['?', '#666']; return `<span class="cx-mark" style="background:${c}" aria-hidden="true">${esc(t)}</span>`; };
-
-const NAMES = { strava: 'Strava', polar: 'Polar', whoop: 'WHOOP', oura: 'Oura', fitbit: 'Fitbit', withings: 'Withings' };
 const ERRORS = {
   abgebrochen: 'Verbindung abgebrochen – beim Anbieter wurde nicht zugestimmt.',
   anbieter: 'Der Anbieter hat die Verbindung abgelehnt. Bitte später erneut versuchen.',
   sitzung: 'Die Verbindung gehörte zu einer anderen Anmeldung. Bitte hier erneut auf „Verbinden“ tippen.',
   abgelaufen: 'Der Vorgang ist abgelaufen (10 Minuten). Bitte erneut verbinden.',
-  'nicht-eingerichtet': 'Diese App ist auf dem Server noch nicht eingerichtet.',
+  'nicht-eingerichtet': 'Diese Verbindung ist noch nicht freigeschaltet.',
   anmelden: 'Bitte zuerst anmelden.',
   'zu-oft': 'Zu viele Versuche. Bitte in einer Stunde erneut versuchen.',
   getrennt: 'Der Zugriff wurde beim Anbieter beendet. Bitte neu verbinden.',
@@ -35,11 +33,15 @@ function ensureStyle() {
   if (document.getElementById('cx-style')) return;
   const s = document.createElement('style');
   s.id = 'cx-style';
-  s.textContent = `.cx-mark{flex:none;display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;color:#fff;font:800 13px/1 var(--display,system-ui);letter-spacing:.02em}
+  s.textContent = `.cx-logo{flex:none;display:inline-grid;place-items:center;width:64px;height:40px;border-radius:12px;background:#fff;border:1px solid var(--line);overflow:hidden}
+.cx-word{font:800 10px/1 var(--display,system-ui);letter-spacing:.08em;text-transform:uppercase;color:#15171b}
 .cx-row{display:flex;gap:12px;align-items:flex-start;padding:14px 16px}.cx-row+.cx-row{border-top:1px solid var(--line)}
 .cx-body{flex:1;min-width:0}.cx-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.cx-top b{font-size:16px}
 .cx-sub{color:var(--ink2);font-size:13px;margin-top:3px}.cx-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.cx-cmd{display:block;margin-top:8px;padding:8px 12px;border-radius:12px;background:var(--raised);font:600 12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;user-select:all;word-break:break-all}`;
+.cx-steps{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.cx-steps li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--raised)}
+.cx-n{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink,#fff);font-weight:800;font-size:13px}
+.cx-steps li.done .cx-n{background:var(--ok,#2e9e5b)}.cx-path{margin-top:6px;font-weight:700;font-size:14px;line-height:1.45}`;
   document.head.appendChild(s);
 }
 
@@ -59,8 +61,10 @@ const resultText = r => {
   if (r.doppelt) parts.push(`${r.doppelt} schon vorhanden`);
   return parts.length ? parts.join(' · ') : 'nichts Neues';
 };
+const via = () => { try { const v = JSON.parse(localStorage.getItem(VIA_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+const setVia = (k, on) => { try { const v = via(); if (on) v[k] = new Date().toISOString(); else delete v[k]; localStorage.setItem(VIA_KEY, JSON.stringify(v)); } catch { /* */ } };
 
-/** Ergebnis aus #verbindungen/ok-<app> bzw. #verbindungen/fehler-<code>-<app> (Rückweg vom Anbieter). */
+/** Ergebnis aus #verbindungen/ok-<app> bzw. #verbindungen/fehler-<code>-<app> (Rückweg vom Anbieter im Web). */
 export function parseResult(param) {
   const p = String(param || '');
   let m = /^ok-([a-z]+)$/.exec(p);
@@ -80,7 +84,7 @@ export async function autoSyncConnections() {
     const { verbindungenAbrufen } = await import('../server.js');
     const r = await verbindungenAbrufen({ auto: true });
     const neu = Object.entries(r?.ergebnis || {}).filter(([, x]) => x.ok && (x.neu || x.tage));
-    if (neu.length) toast(`Neu aus ${neu.map(([k]) => NAMES[k] || k).join(', ')}: ${neu.map(([, x]) => resultText(x)).join(' · ')}`, { type: 'ok', ms: 5000 });
+    if (neu.length) toast(`Neu aus ${neu.map(([k]) => brandName(k)).join(', ')}: ${neu.map(([, x]) => resultText(x)).join(' · ')}`, { type: 'ok', ms: 5000 });
     return r;
   } catch { return null; }
 }
@@ -89,76 +93,107 @@ export function connectionsView(el, param) {
   ensureStyle();
   const res = parseResult(param);
   if (param) history.replaceState(null, '', `${location.pathname}${location.search}#verbindungen`);
-  if (res?.ok) toast(`${NAMES[res.app] || res.app} ist verbunden. Die Daten der letzten 90 Tage sind übernommen.`, { type: 'ok', ms: 5000 });
+  if (res?.ok) toast(`${brandName(res.app)} ist verbunden. Die Daten der letzten 90 Tage sind übernommen.`, { type: 'ok', ms: 5000 });
   else if (res) toast(ERRORS[res.code] || 'Verbinden hat nicht geklappt.', { type: 'err', ms: 6000 });
 
-  let list = null, error = null, busy = null, alive = true, loading = false;
+  let list = null, error = null, busy = null, alive = true, loading = false, quellenAm = 0;
+  const app = native();
   const server = () => standalone() && !!cap.server?.verfuegbar;
+  const direct = k => { const d = BRANDS[k]?.direkt; return d ? list?.find(a => a.id === d && a.eingerichtet) || null : null; };
 
-  const providerRow = a => {
+  // ---------- Zeilen ----------
+  const row = (k, name, pill, sub, acts = '') => `<div class="cx-row">${logo(k)}<div class="cx-body"><div class="cx-top"><b>${esc(name)}</b>${pill}</div>
+    <p class="cx-sub">${sub}</p>${acts ? `<div class="cx-acts">${acts}</div>` : ''}</div></div>`;
+
+  const directRow = (k, a) => {
     const getrennt = a.verbunden && a.fehler === 'getrennt';
-    const pill = !a.eingerichtet ? '<span class="pill">nicht eingerichtet</span>'
-      : getrennt ? '<span class="pill warn">getrennt</span>'
-        : a.verbunden ? '<span class="pill acc">verbunden</span>' : '<span class="pill ok">verfügbar</span>';
+    const pill = getrennt ? '<span class="pill warn">getrennt</span>' : a.verbunden ? '<span class="pill acc">verbunden</span>' : '';
     let sub = `Liefert: ${a.liefert.map(esc).join(', ')}.`;
     if (a.verbunden && !getrennt) sub += ` Zuletzt abgerufen ${a.letzter_abruf ? ago(a.letzter_abruf) : '–'}${a.ergebnis ? ` (${resultText(a.ergebnis)})` : ''}.`;
     if (a.verbunden && a.fehler && !getrennt) sub += ` Letzter Abruf: ${esc(ERRORS[a.fehler] || 'fehlgeschlagen')}`;
     if (getrennt) sub += ' Der Zugriff wurde beim Anbieter beendet – neu verbinden, um weiter Daten zu bekommen.';
-    const acts = !a.eingerichtet ? `<p class="cx-sub">Der Betreiber richtet ${esc(a.name)} einmal auf dem Server ein (kostenloses Entwickler-Konto beim Anbieter):</p><code class="cx-cmd">${esc(a.befehl)}</code>`
-      : `<div class="cx-acts">${!a.verbunden || getrennt ? `<button class="btn primary small" data-act="connect" data-app="${esc(a.id)}">${icon('link')} ${getrennt ? 'Neu verbinden' : 'Verbinden'}</button>` : ''}
-          ${a.verbunden && !getrennt ? `<button class="btn small" data-act="sync" data-app="${esc(a.id)}" ${busy === a.id ? 'disabled' : ''}>${icon('refresh')} ${busy === a.id ? 'Wird abgerufen …' : 'Jetzt abrufen'}</button>` : ''}
-          ${a.verbunden ? `<button class="btn ghost small" data-act="disconnect" data-app="${esc(a.id)}">Trennen</button>` : ''}</div>`;
-    return `<div class="cx-row">${mark(a.id)}<div class="cx-body"><div class="cx-top"><b>${esc(a.name)}</b>${pill}</div>
-      <p class="cx-sub">${sub}${a.hinweis ? ` ${esc(a.hinweis)}` : ''}</p>${acts}</div></div>`;
+    const on = busy === a.id;
+    const acts = `${!a.verbunden || getrennt ? `<button class="btn primary small" data-act="connect" data-app="${esc(a.id)}" ${on ? 'disabled' : ''}>${icon('link')} ${on ? 'Verbinde …' : getrennt ? 'Neu verbinden' : 'Verbinden'}</button>` : ''}
+      ${a.verbunden && !getrennt ? `<button class="btn small" data-act="sync" data-app="${esc(a.id)}" ${on ? 'disabled' : ''}>${icon('refresh')} ${on ? 'Wird abgerufen …' : 'Jetzt abrufen'}</button>` : ''}
+      ${a.verbunden ? `<button class="btn ghost small" data-act="disconnect" data-app="${esc(a.id)}">Trennen</button>` : ''}`;
+    return row(k, BRANDS[k].name, pill, sub, acts);
   };
 
-  const otherRow = (k, name, pill, sub, link, label) => `<div class="cx-row">${mark(k)}<div class="cx-body"><div class="cx-top"><b>${esc(name)}</b>${pill}</div>
-    <p class="cx-sub">${sub}</p>${link ? `<div class="cx-acts"><a class="btn small" href="#${link}">${esc(label)} ${icon('right')}</a></div>` : ''}</div></div>`;
+  const soon = (k, sub) => row(k, BRANDS[k].name, '<span class="pill">bald verfügbar</span>', sub);
 
-  const others = () => {
-    const strava = list?.find(a => a.id === 'strava');
-    const viaStrava = strava?.verbunden && strava.fehler !== 'getrennt';
-    const health = !!cap.server?.health_import;
-    return [
-      otherRow('apple', 'Apple Health & Apple Watch', health ? '<span class="pill ok">verfügbar – verbinden</span>' : '<span class="pill">auf diesem Server aus</span>',
-        health ? (native() ? 'Direkt aus Apple Health: einmal erlauben (du wählst in iOS die Werte), danach holt die App neue Werte beim Öffnen selbst – auch von der Apple Watch.' : 'Ein Kurzbefehl auf deinem iPhone liest die freigegebenen Werte aus Health (du bestätigst den Zugriff in iOS) und schickt sie täglich in dein Konto – auch von der Apple Watch.')
-          : native() ? 'Der Health-Import ist auf dem Server gerade ausgeschaltet.' : 'Direkt geht Apple Health in der STRIVON-App für das iPhone.',
-        health ? 'applehealth' : null, 'Apple Health verbinden'),
-      otherRow('garmin', 'Garmin Connect', viaStrava ? '<span class="pill acc">über Strava</span>' : '<span class="pill">über Strava</span>',
-        `Garmin gibt seine Schnittstelle nur nach Freigabe im Partnerprogramm heraus. Der Weg ohne Freigabe: Garmin Connect lädt jedes Training automatisch zu Strava hoch${viaStrava ? ' – bei dir ist Strava verbunden, Garmin-Trainings kommen also an.' : ' – verbinde Strava (in Garmin Connect: Einstellungen › Verbundene Apps › Strava).'}`),
-      otherRow('more', 'Suunto, Coros, Wahoo, Zwift', viaStrava ? '<span class="pill acc">über Strava</span>' : '<span class="pill">über Strava</span>',
-        'Diese Apps laden Trainings automatisch zu Strava hoch – mit verbundenem Strava kommen sie in STRIVON an. Einzelne GPX- oder TCX-Dateien importierst du unter Ausdauer.'),
-      native() ? '' : otherRow('android', 'Health Connect (Android)', '<span class="pill warn">nicht verfügbar</span>',
-        'Health Connect lässt sich nur aus einer Android-App lesen, nicht aus einer Webseite. Wer eine Uhr von Fitbit, Withings, Oura, Polar oder WHOOP nutzt, verbindet diese oben direkt.'),
-      otherRow('files', 'GPX/TCX-Dateien', '<span class="pill ok">verfügbar</span>',
-        'Aktivitäten aus Uhren und Apps (Garmin, Polar, Suunto, Coros, Wahoo) als GPX- oder TCX-Datei importieren.', 'endurance', 'Zu Ausdauer')
-    ].join('');
+  // iOS-App: Marke über Apple Health
+  const healthRow = k => {
+    const b = BRANDS[k];
+    const hub = healthOn();
+    const seen = hub && brandSeen(natState().quellen, k);
+    const set = hub && (seen || !!via()[k]);
+    const pill = seen ? '<span class="pill acc">über Apple Health verbunden</span>' : set ? '<span class="pill warn">wartet auf Daten</span>' : '';
+    const sub = seen ? `Daten von ${esc(b.name)} erhalten – neue kommen automatisch über Apple Health.`
+      : set ? `Noch keine Daten von ${esc(b.name)} in Apple Health. In ${esc(b.app)}: ${b.pfad.map(esc).join(' › ')} einschalten.`
+        : k === 'garmin' ? 'Garmin gibt seine Schnittstelle nur Partnern frei. Deine Garmin-Daten kommen deshalb über Apple Health – genauso automatisch.'
+          : `Über Apple Health – zwei kurze Schritte, kein extra Konto.`;
+    const acts = set ? `<button class="btn ghost small" data-act="via" data-k="${k}">${seen ? 'So funktioniert’s' : 'Anleitung'}</button>`
+      : `<button class="btn primary small" data-act="via" data-k="${k}">${icon('link')} Verbinden</button>`;
+    return row(k, b.name, pill, sub, acts);
   };
+
+  const brandRow = k => {
+    const b = BRANDS[k], a = direct(k);
+    if (a) return directRow(k, a);
+    if (app) return b.health ? healthRow(k) : soon(k, `${esc(b.name)} schreibt nicht nach Apple Health; die direkte Verbindung folgt.`);
+    // Web
+    const strava = direct('strava');
+    if (!b.direkt && strava) {
+      const ok = strava.verbunden && strava.fehler !== 'getrennt';
+      return row(k, b.name, ok ? '<span class="pill acc">über Strava</span>' : '<span class="pill">über Strava</span>',
+        `${esc(b.app)} lädt Trainings automatisch zu Strava hoch${ok ? ' – Strava ist verbunden, sie kommen also an.' : ' – verbinde dazu Strava.'}`);
+    }
+    return soon(k, 'Die direkte Verbindung folgt.');
+  };
+
+  const hubRow = () => {
+    const S = cap.server, n = natState(), hub = healthOn();
+    if (!S?.health_import) return row('apple', 'Apple Health', '<span class="pill">gerade aus</span>', 'Der Health-Import ist auf dem Server gerade ausgeschaltet.');
+    const names = [...new Set((n.quellen || []).map(q => q.name).filter(Boolean))].slice(0, 5);
+    const sub = hub
+      ? `Sammelstelle für Uhr und Apps. Letzter Abgleich: ${n.letzte ? ago(n.letzte) : '–'}${names.length ? `. Daten von: ${names.map(esc).join(', ')}` : ''}.`
+      : 'Die Sammelstelle für Uhr und Apps: Was Garmin, Polar, Oura & Co. nach Apple Health schreiben, übernimmt STRIVON automatisch – auch von der Apple Watch.';
+    return row('apple', 'Apple Health', hub ? '<span class="pill acc">verbunden</span>' : '',
+      sub, hub ? `<a class="btn small" href="#applehealth">Details ${icon('right')}</a>` : `<button class="btn primary small" data-act="hub">${icon('link')} Verbinden</button>`);
+  };
+
+  const others = () => [
+    app ? row('mehr', 'Weitere Apps', '', 'Wahoo, Zwift, Komoot & Co.: Alles, was eine App nach Apple Health schreibt, übernimmt STRIVON automatisch.') : '',
+    row('dateien', 'GPX- und TCX-Dateien', '', 'Aktivitäten aus Uhren und Apps als Datei importieren.', `<a class="btn small" href="#endurance">Zu Ausdauer ${icon('right')}</a>`)
+  ].join('');
 
   const draw = () => {
     if (!alive) return;
-    let top;
+    let body;
     if (!standalone()) {
-      top = `<div class="card"><p class="small">Verbundene Apps laufen über den STRIVON-Server: Auf der STRIVON-Webseite verbindest du Strava, Polar, WHOOP, Oura, Fitbit und Withings mit deinem Konto. Hier in Claude geht der Weg über Dateien.</p></div>`;
+      body = `<div class="card"><p class="small">Apps verbinden geht in der STRIVON-App und auf der STRIVON-Webseite. Hier in Claude geht der Weg über Dateien.</p></div>
+        <h2 class="label" style="margin:20px 0 8px">Weitere Wege</h2><div class="card" style="padding:0">${row('dateien', 'GPX- und TCX-Dateien', '', 'Aktivitäten aus Uhren und Apps als Datei importieren.', `<a class="btn small" href="#endurance">Zu Ausdauer ${icon('right')}</a>`)}</div>`;
     } else if (!server()) {
-      top = `<div class="card"><p class="small">Der STRIVON-Server ist gerade nicht erreichbar – Apps lassen sich nur mit Server verbinden.</p><div class="cx-acts"><button class="btn small" data-act="reload">${icon('refresh')} Erneut versuchen</button></div></div>`;
+      body = `<div class="card"><p class="small">Der STRIVON-Server ist gerade nicht erreichbar – Apps lassen sich nur mit Server verbinden.</p><div class="cx-acts"><button class="btn small" data-act="reload">${icon('refresh')} Erneut versuchen</button></div></div>`;
+    } else if (!cap.uid) {
+      body = '<div class="card"><p class="small">Bitte melde dich an, um Apps zu verbinden.</p><div class="cx-acts"><a class="btn primary small" href="#anmelden">Anmelden</a></div></div>';
     } else if (error) {
-      top = `<div class="card"><p class="small">${esc(error)}</p><div class="cx-acts"><button class="btn small" data-act="reload">${icon('refresh')} Erneut versuchen</button></div></div>`;
+      body = `<div class="card"><p class="small">${esc(error)}</p><div class="cx-acts"><button class="btn small" data-act="reload">${icon('refresh')} Erneut versuchen</button></div></div>`;
     } else if (!list) {
-      top = '<div class="card" id="cx-load" style="min-height:120px"></div>';
+      body = '<div class="card" id="cx-load" style="min-height:120px"></div>';
     } else {
-      top = `<div class="card" style="padding:0">${list.map(providerRow).join('')}</div>
-        <p class="tiny" style="margin-top:8px">STRIVON liest nur, was du beim Anbieter freigibst, und schreibt nie zurück. Daten und Zugangsschlüssel liegen verschlüsselt in deinem Konto; Trennen beendet den Zugriff.</p>`;
+      body = `${app ? `<div class="card" style="padding:0">${hubRow()}</div>` : ''}
+        <h2 class="label" style="margin:20px 0 8px">Uhren &amp; Apps</h2><div class="card" style="padding:0">${BRAND_ORDER.map(brandRow).join('')}</div>
+        <p class="tiny" style="margin-top:8px">STRIVON liest nur, was du freigibst, und schreibt nie zurück. Daten und Zugangsschlüssel liegen verschlüsselt in deinem Konto; Trennen beendet den Zugriff.${app ? ' Menünamen in den Hersteller-Apps können je nach Version leicht abweichen.' : ''}</p>
+        <h2 class="label" style="margin:20px 0 8px">Weitere Wege</h2><div class="card" style="padding:0">${others()}</div>`;
     }
-    el.innerHTML = `${pageHead('Verbundene Apps', 'Trainings und Tageswerte automatisch übernehmen', '', { r: 'profile', label: 'Profil' })}
-      <h2 class="label" style="margin:16px 0 8px">Direkt verbinden</h2>${top}
-      <h2 class="label" style="margin:20px 0 8px">Über andere Wege</h2><div class="card" style="padding:0">${others()}</div>`;
+    el.innerHTML = `${pageHead('Verbundene Apps', 'Trainings, Schlaf und Tageswerte automatisch übernehmen', '', { r: 'profile', label: 'Profil' })}<div style="margin-top:16px">${body}</div>`;
     const box = el.querySelector('#cx-load');
     if (box) loadingBar(box, { label: 'Verbindungen werden geladen …', expect: 1500 });
   };
 
   const load = async () => {
-    if (!server()) { draw(); return; }
+    if (!server() || !cap.uid) { draw(); return; }
     if (loading) return;
     loading = true; error = null; list = null; draw();
     try {
@@ -172,28 +207,95 @@ export function connectionsView(el, param) {
     draw();
   };
 
+  // Welche Apps schreiben nach Apple Health? (beim Öffnen und bei Rückkehr aus einer Hersteller-App)
+  const refreshQuellen = async () => {
+    if (!app || !healthOn() || Date.now() - quellenAm < QUELLEN_MIN_MS) return;
+    quellenAm = Date.now();
+    try { const N = await import('../native.js'); merkeQuellen(await N.healthLesen(3)); } catch { /* ohne Quellen bleibt die Anzeige vorsichtig */ }
+    draw();
+  };
+
+  const einschalten = async () => {
+    try { await healthEinschalten(); return true; } catch (e) {
+      const t = healthFehlerText(e); if (t) toast(t, { type: 'err', ms: 6500 });
+      return false;
+    }
+  };
+  const nachEinschalten = () => { quellenAm = 0; nativeHealthSync({ force: true }).catch(() => { }).finally(() => { refreshQuellen(); }); };
+
+  // Zwei Schritte: in der Hersteller-App Apple Health einschalten, STRIVON Apple Health erlauben
+  const viaSheet = k => {
+    const b = BRANDS[k];
+    if (!nativeUsable()) { toast('Bitte zuerst anmelden – die Werte landen in deinem Konto.', { type: 'err' }); return; }
+    const on = healthOn();
+    const intro = k === 'garmin' ? 'Garmin gibt seine Schnittstelle nur Partnern frei. Deshalb kommen deine Garmin-Daten über Apple Health zu STRIVON – genauso automatisch.'
+      : `${esc(b.app)} schreibt deine Daten nach Apple Health. STRIVON übernimmt sie von dort – automatisch.`;
+    const sh = openSheet(`<p class="small muted">${intro}</p>
+      <ol class="cx-steps">
+        <li><span class="cx-n">1</span><div><b>In ${esc(b.app)} Apple Health einschalten</b><p class="cx-path">${b.pfad.map(esc).join(' › ')}</p><p class="tiny" style="margin-top:4px">Dort alles erlauben, was du teilen willst – z. B. Trainings, Schlaf und Schritte.</p></div></li>
+        <li class="${on ? 'done' : ''}"><span class="cx-n">${on ? icon('check', 'width="14" height="14"') : '2'}</span><div><b>STRIVON Apple Health erlauben</b>${on ? '<p class="small muted" style="margin-top:4px">Erledigt – STRIVON liest Apple Health bereits.</p>' : `<p class="tiny" style="margin-top:4px">${esc(HEALTH_CONSENT)}</p>`}</div></li>
+      </ol>
+      <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn ghost" data-close>Später</button><button class="btn primary" data-go>${on ? 'Fertig' : 'Zustimmen &amp; erlauben'}</button></div>`, { title: `${b.name} verbinden` });
+    sh.el.querySelector('[data-go]').addEventListener('click', async e => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      if (!on && !await einschalten()) { btn.disabled = false; return; }
+      setVia(k, true);
+      sh.close();
+      toast(`${b.name} ist über Apple Health verbunden. Neue Daten kommen automatisch.`, { type: 'ok', ms: 5000 });
+      nachEinschalten();
+      draw();
+    });
+  };
+
+  const hubSheet = () => {
+    if (!nativeUsable()) { toast('Bitte zuerst anmelden – die Werte landen in deinem Konto.', { type: 'err' }); return; }
+    const sh = openSheet(`<p class="small muted">STRIVON liest die Werte, die du gleich in iOS freigibst (je Wert ein Schalter): Schritte, Energie, Schlaf, Puls, Gewicht und Trainings – auch von deiner Uhr.</p>
+      <p class="tiny" style="margin-top:12px">${esc(HEALTH_CONSENT)}</p>
+      <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn ghost" data-close>Später</button><button class="btn primary" data-go>Zustimmen &amp; erlauben</button></div>`, { title: 'Apple Health verbinden' });
+    sh.el.querySelector('[data-go]').addEventListener('click', async e => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      if (!await einschalten()) { btn.disabled = false; return; }
+      sh.close();
+      toast('Apple Health ist verbunden.', { type: 'ok' });
+      nachEinschalten();
+      draw();
+    });
+  };
+
   const off = delegate(el, {
     reload: () => load(),
+    hub: () => hubSheet(),
+    via: b => viaSheet(b.dataset.k),
     connect: async b => {
-      const app = b.dataset.app;
-      const name = NAMES[app] || app;
-      const ok = await confirmDialog(native() ? `Das Verbinden mit ${name} läuft auf der STRIVON-Webseite in Safari: dort mit deinem STRIVON-Konto anmelden und bei ${name} bestätigen, welche Daten STRIVON lesen darf. Danach erscheint die Verbindung auch hier in der App.` : `Du wirst zu ${name} weitergeleitet. Dort meldest du dich an und bestätigst, welche Daten STRIVON lesen darf. Danach kommst du hierher zurück.`, { ok: native() ? 'In Safari öffnen' : `Weiter zu ${name}`, title: `${name} verbinden` });
-      if (!ok) return;
-      (await import('../server.js')).verbinden(app);
+      const id = b.dataset.app, name = brandName(id);
+      if (!app) {
+        if (await confirmDialog(`Du wirst zu ${name} weitergeleitet. Dort meldest du dich an und bestätigst, welche Daten STRIVON lesen darf. Danach kommst du hierher zurück.`, { ok: `Weiter zu ${name}`, title: `${name} verbinden` })) (await import('../server.js')).verbinden(id);
+        return;
+      }
+      busy = id; draw();
+      try {
+        await (await import('../server.js')).verbinden(id);
+        toast(`${name} ist verbunden. Die Daten der letzten 90 Tage sind übernommen.`, { type: 'ok', ms: 5000 });
+      } catch (e) {
+        if (e?.code !== 'abgebrochen') toast(ERRORS[e?.code] || e?.message || 'Verbinden hat nicht geklappt.', { type: 'err', ms: 6000 });
+      }
+      busy = null;
+      await load();
     },
     sync: async b => {
-      const app = b.dataset.app;
-      busy = app; draw();
+      const id = b.dataset.app;
+      busy = id; draw();
       try {
-        const r = await (await import('../server.js')).verbindungAbrufen(app);
-        toast(`${NAMES[app] || app}: ${resultText(r)}.`, { type: 'ok' });
-      } catch (e) { toast(e?.message || 'Abruf fehlgeschlagen.', { type: 'err' }); }
+        const r = await (await import('../server.js')).verbindungAbrufen(id);
+        toast(`${brandName(id)}: ${resultText(r)}.`, { type: 'ok' });
+      } catch (e) { toast(ERRORS[e?.code] || e?.message || 'Abruf fehlgeschlagen.', { type: 'err' }); }
       busy = null;
       await load();
     },
     disconnect: b => {
-      const app = b.dataset.app;
-      const name = NAMES[app] || app;
+      const id = b.dataset.app, name = brandName(id);
       const sh = openSheet(`<p class="muted">STRIVON beendet den Zugriff bei ${esc(name)} (soweit ${esc(name)} das erlaubt) und löscht die Zugangsschlüssel. Bereits übernommene Trainings und Werte bleiben in deinem Konto – außer du wählst es unten.</p>
         <label class="switch card" style="margin-top:14px"><span><b>Auch importierte Daten löschen</b><br><span class="small muted">Trainings und unveränderte Tageswerte aus ${esc(name)}</span></span><input type="checkbox" id="cx-del"></label>
         <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn ghost" data-close>Abbrechen</button><button class="btn danger" id="cx-go">Trennen</button></div>`, { title: `${name} trennen` });
@@ -201,7 +303,7 @@ export function connectionsView(el, param) {
         const loeschen = sh.el.querySelector('#cx-del').checked;
         sh.close?.();
         try {
-          const r = await (await import('../server.js')).verbindungTrennen(app, { loeschen });
+          const r = await (await import('../server.js')).verbindungTrennen(id, { loeschen });
           const g = r.geloescht, del = g ? [g.trainings ? `${g.trainings} ${g.trainings === 1 ? 'Training' : 'Trainings'}` : '', g.tage ? `Werte von ${g.tage} ${g.tage === 1 ? 'Tag' : 'Tagen'}` : ''].filter(Boolean).join(' und ') : '';
           toast(`${name} getrennt${g ? (del ? ` – ${del} gelöscht` : ' – keine übernommenen Daten vorhanden') : ''}.${r.beim_anbieter_beendet ? '' : ` Den Zugriff kannst du zusätzlich in ${name} unter verbundenen Apps entfernen.`}`, { type: 'ok', ms: 6000 });
         } catch (e) { toast(e?.message || 'Trennen fehlgeschlagen.', { type: 'err' }); }
@@ -209,8 +311,21 @@ export function connectionsView(el, param) {
       });
     }
   });
-  const onCap = () => { if (server() && !list && !error) load(); else if (!loading) draw(); };
+  const onCap = () => { if (server() && cap.uid && !list && !error) load(); else if (!loading) draw(); };
+  const onResume = () => refreshQuellen();
+  const onVisible = () => { if (document.visibilityState === 'visible') refreshQuellen(); };
+  const onSync = () => { if (!loading) draw(); };
   document.addEventListener('athvx:cap', onCap);
+  document.addEventListener('strivon:resume', onResume);
+  document.addEventListener('visibilitychange', onVisible);
+  document.addEventListener('strivon:health-sync', onSync);
   load();
-  return () => { alive = false; off?.(); document.removeEventListener('athvx:cap', onCap); };
+  refreshQuellen();
+  return () => {
+    alive = false; off?.();
+    document.removeEventListener('athvx:cap', onCap);
+    document.removeEventListener('strivon:resume', onResume);
+    document.removeEventListener('visibilitychange', onVisible);
+    document.removeEventListener('strivon:health-sync', onSync);
+  };
 }

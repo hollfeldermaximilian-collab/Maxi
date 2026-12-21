@@ -1117,7 +1117,7 @@ function rboxGeo(w, h, d, r) {
   return g;
 }
 
-function createEquipment(rig, clip, mats, variant) {
+function createEquipment(rig, clip, mats) {
   const B = rig.bones;
   const group = new T.Group();
   const updaters = [];
@@ -1440,7 +1440,7 @@ function createEquipment(rig, clip, mats, variant) {
       });
       implementAnchor = () => o.position;
     } else {
-      const objs = ['L', 'R'].map((sfx, i) => {
+      const objs = ['L', 'R'].map(sfx => {
         const holder = new T.Group(); holder.userData.equip = true;
         B['hand' + sfx].add(holder); attached.push(holder);
         holder.position.set(sfx === 'L' ? GL[0] : -GL[0], GL[1], GL[2]);
@@ -2365,7 +2365,7 @@ export async function createViewer(container, { reducedMotion = false, progress 
       if (G.equip) { G.equip.dispose(); G.equip = null; }
       updateMuscles();
       poseAt(0);
-      G.equip = createEquipment(G.rig, st.clip, G.mats, st.variant);
+      G.equip = createEquipment(G.rig, st.clip, G.mats);
       G.scene.add(G.equip.group);
       G.equip.update();
       G.rig.gripDef = st.clip.handGrip;

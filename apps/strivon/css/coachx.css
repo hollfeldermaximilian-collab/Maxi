@@ -35,11 +35,7 @@
 .cx-ph.add { display: grid; place-items: center; align-content: center; gap: 4px; border: 1.5px dashed var(--line2); color: var(--ink2); cursor: pointer; }
 .cx-ph.add svg { width: 26px; height: 26px; color: var(--accent); }
 
-/* ---------- Essensideen ---------- */
-.cx-idea-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
-.cx-idea-grid .tile.link { text-align: left; font: inherit; color: inherit; cursor: pointer; width: 100%; justify-items: start; align-content: start; }
-.cx-idea-grid .tile.link b { font-size: 14px; }
-.cx-idea-grid .tile.link span { font-size: 12px; }
+/* ---------- Makro-Reste (nutri-ai.js) ---------- */
 .cx-rem { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .cx-rem .tile { padding: 10px; display: grid; gap: 1px; }
 .cx-rem .tile b { font: 800 18px var(--display); }
@@ -53,6 +49,4 @@ label.btn.disabled { opacity: .5; pointer-events: none; }
 .cx-dish.top .ttl svg { vertical-align: -2px; }
 .cx-day.today { border-color: var(--accent); }
 .cx-day .li .pill { margin-left: 4px; }
-.cx-coach-extras .chip { min-height: 34px; font-size: 13px; }
-.cx-coach-extras .chip svg { color: var(--accent); }
 .cx-rec .btn:not(.primary) { background: var(--surface); border-color: var(--line2); }

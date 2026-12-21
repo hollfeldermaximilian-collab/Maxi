@@ -88,10 +88,9 @@ def load_seed(c, path: Path = SEED_FILE) -> int:
         h = str(e.get("hash", "")).lower()
         if not re.fullmatch(r"[0-9a-f]{64}", h):
             continue
-        kind = e.get("art") if e.get("art") in ("monat", "lifetime") else "lifetime"
-        row = c.execute("""INSERT INTO codes(hash, kind, note) VALUES (%s, %s, %s)
+        row = c.execute("""INSERT INTO codes(hash, kind, note) VALUES (%s, 'lifetime', %s)
                            ON CONFLICT (hash) DO NOTHING RETURNING hash""",
-                        (h, kind, str(e.get("notiz") or "")[:200] or None)).fetchone()
+                        (h, str(e.get("notiz") or "")[:200] or None)).fetchone()
         neu += bool(row)
     return neu
 

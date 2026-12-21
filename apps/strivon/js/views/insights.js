@@ -89,14 +89,12 @@ const card = (k, ic, kicker, title, text, link) => `<article class="card xr-hint
   <div class="row" style="margin-top:8px"><a class="btn small" href="${link[0]}">${esc(link[1])}</a></div></article>`;
 
 // ------------------------------------------------------------------ Gesundheit: Einstieg
-export function healthLinks() {
-  let cyc = 'Optional · Phase, Symptome, Energie – nur mit Einwilligung';
+/** Kurzer Stand des Zyklus für Einstiege (Gruppe „Analysen“ auf Gesundheit). */
+export function cycleStatus() {
   try {
-    if (cycleOn()) { const ph = phaseFor(loadCycle(), localDate()); cyc = ph.day ? `Tag ${ph.day}${ph.phase ? ' · ' + PHASES[ph.phase].name : ph.late ? ' · später als üblich' : ''}` : 'Aktiv · noch kein Periodenbeginn eingetragen'; }
+    if (cycleOn()) { const ph = phaseFor(loadCycle(), localDate()); return ph.day ? `Tag ${ph.day}${ph.phase ? ' · ' + PHASES[ph.phase].name : ph.late ? ' · später als üblich' : ''}` : 'Aktiv · noch kein Periodenbeginn eingetragen'; }
   } catch { /* */ }
-  return `<div class="card list ins-links" style="margin-top:12px;padding:6px 8px">
-    <a class="li" href="#zusammenhaenge"><span class="thumb">${icon('spark')}</span><span class="grow"><span class="ttl">Zusammenhänge</span><br><span class="sub">Schlaf, Ernährung &amp; Co. im Vergleich mit deinen Trainingstagen</span></span>${icon('right')}</a>
-    <a class="li" href="#zyklus"><span class="thumb">${icon('calendar')}</span><span class="grow"><span class="ttl">Zyklus</span><br><span class="sub">${esc(cyc)}</span></span>${icon('right')}</a></div>`;
+  return 'Optional · nur mit Einwilligung';
 }
 
 // ------------------------------------------------------------------ Ansicht: Zusammenhänge

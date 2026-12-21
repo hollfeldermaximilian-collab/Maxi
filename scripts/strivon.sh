@@ -340,9 +340,9 @@ cmd_hauptdomain() {
     --aus)
       begin_change; env_set MI_SEITE finanz; apply_change haupt_zeigt_finanz
       local ip; ip="$(server_ipv4)"
-      ok "https://$MI zeigt wieder die Finanzseite – keine STRIVON-Webseite mehr."
-      info "Die iPhone-App läuft weiter: Konten unter https://$MI/konto/, Datenschutzerklärung unter https://$MI/strivon/datenschutz.html."
-      info "Vorschau der Web-App nur noch über http://${ip:-<Server-IP>}/strivon/ (ohne Anmeldung)." ;;
+      ok "https://$MI zeigt wieder die Finanzseite."
+      info "STRIVON im Browser (mit Anmeldung, auf Android installierbar): https://$MI/strivon/"
+      info "Die iPhone-App läuft weiter: Konten unter https://$MI/konto/, Datenschutzerklärung unter https://$MI/strivon/datenschutz.html." ;;
     ""|--ja)
       if [ "$(env_get MI_SEITE)" = strivon ]; then ok "https://$MI zeigt bereits STRIVON."; return 0; fi
       printf '\n%sVor dem Umschalten:%s\n' "$B" "$N"

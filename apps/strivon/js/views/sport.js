@@ -13,6 +13,7 @@ import {
   favoriteExercises, favoritePeriods, exerciseProgress, cardioWeekly, cardioBests, bestSetsLine, sportTileInfo
 } from '../core/sports.js';
 import { cap } from '../platform.js';
+import { DEFAULT_SETS } from '../core/plan.js';
 import { pageHead, delegate } from './common.js';
 import { go } from '../main.js';
 
@@ -269,13 +270,13 @@ function workoutMenu(t, redraw) {
 // ------------------------------------------------------------------ Eigene Übung
 /** Übung erstellen/bearbeiten: Name, Kategorie, Standard-Gewicht, Sätze, Wiederholungen. onSaved(id). */
 export function customExerciseSheet(doc = null, onSaved = null, { name = '' } = {}) {
-  const d = doc || { name, category: 'Brust', kg: null, sets: 3, reps: 10 };
+  const d = doc || { name, category: 'Brust', kg: null, sets: DEFAULT_SETS, reps: 10 };
   const u = unitW();
   const sh = openSheet(`<form class="stack" id="cx-f" novalidate>
     <label class="field"><span>Name der Übung</span><input class="input" name="name" maxlength="60" required value="${esc(d.name || '')}" placeholder="z. B. Isolaterale Kniebeugen" autofocus autocomplete="off"></label>
     <div class="field"><span>Kategorie</span><div class="chips" role="radiogroup" aria-label="Kategorie">${CATEGORIES.map(c => `<button type="button" class="chip" role="radio" data-cat="${esc(c.key)}" aria-pressed="${c.key === d.category}" aria-checked="${c.key === d.category}">${esc(c.key)}</button>`).join('')}</div></div>
     <div class="grid3 cx-nums"><label class="field"><span>Gewicht (${u})</span><input class="input" name="kg" inputmode="decimal" value="${d.kg != null ? fmtNum(fromKg(d.kg, u), 2) : ''}" placeholder="optional"></label>
-      <label class="field"><span>Sätze</span><input class="input" name="sets" inputmode="numeric" value="${d.sets ?? 3}"></label>
+      <label class="field"><span>Sätze</span><input class="input" name="sets" inputmode="numeric" value="${d.sets ?? DEFAULT_SETS}"></label>
       <label class="field"><span>Wiederholungen</span><input class="input" name="reps" inputmode="numeric" value="${d.reps ?? 10}"></label></div>
     <p class="tiny">Nur du siehst diese Übung (sie liegt in deinem Konto). Die Werte sind Startwerte für neue Workouts – im Training trägst du ein, was du wirklich geschafft hast.</p>
     <div class="row" style="justify-content:space-between">${doc ? `<button type="button" class="btn ghost" data-del style="color:var(--err)">${icon('trash')}Löschen</button>` : '<span></span>'}<button class="btn primary">${icon('check')}${doc ? 'Speichern' : 'Übung erstellen'}</button></div></form>`, { title: doc ? 'Übung bearbeiten' : 'Übung erstellen' });

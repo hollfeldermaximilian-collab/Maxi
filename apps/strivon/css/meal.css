@@ -74,14 +74,15 @@
 .ms-iact .btn { flex: none; }
 .ms-iact .btn.small { min-height: 34px; padding: 0 12px; font-size: 13px; }
 .ms-iact .btn.small.icon { width: 34px; padding: 0; }
-.ms-sel select { width: auto; max-width: 128px; min-height: 34px; border-radius: 999px; padding: 0 24px 0 12px; text-overflow: ellipsis; background: var(--raised); color: var(--ink); border: 1px solid var(--line2); font-size: 13px; font-weight: 600; }
+.ms-sel select { width: auto; max-width: 128px; min-height: 34px; border-radius: 999px; padding: 0 24px 0 12px; text-overflow: ellipsis; background: var(--raised); color: var(--ink); border: 1px solid var(--line2); font-size: 16px; font-weight: 600; }
 .ms-picker { display: grid; gap: 8px; padding: 10px; border-radius: var(--r-m, 14px); background: var(--raised); }
 .ms-picker .input { border-radius: 999px; min-height: 40px; }
 .ms-cands { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
 .ms-cand { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line2); background: var(--surface); color: var(--ink); cursor: pointer; }
 .ms-cand > span:first-child { display: grid; min-width: 0; }
 .ms-cand b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ms-cand:hover, .ms-cand:focus-visible { border-color: var(--accent); }
+.ms-cand:focus-visible { border-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .ms-cand:hover { border-color: var(--accent); } }
 .ms-addbtn { justify-self: start; }
 .ms-add .input { border-radius: 999px; min-height: 40px; }
 .ms-weigh { border-top: 1px solid var(--line); padding-top: 10px; }

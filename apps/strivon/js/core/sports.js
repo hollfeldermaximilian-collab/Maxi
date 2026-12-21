@@ -1,5 +1,6 @@
 // Training nach Sportart: Sportarten, eigene Übungen, Workouts (Vorlagen), Intervall-Schritte und Statistik.
 // Rein und deterministisch, ohne DOM und ohne Speicher – in Node testbar.
+import { DEFAULT_SETS } from './plan.js';
 
 /**
  * Sportarten der Trainings-Übersicht. mode: 'sets' = Übungen mit Sätzen (Krafttraining),
@@ -91,7 +92,7 @@ export function customVariant(doc) {
     equipment: [], implement: 'other', pattern: cardio ? 'conditioning' : 'custom', skill: 1, compound: false,
     log_type: 'weight_reps', load_basis: 'total', laterality: 'bilateral', rest: 90, status: 'own',
     setup: [], cues: [], breathing: '', safety: '',
-    defaults: { kg: doc.kg ?? null, sets: doc.sets || 3, reps: doc.reps || 10 }
+    defaults: { kg: doc.kg ?? null, sets: doc.sets || DEFAULT_SETS, reps: doc.reps || 10 }
   };
 }
 

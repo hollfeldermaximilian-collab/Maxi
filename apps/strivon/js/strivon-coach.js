@@ -30,7 +30,6 @@ export const MOODS = {
 
 
 const OL = `stroke="${PAL.line}" stroke-width="7" stroke-linejoin="round" paint-order="stroke"`;
-const fill = 'fill="url(#ID-fur)"';
 // lit(): Form mit Kontur + Lichtsichel. Unten liegt die Lichtfarbe, darüber dieselbe Form um (dx, dy) versetzt
 // im Fell-Ton, auf die Form beschnitten – sichtbar bleibt eine Sichel genau an der Kante.
 function makeLit(clips) {

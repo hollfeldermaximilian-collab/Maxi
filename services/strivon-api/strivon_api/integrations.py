@@ -1,22 +1,31 @@
 """Verbundene Apps: Strava, Polar, WHOOP, Oura, Fitbit und Withings über ihre offiziellen OAuth2-Schnittstellen.
 
 Ehrlich und ohne Umwege: Der Betreiber registriert STRIVON einmal beim jeweiligen Anbieter (kostenlos, offenes
-Entwicklerprogramm) und trägt Client-ID und Secret ein (`malinpaulainvestieren strivon verbindung <anbieter>`).
+Entwicklerprogramm) und trägt Client-ID und Secret auf dem Server ein (Anleitung: docs/STRIVON.md, „Verbundene Apps“).
 Danach verbindet jede Person in der App ihr eigenes Konto beim Anbieter und bestätigt dort, was STRIVON lesen darf.
-STRIVON liest nur – es schreibt nie etwas zum Anbieter zurück.
+STRIVON liest nur – es schreibt nie etwas zum Anbieter zurück. Die Clients bekommen nur „eingerichtet ja/nein“,
+nie Betreiber-Befehle oder Zugangsdaten.
 
-Ablauf: /konto/verbindungen/<anbieter>/verbinden legt einen einmaligen Vorgang an (state, bei Fitbit zusätzlich PKCE)
-und leitet zum Anbieter. Der Rückweg prüft den Vorgang (nur einmal, höchstens 10 Minuten alt, dieselbe angemeldete
-Person), tauscht den Code serverseitig gegen Tokens und speichert sie verschlüsselt (AES-256-GCM, gebunden an Person
-und Anbieter). Abgeholt wird beim Verbinden, beim Öffnen der App (höchstens stündlich), auf Knopfdruck und – wenn der
-Planer läuft – alle 6 Stunden im Hintergrund.
+Ablauf im Browser: /konto/verbindungen/<anbieter>/verbinden legt einen einmaligen Vorgang an (state, bei Fitbit
+zusätzlich PKCE) und leitet zum Anbieter. Der Rückweg prüft den Vorgang (nur einmal, höchstens 10 Minuten alt,
+dieselbe angemeldete Person im selben Browser), tauscht den Code serverseitig gegen Tokens und speichert sie
+verschlüsselt (AES-256-GCM, gebunden an Person und Anbieter).
 
-Was ankommt, landet im Format der App: Trainings in "activities" (Kennung <anbieter>_<id>, nie doppelt; ein Training,
-das schon aus einer anderen Quelle da ist – gleiche Startzeit ±2 min –, wird übersprungen; von Hand gelöschte kommen
-nicht wieder) und Tageswerte in "metrics" (ein Dokument je Datum; von Hand eingetragene Werte werden nie überschrieben).
+Ablauf in der iOS-App (ohne Webseite): POST /konto/verbindungen/<anbieter>/nativ (Bearer-Sitzung) legt den Vorgang
+an und liefert die Adresse beim Anbieter; die App öffnet sie in ASWebAuthenticationSession. Der Rückruf beim Server
+löst nichts ein, sondern schickt state und Code per strivon://verbindung zurück in die App; erst
+POST /konto/verbindungen/<anbieter>/nativ/abschliessen mit derselben Bearer-Sitzung tauscht den Code. So kann niemand
+einer anderen Person einen fremden Vorgang unterschieben: Der Code nützt nur der Sitzung, die den Vorgang begonnen hat.
 
-Nicht dabei (keine offene Schnittstelle): Garmin Connect (Partnerprogramm mit Freigabe) – Garmin, Suunto, Coros,
-Wahoo und Zwift laden aber automatisch zu Strava hoch, also über Strava verbinden. Apple Health: Kurzbefehl (health.py).
+Abgeholt wird beim Verbinden, beim Öffnen der App (höchstens stündlich), auf Knopfdruck und – wenn der Planer läuft –
+alle 6 Stunden im Hintergrund. Was ankommt, landet im Format der App: Trainings in "activities" (Kennung
+<anbieter>_<id>, nie doppelt; ein Training, das schon aus einer anderen Quelle da ist – gleiche Startzeit ±2 min –,
+wird übersprungen; von Hand gelöschte kommen nicht wieder) und Tageswerte in "metrics" (ein Dokument je Datum; von
+Hand eingetragene Werte werden nie überschrieben).
+
+Nicht dabei (keine offene Schnittstelle): Garmin Connect (Partnerprogramm mit Freigabe durch Garmin). In der iOS-App
+kommen Garmin, Suunto, Coros & Co. über Apple Health (deren Apps schreiben dorthin; StrivonNativePlugin liest es),
+im Web über Strava (sie laden automatisch zu Strava hoch).
 """
 from __future__ import annotations
 
@@ -35,11 +44,12 @@ from zoneinfo import ZoneInfo
 import requests
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from . import crypto, data, db
 from .config import _env
-from .security import ApiError, check_csrf, client_ip, current_user, host_of, origin_of, rate_ok, require_user
+from .security import ApiError, check_csrf, client_ip, cookie_name, current_user, host_of, origin_of, rate_ok, require_user
 
 log = logging.getLogger("strivon.verbindungen")
 router = APIRouter()
@@ -53,6 +63,8 @@ BACKGROUND_EVERY_S = 6 * 3600
 DEDUP_S = 120
 MAX_ACTIVITIES = 400     # je Abruf
 TIMEOUT_S = 20
+APP_CALLBACK = "strivon://verbindung"   # Rückweg in die iOS-App (ASWebAuthenticationSession fängt das Schema ab)
+NATIVE_STATE = "n."                     # Vorgänge aus der App (token_urlsafe enthält nie einen Punkt)
 
 
 # ------------------------------------------------------------------ HTTP (in Tests ersetzbar)
@@ -251,9 +263,7 @@ class Provider:
     authorize_url: str
     token_url: str
     scope: str
-    portal: str
     liefert: tuple[str, ...]
-    hinweis: str = ""
     pkce: bool = False
     basic_auth: bool = False   # Client-Daten im Authorization-Header statt im Formular
     api_headers: dict = dataclasses.field(default_factory=dict)
@@ -716,24 +726,20 @@ class Withings(Provider):
 
 PROVIDERS: dict[str, Provider] = {p.key: p for p in (
     Strava("strava", "Strava", "https://www.strava.com/oauth/authorize", "https://www.strava.com/oauth/token",
-           "read,activity:read_all", "https://www.strava.com/settings/api", ("Trainings",),
-           hinweis="Auch für Garmin, Suunto, Coros, Wahoo und Zwift: diese laden automatisch zu Strava hoch."),
+           "read,activity:read_all", ("Trainings",)),
     Polar("polar", "Polar", "https://flow.polar.com/oauth2/authorization", "https://polarremote.com/v2/oauth2/token",
-          "accesslink.read_all", "https://admin.polaraccesslink.com", ("Trainings", "Schlaf", "HRV"), basic_auth=True),
+          "accesslink.read_all", ("Trainings", "Schlaf", "HRV"), basic_auth=True),
     Whoop("whoop", "WHOOP", "https://api.prod.whoop.com/oauth/oauth2/auth", "https://api.prod.whoop.com/oauth/oauth2/token",
-          "offline read:profile read:workout read:sleep read:recovery", "https://developer-dashboard.whoop.com",
-          ("Trainings", "Schlaf", "Ruhepuls", "HRV")),
+          "offline read:profile read:workout read:sleep read:recovery", ("Trainings", "Schlaf", "Ruhepuls", "HRV")),
     Oura("oura", "Oura", "https://cloud.ouraring.com/oauth/authorize", "https://api.ouraring.com/oauth/token",
-         "personal daily heartrate workout", "https://cloud.ouraring.com/oauth/applications",
-         ("Trainings", "Schlaf", "Ruhepuls", "HRV", "Schritte")),
+         "personal daily heartrate workout", ("Trainings", "Schlaf", "Ruhepuls", "HRV", "Schritte")),
     Fitbit("fitbit", "Fitbit", "https://www.fitbit.com/oauth2/authorize", "https://api.fitbit.com/oauth2/token",
-           "activity heartrate sleep weight profile", "https://dev.fitbit.com/apps/new",
+           "activity heartrate sleep weight profile",
            ("Trainings", "Schlaf", "Ruhepuls", "HRV", "Schritte", "Gewicht", "Körperfett"), pkce=True, basic_auth=True,
            api_headers={"Accept-Language": "de_DE"}),
     Withings("withings", "Withings", "https://account.withings.com/oauth2_user/authorize2",
              "https://wbsapi.withings.net/v2/oauth2", "user.info,user.metrics,user.activity",
-             "https://developer.withings.com/dashboard/", ("Gewicht", "Körperfett", "Muskelmasse", "Schlaf", "Ruhepuls",
-                                                           "Schritte", "Trainings")),
+             ("Gewicht", "Körperfett", "Muskelmasse", "Schlaf", "Ruhepuls", "Schritte", "Trainings")),
 )}
 
 
@@ -983,9 +989,15 @@ def _redirect_uri(request: Request, key: str) -> str:
 
 
 def _back(ok: bool, key: str, code: str = "") -> RedirectResponse:
-    # Zurück in die App auf die Seite „Verbundene Apps“; sie liest das Ergebnis aus der Adresse
+    # Zurück in die Web-App auf die Seite „Verbundene Apps“; sie liest das Ergebnis aus der Adresse
     target = f"/#verbindungen/ok-{key}" if ok else f"/#verbindungen/fehler-{urllib.parse.quote(code or 'unbekannt')}-{key}"
     return RedirectResponse(target, status_code=303, headers={"Cache-Control": "no-store"})
+
+
+def _app_back(key: str, **query: str) -> RedirectResponse:
+    """Zurück in die iOS-App: strivon://verbindung?app=…&state=…&code=… bzw. ?app=…&fehler=…"""
+    q = urllib.parse.urlencode({"app": key, **query})
+    return RedirectResponse(f"{APP_CALLBACK}?{q}", status_code=303, headers={"Cache-Control": "no-store"})
 
 
 def _iso(t) -> str | None:
@@ -1010,53 +1022,56 @@ def overview(request: Request):
                 result = None
         out.append({"id": key, "name": p.name, "eingerichtet": bool(p.config()), "verbunden": bool(r),
                     "seit": _iso(r["created_at"]) if r else None, "letzter_abruf": _iso(r["last_sync_at"]) if r else None,
-                    "fehler": r["last_error"] if r else None, "ergebnis": result, "liefert": list(p.liefert),
-                    "hinweis": p.hinweis, "befehl": f"malinpaulainvestieren strivon verbindung {key}"})
+                    "fehler": r["last_error"] if r else None, "ergebnis": result, "liefert": list(p.liefert)})
     return JSONResponse({"anbieter": out}, headers={"Cache-Control": "no-store"})
+
+
+def _new_flow(request: Request, user: dict, key: str, p: Provider, cfg: dict, *, nativ: bool) -> str | None:
+    """Einmaligen Vorgang anlegen → Adresse beim Anbieter (None: zu viele Versuche)."""
+    host = host_of(request)
+    with db.conn() as c:
+        if not rate_ok(c, f"verbinden:{user['id']}", 20, 3600) or not rate_ok(c, f"verbinden-ip:{client_ip(request)}", 40, 3600):
+            return None
+        c.execute("DELETE FROM connect_flows WHERE created_at < now() - interval '1 hour'")
+        state = (NATIVE_STATE if nativ else "") + crypto.token(24)
+        verifier, challenge = crypto.pkce_pair()
+        c.execute("INSERT INTO connect_flows(state_hash, user_id, provider, verifier, host) VALUES (%s, %s, %s, %s, %s)",
+                  (crypto.digest("verbindung", state), user["id"], key, verifier, host))
+    params = p.authorize_params(cfg, _redirect_uri(request, key), state, challenge)
+    return f"{p.authorize_url}?{urllib.parse.urlencode(params)}"
 
 
 @router.get("/konto/verbindungen/{key}/verbinden")
 def connect(key: str, request: Request):
     p = _provider(key)
-    host = host_of(request)
     user = current_user(request)
     if not user:
         return _back(False, key, "anmelden")
     cfg = p.config()
     if not cfg:
         return _back(False, key, "nicht-eingerichtet")
-    with db.conn() as c:
-        if not rate_ok(c, f"verbinden:{user['id']}", 20, 3600) or not rate_ok(c, f"verbinden-ip:{client_ip(request)}", 40, 3600):
-            return _back(False, key, "zu-oft")
-        c.execute("DELETE FROM connect_flows WHERE created_at < now() - interval '1 hour'")
-        state = crypto.token(24)
-        verifier, challenge = crypto.pkce_pair()
-        c.execute("INSERT INTO connect_flows(state_hash, user_id, provider, verifier, host) VALUES (%s, %s, %s, %s, %s)",
-                  (crypto.digest("verbindung", state), user["id"], key, verifier, host))
-    params = p.authorize_params(cfg, _redirect_uri(request, key), state, challenge)
-    return RedirectResponse(f"{p.authorize_url}?{urllib.parse.urlencode(params)}", status_code=302,
-                            headers={"Cache-Control": "no-store"})
+    url = _new_flow(request, user, key, p, cfg, nativ=False)
+    if not url:
+        return _back(False, key, "zu-oft")
+    return RedirectResponse(url, status_code=302, headers={"Cache-Control": "no-store"})
 
 
-def _finish(request: Request, key: str, code: str | None, state: str | None, error: str | None) -> RedirectResponse:
+def _complete(request: Request, key: str, user: dict | None, code: str, state: str) -> str:
+    """Vorgang einlösen (nur einmal, frisch, dieselbe Person, derselbe Server-Name), Code tauschen, Tokens speichern,
+    erste Daten holen. Rückgabe: "" bei Erfolg, sonst Fehlercode."""
     p = _provider(key)
-    if error:
-        return _back(False, key, "abgebrochen" if error in ("access_denied", "user_cancelled", "consent_required") else "anbieter")
-    if not code or not state:
-        return _back(False, key, "sitzung")
     cfg = p.config()
     if not cfg:
-        return _back(False, key, "nicht-eingerichtet")
+        return "nicht-eingerichtet"
     with db.conn() as c:
         flow = c.execute("""DELETE FROM connect_flows WHERE state_hash = %s AND provider = %s
                             RETURNING user_id, verifier, host, created_at > now() - make_interval(secs => %s) AS fresh""",
                          (crypto.digest("verbindung", state), key, FLOW_TTL_S)).fetchone()
     if not flow or not flow["fresh"]:
-        return _back(False, key, "abgelaufen")
-    user = current_user(request)
-    # Nur die Person, die den Vorgang begonnen hat, im selben Browser (verhindert untergeschobene Verbindungen)
+        return "abgelaufen"
+    # Nur die Person, die den Vorgang begonnen hat (verhindert untergeschobene Verbindungen)
     if not user or not hmac.compare_digest(user["id"], flow["user_id"]) or flow["host"] != host_of(request):
-        return _back(False, key, "sitzung")
+        return "sitzung"
     redirect = _redirect_uri(request, key)
     try:
         tok, ext = p.exchange(cfg, code, redirect, flow["verifier"])
@@ -1065,9 +1080,9 @@ def _finish(request: Request, key: str, code: str | None, state: str | None, err
         tok = api.tokens
     except ProviderError as e:
         log.info("Verbinden %s fehlgeschlagen: %s", key, e.detail)
-        return _back(False, key, "anbieter" if e.code != "limit" else "zu-oft")
+        return "anbieter" if e.code != "limit" else "zu-oft"
     except requests.RequestException:
-        return _back(False, key, "anbieter")
+        return "anbieter"
     with db.conn() as c:
         c.execute("""INSERT INTO connections(user_id, provider, tokens, scope, external_id)
                      VALUES (%s, %s, %s, %s, %s)
@@ -1080,12 +1095,87 @@ def _finish(request: Request, key: str, code: str | None, state: str | None, err
         log.info("Erster Abruf %s: %s", key, getattr(e, "code", e))
     except Exception:  # noqa: BLE001
         log.exception("Erster Abruf %s fehlgeschlagen", key)
-    return _back(True, key)
+    return ""
+
+
+def _cancel_code(error: str) -> str:
+    return "abgebrochen" if error in ("access_denied", "user_cancelled", "consent_required") else "anbieter"
+
+
+def _finish(request: Request, key: str, code: str | None, state: str | None, error: str | None) -> RedirectResponse:
+    _provider(key)
+    if error:
+        return _back(False, key, _cancel_code(error))
+    if not code or not state:
+        return _back(False, key, "sitzung")
+    fehler = _complete(request, key, current_user(request), code, state)
+    return _back(not fehler, key, fehler)
+
+
+def _from_app(request: Request, state: str | None) -> bool:
+    """Vorgang aus der iOS-App? Am state erkennbar; fehlt er (manche Abbrüche), hat der Browser der App kein Cookie."""
+    return (state or "").startswith(NATIVE_STATE) or (not state and not request.cookies.get(cookie_name()))
 
 
 @router.get("/konto/verbindungen/{key}/rueckruf")
 async def callback(key: str, request: Request, code: str | None = None, state: str | None = None, error: str | None = None):
+    if _from_app(request, state):
+        # Nichts einlösen: state und Code gehen zurück in die App, die sie mit ihrer Sitzung abschließt
+        _provider(key)
+        if error:
+            return _app_back(key, fehler=_cancel_code(error))
+        if not code or not state:
+            return _app_back(key, fehler="sitzung")
+        return _app_back(key, state=state, code=code)
     return await run_in_threadpool(_finish, request, key, code, state, error)
+
+
+class NativeDoneIn(BaseModel):
+    state: str = Field(min_length=10, max_length=200)
+    code: str = Field(min_length=1, max_length=2000)
+
+
+NATIVE_ERRORS = {
+    "nicht-eingerichtet": (409, "Diese App ist noch nicht verfügbar."),
+    "abgelaufen": (400, "Der Vorgang ist abgelaufen. Bitte noch einmal verbinden."),
+    "sitzung": (403, "Die Verbindung gehörte zu einer anderen Anmeldung. Bitte noch einmal verbinden."),
+    "anbieter": (502, "Der Anbieter hat die Verbindung nicht bestätigt. Bitte später erneut versuchen."),
+    "zu-oft": (429, "Zu viele Versuche. Bitte in einer Stunde erneut versuchen."),
+}
+
+
+def _native_error(code: str) -> ApiError:
+    status, msg = NATIVE_ERRORS.get(code, (400, "Verbinden hat nicht geklappt."))
+    return ApiError(status, code, msg)
+
+
+@router.post("/konto/verbindungen/{key}/nativ")
+def connect_native(key: str, request: Request):
+    """iOS-App: Vorgang anlegen → {url} beim Anbieter, die App öffnet sie in ASWebAuthenticationSession."""
+    check_csrf(request)
+    user = require_user(request)
+    p = _provider(key)
+    cfg = p.config()
+    if not cfg:
+        raise _native_error("nicht-eingerichtet")
+    url = _new_flow(request, user, key, p, cfg, nativ=True)
+    if not url:
+        raise _native_error("zu-oft")
+    return JSONResponse({"url": url}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/konto/verbindungen/{key}/nativ/abschliessen")
+def finish_native(key: str, body: NativeDoneIn, request: Request):
+    """iOS-App: state und Code aus strivon://verbindung mit der eigenen Sitzung einlösen."""
+    check_csrf(request)
+    user = require_user(request)
+    _provider(key)
+    if not body.state.startswith(NATIVE_STATE):
+        raise _native_error("sitzung")
+    fehler = _complete(request, key, user, body.code, body.state)
+    if fehler:
+        raise _native_error(fehler)
+    return JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
 
 
 def _sync_response(user_id: str, keys: list[str]) -> dict:

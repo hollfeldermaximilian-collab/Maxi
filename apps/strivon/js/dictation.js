@@ -185,7 +185,6 @@ export function dictate({ button = null, onText = () => {}, onDone = () => {}, b
     if (MSG[reason]) report(reason, toastFn);
   }
   const op = {
-    get state() { return state; },
     partial(t) { if (finished) return; partial = String(t || ''); if (state === 'starting') op.state('listening'); if (partial) heardSomething(); schedule(); },
     final(t) {
       if (finished) return; const add = String(t || '').trim(); partial = '';

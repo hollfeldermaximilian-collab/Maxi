@@ -3,7 +3,7 @@
 import { icon, esc, openSheet } from '../ui.js';
 import { store } from '../store.js';
 import { profile } from '../app.js';
-import { cap, standalone } from '../platform.js';
+import { cap, native } from '../platform.js';
 
 const STEPS = [
   { k: 'account', t: 'Konto erstellen', d: 'Deine Daten sicher auf jedem Gerät', href: '#konto', done: () => !!cap.uid },
@@ -16,7 +16,7 @@ const STEPS = [
 ];
 
 function state() {
-  const list = STEPS.filter(s => s.k !== 'health' || standalone()).map(s => ({
+  const list = STEPS.filter(s => s.k !== 'health' || native()).map(s => ({
     ...s, ok: (() => { try { return !!s.done(); } catch { return false; } })()
   }));
   return { list, n: list.filter(s => s.ok).length, total: list.length, next: list.find(s => !s.ok) };

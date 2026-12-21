@@ -9,12 +9,11 @@ import { sessionDurationSec } from './core/stats.js';
 import { initPWA } from './pwa.js';
 import { isNative, initNative, hideSplash, haptic } from './native.js';
 import { loadingBar, routeLoading, reducedMotion } from './loader.js';
-import { hasAccount, pendingConsent, recordAccountConsent } from './views/account.js';
+import { hasAccount } from './views/account.js';
 import { updateBuddy } from './coachbuddy.js';
 
 const VIEWS = {
-  welcome: () => import('./views/welcome.js').then(m => m.welcome),
-  onboarding: () => import('./views/welcome.js').then(m => m.onboarding),
+  onboarding: () => import('./views/onboarding.js').then(m => m.onboarding),
   anmelden: () => import('./views/account.js').then(m => m.loginView),
   konto: () => import('./views/account.js').then(m => m.accountView),
   today: () => import('./views/today.js').then(m => m.today),
@@ -37,7 +36,6 @@ const VIEWS = {
   chat: () => import('./views/chat.js').then(m => m.chatView),
   profile: () => import('./views/profile.js').then(m => m.profileView),
   einstellungen: () => import('./views/profile.js').then(m => m.settings),
-  integrations: () => import('./views/profile.js').then(m => m.integrations),
   privacy: () => import('./views/profile.js').then(m => m.privacy),
   progress: () => import('./views/profile.js').then(m => m.progress),
   help: () => import('./views/profile.js').then(m => m.help),
@@ -67,13 +65,13 @@ const VIEWS = {
   verbindungen: () => import('./views/connections.js').then(m => m.connectionsView),
   applehealth: () => import('./views/applehealth.js').then(m => m.appleHealthView)
 };
-// Routen ohne Konto-Profil erreichbar (öffentliche Inhalte)
-const PUBLIC = new Set(['welcome', 'onboarding', 'anmelden', 'konto', 'library', 'ex', 'help', 'install']);
-// Ohne Konto nur: Startseite, Konto erstellen/Anmelden, Hilfe (Impressum/Datenschutz), Installationsanleitung
-const NO_ACCOUNT = new Set(['welcome', 'anmelden', 'help', 'install']);
+// Routen ohne Profil erreichbar
+const PUBLIC = new Set(['onboarding', 'anmelden', 'konto', 'library', 'ex', 'help', 'install']);
+// Ohne Konto nur: Anmelden (der Start der App), Hilfe (Impressum/Datenschutz), Installationsanleitung der Web-Version
+const NO_ACCOUNT = new Set(['anmelden', 'help', 'install']);
 // Untere Leiste: fünf Reiter, „Essen“ in der Mitte. Kein Plus-Knopf – Essen erfassen läuft über den Essen-Reiter.
 const NAV = [
-  { r: 'today', label: 'Start', ic: 'home', match: ['today', 'calendar', 'profile', 'einstellungen', 'integrations', 'privacy', 'progress', 'help', 'install', 'monat', 'zusammenhaenge', 'zyklus', 'verbindungen', 'applehealth', 'konto', 'health', 'coach', 'wochenfazit'] },
+  { r: 'today', label: 'Start', ic: 'home', match: ['today', 'calendar', 'profile', 'einstellungen', 'privacy', 'progress', 'help', 'install', 'monat', 'zusammenhaenge', 'zyklus', 'verbindungen', 'applehealth', 'konto', 'health', 'coach', 'wochenfazit'] },
   { r: 'training', label: 'Training', ic: 'dumbbell', match: ['training', 'analysis', 'library', 'ex', 'session', 'replay', 'timer', 'orte', 'ziele', 'cooldown', 'skills', 'skill', 'planimport', 'laufziel', 'sport', 'workout', 'endurance', 'technik'] },
   { r: 'nutrition', label: 'Essen', ic: 'cutlery', match: ['nutrition', 'recipes', 'essensplan'] },
   { r: 'history', label: 'Verlauf', ic: 'clock', match: ['history', 'hist', 'act'] },
@@ -85,17 +83,20 @@ const SUBNAV = [
   { r: 'profile', label: 'Profil', ic: 'user' }
 ];
 
-let cleanup = null, current = null, renderToken = 0;
+let cleanup = null, current = null, renderToken = 0, shownView = '';
+/** Erste Ansicht: ohne Konto die Anmeldung, ohne Profil die Einrichtung, sonst Heute. */
+const startRoute = () => !hasAccount() ? 'anmelden' : profile() ? 'today' : 'onboarding';
 
-export function parseHash() {
+function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1));
-  if (!h) return { name: !hasAccount() ? 'welcome' : profile() ? 'today' : 'onboarding', param: null };
+  if (!h) { const start = startRoute(); history.replaceState(null, '', `${location.pathname}${location.search}#${start}`); return { name: start, param: null }; }
   const i = h.search(/[-/]/); // #ansicht-param und #ansicht/param
   const name = i > 0 && VIEWS[h.slice(0, i)] && !VIEWS[h] ? h.slice(0, i) : h;
   const param = name === h ? null : h.slice(name.length + 1);
   if (VIEWS[name]) return { name, param };
-  history.replaceState(null, '', `${location.pathname}${location.search}#today`); // alte/unbekannte Adresse (z. B. #premium) → Start, auch in der Adresszeile
-  return { name: 'today', param: null };
+  const start = startRoute(); // alte/unbekannte Adresse (z. B. #welcome, #premium) → Start, auch in der Adresszeile
+  history.replaceState(null, '', `${location.pathname}${location.search}#${start}`);
+  return { name: start, param: null };
 }
 
 export function go(route) {
@@ -108,7 +109,7 @@ function renderNav(name) {
   if (nav.dataset.built !== '2') {
     const navItems = NAV.map(n => `<a href="#${n.r}" data-r="${n.r}">${icon(n.ic)}<span>${n.label}</span></a>`).join('');
     const sub = SUBNAV.map(n => `<a href="#${n.r}" data-r="${n.r}" class="sub">${icon(n.ic)}<span>${n.label}</span></a>`).join('');
-    nav.innerHTML = `<span class="nav-lens" aria-hidden="true"></span><a class="brand" href="#today" aria-label="STRIVON Startseite">${WORDMARK}</a>${navItems}<div class="sep sub" role="separator"></div>${sub}`;
+    nav.innerHTML = `<span class="nav-lens" aria-hidden="true"></span><span class="brand">${WORDMARK}</span>${navItems}<div class="sep sub" role="separator"></div>${sub}`;
     nav.dataset.built = '2';
     initNavLens(nav);
   }
@@ -116,7 +117,7 @@ function renderNav(name) {
     const n = !a.classList.contains('sub') && NAV.find(x => x.r === a.dataset.r);
     if (n ? n.match.includes(name) : a.dataset.r === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
-  nav.hidden = !hasAccount() || (!profile() && PUBLIC.has(name) && name !== 'library' && name !== 'ex');
+  nav.hidden = !hasAccount() || name === 'onboarding' || (!profile() && PUBLIC.has(name) && name !== 'library' && name !== 'ex');
   requestAnimationFrame(() => placeLens(nav));
 }
 
@@ -127,8 +128,9 @@ function renderNav(name) {
 // Fingerzug neu starten und ruckeln.
 const DESK = matchMedia('(min-width: 900px)');
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
-// [Steifigkeit, Dämpfung]: Folgen straff ohne Überschwingen, Drücken/Einrasten leicht federnd
-const SPRING = { follow: [1400, 75], press: [900, 48], settle: [420, 28], grow: [700, 30] };
+// [Steifigkeit, Dämpfung]: Position kritisch gedämpft (gleitet einmal zum Ziel, ohne Überschwingen oder Zurückspringen),
+// nur das Aufblähen beim Drücken (grow) federt leicht.
+const SPRING = { follow: [1400, 75], press: [900, 60], settle: [900, 60], grow: [700, 30] };
 const lenses = new WeakMap();
 function lensOf(nav) {
   let s = lenses.get(nav);
@@ -150,8 +152,13 @@ function stepLens(s, now) {
   const [k, d] = SPRING[s.mode], [kp, dp] = SPRING.grow;
   for (; dt > 0; dt -= 1 / 240) { // kleine Teilschritte: stabil auch bei hoher Dämpfung
     const h = Math.min(dt, 1 / 240);
-    s.vx += (k * (s.tx - s.x) - d * s.vx) * h; s.x += s.vx * h;
-    s.vw += (k * (s.tw - s.w) - d * s.vw) * h; s.w += s.vw * h;
+    const ex = s.tx - s.x, ew = s.tw - s.w;
+    s.vx += (k * ex - d * s.vx) * h; s.x += s.vx * h;
+    s.vw += (k * ew - d * s.vw) * h; s.w += s.vw * h;
+    if (s.mode !== 'follow') { // nie übers Ziel hinaus (z. B. mit Schwung vom Ziehen): am Ziel anhalten
+      if (ex * (s.tx - s.x) < 0) { s.x = s.tx; s.vx = 0; }
+      if (ew * (s.tw - s.w) < 0) { s.w = s.tw; s.vw = 0; }
+    }
     s.vp += (kp * (s.tp - s.p) - dp * s.vp) * h; s.p += s.vp * h;
   }
   const rest = Math.abs(s.tx - s.x) < 0.15 && Math.abs(s.vx) < 4 && Math.abs(s.tw - s.w) < 0.15 && Math.abs(s.vw) < 4 && Math.abs(s.tp - s.p) < 0.002 && Math.abs(s.vp) < 0.02;
@@ -184,7 +191,7 @@ function initNavLens(nav) {
     let best = null;
     for (const it of press.items) { const d = Math.abs(it.l + it.w / 2 - x); if (!best || d < best.d) best = { ...it, d }; }
     if (!best) return;
-    if (press.target !== best.a) { press.target = best.a; for (const it of press.items) it.a.classList.toggle('hover', it.a === best.a); haptic(); }
+    if (press.target !== best.a) { press.target = best.a; for (const it of press.items) it.a.classList.toggle('hover', it.a === best.a); tapHaptic(); }
     s.tw = best.w;
     s.tx = press.moved ? Math.min(Math.max(x - best.w / 2, 4), press.width - best.w - 4) : best.l;
     kickLens(s);
@@ -212,9 +219,12 @@ function initNavLens(nav) {
     s.held = false;
     nav.classList.remove('pressing', 'dragging');
     for (const it of p.items) it.a.classList.remove('hover');
-    if (p.moved && !cancel && p.target) {
+    if (!cancel && p.target) {
+      // Tippen wie Ziehen: Markierung sofort auf das Ziel und dort lassen – nicht erst zum alten Reiter zurück
+      // und nach dem Laden der Ansicht wieder hin. Der Klick des Links danach wird verschluckt.
       swallowClick = true; setTimeout(() => { swallowClick = false; }, 350);
-      placeLens(nav, p.target); // sofort zum Ziel einrasten, nicht erst nach dem Laden der Ansicht
+      for (const a of nav.querySelectorAll('a[data-r]')) if (a === p.target) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      placeLens(nav, p.target);
       const href = p.target.getAttribute('href');
       if (location.hash !== href) location.hash = href;
     } else placeLens(nav);
@@ -226,6 +236,28 @@ function initNavLens(nav) {
   DESK.addEventListener?.('change', () => placeLens(nav, undefined, { snap: true }));
 }
 
+// ---------- Haptik beim Antippen (nur iOS-App) ----------
+// Jedes bedienbare Element gibt beim Loslassen einen leichten Impuls wie die untere Leiste – nicht beim Scrollen
+// oder Ziehen (Bewegung > 8 px, Scroll-Geste bricht den Zeiger ab), nicht bei deaktivierten Elementen.
+// Die Leiste hat ihre eigene Haptik (Reiterwechsel beim Drücken und Ziehen). Einstellung: Profil › Einstellungen › Training › Vibration.
+const TAPPABLE = 'button, a[href], [data-act], [role=button], [role=tab], [role=switch], label.switch, label.btn, summary, select, input[type=checkbox], input[type=radio], .opt, .chip:not(.static), .li:not(.static)';
+const TYPING = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, [contenteditable]';
+const tapHaptic = () => { if (prefs().haptics !== false) haptic(); };
+function initTapHaptics() {
+  let down = null;
+  const opts = { capture: true, passive: true };
+  document.addEventListener('pointerdown', e => { down = e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null; }, opts);
+  document.addEventListener('pointercancel', () => { down = null; }, opts);
+  document.addEventListener('scroll', () => { down = null; }, opts);
+  document.addEventListener('pointerup', e => {
+    const d = down; down = null;
+    if (!d || d.id !== e.pointerId || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) return;
+    const el = e.target.closest?.(TAPPABLE);
+    if (!el || e.target.closest(TYPING) || el.closest('#nav') || el.matches(':disabled, [aria-disabled=true]') || el.closest('fieldset:disabled')) return;
+    tapHaptic();
+  }, opts);
+}
+
 /** Ansicht zeichnen; dauert es länger als 150 ms, zeigt ein schmaler Balken oben den Fortschritt (loader.js). */
 export async function render() {
   const end = document.getElementById('boot') ? () => {} : routeLoading(); // beim Start zeigt #boot den Fortschritt
@@ -234,23 +266,24 @@ export async function render() {
 async function renderView() {
   const token = ++renderToken;
   let { name, param } = parseHash();
-  // Konto-Pflicht: ohne Konto geht es nur zur Konto-Seite (Startseite, Hilfe und Impressum bleiben offen)
+  // Konto-Pflicht: ohne Konto geht es nur zur Anmeldung (Hilfe und Impressum bleiben offen)
   if (!hasAccount() && !NO_ACCOUNT.has(name)) { history.replaceState(null, '', `${location.pathname}${location.search}#anmelden`); name = 'anmelden'; param = null; }
   if (cleanup) { try { cleanup(); } catch { /* */ } cleanup = null; }
+  const prev = current;
   current = { name, param };
   renderNav(name);
   const main = document.getElementById('main');
   if (!profile() && !PUBLIC.has(name)) {
-    // Mit Konto, aber noch ohne Profil: direkt zu den Fragen (Bereichsname bleibt für den Hinweis erhalten)
-    if (hasAccount()) { history.replaceState(null, '', `${location.pathname}${location.search}#onboarding`); return renderView(); }
-    renderGate(main, name); updateSessionBar(); updateBuddy(current, { hasRoute }); return;
+    // Mit Konto, aber noch ohne Profil: direkt zu den Fragen
+    history.replaceState(null, '', `${location.pathname}${location.search}#onboarding`); return renderView();
   }
   try {
     const view = await VIEWS[name]();
     if (token !== renderToken) return;
     // Frischer Container je Ansicht: Listener einer alten Ansicht können nicht weiterfeuern.
     main.innerHTML = '';
-    const host = document.createElement('div'); host.className = 'view'; host.dataset.view = name;
+    const host = document.createElement('div'); host.className = name !== shownView ? 'view view-in' : 'view'; host.dataset.view = name;
+    shownView = name;
     main.appendChild(host);
     const r = await view(host, param);
     if (token !== renderToken) { if (typeof r === 'function') r(); return; }
@@ -258,30 +291,21 @@ async function renderView() {
   } catch (e) {
     console.error(e);
     logError(e, name);
-    main.innerHTML = `<div class="card"><h2>Ansicht konnte nicht geladen werden</h2><p class="small muted" style="margin-top:8px">Fehler: <span data-msg></span></p><div class="row" style="margin-top:14px"><button class="btn primary" data-retry>Erneut versuchen</button>${name === 'onboarding' ? '<button class="btn" data-reset>Einrichtung neu beginnen</button>' : ''}<a class="btn ghost" href="#${profile() ? 'today' : 'welcome'}">Zur Startseite</a></div></div>`;
+    main.innerHTML = `<div class="card"><h2>Ansicht konnte nicht geladen werden</h2><p class="small muted" style="margin-top:8px">Fehler: <span data-msg></span></p><div class="row" style="margin-top:14px"><button class="btn primary" data-retry>Erneut versuchen</button>${name === 'onboarding' ? '<button class="btn" data-reset>Einrichtung neu beginnen</button>' : ''}<a class="btn ghost" href="#${startRoute()}">Zum Start</a></div></div>`;
     main.querySelector('[data-msg]').textContent = String(e?.message || e).slice(0, 300);
     main.querySelector('[data-retry]').addEventListener('click', () => render());
-    main.querySelector('[data-reset]')?.addEventListener('click', async () => { (await import('./views/welcome.js')).clearDraft(); render(); });
+    main.querySelector('[data-reset]')?.addEventListener('click', async () => { (await import('./views/onboarding.js')).clearDraft(); render(); });
   }
   updateSessionBar(); updateBuddy(current, { hasRoute });
   if (navigator.userActivation?.hasBeenActive !== false && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
-  if (!param || name !== current?.name) window.scrollTo({ top: 0 });
+  if (!param || name !== prev?.name) window.scrollTo({ top: 0 }); // gleiche Ansicht, anderer Parameter: Position behalten
 }
-
 
 /** Gibt es diese Ansicht? (STRIVON-Coach zeigt nur Tipps/Links zu echten Bereichen) */
 export const hasRoute = n => !!VIEWS[n];
 
-/** Bereiche, die ein Profil brauchen: erklären statt still auf die Startseite zu springen. */
-const GATE_NAMES = { today: 'Heute', calendar: 'Kalender', training: 'Training', history: 'Verlauf', analysis: 'Analyse', nutrition: 'Ernährung', recipes: 'Rezepte', endurance: 'Ausdauer', health: 'Gesundheit', coach: 'Coach', community: 'Community', profile: 'Profil', progress: 'Fortschritt' };
-function renderGate(main, name) {
-  main.innerHTML = `<div class="view"><div class="empty" style="padding:48px 16px">${icon('user')}<h2 style="margin-top:6px">${esc(GATE_NAMES[name] || 'Dieser Bereich')} braucht dein Profil</h2>
-    <p class="muted" style="max-width:420px;margin:8px auto 0">In 2 Minuten erstellst du kostenlos dein Profil und deinen ersten Trainingsplan. Die Übungsbibliothek kannst du auch ohne Profil ansehen.</p>
-    <div class="row" style="justify-content:center;margin-top:16px"><a class="btn primary" href="#onboarding">Kostenlos starten</a><a class="btn" href="#library">Übungen ansehen</a></div></div></div>`;
-}
-
 /** Letzte Fehler für „Diagnose kopieren“ (Hilfe). Keine Inhalte, nur Meldung und Ansicht. */
-export const errorLog = [];
+export const errorLog = []; // letzte Fehler für Hilfe › Diagnose
 function logError(e, where) { errorLog.push({ at: new Date().toISOString(), where, msg: String(e?.message || e).slice(0, 300), stack: String(e?.stack || '').split('\n').slice(0, 4).join(' | ') }); if (errorLog.length > 20) errorLog.shift(); }
 addEventListener('error', e => logError(e.error || e.message, 'global'));
 addEventListener('unhandledrejection', e => logError(e.reason, 'promise'));
@@ -317,10 +341,12 @@ async function boot() {
   bar?.set(0.3).creep(0.55, 1200);
   store.loadScope(store.constructor.lastScope ? store.constructor.lastScope() : 'local');
   applyA11y();
-  // iOS-App: Statusleiste, Mitteilungen, Apple-Health-Abgleich (im Web passiert hier nichts)
+  // iOS-App: Statusleiste, Mitteilungen, Apple-Health-Abgleich, Erinnerungen (im Web passiert hier nichts)
   if (isNative()) {
     initNative({ onOpenUrl: h => { location.hash = h; } }).catch(() => {});
+    initTapHaptics();
     import('./views/applehealth.js').then(m => m.initNativeHealth()).catch(() => {});
+    import('./core/erinnerungen.js').then(m => m.startErinnerungen()).catch(() => {}); // Nahrungsergänzung: lokale Mitteilungen
   }
   initPWA(); // früh, damit das Installationsangebot (Android/Chrome) nicht verpasst wird
   await loadCatalog();
@@ -354,7 +380,6 @@ async function boot() {
   // Angemeldete sollen nie die Startseite sehen: ohne lokalen Stand kurz auf Konto & Sync warten.
   bar?.set(0.6, login?.ok ? 'Deine Daten werden geladen …' : 'Dein Konto wird geladen …').creep(0.8, 5000);
   await Promise.race([cloudReady, new Promise(r => setTimeout(r, login?.ok ? 15000 : 7000))]);
-  if (login?.ok && pendingConsent()) recordAccountConsent();
   const setHash = h => history.replaceState(null, '', `${location.pathname}${location.search}#${h}`);
   if (login?.ok) { setHash(profile() ? 'today' : 'onboarding'); setTimeout(() => toast(cap.server?.user?.email ? `Angemeldet als ${cap.server.user.email}` : 'Angemeldet.', { type: 'ok' }), 400); }
   else if (login) { (await import('./views/account.js')).setLoginError(login.code); setHash('anmelden'); }

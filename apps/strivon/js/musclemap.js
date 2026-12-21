@@ -39,11 +39,11 @@ const W = 200;
 // Spiegelt einen Pfad (nur absolute Befehle M L C Q Z) an der vertikalen Mittelachse.
 function mirror(d) {
   const tok = d.match(/[MLCQZ]|-?\d*\.?\d+/g);
-  let out = [], i = 0, pair = 0;
+  let out = [], pair = 0;
   for (const t of tok) {
     if (/[MLCQZ]/.test(t)) { out.push(t); pair = 0; continue; }
     out.push(pair % 2 === 0 ? String(+(W - +t).toFixed(2)) : t);
-    pair++; i++;
+    pair++;
   }
   return out.join(' ');
 }

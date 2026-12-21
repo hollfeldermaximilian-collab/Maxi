@@ -156,7 +156,7 @@ function revealHTML(text) {
 }
 
 export function coach(el, param, { compact = false, ask = '' } = {}) {
-  if (!mod('coach')) { el.innerHTML = `${compact ? '' : pageHead('STRIVON-Coach')}<div class="empty">${icon('chat')}<p>Der STRIVON-Coach ist ausgeschaltet.</p><a class="btn" href="#einstellungen">In Einstellungen aktivieren</a></div>`; return; }
+  if (!mod('coach')) { el.innerHTML = `${compact ? '' : pageHead('STRIVON-Coach')}<div class="empty">${icon('chat')}<p>Der STRIVON-Coach ist ausgeschaltet.</p><a class="btn" href="#einstellungen-bereiche">In Einstellungen aktivieren</a></div>`; return; }
   let ctl = null, busy = false, typing = false, figTimer = 0, alive = true;
   const ai = () => !!cap.sample;
   const wait = ms => new Promise(r => setTimeout(r, ms));

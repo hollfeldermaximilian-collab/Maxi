@@ -6,6 +6,7 @@ import Capacitor
 class StrivonBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(StrivonNativePlugin())
+        bridge?.registerPluginInstance(StrivonErinnerungenPlugin())
         // Kein Zurückwischen in der WebView: die App hat ihre eigene Navigation
         webView?.allowsBackForwardNavigationGestures = false
     }

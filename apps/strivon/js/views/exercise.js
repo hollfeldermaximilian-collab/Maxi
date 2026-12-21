@@ -3,7 +3,7 @@ import { icon, esc, openSheet, toast, lineChart, reducedMotion, confirmDialog } 
 import { store } from '../store.js';
 import { app, V, vname, prefs, setPrefs, profile, doneSessions, activeSession, plan, savePlan, regeneratePlan, customExercises } from '../app.js';
 import { normalize } from '../core/nutrition.js';
-import { EQUIPMENT_NAMES, substitutes, availableEquipment } from '../core/plan.js';
+import { EQUIPMENT_NAMES, substitutes, availableEquipment, DEFAULT_SETS } from '../core/plan.js';
 import { computePRs, lastPerformance, plateCalc, e1rm, e1rmEligible, isWork, E1RM_METHOD, suggestProgression } from '../core/stats.js';
 import { fmtNum, fromKg, toKg } from '../core/units.js';
 import { parseNum, uid } from '../core/util.js';
@@ -222,7 +222,7 @@ function ownBlock(v) {
 }
 const ownFacts = v => `<dl class="kv" style="margin-top:10px">
   <dt>Kategorie</dt><dd>${esc(v.category || 'Sonstiges')}</dd>
-  <dt>Startwerte</dt><dd>${v.defaults?.sets || 3} Sätze × ${v.defaults?.reps || 10} Wdh.</dd>
+  <dt>Startwerte</dt><dd>${v.defaults?.sets || DEFAULT_SETS} Sätze × ${v.defaults?.reps || 10} Wdh.</dd>
   <dt>Gewicht</dt><dd>${v.defaults?.kg != null ? w(v.defaults.kg) : 'nicht festgelegt'}</dd></dl>`;
 
 export function exerciseDetail(el, id) {
@@ -267,7 +267,7 @@ export function exerciseDetail(el, id) {
     ${isBar ? `<div class="card" style="margin-top:14px"><h3>Scheibenrechner</h3>
       <div class="row" style="margin-top:8px"><label class="field" style="flex:1"><span>Zielgewicht (${p.units})</span><input class="input" id="pc-t" inputmode="decimal" value="${last?.sets?.find(isWork)?.weight_kg ? fmtNum(fromKg(last.sets.find(isWork).weight_kg, p.units)) : ''}"></label>
       <label class="field" style="width:120px"><span>Stange (kg)</span><input class="input" id="pc-b" inputmode="decimal" value="${fmtNum(p.bar)}"></label></div>
-      <div id="pc-out" style="margin-top:8px" aria-live="polite"></div><p class="tiny">Scheibenbestand in Einstellungen → Studio anpassen. Berechnung in kg.</p></div>` : ''}
+      <div id="pc-out" style="margin-top:8px" aria-live="polite"></div><p class="tiny">Scheibenbestand unter Einstellungen › Einheiten &amp; Studio anpassen. Berechnung in kg.</p></div>` : ''}
     <div class="row" style="margin-top:16px">
       ${activeSession() ? `<button class="btn primary" data-act="addtosession">${icon('plus')}Zum laufenden Training</button>` : ''}
       ${pr && !own ? `<button class="btn ghost" data-act="exclude">${excluded ? 'Wieder in Pläne aufnehmen' : 'In Plänen nicht verwenden'}</button>` : ''}
@@ -327,7 +327,7 @@ export function exerciseDetail(el, id) {
     ownrestore: () => { const d = ownDoc(); if (!d) return; store.put('myexercises', { ...d, archived: false, updated_at: new Date().toISOString() }); toast('Wieder auswählbar.', { type: 'ok' }); exerciseDetail(el, id); },
     addtosession: () => {
       const s = activeSession(); if (!s) return;
-      const n = own ? Math.max(1, Math.min(20, v.defaults?.sets || 3)) : 3;
+      const n = own ? Math.max(1, Math.min(20, v.defaults?.sets || DEFAULT_SETS)) : DEFAULT_SETS;
       const tgt = own ? [v.defaults?.reps || 10, v.defaults?.reps || 10] : v.log_type === 'time' ? [30, 45] : [8, 12];
       s.exercises.push({ uid: uid('ex'), variant_id: v.id, note: '', superset: null, sets: Array.from({ length: n }, () => ({ id: uid('set'), type: 'work', target: tgt, unit: v.log_type === 'time' ? 'sec' : 'reps', rest: v.rest || 90, weight_kg: own ? (v.defaults?.kg ?? null) : null, reps: null, done: false })) });
       s.events.push({ id: uid('ev'), t: new Date().toISOString(), type: 'ex_add', data: { variant_id: v.id } });
