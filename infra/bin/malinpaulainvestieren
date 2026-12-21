@@ -8,6 +8,7 @@
 #   malinpaulainvestieren logs [dienst]       Protokolle verfolgen (Strg+C beendet), z. B. malinpaulainvestieren logs caddy
 #   malinpaulainvestieren restart [dienst]    Dienste neu starten
 #   malinpaulainvestieren update              neue Version einspielen (scripts/update-server.sh)
+#   malinpaulainvestieren autoupdate [status|an|aus|jetzt]  neue Versionen von GitHub automatisch einspielen (alle 10 Min.)
 #   malinpaulainvestieren backup …            Sicherungen (scripts/backup-server.sh, z. B. malinpaulainvestieren backup jetzt)
 #   malinpaulainvestieren kurse               Kurse prüfen (Yahoo erreichbar? was fehlt?) und sofort alle Kurse holen
 #   malinpaulainvestieren kurse --nur-pruefen nur prüfen, nichts abrufen
@@ -27,6 +28,7 @@ case "${1:-hilfe}" in
           curl -fsS -m 5 -o /dev/null http://127.0.0.1/api/v1/system/health && echo "malinpaulainvestieren antwortet." || echo "malinpaulainvestieren antwortet nicht." ;;
   logs) shift; compose logs -f --tail 100 "$@" ;;
   update) shift; exec bash "$DIR/scripts/update-server.sh" "$@" ;;
+  autoupdate) shift; SV_DIR="$DIR" exec bash "$DIR/scripts/autoupdate.sh" "$@" ;;
   backup) shift; exec bash "$DIR/scripts/backup-server.sh" "$@" ;;
   codes) shift; compose exec api python -m mi_api.cli codes "$@" ;;
   kurse) shift; compose exec api python -m mi_api.cli kurse "$@" ;;

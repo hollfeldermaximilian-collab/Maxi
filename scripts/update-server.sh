@@ -9,6 +9,8 @@
 # einmalig erzeugt) → Images bauen →
 # Datenbank migrieren → Dienste neu starten → Gesundheitsprüfung.
 # Geht etwas schief: `--rollback` setzt den Code auf den Stand vor dem letzten Update zurück.
+# Danach sind automatische Updates an (scripts/autoupdate.sh, alle 10 Minuten), außer sie wurden mit
+# „malinpaulainvestieren autoupdate aus“ bewusst ausgeschaltet. Zwei Updates laufen nie gleichzeitig (.update/update.lock).
 set -Eeuo pipefail
 
 INSTALL_DIR="${SV_DIR:-}"
@@ -99,6 +101,42 @@ health_check() {
   return 1
 }
 
+# Nie zwei Updates gleichzeitig (auch nicht mit dem automatischen). Die Sperre (fd 9) bleibt über den Neustart
+# mit der neuen Skript-Fassung (exec) und für das Rollback durch scripts/autoupdate.sh erhalten (SV_UPDATE_LOCK_HELD).
+sperre_nehmen() {
+  [ "$DRY_RUN" = 0 ] && [ -z "${SV_UPDATE_LOCK_HELD:-}" ] || return 0
+  command -v flock >/dev/null 2>&1 || { warn "flock fehlt – ohne Sperre gegen gleichzeitige Updates weiter."; return 0; }
+  install -m 0700 -d "$STATE_DIR"
+  exec 9>>"$STATE_DIR/update.lock"
+  if ! flock -n 9; then
+    info "Gerade läuft ein automatisches Update – warte, bis es fertig ist (höchstens 30 Minuten) …"
+    flock -w 1800 9 || die "Es läuft noch ein anderes Update. Stand: malinpaulainvestieren autoupdate status"
+  fi
+  export SV_UPDATE_LOCK_HELD=1
+}
+
+# Eingespielter Stand für die Automatik (scripts/autoupdate.sh vergleicht ihn mit GitHub)
+eingespielt_merken() {
+  [ "$DRY_RUN" = 0 ] && [ "$IS_GIT" = 1 ] || return 0
+  install -m 0700 -d "$STATE_DIR"
+  git -C "$INSTALL_DIR" rev-parse HEAD > "$STATE_DIR/deployed"
+}
+
+# Automatische Updates einschalten bzw. ihre systemd-Dateien auffrischen – außer bewusst ausgeschaltet
+autoupdate_einschalten() {
+  [ "$DRY_RUN" = 0 ] && [ "$IS_GIT" = 1 ] && [ -f "$INSTALL_DIR/scripts/autoupdate.sh" ] || return 0
+  if [ -f "$STATE_DIR/autoupdate-aus" ]; then
+    info "Automatische Updates bleiben aus (einschalten: malinpaulainvestieren autoupdate an)"; return 0
+  fi
+  command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ] || return 0
+  if SV_DIR="$INSTALL_DIR" bash "$INSTALL_DIR/scripts/autoupdate.sh" an --leise > /dev/null; then
+    [ -n "${SV_AUTOUPDATE:-}" ] || ok "Automatische Updates an: neue Versionen von GitHub kommen von selbst (alle 10 Minuten)."
+    [ -n "${SV_AUTOUPDATE:-}" ] || info "Stand: malinpaulainvestieren autoupdate status · Ausschalten: malinpaulainvestieren autoupdate aus"
+  else
+    warn "Automatische Updates konnten nicht eingeschaltet werden: malinpaulainvestieren autoupdate an"
+  fi
+}
+
 main() {
   if [ -z "$INSTALL_DIR" ]; then
     here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
@@ -115,6 +153,7 @@ main() {
   [ -f "$ENV_FILE" ] || [ "$DRY_RUN" = 1 ] || die "$ENV_FILE fehlt – zuerst scripts/install-server.sh ausführen."
   command -v docker >/dev/null 2>&1 || [ "$DRY_RUN" = 1 ] || die "Docker fehlt."
   IS_GIT=0; [ ! -d "$INSTALL_DIR/.git" ] || IS_GIT=1
+  sperre_nehmen
 
   if [ "$ROLLBACK" = 1 ]; then
     step "Zurück zur vorherigen Version"
@@ -128,7 +167,8 @@ main() {
     run "${COMPOSE[@]}" build
     run "${COMPOSE[@]}" up -d --remove-orphans
     health_check
-    info "Für das nächste normale Update zurück auf den Zweig: git -C $INSTALL_DIR checkout main"
+    eingespielt_merken
+    info "Das nächste Update (malinpaulainvestieren update) kehrt auf den Zweig main zurück."
     return 0
   fi
 
@@ -270,6 +310,7 @@ main() {
   fi
   [ ! -f "$INSTALL_DIR/infra/bin/sharevane" ] || run ln -sfn "$INSTALL_DIR/infra/bin/sharevane" /usr/local/bin/sharevane
   health_check
+  eingespielt_merken
   if [ "$DRY_RUN" = 0 ]; then
     ok_konten=0
     for _ in $(seq 1 20); do
@@ -285,6 +326,7 @@ main() {
   if run "${COMPOSE[@]}" exec -T api python -m mi_api.cli kurse; then ok "Kurse aktuell"
   else warn "Sofortabruf nicht vollständig – Details: malinpaulainvestieren kurse --nur-pruefen"; fi
   run docker image prune -f
+  autoupdate_einschalten
   printf '\n%s%sUpdate fertig.%s Bei Problemen: malinpaulainvestieren update --rollback\n' "$B" "$G" "$N"
 }
 

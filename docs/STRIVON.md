@@ -64,7 +64,8 @@ deren Einstellungen neu eingeschaltet werden.
 ## Einstellen (auf dem Server, als root)
 
 ```
-malinpaulainvestieren update                         # bringt STRIVON auf den Server (einmalig bzw. bei jeder neuen Version)
+malinpaulainvestieren update                         # bringt STRIVON auf den Server und schaltet automatische Updates ein
+malinpaulainvestieren autoupdate status              # automatische Updates: an/aus, letzte Prüfung, letztes Update
 malinpaulainvestieren strivon                        # Stand: Vorschau, Hauptdomain, Domain, DNS, Impressum, Sichtbarkeit
 malinpaulainvestieren strivon hauptdomain            # STRIVON auf malinpaulainvestieren.com (zeigt die Folgen, fragt nach,
                                                      # fragt fehlendes Impressum ab; --ja = ohne Rückfrage)
@@ -77,6 +78,43 @@ malinpaulainvestieren strivon sichtbar ja            # Suchmaschinen erlauben (e
 Jede Änderung prüft Caddy vorher (`caddy validate`); startet der Webserver danach nicht, nimmt der Befehl sie
 zurück. `hauptdomain` prüft zusätzlich, dass die Hauptdomain danach wirklich STRIVON (bzw. wieder die Finanzseite)
 ausliefert. `MI_DOMAIN` als `STRIVON_DOMAIN` wird abgelehnt (doppelter Caddy-Block) – dafür gibt es `hauptdomain`. Die Werte stehen in `/opt/sharevane/.env` (`STRIVON_*`, siehe `.env.production.example`).
+
+## Automatische Updates
+
+Nach dem ersten `malinpaulainvestieren update` mit dieser Version kommt jede neue Version von GitHub (`main`) von selbst
+auf den Server – ohne weiteren Befehl. Ein systemd-Timer (`malinpaulainvestieren-autoupdate.timer`) schaut alle
+10 Minuten nach (`scripts/autoupdate.sh`):
+
+- **Nur Web-App, Doku oder iOS-Projekt geändert** (`apps/strivon/`, `apps/strivon-ios/`, `docs/`, `tests/`,
+  `.github/`, `*.md`): Code holen genügt. Caddy liefert `apps/strivon` direkt aus dem Ordner aus (Bind-Mount),
+  kein Neustart, die Finanzseite bleibt unberührt.
+- **Sonst:** komplettes Update wie von Hand (`update-server.sh`: Bauen, Migrieren, Neustart, Gesundheitsprüfung).
+  Eine Sicherung davor gibt es immer bei Datenbank-Änderungen (`migrations/`, STRIVON-`db.py`, Compose-Datei),
+  sonst höchstens einmal am Tag – so verdrängen häufige Updates die aufbewahrten Sicherungen (`BACKUP_KEEP`) nicht.
+  Die tägliche Sicherung um 02:30 läuft unverändert.
+- **Sicher:** nur Vorspulen (`git merge --ff-only`); bei lokalen Änderungen, einem anderen Zweig, einem festen Stand
+  nach `update --rollback` oder ohne Verbindung zu GitHub passiert nichts. Eine Sperre (`.update/update.lock`)
+  verhindert, dass zwei Updates gleichzeitig laufen – ein `malinpaulainvestieren update` von Hand wartet, bis ein
+  laufendes automatisches fertig ist (und umgekehrt).
+- **Fehler:** Schlägt ein Update fehl und die Seite antwortet weiter (z. B. Bauen fehlgeschlagen), laufen die alten
+  Dienste weiter; derselbe Stand wird höchstens dreimal versucht (mit 30 Minuten Abstand). Antwortet die Seite nicht
+  mehr, setzt die Automatik auf den vorherigen Stand zurück (`update --rollback`) und wartet auf den nächsten Stand
+  auf GitHub. Datenbank-Migrationen werden dabei nicht zurückgenommen (siehe `update --rollback`).
+
+```
+malinpaulainvestieren autoupdate status   # an/aus, nächste und letzte Prüfung, letztes Update, Fehler
+malinpaulainvestieren autoupdate aus      # ausschalten – bleibt aus, auch nach „malinpaulainvestieren update“
+malinpaulainvestieren autoupdate an       # wieder einschalten
+malinpaulainvestieren autoupdate jetzt    # sofort nachschauen statt auf den Timer zu warten
+journalctl -u malinpaulainvestieren-autoupdate -n 100 --no-pager   # Protokoll
+```
+
+**Geöffnete Apps und Browserfenster** holen sich die neue Version ebenfalls selbst (`js/pwa.js`): Der Browser lädt
+die neue `sw.js` im Hintergrund (beim Öffnen, alle 15 Minuten, beim Zurückkehren in die App). Übernommen wird sie
+ohne Knopfdruck in einem ruhigen Moment – App im Hintergrund, beim Wechsel der Ansicht, gleich nach dem Öffnen
+(solange noch nichts angetippt wurde) oder nach einigen Minuten ohne Bedienung. Nie während eines Trainings, bei
+offenem Fenster/Dialog, Kamera, Diktat, Timer, Anmeldung oder angefangener Eingabe; gespeicherte Daten werden vorher
+weggeschrieben. Danach erscheint kurz „STRIVON ist auf dem neuesten Stand.“
 
 ## Auf dem Handy installieren
 
@@ -97,8 +135,8 @@ Wichtig:
   Daten aus dem Safari-Tab sind dort nicht automatisch da – erst installieren, dann loslegen, oder unter
   Datenschutz & Daten exportieren und in der App importieren. Die App bittet den Browser, ihren Speicher als
   dauerhaft zu behandeln (`navigator.storage.persist()`), und zeigt an, ob er zugestimmt hat.
-- **Updates:** Bei einer neuen Version (`malinpaulainvestieren update`) erscheint in der App oben „Neue Version
-  verfügbar – Neu laden“; nie während eines laufenden Trainings, und neu geladen wird nur auf Knopfdruck.
+- **Updates:** Neue Versionen übernimmt die App von selbst in einem ruhigen Moment (siehe
+  [Automatische Updates](#automatische-updates)); nie während eines laufenden Trainings oder mitten in einer Eingabe.
 - **Kein App Store:** Eine direkte Installation als echte iPhone-App außerhalb des App Store (EU-Webvertrieb)
   setzt u. a. ein bezahltes Apple-Entwicklerkonto, zwei Jahre Mitgliedschaft und über eine Million Installationen
   in der EU voraus. Das ist hier nicht vorgesehen.
