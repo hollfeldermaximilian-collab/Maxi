@@ -9,7 +9,7 @@ import { NUTRIENTS, MEALS, snapshot, scale, totals, portionOf, portionNoun, reci
 import { cap, askClaudeJSON, saveFile, loadVendor, standalone, native, pushAvailable } from '../platform.js';
 import { pageHead, delegate, aiAvailable, aiErrorText, aiImages } from './common.js';
 import { go } from '../main.js';
-import { dayStrip, goalsFor, arc } from './nutri-overview.js';
+import { dayStrip, goalsFor, arc, ampel } from './nutri-overview.js';
 import { goalsSheet } from './goals.js';
 import { openCamera } from './camera.js';
 import { remindLabel, remindText, erinnerungStand, erinnerungErlauben, planeJetzt } from '../core/erinnerungen.js';
@@ -468,7 +468,7 @@ function kcalCardHTML(t, goals, es) {
   }
   const left = goal - eaten, over = left < 0;
   return `<div class="card es-kcal"><div class="es-kcal-l"><div class="es-kcal-big tnum">${part ? '≥' : ''}${fmtNum(eaten, 0)}<small>/${fmtNum(goal, 0)}</small></div><span class="es-kicker">Kalorien</span>${dayType}</div>
-    <span class="nring es-kring${over ? ' over' : ''}" role="img" aria-label="${over ? `${fmtNum(-left, 0)} kcal über dem Ziel` : `${part ? 'höchstens ' : ''}${fmtNum(left, 0)} kcal übrig`}">${arc(eaten / goal, 112, 9, over ? 'var(--warn)' : 'var(--accent)')}<span class="es-kring-in"><b class="tnum">${over ? fmtNum(-left, 0) : `${part ? '≤' : ''}${fmtNum(left, 0)}`}</b><small>${over ? 'drüber' : 'übrig'}</small></span></span></div>`;
+    <span class="nring es-kring${over ? ' over' : ''}" role="img" aria-label="${over ? `${fmtNum(-left, 0)} kcal über dem Ziel` : `${part ? 'höchstens ' : ''}${fmtNum(left, 0)} kcal übrig`}">${arc(eaten / goal, 112, 9, ampel(eaten / goal))}<span class="es-kring-in"><b class="tnum">${over ? fmtNum(-left, 0) : `${part ? '≤' : ''}${fmtNum(left, 0)}`}</b><small>${over ? 'drüber' : 'übrig'}</small></span></span></div>`;
 }
 
 function tilesHTML(t, goals, es, p) {
@@ -477,7 +477,7 @@ function tilesHTML(t, goals, es, p) {
   const tile = ({ k, name, emoji, col, goal }) => {
     const val = v(k), num = `${part(k) ? '≥' : ''}${fmtNum(val, 0)}`;
     return `<div class="card es-tile" aria-label="${esc(name)}: ${num} g${goal ? `, Ziel ${fmtNum(goal, 0)} g` : ', kein Ziel'}">
-      <span class="nring es-tring" style="color:${col}">${arc(goal ? Math.min(val / goal, 1) : 0, 62, 5, col, { dashed: !goal })}<span class="es-tring-in"><span class="es-emoji" aria-hidden="true">${emoji}</span><b class="tnum">${num}</b></span></span>
+      <span class="nring es-tring" style="color:${goal && val > 0 ? ampel(val / goal) : 'var(--ink2)'}">${arc(goal ? Math.min(val / goal, 1) : 0, 62, 5, goal ? ampel(val / goal) : col, { dashed: !goal })}<span class="es-tring-in"><span class="es-emoji" aria-hidden="true">${emoji}</span><b class="tnum">${num}</b></span></span>
       <b class="es-tname">${esc(name)}</b><span class="es-tsub">${goal ? `von ${fmtNum(goal, 0)} g` : 'kein Ziel'}</span></div>`;
   };
   const sugarOver = xg.sugar && v('sugar') > xg.sugar.v;

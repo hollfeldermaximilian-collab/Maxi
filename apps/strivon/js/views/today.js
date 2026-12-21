@@ -7,7 +7,7 @@ import { app, prefs, setPrefs, plan, plannedFor, schedule, setSchedule, activeSe
 import { localDate, addDays, startOfWeek, weekdayMon0, WEEKDAYS, WEEKDAYS_LONG, parseLocalDate, isoWeek } from '../core/util.js';
 import { sessionSummary } from '../core/stats.js';
 import { recoveryScore } from '../core/recovery.js';
-import { entriesFor, goalsFor, arc } from './nutri-overview.js';
+import { entriesFor, goalsFor, arc, ampel } from './nutri-overview.js';
 import { totals } from '../core/nutrition.js';
 import { goalsSheet } from './goals.js';
 import { streak, levelFor, totalXP } from '../core/xp.js';
@@ -135,7 +135,7 @@ function nutritionCard() {
   const kcal = t.kcal.value ?? 0, gk = g.kcal || null;
   const kcalTxt = gk ? (kcal <= gk ? `<b class="tnum">${fmtInt(gk - kcal)}</b><span>kcal übrig</span>` : `<b class="tnum">${fmtInt(kcal - gk)}</b><span>kcal über Ziel</span>`) : `<b class="tnum">${fmtInt(kcal)}</b><span>kcal gegessen</span>`;
   return `<section class="card td-nutri" aria-label="Ernährung heute"><a class="td-nlink" href="#nutrition">
-      ${p.showEnergy !== false ? `<span class="nring td-nring" role="img" aria-label="${gk ? `${Math.round(Math.min(9.99, kcal / gk) * 100)} % des Kalorienziels` : 'kein Kalorienziel'}">${arc(gk ? kcal / gk : 0, 64, 7, 'var(--accent)')}<span class="td-nk">${kcalTxt}</span></span>` : ''}
+      ${p.showEnergy !== false ? `<span class="nring td-nring" role="img" aria-label="${gk ? `${Math.round(Math.min(9.99, kcal / gk) * 100)} % des Kalorienziels` : 'kein Kalorienziel'}">${arc(gk ? kcal / gk : 0, 64, 7, ampel(gk ? kcal / gk : 0))}<span class="td-nk">${kcalTxt}</span></span>` : ''}
       ${p.showMacros !== false ? `<span class="td-macros">${MACRO_BARS.map(([k, n, col]) => { const v = t[k].value ?? 0, gm = g[k] || null; return `<span class="td-m"><span class="row between nowrap"><span>${n}</span><span class="tnum">${fmtInt(v)}${gm ? ` / ${gm}` : ''} g</span></span><span class="hbar"><i style="width:${gm ? Math.round(Math.min(1, v / gm) * 100) : 0}%;background:${col}"></i></span></span>`; }).join('')}</span>` : ''}
     </a>
     <div class="row between" style="margin-top:10px"><a class="btn small" href="#nutrition-add">${icon('plus')}Essen erfassen</a>${gk ? '' : '<button class="linkbtn small" data-act="ngoals">Ziel festlegen</button>'}</div></section>`;
