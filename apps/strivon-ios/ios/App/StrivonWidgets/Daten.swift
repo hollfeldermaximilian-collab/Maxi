@@ -144,8 +144,9 @@ struct WDaten: Decodable {
         if let k = n.kcal_aktiv { h.kcal_aktiv = k }
         health = h
         // Budget (Ziel + Bewegung) mit der neueren aktiven Energie – nie doppelt: der größere Wert zählt
-        if let k = n.kcal_aktiv, k > 0, nTag == tag, heute?.bewegung_an == true {
-            heute?.bewegung_kcal = max(heute?.bewegung_kcal ?? 0, k.rounded())
+        if let k = n.kcal_aktiv, k > 0, nTag == tag, var hh = heute, hh.bewegung_an == true {
+            hh.bewegung_kcal = max(hh.bewegung_kcal ?? 0, k.rounded())
+            heute = hh
         }
     }
 }
