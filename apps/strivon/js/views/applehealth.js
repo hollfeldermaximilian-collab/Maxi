@@ -91,7 +91,11 @@ export function initNativeHealth() {
   const start = () => {
     if (!nativeUsable() || !natState().an) return;
     auto();
-    if (!started) { started = true; nat().then(N => N.healthHintergrund(true)).catch(() => { }); }
+    if (started) return;
+    started = true;
+    nat().then(N => N.healthHintergrund(true)).catch(() => { });
+    // solange die App offen ist, regelmäßig nachsehen (neue Trainings z. B. von Garmin Connect); fällig höchstens alle 30 min
+    setInterval(() => { if (document.visibilityState === 'visible' && nativeUsable() && natState().an) auto(); }, 15 * 60e3);
   };
   document.addEventListener('athvx:cap', start);
   document.addEventListener('strivon:resume', () => auto());

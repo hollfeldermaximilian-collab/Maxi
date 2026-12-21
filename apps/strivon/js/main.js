@@ -349,6 +349,7 @@ async function boot() {
     import('./core/erinnerungen.js').then(m => m.startErinnerungen()).catch(() => {}); // Nahrungsergänzung: lokale Mitteilungen
     import('./core/widgets.js').then(m => m.startWidgets()).catch(() => {}); // Home-Bildschirm-Widgets: Datenstand + Links
   }
+  import('./core/dedupe.js').then(m => m.startDedupe(store)).catch(() => {}); // Health-/Strava-Trainings nicht doppelt: an Einheiten hängen, Doppelte zusammenführen
   initPWA(); // früh, damit das Installationsangebot (Android/Chrome) nicht verpasst wird
   await loadCatalog();
   bar?.set(0.55).creep(0.7, 800);

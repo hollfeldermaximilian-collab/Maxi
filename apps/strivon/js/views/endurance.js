@@ -11,6 +11,7 @@ import { pageHead, delegate } from './common.js';
 import { sportOfActivity, sportInfo } from '../core/sports.js';
 import { go } from '../main.js';
 import { loadingBar } from '../loader.js';
+import { sourceLabel, externLine } from '../core/dedupe.js';
 
 const ENDURANCE = ['run', 'bike', 'swim', 'walk', 'hike', 'row', 'hiit', 'yoga', 'team', 'other'];
 const MAX_POINTS = 1500;
@@ -199,7 +200,7 @@ export function endurance(el, param) {
       <div class="card" style="margin-top:12px"><div class="row between"><h3>Schuhe</h3><button class="btn small ghost" data-act="shoe">${icon('plus')}Schuh</button></div>
         ${sh.length ? `<div class="list" style="margin-top:4px">${sh.map(x => { const km = shoeKm(x.id); return `<div class="li static"><span class="grow"><span class="ttl">${esc(x.name)}</span>${x.retired ? ' <span class="pill">ausgemustert</span>' : ''}<br><span class="sub">${fmtNum(km, 0)} von ${x.limit_km} km${km >= x.limit_km && !x.retired ? ' · Grenze erreicht – Zustand prüfen' : ''}</span></span><span class="hbar" style="width:90px"><i style="width:${Math.min(100, km / x.limit_km * 100)}%;${km >= x.limit_km ? 'background:var(--warn)' : ''}"></i></span><button class="btn icon small ghost" data-act="shoeedit" data-id="${esc(x.id)}" aria-label="Schuh bearbeiten">${icon('edit')}</button></div>`; }).join('')}</div>` : '<p class="small muted" style="margin-top:4px">Lege Schuhe an, um Kilometer automatisch zu zählen.</p>'}</div>
       <h2 style="margin:18px 0 8px">Aktivitäten</h2>
-      ${acts.length ? `<div class="list">${acts.slice(0, 50).map(a => `<a class="li" href="#act-${esc(a.id)}"><span class="thumb">${icon(SPORTS[a.sport]?.icon || 'route')}</span><span class="grow"><span class="ttl">${esc(a.title)}</span><br><span class="sub">${parseLocalDate(a.date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${statsLine(a) || '–'} · ${esc(a.source)}</span></span>${icon('right')}</a>`).join('')}</div>` : `<div class="empty">${icon('run')}<p>Noch keine Aktivitäten. Erfasse eine Einheit manuell oder importiere eine GPX/TCX-Datei.</p></div>`}`;
+      ${acts.length ? `<div class="list">${acts.slice(0, 50).map(a => `<a class="li" href="#act-${esc(a.id)}"><span class="thumb">${icon(SPORTS[a.sport]?.icon || 'route')}</span><span class="grow"><span class="ttl">${esc(a.title)}</span><br><span class="sub">${parseLocalDate(a.date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${statsLine(a) || '–'} · ${esc(sourceLabel(a, { kurz: true }))}</span></span>${icon('right')}</a>`).join('')}</div>` : `<div class="empty">${icon('run')}<p>Noch keine Aktivitäten. Erfasse eine Einheit manuell oder importiere eine GPX/TCX-Datei.</p></div>`}`;
     el.querySelector('#en-f').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f, el.querySelector('#en-imp')); };
   };
   if (!mod('endurance')) { el.innerHTML = `${pageHead('Ausdauer')}<div class="empty">${icon('run')}<p>Das Ausdauermodul ist ausgeschaltet.</p><a class="btn" href="#einstellungen-bereiche">In Einstellungen aktivieren</a></div>`; return; }
@@ -255,7 +256,8 @@ export function activityDetail(el, id) {
       ${st.splits?.length ? `<div class="card" style="margin-top:12px"><h3>Kilometer-Splits</h3><table class="sets" style="margin-top:6px"><thead><tr><th>km</th><th>Zeit</th><th>Pace</th></tr></thead><tbody>${st.splits.map(s => `<tr><td>${s.km}</td><td class="tnum">${fmtDuration(s.sec, true)}</td><td class="tnum">${fmtPace(s.sec)}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${a.intervals?.plan ? `<div class="card tight" style="margin-top:12px"><b>${icon('timer', 'width="16" height="16" style="vertical-align:-3px;color:var(--accent)"')} ${esc(a.intervals.plan)}</b>${a.intervals.rounds ? `<p class="small muted">${a.intervals.done_rounds ?? a.intervals.rounds} von ${a.intervals.rounds} Runden absolviert</p>` : ''}${a.template_id && store.get('templates', a.template_id) ? `<a class="btn small" style="margin-top:8px" href="#sport-play:${esc(a.template_id)}">${icon('play')}Workout erneut starten</a>` : ''}</div>` : ''}
       ${a.notes ? `<p class="card tight small" style="margin-top:12px">📝 ${esc(a.notes)}</p>` : ''}
-      <p class="tiny" style="margin-top:12px">Quelle: ${esc(a.source)}${a.shoe_id ? ` · Schuh: ${esc(shoes().find(x => x.id === a.shoe_id)?.name || '')}` : ''}</p>`;
+      ${externLine(a, { skip: a.app || a.source }) ? `<p class="small muted" style="margin-top:12px">${esc(externLine(a, { skip: a.app || a.source }).replace(/^Mit /, 'Auch mit '))}</p>` : ''}
+      <p class="tiny" style="margin-top:12px">Quelle: ${esc(sourceLabel(a))}${a.shoe_id ? ` · Schuh: ${esc(shoes().find(x => x.id === a.shoe_id)?.name || '')}` : ''}</p>`;
     const ec = el.querySelector('#ad-e');
     if (ec) {
       const cum = trackStats(pts).cum;

@@ -16,6 +16,7 @@ import { cap } from '../platform.js';
 import { DEFAULT_SETS } from '../core/plan.js';
 import { pageHead, delegate } from './common.js';
 import { go } from '../main.js';
+import { sourceLabel } from '../core/dedupe.js';
 
 // ------------------------------------------------------------------ Symbole
 const EXTRA_ICONS = {
@@ -146,7 +147,7 @@ export function sportView(el, param) {
   function actItem(a) {
     return `<a class="li sp-hist" href="#act-${esc(a.id)}"><span class="grow"><span class="ttl">${esc(a.title)}</span><br><span class="sub">${parseLocalDate(a.date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${esc(actLine(a) || '–')}</span>
       ${a.intervals?.plan ? `<span class="sp-exl"><span>${esc(a.intervals.plan)}${a.intervals.rounds ? ` · ${a.intervals.done_rounds ?? a.intervals.rounds}/${a.intervals.rounds} Runden` : ''}</span></span>` : ''}
-      <span class="sp-exl"><span class="muted">${esc(a.source || '')}</span></span></span>${icon('right')}</a>`;
+      <span class="sp-exl"><span class="muted">${esc(sourceLabel(a, { kurz: true }))}</span></span></span>${icon('right')}</a>`;
   }
 
   function statsTab() {

@@ -22,7 +22,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import crypto, data, db
+from . import crypto, data, db, dedupe
 from .config import settings
 from .security import ApiError, bearer_session, check_csrf, cookie_name, current_user, rate_ok, require_user
 
@@ -32,7 +32,6 @@ QUELLE = "Apple Health"
 MAX_BODY = 256 * 1024
 MAX_WORKOUTS = 50
 MAX_TAGE = 14
-DEDUP_S = 120
 TZ = "Europe/Berlin"
 
 # Feld der App → (erlaubte Namen in der Anfrage, Grenzen, Nachkommastellen, Zusammenfassung bei Listen)
@@ -316,8 +315,9 @@ def parse(body: dict, today: dt.date) -> tuple[dt.date, dict, list[dict], list[s
             except Unparseable:
                 pass
         art = str(_pick(w, ("art", "type", "typ", "name")) or "")[:60]
+        app = dedupe.app_name(str(_pick(w, ("quelle", "source", "app")) or "")[:80], str(_pick(w, ("bundle",)) or "")[:200])
         workouts.append({"sport": sport_of(art), "art": art, "start": start, "duration_sec": int(round(dur)),
-                         "distance_m": int(round(dist)) if dist else None, "stats": stats})
+                         "distance_m": int(round(dist)) if dist else None, "stats": stats, "app": app})
     if not vals and not workouts:
         raise ApiError(400, "leer", "Keine lesbaren Werte gefunden.", hinweise=notes)
     return day, vals, workouts, notes
@@ -393,33 +393,46 @@ def merge_metrics(c, user_id: str, day: dt.date, vals: dict) -> dict:
 
 
 def merge_workouts(c, user_id: str, workouts: list[dict]) -> dict:
+    """Trainings aus Health: an eine STRIVON-Einheit derselben Zeit hängen, an eine vorhandene Aktivität ergänzen
+    (z. B. dasselbe Garmin-Training schon über Strava) oder als neue Aktivität anlegen (Regeln: dedupe.py)."""
     if not workouts:
-        return {"neu": 0, "doppelt": 0}
-    existing = []
-    for a in data.all_docs(c, user_id, "activities"):
-        try:
-            existing.append(dt.datetime.fromisoformat(str(a.get("start", "")).replace("Z", "+00:00")))
-        except ValueError:
-            pass
-    existing = [e if e.tzinfo else e.replace(tzinfo=ZoneInfo(TZ)) for e in existing]
-    new = dup = 0
+        return {"neu": 0, "doppelt": 0, "verknuepft": 0}
+    rows = []
     for w in workouts:
-        if any(abs((e - w["start"]).total_seconds()) <= DEDUP_S for e in existing):
-            dup += 1
+        start_iso = w["start"].astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        rows.append((w, start_iso, "hk-" + hashlib.sha256(f"{start_iso}|{w['sport']}".encode()).hexdigest()[:16]))
+    known = dedupe.known_ids(c, user_id, "activities", [aid for _, _, aid in rows])
+    idx = dedupe.Index(c, user_id)
+    new = dup = linked = 0
+    for w, start_iso, aid in rows:
+        if aid in known:
+            dup += 1                # schon übernommen – oder von Hand gelöscht: nie wiederbeleben
             continue
-        start_iso = w["start"].strftime("%Y-%m-%dT%H:%M:%S.000Z")
-        aid = "hk-" + hashlib.sha256(f"{start_iso}|{w['sport']}".encode()).hexdigest()[:16]
+        m = idx.match(w["start"], w["duration_sec"], w["sport"])
+        if m:
+            coll, doc = m
+            idx.attach(coll, doc, dedupe.extern_entry(aid, quelle=w.get("app"), ueber=QUELLE, art=w["art"], sport=w["sport"],
+                                                      start=w["start"], duration_sec=w["duration_sec"],
+                                                      distance_m=w["distance_m"], stats=w["stats"]))
+            if coll == "sessions":
+                linked += 1
+            else:
+                dup += 1
+            continue
         now = data.iso_now()
         local_day = w["start"].astimezone(ZoneInfo(TZ)).date().isoformat()
         doc = {"id": aid, "sport": w["sport"], "title": w["art"] or None, "date": local_day, "start": start_iso,
                "duration_sec": w["duration_sec"], "distance_m": w["distance_m"], "rpe": None, "notes": "",
-               "source": QUELLE, "stats": w["stats"] or None, "created_at": now, "updated_at": now, "rev": 1}
-        if not doc["title"]:
-            del doc["title"]
+               "source": QUELLE, "app": w.get("app"), "stats": w["stats"] or None, "created_at": now, "updated_at": now,
+               "rev": 1}
+        for k in ("title", "app"):
+            if not doc[k]:
+                del doc[k]
         data.write_doc(c, user_id, "activities", aid, doc)
-        existing.append(w["start"])
+        idx.add_activity(doc)
+        known.add(aid)
         new += 1
-    return {"neu": new, "doppelt": dup}
+    return {"neu": new, "doppelt": dup, "verknuepft": linked}
 
 
 def record(c, user_id: str, info: dict) -> None:

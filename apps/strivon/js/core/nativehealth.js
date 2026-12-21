@@ -51,6 +51,7 @@ export function healthPayload(res, { maxTage = MAX_TAGE } = {}) {
     const km = num(w.distanz_km, { min: 0, max: 1000, dec: 2 }); if (km != null) x.distanz_km = km;
     const kcal = num(w.kcal, { min: 0, max: 20000, dec: 0 }); if (kcal != null) x.kcal = kcal;
     if (w.quelle) x.quelle = String(w.quelle).slice(0, 80);
+    if (w.bundle) x.bundle = String(w.bundle).slice(0, 200);
     trainings.push(x);
   }
   trainings.sort((a, b) => a.start.localeCompare(b.start));

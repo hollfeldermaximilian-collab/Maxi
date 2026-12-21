@@ -274,7 +274,9 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
                     "art": StrivonNativePlugin.workoutName(workout.workoutActivityType),
                     "start": iso.string(from: workout.startDate),
                     "ende": iso.string(from: workout.endDate),
-                    "quelle": workout.sourceRevision.source.name
+                    "quelle": workout.sourceRevision.source.name,
+                    // App, die das Training aufgezeichnet hat (z. B. com.garmin.connect.mobile) – für die Anzeige und gegen Doppelte
+                    "bundle": workout.sourceRevision.source.bundleIdentifier
                 ]
                 if let distance = workout.totalDistance?.doubleValue(for: .meterUnit(with: .kilo)), distance > 0 {
                     entry["distanz_km"] = (distance * 100).rounded() / 100

@@ -58,6 +58,7 @@ const resultText = r => {
   const parts = [];
   if (r.neu) parts.push(`${r.neu} ${r.neu === 1 ? 'neues Training' : 'neue Trainings'}`);
   if (r.tage) parts.push(`Werte für ${r.tage} ${r.tage === 1 ? 'Tag' : 'Tage'}`);
+  if (r.verknuepft) parts.push(`${r.verknuepft} an STRIVON-${r.verknuepft === 1 ? 'Einheit' : 'Einheiten'} angehängt`);
   if (r.doppelt) parts.push(`${r.doppelt} schon vorhanden`);
   return parts.length ? parts.join(' · ') : 'nichts Neues';
 };

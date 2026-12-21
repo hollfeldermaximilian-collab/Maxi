@@ -12,6 +12,7 @@ import { placesState } from './extras.js';
 import { sportTiles } from './sport.js';
 import { groupRow, bindGroups, progressGroup } from './groups.js';
 import { fotoFuer } from '../core/fotos.js';
+import { externLine, externNames } from '../core/dedupe.js';
 
 const round1 = x => Math.round(x * 10) / 10;
 const setsSummary = sets => {
@@ -229,7 +230,7 @@ export function historyView(el) {
       <input class="input" type="search" id="h-q" placeholder="Nach Einheit oder Übung suchen" value="${esc(filter)}" aria-label="Verlauf durchsuchen" style="margin-bottom:14px">
       ${!list.length ? `<div class="empty">${icon('history')}<p>${all.length ? 'Keine Treffer.' : 'Noch keine Einheiten. Dein erstes Training erscheint hier.'}</p>${all.length ? '' : '<button class="btn primary" data-act="start">Training starten</button>'}</div>` :
       Object.entries(byMonth).map(([m, ss]) => `<h3 class="label" style="margin:16px 0 8px">${new Date(m + '-01T12:00').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h3>
-        <div class="list">${ss.map(s => { const sum = s.summary || sessionSummary(s, app.byId); return `<a class="li" href="#hist-${esc(s.id)}"><span class="thumb">${icon('dumbbell')}</span><span class="grow"><span class="ttl">${esc(s.title)}</span><br><span class="sub">${new Date(s.started_at).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${fmtDuration(sum.duration_sec)} · ${sum.work_sets} Sätze${s.prs?.length ? ` · ${icon('trophy', 'width="12" height="12"')} ${s.prs.length}` : ''}${s.edited_at ? ' · bearbeitet' : ''}</span></span>${icon('right')}</a>`; }).join('')}</div>`).join('')}`;
+        <div class="list">${ss.map(s => { const sum = s.summary || sessionSummary(s, app.byId); return `<a class="li" href="#hist-${esc(s.id)}"><span class="thumb">${icon('dumbbell')}</span><span class="grow"><span class="ttl">${esc(s.title)}</span><br><span class="sub">${new Date(s.started_at).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${fmtDuration(sum.duration_sec)} · ${sum.work_sets} Sätze${s.prs?.length ? ` · ${icon('trophy', 'width="12" height="12"')} ${s.prs.length}` : ''}${s.edited_at ? ' · bearbeitet' : ''}${externNames(s).length ? ` · ${esc(externNames(s).join(', '))}` : ''}</span></span>${icon('right')}</a>`; }).join('')}</div>`).join('')}`;
     const q = el.querySelector('#h-q');
     q.oninput = () => { filter = q.value.trim().toLowerCase(); const pos = q.selectionStart; draw(); const n = el.querySelector('#h-q'); n.focus(); n.setSelectionRange(pos, pos); };
   };
@@ -252,6 +253,7 @@ export function sessionDetail(el, id) {
       <div class="grid4"><div class="tile metric"><b>${fmtDuration(sum.duration_sec)}</b><span>Dauer</span></div><div class="tile metric"><b>${sum.work_sets}</b><span>Arbeitssätze</span></div><div class="tile metric"><b>${fmtNum(fromKg(sum.volume_kg, unit), 0)}</b><span>Volumen ${unit}</span></div><div class="tile metric"><b>${s.rpe ?? '–'}</b><span>RPE</span></div></div>
       <p class="tiny" style="margin-top:6px">${esc(VOLUME_DEFINITION)}</p>
       ${s.prs?.length ? `<div class="card raised" style="margin-top:12px"><b>${icon('trophy', 'width="16" height="16" style="color:var(--accent);vertical-align:-2px"')} Bestleistungen</b><p class="small">${s.prs.map(x => `${esc(vname(x.variant_id))}: ${x.kind === 'reps' ? x.value + ' Wdh.' : x.kind === 'volume' ? 'Volumen ' + fmtNum(fromKg(x.value, unit), 0) : (x.kind === 'e1rm' ? 'e1RM ' : '') + w(x.value)}`).join(' · ')}</p></div>` : ''}
+      ${externLine(s) ? `<p class="card tight small" style="margin-top:12px">${icon('link', 'width="14" height="14" style="vertical-align:-2px"')} ${esc(externLine(s))}</p>` : ''}
       ${s.notes ? `<p class="card tight small" style="margin-top:12px">📝 ${esc(s.notes)}</p>` : ''}
       ${!s.cooldown_done && s.ended_at && Date.now() - new Date(s.ended_at).getTime() < 3 * 3600e3 ? `<a class="card link row nowrap" href="#cooldown-${esc(s.id)}" style="margin-top:12px;display:flex;align-items:center;gap:12px"><span class="thumb">${icon('body')}</span><span class="grow"><b>Cooldown: ein paar Minuten dehnen</b><br><span class="small muted">Passend zu den Muskeln dieser Einheit, mit Timer</span></span>${icon('right')}</a>` : ''}
       <div class="row between" style="margin:18px 0 8px"><h2>Übungen</h2><button class="btn small ${editing ? 'primary' : ''}" data-act="edit">${icon(editing ? 'check' : 'edit')}${editing ? 'Fertig' : 'Bearbeiten'}</button></div>

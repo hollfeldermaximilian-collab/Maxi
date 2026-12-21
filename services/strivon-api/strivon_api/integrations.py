@@ -47,7 +47,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import crypto, data, db
+from . import crypto, data, db, dedupe
 from .config import _env
 from .security import ApiError, check_csrf, client_ip, cookie_name, current_user, host_of, origin_of, rate_ok, require_user
 
@@ -60,7 +60,6 @@ FIRST_DAYS = 90          # beim ersten Abruf so weit zurück
 OVERLAP_DAYS = 3         # danach immer ein paar Tage Überlappung (nachträglich synchronisierte Uhren)
 AUTO_MIN_S = 3600        # Abruf beim Öffnen der App höchstens stündlich
 BACKGROUND_EVERY_S = 6 * 3600
-DEDUP_S = 120
 MAX_ACTIVITIES = 400     # je Abruf
 TIMEOUT_S = 20
 APP_CALLBACK = "strivon://verbindung"   # Rückweg in die iOS-App (ASWebAuthenticationSession fängt das Schema ab)
@@ -764,24 +763,28 @@ def save_tokens(user_id: str, provider: str, tok: Tokens) -> None:
 
 
 def merge_activities(c, user_id: str, provider: Provider, acts: list[dict]) -> dict:
+    """Trainings des Anbieters übernehmen – ohne Doppel: gleiche Zeitspanne wie eine STRIVON-Einheit → dort anhängen,
+    wie eine vorhandene Aktivität (z. B. dasselbe Garmin-Training über Apple Health) → dort nur Fehlendes ergänzen."""
     if not acts:
-        return {"neu": 0, "doppelt": 0, "bekannt": 0}
-    ids = [a["ext_id"] for a in acts]
+        return {"neu": 0, "doppelt": 0, "bekannt": 0, "verknuepft": 0}
     # Schon vorhanden – auch von Hand gelöschte (Grabstein): nie wiederbeleben
-    known = {r["doc_id"] for r in c.execute(
-        "SELECT doc_id FROM docs WHERE user_id = %s AND coll = 'activities' AND doc_id = ANY(%s)", (user_id, ids)).fetchall()}
-    existing = []
-    for a in data.all_docs(c, user_id, "activities"):
-        t = _utc(a.get("start"))
-        if t:
-            existing.append(t)
-    new = dup = old = 0
+    known = dedupe.known_ids(c, user_id, "activities", [a["ext_id"] for a in acts])
+    idx = dedupe.Index(c, user_id)
+    new = dup = old = linked = 0
     for a in sorted(acts, key=lambda x: x["start"])[-MAX_ACTIVITIES:]:
         if a["ext_id"] in known:
             old += 1
             continue
-        if any(abs((e - a["start"]).total_seconds()) <= DEDUP_S for e in existing):
-            dup += 1  # dasselbe Training schon aus einer anderen Quelle (z. B. Apple Health oder GPX)
+        m = idx.match(a["start"], a["duration_sec"], a["sport"])
+        if m:
+            coll, doc = m
+            idx.attach(coll, doc, dedupe.extern_entry(a["ext_id"], quelle=provider.name, ueber=None, art=a["title"],
+                                                      sport=a["sport"], start=a["start"], duration_sec=a["duration_sec"],
+                                                      distance_m=a["distance_m"], stats=a["stats"]))
+            if coll == "sessions":
+                linked += 1
+            else:
+                dup += 1  # dasselbe Training schon aus einer anderen Quelle (z. B. Apple Health oder GPX)
             continue
         now = data.iso_now()
         doc = {"id": a["ext_id"], "sport": a["sport"], "title": a["title"], "date": a.get("date") or _day(a["start"]),
@@ -791,10 +794,10 @@ def merge_activities(c, user_id: str, provider: Provider, acts: list[dict]) -> d
         if not doc["title"]:
             del doc["title"]
         data.write_doc(c, user_id, "activities", a["ext_id"], doc)
-        existing.append(a["start"])
+        idx.add_activity(doc)
         known.add(a["ext_id"])
         new += 1
-    return {"neu": new, "doppelt": dup, "bekannt": old}
+    return {"neu": new, "doppelt": dup, "bekannt": old, "verknuepft": linked}
 
 
 def _imported_values(doc: dict) -> dict:

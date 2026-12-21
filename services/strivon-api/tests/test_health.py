@@ -68,13 +68,13 @@ def test_trainings_ohne_duplikate(client, token):
         {"art": "Yoga", "start": "kaputt", "dauer_min": 20},
     ]}
     r = post(client, token, body).json()
-    assert r["trainings"] == {"neu": 1, "doppelt": 1}
+    assert r["trainings"] == {"neu": 1, "doppelt": 1, "verknuepft": 0}
     assert any("übersprungen" in h for h in r["hinweise"])
     acts = {d["id"]: d["data"] for d in client.get("/konto/daten/activities").json()["docs"]}
     new = next(a for k, a in acts.items() if k.startswith("hk-"))
     assert new["sport"] == "strength" and new["duration_sec"] == 3900 and new["stats"] == {"kcal": 420}
     assert new["start"] == "2026-12-19T17:00:00.000Z" and new["date"] == "2026-12-19" and new["source"] == "Apple Health"
-    assert post(client, token, body).json()["trainings"] == {"neu": 0, "doppelt": 2}
+    assert post(client, token, body).json()["trainings"] == {"neu": 0, "doppelt": 2, "verknuepft": 0}
 
 
 @pytest.mark.parametrize("body,code", [
