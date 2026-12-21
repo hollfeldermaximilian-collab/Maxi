@@ -11,6 +11,9 @@
   python -m strivon_api.cli chat meldungen [alle]        gemeldete Chat-Nachrichten und Einmal-Fotos (offene bzw. alle)
   python -m strivon_api.cli chat meldung ID loeschen|erledigt   gemeldete Nachricht löschen bzw. Meldung abhaken
   python -m strivon_api.cli chat meldung ID bild         gemeldetes Foto als Bilddaten ausgeben (> datei.jpg)
+  python -m strivon_api.cli konto sperren E-MAIL|KONTO-ID [GRUND]   Konto löschen und dauerhaft sperren (Null Toleranz)
+  python -m strivon_api.cli konto entsperren E-MAIL|KENNUNG          Sperre aufheben
+  python -m strivon_api.cli konto gesperrt     alle Sperren (Kennung, seit, Grund) – ohne Adressen
   python -m strivon_api.cli ios               Stand der iOS-App: Bundle-ID, Push (APNs), Anmeldung mit Apple
   python -m strivon_api.cli apns-test E-MAIL  Test-Mitteilung an alle iPhones dieses Kontos (über APNs)
 """
@@ -20,7 +23,7 @@ import datetime as dt
 import json
 import sys
 
-from . import apns, chat, codes, db, integrations, mail, push
+from . import apns, chat, codes, db, integrations, mail, push, sperren
 from .config import settings
 
 
@@ -146,6 +149,8 @@ def main(argv: list[str]) -> int:
         return code_cmd(argv[1:])
     if cmd == "chat":
         return chat_cmd(argv[1:])
+    if cmd == "konto":
+        return konto_cmd(argv[1:])
     if cmd == "ios":
         print(ios_bericht(status()))
         return 0
@@ -168,7 +173,7 @@ def ios_bericht(st: dict) -> str:
         + (" · ALLE Geräte über die Sandbox (STRIVON_APNS_SANDBOX=an)" if i["apns_sandbox"] else ""),
         "Mit Apple anmelden in der App: " + ("an (App ID braucht „Sign in with Apple“)" if i["apple_anmeldung"] else "aus")
         + " · im Web: " + ("eingerichtet" if i["apple_web"] else "nicht eingerichtet (strivon anmeldung apple)"),
-        f"Datenschutzerklärung für App Store Connect: https://{host}/datenschutz.html",
+        f"Datenschutzerklärung für App Store Connect: https://{host}/strivon/datenschutz.html",
     ]
     if not st["konten"]:
         zeilen.insert(0, "Konten: aus – zuerst Konten einrichten (malinpaulainvestieren update).")
@@ -280,10 +285,12 @@ def chat_cmd(args: list[str]) -> int:
                 inhalt = (f"Text: {r['text']}" if r["text"] is not None
                           else "Einmal-Foto (anzeigen: chat meldung ID bild)" if r["bild"]
                           else f"{'Einmal-Foto' if r['art'] == 'foto' else 'Text'} – Kopie nach der Prüfung gelöscht")
-                print(f"#{r['id']} {r['zeit']:%Y-%m-%d %H:%M} · gemeldet: {r['gemeldet'] or '-'} · Grund: {r['grund'] or '-'}"
+                print(f"#{r['id']} {r['zeit']:%Y-%m-%d %H:%M} · gemeldet: {r['gemeldet'] or '-'}"
+                      + (f" (Konto-ID {r['gemeldet_id']})" if r["gemeldet_id"] else "") + f" · Grund: {r['grund'] or '-'}"
                       + (" · erledigt" if r["erledigt"] else "") + ("" if r["nachricht_noch_da"] else " · Nachricht schon gelöscht"))
                 print(f"    {inhalt}")
-            print(f"{len(rows)} Meldung(en)." + (" Bearbeiten: chat meldung ID loeschen|erledigt" if rows else ""))
+            print(f"{len(rows)} Meldung(en)." + (" Bearbeiten: chat meldung ID loeschen|erledigt · Konto sperren:"
+                                                   " konto sperren KONTO-ID GRUND" if rows else ""))
             return 0
         if args[:1] == ["meldung"] and len(args) >= 3 and args[1].isdigit():
             rid, aktion = int(args[1]), args[2]
@@ -300,6 +307,38 @@ def chat_cmd(args: list[str]) -> int:
                     return 1
                 print("Nachricht gelöscht, Meldung erledigt." if aktion == "loeschen" else "Meldung erledigt.")
                 return 0
+    print(__doc__)
+    return 2
+
+
+def konto_cmd(args: list[str]) -> int:
+    """Konten sperren (Null Toleranz): löschen und künftige Anmeldungen mit Adresse/Identität verhindern."""
+    if not _db_bereit():
+        return 1
+    sub, ziel = (args + ["", ""])[:2]
+    with db.conn() as c:
+        db.migrate(c)
+        if sub == "sperren" and ziel:
+            r = sperren.sperren(c, ziel, " ".join(args[2:]) or None)
+            if r is None:
+                print("Kein Konto mit dieser ID (Konto-ID aus dem Moderations-Reiter bzw. `chat meldungen`).", file=sys.stderr)
+                return 1
+            print(f"{r['konten']} Konto/Konten gelöscht." if r["konten"] else "Kein Konto mit dieser Adresse – Adresse trotzdem gesperrt.")
+            print(f"Gesperrt (Kennung {r['kennung']}, {r['merkmale']} Merkmal(e))." if r["kennung"] else "War bereits gesperrt.")
+            if r["codes"]:
+                print(f"{r['codes']} Testcode(s) gesperrt.")
+            return 0
+        if sub == "entsperren" and ziel:
+            n = sperren.entsperren(c, ziel)
+            print("Sperre aufgehoben." if n else "Keine solche Sperre.", file=sys.stdout if n else sys.stderr)
+            return 0 if n else 1
+        if sub == "gesperrt":
+            rows = sperren.liste(c)
+            for r in rows:
+                print(f"{r['kennung']:<10} seit {r['seit']:%Y-%m-%d} · {r['merkmale']} Merkmal(e)"
+                      f"{' · mit E-Mail' if r['mit_email'] else ''} · Grund: {r['grund'] or '-'}")
+            print(f"{len(rows)} Sperre(n). Adressen sind nur als Prüfsumme gespeichert. Aufheben: konto entsperren KENNUNG")
+            return 0
     print(__doc__)
     return 2
 

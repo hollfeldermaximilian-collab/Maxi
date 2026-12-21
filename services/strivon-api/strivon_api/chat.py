@@ -9,6 +9,7 @@ Regeln (der Server erzwingt sie, die App zeigt sie nur an):
   „Angesehen“ stehen. Unangesehene Fotos verfallen nach 7 Tagen. Wer es geschickt hat, kann es nicht mehr öffnen.
 - Melden: Texte und Einmal-Fotos. Beim Foto schickt die App die angezeigten Bytes mit; angenommen wird nur, was zur beim
   Hochladen gespeicherten SHA-256 passt. Meldungen sehen nur Betreiber/Moderation (CLI `strivon chat meldungen`).
+- Texte und Gruppennamen prüft der Wortfilter (wortfilter.py) vor dem Speichern.
 - Alles verschlüsselt in der Datenbank (Texte, Gruppennamen, Bilder, Meldungen; AES-256-GCM, gebunden an das Objekt).
 - Push (Web-Push und APNs, falls eingeschaltet) nennt nur, von wem etwas kam – nie den Inhalt.
 """
@@ -26,7 +27,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from . import crypto, db
+from . import crypto, db, wortfilter
 from .config import settings
 from .data import json_body
 from .security import ApiError, check_csrf, rate_ok, require_user
@@ -284,6 +285,7 @@ def _clean_name(name: str | None) -> str | None:
     n = " ".join((name or "").split())
     if len(n) > MAX_NAME:
         raise ApiError(400, "name", f"Name zu lang (höchstens {MAX_NAME} Zeichen).")
+    wortfilter.pruefen(n)
     return n or None
 
 
@@ -435,6 +437,7 @@ def text_senden(chat_id: str, body: TextIn, request: Request, background: Backgr
         raise ApiError(400, "text", "Bitte etwas schreiben.")
     if len(text) > MAX_TEXT:
         raise ApiError(400, "text", f"Nachricht zu lang (höchstens {MAX_TEXT} Zeichen).")
+    wortfilter.pruefen(text)
     with db.conn() as c:
         chat = _member(c, chat_id, uid, lock=True)
         if not rate_ok(c, f"chat-text:{uid}", 60, 600):

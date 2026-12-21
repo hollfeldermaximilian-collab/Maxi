@@ -39,6 +39,12 @@
 #   malinpaulainvestieren strivon chat meldung ID loeschen|erledigt   Nachricht löschen bzw. Meldung abhaken
 #   malinpaulainvestieren strivon chat meldung ID bild > bild.jpg     gemeldetes Foto ansehen (Datei danach löschen)
 #
+# Konten sperren (Null Toleranz – Meldungen binnen 24 Stunden prüfen: chat meldungen und Moderations-Reiter der App):
+#   malinpaulainvestieren strivon konto sperren KONTO-ID|E-MAIL [GRUND]  Konto mit allen Daten löschen; Adresse,
+#                                                      Google/Apple-Kennung und Testcode können sich nicht neu anmelden
+#   malinpaulainvestieren strivon konto gesperrt       alle Sperren (Kennung, seit, Grund) – Adressen nur als Prüfsumme
+#   malinpaulainvestieren strivon konto entsperren KENNUNG|E-MAIL  Sperre aufheben
+#
 # iOS-App (App Store): Push über APNs, Anmeldung in der App.
 #   malinpaulainvestieren strivon ios                  einrichten: Bundle-ID, APNs-Key (Key ID, Team ID, .p8)
 #   malinpaulainvestieren strivon ios stand            nur den Stand anzeigen
@@ -334,7 +340,9 @@ cmd_hauptdomain() {
     --aus)
       begin_change; env_set MI_SEITE finanz; apply_change haupt_zeigt_finanz
       local ip; ip="$(server_ipv4)"
-      ok "https://$MI zeigt wieder die Finanzseite. STRIVON bleibt unter http://${ip:-<Server-IP>}/strivon/ erreichbar." ;;
+      ok "https://$MI zeigt wieder die Finanzseite – keine STRIVON-Webseite mehr."
+      info "Die iPhone-App läuft weiter: Konten unter https://$MI/konto/, Datenschutzerklärung unter https://$MI/strivon/datenschutz.html."
+      info "Vorschau der Web-App nur noch über http://${ip:-<Server-IP>}/strivon/ (ohne Anmeldung)." ;;
     ""|--ja)
       if [ "$(env_get MI_SEITE)" = strivon ]; then ok "https://$MI zeigt bereits STRIVON."; return 0; fi
       printf '\n%sVor dem Umschalten:%s\n' "$B" "$N"
@@ -380,11 +388,12 @@ cmd_sichtbar() {
 }
 
 # ------------------------------------------------------------------ Konten (strivon-api)
-# Adressen, unter denen STRIVON mit Anmeldung läuft (nur HTTPS; die IP-Vorschau hat keine Konten)
+# Adressen, unter denen STRIVON mit Anmeldung läuft (nur HTTPS; die IP-Vorschau hat keine Konten).
+# Die Hauptdomain gehört immer dazu: Zeigt sie die Finanzseite, erreicht die iPhone-App dort trotzdem /konto/*.
 konten_adressen() {
   local d mi; d="$(env_get STRIVON_DOMAIN)"; mi="$(env_get MI_DOMAIN)"
   [ -z "$d" ] || printf '%s\n' "$d"
-  [ "$(env_get MI_SEITE)" != strivon ] || [ -z "$mi" ] || printf '%s\n' "$mi"
+  [ -z "$mi" ] || printf '%s\n' "$mi"
 }
 konten_geheimnisse() {
   local key
@@ -722,6 +731,20 @@ cmd_chat() {
   esac
 }
 
+cmd_konto() {
+  need_root; need_install
+  case "${1:-}" in
+    sperren)
+      [ -n "${2:-}" ] || die "Konto-ID oder E-Mail angeben: malinpaulainvestieren strivon konto sperren KONTO-ID [GRUND]"
+      "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli konto sperren "$2" "${@:3}" || die "Nicht gesperrt." ;;
+    entsperren)
+      [ -n "${2:-}" ] || die "Kennung oder E-Mail angeben: malinpaulainvestieren strivon konto entsperren S1A2B3C4"
+      "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli konto entsperren "$2" || die "Nicht geändert." ;;
+    gesperrt) "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli konto gesperrt || die "Konten-Dienst antwortet nicht." ;;
+    *) die "sperren, gesperrt oder entsperren angeben (malinpaulainvestieren strivon hilfe)" ;;
+  esac
+}
+
 ios_stand() {
   "${COMPOSE[@]}" exec -T strivon-api python -m strivon_api.cli ios 2>/dev/null | sed 's/^/    /' \
     || warn "Keine Antwort vom Konten-Dienst (malinpaulainvestieren logs strivon-api)"
@@ -792,6 +815,7 @@ case "${1:-status}" in
   apns) shift; cmd_apns "${1:-}" "${2:-}" ;;
   code|codes) shift; cmd_code "$@" ;;
   chat) shift; cmd_chat "$@" ;;
+  konto) shift; cmd_konto "$@" ;;
   konten) cmd_konten ;;
   anmeldung) shift; cmd_anmeldung "${1:-}" "${2:-}" ;;
   ki) shift; cmd_ki "${1:-}" ;;

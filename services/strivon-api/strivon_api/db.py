@@ -301,6 +301,18 @@ MIGRATIONS: list[str] = [
     UPDATE codes SET disabled = true, note = coalesce(note, '') || ' – gesperrt: war öffentlich als Beispiel genannt'
       WHERE hash = 'd318de8dc263b1a65688785566e7a85fc89bc38f287ab8652049df1b9ee1cf8c' AND NOT disabled;
     """,
+    # 10 – Gesperrte Konten (Null Toleranz, Richtlinie 1.2): nur Prüfsummen (HMAC) von E-Mail-Adressen und
+    #      Anmelde-Identitäten; eine Sperre (Kennung) fasst alle Merkmale eines gesperrten Kontos zusammen
+    """
+    CREATE TABLE IF NOT EXISTS sperren (
+      merkmal bytea PRIMARY KEY,
+      sperre text NOT NULL,
+      art text NOT NULL CHECK (art IN ('email', 'identitaet')),
+      grund text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS sperren_sperre ON sperren(sperre);
+    """,
 ]
 
 _pool: ConnectionPool | None = None

@@ -97,8 +97,11 @@ def check(body: CheckIn, request: Request):
         else:
             err = verify_code(c, "email_codes", "email-code", email, code)
             if err is None:
-                uid = accounts.user_for_identity(c, "email", email, email, True, None)
-                raw = create_session(c, uid, request.headers.get("user-agent", ""))
+                try:
+                    uid = accounts.user_for_identity(c, "email", email, email, True, None)
+                    raw = create_session(c, uid, request.headers.get("user-agent", ""))
+                except ApiError as e:  # gesperrtes Konto
+                    err = e
     if err:
         raise err
     return login_response(request, raw)

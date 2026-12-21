@@ -43,6 +43,12 @@ Hinweis: Wird Caddy außerhalb von Compose gestartet, darf `MI_SEITE` nicht leer
 greift nur, wenn die Variable fehlt; leer → „File to import not found: seite_“). Compose fängt das mit
 `${MI_SEITE:-finanz}` ab.
 
+**Nur iPhone-App, keine STRIVON-Webseite (Standard `MI_SEITE=finanz`):** Die Hauptdomain zeigt die Finanzseite;
+für die iPhone-App leitet Caddy dort nur `/konto/*` an `strivon-api` und liefert unter `/strivon/` allein die
+Datenschutzerklärung (`/strivon/datenschutz.html`, Datenschutz-URL für App Store Connect) und `/strivon/legal.json`
+(Betreiberangaben). Alles andere unter `/strivon/` antwortet 404. Umschalten von STRIVON zurück:
+`malinpaulainvestieren strivon hauptdomain --aus`.
+
 Mit `MI_SEITE=strivon` laufen API, Worker und Datenbank der Finanzseite unverändert weiter; nur die Hauptdomain
 leitet nicht mehr zu ihnen. Über die Server-IP (`http://<Server-IP>/`, nur lesen) und für den Gesundheitscheck
 von `update-server.sh` bleibt die Finanzseite erreichbar. Unbekannte Pfade (alte Links wie `/alerts`) leiten auf
@@ -397,7 +403,36 @@ malinpaulainvestieren strivon chat meldung 3 loeschen # Nachricht löschen und M
   Meldungen über die Person; der Export enthält Chats, eigene Texte, die Zahl gesendeter Einmal-Fotos und den
   Zeitpunkt des Profilbilds.
 - Push nennt nur den Absender („Neue Nachricht von …“, „… hat dir ein Einmal-Foto geschickt“), nie den Inhalt.
-- Eine Sperre ganzer Konten gibt es nicht; Moderation heißt Inhalte löschen (Testkonten: `code sperren`).
+
+### Moderation: Regeln, Wortfilter, Konten sperren (App-Store-Richtlinie 1.2)
+
+- **Community-Regeln:** Wer der Community beitritt, stimmt ihnen ausdrücklich zu (keine Beleidigungen/Belästigung,
+  kein Hass, keine Gewalt, keine Nacktheit/sexuellen Inhalte, nichts Illegales, Fotos anderer nur mit Einverständnis;
+  Null Toleranz). Schon Beigetretene werden vor dem nächsten Posten/Chatten einmal gefragt. Nachlesen: App › Hilfe ›
+  Community-Regeln (`#help-regeln`), auch unter Rechtliches und in der Datenschutzerklärung verlinkt.
+- **Wortfilter** (`strivon_api/wortfilter.py`): kleine deutsch/englische Liste eindeutig anstößiger Begriffe, nur ganze
+  Wörter bzw. Wortfolgen (kein „Scunthorpe“-Problem), nach Vereinheitlichung (Umlaute, 0/1/3/4/5/@/$, gedehnte
+  Buchstaben). Geprüft werden Chat-Texte, Gruppennamen und neue Texte in `profiles`, `posts`, `comments`,
+  `sharedplans`, `challenges` (nur Textfelder, nur was neu dazukommt) → 422 `inhalt_unzulaessig`, die App zeigt die
+  Meldung. Der Filter ersetzt Melden/Blockieren und Moderation nicht.
+- **Ablauf binnen 24 Stunden** (so steht es in den Regeln – bitte täglich prüfen):
+  1. `malinpaulainvestieren strivon chat meldungen` (Chats, mit Konto-ID der gemeldeten Person) und in der App
+     Freunde › Moderation (Beiträge; sichtbar für `strivon moderation`-Adressen).
+  2. Inhalt entfernen: `chat meldung ID loeschen` bzw. „Beitrag entfernen“ im Moderations-Reiter.
+  3. Bei schwerem oder wiederholtem Verstoß das Konto sperren:
+
+```bash
+malinpaulainvestieren strivon konto sperren KONTO-ID "Beleidigungen im Chat"   # oder statt der ID die E-Mail-Adresse
+malinpaulainvestieren strivon konto gesperrt                                   # Liste (Kennung, seit, Grund)
+malinpaulainvestieren strivon konto entsperren S1A2B3C4                        # Kennung oder E-Mail-Adresse
+```
+
+  `konto sperren` löscht das Konto mit allen Daten (wie „Konto löschen“ in der App, laufende Sitzungen enden) und
+  merkt sich in der Tabelle `sperren` nur HMAC-Prüfsummen der E-Mail-Adressen und Anmelde-Kennungen (Google, Apple,
+  E-Mail-Code, Testcode) mit Grund und Datum. Registrieren, E-Mail-Code, Google und Apple (Web und App) damit → 403
+  `konto_gesperrt` (beim Rückweg von Google/Apple `#konto=fehler-konto-gesperrt` bzw. `strivon://…?fehler=konto-gesperrt`).
+  Testcodes des Kontos werden mitgesperrt (bleiben auch nach `entsperren` gesperrt). Die Prüfsummen hängen an
+  `STRIVON_DATA_SECRET` – wie die übrigen Daten.
 
 ### iOS-App: Server-Einstellungen
 
@@ -472,6 +507,7 @@ Alle Antworten JSON, Fehler als `{"code": "…", "message": "…"}`. Ändernde A
 | `POST /konto/freunde/chats/{id}/verlassen` · `…/gelesen` `{bis}` · `GET …/nachrichten?vor=&n=` · `POST …/nachrichten` `{text}` · `DELETE /konto/freunde/nachrichten/{id}` | Nachrichten (nur eigene löschen) |
 | `POST /konto/freunde/chats/{id}/fotos?dauer=3\|5\|10\|0` (Bild als Body) · `POST /konto/freunde/fotos/{id}/oeffnen` · `…/screenshot` | Einmal-Fotos (`bildformat` 415, `zu_gross` 413, `keine_empfaenger` 409, `eigenes_foto` 403, `foto_weg` 410, `nicht_geoeffnet` 409) |
 | `POST /konto/freunde/melden` `{nachricht_id, grund, bild_base64?}` | Melden (`nicht_meldbar`, `bild_passt_nicht` 400) |
+| (Chat-Texte, Gruppennamen, Texte in `/konto/gemeinsam/…`) | Wortfilter: 422 `inhalt_unzulaessig`; gesperrte Konten bei jeder Anmeldung 403 `konto_gesperrt` |
 | `PUT/DELETE /konto/freunde/profilbild` (Bild als Body) · `GET /konto/freunde/profilbild/{uid}` | Profilbild (`kein_bild` 404) |
 | `GET /konto/anmelden/{google\|apple}?nativ=1` · `POST /konto/anmelden/nativ` `{code}` | App: Anmeldung im System-Browser → `strivon://anmeldung?code=…\|fehler=…`; Code (60 s, einmal) → `{ok, sitzung, user}` (`code_ungueltig` 400) |
 | `POST /konto/anmelden/apple/nativ` `{identity_token, nonce, name?}` | App: Mit Apple anmelden → `{ok, sitzung, user, neu}` |

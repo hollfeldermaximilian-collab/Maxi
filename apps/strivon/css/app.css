@@ -663,3 +663,6 @@ body.cam-open { overflow: hidden; }
 .card.startpath { display: flex; }
 .startpath .grow { display: block; min-width: 0; }
 .startpath > svg:last-child { flex: none; color: var(--ink2); }
+
+/* Community-Regeln (Beitreten, Hilfe › Community-Regeln, Rechtliches) */
+.regeln { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }

@@ -168,6 +168,11 @@ def registrieren(body: RegisterIn, request: Request):
             err = ApiError(429, "rate_limited", "Zu viele neue Konten von diesem Anschluss. Bitte später erneut versuchen.")
         elif c.execute("SELECT 1 FROM users WHERE email = %s", (email,)).fetchone():
             err = _taken()
+        else:
+            try:
+                accounts.sperre_pruefen(c, email)
+            except ApiError as e:
+                err = e
     if err:
         raise err
     pw_hash = hash_password(pw)

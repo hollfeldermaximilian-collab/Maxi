@@ -29,5 +29,16 @@ async function loadWho() {
   } catch { /* keine Angaben: Platzhalter bleibt stehen */ }
 }
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadWho, { once: true });
-else loadWho();
+/** „Zur App“ nur zeigen, wenn neben der Seite auch die Web-App liegt (auf der Hauptdomain gibt es nur diese Seite). */
+async function checkBack() {
+  const a = document.getElementById('ds-back');
+  if (!a) return;
+  try {
+    const r = await fetch(new URL('../', import.meta.url), { method: 'HEAD', cache: 'no-cache', credentials: 'omit' });
+    if (!r.ok) a.remove();
+  } catch { a.remove(); }
+}
+
+function start() { loadWho(); checkBack(); }
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+else start();

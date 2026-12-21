@@ -45,7 +45,7 @@ Fehler oder Ideen? In TestFlight einen Screenshot machen und „Feedback senden�
 |---|---|
 | E-Mail-Adresse für Feedback | deine E-Mail-Adresse (sehen die Tester) |
 | Marketing-URL | leer lassen oder `https://<deine Domain>/` |
-| Datenschutzrichtlinien-URL | `https://<deine Domain>/datenschutz.html` |
+| Datenschutzrichtlinien-URL | `https://<deine Domain>/strivon/datenschutz.html` |
 
 ## 4. Informationen für die Beta-Prüfung (für Apple)
 
@@ -65,9 +65,12 @@ tested right away (Freunde › Chats). A one-time photo ("Einmal-Foto") can be o
 deleted from our server; the sender sees "Angesehen". In the app it is shown in a native full-screen view where
 screenshots and screen recordings stay blank, and a screenshot is reported to the sender.
 
-User-generated content: every post, comment, chat message and one-time photo can be reported ("Melden"), users
-can be blocked ("Blockieren"); blocked users can no longer message you. Reports are reviewed by our moderators
-within 24 hours. Contact: <your e-mail>.
+User-generated content: before joining "Freunde" users must agree to our community rules (zero tolerance for
+insults, harassment, hate, violence, nudity/sexual or illegal content; also under Hilfe > Community-Regeln). The
+server rejects objectionable words in names, posts, comments and chat messages. Every post, comment, chat message
+and one-time photo can be reported ("Melden"), users can be blocked ("Blockieren"); blocked users can no longer
+message you. Reports are reviewed by our moderators within 24 hours; offending content is removed and abusive
+users are banned (account deleted, no new sign-up with the same e-mail or Apple/Google ID). Contact: <your e-mail>.
 
 HealthKit: read-only (steps, active energy, walking/running distance, sleep, resting heart rate, HRV, weight,
 body fat, VO2max, workouts). Data is shown to the user and stored in their own STRIVON account; it is never used

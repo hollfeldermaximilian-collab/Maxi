@@ -152,7 +152,7 @@ App → **App-Datenschutz** → „Ja, wir erheben Daten“. Für **jede** Art g
 **Nicht** erhoben: Standort, Käufe, Finanzinfos, Kontakte, Browser- und Suchverlauf, Werbedaten, Diagnosedaten
 (es gibt kein Absturz-Tracking). Das deckt sich mit `apps/strivon-ios/ios/App/App/PrivacyInfo.xcprivacy`.
 
-**Datenschutzrichtlinie-URL** (Pflicht, auch schon für externe TestFlight-Tester): `https://<deine Domain>/datenschutz.html`
+**Datenschutzrichtlinie-URL** (Pflicht, auch schon für externe TestFlight-Tester): `https://<deine Domain>/strivon/datenschutz.html`
 (öffentlich, ohne Konto lesbar; die Angaben zum Betreiber kommen aus den Server-Einstellungen `STRIVON_LEGAL_*` –
 vorher setzen, sonst steht dort ein Platzhalter). Sie nennt:
 - dass Fotos und Texte zur Analyse an einen KI-Dienst gehen (Anthropic), nur nach Zustimmung
@@ -188,9 +188,13 @@ vorher setzen, sonst steht dort ein Platzhalter). Sie nennt:
 > native full-screen view: screenshots and screen recordings show a blank image and a screenshot is reported to
 > the sender. Chats are only possible between mutual friends.
 >
-> **User-generated content (1.2):** every post, comment, chat message and one-time photo can be reported
-> (flag button / "Melden"), every user can be blocked (Freunde › … › Blockieren; blocked users can no longer
-> message you). Reports are reviewed by our moderators within 24 hours. Contact: <your e-mail>.
+> **User-generated content (1.2):** before joining "Freunde" users must agree to our community rules (no insults,
+> harassment, hate, violence, nudity/sexual content or illegal content; zero tolerance – shown again under
+> Hilfe › Community-Regeln). Our server rejects objectionable words in names, posts, comments and chat messages.
+> Every post, comment, chat message and one-time photo can be reported (flag button / "Melden"), every user can be
+> blocked (Freunde › … › Blockieren; blocked users can no longer message you). Reports are reviewed by our
+> moderators within 24 hours; offending content is removed and abusive users are banned (their account is deleted
+> and cannot sign up again). Contact: <your e-mail>.
 >
 > **HealthKit:** STRIVON only *reads* the data types the user approves (steps, active energy, walking distance,
 > sleep, resting heart rate, HRV, body mass, body fat, VO₂max, workouts). They are shown on the "Gesundheit" screen next to
@@ -208,9 +212,13 @@ Abgleich mit den App Review Guidelines (Stand dieser Version) – was erfüllt i
 
 - **4.2 Mindestfunktion:** Apple lehnt reine „Website-Hüllen“ ab. STRIVON hat echte native Funktionen
   (HealthKit, Push, „Mit Apple anmelden“, geschützte Einmal-Fotos, offline nutzbar). Trotzdem kann es Rückfragen geben.
-- **1.2 Nutzerinhalte:** Melden, Blockieren, Moderation (24 h) und Kontaktadresse sind da; Chats nur zwischen
-  gegenseitigen Freunden. Einen **automatischen Filter** für anstößige Bilder gibt es nicht. Fragt Apple danach:
-  auf die Freundes-Beschränkung, Melden/Blockieren und die Moderation verweisen.
+- **1.2 Nutzerinhalte:** Alle vier Punkte von 1.2 sind umgesetzt: Zustimmung zu Community-Regeln mit Null Toleranz
+  beim Beitreten (Bestandsnutzer einmal vor dem nächsten Posten/Chatten), Wortfilter auf dem Server für Namen,
+  Beiträge, Kommentare, Pläne, Challenges, Chat-Texte und Gruppennamen, Melden und Blockieren überall, Moderation
+  binnen 24 h mit `strivon konto sperren` (Konto gelöscht, Neuanmeldung mit Adresse/Apple-/Google-Kennung/Testcode
+  gesperrt) und Kontaktadresse. Chats nur zwischen gegenseitigen Freunden. Grenzen: Der Wortfilter kennt nur eine
+  kleine Liste ganzer Wörter; **Bilder** (Einmal-Fotos, Profilbilder) prüft kein automatischer Filter – dafür gibt es
+  Melden, Blockieren, die Freundes-Beschränkung und die Moderation. Fragt Apple danach: darauf verweisen.
 - **Einmal-Fotos:** Der Schutz vor Bildschirmfotos nutzt das Verhalten sicherer Eingabefelder von iOS (keine eigene
   Apple-Schnittstelle, keine privaten APIs). Findet die App diese Fläche auf einer iOS-Version nicht, meldet das Plugin
   `geschuetzt: false` und die App sagt das an; das Erkennen von Bildschirmfotos (Meldung an den Absender) bleibt.

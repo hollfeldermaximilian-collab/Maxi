@@ -7,7 +7,7 @@ import * as api from '../core/chatapi.js';
 import { chatTitle, fotoStatus, mergeMessages, zeitLabel, tagLabel, toBase64, MAX_TEXT } from '../core/chat.js';
 import { avatarHTML, hydrateAvatars } from './avatar.js';
 import { einmalFotoAufnehmen, einmalFotoZeigen, HINWEIS_BROWSER } from './einmalfoto.js';
-import { readColl, blockieren } from './community.js';
+import { readColl, blockieren, joined } from './community.js';
 
 const POLL_MS = 10000;
 const NICHT_VERFUEGBAR = 'Dieser Chat ist nicht mehr verfügbar. Schreiben geht nur unter Freunden, die sich gegenseitig hinzugefügt haben.';
@@ -16,6 +16,10 @@ const back = `<a class="back" href="#community/chats">${icon('left', 'width="16"
 export function chatView(el, id) {
   if (!api.chatVerfuegbar() || !id) {
     el.innerHTML = `${back}<div class="empty">${icon('chat')}<p>Chats gibt es mit STRIVON-Konto, sobald dein Server sie anbietet.</p></div>`;
+    return;
+  }
+  if (!joined()) { // Chatten erst nach Zustimmung zu den Community-Regeln
+    el.innerHTML = `${back}<div class="empty">${icon('users')}<p>Bevor du chattest, bestätige bitte einmal die Community-Regeln.</p><a class="btn primary" href="#community">Zu den Regeln</a></div>`;
     return;
   }
   let chat = null, msgs = [], profiles = {}, social = {}, err = null, gone = false, more = false, timer = 0, stopped = false, busy = false, lastRead = null, sig = '';

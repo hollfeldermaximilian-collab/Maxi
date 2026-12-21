@@ -257,8 +257,11 @@ def _finish(request: Request, provider: str, code: str | None, state: str | None
         except (ValueError, AttributeError):
             name = None
     with db.conn() as c:
-        uid = accounts.user_for_identity(c, provider, str(claims["sub"]), claims.get("email"),
-                                         _truthy(claims.get("email_verified")), name)
+        try:
+            uid = accounts.user_for_identity(c, provider, str(claims["sub"]), claims.get("email"),
+                                             _truthy(claims.get("email_verified")), name)
+        except ApiError as e:  # gesperrtes Konto → #konto=fehler-konto-gesperrt bzw. strivon://…?fehler=konto-gesperrt
+            return fail(e.code.replace("_", "-"))
         if app["nativ"]:
             # Keine Sitzung im Browser der Anmeldung: die App tauscht den Einmal-Code gegen ihre eigene Sitzung
             code = crypto.token(24)

@@ -4,6 +4,7 @@ Je Bereich (profiles, posts, …) hat jede Person ein eigenes Dokument, das nur 
 Lesbar sind die Bereiche für alle angemeldeten Mitglieder dieser STRIVON-Instanz – mit einer Ausnahme: Meldungen
 (reports) sieht jede Person nur selbst, Moderatorinnen/Moderatoren (STRIVON_MODERATOREN) sehen alle.
 Moderation darf fremde Beiträge nur entfernen (nichts hinzufügen oder ändern) und fremde Dokumente löschen.
+Neue Texte in Profilen, Beiträgen, Kommentaren, geteilten Plänen und Challenges prüft der Wortfilter (wortfilter.py).
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import crypto, db
+from . import crypto, db, wortfilter
 from .config import settings
 from .data import json_body
 from .security import ApiError, check_csrf, is_moderator, require_user
@@ -21,6 +22,7 @@ from .security import ApiError, check_csrf, is_moderator, require_user
 router = APIRouter()
 
 SHARED = ("profiles", "social", "posts", "reactions", "comments", "live", "sharedplans", "challenges", "chparts", "reports")
+GEPRUEFT = ("profiles", "posts", "comments", "sharedplans", "challenges")  # Bereiche mit selbst geschriebenem Text
 MAX_DOC_BYTES = 256 * 1024
 MAX_DOCS = 5000
 
@@ -110,6 +112,8 @@ async def put_shared(coll: str, owner: str, request: Request):
             if owner != user["id"]:
                 if not (is_moderator(user) and coll == "posts" and _is_removal_only(_read(c, coll, owner), doc)):
                     raise ApiError(403, "permission_denied", "Nur eigene Inhalte können geändert werden.")
+            elif coll in GEPRUEFT:
+                wortfilter.neue_texte_pruefen(_read(c, coll, owner), doc)
             c.execute("""INSERT INTO shared(coll, owner_id, body, updated_at) VALUES (%s, %s, %s, now())
                          ON CONFLICT (coll, owner_id) DO UPDATE SET body = excluded.body, updated_at = now()""",
                       (coll, owner, crypto.encrypt_json(doc, _aad(coll, owner))))

@@ -37,6 +37,7 @@ const ERR = {
   code: 'Die Anmeldung ist abgelaufen. Bitte erneut versuchen.',
   code_ungueltig: 'Diesen Testcode gibt es nicht. Bitte genau so eingeben, wie du ihn bekommen hast.',
   code_gesperrt: 'Dieser Testcode ist gesperrt.',
+  'konto-gesperrt': 'Dieses Konto ist wegen Verstößen gegen die Community-Regeln gesperrt.', // Rückweg von Google/Apple
   push_unavailable: 'Mitteilungen sind auf diesem Gerät gerade nicht verfügbar.'
 };
 export function errText(e) {

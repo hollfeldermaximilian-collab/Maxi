@@ -10,7 +10,7 @@
 #   STRIVON_TLS         E-Mail für Let's Encrypt bzw. "internal", solange keine Domain gesetzt ist
 #   STRIVON_ROBOTS_TAG  X-Robots-Tag (Standard "noindex, nofollow"; "all" = Suchmaschinen erlaubt)
 #   STRIVON_LEGAL_*     Impressum (Name, Anschrift, E-Mail, Telefon, Hoster) → /legal.json (Caddy-Vorlage)
-#   MI_SEITE            was MI_DOMAIN zeigt: "finanz" (Standard) oder "strivon" (`malinpaulainvestieren strivon hauptdomain`)
+#   MI_SEITE            was MI_DOMAIN zeigt: "finanz" (Standard; die iPhone-App nutzt dort nur /konto/*) oder "strivon"
 # Vorschau ohne Domain: http://<Server-IP>/strivon/
 #
 # Zeigt die Domain noch nicht auf den Server, startet Caddy trotzdem und holt das Zertifikat
@@ -134,20 +134,36 @@ Disallow: {$MI_ROBOTS_DISALLOW:/}
 	file_server
 }
 
+# Konten-Dienst der iPhone-App (Anmeldung, Synchronisierung, KI, Push, Freunde, Chats): strivon-api
+(strivon_konto) {
+	request_body {
+		max_size 32MB
+	}
+	header -Server
+	reverse_proxy strivon-api:8000 {
+		transport http {
+			response_header_timeout 180s
+		}
+	}
+}
+
+# Nur die öffentliche Datenschutzerklärung (Pflicht-Link im App Store) samt Betreiberangaben – keine Web-App
+(strivon_datenschutz) {
+	@nicht_oeffentlich not path /datenschutz.html /legal.json /css/app.css /js/datenschutz.js
+	respond @nicht_oeffentlich 404
+	import strivon_dateien
+}
+
 (strivon_seite) {
 	route {
 		# STRIVON-Konten (Anmeldung, Synchronisierung, KI, Push, Community, Health-Import): Dienst strivon-api.
 		# Läuft der Dienst nicht, antwortet Caddy mit 502 – die App bleibt dann lokal nutzbar.
 		handle /konto/* {
-			request_body {
-				max_size 32MB
-			}
-			header -Server
-			reverse_proxy strivon-api:8000 {
-				transport http {
-					response_header_timeout 180s
-				}
-			}
+			import strivon_konto
+		}
+		# Datenschutzerklärung auch unter /strivon/ (gleiche Adresse wie auf der Hauptdomain, für App Store Connect)
+		handle_path /strivon/* {
+			import strivon_datenschutz
 		}
 		@aendern not method GET HEAD
 		respond @aendern 405
@@ -187,9 +203,21 @@ http://{$STRIVON_DOMAIN:strivon.localhost}, http://www.{$STRIVON_DOMAIN:strivon.
 }
 
 # ── Hauptdomain (MI_DOMAIN): Finanzseite oder STRIVON, je nach MI_SEITE ──────────
+# Finanzseite; daneben nur, was die iPhone-App von STRIVON braucht (keine STRIVON-Webseite):
+# /konto/* → Konten-Dienst, /strivon/datenschutz.html → Datenschutzerklärung für den App Store
 (seite_finanz) {
-	import sicherheit
-	import app
+	route {
+		handle /konto/* {
+			import strivon_konto
+		}
+		handle_path /strivon/* {
+			import strivon_datenschutz
+		}
+		handle {
+			import sicherheit
+			import app
+		}
+	}
 }
 
 (seite_strivon) {

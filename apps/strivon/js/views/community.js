@@ -10,7 +10,8 @@ import { fmtNum, fmtDuration, fmtDist, fmtPace, fromKg } from '../core/units.js'
 import { sessionSummary } from '../core/stats.js';
 import { applyPrivacy, routePath } from '../core/gpx.js';
 import { cap, standalone } from '../platform.js';
-import { pageHead, delegate } from './common.js';
+import { pageHead, delegate, regelnHTML } from './common.js';
+import { REGELN_STAND, regelnAkzeptiert } from '../core/regeln.js';
 import { go } from '../main.js';
 import { loadingBar } from '../loader.js';
 import { avatarHTML, hydrateAvatars, profilbildSheet } from './avatar.js';
@@ -20,7 +21,7 @@ import { chatTitle, unreadTotal, zeitLabel } from '../core/chat.js';
 const MAX_POSTS = 40, MAX_COMMENTS = 120, MAX_REACTIONS = 300;
 const REACTIONS = ['👏', '💪', '🔥'];
 const net = () => (cap.db && cap.uid ? { db: cap.db, me: cap.uid } : null);
-const errText = e => /not_granted|permission|denied|forbidden|insufficient/i.test(String(e?.code || e?.message || e))
+const errText = e => e?.code === 'inhalt_unzulaessig' ? e.message : /not_granted|permission|denied|forbidden|insufficient/i.test(String(e?.code || e?.message || e))
   ? 'Keine Schreibrechte für geteilte Bereiche. Bitte die Person, die STRIVON mit dir teilt, um Mitwirkenden-Rechte.' : `Nicht gespeichert (${e?.code || e?.message || 'Netzwerk'}). Bitte später erneut versuchen.`;
 
 async function readDoc(path) { const s = await net().db.doc(path).get(); return s.exists ? s.data() : null; }
@@ -36,7 +37,9 @@ async function mutateOwn(c, fn) {
   await n.db.doc(`${c}/${n.me}`).set({ ...next, uid: n.me, updated_at: new Date().toISOString() });
   return next;
 }
-const joined = () => !!store.meta('social', {})?.handle && consent('community');
+const member = () => !!store.meta('social', {})?.handle && consent('community');
+/** Beigetreten und den aktuellen Community-Regeln zugestimmt – Voraussetzung zum Posten, Teilen und Chatten. */
+export const joined = () => member() && regelnAkzeptiert(store.meta('social', {}));
 /** Person blockieren: aus den Freunden nehmen und auf die eigene Sperrliste setzen (auch aus dem Chat heraus). */
 export async function blockieren(id) {
   await mutateOwn('social', d => ({ ...d, friends: (d.friends || []).filter(x => x !== id), blocked: [...new Set([...(d.blocked || []), id])] }));
@@ -50,7 +53,7 @@ async function publishPost(post) {
 }
 
 export async function shareSessionSheet(id) {
-  if (!net() || !joined()) { toast('Zum Teilen zuerst der Community beitreten.', { action: { label: 'Community', run: () => go('community') } }); return; }
+  if (!net() || !joined()) { toast('Zum Teilen zuerst der Community beitreten und den Regeln zustimmen.', { action: { label: 'Community', run: () => go('community') } }); return; }
   const s = store.get('sessions', id); if (!s) return;
   const sum = sessionSummary(s, app.byId); const u = prefs().units;
   const opt = { volume: true, prs: true, exercises: true, notes: false };
@@ -72,7 +75,7 @@ export async function shareSessionSheet(id) {
 }
 
 export async function shareActivitySheet(id) {
-  if (!net() || !joined()) { toast('Zum Teilen zuerst der Community beitreten.', { action: { label: 'Community', run: () => go('community') } }); return; }
+  if (!net() || !joined()) { toast('Zum Teilen zuerst der Community beitreten und den Regeln zustimmen.', { action: { label: 'Community', run: () => go('community') } }); return; }
   const a = store.get('activities', id); if (!a) return;
   const pts = (a.points || []).map(p => ({ lat: p[0], lon: p[1] }));
   let radius = a.privacy?.radius ?? 200; const opt = { route: pts.length > 1, pace: true };
@@ -96,7 +99,7 @@ export async function shareActivitySheet(id) {
 }
 
 export async function sharePlanSheet() {
-  if (!net() || !joined()) { toast('Zum Teilen zuerst der Community beitreten.', { action: { label: 'Community', run: () => go('community') } }); return; }
+  if (!net() || !joined()) { toast('Zum Teilen zuerst der Community beitreten und den Regeln zustimmen.', { action: { label: 'Community', run: () => go('community') } }); return; }
   const p = plan(); if (!p) return;
   const sh = openSheet(`<div class="stack"><p>Geteilt wird eine Kopie deines Wochenplans (Übungen, Sätze, Begründungen) – ohne Verlauf, Gewichte oder Gesundheitsdaten.</p>
     <label class="field"><span>Titel</span><input class="input" id="pl-t" value="${esc(p.rationale?.summary?.split('.')[0] || 'Mein Plan')}" maxlength="80"></label>
@@ -205,15 +208,26 @@ export function community(el, param) {
         <p class="note">Ehrlicher Hinweis: Geteilte Inhalte und dein Profil sind für alle Personen lesbar, die diese STRIVON-Instanz öffnen dürfen. „Freunde“ steuert, was dein Feed zeigt – es ist keine serverseitige Zugriffsbeschränkung. Teile deshalb nichts, was nur engste Kontakte sehen sollen.</p>
         <label class="field"><span>Anzeigename</span><input class="input" id="cj-n" maxlength="40" placeholder="z. B. Alex"></label>
         <label class="field"><span>Kurzname (zum Finden)</span><input class="input" id="cj-h" maxlength="24" placeholder="z. B. alex_lauft" pattern="[a-z0-9_]{3,24}"></label>
+        <details class="card raised" open><summary><b>Community-Regeln</b></summary>${regelnHTML()}</details>
+        <label class="switch"><span>Ich halte mich an die Community-Regeln</span><input type="checkbox" id="cj-r"></label>
         <label class="switch"><span>Ich habe die Hinweise gelesen und möchte beitreten</span><input type="checkbox" id="cj-c"></label>
         <button class="btn primary" data-act="join">Beitreten</button>
         ${!net() ? (standalone() ? '<p class="note warn">Community braucht Konten und einen gemeinsamen Speicher – auf der Webseite noch nicht verfügbar.</p>' : '<p class="note warn">Community braucht die Anmeldung über Claude (gemeinsamer Speicher). Im lokalen Modus nicht verfügbar.</p>') : ''}</div>`;
     if (u?.me) u.me().then(m => { const i = el.querySelector('#cj-n'); if (i && !i.value && m?.name) i.placeholder = `z. B. ${String(m.name).split(' ')[0]}`; }).catch(() => { });
   }
 
+  // Schon beigetreten, aber den (neuen) Community-Regeln noch nicht zugestimmt: vor allem anderen einmal fragen
+  function regelnView() {
+    el.innerHTML = `${pageHead('Freunde', 'Bitte einmal bestätigen')}
+      <div class="card stack"><h2>Community-Regeln</h2>${regelnHTML()}
+        <label class="switch"><span>Ich halte mich an die Community-Regeln</span><input type="checkbox" id="cr-ok"></label>
+        <button class="btn primary" data-act="regeln">Weiter</button></div>`;
+  }
+
   function draw() {
     if (!mod('community')) { el.innerHTML = `${pageHead('Freunde')}<div class="empty">${icon('users')}<p>Das Community-Modul ist ausgeschaltet.</p><a class="btn" href="#einstellungen">In Einstellungen aktivieren</a></div>`; return; }
-    if (!joined()) { joinView(); return; }
+    if (!member()) { joinView(); return; }
+    if (!joined()) { regelnView(); return; }
     if (!net()) { el.innerHTML = `${pageHead('Freunde')}<div class="empty">${icon('cloud')}<p>${standalone() ? 'Community braucht Konten und einen gemeinsamen Speicher – das gibt es auf der Webseite noch nicht.' : 'Keine Verbindung zum gemeinsamen Speicher. Community ist nur angemeldet in Claude verfügbar.'}</p></div>`; return; }
     if (tab === 'chats' && !chatVerfuegbar()) tab = 'feed';
     const n = ungelesen();
@@ -309,7 +323,7 @@ export function community(el, param) {
   function modHTML() {
     const reps = [];
     for (const [u, d] of Object.entries(data.reports || {})) for (const r of d.items || []) reps.push({ ...r, by: u });
-    return `<p class="small muted" style="margin-bottom:10px">Du kannst Meldungen sehen, weil du diese STRIVON-Instanz verwaltest.</p>${reps.map(r => { const [a, pid] = r.target.split('/'); const post = (data.posts[a]?.items || []).find(x => x.id === pid); return `<div class="card" data-target="${esc(r.target)}" style="margin-bottom:10px"><p class="small">Gemeldet von ${esc(nameOf(r.by))}: ${esc(r.reason)} · ${ago(r.at)}</p>${post ? `<div class="card raised" style="margin-top:6px">${postBody(post)}<p class="tiny">von ${esc(nameOf(a))}</p></div><button class="btn small danger" data-act="modremove" style="margin-top:6px">Beitrag entfernen</button>` : '<p class="tiny">Beitrag bereits entfernt.</p>'}</div>`; }).join('') || '<p class="muted small">Keine Meldungen.</p>'}`;
+    return `<p class="small muted" style="margin-bottom:10px">Du kannst Meldungen sehen, weil du diese STRIVON-Instanz verwaltest. Bitte jede Meldung innerhalb von 24 Stunden prüfen (Chat-Meldungen: <code>strivon chat meldungen</code>).</p>${reps.map(r => { const [a, pid] = r.target.split('/'); const post = (data.posts[a]?.items || []).find(x => x.id === pid); return `<div class="card" data-target="${esc(r.target)}" style="margin-bottom:10px"><p class="small">Gemeldet von ${esc(nameOf(r.by))}: ${esc(r.reason)} · ${ago(r.at)}</p>${post ? `<div class="card raised" style="margin-top:6px">${postBody(post)}<p class="tiny">von ${esc(nameOf(a))}</p></div><button class="btn small danger" data-act="modremove" style="margin-top:6px">Beitrag entfernen</button>` : '<p class="tiny">Beitrag bereits entfernt.</p>'}<p class="tiny" style="margin-top:6px">Bei schwerem Verstoß Konto sperren (Server): <code>strivon konto sperren ${esc(a)}</code></p></div>`; }).join('') || '<p class="muted small">Keine Meldungen.</p>'}`;
   }
 
   // Aktionen
@@ -339,6 +353,7 @@ export function community(el, param) {
     },
     join: withNet(async () => {
       const n = el.querySelector('#cj-n').value.trim(), h = el.querySelector('#cj-h').value.trim().toLowerCase();
+      if (!el.querySelector('#cj-r').checked) { toast('Bitte bestätige die Community-Regeln.', { type: 'err' }); return; }
       if (!el.querySelector('#cj-c').checked) { toast('Bitte Hinweise bestätigen.', { type: 'err' }); return; }
       if (!n || n.length < 2) { toast('Anzeigename fehlt.', { type: 'err' }); return; }
       if (!/^[a-z0-9_]{3,24}$/.test(h)) { toast('Kurzname: 3–24 Zeichen a–z, 0–9, _', { type: 'err' }); return; }
@@ -347,9 +362,14 @@ export function community(el, param) {
       if (Object.entries(profs).some(([id, p]) => id !== net().me && p.handle === h)) { toast('Kurzname schon vergeben.', { type: 'err' }); return; }
       await net().db.doc(`profiles/${net().me}`).set({ uid: net().me, display_name: n, handle: h, updated_at: new Date().toISOString() });
       setConsent('community', true);
-      store.setMeta('social', { display_name: n, handle: h, joined_at: new Date().toISOString() });
+      store.setMeta('social', { display_name: n, handle: h, joined_at: new Date().toISOString(), regeln: REGELN_STAND, regeln_at: new Date().toISOString() });
       toast('Willkommen in der Community!', { type: 'ok' }); load();
     }),
+    regeln: () => {
+      if (!el.querySelector('#cr-ok').checked) { toast('Bitte bestätige die Community-Regeln.', { type: 'err' }); return; }
+      store.setMeta('social', { ...s(), regeln: REGELN_STAND, regeln_at: new Date().toISOString() });
+      if (net()) load(); else draw();
+    },
     me: () => {
       const sh = openSheet(`<div class="stack">${chatVerfuegbar() ? `<button class="li av-row" data-avpick type="button">${avatarHTML(me(), s().display_name, s().avatar_v ?? data?.profiles?.[me()]?.avatar_v)}<span class="grow"><span class="ttl">Profilbild</span><br><span class="sub">Aus Fotos wählen oder aufnehmen</span></span>${icon('right')}</button>` : ''}<label class="field"><span>Anzeigename</span><input class="input" id="me-n" value="${esc(s().display_name)}" maxlength="40"></label>
         <label class="switch"><span>Live-Status „trainiert gerade“ für Freunde<br><span class="tiny">Titel und Anzahl Sätze, aktualisiert ca. jede Minute</span></span><input type="checkbox" id="me-l" ${prefs().liveShare && consent('live') ? 'checked' : ''}></label>

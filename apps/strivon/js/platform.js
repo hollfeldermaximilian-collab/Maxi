@@ -116,8 +116,8 @@ export function loadLegal() {
   legalLoad ||= (async () => {
     if (window.claude?.use) return null;
     try {
-      // App: legal.json liegt auf dem Server (gleiche Datei wie für die Webseite)
-      const src = isNative() ? (nativeServer() ? `${nativeServer()}/legal.json` : null) : new URL('../legal.json', import.meta.url).href;
+      // App: legal.json liegt auf dem Server unter /strivon/ (dort auch, wenn die Hauptdomain keine STRIVON-Webseite zeigt)
+      const src = isNative() ? (nativeServer() ? `${nativeServer()}/strivon/legal.json` : null) : new URL('../legal.json', import.meta.url).href;
       if (!src) return null;
       const r = await fetch(src, { cache: 'no-cache', credentials: 'omit' });
       if (!r.ok) return null;
@@ -135,6 +135,6 @@ export const standalone = () => !window.claude?.use;
  *  Webseite: neben index.html · iPhone-App: auf dem STRIVON-Server (öffnet in Safari) · in Claude: null. */
 export function privacyUrl() {
   if (!standalone()) return null;
-  if (isNative()) return nativeServer() ? `${nativeServer()}/datenschutz.html` : null;
+  if (isNative()) return nativeServer() ? `${nativeServer()}/strivon/datenschutz.html` : null;
   return new URL('../datenschutz.html', import.meta.url).href;
 }

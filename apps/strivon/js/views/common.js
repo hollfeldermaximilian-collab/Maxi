@@ -4,6 +4,7 @@ import { icon, esc, openSheet } from '../ui.js';
 import { fmtNum, fmtWeight, fromKg } from '../core/units.js';
 import { prefs } from '../app.js';
 import { cap, standalone } from '../platform.js';
+import { REGELN, NULL_TOLERANZ, MELDEN } from '../core/regeln.js';
 
 export const MUSCLE_NAMES = {
   chest: 'Brust', back: 'Rücken', shoulders: 'Schultern', triceps: 'Trizeps', biceps: 'Bizeps', forearms: 'Unterarme', core: 'Rumpf',
@@ -58,6 +59,11 @@ export function pageHead(title, sub = '', right = '', back = null) {
   <header class="pagehead"><div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="row">${right}</div></header>`;
 }
 
+/** Community-Regeln (Beitreten, Hilfe › Community-Regeln). */
+export function regelnHTML() {
+  return `<ul class="small regeln">${REGELN.map(([t, d]) => `<li><b>${esc(t)}.</b> ${esc(d)}</li>`).join('')}</ul>
+    <p class="small" style="margin-top:8px"><b>${esc(NULL_TOLERANZ)}</b></p><p class="small" style="margin-top:6px">${esc(MELDEN)}</p>`;
+}
 export function w(kg, digits = 1) { return fmtWeight(kg, prefs().units, digits); }
 export function wv(kg, digits = 1) { return kg == null ? '' : fmtNum(fromKg(kg, prefs().units), digits); }
 
