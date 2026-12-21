@@ -5,6 +5,8 @@ import HealthKit
 import AuthenticationServices
 import Security
 import CryptoKit
+import Vision
+import ImageIO
 
 /// Natives STRIVON-Plugin: Apple Health (nur lesen), „Mit Apple anmelden“,
 /// Web-Anmeldung (ASWebAuthenticationSession), ein kleiner Schlüsselbund-Tresor und die geschützte Anzeige von
@@ -26,7 +28,9 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
         CAPPluginMethod(name: "tresorSetzen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tresorLesen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tresorLoeschen", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "einmalFotoZeigen", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "einmalFotoZeigen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "essenErkennen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "textErkennen", returnType: CAPPluginReturnPromise)
     ]
 
     private let healthStore = HKHealthStore()
@@ -521,6 +525,97 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
                 _ = koordinator.animate(alongsideTransition: nil) { _ in zeigen() }
             } else {
                 zeigen()
+            }
+        }
+    }
+
+    // MARK: - Erkennung auf dem Gerät (Vision): Essensfoto und Nährwerttabelle, ohne Server und ohne Kosten
+
+    private static let erkennenQueue = DispatchQueue(label: "de.strivon.erkennen", qos: .userInitiated)
+
+    /// base64-JPEG (auch als data:-URL) → CGImage samt Ausrichtung des Fotos
+    private func erkennenBild(_ call: CAPPluginCall) -> (CGImage, CGImagePropertyOrientation)? {
+        guard var text = call.getString("bild"), !text.isEmpty else {
+            call.reject("Kein Foto übergeben.", "bild_ungueltig")
+            return nil
+        }
+        if text.hasPrefix("data:"), let komma = text.firstIndex(of: ",") {
+            text = String(text[text.index(after: komma)...])
+        }
+        guard let daten = Data(base64Encoded: text, options: .ignoreUnknownCharacters), let bild = UIImage(data: daten) else {
+            call.reject("Das Foto konnte nicht gelesen werden.", "bild_ungueltig")
+            return nil
+        }
+        guard let cg = bild.cgImage else {
+            call.reject("Das Foto hat ein unbekanntes Format.", "bild_ungueltig")
+            return nil
+        }
+        return (cg, StrivonNativePlugin.ausrichtung(bild.imageOrientation))
+    }
+
+    private static func ausrichtung(_ o: UIImage.Orientation) -> CGImagePropertyOrientation {
+        switch o {
+        case .up: return .up
+        case .down: return .down
+        case .left: return .left
+        case .right: return .right
+        case .upMirrored: return .upMirrored
+        case .downMirrored: return .downMirrored
+        case .leftMirrored: return .leftMirrored
+        case .rightMirrored: return .rightMirrored
+        @unknown default: return .up
+        }
+    }
+
+    /// Was ist auf dem Foto? Apples eingebaute Bildklassifizierung (Top 20 ab 3 % Sicherheit)
+    @objc func essenErkennen(_ call: CAPPluginCall) {
+        guard let geladen = erkennenBild(call) else { return }
+        let (bild, richtung) = geladen
+        StrivonNativePlugin.erkennenQueue.async {
+            let anfrage = VNClassifyImageRequest()
+            let handler = VNImageRequestHandler(cgImage: bild, orientation: richtung, options: [:])
+            do {
+                try handler.perform([anfrage])
+                let treffer = (anfrage.results ?? [])
+                    .filter { $0.confidence >= 0.03 }
+                    .sorted { $0.confidence > $1.confidence }
+                    .prefix(20)
+                    .map { ["id": $0.identifier, "conf": Double($0.confidence)] as [String: Any] }
+                call.resolve(["labels": Array(treffer)])
+            } catch {
+                call.reject("Das Foto konnte auf dem iPhone nicht ausgewertet werden.", "erkennen_fehler", error)
+            }
+        }
+    }
+
+    /// Text auf dem Foto (z. B. Nährwerttabelle): Zeilen mit Position, Ursprung oben links, normalisiert 0…1
+    @objc func textErkennen(_ call: CAPPluginCall) {
+        guard let geladen = erkennenBild(call) else { return }
+        let (bild, richtung) = geladen
+        StrivonNativePlugin.erkennenQueue.async {
+            let anfrage = VNRecognizeTextRequest()
+            anfrage.recognitionLevel = .accurate
+            anfrage.usesLanguageCorrection = false // Zahlen nicht „korrigieren“
+            anfrage.recognitionLanguages = ["de-DE", "en-US"]
+            let handler = VNImageRequestHandler(cgImage: bild, orientation: richtung, options: [:])
+            do {
+                try handler.perform([anfrage])
+                var zeilen: [[String: Any]] = []
+                for beobachtung in anfrage.results ?? [] {
+                    guard let kandidat = beobachtung.topCandidates(1).first else { continue }
+                    let box = beobachtung.boundingBox
+                    zeilen.append([
+                        "text": kandidat.string,
+                        "conf": Double(kandidat.confidence),
+                        "x": Double(box.origin.x),
+                        "y": Double(1 - box.origin.y - box.size.height),
+                        "w": Double(box.size.width),
+                        "h": Double(box.size.height)
+                    ])
+                }
+                call.resolve(["zeilen": zeilen])
+            } catch {
+                call.reject("Der Text auf dem Foto konnte nicht gelesen werden.", "erkennen_fehler", error)
             }
         }
     }

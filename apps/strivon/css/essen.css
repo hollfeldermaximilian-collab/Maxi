@@ -1,5 +1,5 @@
-/* Essen-Reiter (js/views/nutrition.js → nutrition()): Kopf mit zwei Gruppen, Wochenleiste, Kalorien-Karte, 3 Makro-Ringe,
-   Ballaststoffe/Zucker-Zeile, Wasser, Nahrungsergänzung, Mahlzeiten, „+“ – dazu Hinzufügen-Fenster (Suche + Kamera) und Mengen-Fenster.
+/* Essen-Reiter (js/views/nutrition.js → nutrition()): Kopf, Wochenleiste, Tageswechsel, Kalorien-Karte, 6 Kacheln, Wasser,
+   Nahrungsergänzung, Mahlzeiten, „+“ – dazu Hinzufügen-Fenster (Suche + Kamera) und Mengen-Fenster.
    Eigene Gestaltung im STRIVON-Stil „Monolith“: schwarz, weißer Akzent; Knöpfe rund, Karten mit großen Ecken. */
 :root { --es-fiber: #4ADE80; --es-sugar: #E879F9; }
 :root[data-theme=light] { --es-fiber: #16A34A; --es-sugar: #C026D3; }
@@ -8,14 +8,29 @@
 .es-top .n-streak { flex: none; min-height: 40px; }
 .es-top > .es-rnd { width: 40px; height: 40px; }
 .es-top .chip, .es-top .n-streak { min-height: 38px; padding: 0 13px; font-size: 14px; }
-.es-top + .n-week { margin-top: 2px; margin-bottom: 10px; }
-.es-top .es-group { flex: 1 1 auto; min-width: 0; justify-content: center; display: inline-flex; align-items: center; gap: 6px; }
-.es-top .es-group svg { width: 16px; height: 16px; flex: none; }
-.es-back { display: block; margin: -4px auto 10px; padding: 6px 14px; border: 0; border-radius: 999px; background: var(--accent-dim); color: var(--acc-text); font: 600 13px var(--font); cursor: pointer; }
+.es-top .es-chips { flex: 1 1 auto; min-width: 0; margin: 0; padding: 2px 0; mask-image: linear-gradient(90deg, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.es-top .es-chips .chip:last-child { margin-right: 18px; }
+.es-top + .n-week { margin-top: 2px; margin-bottom: 4px; }
+.n-week + .es-day { margin-top: 0; }
 .es-rnd { position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: var(--raised); color: var(--ink); cursor: pointer; flex: none; transition: background .15s, transform .15s; }
 .es-rnd svg { width: 20px; height: 20px; }
 @media (hover: hover) and (pointer: fine) { .es-rnd:hover { background: var(--line); } }
-.es-rnd:active { transform: scale(.94); }
+.es-rnd:active:not(:disabled) { transform: scale(.94); }
+.es-rnd:disabled { opacity: .55; cursor: not-allowed; }
+.es-lock { position: absolute; top: -3px; right: -3px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--ink2); }
+.es-lock svg { width: 10px; height: 10px; }
+
+.es-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 12px; padding: 2px 16px; }
+.es-chips::-webkit-scrollbar { display: none; }
+.es-chips .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.es-chips .chip svg { width: 16px; height: 16px; }
+
+.es-day { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 4px 0 14px; }
+.es-day .es-rnd { width: 38px; height: 38px; }
+.es-dtitle { display: grid; justify-items: center; gap: 2px; min-width: 150px; padding: 4px 10px; background: none; border: 0; color: var(--ink); cursor: pointer; border-radius: 14px; }
+.es-dtitle b { font: 800 22px/1.1 var(--display); font-style: italic; letter-spacing: -.01em; }
+.es-dtitle span { font-size: 14px; color: var(--ink2); }
+@media (hover: hover) and (pointer: fine) { .es-dtitle:hover { background: var(--raised); } }
 
 /* Kalorien-Karte */
 .es-kcal { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 22px 20px; border-radius: 26px; }
@@ -31,19 +46,21 @@
 .es-kring-in small { margin-top: 5px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); }
 .es-kring.over .es-kring-in b { color: var(--warn-text); }
 
-/* Makro-Ringe + Zeile Ballaststoffe/Zucker */
+/* 6 Kacheln */
 .es-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+button.es-tile { cursor: pointer; border: 1px solid var(--line); background: var(--surface); }
+@media (hover: hover) and (pointer: fine) { button.es-tile:hover { background: var(--raised); } }
+button.es-tile:active { transform: scale(.98); }
 .es-tile { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 14px 4px 12px; border-radius: 22px; text-align: center; font: inherit; color: var(--ink); min-width: 0; }
 .es-tring { width: 62px; height: 62px; margin-bottom: 6px; }
 .es-tring-in { position: relative; display: grid; justify-items: center; line-height: 1; }
 .es-emoji { font-size: 17px; line-height: 1; }
 .es-tring-in b { font: 800 14px/1.1 var(--display); font-style: italic; color: currentColor; margin-top: 1px; }
 .es-tname { font-size: clamp(11.5px, 3.4vw, 14px); letter-spacing: -.01em; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.es-mini { display: flex; justify-content: space-between; gap: 10px; width: 100%; margin-top: 10px; padding: 11px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink2); font: 500 13.5px var(--font); cursor: pointer; text-align: left; }
-.es-mini b { color: var(--ink); font-weight: 700; }
-.es-mini .over, .es-mini .over b { color: var(--warn-text); }
-.es-mini:active { transform: scale(.99); }
 .es-tsub { font-size: clamp(11px, 3.1vw, 12.5px); color: var(--ink2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.es-tile.over .es-tsub { color: var(--warn-text); }
+.es-refnote { margin-top: 8px; }
+.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--acc-text); text-decoration: underline; cursor: pointer; }
 
 /* Mahlzeiten */
 .es-meals { margin-top: 12px; padding: 4px 16px; border-radius: 26px; }
@@ -73,6 +90,10 @@
 .es-rnd.sm svg { width: 16px; height: 16px; }
 .es-supp-h { display: flex; align-items: center; gap: 8px; }
 .es-supp-h .grow { display: grid; gap: 1px; min-width: 0; }
+.es-supp.empty { display: flex; align-items: center; gap: 12px; padding: 16px 16px 16px 18px; }
+.es-supp.empty .grow { display: grid; gap: 2px; min-width: 0; font-size: 15px; }
+.es-supp-ck { flex: none; display: grid; place-items: center; color: var(--ink); }
+.es-supp-ck svg { width: 22px; height: 22px; }
 .es-supp-h b { font: 700 17px var(--display); }
 .es-supp-h .muted { font-size: 13px; }
 .es-supp-h .btn { flex: none; }
@@ -128,6 +149,8 @@ body:has(#overlay:not([hidden])) .es-fab { display: none; }
 @media (min-width: 900px) {
   .es-fab { right: 24px; bottom: 24px; }
   body:has(#sessionbar:not([hidden])) .es-fab { bottom: 92px; }
+  .es-top .es-chips { flex-wrap: wrap; mask-image: none; -webkit-mask-image: none; }
+  .es-top .es-chips .chip:last-child { margin-right: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .es-rnd, .es-plus, .es-fab, button.es-tile { transition: none; } }
 
@@ -157,3 +180,12 @@ body:has(#overlay:not([hidden])) .es-fab { display: none; }
 .am .tile.metric b { display: block; font: 800 18px/1.1 var(--display); }
 .am .tile.metric span { font-size: 11.5px; color: var(--ink2); }
 @media (max-width: 360px) { .am-qty { gap: 8px; } .am-field { width: 170px; } .am-in { width: 80px; } }
+
+/* Nährwerte prüfen (Erkennung auf dem iPhone): ungelesene oder unsichere Felder markiert */
+.lf .lf-check .input { border-color: var(--ampel-gelb, #d9a400); }
+.lf .lf-q { margin-left: 4px; font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--ampel-gelb, #d9a400); }
+.ed .tiny .icon, .lf .tiny .icon { width: 13px; height: 13px; vertical-align: -2px; margin-right: 4px; }
+.lf .lf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+.lf .lf-grid .field > span { font-size: 13px; }
+.lf .lf-grid .input { min-height: 42px; padding: 8px 12px; }
+.lf .lf-ask .btn { flex: 0 0 auto; }

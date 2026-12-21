@@ -83,7 +83,7 @@ export function muscleChips(v) {
 
 export function aiAvailable() { return !!cap.sample; }
 export function aiMissingNote(what = 'Diese KI-Funktion') {
-  return `<p class="note">${esc(what)} ${standalone() ? 'ist auf der Webseite noch nicht verfügbar (dafür fehlt noch ein KI-Dienst).' : 'nutzt Claude und ist nur verfügbar, wenn STRIVON angemeldet in Claude geöffnet ist.'} Manuelle Erfassung funktioniert immer.</p>`;
+  return `<p class="note">${esc(what)} ${standalone() ? 'gibt es hier gerade nicht.' : 'nutzt Claude und ist nur verfügbar, wenn STRIVON angemeldet in Claude geöffnet ist.'} Manuelle Erfassung funktioniert immer.</p>`;
 }
 
 /** Event-Delegation: data-act="name" → handlers[name](el, event) */
@@ -108,7 +108,7 @@ export function aiErrorText(e) {
   if (c === 'invalid_json') return 'Antwort war nicht auswertbar – bitte erneut versuchen.';
   if (c === 'refused') return 'Die KI hat diese Anfrage abgelehnt.';
   if (c === 'cancelled') return 'Abgebrochen.';
-  if (c === 'unavailable') return standalone() ? 'KI ist auf der Webseite noch nicht verfügbar.' : 'KI nur verfügbar, wenn STRIVON in Claude geöffnet ist.';
+  if (c === 'unavailable') return standalone() ? 'Das geht hier gerade nicht – manuell eintragen funktioniert immer.' : 'KI nur verfügbar, wenn STRIVON in Claude geöffnet ist.';
   if (c === 'session_expired') return 'Sitzung abgelaufen – bitte neu anmelden.';
   return 'KI gerade nicht erreichbar – bitte erneut versuchen.';
 }

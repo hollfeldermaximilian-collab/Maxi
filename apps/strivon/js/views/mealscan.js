@@ -44,7 +44,7 @@ const match = (it, src) => MC.matchItem(it, src);
  * opts.onBarcode(): Barcode-Scanner öffnen (verpackte Produkte), opts.onRetake(): neues Foto.
  */
 export async function analyzeMeal(files, ctx = { date: localDate(), meal: 'lunch' }, opts = {}) {
-  if (!aiAvailable() || !(await aiImages())) { toast('Die Foto-Analyse braucht die KI-Bildanalyse – hier gerade nicht verfügbar. Bitte manuell erfassen.', { type: 'err' }); return null; }
+  if (!aiAvailable() || !(await aiImages())) { toast('Die genaue Foto-Analyse geht gerade nicht – such das Essen kurz oder nimm den Barcode.'); return null; }
   let closed = false;
   const sh = openSheet('<div id="ms"></div>', { title: 'KI-Mahlzeitenanalyse', wide: true, onClose: () => { closed = true; } });
   sh.root.classList.add('ms-sheet');

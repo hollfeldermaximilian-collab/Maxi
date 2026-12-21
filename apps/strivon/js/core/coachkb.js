@@ -97,7 +97,7 @@ export const KB = [
     links: [['#calendar', 'Kalender']] },
   { id: 'ai', title: 'KI & deine Daten',
     keys: [[' ki ', 4], ['kuenstlich', 4], ['claude', 4], ['anthropic', 5], [' ai ', 3]],
-    answer: 'Fragen zur App und Trainingspläne beantworte ich ohne KI. Nur wenn du eine KI-Funktion nutzt (z. B. freie Fragen hier, Essensfoto, Nährwerttabelle), gehen dein Text bzw. Foto und die nötigen Angaben an Anthropic (Claude). STRIVON speichert keine Inhalte deiner KI-Anfragen. Die KI gibt Schätzungen und Tipps, keine Diagnosen.',
+    answer: 'Fragen zur App und Trainingspläne beantworte ich ohne KI. Essensfotos und Nährwerttabellen erkennt die iPhone-App direkt auf dem Gerät – diese Fotos verlassen es nicht. Nur wenn du eine KI-Funktion nutzt (z. B. freie Fragen hier oder „Genauer mit KI“), gehen dein Text bzw. Foto und die nötigen Angaben an Anthropic (Claude). STRIVON speichert keine Inhalte deiner KI-Anfragen. Die KI gibt Schätzungen und Tipps, keine Diagnosen.',
     links: [['#privacy', 'Datenschutz & Daten']] },
   { id: 'style', title: 'Coach-Stil',
     keys: [['coach stil', 5], ['stil', 3], ['strenger', 4], ['lockerer', 4], ['sachlicher', 4], [' ton ', 3]],

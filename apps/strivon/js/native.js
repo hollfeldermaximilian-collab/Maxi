@@ -183,6 +183,12 @@ export const healthErlauben = () => nativeCall('StrivonNative', 'healthErlauben'
 export const healthLesen = tage => nativeCall('StrivonNative', 'healthLesen', { tage: Math.max(1, Math.min(14, Math.round(tage) || 1)) });
 export const healthHintergrund = an => nativeCall('StrivonNative', 'healthHintergrund', { an: !!an });
 
+// ------------------------------------------------------------------ Erkennung auf dem Gerät (Apple Vision): ohne Server, ohne Kosten
+/** Essensfoto einordnen → { labels:[{id, conf}] } (englische Vision-Bildklassen). bild = JPEG als Base64. */
+export const essenErkennen = bild => nativeCall('StrivonNative', 'essenErkennen', { bild });
+/** Text auf dem Foto lesen → { zeilen:[{text, conf, x, y, w, h}] } (normiert, Ursprung oben links). */
+export const textErkennen = bild => nativeCall('StrivonNative', 'textErkennen', { bild });
+
 // ------------------------------------------------------------------ Anmeldung
 /** „Mit Apple anmelden“ (nativ). nonce roh; das Plugin schickt sha256(nonce) an Apple. */
 export const appleAnmelden = nonce => nativeCall('StrivonNative', 'appleAnmelden', { nonce });

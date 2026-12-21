@@ -1,5 +1,6 @@
 // Eigene Kamera für „Mahlzeit erfassen“: Live-Bild mit Rahmen zum Ausrichten, drei Modi (Essen, Barcode, Nährwerte),
-// Barcode wird live erkannt (ohne Auslöser), Blitz/Zoom nur, wenn das Gerät es kann. Bilder bleiben auf dem Gerät,
+// Barcode wird live erkannt (ohne Auslöser), Blitz/Zoom nur, wenn das Gerät es kann. Essen und Nährwerttabellen
+// erkennt die iOS-App auf dem Gerät (Apple Vision); auf der Webseite nur, wenn die Server-KI eingerichtet ist (opts.ai). Bilder bleiben auf dem Gerät,
 // bis du sie bewusst auswertest. Ohne Kamerafreigabe: Auslöser öffnet die System-Kamera, Galerie geht immer.
 import { icon, esc } from '../ui.js';
 import { loadVendor } from '../platform.js';
@@ -17,9 +18,9 @@ const SVG = {
 };
 
 export const CAM_MODES = {
-  meal: { label: 'Essen', ai: true, title: 'Essen fotografieren', text: 'Das ganze Gericht von oben in den Rahmen, gut beleuchtet. Die KI schätzt Bestandteile und Mengen – du prüfst alles, bevor es gespeichert wird.', hint: 'Gericht in den Rahmen, dann auslösen' },
+  meal: { label: 'Essen', ai: true, title: 'Essen fotografieren', text: 'Das ganze Gericht von oben in den Rahmen, gut beleuchtet. STRIVON schlägt passende Lebensmittel vor – du wählst aus und prüfst die Menge, bevor etwas gespeichert wird.', hint: 'Gericht in den Rahmen, dann auslösen' },
   barcode: { label: 'Barcode', ai: false, title: 'Barcode scannen', text: 'Halte den Strichcode der Packung in den Rahmen. STRIVON erkennt ihn automatisch – ganz ohne Foto, direkt auf deinem Gerät.', hint: 'Strichcode in den Rahmen halten' },
-  label: { label: 'Nährwerte', ai: true, title: 'Nährwerttabelle', text: 'Halte die Nährwerttabelle der Packung in den Rahmen und löse aus. Die KI liest die Werte pro 100 g ab – du vergleichst jede Zahl mit dem Etikett.', hint: 'Tabelle in den Rahmen, dann auslösen' }
+  label: { label: 'Nährwerte', ai: true, title: 'Nährwerttabelle', text: 'Halte die Nährwerttabelle der Packung in den Rahmen und löse aus. STRIVON liest die Werte pro 100 g ab – du vergleichst jede Zahl mit dem Etikett.', hint: 'Tabelle in den Rahmen, dann auslösen' }
 };
 
 function introArt(mode) {
@@ -91,13 +92,13 @@ export function openCamera({ mode = 'meal', ai = true, onShot, onCode, onGallery
     $('.cam-type').hidden = m !== 'barcode';
     $('.cam-shutter').disabled = needAI();
     found.hidden = true; lastFound = null;
-    msg.textContent = needAI() ? 'Braucht die KI – hier gerade nicht verfügbar. Barcode funktioniert immer.' : !stream && !noLive ? '' : m === 'barcode' && !live ? 'Foto vom Strichcode aufnehmen – STRIVON liest ihn auf dem Gerät.' : CAM_MODES[m].hint;
+    msg.textContent = needAI() ? 'Fotos von Essen und Nährwerttabellen gehen hier noch nicht – Barcode und Suche schon.' : !stream && !noLive ? '' : m === 'barcode' && !live ? 'Foto vom Strichcode aufnehmen – STRIVON liest ihn auf dem Gerät.' : CAM_MODES[m].hint;
     if (showI && !seen().includes(m)) showIntro();
     clearTimeout(scanTimer); if (stream) loop();
   };
   const showIntro = () => {
     const m = CAM_MODES[mode];
-    intro.innerHTML = `<div class="ci-card">${introArt(mode)}<h2>${esc(m.title)}</h2><p>${esc(m.text)}</p>${m.ai && !ai ? '<p class="ci-warn">Die KI ist hier gerade nicht verfügbar.</p>' : ''}<button class="ci-ok" data-c="ok">Alles klar</button></div>`;
+    intro.innerHTML = `<div class="ci-card">${introArt(mode)}<h2>${esc(m.title)}</h2><p>${esc(m.text)}</p>${m.ai && !ai ? '<p class="ci-warn">Hier noch nicht möglich – Barcode und Suche gehen sofort.</p>' : ''}<button class="ci-ok" data-c="ok">Alles klar</button></div>`;
     intro.hidden = false; root.classList.add('intro');
     setTimeout(() => intro.querySelector('.ci-ok')?.focus(), 30);
   };

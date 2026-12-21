@@ -125,7 +125,7 @@ function recoveryCard() {
   return `<a class="card link" href="#health"><div class="row between"><div><h3>Erholung</h3><p class="small muted" style="margin-top:4px">${esc(r.band)}</p><p class="tiny" style="margin-top:6px">Quelle: manuelle Einträge · Modell ${r.version} · Sicherheit ${Math.round(r.confidence * 100)} %</p></div>${ring(r.score / 100, { size: 76, label: String(r.score), title: `Erholung ${r.score} von 100` })}</div></a>`;
 }
 
-/** Ernährung kompakt: Kalorienring + drei Makro-Balken in einer Karte, ein Knopf zum Erfassen. */
+/** Ernährung kompakt: Kalorienring + drei Makro-Balken. Nur Anzeige – geöffnet wird „Essen“ über die untere Leiste. */
 const MACRO_BARS = [['protein', 'Protein', 'var(--m-protein)'], ['carbs', 'Kohlenhydrate', 'var(--m-carbs)'], ['fat', 'Fett', 'var(--m-fat)']];
 function nutritionCard() {
   if (!mod('nutrition')) return '';
@@ -134,11 +134,11 @@ function nutritionCard() {
   const d = localDate(), es = entriesFor(d), t = totals(es), g = goalsFor(d);
   const kcal = t.kcal.value ?? 0, gk = g.kcal || null;
   const kcalTxt = gk ? (kcal <= gk ? `<b class="tnum">${fmtInt(gk - kcal)}</b><span>kcal übrig</span>` : `<b class="tnum">${fmtInt(kcal - gk)}</b><span>kcal über Ziel</span>`) : `<b class="tnum">${fmtInt(kcal)}</b><span>kcal gegessen</span>`;
-  return `<section class="card td-nutri" aria-label="Ernährung heute"><a class="td-nlink" href="#nutrition">
+  return `<section class="card td-nutri" aria-label="Ernährung heute"><div class="td-nlink">
       ${p.showEnergy !== false ? `<span class="nring td-nring" role="img" aria-label="${gk ? `${Math.round(Math.min(9.99, kcal / gk) * 100)} % des Kalorienziels` : 'kein Kalorienziel'}">${arc(gk ? kcal / gk : 0, 64, 7, ampel(gk ? kcal / gk : 0))}<span class="td-nk">${kcalTxt}</span></span>` : ''}
       ${p.showMacros !== false ? `<span class="td-macros">${MACRO_BARS.map(([k, n, col]) => { const v = t[k].value ?? 0, gm = g[k] || null; return `<span class="td-m"><span class="row between nowrap"><span>${n}</span><span class="tnum">${fmtInt(v)}${gm ? ` / ${gm}` : ''} g</span></span><span class="hbar"><i style="width:${gm ? Math.round(Math.min(1, v / gm) * 100) : 0}%;background:${col}"></i></span></span>`; }).join('')}</span>` : ''}
-    </a>
-    <div class="row between" style="margin-top:10px"><a class="btn small" href="#nutrition-add">${icon('plus')}Essen erfassen</a>${gk ? '' : '<button class="linkbtn small" data-act="ngoals">Ziel festlegen</button>'}</div></section>`;
+    </div>
+    ${gk ? '' : '<div class="row" style="margin-top:10px"><button class="linkbtn small" data-act="ngoals">Ziel festlegen</button></div>'}</section>`;
 }
 const fmtInt = v => Math.round(v).toLocaleString('de-DE');
 
@@ -164,7 +164,7 @@ function trendCard() {
     const n = doneSessions().filter(s => s.date >= from && s.date <= to).length + activities().filter(a => a.date >= from && a.date <= to).length;
     weeks.push({ label: `KW${isoWeek(from)}`, value: n, title: `${n} Einheiten`, cls: i === 0 ? 'today' : '' });
   }
-  return `<a class="card link" href="#analysis"><div class="row between"><h3>Langfristiger Trend</h3><span class="small muted">Einheiten pro Woche</span></div><div style="margin-top:12px">${bars(weeks, { height: 80 })}</div></a>`;
+  return `<div class="card"><div class="row between"><h3>Langfristiger Trend</h3><span class="small muted">Einheiten pro Woche</span></div><div style="margin-top:12px">${bars(weeks, { height: 80 })}</div></div>`;
 }
 
 /** Serie als kleiner Chip oben rechts (nur mit Gamification und ab 1 Tag). */
@@ -181,7 +181,7 @@ function monoStats() {
     cells.push(cell(st.days, st.days === 1 ? 'Tag Serie' : 'Tage Serie', '#progress'));
   } else {
     const kcal = Math.round(totals(entriesFor(t)).kcal.value || 0);
-    cells.push(cell(kcal, 'kcal gegessen', '#nutrition'));
+    cells.push(cell(kcal, 'kcal gegessen'));
   }
   return `<div class="mono-stats">${cells.join('')}</div>`;
 }

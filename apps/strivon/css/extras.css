@@ -74,7 +74,7 @@
 .td-nring > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .td-nk { display: grid; justify-items: center; line-height: 1.05; }
 .td-nk b { font: 800 19px var(--display); }
-.td-nk span { font-size: 10.5px; color: var(--ink2); margin-top: 2px; }
+.td-nk span { font-size: 10.5px; color: var(--ink2); margin-top: 2px; max-width: 64px; text-align: center; }
 .td-macros { flex: 1; display: grid; gap: 8px; min-width: 0; }
 .td-m { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink2); }
 .td-m .tnum { color: var(--ink); font-weight: 600; }
