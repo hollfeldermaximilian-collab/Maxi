@@ -2,7 +2,7 @@
 // Startet die App nach dem ersten Besuch auch ohne Internet. Alle Pfade sind relativ zum Ordner der App,
 // damit es unter „/“ und unter „/strivon/“ gleich funktioniert. Daten der Nutzer:innen liegen nicht hier,
 // sondern im Speicher des Browsers (localStorage) – der Service Worker speichert nur die App-Dateien.
-const VERSION = '11a78731a521';
+const VERSION = '9601cae957e2';
 const PRECACHE = [
 "./",
 "manifest.webmanifest",
@@ -33,6 +33,7 @@ const PRECACHE = [
 "js/core/correlate.js",
 "js/core/cycle.js",
 "js/core/erinnerungen.js",
+"js/core/fotos.js",
 "js/core/gpx.js",
 "js/core/insights.js",
 "js/core/mealcalc.js",
@@ -118,7 +119,20 @@ const PRECACHE = [
 "icons/icon-512.png",
 "icons/icon.svg",
 "assets/human-data.txt",
-"assets/human.json"
+"assets/human.json",
+"assets/photos/foto-01.webp",
+"assets/photos/foto-02.webp",
+"assets/photos/foto-03.webp",
+"assets/photos/foto-04.webp",
+"assets/photos/foto-05.webp",
+"assets/photos/foto-06.webp",
+"assets/photos/foto-07.webp",
+"assets/photos/foto-08.webp",
+"assets/photos/foto-09.webp",
+"assets/photos/foto-10.webp",
+"assets/photos/foto-11.webp",
+"assets/photos/foto-12.webp",
+"assets/photos/foto-13.webp"
 ];
 
 const SCOPE = new URL(self.registration.scope).pathname;

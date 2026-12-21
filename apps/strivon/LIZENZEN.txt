@@ -3,3 +3,4 @@ STRIVON – mitgelieferte Fremdbestandteile
 - ZXing (js/vendor/zxing.min.js) – Apache-2.0, © ZXing authors
 - Inter, Manrope (fonts/) – SIL Open Font License 1.1, siehe fonts/OFL-*.txt
 - Menschliches Körpermodell (assets/) – siehe assets/LICENSE-assets.txt
+- Fotos (assets/photos/) – Unsplash-Lizenz (https://unsplash.com/license), lokal mitgeliefert

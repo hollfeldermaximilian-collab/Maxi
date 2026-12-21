@@ -20,6 +20,7 @@ import { weeklyCard } from './coachx.js';
 import { healthTodaySlot, mountHealthToday } from './healthtoday.js';
 import { groupRow, bindGroups, progressGroup, bodyGroup, coachGroup } from './groups.js';
 import { einnahmenAm, icsEinnahmen, hatErinnerung } from '../core/erinnerungen.js';
+import { fotoFuer } from '../core/fotos.js';
 
 const CARDS = {
   today: 'Heutige Einheit', nutrition: 'Ernährung heute', week: 'Diese Woche', quick: 'Bereiche', recovery: 'Erholung', trend: 'Langfristiger Trend', streak: 'Serie & Level'
@@ -71,7 +72,7 @@ function todayCard() {
   const isStrength = d.type === 'strength' || d.type === 'mobility';
   return `<div class="card hero"><div class="row between"><p class="kicker">HEUTE${pf.time ? ` · ${esc(pf.time)} UHR` : ''}${pf.moved ? ' · VERSCHOBEN' : ''}</p><span class="pill">${icon('clock', 'width="13" height="13"')} ca. ${d.est_min} min</span></div>
     <div class="row between" style="margin-top:6px;align-items:flex-end"><div><h2>${esc(d.title)}</h2><p class="muted small" style="margin-top:4px">${isStrength ? `${d.exercises.length} Übungen · ${d.exercises.slice(0, 3).map(pe => esc(V(pe.variant_id)?.name || '')).join(', ')}${d.exercises.length > 3 ? ' …' : ''}` : esc(d.endurance.segments.map(s => s.label).join(' · '))}</p></div>
-    ${isStrength ? `<button class="btn primary" data-act="start" data-day="${esc(d.id)}">${icon('play')}Start</button>` : `<a class="btn primary" href="#endurance-add">${icon('plus')}Erfassen</a>`}</div>
+    </div>
     <button class="linkbtn small" data-act="adjust" style="margin-top:10px">${icon('edit', 'width="14" height="14"')} Heute anpassen</button></div>`;
 }
 
@@ -167,12 +168,34 @@ function trendCard() {
 }
 
 /** Serie als kleiner Chip oben rechts (nur mit Gamification und ab 1 Tag). */
-function headStreak() {
-  if (!mod('gamification')) return '';
-  const p = plan();
-  const s = streak({ activeDays: [...new Set([...doneSessions().map(x => x.date), ...activities().map(a => a.date)])], plannedWeekdays: p ? p.days.map(d => d.weekday) : [], pauses: store.meta('pauses', []) });
-  return s.days ? `<a class="streak-chip" href="#progress" aria-label="Serie: ${s.days} ${s.days === 1 ? 'Tag' : 'Tage'}">${icon('flame')}${s.days} ${s.days === 1 ? 'Tag' : 'Tage'}</a>` : '';
+/** Foto-Kopf (Monolith): drei Kennzahlen und – wenn heute etwas ansteht – die weiße Start-Pill. */
+function monoStats() {
+  const t = localDate(), p = plan(), ws = startOfWeek(t);
+  const pf = p ? plannedFor(t) : null;
+  const week = doneSessions().filter(x => x.date >= ws).length + activities().filter(a => a.date >= ws).length;
+  const cell = (b, l, href) => `<${href ? `a href="${href}"` : 'div'} class="mono-stat"><b class="tnum">${b}</b><span>${l}</span></${href ? 'a' : 'div'}>`;
+  const cells = [cell(pf?.day && !pf.skipped ? `${pf.day.est_min}<small> min</small>` : '–', pf?.day && !pf.skipped ? 'Heute' : 'Ruhetag'),
+    cell(`${week}<small>${p ? ` / ${p.days.length}` : ''}</small>`, 'Diese Woche')];
+  if (mod('gamification')) {
+    const st = streak({ activeDays: [...new Set([...doneSessions().map(x => x.date), ...activities().map(a => a.date)])], plannedWeekdays: p ? p.days.map(d => d.weekday) : [], pauses: store.meta('pauses', []) });
+    cells.push(cell(st.days, st.days === 1 ? 'Tag Serie' : 'Tage Serie', '#progress'));
+  } else {
+    const kcal = Math.round(totals(entriesFor(t)).kcal.value || 0);
+    cells.push(cell(kcal, 'kcal gegessen', '#nutrition'));
+  }
+  return `<div class="mono-stats">${cells.join('')}</div>`;
 }
+function monoPill() {
+  const act = activeSession();
+  if (act) return `<a class="btn xl mono-pill" href="#session">${icon('play')}Fortsetzen</a>`;
+  const t = localDate(), pf = plan() ? plannedFor(t) : null;
+  if (!pf?.day || pf.skipped || doneSessions().some(x => x.date === t && x.plan_day_id === pf.day.id)) return '';
+  const d = pf.day;
+  return d.type === 'strength' || d.type === 'mobility'
+    ? `<button class="btn xl mono-pill" data-act="start" data-day="${esc(d.id)}">${icon('play')}${esc(d.title)} starten</button>`
+    : `<a class="btn xl mono-pill" href="#endurance-add">${icon('plus')}${esc(d.title)} erfassen</a>`;
+}
+
 function streakCard() {
   if (!mod('gamification')) return '';
   const p = plan();
@@ -200,7 +223,10 @@ export function today(el) {
   const renderCard = k => ({ today: todayCard, week: weekCard, recovery: recoveryCard, nutrition: nutritionCard, quick: quickCard, trend: trendCard, streak: streakCard }[k]());
   const draw = () => {
     const sc = store.status.mode === 'cloud' && !store.status.pending && !store.status.loading && store.status.online !== false ? '' : syncChip(); // nur bei Problemen
-    el.innerHTML = `<header class="pagehead home-head"><div class="grow"><p class="muted">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${greeting()}${name ? `, ${esc(name)}` : ''}</h1>${sc ? `<div style="margin-top:8px">${sc}</div>` : ''}</div><div class="home-actions">${headStreak()}<a class="avatar-btn" href="#profile" aria-label="Profil und Einstellungen">${name ? esc(name.trim()[0].toUpperCase()) : icon('user')}</a></div></header>
+    const foto = fotoFuer('today');
+    el.innerHTML = `<header class="mono-head home-mono"><img class="mono-img" src="${foto.src}" alt="${esc(foto.alt)}" decoding="async">
+      <div class="mono-top">${sc ? `<div>${sc}</div>` : '<span></span>'}<a class="mono-round" href="#profile" aria-label="Profil und Einstellungen">${name ? esc(name.trim()[0].toUpperCase()) : icon('user')}</a></div>
+      <div class="mono-body"><p class="mono-label">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1 class="mono-h">${greeting()}${name ? `,<br>${esc(name)}` : '.'}</h1>${monoStats()}${monoPill()}</div></header>
       <div class="stack">${startPathCard()}${healthTodaySlot()}${weeklyCard()}${layout(cards, renderCard)}<button class="linkbtn small" data-act="edit" style="justify-self:center">Startseite anpassen</button></div>`;
   };
   draw();

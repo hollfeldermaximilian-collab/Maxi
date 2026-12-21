@@ -9,6 +9,7 @@ import { go } from '../main.js';
 import { pageHead, delegate } from './common.js';
 import { loadingBar } from '../loader.js';
 import { localDate } from '../core/util.js';
+import { LOGIN_FOTO } from '../core/fotos.js';
 
 const server = () => import('../server.js');
 
@@ -121,7 +122,9 @@ export function loginView(el) {
     const apple = app && !!cap.server?.ios?.apple_anmeldung; // „Mit Apple“ nur in der iOS-App, nie auf der Webseite
     const anyWay = cap.server?.verfuegbar && (apple || p.google || pwOK || p.email || p.code);
     if (step === 'start') {
-      el.innerHTML = page('login-start', `<div class="login-brand">${LOGO}<p class="login-claim">Trainieren. Essen. Erholen.</p></div>
+      el.innerHTML = page('login-start login-photo', `<div class="mono-photo" aria-hidden="true"><img src="${LOGIN_FOTO.src}" alt="" width="1200" height="800" decoding="async" fetchpriority="high"></div>
+        <div class="login-brand">${LOGO}</div>
+        <div class="login-hero"><p class="mono-label">Training · Essen · Erholung</p><h1 class="mono-h">Stärker.<br>Jeden Tag.</h1></div>
         <div class="login-actions">${note()}
           ${anyWay ? `<div class="login-btns">
             ${apple ? `<button class="btn block login-apple" data-act="applenativ" ${busy ? 'disabled' : ''}>${APPLE}Mit Apple fortfahren</button>` : ''}

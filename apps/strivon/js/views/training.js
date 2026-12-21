@@ -11,6 +11,7 @@ import { go } from '../main.js';
 import { placesState } from './extras.js';
 import { sportTiles } from './sport.js';
 import { groupRow, bindGroups, progressGroup } from './groups.js';
+import { fotoFuer } from '../core/fotos.js';
 
 const round1 = x => Math.round(x * 10) / 10;
 const setsSummary = sets => {
@@ -76,7 +77,10 @@ export function trainingHub(el) {
     const p = plan();
     const hist = doneSessions();
     const ws = startOfWeek(localDate());
-    el.innerHTML = `${pageHead('Training', p ? `${esc(GOALS[p.inputs?.goal] || '')} · ${p.days.length} ${p.days.length === 1 ? 'Tag' : 'Tage'} pro Woche` : 'Plan, Sportarten und Workouts', `<button class="btn primary" data-act="start">${icon('play')}Starten</button>`)}
+    const foto = fotoFuer('training');
+    el.innerHTML = `<header class="mono-head mono-sm"><img class="mono-img" src="${foto.src}" alt="${esc(foto.alt)}" decoding="async">
+      <div class="mono-body"><p class="mono-label">${p ? `${esc(GOALS[p.inputs?.goal] || 'Dein Plan')} · ${p.days.length} ${p.days.length === 1 ? 'Tag' : 'Tage'} pro Woche` : 'Plan, Sportarten und Workouts'}</p><h1 class="mono-h">Training.</h1>
+      <button class="btn xl mono-pill" data-act="start">${icon('play')}Starten</button></div></header>
       ${groupRow(hubGroups(), 'Training')}
       ${!p ? `<div class="card hero"><h2>Noch kein Plan</h2><p class="muted" style="margin-top:6px">In 2–3 Minuten zu einem Wochenplan, der zu Ziel, Zeit und Ausrüstung passt.</p><div class="row" style="margin-top:12px"><a class="btn primary" href="#onboarding">Plan erstellen</a><a class="btn ghost" href="#planimport">Eigenen Plan übernehmen</a></div></div>` : `
       <div class="row between tr-planhead"><h2>Dein Wochenplan</h2><div class="row"><button class="btn small ghost" data-act="why">${icon('help')}Warum?</button><button class="btn icon small ghost" data-act="planmenu" aria-label="Planoptionen">${icon('more')}</button></div></div>

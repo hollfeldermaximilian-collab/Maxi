@@ -1,6 +1,6 @@
 /* Essen-Reiter (js/views/nutrition.js → nutrition()): Kopf mit zwei Gruppen, Wochenleiste, Kalorien-Karte, 3 Makro-Ringe,
    Ballaststoffe/Zucker-Zeile, Wasser, Nahrungsergänzung, Mahlzeiten, „+“ – dazu Hinzufügen-Fenster (Suche + Kamera) und Mengen-Fenster.
-   Eigene Gestaltung im STRIVON-Stil: dunkel, grüner Akzent; Knöpfe rund, Karten mit großen Ecken. */
+   Eigene Gestaltung im STRIVON-Stil „Monolith“: schwarz, weißer Akzent; Knöpfe rund, Karten mit großen Ecken. */
 :root { --es-fiber: #4ADE80; --es-sugar: #E879F9; }
 :root[data-theme=light] { --es-fiber: #16A34A; --es-sugar: #C026D3; }
 

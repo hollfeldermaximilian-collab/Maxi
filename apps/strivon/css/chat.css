@@ -98,7 +98,7 @@ body:has(.chat-view) #coachbuddy, body:has(.chat-view) #coachbubble, body.ef-ope
 .ef-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgba(255, 255, 255, .7); margin-bottom: 8px; }
 .ef-dauer { display: flex; gap: 8px; flex-wrap: wrap; }
 .ef-dauer button { flex: 1 1 auto; min-height: 40px; padding: 0 12px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .08); color: #fff; font: 600 14px var(--font); cursor: pointer; white-space: nowrap; }
-.ef-dauer button[aria-checked=true] { background: var(--accent-fill); color: #04140A; border-color: transparent; }
+.ef-dauer button[aria-checked=true] { background: var(--accent-fill); color: var(--accent-ink); border-color: transparent; }
 .ef-note { font-size: 12px; line-height: 1.45; color: rgba(255, 255, 255, .74); margin: 12px 0; }
 .ef-actions { display: flex; gap: 10px; }
 .ef-actions .btn { flex: 1; justify-content: center; }

@@ -184,6 +184,7 @@ function score(x, y) {
     const hit = document.elementsFromPoint(x + SW * fx, y + SH * fy).find(e => !root.contains(e) && !bubble.contains(e) && e !== document.body && e !== document.documentElement);
     if (!hit) continue;
     if (hit.closest(HARD)) hard++; else if (hit.closest(SOFT)) soft++;
+    else if (hit.closest('.mono-head')) soft++; // Foto-Kopf frei lassen
     else if (hit.closest('h1, h2, h3, .pagehead')) text += 2; else if (hasText(hit)) text++;
   }
   return { hard, soft, text };

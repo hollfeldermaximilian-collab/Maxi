@@ -27,7 +27,6 @@
 .xr-run-in[data-kind=prep] { --ph: #FBBF24; --ph-bg: rgba(251, 191, 36, .16); }
 :root[data-theme=light] .xr-run-in[data-kind=rest], :root[data-theme=light] .xr-run-in[data-kind=setrest] { --ph: #0369A1; --ph-bg: rgba(3, 105, 161, .10); }
 :root[data-theme=light] .xr-run-in[data-kind=prep] { --ph: #B45309; --ph-bg: rgba(180, 83, 9, .10); }
-:root[data-theme=light] .xr-run-in { --ph: #15803D; }
 :root[data-theme=light] .xr-bar { background: var(--line2); }
 .xr-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .xr-title { font: 700 15px var(--display); color: var(--ink2); }
