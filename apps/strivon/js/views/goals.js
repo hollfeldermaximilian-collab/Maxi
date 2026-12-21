@@ -80,6 +80,7 @@ export function goalsSheet() {
       <label class="switch"><span><b>Eigene Ziele für Ruhetage</b><br><span class="tiny">Trainingstag = Training laut Plan, erledigte Einheit oder erfasste Aktivität.</span></span><input type="checkbox" name="restOn" ${gr ? 'checked' : ''}></label>
       <div id="g-rest" ${gr ? '' : 'hidden'}><h3>Ruhetage</h3>${fields('r_', gr)}</div>
       <label class="switch"><span>Kalorien anzeigen</span><input type="checkbox" name="se" ${p.showEnergy ? 'checked' : ''}></label>
+      <label class="switch"><span><b>Verbrannte Kalorien anrechnen</b><br><span class="tiny">Ziel + Bewegung = dein Budget für den Tag (aktive Energie oder Trainings mit Verbrauch – nie doppelt).</span></span><input type="checkbox" name="bc" ${p.burnCredit !== false ? 'checked' : ''}></label>
       <label class="switch"><span>Makros anzeigen</span><input type="checkbox" name="sm" ${p.showMacros ? 'checked' : ''}></label>
       <label class="switch"><span>Wasser-Tracker</span><input type="checkbox" name="sw" ${p.water ? 'checked' : ''}></label>
       <label class="switch"><span>Nahrungsergänzung abhaken</span><input type="checkbox" name="ss" ${p.supps !== false ? 'checked' : ''}></label>
@@ -117,7 +118,7 @@ export function goalsSheet() {
     const changed = source || (JSON.stringify(t) !== JSON.stringify(g) ? 'manual' : gm.source || 'manual');
     store.setMeta('nutritionGoalsMeta', { ...gm, source: changed, goal, at: source || changed !== gm.source ? new Date().toISOString() : gm.at, explain: result && source ? result.explain || result.explainFormula || '' : gm.explain || '' });
     store.setMeta('nutritionPrefs', { diet: fd.get('diet') || 'omni', allergies: String(fd.get('all') || '').slice(0, 300) });
-    setPrefs({ waterGoal: t.water_ml || p.waterGoal || 2000, showEnergy: !!fd.get('se'), showMacros: !!fd.get('sm'), water: !!fd.get('sw'), supps: !!fd.get('ss'), mealLearn: !!fd.get('ml') });
+    setPrefs({ waterGoal: t.water_ml || p.waterGoal || 2000, showEnergy: !!fd.get('se'), burnCredit: !!fd.get('bc'), showMacros: !!fd.get('sm'), water: !!fd.get('sw'), supps: !!fd.get('ss'), mealLearn: !!fd.get('ml') });
     if (!fd.get('ml') && p.mealLearn) store.setMeta('mealMemory', null);
     sh.close(); toast(source ? 'Ziele übernommen.' : 'Gespeichert.', { type: 'ok' });
   };

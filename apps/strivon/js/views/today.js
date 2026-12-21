@@ -7,8 +7,8 @@ import { app, prefs, setPrefs, plan, plannedFor, schedule, setSchedule, activeSe
 import { localDate, addDays, startOfWeek, weekdayMon0, WEEKDAYS, WEEKDAYS_LONG, parseLocalDate, isoWeek } from '../core/util.js';
 import { sessionSummary } from '../core/stats.js';
 import { recoveryScore } from '../core/recovery.js';
-import { entriesFor, goalsFor, arc, ampel } from './nutri-overview.js';
-import { totals } from '../core/nutrition.js';
+import { entriesFor, goalsFor, budgetFor, arc, ampel } from './nutri-overview.js';
+import { totals, budgetFrac } from '../core/nutrition.js';
 import { goalsSheet } from './goals.js';
 import { streak, levelFor, totalXP } from '../core/xp.js';
 import { fmtDuration } from '../core/units.js';
@@ -132,12 +132,16 @@ function nutritionCard() {
   const p = prefs();
   if (!p.showEnergy && !p.showMacros) return '';
   const d = localDate(), es = entriesFor(d), t = totals(es), g = goalsFor(d);
-  const kcal = t.kcal.value ?? 0, gk = g.kcal || null;
-  const kcalTxt = gk ? (kcal <= gk ? `<b class="tnum">${fmtInt(gk - kcal)}</b><span>kcal übrig</span>` : `<b class="tnum">${fmtInt(kcal - gk)}</b><span>kcal über Ziel</span>`) : `<b class="tnum">${fmtInt(kcal)}</b><span>kcal gegessen</span>`;
+  // Ring und „übrig“ relativ zum Budget (Ziel + Bewegung, nie doppelt); drüber = rot, gesperrt wird nichts.
+  const b = g.kcal ? budgetFor(d, g, { deficit: false }) : null;
+  const kcal = t.kcal.value ?? 0, gk = b?.budget || g.kcal || null, frac = budgetFrac(kcal, gk);
+  const kcalTxt = gk ? (kcal <= gk ? `<b class="tnum">${fmtInt(gk - kcal)}</b><span>kcal übrig</span>` : `<b class="tnum">${fmtInt(kcal - gk)}</b><span>kcal drüber</span>`) : `<b class="tnum">${fmtInt(kcal)}</b><span>kcal gegessen</span>`;
+  const plus = b?.credited > 0 ? `<p class="td-nplus tnum">${fmtInt(b.goal)} Ziel + ${fmtInt(b.credited)} Bewegung = <b>${fmtInt(b.budget)}</b> heute</p>` : '';
   return `<section class="card td-nutri" aria-label="Ernährung heute"><div class="td-nlink">
-      ${p.showEnergy !== false ? `<span class="nring td-nring" role="img" aria-label="${gk ? `${Math.round(Math.min(9.99, kcal / gk) * 100)} % des Kalorienziels` : 'kein Kalorienziel'}">${arc(gk ? kcal / gk : 0, 64, 7, ampel(gk ? kcal / gk : 0))}<span class="td-nk">${kcalTxt}</span></span>` : ''}
+      ${p.showEnergy !== false ? `<span class="nring td-nring" role="img" aria-label="${gk ? `${Math.round(Math.min(9.99, frac) * 100)} % ${b?.credited > 0 ? 'des Budgets (Ziel + Bewegung)' : 'des Kalorienziels'}` : 'kein Kalorienziel'}">${arc(frac, 64, 7, ampel(frac))}<span class="td-nk">${kcalTxt}</span></span>` : ''}
       ${p.showMacros !== false ? `<span class="td-macros">${MACRO_BARS.map(([k, n, col]) => { const v = t[k].value ?? 0, gm = g[k] || null; return `<span class="td-m"><span class="row between nowrap"><span>${n}</span><span class="tnum">${fmtInt(v)}${gm ? ` / ${gm}` : ''} g</span></span><span class="hbar"><i style="width:${gm ? Math.round(Math.min(1, v / gm) * 100) : 0}%;background:${col}"></i></span></span>`; }).join('')}</span>` : ''}
     </div>
+    ${p.showEnergy !== false ? plus : ''}
     ${gk ? '' : '<div class="row" style="margin-top:10px"><button class="linkbtn small" data-act="ngoals">Ziel festlegen</button></div>'}</section>`;
 }
 const fmtInt = v => Math.round(v).toLocaleString('de-DE');
@@ -244,7 +248,9 @@ export function today(el) {
     edit: () => editDashboard(),
     startpath: () => startPathSheet()
   });
-  return () => { off(); offStore(); offSync(); offHealth(); offGroups(); };
+  const onBurn = () => { const old = el.querySelector('.td-nutri'); if (old) old.outerHTML = nutritionCard() || '<span hidden></span>'; };
+  document.addEventListener('strivon:bewegung', onBurn);
+  return () => { off(); offStore(); offSync(); offHealth(); offGroups(); document.removeEventListener('strivon:bewegung', onBurn); };
 }
 
 /** „Heute anpassen“: kürzer, verschieben, auslassen, Zeiten – ein Fenster statt vier Knöpfe. */

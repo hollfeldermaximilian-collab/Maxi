@@ -6,7 +6,7 @@
 // widgetDaten() und widgetZiel() sind rein (in Node getestet: tests/widgets.test.mjs); nur startWidgets() lädt Store,
 // App-Hülle und Apple Health – im Web und in Claude passiert nichts.
 import { addDays, startOfWeek } from './util.js';
-import { totals } from './nutrition.js';
+import { totals, kcalBudget, trainingBurn, noteHealthBurn } from './nutrition.js';
 import { totalXP, levelFor, streak } from './xp.js';
 import { einnahmenAm } from './erinnerungen.js';
 import { sessionDurationSec } from './stats.js';
@@ -110,9 +110,18 @@ export function widgetDaten(e = {}) {
 
   const essen = (e.foodlog || []).filter(x => x?.date === heute && x.food);
   const sum = totals(essen);
+  // Bewegung, die heute zum Kalorienziel dazukommt (Widgets: übrig = Ziel + Bewegung − gegessen). Nie doppelt:
+  // aktive Energie (Apple Health, live bzw. abgeglichen) oder die Summe der Trainings – der größere Wert. Aus → 0.
+  let bewegung = 0;
+  const anrechnen = module.essen && p.burnCredit !== false;
+  if (anrechnen) {
+    const live = health && health.werte?.tag === heute ? health.werte.kcal : null;
+    const hs = [live, metrik.get(heute)?.active_kcal].map(Number).filter(v => Number.isFinite(v) && v > 0);
+    bewegung = kcalBudget({ goal: e.ziele?.[heute]?.kcal, health: hs.length ? Math.max(...hs) : null, training: trainingBurn(heute, e.sessions, e.activities).kcal }).credited;
+  }
   const heuteWerte = {
     kcal: null0(sum.kcal.value), eiweiss: null0(sum.protein.value), kohlenhydrate: null0(sum.carbs.value), fett: null0(sum.fat.value),
-    eintraege: essen.length, wasser_ml: null0(metrik.get(heute)?.water_ml)
+    eintraege: essen.length, wasser_ml: null0(metrik.get(heute)?.water_ml), bewegung_kcal: bewegung, bewegung_an: anrechnen
   };
 
   let serie = null;
@@ -201,6 +210,7 @@ async function healthWerte({ frisch = false } = {}) {
     const NH = await import('./nativehealth.js');
     const res = await N.healthLesen(7);
     healthStand = { an: true, am: Date.now(), werte: NH.todayHealth(res), woche: (Array.isArray(res?.tage) ? res.tage : []).map(t => ({ datum: t?.datum, schritte: t?.schritte })) };
+    noteHealthBurn(healthStand.werte?.tag, healthStand.werte?.kcal); // Essen und Start rechnen damit das Budget (Ziel + Bewegung)
     return healthStand;
   } catch {
     return healthStand || { an: true, am: Date.now(), werte: null, woche: [] };

@@ -89,7 +89,8 @@ function keyboardOpen() {
   const a = document.activeElement;
   const editable = a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !/^(checkbox|radio|button|range|submit)$/.test(a.type || '');
   const vv = window.visualViewport;
-  return !!editable && !!vv && vv.height < window.innerHeight - 120;
+  const root = document.documentElement;
+  return !!editable && (root.classList.contains('kb-open') || root.classList.contains('vv-kb') || (!!vv && vv.height < window.innerHeight - 120));
 }
 
 function ensure() {

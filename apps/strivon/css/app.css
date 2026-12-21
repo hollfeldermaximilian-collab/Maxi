@@ -258,6 +258,13 @@ svg.chart text { fill: var(--ink3); font-size: 11px; }
 
 /* ---------- Overlay: Sheet & Dialog ---------- */
 .overlay { position: fixed; inset: 0; z-index: 50; background: var(--overlay); display: grid; align-items: end; justify-items: center; }
+/* Tastatur offen: das Overlay deckt nur den sichtbaren Bereich ab – Fenster sitzen direkt auf der Tastatur */
+.overlay { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%); }
+.overlay > .sheet { max-height: min(92dvh, calc(var(--vv-h, 100dvh) - 12px)); }
+html.kb-open .overlay > .sheet, html.vv-kb .overlay > .sheet { padding-bottom: 12px; }
+html.kb-open .nav, html.vv-kb .nav { display: none; }
+html.kb-open .coach-form:not(.in-sheet), html.vv-kb .coach-form:not(.in-sheet) { bottom: 0; padding-bottom: 10px; }
+html.kb-open .coach-form.in-sheet, html.vv-kb .coach-form.in-sheet { bottom: -12px; padding-bottom: 4px; }
 .sheet { width: min(640px, 100%); max-height: 92dvh; overflow: auto; background: var(--surface); border-radius: 26px 26px 0 0; border: 1px solid var(--glass-line); padding: 8px 18px calc(20px + var(--safe-b)); box-shadow: var(--shadow); animation: up .24s cubic-bezier(.2, .8, .2, 1); overscroll-behavior: contain; }
 .sheet .grab { width: 40px; height: 5px; border-radius: 9px; background: var(--line2); margin: 6px auto 12px; }
 .sheet .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; position: sticky; top: -8px; background: var(--surface); padding: 8px 0; z-index: 2; }

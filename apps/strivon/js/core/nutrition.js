@@ -160,3 +160,82 @@ export function foodStreak(dates, today) {
   while (has.has(d) && n < 3660) { n++; d = addDays(d, -1); }
   return n;
 }
+
+// ------------------------------------------------------------------ Kalorienbudget: Ziel + Bewegung
+// Was du dich heute bewegt hast, darfst du zusätzlich essen: Ziel 2.000 + 500 Bewegung = 2.500 heute.
+// Nie doppelt: „Aktive Energie“ aus Apple Health enthält Trainings von Uhr oder Garmin schon – deshalb zählt
+// max(Health, Summe der Trainings) und nicht die Summe. STRIVON schätzt nichts dazu: ohne Werte bleibt Budget = Ziel.
+
+/** Gesundes Defizit als allgemeine Faustregel (kcal unter dem Bedarf). */
+export const DEFICIT_RANGE = [500, 700];
+/** Ab hier gilt ein eingestelltes Defizit als „groß“ (deutlich über 700). */
+export const DEFICIT_BIG = 800;
+
+/** Verbrauch einer Aufzeichnung (kcal) oder null – nur plausible, positive Werte. */
+const burnOf = (v, max = 20000) => { if (v == null || v === '') return null; const n = Number(v); return Number.isFinite(n) && n > 0 && n <= max ? Math.round(n) : null; };
+
+/**
+ * Verbrannte kcal aus den in STRIVON gespeicherten Trainings eines Tages (gemessen von Uhr bzw. App).
+ * Aktivitäten: stats.kcal, sonst der höchste angehängte Wert; abgeschlossene Einheiten: der höchste angehängte Wert
+ * (dieselbe Einheit von Uhr und Garmin zählt nur einmal). → {kcal, n}
+ */
+export function trainingBurn(date, sessions = [], activities = []) {
+  const extMax = doc => Math.max(0, ...(Array.isArray(doc?.extern) ? doc.extern : []).map(e => burnOf(e?.kcal) || 0));
+  let kcal = 0, n = 0;
+  for (const a of activities || []) {
+    if (a?.date !== date) continue;
+    const k = burnOf(a.stats?.kcal) || extMax(a);
+    if (k) { kcal += k; n++; }
+  }
+  for (const s of sessions || []) {
+    if (s?.status !== 'done' || s.date !== date) continue;
+    const k = extMax(s);
+    if (k) { kcal += k; n++; }
+  }
+  return { kcal, n };
+}
+
+/**
+ * Kalorienbudget eines Tages.
+ * inp: { goal: Kalorienziel, health: aktive Energie (kcal), training: Summe der Trainings (kcal), on: Anrechnen an?,
+ *        need: geschätzter Bedarf (Gewicht halten) oder null, lose: Ziel „Fett verlieren“ }
+ * → { goal, burned, source: 'health'|'training'|null, credited, budget, on,
+ *     deficit: null | { planned: kcal unter dem Bedarf oder null, big: deutlich über 700 } }
+ * Defizit-Modus: Ziel „Fett verlieren“ oder Ziel mindestens 200 kcal unter dem geschätzten Bedarf.
+ */
+export function kcalBudget({ goal = null, health = null, training = null, on = true, need = null, lose = false } = {}) {
+  const g = burnOf(goal, 20000);
+  const h = burnOf(health, 10000) || 0, t = burnOf(training) || 0;
+  const burned = Math.max(h, t);
+  const source = !burned ? null : h >= t ? 'health' : 'training';
+  const credited = on && g ? burned : 0;
+  const n = burnOf(need, 20000);
+  const planned = g && n ? n - g : null;
+  const mode = !!g && (!!lose || (planned != null && planned >= 200));
+  return {
+    goal: g, burned, source, credited, budget: g ? g + credited : null, on: !!on,
+    deficit: mode ? { planned: planned != null && planned > 0 ? planned : null, big: planned != null && planned >= DEFICIT_BIG } : null
+  };
+}
+
+/** Im Defizit abends (ab 20 Uhr) weit unter dem Budget? → offene kcal oder null (nur mit Einträgen; nichts wird gesperrt). */
+export function eveningGap(b, eaten, { hour = new Date().getHours(), entries = 0 } = {}) {
+  if (!b?.deficit || !b.budget || !entries || hour < 20) return null;
+  const gap = Math.round(b.budget - (Number(eaten) || 0));
+  return gap >= DEFICIT_RANGE[0] ? gap : null;
+}
+
+/** Ampel-Anteil für den Ring: gegessen / Budget (über 1 = drüber, rot). */
+export const budgetFrac = (eaten, budget) => (budget > 0 ? Math.max(0, Number(eaten) || 0) / budget : 0);
+
+// Aktive Energie von heute, zuletzt in der iOS-App aus Apple Health gelesen – nur im Speicher. Ändert sie sich,
+// zeichnen Essen und Start neu (Ereignis „strivon:bewegung“).
+let liveBurn = null;
+export function noteHealthBurn(tag, kcal) {
+  const k = kcal === 0 ? 0 : burnOf(kcal, 10000);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(tag || '')) || k == null) return;
+  if (liveBurn?.tag === tag && liveBurn.kcal === k) return;
+  liveBurn = { tag, kcal: k };
+  if (typeof document !== 'undefined' && typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('strivon:bewegung'));
+}
+export const healthBurnFor = tag => (liveBurn?.tag === tag ? liveBurn.kcal : null);

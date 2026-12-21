@@ -50,7 +50,7 @@ struct KalorienAnsicht: View {
                 Hinweis(titel: "Kalorien", symbol: "flame.fill", text: essenAusText, unter: einschaltenText)
             } else {
                 HStack(spacing: 10) {
-                    KalorienRing(gegessen: t.kcal, ziel: t.ziele?.kcal, groesse: 90, dicke: 9)
+                    KalorienRing(gegessen: t.kcal, ziel: t.kcalBudget, groesse: 90, dicke: 9)
                     VStack(alignment: .leading, spacing: 8) {
                         MakroZeile(name: "Eiweiß", gegessen: t.eiweiss, ziel: t.ziele?.eiweiss)
                         MakroZeile(name: "Kohlenhydrate", gegessen: t.kohlenhydrate, ziel: t.ziele?.kohlenhydrate)
@@ -93,7 +93,7 @@ struct KalorienMakrosAnsicht: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Kopf(titel: "Essen heute", symbol: "fork.knife", rechts: t.standText)
                     HStack(spacing: 16) {
-                        KalorienRing(gegessen: t.kcal, ziel: t.ziele?.kcal, groesse: 88, dicke: 9)
+                        KalorienRing(gegessen: t.kcal, ziel: t.kcalBudget, groesse: 88, dicke: 9)
                         KalorienZahlen(t: t)
                         Spacer(minLength: 0)
                     }
@@ -119,9 +119,10 @@ struct KalorienZahlen: View {
 
     var body: some View {
         let ziel = t.ziele?.kcal ?? 0
+        let budget = t.kcalBudget ?? ziel
         VStack(alignment: .leading, spacing: 5) {
             Kennzahl(wert: Format.ganz(t.kcal), einheit: "kcal", text: "gegessen · \(t.eintraege) \(t.eintraege == 1 ? "Eintrag" : "Einträge")", groesse: 19)
-            Kennzahl(wert: ziel > 0 ? Format.ganz(ziel) : "–", einheit: ziel > 0 ? "kcal" : "", text: ziel > 0 ? "Tagesziel" : "kein Tagesziel", groesse: 19)
+            Kennzahl(wert: ziel > 0 ? Format.ganz(budget) : "–", einheit: ziel > 0 ? "kcal" : "", text: ziel <= 0 ? "kein Tagesziel" : t.bewegung > 0 ? "Ziel \(Format.ganz(ziel)) + \(Format.ganz(t.bewegung)) Bewegung" : "Tagesziel", groesse: 19)
             if t.wasserAn {
                 Kennzahl(wert: Format.liter(t.wasser), text: (t.wasserZiel ?? 0) > 0 ? "Wasser von \(Format.liter(t.wasserZiel ?? 0))" : "Wasser", groesse: 19)
             }

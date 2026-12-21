@@ -237,7 +237,7 @@ struct KcalKachel: View {
         if t.essenAn {
             HStack {
                 Spacer(minLength: 0)
-                KalorienRing(gegessen: t.kcal, ziel: t.ziele?.kcal, groesse: 84, dicke: 8)
+                KalorienRing(gegessen: t.kcal, ziel: t.kcalBudget, groesse: 84, dicke: 8)
                 Spacer(minLength: 0)
             }
         } else {

@@ -228,7 +228,7 @@ export async function initNative({ onOpenUrl } = {}) {
   document.documentElement.classList.add('is-native');
   // Wie eine App: kein Zoomen per Doppeltipp oder Zwei-Finger-Geste, kein Kontextmenü bei langem Druck
   // (außer in Eingabefeldern und Chat-Texten, wo Kopieren und Einfügen gebraucht wird).
-  document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+  document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content');
   document.addEventListener('contextmenu', e => { if (!e.target.closest?.('input, textarea, [contenteditable], .selectable, .msg, .cm-bub')) e.preventDefault(); });
   loadAppInfo();
   statusBar(document.documentElement.dataset.theme);
@@ -240,6 +240,11 @@ export async function initNative({ onOpenUrl } = {}) {
     const url = a?.notification?.data?.url || a?.notification?.data?.aps?.url || '';
     try { const u = new URL(url || '#coach', location.href); onOpenUrl?.(u.hash ? u.hash.slice(1) : 'coach'); } catch { onOpenUrl?.('coach'); }
   });
+  // Tastatur wie in nativen Apps: keine Leiste mit Pfeilen/„Fertig“ darüber; die Ansicht endet über der Tastatur
+  // (Keyboard resize „native“), Fenster sitzen so direkt auf der Tastatur. kb-open blendet u. a. die untere Leiste aus.
+  hasPlugin('Keyboard').then(ok => { if (ok) nativeCall('Keyboard', 'setAccessoryBarVisible', { isVisible: false }).catch(() => {}); });
+  onNative('Keyboard', 'keyboardWillShow', () => document.documentElement.classList.add('kb-open'));
+  onNative('Keyboard', 'keyboardWillHide', () => document.documentElement.classList.remove('kb-open'));
   onNative('StrivonNative', 'healthGeaendert', () => document.dispatchEvent(new CustomEvent('strivon:health-geaendert')));
   // Fremde Links nie in der App-Ansicht öffnen, sondern in Safari
   document.addEventListener('click', e => {

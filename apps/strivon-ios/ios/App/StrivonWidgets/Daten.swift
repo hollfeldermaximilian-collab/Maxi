@@ -32,6 +32,10 @@ struct WHeute: Decodable {
     var fett: Double?
     var eintraege: Double?
     var wasser_ml: Double?
+    /// Bewegung, die heute zum Kalorienziel dazukommt (aktive Energie oder Trainings, nie doppelt; aus = 0)
+    var bewegung_kcal: Double?
+    /// „Verbrannte Kalorien anrechnen“ ist an (dann zählt auch neuere aktive Energie aus dem Hintergrundabgleich)
+    var bewegung_an: Bool?
 }
 
 struct WZiele: Decodable {
@@ -139,6 +143,10 @@ struct WDaten: Decodable {
         if let s = n.schritte { h.schritte = s }
         if let k = n.kcal_aktiv { h.kcal_aktiv = k }
         health = h
+        // Budget (Ziel + Bewegung) mit der neueren aktiven Energie – nie doppelt: der größere Wert zählt
+        if let k = n.kcal_aktiv, k > 0, nTag == tag, heute?.bewegung_an == true {
+            heute?.bewegung_kcal = max(heute?.bewegung_kcal ?? 0, k.rounded())
+        }
     }
 }
 
@@ -278,6 +286,13 @@ struct Tagesstand {
     var eintraege: Int { Int(heute?.eintraege ?? 0) }
     var wasser: Double { heute?.wasser_ml ?? 0 }
     var wasserZiel: Double? { ziele?.wasser_ml }
+    /// Bewegung von heute (nur am Tag des Datenstands; danach 0 bis zum nächsten Öffnen der App)
+    var bewegung: Double { max(0, heute?.bewegung_kcal ?? 0) }
+    /// Kalorienbudget = Ziel + Bewegung – die rote Linie der Ringe; ohne Ziel nil
+    var kcalBudget: Double? {
+        guard let z = ziele?.kcal, z > 0 else { return nil }
+        return z + bewegung
+    }
 
     var ergaenzung: [WErgaenzung] {
         (tag?.ergaenzung ?? []).map { e in

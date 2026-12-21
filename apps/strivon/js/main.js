@@ -334,7 +334,24 @@ function tick() {
 }
 
 // ---------- Boot ----------
+// Tastatur im Browser (v. a. iOS-Safari): Fenster und Overlays auf den sichtbaren Bereich legen, damit sie direkt über
+// der Tastatur sitzen und nichts dazwischen durchscheint. In der App verkleinert iOS die Ansicht selbst (dann ohne Wirkung).
+function trackViewport() {
+  const vv = window.visualViewport; if (!vv) return;
+  const root = document.documentElement;
+  let raf = 0;
+  const upd = () => {
+    raf = 0;
+    root.style.setProperty('--vv-top', `${Math.max(0, Math.round(vv.offsetTop))}px`);
+    root.style.setProperty('--vv-h', `${Math.round(vv.height)}px`);
+    root.classList.toggle('vv-kb', window.innerHeight - vv.height > 120);
+  };
+  const later = () => { if (!raf) raf = requestAnimationFrame(upd); };
+  vv.addEventListener('resize', later); vv.addEventListener('scroll', later); upd();
+}
+
 async function boot() {
+  trackViewport();
   // Start-Balken (index.html #boot): echte Schritte Module → Katalog → Konto → erste Ansicht; erst bei 100 % weg.
   const bootEl = document.getElementById('boot');
   const bar = bootBar = bootEl ? loadingBar(bootEl, { label: 'STRIVON wird geladen …', creep: false }) : null;

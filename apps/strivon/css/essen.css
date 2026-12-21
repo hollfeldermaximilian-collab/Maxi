@@ -44,7 +44,15 @@
 .es-kring-in { position: relative; display: grid; justify-items: center; line-height: 1; }
 .es-kring-in b { font: 800 24px/1 var(--display); font-style: italic; color: var(--acc-text); }
 .es-kring-in small { margin-top: 5px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); }
-.es-kring.over .es-kring-in b { color: var(--warn-text); }
+.es-kring.over .es-kring-in b { color: var(--ampel-rot); }
+.es-kring.over .es-kring-in small { color: var(--ampel-rot); }
+/* Budget = Ziel + Bewegung; Defizit-Hinweis (klein, ehrlich, nichts gesperrt) */
+.es-kfoot { grid-column: 1 / -1; display: grid; gap: 6px; margin-top: -2px; padding-top: 12px; border-top: 1px solid var(--line); }
+.es-budget { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0; background: none; border: 0; font: 600 13px/1.35 var(--font); color: var(--ink2); text-align: left; cursor: pointer; }
+.es-budget b { color: var(--ink); font-weight: 800; }
+.es-budget svg { flex: none; color: var(--ink2); }
+.es-defnote { margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink2); }
+.es-defnote.big { color: var(--warn-text); }
 
 /* 6 Kacheln */
 .es-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }

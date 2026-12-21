@@ -22,7 +22,7 @@
   .home-mono { min-height: clamp(340px, 44dvh, 520px); }
 
   /* ---------- Fenster: Dialog in der Mitte statt Blatt von unten ---------- */
-  .sheet { width: min(640px, calc(100% - 64px)); max-height: 86dvh; padding: 14px 24px 24px; }
+  .sheet, .overlay > .sheet { width: min(640px, calc(100% - 64px)); max-height: 86dvh; padding: 14px 24px 24px; }
   .sheet .grab { display: none; }
   .sheet .sheet-head { top: -14px; }
 

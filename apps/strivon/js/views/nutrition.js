@@ -5,11 +5,11 @@ import { store } from '../store.js';
 import { app, prefs, setPrefs, loadFoods, mod } from '../app.js';
 import { localDate, addDays, uid, parseNum, round, parseLocalDate } from '../core/util.js';
 import { fmtNum } from '../core/units.js';
-import { NUTRIENTS, MEALS, snapshot, scale, totals, portionOf, portionNoun, recipeNutrition, recipeAsFood, shoppingList, validGTIN, plausibility, KJ_PER_KCAL, searchFoods, normalize, foodStreak } from '../core/nutrition.js';
+import { NUTRIENTS, MEALS, snapshot, scale, totals, portionOf, portionNoun, recipeNutrition, recipeAsFood, shoppingList, validGTIN, plausibility, KJ_PER_KCAL, searchFoods, normalize, foodStreak, budgetFrac, eveningGap, DEFICIT_RANGE } from '../core/nutrition.js';
 import { cap, askClaudeJSON, saveFile, loadVendor, standalone, native, pushAvailable } from '../platform.js';
 import { pageHead, delegate, aiAvailable, aiErrorText, aiImages } from './common.js';
 import { go } from '../main.js';
-import { dayStrip, goalsFor, arc, ampel } from './nutri-overview.js';
+import { dayStrip, goalsFor, budgetFor, arc, ampel } from './nutri-overview.js';
 import { goalsSheet } from './goals.js';
 import { openCamera } from './camera.js';
 import { remindLabel, remindText, erinnerungStand, erinnerungErlauben, planeJetzt } from '../core/erinnerungen.js';
@@ -626,7 +626,23 @@ function dayTitle(date) {
 }
 const plural = (n, one, many) => `${fmtNum(n, 0)} ${n === 1 ? one : many}`;
 
-function kcalCardHTML(t, goals, es) {
+/** „2.000 Ziel + 500 Bewegung = 2.500 heute“ und – im Defizit – der kurze, ehrliche Hinweis. Nichts wird gesperrt. */
+function budgetFootHTML(b, eaten, es, date) {
+  if (!b?.goal) return '';
+  const isToday = date === localDate(), parts = [];
+  if (b.credited > 0) {
+    parts.push(`<button type="button" class="es-budget tnum" data-act="budget" aria-label="Budget erklärt: ${fmtNum(b.goal, 0)} Ziel plus ${fmtNum(b.credited, 0)} Bewegung gleich ${fmtNum(b.budget, 0)} kcal"><span>${fmtNum(b.goal, 0)} Ziel + ${fmtNum(b.credited, 0)} Bewegung = <b>${fmtNum(b.budget, 0)}</b> ${isToday ? 'heute' : 'Budget'}</span>${icon('info', 'width="14" height="14"')}</button>`);
+  }
+  if (b.deficit) {
+    parts.push(`<p class="es-defnote">Gesundes Defizit: ${DEFICIT_RANGE[0]}–${DEFICIT_RANGE[1]} kcal unter deinem Bedarf – so kommst du ans Ziel ohne Heißhunger-Attacken.${b.credited > 0 ? '' : ` <button type="button" class="linklike" data-act="budget">Mehr</button>`}</p>`);
+    if (b.deficit.big) parts.push(`<p class="es-defnote big">Großes Defizit: Dein Ziel liegt rund ${fmtNum(Math.round(b.deficit.planned / 50) * 50, 0)} kcal unter deinem geschätzten Bedarf.</p>`);
+    const gap = isToday ? eveningGap(b, eaten, { entries: es.length }) : null;
+    if (gap) parts.push(`<p class="es-defnote big">Noch ${fmtNum(gap, 0)} kcal offen – falls das alles war, wird dein Defizit heute sehr groß. Eine kleine, eiweißreiche Mahlzeit passt noch.</p>`);
+  }
+  return parts.length ? `<div class="es-kfoot">${parts.join('')}</div>` : '';
+}
+
+function kcalCardHTML(t, goals, es, b, date) {
   const eaten = t.kcal.value ?? 0, goal = goals.kcal || null, part = t.kcal.partial && es.length;
   const dayType = goals.dayType ? `<span class="es-daytype">${goals.dayType === 'rest' ? 'Ruhetag' : 'Trainingstag'}</span>` : '';
   if (!goal) {
@@ -634,9 +650,32 @@ function kcalCardHTML(t, goals, es) {
       <button class="btn small" data-act="goals" style="margin-top:10px">${icon('flag')}Ziel festlegen</button></div>
       <span class="nring es-kring" role="img" aria-label="kein Kalorienziel">${arc(0, 112, 9, 'var(--accent)')}<span class="es-kring-in"><b class="tnum">–</b><small>kein Ziel</small></span></span></div>`;
   }
-  const left = goal - eaten, over = left < 0;
-  return `<div class="card es-kcal"><div class="es-kcal-l"><div class="es-kcal-big tnum">${part ? '≥' : ''}${fmtNum(eaten, 0)}<small>/${fmtNum(goal, 0)}</small></div><span class="es-kicker">Kalorien</span>${dayType}</div>
-    <span class="nring es-kring${over ? ' over' : ''}" role="img" aria-label="${over ? `${fmtNum(-left, 0)} kcal über dem Ziel` : `${part ? 'höchstens ' : ''}${fmtNum(left, 0)} kcal übrig`}">${arc(eaten / goal, 112, 9, ampel(eaten / goal))}<span class="es-kring-in"><b class="tnum">${over ? fmtNum(-left, 0) : `${part ? '≤' : ''}${fmtNum(left, 0)}`}</b><small>${over ? 'drüber' : 'übrig'}</small></span></span></div>`;
+  // Rote Linie = Budget (Ziel + Bewegung): Ampel relativ zum Budget, drüber rot – gesperrt wird nichts.
+  const budget = b?.budget || goal, frac = budgetFrac(eaten, budget);
+  const left = budget - eaten, over = left < 0, what = b?.credited > 0 ? 'Budget' : 'Ziel';
+  return `<div class="card es-kcal"><div class="es-kcal-l"><div class="es-kcal-big tnum">${part ? '≥' : ''}${fmtNum(eaten, 0)}<small>/${fmtNum(budget, 0)}</small></div><span class="es-kicker">Kalorien</span>${dayType}</div>
+    <span class="nring es-kring${over ? ' over' : ''}" role="img" aria-label="${over ? `${fmtNum(-left, 0)} kcal über dem ${what}` : `${part ? 'höchstens ' : ''}${fmtNum(left, 0)} kcal übrig`}">${arc(frac, 112, 9, ampel(frac))}<span class="es-kring-in"><b class="tnum">${over ? fmtNum(-left, 0) : `${part ? '≤' : ''}${fmtNum(left, 0)}`}</b><small>${over ? 'drüber' : 'übrig'}</small></span></span>
+    ${budgetFootHTML(b, eaten, es, date)}</div>`;
+}
+
+/** Erklärung zum Budget: Ziel, Bewegung (Quelle), Budget, Regeln – ehrlich, ohne Diagnose. */
+function budgetSheet(date) {
+  const goals = goalsFor(date), b = budgetFor(date, goals), eaten = totals(entriesFor(date)).kcal.value ?? 0;
+  if (!b.goal) return;
+  const src = b.source === 'health' ? `aktive Energie${native() ? ' aus Apple Health' : ''}` : b.source === 'training' ? `${b.trainings} ${b.trainings === 1 ? 'Training' : 'Trainings'} mit Verbrauch` : 'noch nichts';
+  const row = (l, v, sub = '') => `<li class="row between nowrap" style="gap:12px;padding:8px 0;border-bottom:1px solid var(--line)"><span>${l}${sub ? `<br><span class="tiny">${sub}</span>` : ''}</span><b class="tnum" style="white-space:nowrap">${v}</b></li>`;
+  const left = (b.budget || b.goal) - eaten;
+  openSheet(`<ul style="list-style:none;margin:0;padding:0">
+      ${row('Kalorienziel', `${fmtNum(b.goal, 0)} kcal`, goals.dayType ? (goals.dayType === 'rest' ? 'Ruhetag' : 'Trainingstag') : '')}
+      ${row('+ Bewegung', b.on ? `${fmtNum(b.credited, 0)} kcal` : 'aus', b.on ? `Quelle: ${src}` : 'Anrechnen ist ausgeschaltet')}
+      ${row(`= Budget ${date === localDate() ? 'heute' : 'an dem Tag'}`, `${fmtNum(b.budget, 0)} kcal`)}
+      ${row('Gegessen', `${fmtNum(eaten, 0)} kcal`)}
+      ${row(left < 0 ? 'Drüber' : 'Übrig', `${fmtNum(Math.abs(left), 0)} kcal`)}
+    </ul>
+    <p class="small" style="margin-top:12px">Was du dich bewegst, darfst du zusätzlich essen. Gezählt wird die aktive Energie des Tages oder – wenn sie größer ist – die Summe deiner Trainings mit Verbrauch, <b>nie beides</b>: Trainings von Uhr oder Garmin stecken in der aktiven Energie schon drin.</p>
+    <p class="small muted" style="margin-top:8px">Der Ring wird ab 80 % deines Budgets rot; drüber ist nicht gesperrt. Verbrauchswerte von Uhren und Apps sind selbst Schätzungen und eher zu hoch – stockt das Abnehmen, iss nicht jede verbrannte Kalorie wieder auf.</p>
+    ${b.deficit ? `<p class="note" style="margin-top:10px"><b>Gesundes Defizit: ${DEFICIT_RANGE[0]}–${DEFICIT_RANGE[1]} kcal</b> unter deinem Bedarf – so kommst du ans Ziel ohne Heißhunger-Attacken. ${b.deficit.planned ? `Dein Ziel liegt rund ${fmtNum(Math.round(b.deficit.planned / 50) * 50, 0)} kcal unter deinem geschätzten Bedarf${b.deficit.big ? ' – das ist ein großes Defizit' : ''}.` : ''}</p>` : ''}
+    <p class="tiny" style="margin-top:10px">Allgemeine Faustregeln, keine Ernährungs- oder medizinische Beratung. Ein- und ausschalten: Zahnrad → Ziele &amp; Anzeige → „Verbrannte Kalorien anrechnen“.</p>`, { title: 'Dein Kalorienbudget' });
 }
 
 function tilesHTML(t, goals, es, water, p) {
@@ -676,7 +715,7 @@ function entryRow(e, p) {
 
 function mealsHTML(date, es, goals, p, open) {
   const rows = MEALS.map(m => {
-    const me = es.filter(e => e.meal === m.k), mt = totals(me), tg = p.showEnergy !== false ? mealTarget(m.k, goals.kcal) : null;
+    const me = es.filter(e => e.meal === m.k), mt = totals(me), tg = p.showEnergy !== false ? mealTarget(m.k, goals.budget || goals.kcal) : null;
     const kc = mt.kcal.value ?? 0, isOpen = open.has(m.k);
     let sub;
     if (p.showEnergy !== false) sub = `${mt.kcal.partial && me.length ? '≥' : ''}${fmtNum(kc, 0)}${tg ? ` / ${fmtNum(tg.v, 0)}` : ''} kcal`;
@@ -899,7 +938,7 @@ function mealSettingsSheet(date) {
 
 /** Zahnrad: alle Einstellungen rund ums Essen an einer Stelle. */
 function settingsSheet(date) {
-  const items = [['goals', 'flag', 'Ziele & Anzeige', 'Kalorien, Makros, Wasser, Trainings-/Ruhetage, Allergien'], ['meals', 'list', 'Mahlzeiten & Richtwerte', 'Namen, Ziel je Mahlzeit, Ballaststoffe, Zucker'], ['supps', 'bell', 'Nahrungsergänzung', 'Abhaken und Erinnerungen'], ['units', 'settings', 'Einheiten & Module', 'kg/lb, Module ein- und ausschalten']];
+  const items = [['goals', 'flag', 'Ziele & Anzeige', 'Kalorien, Bewegung anrechnen, Makros, Wasser, Allergien'], ['meals', 'list', 'Mahlzeiten & Richtwerte', 'Namen, Ziel je Mahlzeit, Ballaststoffe, Zucker'], ['supps', 'bell', 'Nahrungsergänzung', 'Abhaken und Erinnerungen'], ['units', 'settings', 'Einheiten & Module', 'kg/lb, Module ein- und ausschalten']];
   const sh = openSheet(`<div class="list">${items.map(([k, ic, t, d]) => `<button class="li" data-s="${k}"><span class="thumb">${icon(ic)}</span><span class="grow"><span class="ttl">${t}</span><br><span class="sub">${d}</span></span>${icon('right')}</button>`).join('')}</div>`, { title: 'Einstellungen' });
   sh.el.addEventListener('click', e => {
     const k = e.target.closest('[data-s]')?.dataset.s; if (!k) return;
@@ -927,6 +966,8 @@ export function nutrition(el, param) {
     const es = entriesFor(date);
     const t = totals(es);
     const goals = goalsFor(date);
+    const b = goals.kcal ? budgetFor(date, goals) : null;
+    if (b?.budget) goals.budget = b.budget;
     const dm = store.get('metrics', date) || {};
     const isToday = date === localDate();
     const streak = mod('gamification') ? foodStreak(new Set(store.all('foodlog').map(e => e.date)), localDate()) : null;
@@ -942,7 +983,7 @@ export function nutrition(el, param) {
         <button class="es-dtitle" data-act="dtoday" aria-label="${esc(dayTitle(date))}, ${plural(es.length, 'Eintrag', 'Einträge')}${isToday ? '' : ' – zurück zu heute'}"><b>${esc(dayTitle(date))}</b><span>${plural(es.length, 'Eintrag', 'Einträge')}</span></button>
         <button class="es-rnd" data-act="dnext" ${isToday ? 'disabled aria-label="Nächster Tag – Tage in der Zukunft sind gesperrt"' : 'aria-label="Nächster Tag"'}>${icon('right')}${isToday ? `<span class="es-lock" aria-hidden="true">${icon('lock')}</span>` : ''}</button>
       </div>
-      ${p.showEnergy !== false ? kcalCardHTML(t, goals, es) : ''}
+      ${p.showEnergy !== false ? kcalCardHTML(t, goals, es, b, date) : ''}
       ${tilesHTML(t, goals, es, dm.water_ml || 0, p)}
       ${es.some(e => NUTRIENTS.slice(0, 4).some(n => e.food[n.k] == null)) ? '<p class="tiny" style="margin-top:8px">≥ = Mindestwert: Einträge ohne vollständige Angaben.</p>' : ''}
       <div class="es-side">${p.water ? waterBarHTML(dm.water_ml || 0, goals, p) : ''}${p.supps !== false ? suppHTML(dm) : ''}</div>
@@ -970,6 +1011,7 @@ export function nutrition(el, param) {
     copyy: b => { const src = entriesFor(addDays(date, -1)).filter(e => e.meal === b.dataset.meal); for (const e of src) store.put('foodlog', { ...e, id: uid('fl'), date, source: 'copy', created_at: undefined }); toast(`${src.length} ${src.length === 1 ? 'Eintrag' : 'Einträge'} kopiert.`, { type: 'ok' }); },
     waterq: () => waterSheet(date),
     goals: () => goalsSheet(),
+    budget: () => budgetSheet(date),
     settings: () => settingsSheet(date),
     mealset: () => mealSettingsSheet(date),
     supp: b => { const cur = store.get('metrics', date) || { id: date, date }; const set = new Set(cur.supps || []); set.has(b.dataset.id) ? set.delete(b.dataset.id) : set.add(b.dataset.id); store.put('metrics', { ...cur, supps: [...set] }); },
@@ -981,10 +1023,11 @@ export function nutrition(el, param) {
   el.addEventListener('click', e => { const b = e.target.closest('[data-entry]'); if (b) { const en = store.get('foodlog', b.dataset.entry); if (en) amountSheet(null, { entry: en }); } });
   let raf = 0;
   const redraw = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
-  const offS = store.on(c => { if (c === 'foodlog' || c === 'metrics' || c === 'meta' || c === 'foods' || c === '*') redraw(); });
+  const offS = store.on(c => { if (['foodlog', 'metrics', 'meta', 'foods', 'sessions', 'activities', '*'].includes(c)) redraw(); });
   const onCap = () => redraw();
   document.addEventListener('athvx:cap', onCap);
-  return () => { off(); offS(); if (raf) cancelAnimationFrame(raf); document.removeEventListener('athvx:cap', onCap); };
+  document.addEventListener('strivon:bewegung', onCap);
+  return () => { off(); offS(); if (raf) cancelAnimationFrame(raf); document.removeEventListener('athvx:cap', onCap); document.removeEventListener('strivon:bewegung', onCap); };
 }
 
 // ------------------------------------------------------------------ Rezepte & Einkaufsliste
