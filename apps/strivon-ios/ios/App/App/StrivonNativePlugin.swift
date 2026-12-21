@@ -7,10 +7,11 @@ import Security
 import CryptoKit
 import Vision
 import ImageIO
+import WidgetKit
 
 /// Natives STRIVON-Plugin: Apple Health (nur lesen), „Mit Apple anmelden“,
 /// Web-Anmeldung (ASWebAuthenticationSession), ein kleiner Schlüsselbund-Tresor und die geschützte Anzeige von
-/// Einmal-Fotos aus den Freunde-Chats (EinmalFoto.swift).
+/// Einmal-Fotos aus den Freunde-Chats (EinmalFoto.swift) und der Datenstand für die Home-Bildschirm-Widgets (StrivonWidgets).
 /// Vertrag mit der Web-App: siehe docs/IOS.md („Natives Plugin“). Aufruf in JS: registerPlugin('StrivonNative').
 @objc(StrivonNativePlugin)
 public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControllerDelegate,
@@ -30,7 +31,8 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
         CAPPluginMethod(name: "tresorLoeschen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "einmalFotoZeigen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "essenErkennen", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "textErkennen", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "textErkennen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "widgetDatenSetzen", returnType: CAPPluginReturnPromise)
     ]
 
     private let healthStore = HKHealthStore()
@@ -356,10 +358,16 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
         if let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { types.append(sleep) }
         for type in types {
             let query = HKObserverQuery(sampleType: type, predicate: nil) { [weak self] _, completion, error in
-                if error == nil {
-                    self?.notifyListeners("healthGeaendert", data: ["typ": type.identifier], retainUntilConsumed: true)
+                guard error == nil, let self = self else {
+                    completion()
+                    return
                 }
-                completion()
+                self.notifyListeners("healthGeaendert", data: ["typ": type.identifier], retainUntilConsumed: true)
+                if type.identifier == HKQuantityTypeIdentifier.stepCount.rawValue {
+                    self.widgetSchritteAuffrischen(fertig: completion)
+                } else {
+                    completion()
+                }
             }
             observerQueries.append(query)
             healthStore.execute(query)
@@ -677,6 +685,96 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
             call.resolve()
         } else {
             call.reject("Löschen im Schlüsselbund fehlgeschlagen (\(status)).", "tresor_fehler")
+        }
+    }
+
+    // MARK: - Home-Bildschirm-Widgets (StrivonWidgets)
+    // Die Web-App schickt einen kleinen Datenstand (JSON), der im App-Group-Speicher auf diesem iPhone landet; die Widgets
+    // lesen nur dort. Nichts davon geht an einen Server.
+
+    private static let widgetDatenKey = "strivon.widget.daten"
+    private static let widgetHealthKey = "strivon.widget.health"
+
+    private static var widgetSpeicher: UserDefaults? {
+        guard let id = Bundle.main.object(forInfoDictionaryKey: "StrivonAppGroup") as? String,
+              id.hasPrefix("group."), !id.contains("$(") else { return nil }
+        return UserDefaults(suiteName: id)
+    }
+
+    @objc func widgetDatenSetzen(_ call: CAPPluginCall) {
+        guard let speicher = StrivonNativePlugin.widgetSpeicher else {
+            call.reject("Der gemeinsame Speicher für Widgets fehlt in dieser App-Version.", "nicht_verfuegbar")
+            return
+        }
+        if let text = call.getString("daten"), !text.isEmpty {
+            guard text.utf8.count <= 300_000, let data = text.data(using: .utf8),
+                  let objekt = try? JSONSerialization.jsonObject(with: data), objekt is [String: Any] else {
+                call.reject("Widget-Daten ungültig.", "ungueltig")
+                return
+            }
+            speicher.set(text, forKey: StrivonNativePlugin.widgetDatenKey)
+        } else {
+            speicher.removeObject(forKey: StrivonNativePlugin.widgetDatenKey)
+            speicher.removeObject(forKey: StrivonNativePlugin.widgetHealthKey)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+        call.resolve(["ok": true])
+    }
+
+    /// Apple Health meldet neue Schritte (auch im Hintergrund): heutige Schritte und aktive Kalorien für die Widgets
+    /// nachtragen – nur wenn der Datenstand der App Apple Health für die Widgets freigibt (module.health).
+    private func widgetSchritteAuffrischen(fertig: @escaping () -> Void) {
+        guard let speicher = StrivonNativePlugin.widgetSpeicher,
+              let text = speicher.string(forKey: StrivonNativePlugin.widgetDatenKey),
+              let data = text.data(using: .utf8),
+              let objekt = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let module = objekt["module"] as? [String: Any],
+              (module["health"] as? Bool) == true else {
+            fertig()
+            return
+        }
+        let jetzt = Date()
+        let start = Calendar.current.startOfDay(for: jetzt)
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: jetzt, options: .strictStartDate)
+        let arten: [(HKQuantityTypeIdentifier, HKUnit, String)] = [
+            (.stepCount, HKUnit.count(), "schritte"),
+            (.activeEnergyBurned, HKUnit.kilocalorie(), "kcal_aktiv")
+        ]
+        let gruppe = DispatchGroup()
+        let lock = NSLock()
+        var werte: [String: Double] = [:]
+        for (id, einheit, schluessel) in arten {
+            guard let typ = HKQuantityType.quantityType(forIdentifier: id) else { continue }
+            gruppe.enter()
+            let abfrage = HKStatisticsQuery(quantityType: typ, quantitySamplePredicate: predicate, options: .cumulativeSum) { _, stats, _ in
+                if let wert = stats?.sumQuantity()?.doubleValue(for: einheit), wert.isFinite, wert >= 0 {
+                    lock.lock()
+                    werte[schluessel] = wert.rounded()
+                    lock.unlock()
+                }
+                gruppe.leave()
+            }
+            healthStore.execute(abfrage)
+        }
+        gruppe.notify(queue: .main) {
+            lock.lock()
+            let ergebnis = werte
+            lock.unlock()
+            guard !ergebnis.isEmpty else {
+                fertig()
+                return
+            }
+            var neu: [String: Any] = [
+                "tag": StrivonNativePlugin.dayFormatter().string(from: start),
+                "stand": ISO8601DateFormatter().string(from: Date())
+            ]
+            for (k, v) in ergebnis { neu[k] = v }
+            if let json = try? JSONSerialization.data(withJSONObject: neu),
+               let zeile = String(data: json, encoding: .utf8) {
+                speicher.set(zeile, forKey: StrivonNativePlugin.widgetHealthKey)
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+            fertig()
         }
     }
 }

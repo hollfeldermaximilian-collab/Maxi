@@ -14,6 +14,10 @@ on:
         description: "Signiert bauen und zu App Store Connect (TestFlight) hochladen"
         type: boolean
         default: false
+      nur_signieren:
+        description: "Nur signiert bauen und exportieren, nicht hochladen (prüft Zertifikate, Profile, App Group der Widgets)"
+        type: boolean
+        default: false
       mac:
         description: "Mac-Sorte bei GitHub (macos-15-intel, wenn die Apple-Silicon-Macs ausgelastet sind)"
         type: choice
@@ -34,8 +38,8 @@ env:
 jobs:
   pruefen:
     name: Bauen (Simulator, ohne Signatur)
-    # Beim Hochladen entfällt der Simulator-Bau: der signierte Bau prüft dasselbe, und es wird nur ein Mac gebraucht.
-    if: github.event_name != 'workflow_dispatch' || !inputs.hochladen
+    # Beim signierten Bau entfällt der Simulator-Bau: der signierte Bau prüft dasselbe, und es wird nur ein Mac gebraucht.
+    if: github.event_name != 'workflow_dispatch' || (!inputs.hochladen && !inputs.nur_signieren)
     runs-on: ${{ inputs.mac || 'macos-latest' }}
     timeout-minutes: 45
     defaults:
@@ -85,7 +89,8 @@ jobs:
 
   testflight:
     name: Signieren und hochladen (TestFlight)
-    if: github.event_name == 'workflow_dispatch' && inputs.hochladen
+    # App und Widget-Erweiterung (StrivonWidgets, Bundle-ID <App>.widgets, App Group group.<App>) werden automatisch signiert.
+    if: github.event_name == 'workflow_dispatch' && (inputs.hochladen || inputs.nur_signieren)
     runs-on: ${{ inputs.mac || 'macos-latest' }}
     timeout-minutes: 60
     defaults:
@@ -185,11 +190,16 @@ jobs:
             archive | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
           grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/archive.log"
 
-      - name: Hochladen zu App Store Connect
+      - name: Archiv-Protokoll bei Fehler
+        if: failure()
+        run: grep -nE "error:|[Pp]rovisioning|[Ss]igning|App Group" "$RUNNER_TEMP/archive.log" | head -80 || true
+
+      - name: ${{ inputs.hochladen && 'Hochladen zu App Store Connect' || 'Signiert exportieren (ohne Hochladen)' }}
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ZIEL: ${{ inputs.hochladen && 'upload' || 'export' }}
         run: |
           set -o pipefail
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
@@ -198,7 +208,7 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
+            <key>destination</key><string>${ZIEL}</string>
             <key>teamID</key><string>${APPLE_TEAM_ID}</string>
             <key>signingStyle</key><string>automatic</string>
             <key>uploadSymbols</key><true/>
@@ -214,7 +224,12 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          echo "Hochgeladen: Build ${{ github.run_number }} – erscheint nach der Verarbeitung (ca. 10–30 min) in App Store Connect › TestFlight."
+          if [ "$ZIEL" = "upload" ]; then
+            echo "Hochgeladen: Build ${{ github.run_number }} – erscheint nach der Verarbeitung (ca. 10–30 min) in App Store Connect › TestFlight."
+          else
+            ls "$RUNNER_TEMP/export"
+            echo "Signiert exportiert (nicht hochgeladen): App und Widgets sind korrekt signiert."
+          fi
 
       - name: Schlüssel entfernen
         if: always()

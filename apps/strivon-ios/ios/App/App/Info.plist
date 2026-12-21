@@ -51,6 +51,8 @@
 	<string>STRIVON liest die Werte, die du freigibst (z. B. Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Trainings), und zeigt sie dir zusammen mit deinem Training an. Die Daten werden nur in deinem STRIVON-Konto gespeichert, nie für Werbung genutzt und nicht weitergegeben.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>STRIVON schreibt keine Daten in Apple Health.</string>
+	<key>StrivonAppGroup</key>
+	<string>group.$(STRIVON_BUNDLE_ID)</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

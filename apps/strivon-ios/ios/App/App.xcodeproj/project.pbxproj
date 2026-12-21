@@ -7,24 +7,61 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1D9F419A58E0772604C04F21 /* TrainingWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CEB261CDA7B7DBECB5E1D5A /* TrainingWidgets.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
+		3CF87B0E567AC31E42923239 /* StrivonWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9C9AB8E83A9CD1AF1FDF9E75 /* StrivonWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		3F3B71011D72AC1EC46EE36D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 22EF56A742C2DFE07A48BB04 /* PrivacyInfo.xcprivacy */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
-		9575E845302683A8004C1ED7 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E844302683A6004C1ED7 /* App.swift */; };
-		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
-		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		5A1F00000000000000000002 /* StrivonNativePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1F00000000000000000001 /* StrivonNativePlugin.swift */; };
 		5A1F00000000000000000004 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5A1F00000000000000000003 /* PrivacyInfo.xcprivacy */; };
 		5A1F00000000000000000008 /* EinmalFoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1F00000000000000000007 /* EinmalFoto.swift */; };
 		5A1F0000000000000000D002 /* Erinnerungen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1F0000000000000000D001 /* Erinnerungen.swift */; };
+		89269C7E4BA1D809965BB46F /* Bausteine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 769B1CB3A632724DCBED47F7 /* Bausteine.swift */; };
+		9575E845302683A8004C1ED7 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E844302683A6004C1ED7 /* App.swift */; };
+		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
+		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
+		A6FBC6EF43FA0DE8F45EE631 /* EssenWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B199A289539C183787F51CE /* EssenWidgets.swift */; };
+		B66D75074F5AFAB3DE2B897B /* TagWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 586BE91AEF4BD41F5EC6F0B3 /* TagWidgets.swift */; };
+		D483E206F2CC231340592CB5 /* Daten.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22D4DC36A682AA70BF596873 /* Daten.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		0F6C81C5EBB00A36FF2C6703 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 965FD22C18BD0A4DBDCFF3D3;
+			remoteInfo = StrivonWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		8BD8CBAEF577A24D9F7945D9 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				3CF87B0E567AC31E42923239 /* StrivonWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		0B199A289539C183787F51CE /* EssenWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EssenWidgets.swift; sourceTree = "<group>"; };
+		21812FB87ADFD0803546A18F /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		22D4DC36A682AA70BF596873 /* Daten.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Daten.swift; sourceTree = "<group>"; };
+		22EF56A742C2DFE07A48BB04 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		3CEB261CDA7B7DBECB5E1D5A /* TrainingWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrainingWidgets.swift; sourceTree = "<group>"; };
+		41C92244A30C8B05DDC39922 /* StrivonWidgets.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = StrivonWidgets.xcconfig; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -32,15 +69,19 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
-		9575E844302683A6004C1ED7 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
-		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
-		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		586BE91AEF4BD41F5EC6F0B3 /* TagWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TagWidgets.swift; sourceTree = "<group>"; };
 		5A1F00000000000000000001 /* StrivonNativePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrivonNativePlugin.swift; sourceTree = "<group>"; };
 		5A1F00000000000000000003 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5A1F00000000000000000005 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		5A1F00000000000000000006 /* Strivon.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Strivon.xcconfig; sourceTree = "<group>"; };
 		5A1F00000000000000000007 /* EinmalFoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EinmalFoto.swift; sourceTree = "<group>"; };
 		5A1F0000000000000000D001 /* Erinnerungen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Erinnerungen.swift; sourceTree = "<group>"; };
+		769B1CB3A632724DCBED47F7 /* Bausteine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Bausteine.swift; sourceTree = "<group>"; };
+		9575E844302683A6004C1ED7 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
+		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		9C9AB8E83A9CD1AF1FDF9E75 /* StrivonWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StrivonWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B1BB2041366690558A600ACB /* StrivonWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = StrivonWidgets.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -52,15 +93,40 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A85317DA6AD11FC7CCBD3059 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		367939FBB31CEADF8BDA0D88 /* StrivonWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				22D4DC36A682AA70BF596873 /* Daten.swift */,
+				769B1CB3A632724DCBED47F7 /* Bausteine.swift */,
+				0B199A289539C183787F51CE /* EssenWidgets.swift */,
+				3CEB261CDA7B7DBECB5E1D5A /* TrainingWidgets.swift */,
+				586BE91AEF4BD41F5EC6F0B3 /* TagWidgets.swift */,
+				21812FB87ADFD0803546A18F /* Info.plist */,
+				B1BB2041366690558A600ACB /* StrivonWidgets.entitlements */,
+				22EF56A742C2DFE07A48BB04 /* PrivacyInfo.xcprivacy */,
+			);
+			name = StrivonWidgets;
+			path = StrivonWidgets;
+			sourceTree = "<group>";
+		};
 		504EC2FB1FED79650016851F = {
 			isa = PBXGroup;
 			children = (
 				5A1F00000000000000000006 /* Strivon.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				367939FBB31CEADF8BDA0D88 /* StrivonWidgets */,
+				41C92244A30C8B05DDC39922 /* StrivonWidgets.xcconfig */,
 			);
 			sourceTree = "<group>";
 		};
@@ -68,6 +134,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				9C9AB8E83A9CD1AF1FDF9E75 /* StrivonWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -104,10 +171,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				8BD8CBAEF577A24D9F7945D9 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				3EE6A281E3200BCD6E20A13E /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -116,6 +185,23 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		965FD22C18BD0A4DBDCFF3D3 /* StrivonWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BCF5C7FB5821107E1305E5FF /* Build configuration list for PBXNativeTarget "StrivonWidgets" */;
+			buildPhases = (
+				1F79CA0BEB991411472696FF /* Sources */,
+				A85317DA6AD11FC7CCBD3059 /* Frameworks */,
+				FC4DC720200159D867BC58D1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = StrivonWidgets;
+			productName = StrivonWidgets;
+			productReference = 9C9AB8E83A9CD1AF1FDF9E75 /* StrivonWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -129,6 +215,10 @@
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
+						ProvisioningStyle = Automatic;
+					};
+					965FD22C18BD0A4DBDCFF3D3 = {
+						CreatedOnToolsVersion = 16.0;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -150,6 +240,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				965FD22C18BD0A4DBDCFF3D3 /* StrivonWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -168,9 +259,29 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FC4DC720200159D867BC58D1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3F3B71011D72AC1EC46EE36D /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		1F79CA0BEB991411472696FF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D483E206F2CC231340592CB5 /* Daten.swift in Sources */,
+				89269C7E4BA1D809965BB46F /* Bausteine.swift in Sources */,
+				A6FBC6EF43FA0DE8F45EE631 /* EssenWidgets.swift in Sources */,
+				1D9F419A58E0772604C04F21 /* TrainingWidgets.swift in Sources */,
+				B66D75074F5AFAB3DE2B897B /* TagWidgets.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3001FED79650016851F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -187,6 +298,15 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		3EE6A281E3200BCD6E20A13E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = StrivonWidgets;
+			target = 965FD22C18BD0A4DBDCFF3D3 /* StrivonWidgets */;
+			targetProxy = 0F6C81C5EBB00A36FF2C6703 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin PBXVariantGroup section */
 		504EC3101FED79650016851F /* LaunchScreen.storyboard */ = {
 			isa = PBXVariantGroup;
@@ -199,6 +319,49 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		0D3D68EE307B91D2477B1397 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 41C92244A30C8B05DDC39922 /* StrivonWidgets.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		175D27D25DF148E5C87D6DAA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 41C92244A30C8B05DDC39922 /* StrivonWidgets.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
 		504EC3141FED79650016851F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -361,6 +524,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BCF5C7FB5821107E1305E5FF /* Build configuration list for PBXNativeTarget "StrivonWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0D3D68EE307B91D2477B1397 /* Release */,
+				175D27D25DF148E5C87D6DAA /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

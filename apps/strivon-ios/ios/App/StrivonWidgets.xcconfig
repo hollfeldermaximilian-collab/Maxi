@@ -1,0 +1,6 @@
+// STRIVON – Home-Bildschirm-Widgets (WidgetKit-Erweiterung). Übernimmt Version, Bundle-ID-Basis und Gerätefamilie der App.
+// Bundle-ID: <App-Bundle-ID>.widgets · App Group: group.<App-Bundle-ID> (gemeinsamer Speicher mit der App, nur auf dem iPhone).
+#include "Strivon.xcconfig"
+PRODUCT_BUNDLE_IDENTIFIER = $(STRIVON_BUNDLE_ID).widgets
+CODE_SIGN_ENTITLEMENTS = StrivonWidgets/StrivonWidgets.entitlements
+INFOPLIST_FILE = StrivonWidgets/Info.plist
