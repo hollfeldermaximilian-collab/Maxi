@@ -19,9 +19,9 @@ on:
         type: boolean
         default: false
       mac:
-        description: "Mac-Sorte bei GitHub (macos-15-intel, wenn die Apple-Silicon-Macs ausgelastet sind)"
+        description: "Mac-Sorte bei GitHub (eine andere wählen, wenn keiner den Auftrag übernimmt)"
         type: choice
-        options: [macos-latest, macos-15-intel]
+        options: [macos-latest, macos-15-intel, macos-26, macos-15]
         default: macos-latest
 
 permissions:
