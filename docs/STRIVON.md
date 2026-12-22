@@ -584,6 +584,9 @@ Alle Antworten JSON, Fehler als `{"code": "…", "message": "…"}`. Ändernde A
 | `GET /konto/daten?seit=N` | Änderungen seit Stand N `{changes[{coll,id,data\|null}], seq, mehr}` |
 | `GET/PUT/DELETE /konto/daten/{coll}[/{id}]` | Dokumente der Sammlungen aus `store.js`; neuere `updated_at` gewinnt (`behalten: neu\|server`) |
 | `GET/PUT/DELETE /konto/gemeinsam/{coll}[/{uid}]` | Community (nur eigene Dokumente; Moderatoren dürfen Beiträge entfernen) |
+| `POST /konto/freunde/suche` `{q}` | Freunde per Name finden (ab 2 Zeichen, 60 Suchen/10 Min.): über den Benutzernamen (genau zuerst), Mitglieder zusätzlich über den Anzeigenamen, andere Konten nur über den Vornamen; nur `auffindbar`, ohne Befreundete/Blockierte, keine E-Mail |
+| `GET /konto/freunde/anfragen` · `POST /konto/freunde/auffindbar` `{an}` | Offene Anfragen an mich (auch vor dem Beitritt) · in der Suche auffindbar (Standard an) |
+| `POST /konto/benutzername` `{name}` | Eigenen Benutzernamen ändern (eindeutig, 3–20 Zeichen a–z 0–9 . _; 409 `benutzername_vergeben`, höchstens 10× am Tag); das Community-Profil zieht mit. Jedes Konto bekommt automatisch einen (Namens-Code JONAS → `jonas`, sonst Vorname, Doppelte `max2`; ältere Konten beim Start) |
 | `POST /konto/ki` `{messages, bilder[], websuche, json, max_tokens}` → `{text}` · `GET /konto/ki` | KI (`unavailable` 503, `rate_limited` 429 mit `grund: tageslimit\|monatsbudget\|anbieter`, `refused`, `image_rejected`) |
 | `GET/POST/DELETE /konto/push` · `POST /konto/push/test` | Push-Abo mit `uhrzeit` (HH:MM), `zeitzone`, `aktiv` |
 | `GET/POST/DELETE /konto/health/token` · `POST /konto/health` | Health-Import (Health-Schlüssel oder normale Sitzung; optional `{tage: [{datum, …}]}` bis 14 Tage, `quelle: "ios-app"`) |

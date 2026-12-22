@@ -2,7 +2,7 @@
 // Rein und deterministisch (Seed), in Node testbar. Nutzt die Regeln der Plan-Engine (Ausrüstung, Ausschlüsse).
 
 import { hash, deepCopy, clamp } from './util.js';
-import { variantAllowed, availableEquipment, substitutes, estimateDay, fitToBudget, EQUIPMENT_PRESETS, LEVEL_SKILL, ON_REQUEST_FAMILIES } from './plan.js';
+import { variantAllowed, availableEquipment, substitutes, estimateDay, fitToBudget, warmupMinutes, DEFAULT_SETS, EQUIPMENT_PRESETS, LEVEL_SKILL, ON_REQUEST_FAMILIES } from './plan.js';
 
 // ------------------------------------------------------------------ Intervall-Timer
 export const TIMER_PRESETS = {
@@ -75,7 +75,7 @@ const NON_STRENGTH = new Set(['mobility', 'conditioning', 'locomotion']);
 
 function schemeSurprise(v, first, minutes) {
   const tiny = minutes <= 15, short = minutes <= 20;
-  const n = short ? 2 : 3;
+  const n = DEFAULT_SETS; // wie überall: standardmäßig 2 Arbeitssätze
   if (v.log_type === 'time' || v.log_type === 'weight_time') return Array.from({ length: n }, () => ({ type: 'work', reps: tiny ? [20, 30] : [30, 45], rest: tiny ? 20 : 45, unit: 'sec' }));
   const reps = v.log_type === 'reps' ? [8, 15] : first && v.compound ? [6, 10] : v.compound ? [8, 12] : [10, 15];
   const rest = tiny ? 30 : short ? (v.compound ? 75 : 45) : first && v.compound ? 120 : v.compound ? 90 : 60;
@@ -97,7 +97,7 @@ export function surpriseWorkout({ minutes = 30, target = 'full', catalog, equipm
     maxSkill: LEVEL_SKILL[level] || 1, avoid: profile.avoid || []
   };
   const used = new Set(), families = new Set();
-  const day = { id: `x-surprise-${hash(seed) % 100000}`, weekday: null, type: 'strength', title: `Überraschung: ${T.name}`, budget_min: minutes, warmup_min: minutes >= 30 ? 5 : minutes > 15 ? 3 : 2, exercises: [], notes: [], source: 'surprise' };
+  const day = { id: `x-surprise-${hash(seed) % 100000}`, weekday: null, type: 'strength', title: `Überraschung: ${T.name}`, budget_min: minutes, warmup_min: warmupMinutes(minutes), exercises: [], notes: [], source: 'surprise' };
   const notes = [];
   for (let i = 0; i < T.slots.length; i++) {
     const pats = T.slots[i];

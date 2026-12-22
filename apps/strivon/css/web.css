@@ -4,9 +4,6 @@
    Mitte, Coach-Figur unten in der Seitenleiste, Anmeldung zweigeteilt (Foto links, Knöpfe rechts).
    Alles Sichtbare hier gilt erst ab 900 px – darunter (Handy, iOS-App, Tablet hochkant) ändert diese Datei nichts. */
 
-/* Reiner Gruppier-Rahmen ohne eigenes Aussehen (nutrition.js: Wasser + Nahrungsergänzung); erst ab 900 px eine Spalte */
-.es-side { display: contents; }
-
 @media (min-width: 900px) {
   :root {
     --page-max: 1180px;
@@ -38,7 +35,7 @@
   [data-view=training] > .stack { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; }
 
   /* ---------- Essen: „+“ oben rechts in der Kopfzeile (kein schwebender Knopf über den Karten);
-     ab 1100 px 6 Kacheln in einer Reihe, Mahlzeiten links, Wasser + Nahrungsergänzung rechts (unten) ---------- */
+     ab 1100 px zwei Spalten: links Tag, Woche, Restzahl, Nährwerte, Wasser + Nahrungsergänzung – rechts die Mahlzeiten ---------- */
   .view[data-view=nutrition] { position: relative; padding-bottom: 0; }
   [data-view=nutrition] > .es-top { align-items: flex-start; padding-right: 48px; }
   [data-view=nutrition] > .es-fab { position: absolute; top: 0; right: 0; bottom: auto; width: 40px; height: 40px; box-shadow: none; }
@@ -77,27 +74,22 @@
 }
 
 @media (min-width: 1100px) {
-  .view[data-view=nutrition] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; column-gap: 16px; align-content: start; }
-  [data-view=nutrition] > * { grid-column: 1 / -1; }
-  [data-view=nutrition] > .es-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  [data-view=nutrition] > .es-meals { grid-column: 1; }
-  [data-view=nutrition] > .es-side { grid-column: 2; display: grid; gap: 12px; align-content: start; margin-top: 12px; }
-  [data-view=nutrition] > .es-side > * { margin-top: 0; }
-  [data-view=nutrition] > .es-side:empty { display: none; }
-  [data-view=nutrition]:not(:has(> .es-side > *)) > .es-meals { grid-column: 1 / -1; }
+  /* Feste Zeilen links (fehlende Teile bleiben 0 hoch); rechts Mahlzeiten, Wasser und Nahrungsergänzung über alle Zeilen –
+     die letzte 1fr-Zeile nimmt auf, was die rechte Spalte höher ist */
+  .view[data-view=nutrition] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(5, auto) auto 1fr; column-gap: 56px; align-content: start; }
+  [data-view=nutrition] > * { grid-column: 1; }
+  [data-view=nutrition] > .es-top { grid-row: 1; grid-column: 1 / -1; padding-right: 150px; }
+  [data-view=nutrition] > .es-head { grid-row: 2; }
+  [data-view=nutrition] > .es-week { grid-row: 3; }
+  [data-view=nutrition] > .es-sum { grid-row: 4; }
+  [data-view=nutrition] > .es-nutr { grid-row: 5; }
+  [data-view=nutrition] > .es-min { grid-row: 6; }
+  [data-view=nutrition] > .es-foot { grid-row: 7; align-self: start; }
+  [data-view=nutrition] > .es-col { grid-column: 2; grid-row: 2 / 8; align-self: start; padding-top: 22px; }
+  [data-view=nutrition] > .es-col > .es-log { margin-top: 0; }
   /* Platz genug: „+ Hinzufügen“ mit Text. Im Raster fällt der obere Rand der Kopfzeile nicht mehr zusammen → 2 px tiefer. */
-  [data-view=nutrition] > .es-top { padding-right: 150px; }
   [data-view=nutrition] > .es-fab { grid-column: auto; top: 2px; width: 140px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px 0 10px; font: 600 15px var(--font); }
   [data-view=nutrition] > .es-fab::after { content: 'Hinzufügen'; }
-  /* Schmale rechte Spalte: „Einrichten“ unter den Text, damit die Überschrift nicht dreimal umbricht */
-  [data-view=nutrition] > .es-side { container-type: inline-size; }
-  @container (max-width: 520px) {
-    .es-supp.empty { display: grid; grid-template-columns: 22px minmax(0, 1fr) 36px; gap: 10px 12px; }
-    .es-supp.empty > .es-supp-ck { grid-area: 1 / 1; }
-    .es-supp.empty > .grow { grid-area: 1 / 2; }
-    .es-supp.empty > .es-rnd { grid-area: 1 / 3; }
-    .es-supp.empty > .btn { grid-area: 2 / 2; justify-self: center; }
-  }
 
   /* ---------- Freunde beitreten: Formular links, Community-Regeln rechts (8 Zeilen Formular, die letzte Zeile nimmt den Rest) ---------- */
   [data-view=community] .card.stack:has(> details) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(8, auto) 1fr; grid-auto-flow: row dense; column-gap: 28px; }

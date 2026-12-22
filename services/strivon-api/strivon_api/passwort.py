@@ -23,7 +23,7 @@ from fastapi import APIRouter, BackgroundTasks, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import accounts, crypto, db, mail
+from . import accounts, benutzername, crypto, db, mail
 from .config import settings
 from .email_login import verify_code
 from .security import (ApiError, check_csrf, client_ip, create_session, login_response, new_id, rate_ok, require_user,
@@ -183,6 +183,7 @@ def registrieren(body: RegisterIn, request: Request):
                            ON CONFLICT (email) DO NOTHING RETURNING id""", (uid, email, name, pw_hash)).fetchone()
         if row:
             _set_password(c, uid, email, pw_hash)
+            benutzername.vergeben(c, uid, name)
             raw = create_session(c, uid, request.headers.get("user-agent", ""))
     if raw is None:  # gleichzeitig angelegt
         raise _taken()

@@ -4,7 +4,70 @@
 // bis du sie bewusst auswertest. Ohne Kamerafreigabe: Auslöser öffnet die System-Kamera, Galerie geht immer.
 import { icon, esc } from '../ui.js';
 import { loadVendor } from '../platform.js';
-import { validGTIN } from '../core/nutrition.js';
+import { canonicalGTIN, confirmer } from '../core/barcode.js';
+
+const BD_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf'];
+/** ZXing-Leser für Lebensmittel-Strichcodes; hard = gründlicher (mehr Bildzeilen).
+ *  Ohne UPC-E: der UPC-E-Leser von @zxing/library 0.21.3 liefert nie ein Ergebnis (Fehler in der Bibliothek).
+ *  UPC-E lesen der native iOS-Scanner und BarcodeDetector; eingetippt wird UPC-E in core/barcode.js umgerechnet. */
+function zxReader(Z, hard) {
+  const h = new Map();
+  h.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.ITF]);
+  if (hard) h.set(Z.DecodeHintType.TRY_HARDER, true);
+  const r = new Z.MultiFormatReader(); r.setHints(h); return r;
+}
+/** Einen Canvas mit ZXing lesen: binarizer 'hybrid' | 'global', invert = helle Striche auf dunklem Grund. → {text, format} | null */
+function zxDecode(Z, reader, canvas, { binarizer = 'hybrid', invert = false } = {}) {
+  try {
+    let src = new Z.HTMLCanvasElementLuminanceSource(canvas);
+    if (invert) src = new Z.InvertedLuminanceSource(src);
+    const bin = binarizer === 'global' ? new Z.GlobalHistogramBinarizer(src) : new Z.HybridBinarizer(src);
+    const r = reader.decode(new Z.BinaryBitmap(bin));
+    return { text: r.getText(), format: String(Z.BarcodeFormat[r.getBarcodeFormat()] || '') };
+  } catch { return null; } finally { reader.reset?.(); }
+}
+async function bdDetector() {
+  if (!('BarcodeDetector' in window)) return null;
+  try {
+    const f = await window.BarcodeDetector.getSupportedFormats?.();
+    const formats = f ? BD_FORMATS.filter(x => f.includes(x)) : BD_FORMATS;
+    return formats.includes('ean_13') ? new window.BarcodeDetector({ formats }) : null;
+  } catch { return null; }
+}
+
+/**
+ * Strichcode auf einem Foto (Datei/Blob) suchen → GTIN oder null. Versucht mehrere Größen, Ausschnitte (Mitte),
+ * zwei Binarisierer, um 90° gedreht und invertiert. Läuft nur auf dem Gerät.
+ */
+export async function decodeBarcodeFile(file) {
+  const bmp = await createImageBitmap(file);
+  const det = await bdDetector();
+  if (det) {
+    try { for (const r of await det.detect(bmp)) { const c = canonicalGTIN(r.rawValue, r.format); if (c) return c; } } catch { /* weiter mit ZXing */ }
+  }
+  const Z = await loadVendor('zxing');
+  const hard = zxReader(Z, true);
+  // Ausschnitt (cut = Rand je Seite) auf höchstens maxW Pixel Breite der Striche; rot: um 90° gedreht (Code hochkant fotografiert)
+  const draw = (maxW, cut = 0, rot = false) => {
+    const sx = bmp.width * cut, sy = bmp.height * cut, sw = bmp.width * (1 - 2 * cut), sh = bmp.height * (1 - 2 * cut);
+    const sc = Math.min(1, maxW / (rot ? sh : sw));
+    const w = Math.round(sw * sc), h = Math.round(sh * sc);
+    const c = document.createElement('canvas'); c.width = rot ? h : w; c.height = rot ? w : h;
+    const x = c.getContext('2d');
+    if (rot) { x.translate(h, 0); x.rotate(Math.PI / 2); }
+    x.drawImage(bmp, sx, sy, sw, sh, 0, 0, w, h);
+    return c;
+  };
+  // [Breite, Rand, Binarisierer, invertiert, gedreht]
+  const tries = [[1200, 0, 'hybrid'], [1200, 0.2, 'hybrid'], [800, 0, 'global'], [1200, 0, 'hybrid', false, true], [1800, 0, 'hybrid'],
+    [1400, 0.25, 'global'], [1000, 0.1, 'hybrid', true], [1400, 0.2, 'global', false, true]];
+  for (const [w, cut, binarizer, invert, rot] of tries) {
+    const r = zxDecode(Z, hard, draw(w, cut, rot), { binarizer, invert });
+    const c = r && canonicalGTIN(r.text, r.format);
+    if (c) return c;
+  }
+  return null;
+}
 
 const S = (d, extra = '') => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 const SVG = {
@@ -35,9 +98,10 @@ const markSeen = m => { try { localStorage.setItem(seenKey, JSON.stringify([...n
 
 /**
  * Öffnet die Kamera als Vollbild.
- * opts: { mode, ai:boolean, onShot(blob, mode), onCode(code), onGallery(file, mode), onManual() }
+ * opts: { mode, ai:boolean, onShot(blob, mode), onCode(code), onGallery(file, mode), onManual(), onBarcodeMode() }
+ * onBarcodeMode: in der iOS-App öffnet der Barcode-Modus stattdessen den nativen Scanner.
  */
-export function openCamera({ mode = 'meal', ai = true, onShot, onCode, onGallery, onManual }) {
+export function openCamera({ mode = 'meal', ai = true, onShot, onCode, onGallery, onManual, onBarcodeMode }) {
   const root = document.createElement('div');
   root.className = 'cam';
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Kamera');
@@ -53,7 +117,7 @@ export function openCamera({ mode = 'meal', ai = true, onShot, onCode, onGallery
       <div class="cam-ctrl">
         <button class="cam-btn" data-c="torch" aria-label="Licht an" hidden>${SVG.flashOff}</button>
         <button class="cam-shutter" data-c="shot" aria-label="Foto aufnehmen"><span></span></button>
-        <button class="cam-type" data-c="manual" hidden>${SVG.keys}<span>Nummer</span></button>
+        <button class="cam-type" data-c="manual" hidden>${SVG.keys}<span>Nummer eintippen</span></button>
         <label class="cam-btn" aria-label="Bild aus der Galerie">${SVG.image}<input type="file" accept="image/*" data-c="gallery" hidden></label>
       </div>
     </div>
@@ -63,7 +127,8 @@ export function openCamera({ mode = 'meal', ai = true, onShot, onCode, onGallery
   const $ = q => root.querySelector(q);
   const video = $('video'), frame = $('.cam-frame'), msg = $('.cam-msg'), found = $('.cam-found'), intro = $('.cam-intro');
   let stream = null, track = null, caps = {}, closed = false, torch = false, scanTimer = null, busy = false, lastFound = null, noLive = false;
-  let detector = null, Z = null, reader = null;
+  let detector = null, Z = null, reader = null, readerHard = null, tick = 0, scanSince = Date.now(), hinted = false;
+  const confirm = confirmer({ need: 2, windowMs: 1500 }); // derselbe Code zweimal → keine Fehllesungen
   const lastFocus = document.activeElement;
 
   const close = () => {
@@ -94,6 +159,7 @@ export function openCamera({ mode = 'meal', ai = true, onShot, onCode, onGallery
     found.hidden = true; lastFound = null;
     msg.textContent = needAI() ? 'Fotos von Essen und Nährwerttabellen gehen hier noch nicht – Barcode und Suche schon.' : !stream && !noLive ? '' : m === 'barcode' && !live ? 'Foto vom Strichcode aufnehmen – STRIVON liest ihn auf dem Gerät.' : CAM_MODES[m].hint;
     if (showI && !seen().includes(m)) showIntro();
+    scanSince = Date.now(); hinted = false;
     clearTimeout(scanTimer); if (stream) loop();
   };
   const showIntro = () => {
@@ -108,7 +174,7 @@ export function openCamera({ mode = 'meal', ai = true, onShot, onCode, onGallery
   const start = async () => {
     if (!navigator.mediaDevices?.getUserMedia) return fallback('Live-Kamera ist hier nicht verfügbar – der Auslöser öffnet die Kamera deines Geräts.');
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
     } catch (e) {
       return fallback(e?.name === 'NotAllowedError' || e?.name === 'SecurityError'
         ? 'Kamera nicht freigegeben. Erlaube sie in den Browser-Einstellungen – oder nutze den Auslöser bzw. die Galerie.'
@@ -120,6 +186,8 @@ export function openCamera({ mode = 'meal', ai = true, onShot, onCode, onGallery
     track = stream.getVideoTracks()[0];
     try { caps = track.getCapabilities?.() || {}; } catch { caps = {}; }
     root.classList.add('live');
+    // Dauer-Autofokus (wo das Gerät ihn anbietet): kleine Codes auf Packungen werden sonst oft nicht scharf
+    try { if (caps.focusMode?.includes?.('continuous')) await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch { /* Gerät lehnt ab */ }
     if (caps.torch) $('[data-c=torch]').hidden = false;
     if (caps.zoom && caps.zoom.max > caps.zoom.min) {
       const cur = track.getSettings?.().zoom ?? 1;
@@ -129,9 +197,9 @@ export function openCamera({ mode = 'meal', ai = true, onShot, onCode, onGallery
         zb.innerHTML = opts.map(z => `<button data-z="${z}" aria-pressed="${Math.abs(z - cur) < 0.05}">${z === 0.5 ? '.5' : z}×</button>`).join('');
       }
     }
-    try { if ('BarcodeDetector' in window) { const f = await window.BarcodeDetector.getSupportedFormats?.(); if (!f || f.includes('ean_13')) detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] }); } } catch { detector = null; }
+    detector = await bdDetector();
     if (!detector) {
-      try { Z = await loadVendor('zxing'); const h = new Map(); h.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]); reader = new Z.MultiFormatReader(); reader.setHints(h); }
+      try { Z = await loadVendor('zxing'); reader = zxReader(Z, false); readerHard = zxReader(Z, true); }
       catch { noLive = true; }
     }
     if (noLive) root.classList.add('nolive');
@@ -159,15 +227,24 @@ export function openCamera({ mode = 'meal', ai = true, onShot, onCode, onGallery
     return cv;
   };
 
-  // ---- Live-Barcode: im Barcode-Modus im Rahmen (schnell), sonst nebenbei im ganzen Bild (langsamer)
+  // ---- Live-Barcode: im Barcode-Modus im Rahmen (schnell), sonst nebenbei im ganzen Bild (langsamer).
+  // Abwechselnd: Rahmen scharf, größerer Ausschnitt gründlich, Rahmen verkleinert (unscharfe/weiche Striche lesen sich
+  // so oft besser) und invertiert (helle Striche auf dunkler Dose).
   const scan = async () => {
     if (!stream || video.readyState < 2 || !video.videoWidth || noLive) return null;
-    const c = mode === 'barcode' ? crop(0.12) : { x: 0, y: 0, w: video.videoWidth, h: video.videoHeight };
-    const cv = grab(c, mode === 'barcode' ? 1100 : 900);
-    if (detector) { const r = await detector.detect(cv); return r[0]?.rawValue || null; }
+    const full = { x: 0, y: 0, w: video.videoWidth, h: video.videoHeight };
+    const step = tick++ % 4;
+    if (detector) {
+      const c = mode === 'barcode' ? (step === 3 ? full : crop(step === 1 ? 0.35 : 0.12)) : full;
+      const r = await detector.detect(grab(c, mode === 'barcode' ? (step === 2 ? 640 : 1280) : 960));
+      return r[0] ? { text: r[0].rawValue, format: r[0].format } : null;
+    }
     if (!reader) return null;
-    try { return reader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))).getText(); }
-    catch { return null; } finally { reader.reset?.(); }
+    if (mode !== 'barcode') return zxDecode(Z, reader, grab(full, 900));
+    if (step === 0) return zxDecode(Z, reader, grab(crop(0.12), 1100));
+    if (step === 1) return zxDecode(Z, readerHard, grab(crop(0.35), 1000), { binarizer: 'global' });
+    if (step === 2) return zxDecode(Z, reader, grab(crop(0.12), 560));
+    return zxDecode(Z, readerHard, grab(crop(0.12), 1000), { invert: true });
   };
   const loop = () => {
     clearTimeout(scanTimer);
@@ -175,13 +252,18 @@ export function openCamera({ mode = 'meal', ai = true, onShot, onCode, onGallery
     scanTimer = setTimeout(async () => {
       if (busy || !intro.hidden) { loop(); return; }
       busy = true;
-      let code = null;
-      try { code = await scan(); } catch { code = null; }
+      let read = null;
+      try { read = await scan(); } catch { read = null; }
       busy = false;
       if (closed) return;
-      if (code && validGTIN(String(code))) return hit(String(code));
+      const code = read ? confirm(read.text, read.format) : null;
+      if (code) return hit(code);
+      if (mode === 'barcode' && !hinted && Date.now() - scanSince > 9000) {
+        hinted = true; // nach einer Weile ohne Treffer: konkrete Hilfe statt weiter warten
+        msg.textContent = `Klappt nicht? Etwa 10–15 cm Abstand, Code flach und gerade halten${caps.torch ? ', Licht einschalten' : ''} – oder „Nummer eintippen“.`;
+      }
       loop();
-    }, mode === 'barcode' ? 180 : 650);
+    }, mode === 'barcode' ? 140 : 650);
   };
   const hit = code => {
     if (mode === 'barcode') {
@@ -212,7 +294,8 @@ export function openCamera({ mode = 'meal', ai = true, onShot, onCode, onGallery
   };
 
   root.addEventListener('click', async e => {
-    const mb = e.target.closest('[data-m]'); if (mb) { setMode(mb.dataset.m); return; }
+    const mb = e.target.closest('[data-m]');
+    if (mb) { if (mb.dataset.m === 'barcode' && onBarcodeMode) { close(); onBarcodeMode(); return; } setMode(mb.dataset.m); return; }
     const zb = e.target.closest('[data-z]');
     if (zb) { try { await track.applyConstraints({ advanced: [{ zoom: Number(zb.dataset.z) }] }); root.querySelectorAll('[data-z]').forEach(x => x.setAttribute('aria-pressed', x === zb)); } catch { /* Gerät lehnt ab */ } return; }
     const b = e.target.closest('[data-c]'); if (!b) return;

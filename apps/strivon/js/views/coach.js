@@ -8,6 +8,7 @@ import { app, V, vname, prefs, setPrefs, plan, savePlan, profile, doneSessions, 
 import { localDate, addDays, WEEKDAYS_LONG, weekdayMon0, uid } from '../core/util.js';
 import { shortenDay, substitutes, estimateDay, GOALS, LEVELS, EQUIPMENT_PRESETS } from '../core/plan.js';
 import { sessionSummary } from '../core/stats.js';
+import { goalsOf, goalLabel, locationsOf } from '../core/ziele.js';
 import { totals } from '../core/nutrition.js';
 import { cap, standalone, native } from '../platform.js';
 import { dictate } from '../dictation.js';
@@ -39,7 +40,7 @@ function context() {
   const pr = profile(); const pl = plan(); const t = localDate();
   const lines = [`Heute: ${t} (${WEEKDAYS_LONG[weekdayMon0(t)]}).`];
   const used = [];
-  if (pr) { lines.push(`Profil: Ziel ${GOALS[pr.goal] || pr.goal}, Erfahrung ${LEVELS[pr.experience] || pr.experience}, ${pr.days} Tage/Woche à ${pr.minutes} min, Ort ${pr.location}, Ausrüstung: ${(pr.equipment || []).join(', ') || 'Standard'}${pr.avoid?.length ? `, Einschränkungen: ${pr.avoid.join(', ')}` : ''}.`); used.push('Profil'); }
+  if (pr) { lines.push(`Profil: ${goalsOf(pr).length > 1 ? `Ziele ${goalLabel(pr)} (erstes = Hauptziel)` : `Ziel ${GOALS[pr.goal] || pr.goal}`}, Erfahrung ${LEVELS[pr.experience] || pr.experience}, ${pr.days} Tage/Woche à ${pr.minutes} min, Ort ${locationsOf(pr).join(' + ') || pr.location}, Ausrüstung: ${(pr.equipment || []).join(', ') || 'Standard'}${pr.avoid?.length ? `, Einschränkungen: ${pr.avoid.join(', ')}` : ''}.`); used.push('Profil'); }
   if (pl) {
     lines.push(`Plan v${pl.version} (Tag-IDs in eckigen Klammern):`);
     for (const d of pl.days) lines.push(`- [${d.id}] ${WEEKDAYS_LONG[d.weekday]}: ${d.title}, ca. ${d.est_min} min${d.exercises.length ? ': ' + d.exercises.map(pe => `${vname(pe.variant_id)} {${pe.variant_id}}`).join('; ') : ''}`);

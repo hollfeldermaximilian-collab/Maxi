@@ -3,7 +3,8 @@
 import { store } from './store.js';
 import { localDate, weekdayMon0, uid } from './core/util.js';
 import { award, XP_RULES } from './core/xp.js';
-import { generatePlan, ENGINE_VERSION } from './core/plan.js';
+import { generatePlan, refreshEstimates, ENGINE_VERSION } from './core/plan.js';
+import { planProfile } from './core/ziele.js';
 import { customVariant, isCustomId } from './core/sports.js';
 
 export const app = { catalog: [], byId: new Map(), foods: [], foodSource: null, catalogReady: false };
@@ -84,7 +85,13 @@ try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () 
 export const mod = k => prefs().modules[k] !== false;
 
 export function profile() { return store.meta('profile', null); }
-export function plan() { return store.meta('plan', null); }
+// Dauer-Schätzungen gespeicherter Pläne einmal je Plan (und Katalogstand) neu rechnen – ältere waren zu knapp
+const geschaetzt = new WeakMap();
+export function plan() {
+  const p = store.meta('plan', null);
+  if (p && app.catalogReady && geschaetzt.get(p) !== app.byId.size) { refreshEstimates(p, app.byId); geschaetzt.set(p, app.byId.size); }
+  return p;
+}
 
 /** Neue Planversion speichern; alte Versionen bleiben erhalten, vergangene Workouts unverändert. */
 export function savePlan(p, reason = 'Neu erstellt') {
@@ -97,7 +104,8 @@ export function savePlan(p, reason = 'Neu erstellt') {
 }
 
 export function regeneratePlan(profileData) {
-  const p = generatePlan(profileData, app.catalog, { seed: profileData.seed || 'athvx' });
+  // Mehrere Ziele (profile.goals) → eine Ausrichtung für den Generator, z. B. Abnehmen + Muskelaufbau → Muskelaufbau
+  const p = generatePlan(planProfile(profileData), app.catalog, { seed: profileData.seed || 'athvx' });
   return p;
 }
 

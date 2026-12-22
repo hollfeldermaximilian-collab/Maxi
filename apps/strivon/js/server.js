@@ -146,6 +146,14 @@ export async function kontoLoeschen() {
 }
 /** Alle Server-Daten als JSON-Objekt (strivon-export-v1). */
 export async function exportieren() { const res = await call('GET', 'export', undefined, { raw: true }); return res.json(); }
+/** Freunde per Name finden → {treffer: [{id, name, handle, avatar_v, mitglied, status: neu|angefragt|anfrage}]}.
+ *  POST, damit der Name nicht in Server-Protokollen steht. Fehler: zu_kurz, rate_limited. */
+export function freundeSuchen(q, { signal } = {}) { return call('POST', 'freunde/suche', { q: String(q || '').slice(0, 100) }, { signal }); }
+/** Offene Freundschaftsanfragen an mich (auch vor dem Community-Beitritt) → {anzahl, namen}. */
+export function freundeAnfragen() { return call('GET', 'freunde/anfragen'); }
+/** In der Freunde-Suche auffindbar sein (Standard an). */
+export async function benutzernameSetzen(name) { const r = await call('POST', 'benutzername', { name: String(name || '').trim().slice(0, 40) }); if (me && r?.benutzername) me = { ...me, benutzername: r.benutzername }; return r; }
+export async function auffindbarSetzen(an) { const r = await call('POST', 'freunde/auffindbar', { an: !!an }); if (me) me = { ...me, auffindbar: !!an }; return r; }
 
 // ------------------------------------------------------------------ Datenablage (Firestore-ähnlich, für store.js und community.js)
 function snapshot(list, removed = []) {

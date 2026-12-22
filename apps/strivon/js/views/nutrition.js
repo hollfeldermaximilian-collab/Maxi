@@ -5,13 +5,14 @@ import { store } from '../store.js';
 import { app, prefs, setPrefs, loadFoods, mod } from '../app.js';
 import { localDate, addDays, uid, parseNum, round, parseLocalDate } from '../core/util.js';
 import { fmtNum } from '../core/units.js';
-import { NUTRIENTS, MEALS, snapshot, scale, totals, portionOf, portionNoun, recipeNutrition, recipeAsFood, shoppingList, validGTIN, plausibility, KJ_PER_KCAL, searchFoods, normalize, foodStreak, budgetFrac, eveningGap, DEFICIT_RANGE } from '../core/nutrition.js';
-import { cap, askClaudeJSON, saveFile, loadVendor, standalone, native, pushAvailable } from '../platform.js';
+import { NUTRIENTS, MEALS, snapshot, scale, totals, portionOf, portionNoun, recipeNutrition, recipeAsFood, shoppingList, validGTIN, plausibility, KJ_PER_KCAL, searchFoods, normalize, foodStreak, budgetFrac, eveningGap, DEFICIT_RANGE, parseFoodQuery, pickServing, isPackUnit, offServings, portionHints } from '../core/nutrition.js';
+import { cap, askClaudeJSON, saveFile, standalone, native, pushAvailable } from '../platform.js';
 import { pageHead, delegate, aiAvailable, aiErrorText, aiImages } from './common.js';
 import { go } from '../main.js';
-import { dayStrip, goalsFor, budgetFor, arc, ampel } from './nutri-overview.js';
+import { weekBars, goalsFor, budgetFor, ampel } from './nutri-overview.js';
 import { goalsSheet } from './goals.js';
-import { openCamera } from './camera.js';
+import { openCamera, decodeBarcodeFile } from './camera.js';
+import { canonicalGTIN, sameGTIN } from '../core/barcode.js';
 import { remindLabel, remindText, erinnerungStand, erinnerungErlauben, planeJetzt } from '../core/erinnerungen.js';
 import { essenVorschlaege, naehrwerteLesen } from '../core/erkennen.js';
 
@@ -53,15 +54,21 @@ const inNum = v => String(round(v, 2)).replace('.', ',');
 
 /** Menge eintragen bzw. Eintrag bearbeiten. Zuerst in Portionen („1 Portion = 100 g“), umschaltbar auf Gramm;
  *  gespeichert wird immer die Menge in g bzw. ml, dazu die gewählte Portion (entry.portion), damit sie beim Bearbeiten bleibt. */
-export function amountSheet(food, { meal = 'snack', date = localDate(), entry = null, source = null, onSaved = null } = {}) {
+export function amountSheet(food, { meal = 'snack', date = localDate(), entry = null, source = null, onSaved = null, prefer = null } = {}) {
   const snap = entry ? entry.food : snapshot(food);
   const servings = (entry ? entry.servings : food.servings) || [];
   const unit = snap.unit || 'g';
   const byWeight = unit === 'g' || unit === 'ml'; // alte Schnelleinträge zählen in „Portion“ ohne Grammangabe
   const opts = servings.filter((s, i, all) => s && Number(s.g) > 0 && all.findIndex(x => x?.g === s.g && x?.label === s.label) === i);
   let basis = entry?.portion?.g > 0 ? entry.portion : portionOf(opts);
+  // Mengenwörter aus der Suche („1 Packung Schokolade“, „100 g …“): passende Portion vorwählen, nie eine Packungsgröße erfinden
+  const want = !entry && prefer ? prefer : null;
+  const hit = want?.unit ? pickServing(opts, want.unit) : null;
+  if (hit) basis = hit;
   let mode = byWeight && (!entry || entry.portion) ? 'portion' : 'g';
-  let amount = entry ? entry.amount : basis.g; // immer in g bzw. ml (bzw. der Einheit alter Einträge)
+  let amount = entry ? entry.amount : basis.g * (want?.count > 0 ? want.count : 1); // immer in g bzw. ml (bzw. der Einheit alter Einträge)
+  if (want?.grams > 0 && byWeight) { mode = 'g'; amount = want.grams; }
+  const packUnknown = !!(want?.unit && !hit && !want.grams && isPackUnit(want.unit));
   const gName = unit === 'ml' ? 'Milliliter' : 'Gramm';
   const sh = openSheet(`<div class="stack am">
     <div><b>${esc(snap.name)}</b>${snap.brand ? ` <span class="muted small">${esc(snap.brand)}</span>` : ''}<br><span class="tiny">Quelle: ${esc(snap.source || SRC[source] || '–')}${entry?.est ? ' · Schätzung' : ''}</span></div>
@@ -87,7 +94,8 @@ export function amountSheet(food, { meal = 'snack', date = localDate(), entry = 
     sh.el.querySelectorAll('[data-basis]').forEach(b => { const s = opts[b.dataset.basis]; b.setAttribute('aria-pressed', s.g === basis.g && s.label === basis.label); });
     const one = `1 ${portionNoun(basis.label)} = ${fmtNum(basis.g, 1)} ${unit}`;
     if ($('#am-eq')) $('#am-eq').innerHTML = !(amount > 0) ? esc(one) : mode === 'portion' ? `= <b>${fmtNum(amount, 1)} ${unit}</b> <span class="muted">· ${esc(one)}</span>` : `= <b>${fmtNum(n, 2)} ${esc(portionNoun(basis.label, n))}</b> <span class="muted">· ${esc(one)}</span>`;
-    $('#am-n').innerHTML = amount > 0 ? nutrientTable(scale(snap, amount)) : '<p class="note warn">Bitte eine Menge größer 0 eingeben.</p>';
+    const hints = [...(packUnknown && mode === 'portion' && basis.g === portionOf(opts).g ? ['Packungsgröße unbekannt – auf Gramm wechseln und das Gewicht von der Packung eingeben.'] : []), ...portionHints(snap, opts, amount, mode === 'portion' ? basis : null)];
+    $('#am-n').innerHTML = amount > 0 ? hints.map(h => `<p class="note warn">${esc(h)}</p>`).join('') + nutrientTable(scale(snap, amount)) : '<p class="note warn">Bitte eine Menge größer 0 eingeben.</p>';
   };
   show();
   $('#am-a').oninput = () => { const v = parseNum($('#am-a').value); amount = v == null ? 0 : mode === 'portion' ? v * basis.g : v; show({ field: false }); };
@@ -141,7 +149,9 @@ function foodForm(prefill = {}, { onSaved = null, title = 'Lebensmittel anlegen'
     for (const n of NUTRIENTS) { const v = parseNum(fd.get(n.k)); out[n.k] = v == null ? null : v; }
     if (energyUnit === 'kj' && out.kcal != null) out.kcal = round(out.kcal / KJ_PER_KCAL, 1);
     const sg = parseNum(fd.get('sg')); const sl = String(fd.get('sl')).trim();
-    out.servings = sg > 0 ? [{ label: sl || 'Portion', g: sg }] : [];
+    // Feld = erste Portion; weitere vorgegebene (z. B. „1 Packung“ aus dem Barcode) bleiben erhalten
+    out.servings = [...(sg > 0 ? [{ label: sl || 'Portion', g: sg }] : []), ...(prefill.servings || []).slice(1)]
+      .filter((s, i, all) => s && Number(s.g) > 0 && all.findIndex(x => Math.abs(x.g - s.g) < 0.5) === i);
     return out;
   };
   const check = () => {
@@ -171,38 +181,43 @@ function foodForm(prefill = {}, { onSaved = null, title = 'Lebensmittel anlegen'
 }
 
 // ------------------------------------------------------------------ Barcode
-const loadZXing = () => loadVendor('zxing');
-async function decodeBarcode(file) {
-  const bmp = await createImageBitmap(file);
-  if ('BarcodeDetector' in window) {
-    try {
-      const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
-      const r = await det.detect(bmp); if (r[0]?.rawValue) return r[0].rawValue;
-    } catch { /* Fallback */ }
-  }
-  const Z = await loadZXing();
-  const tryScale = async maxW => {
-    const sc = Math.min(1, maxW / bmp.width);
-    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    const hints = new Map(); hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]); hints.set(Z.DecodeHintType.TRY_HARDER, true);
-    const reader = new Z.MultiFormatReader(); reader.setHints(hints);
-    return reader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c)))).getText();
-  };
-  for (const w of [1200, 800, 1800]) { try { return await tryScale(w); } catch { /* nächste Größe */ } }
-  return null;
-}
+// Foto: mehrere Größen, Ausschnitte, gedreht und invertiert (camera.js); Ergebnis ist schon eine geprüfte GTIN
+const decodeBarcode = file => decodeBarcodeFile(file);
 
-/** Produktdaten vom STRIVON-Server (/konto/produkt/{gtin}, Quelle Open Food Facts). Ohne Server/Treffer: null, still. */
+/** Produktdaten vom STRIVON-Server (/konto/produkt/{gtin}, Quelle Open Food Facts) → Produkt, null (nicht gefunden)
+ *  oder { error } (Server/Open Food Facts gerade nicht erreichbar). Geht über server.js: in der iOS-App also an die
+ *  Server-Adresse mit Sitzung – ein relativer Abruf landete dort im App-Paket und fand nie etwas. */
 async function serverProduct(code) {
   if (!standalone()) return null; // im Claude-Rahmen gibt es den Server nicht
-  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 6000);
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 15000);
   try {
-    const r = await fetch(`/konto/produkt/${encodeURIComponent(code)}`, { signal: ac.signal, credentials: 'same-origin', headers: { accept: 'application/json' } });
-    if (!r.ok || !/json/i.test(r.headers.get('content-type') || '')) return null;
-    const j = await r.json();
+    const { produkt } = await import('../server.js');
+    const j = await produkt(code, { signal: ac.signal });
     return j?.found && (j.name || typeof j.kcal === 'number') ? j : null;
-  } catch { return null; } finally { clearTimeout(t); }
+  } catch (e) {
+    if (e?.code === 'gtin') return null;
+    return { error: e?.code === 'rate_limited' ? 'rate_limited' : 'unavailable' };
+  } finally { clearTimeout(t); }
+}
+
+let nativeScanner = true; // false, sobald die App-Version keinen nativen Scanner hat
+/** iOS-App: nativer Scanner (AVFoundation). true = erledigt (Code, Eintippen, Abbruch); false = Web-Kamera nutzen. */
+async function nativeScan(ctx) {
+  let r;
+  try { r = await (await import('../native.js')).barcodeScannen(); }
+  catch (e) {
+    if (e?.code === 'abgebrochen') return true;
+    if (e?.code === 'kamera_verweigert') { barcodeSheet(ctx, null, 'Kamera nicht freigegeben. Erlaube sie unter iPhone-Einstellungen › STRIVON › Kamera – oder tippe die Nummer ein.'); return true; }
+    if (e?.code === 'belegt') return true;
+    if (e?.code === 'unavailable') nativeScanner = false;
+    return false; // alles andere: still auf die Web-Kamera ausweichen
+  }
+  lastCamMode = 'barcode';
+  if (r?.manuell) { barcodeSheet(ctx); return true; }
+  const code = canonicalGTIN(r?.code, r?.typ);
+  if (code) barcodeSheet(ctx, code);
+  else barcodeSheet(ctx, null, `„${String(r?.code || '')}“ hat keine gültige Prüfziffer – bitte noch einmal scannen oder eintippen.`);
+  return true;
 }
 
 function barcodeSheet(ctx, initial = null, warn = '') {
@@ -213,27 +228,35 @@ function barcodeSheet(ctx, initial = null, warn = '') {
     <div class="row nowrap"><input class="input" id="bc-n" inputmode="numeric" placeholder="oder Nummer eintippen" maxlength="14" aria-label="Barcode-Nummer"><button class="btn" data-go>Suchen</button></div>
     <div id="bc-out" aria-live="polite"></div></div>`, { title: 'Barcode' });
   const out = sh.el.querySelector('#bc-out');
-  const lookup = async code => {
-    code = String(code).replace(/\D/g, '');
-    if (!validGTIN(code)) { out.innerHTML = `<p class="note warn">„${esc(code)}“ ist keine gültige GTIN/EAN (Prüfziffer). Bitte erneut scannen oder Nummer prüfen.</p>`; return; }
-    const own = ownFoods().find(f => f.gtin === code) || app.foods.find(f => f.gtin === code);
+  const lookup = async raw => {
+    const typed = String(raw).replace(/\D/g, '');
+    const code = canonicalGTIN(typed); // UPC-E → UPC-A, GTIN-14 → EAN-13
+    if (!code) { out.innerHTML = `<p class="note warn">„${esc(typed)}“ ist keine gültige GTIN/EAN (Prüfziffer). Bitte erneut scannen oder Nummer prüfen.</p>`; return; }
+    // schon einmal angelegt (auch als UPC-A/EAN-13-Variante derselben Ware) → sofort Menge wählen
+    const own = ownFoods().find(f => sameGTIN(f.gtin, code)) || (app.foods || []).find(f => sameGTIN(f.gtin, code));
     if (own) { sh.close(); amountSheet({ ...own, _src: 'own' }, { ...ctx, source: 'barcode' }); return; }
-    out.innerHTML = '<p class="muted small">Suche Produkt …</p>';
-    const off = await serverProduct(code);
+    out.innerHTML = '<p class="muted small">Suche Produkt in Open Food Facts …</p>';
+    const res = await serverProduct(code);
+    const off = res && !res.error ? res : null;
     if (off) {
       sh.close();
       foodForm({ name: off.name || '', brand: off.brand || null, gtin: code, unit: /ml/i.test(String(off.per || '')) ? 'ml' : 'g', ...Object.fromEntries(NUTRIENTS.map(n => [n.k, typeof off[n.k] === 'number' && off[n.k] >= 0 ? off[n.k] : null])),
-        servings: off.serving_g > 0 ? [{ label: 'Portion', g: off.serving_g }] : [], source: 'Open Food Facts (Herstellerangaben, ODbL)',
+        servings: offServings(off), source: 'Open Food Facts (Herstellerangaben, ODbL)',
         _note: `Gefunden in Open Food Facts (von Freiwilligen erfasste Herstellerangaben, Lizenz ODbL${off.quantity ? `, Packung ${off.quantity}` : ''}). Bitte mit der Verpackung abgleichen – leere Felder sind dort nicht angegeben.` },
       { title: 'Produkt prüfen', onSaved: f => amountSheet(f, { ...ctx, source: 'barcode' }) });
       return;
     }
     const canImg = native() || await aiImages();
-    out.innerHTML = `<div class="card raised stack"><p><b>${esc(code)}</b> ist noch nicht in deinen Lebensmitteln.</p>
-      <p class="small muted">STRIVON hat keine eigene Produktdatenbank und erfindet keine Nährwerte. Wähle, wie du das Produkt anlegst:</p>
-      ${canImg ? `<button class="btn block" data-lab>${icon('camera')}Nährwerttabelle fotografieren</button>` : ''}
+    const why = res?.error === 'rate_limited' ? 'Gerade wurden sehr viele Produkte abgefragt – bitte gleich noch einmal versuchen oder das Produkt jetzt selbst anlegen.'
+      : res?.error ? 'Die Produktdatenbank (Open Food Facts) war gerade nicht erreichbar. Erneut versuchen – oder das Produkt jetzt selbst anlegen:'
+        : 'In Open Food Facts gibt es dazu noch keine Nährwerte. STRIVON erfindet keine Werte – leg es einmal an, danach erkennt der Scan es sofort:';
+    out.innerHTML = `<div class="card raised stack"><p><b>${esc(code)}</b> ${res?.error ? 'konnte gerade nicht nachgeschlagen werden.' : 'ist noch nicht in deinen Lebensmitteln.'}</p>
+      <p class="small muted">${esc(why)}</p>
+      ${res?.error ? `<button class="btn block" data-again>${icon('refresh')}Erneut versuchen</button>` : ''}
+      ${canImg ? `<button class="btn ${res?.error ? '' : 'primary '}block" data-lab>${icon('camera')}Nährwerttabelle fotografieren</button>` : ''}
       <button class="btn block" data-man>${icon('edit')}Manuell eintragen</button>
       ${aiAvailable() ? `<button class="btn ghost block" data-web>${icon('search')}Im Web nachschlagen (unbestätigt)</button>` : ''}</div>`;
+    out.querySelector('[data-again]')?.addEventListener('click', () => lookup(code));
     out.querySelector('[data-man]').onclick = () => { sh.close(); foodForm({ gtin: code }, { onSaved: f => amountSheet(f, { ...ctx, source: 'barcode' }) }); };
     out.querySelector('[data-lab]')?.addEventListener('click', () => { sh.close(); cameraSheet(ctx, 'label', { gtin: code }); });
     out.querySelector('[data-web]')?.addEventListener('click', () => webLookup(code, out, ctx, sh));
@@ -253,10 +276,14 @@ function barcodeSheet(ctx, initial = null, warn = '') {
 let lastCamMode = 'meal';
 /** Eigene Kamera mit Rahmen. Nichts wird ohne deine Bestätigung eingetragen. opts.gtin: Etikett zu einem gescannten Barcode. */
 export async function cameraSheet(ctx = { date: localDate(), meal: mealNow() }, startMode = null, { gtin = null } = {}) {
+  const mode = startMode || lastCamMode;
+  // iOS-App: Barcodes mit dem nativen Scanner (viel zuverlässiger als Einzelbilder in der Web-Ansicht)
+  if (mode === 'barcode' && native() && nativeScanner && await nativeScan(ctx)) return;
   const canImg = native() || await aiImages(); // App: Erkennung auf dem iPhone; Web: nur mit Server-KI
   const asFile = b => b instanceof File ? b : new File([b], 'foto.jpg', { type: 'image/jpeg' });
   openCamera({
-    mode: startMode || lastCamMode, ai: canImg,
+    mode, ai: canImg,
+    onBarcodeMode: native() && nativeScanner ? () => nativeScan(ctx).then(ok => { if (!ok) cameraSheet(ctx, 'barcode', { gtin }); }) : undefined,
     onShot: (blob, m) => {
       lastCamMode = m; const file = asFile(blob);
       if (m === 'meal') photoAI(file, ctx);
@@ -293,7 +320,8 @@ async function barcodeFromPhoto(file, ctx, auto) {
     if (kind === 'barcode') {
       const d = String(r.digits || '').replace(/\D/g, '');
       // Ziffern der KI nur mit gültiger Prüfziffer übernehmen
-      if (validGTIN(d)) return barcodeSheet(ctx, d);
+      const g = canonicalGTIN(d);
+      if (g) return barcodeSheet(ctx, g);
       return barcodeSheet(ctx, null, 'Barcode erkannt, aber die Nummer war nicht sicher lesbar. Bitte noch einmal näher fotografieren oder eintippen.');
     }
     toast('Auf dem Foto ist weder eine Mahlzeit noch ein Barcode oder eine Nährwerttabelle zu erkennen.', { type: 'err' });
@@ -336,7 +364,7 @@ async function reviewItems(items, { ctx, source, title, preview = null, notes = 
   try {
     const { rankMatches } = await import('../core/mealcalc.js');
     const own = ownFoods().map(f => ({ ...f, db: 'own' }));
-    for (const it of items) { it._src = source; if (it.match) continue; const c = rankMatches({ name: it.name, state: 'unknown' }, { own, foods: app.foods })[0]; if (c?.fit === 'gut') it.match = c.food; }
+    for (const it of items) { it._src = source; it.g0 ??= it.grams; if (it.match) continue; const c = rankMatches({ name: it.name, state: 'unknown' }, { own, foods: app.foods })[0]; if (c?.fit === 'gut') it.match = c.food; }
   } catch { /* ohne Zuordnung weiter */ }
   const sh = openSheet(`<div class="stack"><p class="note">${source === 'ai_photo' ? 'Schätzung aus dem Foto. Portionsgrößen sind auf Bildern schwer zu erkennen – bitte Mengen prüfen.' : 'Erkannt aus deiner Beschreibung. Werte aus dem Basiskatalog, wo möglich; sonst KI-Schätzung.'}</p>
     ${preview ? `<img src="${preview}" alt="Dein Foto" style="width:100%;max-height:240px;object-fit:cover;border-radius:16px">` : ''}${notes ? `<p class="small muted">${esc(notes)}</p>` : ''}
@@ -363,7 +391,9 @@ async function reviewItems(items, { ctx, source, title, preview = null, notes = 
 }
 function itemSnap(it) {
   if (it.match) return snapshot(it.match);
-  const per = it.grams > 0 ? 100 / it.grams : 0;
+  // KI-Werte gelten für die ursprünglich geschätzte Menge (g0): geänderte Gramm skalieren die Werte mit
+  const base = it.g0 > 0 ? it.g0 : it.grams;
+  const per = base > 0 ? 100 / base : 0;
   const f = { id: uid('aif'), name: it.name, per: 100, unit: 'g', source: `${SRC[it._src] || SRC.ai_text} – KI-Notfallschätzung, keine Datenbank` };
   for (const k of ['kcal', 'protein', 'carbs', 'fat']) f[k] = typeof it[k] === 'number' && per ? round(it[k] * per, 2) : null;
   return snapshot(f);
@@ -563,7 +593,9 @@ async function addSheet(ctx, { q: start = '' } = {}) {
     <button class="es-cam" data-a="camera">${icon('camera')}<span><b>Kamera</b><small>Barcode · Nährwerttabelle · Essen</small></span>${icon('right')}</button>
     <div id="as-list"></div></div>`, { title: `Hinzufügen · ${mealName(ctx.meal)}` });
   const list = sh.el.querySelector('#as-list');
-  const rowF = f => { const p = portionOf(f.servings); return `<button class="li" data-fid="${esc(f.id)}"><span class="grow"><span class="ttl">${esc(f.name)}</span>${favs.has(f.id) ? ' ★' : ''}<br><span class="sub">${f.kcal != null ? `${fmtNum(f.kcal * p.g / (f.per || 100), 0)} kcal` : 'kcal ?'} · 1 ${esc(portionNoun(p.label))} = ${fmtNum(p.g, 0)} ${f.unit || 'g'}${f.brand ? ' · ' + esc(f.brand) : ''}${f._src === 'own' ? ' · Eigenes' : f._src === 'recipe' ? ' · Rezept' : ''}</span></span>${icon('plus')}</button>`; };
+  // „1 Packung Schokolade“: Zeile zeigt die passende Portion (Tafel/Packung) statt der kleinsten
+  const wantOf = () => parseFoodQuery(sh.el.querySelector('#as-q')?.value || '');
+  const rowF = f => { const p = pickServing(f.servings, wantOf().unit) || portionOf(f.servings); return `<button class="li" data-fid="${esc(f.id)}"><span class="grow"><span class="ttl">${esc(f.name)}</span>${favs.has(f.id) ? ' ★' : ''}<br><span class="sub">${f.kcal != null ? `${fmtNum(f.kcal * p.g / (f.per || 100), 0)} kcal` : 'kcal ?'} · 1 ${esc(portionNoun(p.label))} = ${fmtNum(p.g, 0)} ${f.unit || 'g'}${f.brand ? ' · ' + esc(f.brand) : ''}${f._src === 'own' ? ' · Eigenes' : f._src === 'recipe' ? ' · Rezept' : ''}</span></span>${icon('plus')}</button>`; };
   const pool = allFoods();
   const draw = () => {
     const q = sh.el.querySelector('#as-q').value.trim();
@@ -583,7 +615,7 @@ async function addSheet(ctx, { q: start = '' } = {}) {
   sh.el.querySelector('#as-q').oninput = draw;
   sh.el.addEventListener('click', e => {
     const f = e.target.closest('[data-fid]');
-    if (f) { const food = pool.find(x => x.id === f.dataset.fid); sh.close(); amountSheet(food, { ...ctx, source: food._src }); return; }
+    if (f) { const food = pool.find(x => x.id === f.dataset.fid), want = wantOf(); sh.close(); amountSheet(food, { ...ctx, source: food._src, prefer: want }); return; }
     const r = e.target.closest('[data-recent]');
     if (r) { const en = store.get('foodlog', r.dataset.recent); sh.close(); amountSheet({ ...en.food, servings: en.portion ? [en.portion, ...(en.servings || [])] : en.servings, _src: en.source }, { ...ctx, source: en.source }); return; }
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
@@ -597,9 +629,9 @@ async function addSheet(ctx, { q: start = '' } = {}) {
 }
 
 // ------------------------------------------------------------------ Tagesansicht „Essen“
-// Aufbau: Kopf (Kamera · Rezepte · Essensplan · Ideen · Einstellungen) · Wochenleiste · Tag wechseln · Kalorien-Karte
-// · 6 Kacheln (Makros, Ballaststoffe, Zucker, Wasser) · Wasser · Nahrungsergänzung · Mahlzeiten · schwebender „+“-Knopf.
-const MEAL_ICON = { breakfast: '☕', lunch: '🍝', dinner: '🥗', snack: '🍎' };
+// Gestaltung „Tagesprotokoll“: typografisch wie Training – Werkzeugzeile · Tag als große Überschrift · Wochensäulen ·
+// große Restzahl mit Tagesband (Mahlzeiten als Abschnitte, Bewegung schraffiert) · Nährwerte als Zahlenspalten mit Linien ·
+// Wasser-Pegel · Nahrungsergänzung · Mahlzeiten als Zeitleiste mit allen Einträgen · schwebender „+“-Knopf.
 // Aufteilung des Tagesziels, solange keine eigenen Mahlzeit-Ziele gesetzt sind (in den Essen-Einstellungen änderbar).
 const MEAL_SPLIT = { breakfast: 0.3, lunch: 0.4, dinner: 0.25, snack: 0.05 };
 // Richtwerte, solange keine eigenen gesetzt sind: Ballaststoffe 30 g (DGE, Erwachsene); Zucker höchstens 10 % der Energie (WHO, freier Zucker).
@@ -624,15 +656,18 @@ function dayTitle(date) {
   if (date === addDays(t, -1)) return 'Gestern';
   return parseLocalDate(date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
 }
+/** Große Überschrift: Heute · Gestern · Wochentag (diese Woche) · sonst „14. Dez.“ (das volle Datum steht darüber). */
+function bigDay(date) {
+  const t = localDate();
+  if (date === t || date === addDays(t, -1)) return dayTitle(date);
+  return parseLocalDate(date).toLocaleDateString('de-DE', date >= addDays(t, -6) ? { weekday: 'long' } : { day: 'numeric', month: 'short' });
+}
 const plural = (n, one, many) => `${fmtNum(n, 0)} ${n === 1 ? one : many}`;
 
-/** „2.000 Ziel + 500 Bewegung = 2.500 heute“ und – im Defizit – der kurze, ehrliche Hinweis. Nichts wird gesperrt. */
+/** Im Defizit der kurze, ehrliche Hinweis (das Budget selbst steht in der Zahlenzeile darüber). Nichts wird gesperrt. */
 function budgetFootHTML(b, eaten, es, date) {
   if (!b?.goal) return '';
   const isToday = date === localDate(), parts = [];
-  if (b.credited > 0) {
-    parts.push(`<button type="button" class="es-budget tnum" data-act="budget" aria-label="Budget erklärt: ${fmtNum(b.goal, 0)} Ziel plus ${fmtNum(b.credited, 0)} Bewegung gleich ${fmtNum(b.budget, 0)} kcal"><span>${fmtNum(b.goal, 0)} Ziel + ${fmtNum(b.credited, 0)} Bewegung = <b>${fmtNum(b.budget, 0)}</b> ${isToday ? 'heute' : 'Budget'}</span>${icon('info', 'width="14" height="14"')}</button>`);
-  }
   if (b.deficit) {
     parts.push(`<p class="es-defnote">Gesundes Defizit: ${DEFICIT_RANGE[0]}–${DEFICIT_RANGE[1]} kcal unter deinem Bedarf – so kommst du ans Ziel ohne Heißhunger-Attacken.${b.credited > 0 ? '' : ` <button type="button" class="linklike" data-act="budget">Mehr</button>`}</p>`);
     if (b.deficit.big) parts.push(`<p class="es-defnote big">Großes Defizit: Dein Ziel liegt rund ${fmtNum(Math.round(b.deficit.planned / 50) * 50, 0)} kcal unter deinem geschätzten Bedarf.</p>`);
@@ -642,20 +677,50 @@ function budgetFootHTML(b, eaten, es, date) {
   return parts.length ? `<div class="es-kfoot">${parts.join('')}</div>` : '';
 }
 
+/**
+ * Tagesband: ein waagrechtes Band über das Budget, jede Mahlzeit ein eigener Abschnitt (durch Fugen getrennt), Farbe als
+ * Ampel relativ zum Budget. Der Teil des Budgets, der aus Bewegung stammt, ist schraffiert; was über das Budget geht, ragt
+ * rot schraffiert hinaus. Ohne Ziel füllen die Mahlzeiten das Band anteilig.
+ */
+function bandHTML(es, eaten, { goal = null, budget = null, credited = 0 } = {}) {
+  const max = Math.max(budget || 0, eaten, 1), pct = v => `${(Math.max(0, v) / max * 100).toFixed(2)}%`;
+  const frac = budget ? budgetFrac(eaten, budget) : 0, parts = [], said = [];
+  let x = 0;
+  for (const m of MEALS) {
+    const k = totals(es.filter(e => e.meal === m.k)).kcal.value ?? 0;
+    if (k <= 0) continue;
+    said.push(`${mealName(m.k)} ${fmtNum(k, 0)}`);
+    const inside = budget ? Math.max(0, Math.min(k, budget - x)) : k;
+    if (inside > 0) parts.push(`<i class="es-seg" style="left:${pct(x)};width:${pct(inside)}"></i>`);
+    if (k - inside > 0) parts.push(`<i class="es-seg over" style="left:${pct(x + inside)};width:${pct(k - inside)}"></i>`);
+    x += k;
+  }
+  const move = budget && credited > 0 && goal ? `<span class="es-move" style="left:${pct(goal)};width:${pct(budget - goal)}"></span><span class="es-tick" style="left:${pct(goal)}"></span>` : '';
+  const end = budget && eaten > budget ? `<span class="es-tick end" style="left:${pct(budget)}"></span>` : '';
+  const label = `${said.length ? `Mahlzeiten: ${said.join(', ')} kcal` : 'Noch nichts gegessen'}${budget ? `; Budget ${fmtNum(budget, 0)} kcal${credited > 0 ? `, davon ${fmtNum(credited, 0)} durch Bewegung` : ''}` : ''}`;
+  return `<div class="es-band" role="img" aria-label="${esc(label)}" style="--seg:${budget ? ampel(frac) : 'var(--ink)'}">${move}${parts.join('')}${end}</div>`;
+}
+
 function kcalCardHTML(t, goals, es, b, date) {
   const eaten = t.kcal.value ?? 0, goal = goals.kcal || null, part = t.kcal.partial && es.length;
-  const dayType = goals.dayType ? `<span class="es-daytype">${goals.dayType === 'rest' ? 'Ruhetag' : 'Trainingstag'}</span>` : '';
   if (!goal) {
-    return `<div class="card es-kcal"><div class="es-kcal-l"><div class="es-kcal-big tnum">${part ? '≥ ' : ''}${fmtNum(eaten, 0)}</div><span class="es-kicker">Kalorien gegessen</span>${dayType}
-      <button class="btn small" data-act="goals" style="margin-top:10px">${icon('flag')}Ziel festlegen</button></div>
-      <span class="nring es-kring" role="img" aria-label="kein Kalorienziel">${arc(0, 112, 9, 'var(--accent)')}<span class="es-kring-in"><b class="tnum">–</b><small>kein Ziel</small></span></span></div>`;
+    return `<section class="es-sum" aria-label="Kalorien">
+      <div class="es-big"><b class="tnum">${part ? '≥' : ''}${fmtNum(eaten, 0)}</b><span class="es-unit">kcal<br>gegessen</span></div>
+      ${bandHTML(es, eaten)}
+      <div class="es-sumrow"><span class="es-stat"><span class="es-ml">Ziel</span><b>noch keins</b></span>
+        <button class="btn small" data-act="goals">${icon('flag')}Ziel festlegen</button></div></section>`;
   }
-  // Rote Linie = Budget (Ziel + Bewegung): Ampel relativ zum Budget, drüber rot – gesperrt wird nichts.
-  const budget = b?.budget || goal, frac = budgetFrac(eaten, budget);
-  const left = budget - eaten, over = left < 0, what = b?.credited > 0 ? 'Budget' : 'Ziel';
-  return `<div class="card es-kcal"><div class="es-kcal-l"><div class="es-kcal-big tnum">${part ? '≥' : ''}${fmtNum(eaten, 0)}<small>/${fmtNum(budget, 0)}</small></div><span class="es-kicker">Kalorien</span>${dayType}</div>
-    <span class="nring es-kring${over ? ' over' : ''}" role="img" aria-label="${over ? `${fmtNum(-left, 0)} kcal über dem ${what}` : `${part ? 'höchstens ' : ''}${fmtNum(left, 0)} kcal übrig`}">${arc(frac, 112, 9, ampel(frac))}<span class="es-kring-in"><b class="tnum">${over ? fmtNum(-left, 0) : `${part ? '≤' : ''}${fmtNum(left, 0)}`}</b><small>${over ? 'drüber' : 'übrig'}</small></span></span>
-    ${budgetFootHTML(b, eaten, es, date)}</div>`;
+  // Budget = Ziel + Bewegung: Ampel relativ zum Budget, drüber rot – gesperrt wird nichts.
+  const budget = b?.budget || goal, left = budget - eaten, over = left < 0, what = b?.credited > 0 ? 'Budget' : 'Ziel';
+  const big = over ? fmtNum(-left, 0) : `${part ? '≤' : ''}${fmtNum(left, 0)}`;
+  const budgetBtn = `<button type="button" class="es-stat es-budget" data-act="budget" aria-label="${b?.credited > 0 ? `Budget erklärt: ${fmtNum(b.goal, 0)} Ziel plus ${fmtNum(b.credited, 0)} Bewegung gleich ${fmtNum(budget, 0)} kcal` : `Kalorienziel ${fmtNum(budget, 0)} kcal – erklärt`}">
+      <span class="es-ml">${b?.credited > 0 ? (date === localDate() ? 'Budget heute' : 'Budget') : 'Ziel'}${icon('info', 'width="13" height="13"')}</span><b class="tnum">${fmtNum(budget, 0)}</b>
+      <small class="tnum">${b?.credited > 0 ? `${fmtNum(b.goal, 0)} Ziel + ${fmtNum(b.credited, 0)} Bewegung` : b?.on === false ? 'Bewegung nicht angerechnet' : 'plus Bewegung, sobald welche da ist'}</small></button>`;
+  return `<section class="es-sum${over ? ' over' : ''}" aria-label="Kalorien">
+    <div class="es-big" role="img" aria-label="${over ? `${fmtNum(-left, 0)} kcal über dem ${what}` : `${part ? 'höchstens ' : ''}${fmtNum(left, 0)} kcal übrig`}"><b class="tnum">${big}</b><span class="es-unit">kcal<br>${over ? 'über' : 'übrig'}</span></div>
+    ${bandHTML(es, eaten, { goal: b?.goal || goal, budget, credited: b?.credited || 0 })}
+    <div class="es-sumrow"><span class="es-stat"><span class="es-ml">Gegessen</span><b class="tnum">${part ? '≥' : ''}${fmtNum(eaten, 0)}</b><small>${plural(es.length, 'Eintrag', 'Einträge')}</small></span>${budgetBtn}</div>
+    ${budgetFootHTML(b, eaten, es, date)}</section>`;
 }
 
 /** Erklärung zum Budget: Ziel, Bewegung (Quelle), Budget, Regeln – ehrlich, ohne Diagnose. */
@@ -673,81 +738,78 @@ function budgetSheet(date) {
       ${row(left < 0 ? 'Drüber' : 'Übrig', `${fmtNum(Math.abs(left), 0)} kcal`)}
     </ul>
     <p class="small" style="margin-top:12px">Was du dich bewegst, darfst du zusätzlich essen. Gezählt wird die aktive Energie des Tages oder – wenn sie größer ist – die Summe deiner Trainings mit Verbrauch, <b>nie beides</b>: Trainings von Uhr oder Garmin stecken in der aktiven Energie schon drin.</p>
-    <p class="small muted" style="margin-top:8px">Der Ring wird ab 80 % deines Budgets rot; drüber ist nicht gesperrt. Verbrauchswerte von Uhren und Apps sind selbst Schätzungen und eher zu hoch – stockt das Abnehmen, iss nicht jede verbrannte Kalorie wieder auf.</p>
+    <p class="small muted" style="margin-top:8px">Das Tagesband wird ab 80 % deines Budgets rot, der schraffierte Teil ist das, was Bewegung dazugibt; drüber ist nicht gesperrt. Verbrauchswerte von Uhren und Apps sind selbst Schätzungen und eher zu hoch – stockt das Abnehmen, iss nicht jede verbrannte Kalorie wieder auf.</p>
     ${b.deficit ? `<p class="note" style="margin-top:10px"><b>Gesundes Defizit: ${DEFICIT_RANGE[0]}–${DEFICIT_RANGE[1]} kcal</b> unter deinem Bedarf – so kommst du ans Ziel ohne Heißhunger-Attacken. ${b.deficit.planned ? `Dein Ziel liegt rund ${fmtNum(Math.round(b.deficit.planned / 50) * 50, 0)} kcal unter deinem geschätzten Bedarf${b.deficit.big ? ' – das ist ein großes Defizit' : ''}.` : ''}</p>` : ''}
     <p class="tiny" style="margin-top:10px">Allgemeine Faustregeln, keine Ernährungs- oder medizinische Beratung. Ein- und ausschalten: Zahnrad → Ziele &amp; Anzeige → „Verbrannte Kalorien anrechnen“.</p>`, { title: 'Dein Kalorienbudget' });
 }
 
-function tilesHTML(t, goals, es, water, p) {
-  const xg = extraGoals(goals);
-  // Ringfarbe wie eine Ampel (wenig grün, Mitte gelb, kurz vor dem Ziel rot); ohne Ziel gestrichelt, ohne Einträge leer. Wasser bleibt blau.
-  const tile = ({ k, name, emoji, col, val, goal, sub, unit = 'g', dec = 0, max = false, act = '' }) => {
-    const frac = goal ? val / goal : 0, over = max && goal && val > goal;
-    const part = k !== 'water' && t[k]?.partial && es.length;
-    const num = `${part ? '≥' : ''}${fmtNum(val, dec)}`;
-    const ring = k === 'water' ? col : goal ? ampel(frac) : col;
-    return `<${act ? `button type="button" data-act="${act}"` : 'div'} class="card es-tile${over ? ' over' : ''}" aria-label="${esc(name)}: ${num} ${unit}${goal ? `, ${max ? 'höchstens' : 'Ziel'} ${fmtNum(goal, dec)} ${unit}` : ', kein Ziel'}">
-      <span class="nring es-tring" style="color:${goal && val > 0 ? ring : 'var(--ink2)'}">${arc(Math.min(frac, 1), 62, 5, ring, { dashed: !goal })}<span class="es-tring-in"><span class="es-emoji" aria-hidden="true">${emoji}</span><b class="tnum">${num}</b></span></span>
-      <b class="es-tname">${esc(name)}</b><span class="es-tsub">${sub}</span></${act ? 'button' : 'div'}>`;
+/** Nährwerte als Zahlenspalten: oben Eiweiß · Kohlenhydrate · Fett groß, darunter Ballaststoffe · Zucker kleiner; je eine
+ *  dünne Linie in der Farbe des Nährstoffs (ohne Ziel gestrichelt, Zucker über dem Richtwert rot). */
+function tilesHTML(t, goals, es, p) {
+  if (p.showMacros === false) return '';
+  const xg = extraGoals(goals), v = k => t[k]?.value ?? 0;
+  const col = ({ k, name, c, goal, max = false, ref = false, minor = false }) => {
+    // Hauptzahl = was noch fehlt (bzw. bis zur Obergrenze noch geht); darüber „X g über“ – rot nur bei Obergrenzen (Zucker)
+    const val = v(k), part = t[k]?.partial && es.length, frac = goal ? Math.min(1, val / goal) : 0;
+    const left = goal ? goal - val : null, past = goal && left < 0, over = max && past;
+    const num = `${part ? '≥' : ''}${fmtNum(val, 0)}`;
+    const big = !goal ? `${num}<small> g</small>` : past ? `${fmtNum(-left, 0)}<small> g über</small>` : `<small>noch </small>${part ? '≤' : ''}${fmtNum(left, 0)}<small> g</small>`;
+    const kind = max ? 'höchstens' : ref ? 'Richtwert' : 'Ziel';
+    const say = !goal ? `${num} g gegessen, kein Ziel` : past ? `${fmtNum(-left, 0)} g über ${max ? 'der Obergrenze' : 'dem Ziel'} (${num} von ${fmtNum(goal, 0)} g)` : `noch ${part ? 'höchstens ' : ''}${fmtNum(left, 0)} g bis ${max ? 'zur Obergrenze' : 'zum Ziel'} (${num} von ${kind} ${fmtNum(goal, 0)} g)`;
+    return `<div class="es-mac${minor ? ' minor' : ''}${past ? ' past' : ''}${over ? ' over' : ''}${goal ? '' : ' nogoal'}" style="--c:${c}" role="group" aria-label="${esc(name)}: ${say}">
+      <span class="es-ml">${esc(name)}</span><b class="tnum">${big}</b><span class="es-line" aria-hidden="true"><i style="width:${(frac * 100).toFixed(1)}%"></i></span><span class="es-of tnum">${goal ? `${num} von ${max ? '≤ ' : ''}${fmtNum(goal, 0)} g` : 'kein Ziel'}</span></div>`;
   };
-  const tiles = [];
-  if (p.showMacros !== false) {
-    const v = k => t[k]?.value ?? 0;
-    tiles.push(tile({ k: 'protein', name: 'Eiweiß', emoji: '🍗', col: 'var(--m-protein)', val: v('protein'), goal: goals.protein, sub: goals.protein ? `von ${fmtNum(goals.protein, 0)} g` : 'kein Ziel' }));
-    tiles.push(tile({ k: 'carbs', name: 'Kohlenhydrate', emoji: '🍚', col: 'var(--m-carbs)', val: v('carbs'), goal: goals.carbs, sub: goals.carbs ? `von ${fmtNum(goals.carbs, 0)} g` : 'kein Ziel' }));
-    tiles.push(tile({ k: 'fat', name: 'Fett', emoji: '🥑', col: 'var(--m-fat)', val: v('fat'), goal: goals.fat, sub: goals.fat ? `von ${fmtNum(goals.fat, 0)} g` : 'kein Ziel' }));
-    tiles.push(tile({ k: 'fiber', name: 'Ballaststoffe', emoji: '🥦', col: 'var(--es-fiber)', val: v('fiber'), goal: xg.fiber.v, sub: `${xg.fiber.ref ? 'Richtwert ' : 'von '}${fmtNum(xg.fiber.v, 0)} g` }));
-    tiles.push(tile({ k: 'sugar', name: 'Zucker', emoji: '🍬', col: 'var(--es-sugar)', val: v('sugar'), goal: xg.sugar?.v, max: true, sub: xg.sugar ? `höchstens ${fmtNum(xg.sugar.v, 0)} g` : 'kein Richtwert' }));
-  }
-  if (p.water) {
-    const wg = goals.water_ml || p.waterGoal || 2000;
-    tiles.push(tile({ k: 'water', name: 'Wasser', emoji: '💧', col: 'var(--m-water)', val: water / 1000, goal: wg / 1000, unit: 'l', dec: water ? 1 : 0, act: 'waterq', sub: `von ${fmtNum(wg / 1000, 1)} l` }));
-  }
-  if (!tiles.length) return '';
-  const refNote = p.showMacros !== false && (xg.fiber.ref || xg.sugar?.ref);
-  return `<div class="es-tiles">${tiles.join('')}</div>${refNote ? `<p class="tiny es-refnote">Richtwerte: ${[xg.fiber.ref ? 'Ballaststoffe 30 g (DGE)' : '', xg.sugar?.ref ? 'Zucker ≤ 10 % der kcal (WHO)' : ''].filter(Boolean).join(' · ')}. <button class="linklike" data-act="mealset">Ändern</button></p>` : ''}`;
+  const refNote = xg.fiber.ref || xg.sugar?.ref;
+  return `<section class="es-nutr" aria-label="Nährwerte">
+    <div class="es-macros">${col({ k: 'protein', name: 'Eiweiß', c: 'var(--m-protein)', goal: goals.protein })}${col({ k: 'carbs', name: 'Kohlenhydrate', c: 'var(--m-carbs)', goal: goals.carbs })}${col({ k: 'fat', name: 'Fett', c: 'var(--m-fat)', goal: goals.fat })}</div>
+    <div class="es-macros two">${col({ k: 'fiber', name: 'Ballaststoffe', c: 'var(--es-fiber)', goal: xg.fiber.v, ref: xg.fiber.ref, minor: true })}${col({ k: 'sugar', name: 'Zucker', c: 'var(--es-sugar)', goal: xg.sugar?.v, max: true, ref: xg.sugar?.ref, minor: true })}</div>
+    ${refNote ? `<p class="tiny es-refnote">Richtwerte: ${[xg.fiber.ref ? 'Ballaststoffe 30 g (DGE)' : '', xg.sugar?.ref ? 'Zucker ≤ 10 % der kcal (WHO)' : ''].filter(Boolean).join(' · ')}. <button class="linklike" data-act="mealset">Ändern</button></p>` : ''}</section>`;
 }
 
 function entryRow(e, p) {
-  const v = scale(e.food, e.amount);
-  return `<button class="li" data-entry="${esc(e.id)}"><span class="grow"><span class="ttl">${esc(e.food.name)}</span><br><span class="sub">${e.portion?.g > 0 ? `${fmtNum(e.amount / e.portion.g, 2)} ${esc(portionNoun(e.portion.label, e.amount / e.portion.g))} · ` : ''}${fmtNum(e.amount, e.amount < 10 ? 1 : 0)} ${esc(e.food.unit || 'g')}${p.showEnergy ? ` · ${v.kcal == null ? '? kcal' : fmtNum(v.kcal, 0) + ' kcal'}` : ''}${e.est ? ' · Schätzung' : ''}${allergyHit(e.food.name) ? ` · <span style="color:var(--warn-text)">Allergie-Stichwort „${esc(allergyHit(e.food.name))}“?</span>` : ''}</span></span>${icon('edit')}</button>`;
+  const v = scale(e.food, e.amount), energy = p.showEnergy !== false, hit = allergyHit(e.food.name);
+  const amount = `${e.portion?.g > 0 ? `${fmtNum(e.amount / e.portion.g, 2)} ${esc(portionNoun(e.portion.label, e.amount / e.portion.g))} · ` : ''}${fmtNum(e.amount, e.amount < 10 ? 1 : 0)} ${esc(e.food.unit || 'g')}`;
+  const kcal = v.kcal == null ? '?' : fmtNum(v.kcal, 0);
+  return `<button type="button" class="es-item" data-entry="${esc(e.id)}" aria-label="${esc(e.food.name)}, ${amount.replace(/<[^>]+>/g, '')}${energy ? `, ${kcal} kcal` : ''}${e.est ? ', Schätzung' : ''} – bearbeiten">
+    <span class="es-iname">${esc(e.food.name)}</span><span class="es-isub">${amount}${e.est ? ' · Schätzung' : ''}${hit ? ` · <span class="es-warn">Allergie-Stichwort „${esc(hit)}“?</span>` : ''}</span>
+    ${energy ? `<b class="es-ik tnum">${kcal}</b>` : ''}</button>`;
 }
 
-function mealsHTML(date, es, goals, p, open) {
+/** Mahlzeiten als Zeitleiste: Punkt (gefüllt = schon gegessen), Name, kcal (/ Mahlzeit-Ziel), „+“; darunter alle Einträge. */
+function mealsHTML(date, es, goals, p) {
+  const energy = p.showEnergy !== false;
   const rows = MEALS.map(m => {
-    const me = es.filter(e => e.meal === m.k), mt = totals(me), tg = p.showEnergy !== false ? mealTarget(m.k, goals.budget || goals.kcal) : null;
-    const kc = mt.kcal.value ?? 0, isOpen = open.has(m.k);
-    let sub;
-    if (p.showEnergy !== false) sub = `${mt.kcal.partial && me.length ? '≥' : ''}${fmtNum(kc, 0)}${tg ? ` / ${fmtNum(tg.v, 0)}` : ''} kcal`;
-    else sub = me.length ? plural(me.length, 'Eintrag', 'Einträge') : 'Noch nichts';
-    if (p.showEnergy !== false && me.length) sub += ` · ${plural(me.length, 'Eintrag', 'Einträge')}`;
-    const over = tg && kc > tg.v * 1.15;
+    const me = es.filter(e => e.meal === m.k), mt = totals(me), tg = energy ? mealTarget(m.k, goals.budget || goals.kcal) : null;
+    const kc = mt.kcal.value ?? 0, over = tg && kc > tg.v * 1.15, name = esc(mealName(m.k));
+    const pk = `${mt.kcal.partial && me.length ? '≥' : ''}${fmtNum(kc, 0)}`, ml = tg ? tg.v - kc : null;
+    const sub = !energy ? `<small>${me.length ? plural(me.length, 'Eintrag', 'Einträge') : 'noch nichts'}</small>`
+      : !tg ? `${pk}<small> kcal</small>`
+      : `<span class="es-mleft">${ml < 0 ? `${fmtNum(-ml, 0)}<small> über</small>` : `<small>noch </small>${fmtNum(ml, 0)}`}</span><span class="es-mof">${pk} von ${fmtNum(tg.v, 0)} kcal</span>`;
     const yest = !me.length && entriesFor(addDays(date, -1)).some(e => e.meal === m.k);
-    return `<div class="es-meal${isOpen ? ' open' : ''}">
-      <div class="es-mrow" data-act="mtoggle" data-meal="${m.k}">
-        <span class="es-mic" aria-hidden="true">${MEAL_ICON[m.k]}</span>
-        <span class="es-mmain"><span class="es-mline"><button type="button" class="es-mname" data-act="mtoggle" data-meal="${m.k}" aria-expanded="${isOpen}">${esc(mealName(m.k))}</button><button type="button" class="es-pen" data-act="medit" data-meal="${m.k}" aria-label="${esc(mealName(m.k))} umbenennen oder Ziel setzen">${icon('edit')}</button></span>
-          <span class="es-msub tnum${over ? ' over' : ''}">${sub}</span></span>
-        <button type="button" class="es-plus" data-act="add" data-meal="${m.k}" aria-label="${esc(mealName(m.k))}: Essen hinzufügen">${icon('plus')}</button>
-      </div>
-      ${isOpen ? `<div class="es-mbody">${me.length ? `<div class="list">${me.map(e => entryRow(e, p)).join('')}</div>` : '<p class="small muted">Noch nichts eingetragen.</p>'}
-        <div class="row" style="margin-top:6px;gap:6px"><button class="btn small ghost" data-act="add" data-meal="${m.k}">${icon('plus')}Hinzufügen</button>${yest ? `<button class="btn small ghost" data-act="copyy" data-meal="${m.k}">${icon('copy')}Wie gestern</button>` : ''}</div>
-</div>` : ''}
+    return `<div class="es-meal${me.length ? ' has' : ''}">
+      <div class="es-mhead"><span class="es-dot" aria-hidden="true"></span>
+        <h3 class="es-mname">${name}</h3><button type="button" class="es-pen" data-act="medit" data-meal="${m.k}" aria-label="${name} umbenennen oder Ziel setzen">${icon('edit')}</button>
+        <span class="es-mk tnum${over ? ' over' : ''}${tg ? ' two' : ''}"${over ? ` title="deutlich über dem Mahlzeit-Ziel"` : ''}>${sub}</span>
+        <button type="button" class="es-plus" data-act="add" data-meal="${m.k}" aria-label="${name}: Essen hinzufügen">${icon('plus')}</button></div>
+      ${me.length ? `<div class="es-items">${me.map(e => entryRow(e, p)).join('')}</div>`
+        : `<div class="es-mempty"><span>Noch leer</span>${yest ? `<button type="button" class="linklike" data-act="copyy" data-meal="${m.k}">${icon('copy', 'width="14" height="14"')}Wie gestern</button>` : ''}</div>`}
     </div>`;
   }).join('');
-  return `<div class="card es-meals">${rows}</div>`;
+  return `<section class="es-log" aria-labelledby="es-log-h"><div class="es-sechead"><h2 class="es-sec" id="es-log-h">Mahlzeiten</h2><span class="es-ml tnum">${plural(es.length, 'Eintrag', 'Einträge')}</span></div>${rows}</section>`;
 }
 
 const supps = () => store.meta('supplements', []) || [];
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const TIME_OK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** Wasser als Pegel: ein Strich je 250 ml bis zum Ziel (4–16 Striche), gefüllte Striche = getrunken. */
 function waterBarHTML(water, goals, p) {
-  const goal = goals.water_ml || p.waterGoal || 2000;
-  return `<div class="card es-water"><span class="es-wic" aria-hidden="true">${icon('drop')}</span>
-    <button type="button" class="es-wtxt" data-act="waterq" aria-label="Wasser: ${fmtNum(water / 1000, 2)} von ${fmtNum(goal / 1000, 1)} Litern – Menge wählen"><b class="tnum">${fmtNum(water / 1000, water % 1000 ? 2 : 0)} l <small>/ ${fmtNum(goal / 1000, 1)} l</small></b><span>Wasser</span></button>
-    <button type="button" class="es-wbtn" data-act="water" data-d="-250" aria-label="250 ml weniger" ${water ? '' : 'disabled'}>−</button>
-    <button type="button" class="es-wbtn add" data-act="water" data-d="250">+250 ml</button></div>`;
+  const goal = goals.water_ml || p.waterGoal || 2000, n = Math.max(4, Math.min(16, Math.round(goal / 250)));
+  const full = Math.min(n, Math.floor(water / (goal / n) + 1e-9)), wl = goal - water;
+  return `<div class="card es-water">
+    <button type="button" class="es-wtxt" data-act="waterq" aria-label="Wasser: ${wl > 0 ? `noch ${fmtNum(wl / 1000, 2)} Liter bis zum Ziel` : 'Ziel erreicht'}, ${fmtNum(water / 1000, 2)} von ${fmtNum(goal / 1000, 1)} Litern getrunken – Menge wählen"><span class="es-ml">${icon('drop', 'width="13" height="13"')}Wasser</span><b class="tnum">${wl > 0 ? `<small>noch </small>${fmtNum(wl / 1000, wl % 1000 ? 2 : 0)}<small> l</small>` : 'Ziel erreicht'}</b><span class="es-of tnum">${fmtNum(water / 1000, water % 1000 ? 2 : 0)} von ${fmtNum(goal / 1000, 1)} l getrunken</span></button>
+    <span class="es-wlevel" aria-hidden="true">${[...Array(n)].map((_, i) => `<i${i < full ? ' class="on"' : ''}></i>`).join('')}</span>
+    <span class="es-wbtns"><button type="button" class="es-wbtn" data-act="water" data-d="-250" aria-label="250 ml weniger" ${water ? '' : 'disabled'}>−</button><button type="button" class="es-wbtn add" data-act="water" data-d="250">+250 ml</button></span></div>`;
 }
 
 function suppHTML(dm) {
@@ -758,7 +820,7 @@ function suppHTML(dm) {
       <button class="btn small" data-act="suppedit">Einrichten</button><button class="es-rnd sm" data-act="suppoff" aria-label="Ausblenden">${icon('x')}</button></div>`;
   }
   const taken = new Set(dm.supps || []), n = list.filter(s => taken.has(s.id)).length;
-  return `<div class="card es-supp"><div class="es-supp-h"><span class="grow"><b>Nahrungsergänzung</b><span class="muted tnum">${n} von ${list.length} abgehakt</span></span><button class="btn small ghost" data-act="suppedit">${icon('bell')}Einrichten</button></div>
+  return `<div class="card es-supp"><div class="es-supp-h"><span class="grow"><span class="es-ml">Nahrungsergänzung</span><b class="tnum">${n < list.length ? `<small>noch </small>${list.length - n}<small> offen</small>` : 'Alle genommen'}</b><span class="es-of tnum">${n} von ${list.length} genommen</span></span><button class="btn small ghost" data-act="suppedit">${icon('bell')}Einrichten</button></div>
     <div class="es-slist">${list.map(s => {
       const on = taken.has(s.id), rl = remindLabel(s.remind);
       return `<div class="es-sitem${on ? ' on' : ''}"><button type="button" class="es-scheck" data-act="supp" data-id="${esc(s.id)}" aria-pressed="${on}" aria-label="${esc(s.name)} ${on ? 'genommen – Haken entfernen' : 'abhaken'}">${on ? icon('check') : ''}</button>
@@ -898,7 +960,7 @@ function mealEditSheet(k, date) {
   const sh = openSheet(`<form class="stack"><label class="field"><span>Name</span><input class="input" name="n" maxlength="24" value="${esc(cfg.name || '')}" placeholder="${esc(def)}"></label>
     <label class="field"><span>Ziel (kcal, optional)</span><input class="input" name="k" inputmode="numeric" value="${cfg.kcal || ''}" placeholder="${split ? `Aufteilung: ${fmtNum(split.v, 0)}` : 'kein Tagesziel gesetzt'}"></label>
     <p class="tiny">Leer lassen = ${Math.round(MEAL_SPLIT[k] * 100)} % deines Tagesziels.</p>
-    <div class="row between"><button type="button" class="btn ghost small" data-reset>Zurücksetzen</button><button class="btn primary">Speichern</button></div></form>`, { title: `${MEAL_ICON[k]} ${mealName(k)}` });
+    <div class="row between"><button type="button" class="btn ghost small" data-reset>Zurücksetzen</button><button class="btn primary">Speichern</button></div></form>`, { title: mealName(k) });
   const save = (name, kcal) => { const all = { ...mealCfg() }; const o = {}; if (name) o.name = name; if (kcal) o.kcal = kcal; if (Object.keys(o).length) all[k] = o; else delete all[k]; store.setMeta('mealSettings', all); };
   sh.el.querySelector('form').onsubmit = e => {
     e.preventDefault(); const fd = new FormData(e.target);
@@ -914,7 +976,7 @@ function mealSettingsSheet(date) {
   const x = store.meta('nutritionExtraGoals', {}) || {}, gk = goalsFor(date).kcal;
   const sh = openSheet(`<form class="stack">
     <p class="small muted">Name und Ziel je Mahlzeit. Leer = Aufteilung deines Tagesziels${gk ? ` (${fmtNum(gk, 0)} kcal)` : ''}.</p>
-    ${MEALS.map(m => { const c = mealCfg()[m.k] || {}; const s = gk ? Math.round(gk * MEAL_SPLIT[m.k] / 10) * 10 : null; return `<div class="row nowrap" style="gap:8px"><span class="es-mic sm" aria-hidden="true">${MEAL_ICON[m.k]}</span><label class="field grow"><span>Name</span><input class="input" name="n_${m.k}" maxlength="24" value="${esc(c.name || '')}" placeholder="${esc(m.name)}"></label><label class="field" style="width:110px"><span>kcal</span><input class="input" name="k_${m.k}" inputmode="numeric" value="${c.kcal || ''}" placeholder="${s ? fmtNum(s, 0) : '–'}"></label></div>`; }).join('')}
+    ${MEALS.map(m => { const c = mealCfg()[m.k] || {}; const s = gk ? Math.round(gk * MEAL_SPLIT[m.k] / 10) * 10 : null; return `<div class="row nowrap" style="gap:8px"><label class="field grow"><span>Name</span><input class="input" name="n_${m.k}" maxlength="24" value="${esc(c.name || '')}" placeholder="${esc(m.name)}"></label><label class="field" style="width:110px"><span>kcal</span><input class="input" name="k_${m.k}" inputmode="numeric" value="${c.kcal || ''}" placeholder="${s ? fmtNum(s, 0) : '–'}"></label></div>`; }).join('')}
     <h3 style="margin-top:6px">Richtwerte</h3>
     <div class="grid2"><label class="field"><span>Ballaststoffe mind. (g)</span><input class="input" name="fiber" inputmode="numeric" value="${x.fiber || ''}" placeholder="30 (DGE)"></label>
       <label class="field"><span>Zucker höchstens (g)</span><input class="input" name="sugar" inputmode="numeric" value="${x.sugar || ''}" placeholder="${gk ? `${Math.round(gk * SUGAR_REF_SHARE / 4)} (10 % der kcal)` : '10 % der kcal'}"></label></div>
@@ -960,8 +1022,19 @@ function ideasSheet(date) {
 
 export function nutrition(el, param) {
   let date = localDate();
-  const open = new Set();
+  // Nach dem Neuzeichnen den Fokus auf denselben Knopf zurücksetzen (Tastatur, VoiceOver)
+  const focusKey = () => {
+    const a = document.activeElement;
+    if (!a || !el.contains(a) || !a.dataset) return null;
+    const keys = ['act', 'meal', 'd', 'id', 'entry'].filter(k => a.dataset[k] != null);
+    return keys.length ? keys.map(k => `[data-${k}="${CSS.escape(a.dataset[k])}"]`).join('') : null;
+  };
   const draw = () => {
+    const fk = focusKey();
+    render();
+    if (fk) el.querySelector(fk)?.focus({ preventScroll: true });
+  };
+  const render = () => {
     const p = prefs();
     const es = entriesFor(date);
     const t = totals(es);
@@ -977,18 +1050,21 @@ export function nutrition(el, param) {
         <div class="es-chips" role="group" aria-label="Mehr rund ums Essen"><button class="chip" data-act="camera">${icon('camera')}Kamera</button><a class="chip" href="#recipes">${icon('list')}Rezepte</a><a class="chip" href="#essensplan">${icon('food')}Essensplan</a><button class="chip" data-act="ideas">${icon('spark')}Ideen</button></div>
         <button class="es-rnd" data-act="settings" aria-label="Einstellungen: Ziele, Mahlzeiten, Nahrungsergänzung">${icon('settings')}</button>
       </div>
-      ${dayStrip(date)}
-      <div class="es-day" role="group" aria-label="Tag wechseln">
-        <button class="es-rnd" data-act="dprev" aria-label="Vorheriger Tag">${icon('left')}</button>
-        <button class="es-dtitle" data-act="dtoday" aria-label="${esc(dayTitle(date))}, ${plural(es.length, 'Eintrag', 'Einträge')}${isToday ? '' : ' – zurück zu heute'}"><b>${esc(dayTitle(date))}</b><span>${plural(es.length, 'Eintrag', 'Einträge')}</span></button>
-        <button class="es-rnd" data-act="dnext" ${isToday ? 'disabled aria-label="Nächster Tag – Tage in der Zukunft sind gesperrt"' : 'aria-label="Nächster Tag"'}>${icon('right')}${isToday ? `<span class="es-lock" aria-hidden="true">${icon('lock')}</span>` : ''}</button>
+      <div class="es-head">
+        <div class="es-htxt"><span class="es-kick">${esc(parseLocalDate(date).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }))}${goals.dayType ? ` · ${goals.dayType === 'rest' ? 'Ruhetag' : 'Trainingstag'}` : ''}</span>
+          <h2 class="es-h"><button type="button" class="es-dtitle" data-act="dtoday" ${isToday ? 'aria-current="date"' : `aria-label="${esc(bigDay(date))} – zurück zu heute"`}>${esc(bigDay(date))}.</button></h2></div>
+        <div class="es-dnav" role="group" aria-label="Tag wechseln">
+          <button class="es-rnd" data-act="dprev" aria-label="Vorheriger Tag">${icon('left')}</button>
+          <button class="es-rnd" data-act="dnext" ${isToday ? 'disabled aria-label="Nächster Tag – Tage in der Zukunft sind gesperrt"' : 'aria-label="Nächster Tag"'}>${icon('right')}</button>
+        </div>
       </div>
+      ${weekBars(date)}
       ${p.showEnergy !== false ? kcalCardHTML(t, goals, es, b, date) : ''}
-      ${tilesHTML(t, goals, es, dm.water_ml || 0, p)}
-      ${es.some(e => NUTRIENTS.slice(0, 4).some(n => e.food[n.k] == null)) ? '<p class="tiny" style="margin-top:8px">≥ = Mindestwert: Einträge ohne vollständige Angaben.</p>' : ''}
-      <div class="es-side">${p.water ? waterBarHTML(dm.water_ml || 0, goals, p) : ''}${p.supps !== false ? suppHTML(dm) : ''}</div>
-      ${mealsHTML(date, es, goals, p, open)}
-      <p class="tiny" style="margin-top:14px">Keine Ernährungsberatung · Werte sind Näherungen.</p>
+      ${tilesHTML(t, goals, es, p)}
+      ${es.some(e => NUTRIENTS.slice(0, 4).some(n => e.food[n.k] == null)) ? '<p class="tiny es-min">≥ = Mindestwert: Einträge ohne vollständige Angaben.</p>' : ''}
+      <div class="es-col">${mealsHTML(date, es, goals, p)}
+        <div class="es-side">${p.water ? waterBarHTML(dm.water_ml || 0, goals, p) : ''}${p.supps !== false ? suppHTML(dm) : ''}</div></div>
+      <p class="tiny es-foot">Keine Ernährungsberatung · Werte sind Näherungen.</p>
       <button type="button" class="es-fab" data-act="fab" aria-label="Essen hinzufügen (${esc(mealName(isToday ? mealNow() : 'snack'))})">${icon('plus')}</button>`;
   };
   if (!mod('nutrition')) { el.innerHTML = `${pageHead('Essen')}<div class="empty">${icon('food')}<p>Das Ernährungsmodul ist ausgeschaltet.</p><a class="btn" href="#einstellungen-bereiche">In Einstellungen aktivieren</a></div>`; return; }
@@ -1004,7 +1080,6 @@ export function nutrition(el, param) {
     day: b => { date = b.dataset.d; draw(); },
     pweek: () => { date = addDays(date, -7); draw(); },
     nweek: () => { const t = localDate(), d = addDays(date, 7); date = d > t ? t : d; draw(); },
-    mtoggle: b => { const k = b.dataset.meal; open.has(k) ? open.delete(k) : open.add(k); draw(); el.querySelector(`.es-mname[data-meal="${k}"]`)?.focus({ preventScroll: true }); },
     medit: b => mealEditSheet(b.dataset.meal, date),
     add: b => addSheet({ date, meal: b.dataset.meal }),
     fab: () => addSheet({ date, meal: date === localDate() ? mealNow() : 'snack' }),

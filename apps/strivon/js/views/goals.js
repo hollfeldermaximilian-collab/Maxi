@@ -9,6 +9,7 @@ import { goalEstimate, guardGoals, NUTRI_GOALS } from '../core/body.js';
 import { askClaudeJSON } from '../platform.js';
 import { aiAvailable, aiErrorText } from './common.js';
 import { goalInputs, bodySheet } from './bodysheet.js';
+import { nutriGoalFor, goalLabel, ALLERGENS, splitAllergies, allergiesText } from '../core/ziele.js';
 
 const KEYS = [['kcal', 'Energie', 'kcal'], ['protein', 'Protein', 'g'], ['carbs', 'Kohlenhydrate', 'g'], ['fat', 'Fett', 'g'], ['water_ml', 'Wasser', 'ml']];
 const LIM = { kcal: [800, 8000], protein: [10, 500], carbs: [0, 1200], fat: [10, 400], water_ml: [500, 8000] };
@@ -28,17 +29,18 @@ function baseLine(inp) {
 
 const macroLine = g => `${fmtNum(g.protein, 0)} g Protein · ${fmtNum(g.carbs, 0)} g KH · ${fmtNum(g.fat, 0)} g Fett · ${fmtNum((g.water_ml || 0) / 1000, 1)} l Wasser`;
 
-async function aiGoals(inp, est, goal) {
+async function aiGoals(inp, est, goal, moderate = false) {
   const np = store.meta('nutritionPrefs', {});
   const data = {
     gewicht_kg: inp.weight, groesse_cm: inp.height, alter: inp.age, geschlecht: inp.sex || 'keine Angabe',
     koerperfett_pct: inp.bodyFat, muskelmasse_kg: inp.muscle, trainingstage_pro_woche: inp.trainingDays,
-    schritte_schnitt: inp.avgSteps, gewichtstrend_kg_pro_woche: inp.perWeek, ziel: NUTRI_GOALS[goal], ernaehrungsweise: np.diet || 'omni'
+    schritte_schnitt: inp.avgSteps, gewichtstrend_kg_pro_woche: inp.perWeek, ziel: NUTRI_GOALS[goal], ernaehrungsweise: np.diet || 'omni',
+    trainingsziele: goalLabel(profile() || {}) || null
   };
   const prompt = `Du legst in einer Fitness-App tägliche Ernährungsziele fest (keine medizinische Beratung, keine Diagnose). Getrennt für Trainingstage und Ruhetage.
 Daten der Person (null = unbekannt): ${JSON.stringify(data)}
 Formel-Richtwert zum Vergleich (Grundumsatz ${est.bmr} kcal, ${est.method}): Trainingstag ${JSON.stringify(est.training)}, Ruhetag ${JSON.stringify(est.rest)}.
-Regeln: nie unter dem Grundumsatz und nie unter 1200 kcal; Defizit höchstens 20 %, Überschuss höchstens 15 %; Protein 1,6–2,2 g je kg (bei hohem Körperfett bezogen auf die fettfreie Masse); Fett mindestens 0,8 g je kg; Rest Kohlenhydrate (an Trainingstagen mehr); Wasser 30–45 ml je kg, an Trainingstagen mehr. Passe den Richtwert begründet an (z. B. Gewichtstrend, Muskelmasse, Ziel), erfinde keine Daten.
+Regeln: nie unter dem Grundumsatz und nie unter 1200 kcal; Defizit höchstens 20 %${moderate ? ' (hier moderat, etwa 10 %, weil die Person zugleich Muskeln aufbauen bzw. stärker werden will)' : ''}, Überschuss höchstens 15 %; Protein 1,6–2,2 g je kg (bei hohem Körperfett bezogen auf die fettfreie Masse); Fett mindestens 0,8 g je kg; Rest Kohlenhydrate (an Trainingstagen mehr); Wasser 30–45 ml je kg, an Trainingstagen mehr. Passe den Richtwert begründet an (z. B. Gewichtstrend, Muskelmasse, Ziel), erfinde keine Daten.
 Antworte NUR mit JSON: {"training":{"kcal":number,"protein":number,"carbs":number,"fat":number,"water_ml":number},"rest":{"kcal":number,"protein":number,"carbs":number,"fat":number,"water_ml":number},"explanation":string (2–4 Sätze, deutsch, du-Form, warum diese Werte),"tips":[string] (höchstens 3 kurze, praktische Tipps),"warnings":[string]}`;
   const r = await askClaudeJSON(prompt, { cache: false });
   const tr = guardGoals(r?.training, { weight: inp.weight, bmrKcal: est.bmr });
@@ -59,8 +61,12 @@ export function goalsSheet() {
   const gm = store.meta('nutritionGoalsMeta', {}) || {};
   const np = store.meta('nutritionPrefs', {});
   const p = prefs();
-  // Trainingsziel „Abnehmen“ → Ernährungsziel „Fett verlieren“ vorgewählt (änderbar)
-  let goal = gm.goal || (profile()?.goal === 'fatloss' ? 'lose' : 'maintain');
+  // Trainingsziele → Ernährungsziel vorgewählt (änderbar): Abnehmen → Fett verlieren (moderat, wenn zugleich Muskelaufbau/Kraft)
+  const ng = nutriGoalFor(profile() || {});
+  let goal = gm.goal || ng.goal;
+  const moderate = () => goal === 'lose' && ng.moderate;
+  const al = splitAllergies(np.allergies, np.allergyTags);
+  let tags = al.tags;
   let result = null;
   const ai = aiAvailable();
   const fields = (pre, src) => `<div class="grid2">${KEYS.map(([k, l, u]) => `<label class="field"><span>${l} (${u})</span><input class="input" name="${pre}${k}" inputmode="numeric" value="${src?.[k] ?? (k === 'water_ml' && pre === 't_' ? (p.waterGoal || '') : '')}" placeholder="kein Ziel"></label>`).join('')}</div>`;
@@ -86,7 +92,8 @@ export function goalsSheet() {
       <label class="switch"><span>Nahrungsergänzung abhaken</span><input type="checkbox" name="ss" ${p.supps !== false ? 'checked' : ''}></label>
       <label class="switch"><span><b>Aus Korrekturen lernen</b><br><span class="tiny">Foto-Analyse merkt sich bestätigte Portionen, Marken, Tellergröße, wiederkehrende Mahlzeiten und gewogene Abweichungen – nur als Hinweis, das Foto hat Vorrang. Aus = Gelerntes wird gelöscht.</span></span><input type="checkbox" name="ml" ${p.mealLearn ? 'checked' : ''}></label>
       <label class="field"><span>Ernährungsweise</span><select class="input" name="diet">${[['omni', 'Alles'], ['vegetarian', 'Vegetarisch'], ['vegan', 'Vegan']].map(([k, l]) => `<option value="${k}" ${np.diet === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <label class="field"><span>Allergie-Stichwörter (kommagetrennt)</span><input class="input" name="all" value="${esc(np.allergies || '')}" placeholder="z. B. Erdnuss, Laktose"></label>
+      <div class="field"><span>Unverträglichkeiten <span class="ob-multi">Mehrere möglich</span></span><div class="chips" id="g-all">${Object.entries(ALLERGENS).map(([k, a]) => `<button type="button" class="chip" data-all="${k}" aria-pressed="${tags.includes(k)}">${esc(a.label)}</button>`).join('')}</div></div>
+      <label class="field"><span>Weitere Stichwörter (kommagetrennt)</span><input class="input" name="all" value="${esc(al.custom.join(', '))}" placeholder="z. B. Kiwi, Koriander"></label>
       <p class="tiny">Stichwörter werden nur mit Lebensmittelnamen abgeglichen. Das ersetzt keine Prüfung der Zutatenliste.</p>
       ${gm.source ? `<p class="tiny">Aktuelle Ziele: ${gm.source === 'ai' ? 'KI-Vorschlag' : gm.source === 'formula' ? 'Formel-Richtwert' : 'selbst eingetragen'}${gm.goal ? ` · ${esc(NUTRI_GOALS[gm.goal] || '')}` : ''}${gm.at ? ` · ${esc(new Date(gm.at).toLocaleDateString('de-DE'))}` : ''}</p>` : ''}
       <button class="btn primary">Speichern</button>
@@ -117,7 +124,7 @@ export function goalsSheet() {
     store.setMeta('nutritionGoalsRest', restOn && r.kcal != null ? r : null);
     const changed = source || (JSON.stringify(t) !== JSON.stringify(g) ? 'manual' : gm.source || 'manual');
     store.setMeta('nutritionGoalsMeta', { ...gm, source: changed, goal, at: source || changed !== gm.source ? new Date().toISOString() : gm.at, explain: result && source ? result.explain || result.explainFormula || '' : gm.explain || '' });
-    store.setMeta('nutritionPrefs', { diet: fd.get('diet') || 'omni', allergies: String(fd.get('all') || '').slice(0, 300) });
+    store.setMeta('nutritionPrefs', { diet: fd.get('diet') || 'omni', allergies: allergiesText(tags, String(fd.get('all') || '')), allergyTags: tags });
     setPrefs({ waterGoal: t.water_ml || p.waterGoal || 2000, showEnergy: !!fd.get('se'), burnCredit: !!fd.get('bc'), showMacros: !!fd.get('sm'), water: !!fd.get('sw'), supps: !!fd.get('ss'), mealLearn: !!fd.get('ml') });
     if (!fd.get('ml') && p.mealLearn) store.setMeta('mealMemory', null);
     sh.close(); toast(source ? 'Ziele übernommen.' : 'Gespeichert.', { type: 'ok' });
@@ -143,12 +150,14 @@ export function goalsSheet() {
   };
   const estimate = () => {
     const inp = goalInputs();
-    const est = goalEstimate({ ...inp, goal });
+    const est = goalEstimate({ ...inp, goal, moderate: moderate() });
     if (!est.ok) { result = { error: est.reason }; render(); return null; }
     if (est.goal !== goal) { goal = est.goal; sh.el.querySelectorAll('[data-goal]').forEach(x => x.setAttribute('aria-pressed', x.dataset.goal === goal)); }
     return { inp, est };
   };
   sh.el.addEventListener('click', async e => {
+    const ab = e.target.closest('[data-all]');
+    if (ab) { const k = ab.dataset.all; tags = tags.includes(k) ? tags.filter(x => x !== k) : [...tags, k]; ab.setAttribute('aria-pressed', tags.includes(k)); return; }
     const gb = e.target.closest('[data-goal]');
     if (gb) { goal = gb.dataset.goal; sh.el.querySelectorAll('[data-goal]').forEach(x => x.setAttribute('aria-pressed', x === gb)); result = null; render(); return; }
     const b = e.target.closest('[data-g]'); if (!b) return;
@@ -163,7 +172,7 @@ export function goalsSheet() {
       const r = estimate(); if (!r) return;
       b.disabled = true; b.classList.add('loading');
       out.innerHTML = '<p class="small muted" style="margin-top:10px">Claude rechnet … (meist 5–20 s)</p>';
-      try { result = { ...(await aiGoals(r.inp, r.est, goal)), explainFormula: r.est.explain }; }
+      try { result = { ...(await aiGoals(r.inp, r.est, goal, moderate())), explainFormula: r.est.explain }; }
       catch (err) { result = { error: aiErrorText(err) }; }
       b.disabled = false; b.classList.remove('loading');
       render(); return;

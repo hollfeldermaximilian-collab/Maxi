@@ -69,9 +69,9 @@ struct TrainingHeuteInhalt: View {
                 HStack(spacing: 12) {
                     Image(systemName: Trainingsart.symbol(tr.typ))
                         .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(erledigt > 0 ? Color.black : Farbe.text)
+                        .foregroundStyle(erledigt > 0 ? Farbe.grund : Farbe.text)
                         .frame(width: 46, height: 46)
-                        .background(Circle().fill(erledigt > 0 ? Color.white : Farbe.flaeche))
+                        .background(Circle().fill(erledigt > 0 ? Farbe.text : Farbe.flaeche))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(tr.titel ?? "Training")
                             .font(.system(size: 19, weight: .bold))
@@ -251,7 +251,7 @@ struct WochenfortschrittInhalt: View {
                             VStack(spacing: 0) {
                                 Spacer(minLength: 0)
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(d == t.datum ? Color.white : Color.white.opacity(minuten[i] > 0 ? 0.55 : 0.14))
+                                    .fill(d == t.datum ? Farbe.text : Farbe.text.opacity(minuten[i] > 0 ? 0.55 : 0.14))
                                     .frame(height: minuten[i] > 0 ? max(6, g.size.height * CGFloat(minuten[i]) / CGFloat(maxi)) : 4)
                             }
                         }
@@ -323,7 +323,7 @@ struct SerieInhalt: View {
                     Text("Level \(level)")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(Farbe.text)
-                    Balken(anteil: drin / noetig, farbe: Color.white, hoehe: 7)
+                    Balken(anteil: drin / noetig, farbe: Farbe.text, hoehe: 7)
                     Text("\(Format.ganz(drin)) / \(Format.ganz(noetig)) XP bis Level \(level + 1)")
                         .font(.system(size: 11, weight: .medium).monospacedDigit())
                         .foregroundStyle(Farbe.leise)

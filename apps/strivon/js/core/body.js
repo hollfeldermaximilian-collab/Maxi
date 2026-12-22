@@ -78,7 +78,7 @@ export const NUTRI_GOALS = { lose: 'Fett verlieren', maintain: 'Gewicht halten',
 
 /**
  * Transparente Richtwerte (ohne KI) für Trainings- und Ruhetage.
- * inp: { weight, height, age, sex:'m'|'f'|null, bodyFat, trainingDays, avgSteps, goal:'lose'|'maintain'|'gain'|'perform' }
+ * inp: { weight, height, age, sex:'m'|'f'|null, bodyFat, trainingDays, avgSteps, goal:'lose'|'maintain'|'gain'|'perform', moderate?: bool (Defizit 10 % statt 15 %) }
  * Gibt { ok:false, reason } wenn Angaben fehlen oder STRIVON bewusst keine Ziele vorschlägt.
  */
 export function goalEstimate(inp) {
@@ -96,7 +96,8 @@ export function goalEstimate(inp) {
   const pal = Math.min(1.9, 1.3 + 0.05 * days + stepAdd);
   const palRest = Math.min(1.8, 1.3 + stepAdd);
   const palTrain = Math.min(2.0, palRest + 0.25);
-  const adj = GOAL_ADJ[goal] ?? 0;
+  // moderat: Abnehmen und zugleich Muskelaufbau/Kraft (mehrere Ziele) → kleineres Defizit
+  const adj = goal === 'lose' && inp.moderate ? -0.1 : GOAL_ADJ[goal] ?? 0;
   const floor = Math.max(1200, Math.round(base.kcal * 1.0));
   const lean = composition(weight, bodyFat)?.lean_kg;
   const protPerKg = goal === 'lose' ? 2.0 : goal === 'gain' ? 1.8 : 1.6;

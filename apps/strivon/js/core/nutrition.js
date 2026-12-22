@@ -48,6 +48,100 @@ export function portionNoun(label, n = 1) {
   return n === 1 ? base : base.replace(/[A-Za-zÄÖÜäöüß]+/g, w => PLURAL[w] || w);
 }
 
+// ---------- Mengenwörter in der Suche („1 Packung Schokolade“, „Schokolade 100 g“, „2 Tafeln …“)
+// Schlüssel wie normalize() sie liefert (ohne Umlaute): „Stück“ → „stuck“, „Tüte“ → „tute“.
+const UNIT_WORDS = { packung: 'packung', packungen: 'packung', pack: 'packung', packg: 'packung', pckg: 'packung', pkg: 'packung', packchen: 'packung',
+  tafel: 'tafel', tafeln: 'tafel', riegel: 'riegel', stuck: 'stuck', stk: 'stuck', rippe: 'rippe', rippen: 'rippe', portion: 'portion', portionen: 'portion',
+  scheibe: 'scheibe', scheiben: 'scheibe', tute: 'tute', tuten: 'tute', beutel: 'beutel', dose: 'dose', dosen: 'dose', flasche: 'flasche', flaschen: 'flasche',
+  becher: 'becher', glas: 'glas', glaser: 'glas', schachtel: 'schachtel', schachteln: 'schachtel', kugel: 'kugel', kugeln: 'kugel', tasse: 'tasse', tassen: 'tasse',
+  el: 'el', tl: 'tl', schale: 'schale', schalen: 'schale' };
+/** Wörter für „die ganze Packung“: eine Tafel Schokolade ist ihre Packung, eine Tüte Chips auch. */
+const PACK_UNITS = new Set(['packung', 'tafel', 'tute', 'beutel', 'dose', 'flasche', 'becher', 'glas', 'schachtel']);
+const NUM_WORDS = { ein: 1, eine: 1, einen: 1, einem: 1, einer: 1, eins: 1, halb: 0.5, halbe: 0.5, halben: 0.5, zwei: 2, drei: 3, vier: 4, funf: 5, sechs: 6 };
+const MASS_UNITS = { g: 1, gr: 1, gramm: 1, kg: 1000, ml: 1, cl: 10, dl: 100, l: 1000, ltr: 1000, liter: 1000 };
+export const isPackUnit = unit => PACK_UNITS.has(unit);
+
+/** Suchtext zerlegen: { q: Lebensmittel ohne Mengenwörter, count, unit (z. B. 'packung'), grams } – fehlt etwas: null. */
+export function parseFoodQuery(raw) {
+  const toks = String(raw || '').toLowerCase().match(/\d+(?:[.,]\d+)?|[^\s\d.,;:()]+/g) || [];
+  const out = { q: '', count: null, unit: null, grams: null };
+  const rest = [];
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i], w = normalize(t);
+    if (/^\d/.test(t)) {
+      const n = Number(t.replace(',', '.')), next = normalize(toks[i + 1] || '');
+      if (MASS_UNITS[next] && n > 0) { out.grams = n * MASS_UNITS[next]; i++; continue; }
+      if ((UNIT_WORDS[next] || (i === 0 && next && !/^\d/.test(next))) && n > 0 && n <= 20 && out.count == null) { out.count = n; continue; }
+      rest.push(t); continue;
+    }
+    if (NUM_WORDS[w] != null && out.count == null && (UNIT_WORDS[normalize(toks[i + 1] || '')] || i === 0)) { out.count = NUM_WORDS[w]; continue; }
+    if (UNIT_WORDS[w] && out.unit == null) { out.unit = UNIT_WORDS[w]; continue; }
+    if (['x', 'von', 'vom', 'mit'].includes(w) && rest.length === 0) continue;
+    rest.push(t);
+  }
+  out.q = rest.join(' ').trim();
+  if (out.grams != null && !(out.grams > 0 && out.grams <= 5000)) out.grams = null;
+  return out;
+}
+
+/** Portion passend zum Mengenwort: „Packung“ findet auch „1 Tafel“, „1 Tüte“ … – sonst null (dann nichts erfinden). */
+export function pickServing(servings, unit) {
+  if (!unit) return null;
+  const list = (servings || []).filter(s => s && Number(s.g) > 0);
+  const words = s => normalize(s.label).split(' ').map(w => UNIT_WORDS[w] || w);
+  return list.find(s => words(s).includes(unit))
+    || (PACK_UNITS.has(unit) ? list.find(s => words(s).some(w => PACK_UNITS.has(w))) : null) || null;
+}
+
+/** Packungsgröße aus der Mengenangabe eines Produkts („100 g“, „4 x 25 g“, „1,5 kg“, „0,33 l“) → { g, n, each } oder null. */
+export function packGrams(quantity) {
+  const s = String(quantity || '').toLowerCase().replace(/(\d),(\d)/g, '$1.$2');
+  const U = '(kg|mg|gramm|gr|g|ml|cl|dl|ltr|liter|l)\\b';
+  const ok = (g, n, each) => (g >= 1 && g <= 5000 ? { g: round(g, 1), n, each: each == null ? null : round(each, 1) } : null);
+  let m = s.match(new RegExp(`(\\d+)\\s*[x×]\\s*(\\d+(?:\\.\\d+)?)\\s*${U}`));
+  if (m && m[3] !== 'mg') { const each = Number(m[2]) * MASS_UNITS[m[3]]; return ok(Number(m[1]) * each, Number(m[1]), each); }
+  m = s.match(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${U}`));
+  if (m && m[2] !== 'mg') return ok(Number(m[1]) * MASS_UNITS[m[2]], 1, null);
+  return null;
+}
+
+/**
+ * Portionen eines Barcode-Produkts (Open Food Facts): „1 Packung“ aus der Mengenangabe, „1 Portion“ aus der
+ * Portionsangabe, bei Mehrfachpackungen „1 Stück“. Reihenfolge = Vorauswahl: kleine Einzelpackung (bis 250 g/ml,
+ * z. B. eine Tafel Schokolade) zuerst – eine Herstellerportion von 3–25 g ist selten „das, was man gegessen hat“.
+ */
+export function offServings(off) {
+  const pack = packGrams(off?.quantity);
+  const sv = Number(off?.serving_g);
+  const packS = pack ? { label: '1 Packung', g: pack.g } : null;
+  const eachS = pack && pack.n > 1 && pack.each ? { label: '1 Stück', g: pack.each } : null;
+  const servS = sv > 0 && sv <= 5000 ? { label: '1 Portion', g: round(sv, 1) } : null;
+  const order = eachS ? [eachS, servS, packS] : packS && packS.g <= 250 ? [packS, servS] : [servS, packS];
+  return order.filter((s, i, all) => s && all.findIndex(x => x && Math.abs(x.g - s.g) < 0.5) === i);
+}
+
+/**
+ * Hinweise im Mengen-Dialog statt stiller falscher Werte:
+ * – sehr kleine Menge eines energiedichten Lebensmittels, obwohl es eine Packung/Tafel gibt (z. B. 1 Rippe = 6 g),
+ * – Energie passt nicht zu den Makros (Atwater: 4·P + 4·KH + 9·F) – z. B. Datenfehler oder kJ/kcal vertauscht.
+ */
+export function portionHints(snap, servings, amount, basis = null) {
+  const out = [];
+  if (!snap) return out;
+  const per = snap.per || 100, k100 = snap.kcal == null ? null : snap.kcal * 100 / per, u = snap.unit || 'g';
+  const wordsOf = label => normalize(label).split(' ').map(w => UNIT_WORDS[w] || w);
+  const big = (servings || []).filter(s => s && Number(s.g) >= 40 && wordsOf(s.label).some(w => PACK_UNITS.has(w))).sort((a, b) => b.g - a.g)[0];
+  const nur = `Das sind nur ${round(amount, 1)} ${u} (≈ ${round(k100 * amount / 100)} kcal).`;
+  if (big && amount > 0 && amount < big.g * 0.2 && k100 != null && k100 >= 250) {
+    out.push(`${nur} Ganze ${portionNoun(big.label)} gegessen? „${big.label}“ wählen (${round(big.g)} ${u} ≈ ${round(k100 * big.g / 100)} kcal).`);
+  } else if (!big && amount > 0 && amount < 10 && k100 != null && k100 >= 350 && basis && wordsOf(basis.label).some(w => w === 'portion' || w === 'stuck')) {
+    // Herstellerportion von wenigen Gramm (z. B. „1 Stück = 3 g“) – leicht mit „die Packung“ verwechselt
+    out.push(`${nur} Ganze Packung gegessen? Auf Gramm wechseln und das Gewicht von der Packung eingeben.`);
+  }
+  for (const w of plausibility(snap)) if (/^Energie|900 kcal/.test(w)) out.push(`Prüfen: ${w}`);
+  return out;
+}
+
 /** Summe über Einträge: { kcal: {value, partial}, ... } – partial = mind. ein Eintrag ohne Angabe. */
 export function totals(entries) {
   const t = {};
@@ -124,7 +218,7 @@ export function plausibility(food) {
   if (sf != null && f != null && sf > f + 0.5) w.push('Gesättigte Fettsäuren sind größer als Fett.');
   if (kcal != null && p != null && c != null && f != null) {
     const est = 4 * p + 4 * c + 9 * f + 2 * (fib || 0);
-    if (Math.abs(est - kcal) > Math.max(40, kcal * 0.25)) w.push(`Energie (${round(kcal)} kcal) passt nicht zu den Makros (≈ ${round(est)} kcal). kJ statt kcal?`);
+    if (Math.abs(est - kcal) > Math.max(40, kcal * 0.25)) w.push(`Energie (${round(kcal)} kcal) passt nicht zu den Makros (≈ ${round(est)} kcal). ${kcal > est ? 'kJ statt kcal?' : 'Bitte mit der Verpackung abgleichen.'}`);
   }
   if (kcal != null && kcal > 900) w.push('Mehr als 900 kcal pro 100 g ist unplausibel.');
   return w;
@@ -136,7 +230,14 @@ export const KJ_PER_KCAL = 4.184;
 export function normalize(s) {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
+/** Suche; findet die ganze Eingabe nichts, wird ohne Mengenwörter gesucht („1 Packung Schokolade“ → „Schokolade“). */
 export function searchFoods(q, foods, limit = 30) {
+  const hits = rankFoods(q, foods, limit);
+  if (hits.length) return hits;
+  const p = parseFoodQuery(q);
+  return p.q && normalize(p.q) !== normalize(q) ? rankFoods(p.q, foods, limit) : [];
+}
+function rankFoods(q, foods, limit) {
   const nq = normalize(q); if (!nq) return [];
   const terms = nq.split(' ');
   const scored = [];

@@ -2,7 +2,7 @@
 // → Tage, Übungen, Sätze, Wiederholungen, Gewicht, Pausen → Abgleich mit dem Übungskatalog.
 // Reine Logik ohne DOM, damit sie in Node testbar ist. Die KI liest nur; gerechnet und
 // zugeordnet wird hier im Code.
-import { estimateDay, DEFAULT_SETS } from './plan.js';
+import { estimateDay, DEFAULT_SETS, IMPORT_WARMUP_MIN } from './plan.js';
 import { WEEKDAYS_LONG } from './util.js';
 
 export const IMPORT_VERSION = 'import-1.0';
@@ -447,7 +447,7 @@ export function buildImportedPlan(parsed, byId, { now = new Date().toISOString()
       });
       exercises.push({ variant_id: v.id, priority: 'core', reason: 'Aus deinem eigenen Plan übernommen', imported_from: it.raw?.slice(0, 120) || it.name, sets, alternatives: (it.match?.alts || []).map(a => a.id).filter(x => x !== v.id).slice(0, 3) });
     }
-    const day = { id: `d${i}`, weekday: wds.weekdays[i], type: 'strength', title: d.title || `Tag ${i + 1}`, warmup_min: 0, exercises, notes: [] };
+    const day = { id: `d${i}`, weekday: wds.weekdays[i], type: 'strength', title: d.title || `Tag ${i + 1}`, warmup_min: IMPORT_WARMUP_MIN, exercises, notes: [] };
     day.est_min = Math.round(estimateDay(day, byId) / 60);
     day.budget_min = Math.max(15, Math.ceil(day.est_min / 5) * 5);
     return day;
@@ -456,7 +456,7 @@ export function buildImportedPlan(parsed, byId, { now = new Date().toISOString()
   if (defaultRest) assumptions.push(`${defaultRest} Übung(en) ohne Pausenangabe: übliche Pause der Übung genutzt.`);
   if (timeAssumed) assumptions.push(`${timeAssumed} Halteübung(en): Zahlen als Sekunden gelesen.`);
   if (unmatched) warnings.push(`${unmatched} Zeile(n) ohne passende Übung ausgelassen.`);
-  assumptions.push('Dauer geschätzt aus Sätzen, Wiederholungen und Pausen – keine Messung.');
+  assumptions.push(`Dauer geschätzt aus Sätzen, Wiederholungen, Pausen, Einrichten und Wechseln plus ${IMPORT_WARMUP_MIN} min Aufwärmen – keine Messung.`);
   const nEx = outDays.reduce((a, d) => a + d.exercises.length, 0);
   const methodName = { text: 'Text', dictation: 'Diktat', photo: 'Foto (KI-gelesen)' }[method] || 'Text';
   return {

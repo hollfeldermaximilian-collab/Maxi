@@ -36,6 +36,10 @@
   display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; transition: opacity .18s ease; }
 #boot.boot .logo-stack { width: auto; height: 104px; color: var(--ink, #fff); }
 #boot.boot .ldb { width: min(240px, 64vw); opacity: 1; }
+/* Start zeigt nur das Logo, mittig – der Balken bleibt unsichtbar und erscheint nur, wenn etwas fehlschlägt (Erneut-Knopf) */
+#boot.boot .ldb:not(.ldb-fail) { display: none; }
+#boot.boot .boot-slow { position: absolute; left: 50%; transform: translateX(-50%); width: min(280px, 80vw);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 56px); }
 #boot.boot.boot-out { opacity: 0; pointer-events: none; }
 /* Vorlauf ohne Skript: Spur füllt sich langsam bis 30 % (HTML/CSS geladen), danach übernimmt loader.js */
 #boot .ldb:not(.ldb-js) .ldb-fill { animation: ldb-pre 5s cubic-bezier(.15, .7, .3, 1) forwards; }

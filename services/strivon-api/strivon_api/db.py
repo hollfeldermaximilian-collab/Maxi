@@ -342,6 +342,13 @@ MIGRATIONS: list[str] = [
     DELETE FROM identities WHERE provider = 'code' AND subject = ANY(ARRAY['ec97ed388c99cbfff5429105b3383be9eb8f53e24194483d10497591107670ce', 'e91cc60f7dc7c00060f377cb0ff02240c82684e048e03d4b64852a584a1bce5f', 'f96067d55f900d3cddbede5191fec912f8a136629e0f3a4127ce113d50badf82', '352c57f69386d4cd00a4e046d86a065683cff03c04f61e67eb3bc70a5ce9ea83']);
     UPDATE codes SET disabled = false WHERE hash = ANY(ARRAY['ec97ed388c99cbfff5429105b3383be9eb8f53e24194483d10497591107670ce', 'e91cc60f7dc7c00060f377cb0ff02240c82684e048e03d4b64852a584a1bce5f', 'f96067d55f900d3cddbede5191fec912f8a136629e0f3a4127ce113d50badf82', '352c57f69386d4cd00a4e046d86a065683cff03c04f61e67eb3bc70a5ce9ea83']);
     """,
+    # 13 – Freunde-Suche: Konten sind per Name und Benutzername auffindbar, bis die Person es im Konto ausschaltet
+    #      (Standard an). Benutzernamen (eindeutig, klein) vergibt benutzername.py beim Start bzw. beim Anlegen.
+    """
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS auffindbar boolean NOT NULL DEFAULT true;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS benutzername text;
+    CREATE UNIQUE INDEX IF NOT EXISTS users_benutzername ON users(benutzername);
+    """,
 ]
 # Ab dieser Migration werden aktive Konten je Tag gezählt (Admin-Panel: ältere Tage ohne Wert)
 AKTIV_TAGE_VERSION = 11

@@ -1,19 +1,32 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 
-// Monolith-Bausteine der Widgets: schwarzer Grund, weiße Schrift, Ampel-Ringe wie in der App
+// Monolith-Bausteine der Widgets – Farben wie in der App (css/app.css): dunkel #050505 mit heller Schrift,
+// hell weiß mit fast schwarzer Schrift (folgt der Darstellung des iPhones). Ampel-Ringe wie in der App
 // (wenig = grün, Mitte = gelb, kurz vor dem Ziel oder drüber = rot), gestrichelt ohne Ziel.
 
+/// Farbe, die sich nach hell/dunkel richtet (Hex-Werte wie die CSS-Variablen der App).
+private func wechsel(_ dunkel: UInt32, _ hell: UInt32, alpha: CGFloat = 1) -> Color {
+    func ui(_ v: UInt32) -> UIColor {
+        UIColor(red: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
+                blue: CGFloat(v & 0xFF) / 255, alpha: alpha)
+    }
+    let d = ui(dunkel), h = ui(hell)
+    return Color(UIColor { $0.userInterfaceStyle == .light ? h : d })
+}
+
 enum Farbe {
-    static let grund = Color.black
-    static let text = Color.white
-    static let leise = Color.white.opacity(0.58)
-    static let spur = Color.white.opacity(0.14)
-    static let flaeche = Color.white.opacity(0.10)
-    static let gruen = Color(red: 0x22 / 255, green: 0xC5 / 255, blue: 0x5E / 255)
-    static let gelb = Color(red: 0xFA / 255, green: 0xCC / 255, blue: 0x15 / 255)
-    static let rot = Color(red: 0xEF / 255, green: 0x44 / 255, blue: 0x44 / 255)
-    static let wasser = Color(red: 0x38 / 255, green: 0xBD / 255, blue: 0xF8 / 255)
+    static let grund = wechsel(0x050505, 0xFFFFFF)
+    static let text = wechsel(0xF5F5F5, 0x0A0A0B)
+    static let leise = wechsel(0x9C9C9C, 0x5C5C61)
+    static let spur = wechsel(0xF5F5F5, 0x0A0A0B, alpha: 0.14)
+    static let flaeche = wechsel(0xF5F5F5, 0x0A0A0B, alpha: 0.08)
+    static let linie = wechsel(0xF5F5F5, 0x0A0A0B, alpha: 0.10)
+    static let gruen = wechsel(0x22C55E, 0x16A34A)
+    static let gelb = wechsel(0xFACC15, 0xCA8A04)
+    static let rot = wechsel(0xEF4444, 0xDC2626)
+    static let wasser = wechsel(0x38BDF8, 0x0284C7)
 
     static func ampel(_ anteil: Double) -> Color {
         anteil >= 0.8 ? rot : anteil >= 0.4 ? gelb : gruen
@@ -62,7 +75,7 @@ enum Ziel {
 }
 
 extension View {
-    /// Schwarzer Hintergrund: ab iOS 17 als Widget-Hintergrund (mit Systemrändern), davor mit eigenem Rand.
+    /// Monolith-Hintergrund (dunkel bzw. weiß): ab iOS 17 als Widget-Hintergrund (mit Systemrändern), davor mit eigenem Rand.
     @ViewBuilder func monolith() -> some View {
         if #available(iOS 17.0, *) {
             self.containerBackground(for: .widget) { Farbe.grund }
@@ -89,7 +102,7 @@ struct Ring: View {
                         .rotationEffect(.degrees(-90))
                 }
             } else {
-                Circle().stroke(Color.white.opacity(0.32), style: StrokeStyle(lineWidth: max(1.5, dicke * 0.28), dash: [3, 4]))
+                Circle().stroke(Farbe.text.opacity(0.32), style: StrokeStyle(lineWidth: max(1.5, dicke * 0.28), dash: [3, 4]))
             }
         }
         .padding(dicke / 2)
@@ -165,6 +178,7 @@ struct Kennzahl: View {
     var einheit: String = ""
     var text: String
     var groesse: CGFloat = 22
+    var farbe: Color = Farbe.text
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -174,7 +188,7 @@ struct Kennzahl: View {
                     Text(einheit).font(.system(size: max(10, groesse * 0.5), weight: .semibold)).foregroundStyle(Farbe.leise)
                 }
             }
-            .foregroundStyle(Farbe.text)
+            .foregroundStyle(farbe)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             Text(text).font(.system(size: 11, weight: .medium)).foregroundStyle(Farbe.leise).lineLimit(1).minimumScaleFactor(0.8)
@@ -182,7 +196,8 @@ struct Kennzahl: View {
     }
 }
 
-/// Schnellknopf (eigener Link): hell = Hauptaktion, dunkel = zweite Aktion.
+/// Schnellknopf (eigener Link): hell = Hauptaktion (Fläche in Schriftfarbe, umgekehrt beschriftet), sonst leise Fläche.
+/// Senkrecht: Symbol oben, Titel darunter (mit „\n“ zweizeilig); waagrecht: Symbol und Titel nebeneinander.
 struct Schnellknopf: View {
     var titel: String
     var symbol: String
@@ -196,23 +211,32 @@ struct Schnellknopf: View {
                 if waagrecht {
                     HStack(spacing: 6) {
                         Image(systemName: symbol).font(.system(size: 14, weight: .semibold))
-                        Text(titel).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(titel.replacingOccurrences(of: "\n", with: " "))
+                            .font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                     }
                 } else {
-                    VStack(spacing: 3) {
-                        Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
-                        Text(titel).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Image(systemName: symbol).font(.system(size: 17, weight: .semibold))
+                        Spacer(minLength: 2)
+                        Text(titel)
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.75)
+                            .multilineTextAlignment(.leading)
                     }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
-            .foregroundStyle(hell ? Color.black : Farbe.text)
+            .foregroundStyle(hell ? Farbe.grund : Farbe.text)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(hell ? Color.white : Farbe.flaeche))
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(hell ? Farbe.text : Farbe.flaeche))
         }
     }
 }
 
-/// Kalorienring mit Text in der Mitte: übrig (Ampel) bzw. drüber; ohne Ziel gegessene kcal, gestrichelt.
+/// Kalorienring: große Zahl „übrig“ (Ampel) bzw. „über“ (rot); ohne Ziel gegessene kcal, gestrichelt.
 struct KalorienRing: View {
     var gegessen: Double
     var ziel: Double?
@@ -224,17 +248,18 @@ struct KalorienRing: View {
         let z = ziel ?? 0
         let anteil = hatZiel ? gegessen / z : 0
         let rest = z - gegessen
+        let ueber = hatZiel && rest < 0
         ZStack {
-            Ring(anteil: hatZiel ? anteil : nil, farbe: Farbe.ampel(anteil), dicke: dicke)
+            Ring(anteil: hatZiel ? anteil : nil, farbe: ueber ? Farbe.rot : Farbe.ampel(anteil), dicke: dicke)
             VStack(spacing: 0) {
                 Text(Format.ganz(hatZiel ? abs(rest) : gegessen))
-                    .font(.system(size: groesse * 0.22, weight: .bold).monospacedDigit())
-                    .foregroundStyle(Farbe.text)
+                    .font(.system(size: groesse * 0.25, weight: .heavy).monospacedDigit())
+                    .foregroundStyle(ueber ? Farbe.rot : Farbe.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                Text(hatZiel ? (rest >= 0 ? "kcal übrig" : "kcal drüber") : "kcal gegessen")
+                Text(hatZiel ? (ueber ? "kcal über" : "kcal übrig") : "kcal gegessen")
                     .font(.system(size: max(9, groesse * 0.105), weight: .semibold))
-                    .foregroundStyle(Farbe.leise)
+                    .foregroundStyle(ueber ? Farbe.rot : Farbe.leise)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
@@ -244,51 +269,103 @@ struct KalorienRing: View {
     }
 }
 
-/// Makro-Zeile mit kleinem Ring: „62 g übrig“ / „12 g drüber“ / ohne Ziel „45 g gegessen“.
+/// Unterzeile unter dem Kalorienring: Budget, mit Flamme wenn Bewegung dazukommt („von 2.320 kcal“).
+struct BudgetZeile: View {
+    let t: Tagesstand
+
+    var body: some View {
+        let ziel = t.ziele?.kcal ?? 0
+        HStack(spacing: 3) {
+            if ziel > 0 && t.bewegung > 0 {
+                Image(systemName: "flame.fill").font(.system(size: 8.5, weight: .bold))
+            }
+            Text(ziel > 0 ? "von \(Format.ganz(t.kcalBudget ?? ziel)) kcal" : "kein Tagesziel")
+                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(Farbe.leise)
+    }
+}
+
+/// Buchstaben-Marke der Makros (E, K, F) – eigene Typo-Zeichen statt Symbolbildern.
+enum Makro {
+    static func kuerzel(_ name: String) -> String { String(name.prefix(1)).uppercased() }
+}
+
+/// Makro-Zeile: kleiner Ring mit Anfangsbuchstabe, „noch 142 g“ (große Zahl) mit dem Namen darunter; über dem Ziel
+/// rot „12 g über“; ohne Ziel „45 g“ mit „Eiweiß gegessen“.
 struct MakroZeile: View {
     var name: String
     var gegessen: Double
     var ziel: Double?
+    /// Mehr Eiweiß als das Ziel ist kein Problem (grün); bei Kohlenhydraten und Fett zeigt „über“ rot
+    private var ueberFarbe: Color { name == "Eiweiß" ? Farbe.gruen : Farbe.rot }
 
     var body: some View {
         let hatZiel = (ziel ?? 0) > 0
         let z = ziel ?? 0
         let anteil = hatZiel ? gegessen / z : 0
         let rest = z - gegessen
-        HStack(spacing: 7) {
-            Ring(anteil: hatZiel ? anteil : nil, farbe: Farbe.ampel(anteil), dicke: 3.5)
-                .frame(width: 20, height: 20)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(hatZiel ? "\(Format.ganz(abs(rest))) g \(rest >= 0 ? "übrig" : "drüber")" : "\(Format.ganz(gegessen)) g gegessen")
-                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
+        let ueber = hatZiel && rest < 0
+        HStack(spacing: 8) {
+            ZStack {
+                Ring(anteil: hatZiel ? anteil : nil, farbe: ueber ? ueberFarbe : Farbe.ampel(anteil), dicke: 3)
+                Text(Makro.kuerzel(name))
+                    .font(.system(size: 10, weight: .heavy, design: .rounded))
                     .foregroundStyle(Farbe.text)
+            }
+            .frame(width: 26, height: 26)
+            VStack(alignment: .leading, spacing: -1) {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    if hatZiel && !ueber {
+                        Text("noch").font(.system(size: 10, weight: .semibold)).foregroundStyle(Farbe.leise)
+                    }
+                    Text(Format.ganz(hatZiel ? abs(rest) : gegessen))
+                        .font(.system(size: 17, weight: .heavy).monospacedDigit())
+                    Text(ueber ? "g über" : "g").font(.system(size: 11, weight: .semibold))
+                }
+                .foregroundStyle(ueber ? ueberFarbe : Farbe.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                Text(hatZiel ? name : "\(name) gegessen")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Farbe.leise)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text(name).font(.system(size: 10, weight: .medium)).foregroundStyle(Farbe.leise).lineLimit(1)
             }
         }
     }
 }
 
-/// Makro als Balken (groß): Name, „80 / 150 g“, Ampel-Balken.
+/// Makro als Balken (groß): Buchstaben-Marke, Name, „noch 70 g von 150“ bzw. „12 g über“ (rot), Ampel-Balken.
 struct MakroBalken: View {
     var name: String
     var gegessen: Double
     var ziel: Double?
+    /// Mehr Eiweiß als das Ziel ist kein Problem (grün); bei Kohlenhydraten und Fett zeigt „über“ rot
+    private var ueberFarbe: Color { name == "Eiweiß" ? Farbe.gruen : Farbe.rot }
 
     var body: some View {
         let hatZiel = (ziel ?? 0) > 0
-        let anteil = hatZiel ? gegessen / (ziel ?? 1) : 0
+        let z = ziel ?? 0
+        let anteil = hatZiel ? gegessen / z : 0
+        let ueber = hatZiel && gegessen > z
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
+            HStack(spacing: 6) {
+                Text(Makro.kuerzel(name))
+                    .font(.system(size: 9, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Farbe.grund)
+                    .frame(width: 16, height: 16)
+                    .background(Circle().fill(ueber ? ueberFarbe : Farbe.text))
                 Text(name).font(.system(size: 12, weight: .semibold)).foregroundStyle(Farbe.text)
                 Spacer(minLength: 4)
-                Text(hatZiel ? "\(Format.ganz(gegessen)) / \(Format.ganz(ziel ?? 0)) g" : "\(Format.ganz(gegessen)) g · kein Ziel")
+                Text(hatZiel ? (ueber ? "\(Format.ganz(gegessen - z)) g über" : "noch \(Format.ganz(z - gegessen)) g von \(Format.ganz(z))") : "\(Format.ganz(gegessen)) g · kein Ziel")
                     .font(.system(size: 12, weight: .medium).monospacedDigit())
-                    .foregroundStyle(Farbe.leise)
+                    .foregroundStyle(ueber ? ueberFarbe : Farbe.leise)
                     .lineLimit(1)
             }
-            Balken(anteil: hatZiel ? anteil : nil, farbe: Farbe.ampel(anteil))
+            Balken(anteil: hatZiel ? anteil : nil, farbe: ueber ? ueberFarbe : Farbe.ampel(anteil))
         }
     }
 }

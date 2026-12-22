@@ -15,7 +15,7 @@ struct SchrittRing: View {
 
     var body: some View {
         ZStack {
-            Ring(anteil: schritte.map { $0 / max(1, ziel) }, farbe: Color.white, dicke: dicke)
+            Ring(anteil: schritte.map { $0 / max(1, ziel) }, farbe: Farbe.text, dicke: dicke)
             VStack(spacing: 0) {
                 Text(schritte.map { Format.ganz($0) } ?? "–")
                     .font(.system(size: groesse * 0.2, weight: .bold).monospacedDigit())
@@ -151,7 +151,7 @@ struct SchrittBalken: View {
                         VStack(spacing: 0) {
                             Spacer(minLength: 0)
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .fill(d == t.datum ? Color.white : Color.white.opacity((werte[i] ?? 0) >= ziel ? 0.75 : 0.4))
+                                .fill(d == t.datum ? Farbe.text : Farbe.text.opacity((werte[i] ?? 0) >= ziel ? 0.75 : 0.4))
                                 .frame(height: (werte[i] ?? 0) > 0 ? max(4, g.size.height * CGFloat((werte[i] ?? 0) / maxi)) : 3)
                         }
                     }
@@ -313,7 +313,7 @@ struct SchritteKachel: View {
             let ziel = t.schrittziel
             let s = t.health?.schritte
             HStack(spacing: 10) {
-                Ring(anteil: s.map { $0 / ziel }, farbe: Color.white, dicke: 7)
+                Ring(anteil: s.map { $0 / ziel }, farbe: Farbe.text, dicke: 7)
                     .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(s.map { Format.ganz($0) } ?? "–")
@@ -479,6 +479,7 @@ struct EssenUndTraining: WidgetBundle {
     var body: some Widget {
         KalorienWidget()
         KalorienMakrosWidget()
+        KalorienSperrWidget()
         TrainingHeuteWidget()
         TrainingswocheWidget()
         WasserWidget()

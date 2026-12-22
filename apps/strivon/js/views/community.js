@@ -17,6 +17,8 @@ import { loadingBar } from '../loader.js';
 import { avatarHTML, hydrateAvatars, profilbildSheet } from './avatar.js';
 import { chatVerfuegbar, chats as apiChats, chatNeu, setUngelesen, onUngelesen, ungelesen, profilbildLoeschen } from '../core/chatapi.js';
 import { chatTitle, unreadTotal, zeitLabel } from '../core/chat.js';
+import { freundeSuchen, freundeAnfragen, benutzernameSetzen } from '../server.js';
+import { normSuche, trefferAktion, lokaleSuche, wartendeAnfragen, namenMerken } from '../core/freunde.js';
 
 const MAX_POSTS = 40, MAX_COMMENTS = 120, MAX_REACTIONS = 300;
 const REACTIONS = ['👏', '💪', '🔥'];
@@ -38,6 +40,8 @@ async function mutateOwn(c, fn) {
   return next;
 }
 const member = () => !!store.meta('social', {})?.handle && consent('community');
+/** Namenssuche über den Server (findet auch Konten, die der Community noch nicht beigetreten sind). */
+const serverSuche = () => standalone() && !!cap.server?.community && !!cap.uid;
 /** Beigetreten und den aktuellen Community-Regeln zugestimmt – Voraussetzung zum Posten, Teilen und Chatten. */
 export const joined = () => member() && regelnAkzeptiert(store.meta('social', {}));
 /** Person blockieren: aus den Freunden nehmen und auf die eigene Sperrliste setzen (auch aus dem Chat heraus). */
@@ -150,6 +154,7 @@ function myProgress(ch) {
 // ------------------------------------------------------------------ Ansicht
 export function community(el, param) {
   let tab = param === 'chats' ? 'chats' : 'feed', data = null, loading = false, error = null, isMod = false, bar = null, chatList = null, chatErr = null;
+  let suchQ = '', suchT = 0, suchNr = 0, anfragenInfo; // Freunde-Suche; offene Anfragen vor dem Beitritt (einmal geladen)
   const s = () => store.meta('social', {});
 
   async function load() {
@@ -202,18 +207,27 @@ export function community(el, param) {
 
   function joinView() {
     const u = cap.user;
+    const vor = standalone() ? String(cap.server?.user?.name || '').trim().split(/\s+/)[0] || '' : '';
+    const bn = standalone() ? String(cap.server?.user?.benutzername || '') : '';
+    const kurz = bn && !/^mitglied\d*$/.test(bn) ? bn : normSuche(vor).replace(/[^a-z0-9_]/g, '').slice(0, 20);
+    const a = anfragenInfo;
     el.innerHTML = `${pageHead('Freunde', 'Mit Freunden trainieren – freiwillig')}
+      ${a?.anzahl ? `<div class="card tight cf-wait" style="margin-bottom:12px"><p class="small"><b>${esc(a.namen.join(', '))}${a.anzahl > a.namen.length ? ` und ${a.anzahl - a.namen.length} weitere` : ''}</b> ${a.anzahl === 1 ? 'möchte' : 'möchten'} mit dir befreundet sein. Tritt der Community bei, um die Anfrage anzunehmen.</p></div>` : ''}
       <div class="card stack"><h2>Community beitreten</h2>
         <p class="small">Profil mit selbst gewähltem Namen. Geteilt wird nur, was du einzeln freigibst – Training, Essen und Gesundheit bleiben privat.</p>
         <p class="note">Wichtig: Profil und Geteiltes sind für alle mit Zugang zu dieser STRIVON-Instanz lesbar; „Freunde“ filtert nur deinen Feed. Teile nichts, was nur engste Kontakte sehen sollen.</p>
-        <label class="field"><span>Anzeigename</span><input class="input" id="cj-n" maxlength="40" placeholder="z. B. Alex"></label>
-        <label class="field"><span>Kurzname (zum Finden)</span><input class="input" id="cj-h" maxlength="24" placeholder="z. B. alex_lauft" pattern="[a-z0-9_]{3,24}"></label>
+        <label class="field"><span>Anzeigename</span><input class="input" id="cj-n" maxlength="40" placeholder="z. B. Alex" value="${esc(vor)}"></label>
+        <label class="field"><span>Benutzername (zum Finden)</span><input class="input" id="cj-h" maxlength="20" placeholder="z. B. alex_lauft" autocapitalize="off" autocomplete="off" spellcheck="false" value="${kurz.length >= 3 ? esc(kurz) : ''}"></label>
         <details class="card raised" open><summary><b>Community-Regeln</b></summary>${regelnHTML()}</details>
         <label class="switch"><span>Ich halte mich an die Community-Regeln</span><input type="checkbox" id="cj-r"></label>
         <label class="switch"><span>Ich habe die Hinweise gelesen und möchte beitreten</span><input type="checkbox" id="cj-c"></label>
         <button class="btn primary" data-act="join">Beitreten</button>
         ${!net() ? (standalone() ? '<p class="note warn">Community braucht Konten und einen gemeinsamen Speicher – auf der Webseite noch nicht verfügbar.</p>' : '<p class="note warn">Community braucht die Anmeldung über Claude (gemeinsamer Speicher). Im lokalen Modus nicht verfügbar.</p>') : ''}</div>`;
     if (u?.me) u.me().then(m => { const i = el.querySelector('#cj-n'); if (i && !i.value && m?.name) i.placeholder = `z. B. ${String(m.name).split(' ')[0]}`; }).catch(() => { });
+    if (anfragenInfo === undefined && serverSuche()) {
+      anfragenInfo = null;
+      freundeAnfragen().then(r => { anfragenInfo = r; if (r?.anzahl && !member()) draw(); }).catch(() => { });
+    }
   }
 
   // Schon beigetreten, aber den (neuen) Community-Regeln noch nicht zugestimmt: vor allem anderen einmal fragen
@@ -237,6 +251,8 @@ export function community(el, param) {
       ${bar ? '<div data-ldb-slot></div>' : ''}${loading && !data ? '' : error ? '<button class="btn" data-act="reload">Erneut versuchen</button>' : data ? ({ feed: feedHTML, chats: chatsHTML, friends: friendsHTML, challenges: challengesHTML, plans: plansHTML, mod: modHTML }[tab])() : ''}`;
     if (bar) bar.mount(el.querySelector('[data-ldb-slot]'));
     hydrateAvatars(el);
+    const qi = tab === 'friends' && suchQ ? el.querySelector('#cf-q') : null;
+    if (qi) { qi.value = suchQ; suchen(true); }
   }
 
   function liveStrip() {
@@ -255,7 +271,7 @@ export function community(el, param) {
     for (const [u, d] of Object.entries(data.reactions)) { if (blocked(u)) continue; for (const [k, r] of Object.entries(d.map || {})) (reacts[k] ||= []).push({ u, r }); }
     for (const [u, d] of Object.entries(data.comments)) { if (blocked(u) || !(u === me() || isFriend(u))) continue; for (const c of d.items || []) (comms[c.post] ||= []).push({ ...c, u }); }
     const friendsN = Object.keys(data.social).filter(isFriend).length;
-    return `${liveStrip()}${!friendsN ? `<div class="card tight" style="margin-bottom:12px"><p class="small">Noch keine Freunde. Unter „Freunde“ findest du andere Mitglieder.</p></div>` : ''}
+    return `${liveStrip()}${!friendsN ? `<div class="card tight" style="margin-bottom:12px"><p class="small">Noch keine Freunde. Unter „Freunde“ findest du sie per Name.</p></div>` : ''}
       <div class="row" style="margin-bottom:12px"><button class="btn small" data-act="post">${icon('edit')}Beitrag</button><span class="tiny">Trainings und Aktivitäten teilst du direkt aus der jeweiligen Ansicht.</span></div>
       ${items.length ? items.slice(0, 60).map(p => {
         const k = key(p); const rs = reacts[k] || []; const mine = rs.find(x => x.u === me())?.r; const cs = (comms[k] || []).sort((a, b) => a.at.localeCompare(b.at));
@@ -288,11 +304,12 @@ export function community(el, param) {
     const incoming = ids.filter(id => (data.social[id]?.friends || []).includes(me()) && !(myS().friends || []).includes(id) && !blocked(id));
     const outgoing = ids.filter(id => (myS().friends || []).includes(id) && !(data.social[id]?.friends || []).includes(me()));
     const friends = ids.filter(isFriend);
+    const wartend = serverSuche() ? wartendeAnfragen((myS().friends || []).filter(id => !blocked(id)), data.profiles, store.meta('freunde_namen', {}) || {}) : [];
     const row = (id, btns) => `<div class="li static" data-uid="${esc(id)}">${av(id)}<span class="grow"><span class="ttl">${esc(nameOf(id))}</span><br><span class="sub">@${esc(data.profiles[id]?.handle || '')}</span></span>${btns}</div>`;
-    return `${incoming.length ? `<div class="card"><h3>Anfragen</h3><div class="list">${incoming.map(id => row(id, `<button class="btn small primary" data-act="accept">Annehmen</button><button class="btn small ghost" data-act="block">Blockieren</button>`)).join('')}</div></div>` : ''}
+    return `<div class="card cf-find"><h3>Freunde finden</h3><input class="input" id="cf-q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" placeholder="Name oder @benutzername, z. B. Jonas" aria-label="Freunde per Name suchen" style="margin-top:6px"><div class="list" id="cf-res" aria-live="polite"></div></div>
+      ${incoming.length ? `<div class="card" style="margin-top:12px"><h3>Anfragen</h3><div class="list">${incoming.map(id => row(id, `<button class="btn small primary" data-act="accept">Annehmen</button><button class="btn small ghost" data-act="block">Blockieren</button>`)).join('')}</div></div>` : ''}
       <div class="card" style="margin-top:12px"><h3>Freunde (${friends.length})</h3>${friends.length ? `<div class="list">${friends.map(id => row(id, `<button class="btn small ghost" data-act="unfriend">Entfernen</button>`)).join('')}</div>` : '<p class="small muted">Noch keine.</p>'}</div>
-      ${outgoing.length ? `<div class="card" style="margin-top:12px"><h3>Gesendet</h3><div class="list">${outgoing.map(id => row(id, `<button class="btn small ghost" data-act="unfriend">Zurückziehen</button>`)).join('')}</div></div>` : ''}
-      <div class="card" style="margin-top:12px"><h3>Mitglieder finden</h3><input class="input" id="cf-q" placeholder="Name oder @kurzname" aria-label="Mitglieder suchen" style="margin-top:6px"><div class="list" id="cf-res"></div></div>
+      ${outgoing.length || wartend.length ? `<div class="card" style="margin-top:12px"><h3>Gesendet</h3><div class="list">${outgoing.map(id => row(id, `<button class="btn small ghost" data-act="unfriend">Zurückziehen</button>`)).join('')}${wartend.map(w => `<div class="li static" data-uid="${esc(w.id)}">${avatarHTML(w.id, w.name)}<span class="grow"><span class="ttl">${esc(w.name)}</span><br><span class="sub">Sieht die Anfrage, sobald ${esc(w.name)} der Community beitritt</span></span><button class="btn small ghost" data-act="unfriend">Zurückziehen</button></div>`).join('')}</div></div>` : ''}
       ${(myS().blocked || []).length ? `<div class="card" style="margin-top:12px"><h3>Blockiert</h3><div class="list">${myS().blocked.map(id => row(id, `<button class="btn small ghost" data-act="unblock">Aufheben</button>`)).join('')}</div></div>` : ''}`;
   }
 
@@ -356,10 +373,12 @@ export function community(el, param) {
       if (!el.querySelector('#cj-r').checked) { toast('Bitte bestätige die Community-Regeln.', { type: 'err' }); return; }
       if (!el.querySelector('#cj-c').checked) { toast('Bitte Hinweise bestätigen.', { type: 'err' }); return; }
       if (!n || n.length < 2) { toast('Anzeigename fehlt.', { type: 'err' }); return; }
-      if (!/^[a-z0-9_]{3,24}$/.test(h)) { toast('Kurzname: 3–24 Zeichen a–z, 0–9, _', { type: 'err' }); return; }
+      if (!/^[a-z0-9][a-z0-9._]{1,18}[a-z0-9_]$/.test(h) || h.includes('..')) { toast('Benutzername: 3–20 Zeichen aus a–z, 0–9, Punkt und Unterstrich', { type: 'err' }); return; }
       if (!net()) return;
       const profs = await readColl('profiles');
-      if (Object.entries(profs).some(([id, p]) => id !== net().me && p.handle === h)) { toast('Kurzname schon vergeben.', { type: 'err' }); return; }
+      if (Object.entries(profs).some(([id, p]) => id !== net().me && p.handle === h)) { toast('Benutzername schon vergeben.', { type: 'err' }); return; }
+      // Konto und Community haben denselben @Namen: abweichend gewählt → im Konto ändern (prüft, ob er frei ist)
+      if (serverSuche() && h !== cap.server?.user?.benutzername) { const r = await benutzernameSetzen(h); if (cap.server?.user) cap.server.user.benutzername = r.benutzername; }
       await net().db.doc(`profiles/${net().me}`).set({ uid: net().me, display_name: n, handle: h, updated_at: new Date().toISOString() });
       setConsent('community', true);
       store.setMeta('social', { display_name: n, handle: h, joined_at: new Date().toISOString(), regeln: REGELN_STAND, regeln_at: new Date().toISOString() });
@@ -408,7 +427,12 @@ export function community(el, param) {
       toast('Gemeldet. Du kannst die Person zusätzlich blockieren.', { type: 'ok' });
     },
     accept: withNet(async b => { const id = uidOf(b); await mutateOwn('social', d => ({ ...d, friends: [...new Set([...(d.friends || []), id])], blocked: d.blocked || [] })); grantXP(`friend:${id}`, 'friend_added'); load(); }),
-    add: withNet(async b => { const id = uidOf(b); await mutateOwn('social', d => ({ ...d, friends: [...new Set([...(d.friends || []), id])], blocked: (d.blocked || []).filter(x => x !== id) })); toast('Anfrage gesendet.', { type: 'ok' }); load(); }),
+    add: withNet(async b => {
+      const id = uidOf(b), name = b.closest('[data-name]')?.dataset.name;
+      await mutateOwn('social', d => ({ ...d, friends: [...new Set([...(d.friends || []), id])], blocked: (d.blocked || []).filter(x => x !== id) }));
+      if (name) store.setMeta('freunde_namen', namenMerken(store.meta('freunde_namen', {}), id, name));
+      toast(name && !data?.profiles?.[id] ? `Anfrage gesendet – ${name} sieht sie beim Beitritt zur Community.` : 'Anfrage gesendet.', { type: 'ok' }); load();
+    }),
     unfriend: withNet(async b => { const id = uidOf(b); await mutateOwn('social', d => ({ ...d, friends: (d.friends || []).filter(x => x !== id) })); load(); }),
     block: withNet(async b => { const id = uidOf(b); if (!await confirmDialog(`${nameOf(id)} blockieren? Inhalte, Anfragen und Chat-Nachrichten dieser Person werden dir nicht mehr angezeigt.`, { ok: 'Blockieren', danger: true })) return; await blockieren(id); load(); }),
     unblock: withNet(async b => { const id = uidOf(b); await mutateOwn('social', d => ({ ...d, blocked: (d.blocked || []).filter(x => x !== id) })); load(); }),
@@ -452,12 +476,30 @@ export function community(el, param) {
     await mutateOwn('comments', d => ({ items: [...(d.items || []), { id: uid('c'), post: k, text: text.slice(0, 300), at: new Date().toISOString() }].slice(-MAX_COMMENTS) }));
     inp.value = ''; load();
   }));
+  const trefferHTML = list => list.map(t => `<div class="li static" data-uid="${esc(t.id)}" data-name="${esc(t.name)}">${avatarHTML(t.id, t.name, t.avatar_v)}<span class="grow"><span class="ttl">${esc(t.name)}</span><br><span class="sub">${t.handle ? `@${esc(t.handle)}` : t.mitglied ? '' : 'Noch nicht in der Community'}</span></span>${t.status === 'freund' ? '<span class="pill">Freund</span>' : t.status === 'angefragt' ? '<span class="pill">angefragt</span>' : trefferAktion(t) === 'accept' ? '<button class="btn small primary" data-act="accept">Annehmen</button>' : '<button class="btn small" data-act="add">Anfragen</button>'}</div>`).join('');
+  /** Suche im Reiter „Freunde“: über den Server (mit kurzer Pause beim Tippen), sonst lokal in den Profilen. */
+  function suchen(sofort = false) {
+    const box = el.querySelector('#cf-res'); if (!box) return;
+    const q = normSuche(suchQ); clearTimeout(suchT);
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    if (!serverSuche()) {
+      const res = lokaleSuche(q, data?.profiles || {}, { me: me(), blocked: myS().blocked || [], friends: myS().friends || [], social: data?.social || {} });
+      box.innerHTML = trefferHTML(res) || '<p class="small muted">Niemand gefunden.</p>';
+      hydrateAvatars(box); return;
+    }
+    const nr = ++suchNr;
+    suchT = setTimeout(async () => {
+      if (!box.innerHTML) box.innerHTML = '<p class="small muted">Suche …</p>';
+      try {
+        const r = await freundeSuchen(q); if (nr !== suchNr || !box.isConnected) return;
+        box.innerHTML = trefferHTML(r.treffer || []) || `<p class="small muted">Niemand mit „${esc(suchQ.trim())}“ gefunden. Vielleicht hat die Person die Suche ausgeschaltet.</p>`;
+        hydrateAvatars(box);
+      } catch (err) { if (nr === suchNr && box.isConnected) box.innerHTML = `<p class="small muted">${esc(err?.message || 'Suche gerade nicht möglich.')}</p>`; }
+    }, sofort ? 0 : 300);
+  }
   el.addEventListener('input', e => {
     if (e.target.id !== 'cf-q') return;
-    const q = e.target.value.trim().toLowerCase().replace(/^@/, '');
-    const res = q.length < 2 ? [] : Object.entries(data.profiles).filter(([id, p]) => id !== me() && !blocked(id) && (p.handle?.includes(q) || p.display_name?.toLowerCase().includes(q))).slice(0, 10);
-    el.querySelector('#cf-res').innerHTML = res.map(([id, p]) => `<div class="li static" data-uid="${esc(id)}">${avatarHTML(id, p.display_name, p.avatar_v)}<span class="grow"><span class="ttl">${esc(p.display_name)}</span><br><span class="sub">@${esc(p.handle)}</span></span>${isFriend(id) ? '<span class="pill">Freund</span>' : (myS().friends || []).includes(id) ? '<span class="pill">angefragt</span>' : '<button class="btn small" data-act="add">Anfragen</button>'}</div>`).join('') || (q.length >= 2 ? '<p class="small muted">Niemand gefunden.</p>' : '');
-    hydrateAvatars(el.querySelector('#cf-res'));
+    suchQ = e.target.value; suchen();
   });
 
   draw();

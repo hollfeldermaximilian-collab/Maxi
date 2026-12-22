@@ -184,8 +184,10 @@ function monoStats() {
     const st = streak({ activeDays: [...new Set([...doneSessions().map(x => x.date), ...activities().map(a => a.date)])], plannedWeekdays: p ? p.days.map(d => d.weekday) : [], pauses: store.meta('pauses', []) });
     cells.push(cell(st.days, st.days === 1 ? 'Tag Serie' : 'Tage Serie', '#progress'));
   } else {
-    const kcal = Math.round(totals(entriesFor(t)).kcal.value || 0);
-    cells.push(cell(kcal, 'kcal gegessen'));
+    // Wie beim Essen: was noch übrig ist (Budget = Ziel + Bewegung), drüber als „kcal drüber“; ohne Ziel das Gegessene
+    const kcal = Math.round(totals(entriesFor(t)).kcal.value || 0), g = goalsFor(t);
+    const gk = g.kcal ? Math.round(budgetFor(t, g, { deficit: false })?.budget || g.kcal) : 0;
+    cells.push(gk ? cell(fmtInt(Math.abs(gk - kcal)), kcal <= gk ? 'kcal übrig' : 'kcal drüber') : cell(kcal, 'kcal gegessen'));
   }
   return `<div class="mono-stats">${cells.join('')}</div>`;
 }

@@ -3,7 +3,7 @@
 
 import { hash, deepCopy, WEEKDAYS_LONG } from './util.js';
 
-export const ENGINE_VERSION = 'plan-1.2';
+export const ENGINE_VERSION = 'plan-1.3';
 
 export const GOALS = {
   strength: 'Kraft', hypertrophy: 'Muskelaufbau', fatloss: 'Abnehmen', endurance: 'Ausdauer', general: 'Allgemeine Fitness', hybrid: 'Hybrid'
@@ -131,27 +131,68 @@ function schemeFor(v, slot, profile) {
   }
 }
 
-/** Geschätzte Dauer einer Übung in Sekunden: Setup, Sätze, Pausen, Gerätewechsel. */
-export function estimateExercise(pe, v, prevImplement) {
+/**
+ * Zeitannahmen in Sekunden – so, wie ein Training im Studio wirklich abläuft (keine Messung):
+ * Gerät/Gewicht einrichten, je Satz in Position gehen und Gewicht aufnehmen, vorgegebene Pausen,
+ * Wechsel zur nächsten Übung. Mobility: kurze Wege, kaum Einrichten.
+ */
+export const ZEITEN = {
+  kraft: { setup: 60, prep: 25, prepWarm: 20, change: 90, implSwitch: 30, sideSwitch: 10 },
+  mobility: { setup: 10, prep: 5, prepWarm: 5, change: 15, implSwitch: 0, sideSwitch: 5 },
+  rampUp: 120 // Steigerungssätze vor der ersten schweren Grundübung, wenn der Plan keine Aufwärmsätze enthält
+};
+
+/** Allgemeines Aufwärmen (Minuten) passend zum Zeitbudget: 8–10 min bei normalen Einheiten, kürzer bei Kurz-Workouts. */
+export function warmupMinutes(minutes) {
+  return minutes >= 60 ? 10 : minutes >= 40 ? 8 : minutes >= 30 ? 6 : minutes > 15 ? 3 : 2;
+}
+
+const repRange = s => Array.isArray(s.reps) ? s.reps : [Number(s.reps) || 10, Number(s.reps) || 10];
+
+/** Geschätzte Dauer einer Übung in Sekunden: Einrichten, Sätze, Pausen, Gerätewechsel, Wechsel zur nächsten Übung. */
+export function estimateExercise(pe, v, prevImplement, art = 'kraft') {
   if (!v) return 0;
-  let t = 45; // Setup
-  if (prevImplement && prevImplement !== v.implement) t += 30; // Gerätewechsel
-  const rt = v.rep_time || 4;
+  const Z = ZEITEN[art] || ZEITEN.kraft;
+  let t = Z.setup;
+  if (prevImplement && prevImplement !== v.implement) t += Z.implSwitch;
+  const rt = v.rep_time || 3.5;
+  const uni = v.laterality === 'unilateral';
   pe.sets.forEach((s, i) => {
-    const mid = (s.reps[0] + s.reps[1]) / 2;
+    const [lo, hi] = repRange(s);
+    const mid = (lo + hi) / 2;
     const work = s.unit === 'sec' ? mid : s.unit === 'm' ? mid * 1.2 : mid * rt;
-    const sideMul = v.laterality === 'unilateral' ? 2 : 1;
-    t += work * sideMul + (v.laterality === 'unilateral' ? 10 : 0);
-    if (i < pe.sets.length - 1) t += s.rest; else t += 45; // Übergang
+    t += work * (uni ? 2 : 1) + (uni ? Z.sideSwitch : 0) + (s.type === 'warmup' ? Z.prepWarm : Z.prep);
+    t += i < pe.sets.length - 1 ? (s.rest ?? 90) : Z.change;
   });
   return t;
 }
 
+const schwer = v => v && v.compound && v.load_basis !== 'bodyweight';
+
 export function estimateDay(day, byId) {
-  if (day.type !== 'strength') return (day.endurance?.segments || []).reduce((a, s) => a + s.min * 60, 0);
+  if (day.type !== 'strength' && day.type !== 'mobility') return (day.endurance?.segments || []).reduce((a, s) => a + s.min * 60, 0);
+  const art = day.type === 'mobility' ? 'mobility' : 'kraft';
   let t = day.warmup_min ? day.warmup_min * 60 : 0, prev = null;
-  for (const pe of day.exercises) { const v = byId.get(pe.variant_id); t += estimateExercise(pe, v, prev); prev = v?.implement; }
+  for (const pe of day.exercises) { const v = byId.get(pe.variant_id); t += estimateExercise(pe, v, prev, art); prev = v?.implement; }
+  // Ohne Aufwärmsätze im Plan (z. B. eigener Plan) wärmt man sich vor der ersten schweren Grundübung trotzdem auf
+  if (art === 'kraft' && !day.exercises.some(pe => pe.sets.some(s => s.type === 'warmup'))
+    && day.exercises.some(pe => schwer(byId.get(pe.variant_id)))) t += ZEITEN.rampUp;
   return t;
+}
+
+export const IMPORT_WARMUP_MIN = 8;
+
+/** Gespeicherte Schätzungen (est_min) neu berechnen – ältere Pläne wurden mit zu knappen Zeiten geschätzt.
+ *  Tage mit unbekannten Übungen behalten ihren Wert. Eigene (importierte) Pläne bekommen 8 min Aufwärmen. */
+export function refreshEstimates(p, byId) {
+  if (!p?.days) return p;
+  for (const d of p.days) {
+    if (d.type !== 'strength' && d.type !== 'mobility') continue;
+    if (!d.exercises?.length || d.exercises.some(pe => !byId.has(pe.variant_id))) continue;
+    if (d.type === 'strength' && p.source === 'import' && !d.warmup_min) d.warmup_min = IMPORT_WARMUP_MIN;
+    d.est_min = Math.round(estimateDay(d, byId) / 60);
+  }
+  return p;
 }
 
 /** Bekannte Grundübungen: werden bevorzugt, damit Pläne vertraut und gut erlernbar bleiben. */
@@ -325,7 +366,7 @@ export function generatePlan(profile, catalog, { seed = 'athvx', now = new Date(
       return { id: `d${i}`, weekday: wd, type: 'mobility', title: 'Mobility', budget_min: minutes, warmup_min: 0, exercises: ex, notes: [] };
     }
     const tpl = TEMPLATES[split[t.idx]];
-    const day = { id: `d${i}`, weekday: wd, type: 'strength', template: split[t.idx], title: tpl.title, budget_min: minutes, warmup_min: minutes >= 30 ? 5 : 3, exercises: [], notes: [] };
+    const day = { id: `d${i}`, weekday: wd, type: 'strength', template: split[t.idx], title: tpl.title, budget_min: minutes, warmup_min: warmupMinutes(minutes), exercises: [], notes: [] };
     const dayUsed = { ids: new Set(), families: new Set() };
     let slots = tpl.slots.slice();
     // Schwerpunkt: zusätzliche optionale Slots für gewählte Muskeln, falls der Tag sie nicht bereits trifft
@@ -427,7 +468,7 @@ export function shortenDay(day, minutes, catalog) {
     d.est_min = segs.reduce((a, s) => a + s.min, 0);
     return { day: d, tradeoffs: [`Alle Abschnitte proportional auf ca. ${d.est_min} min gekürzt.`], factor };
   }
-  if (minutes < 30) d.warmup_min = 3;
+  d.warmup_min = Math.min(d.warmup_min ?? warmupMinutes(minutes), warmupMinutes(minutes));
   const tradeoffs = [];
   fitToBudget(d, byId, tradeoffs);
   d.est_min = Math.round(estimateDay(d, byId) / 60);

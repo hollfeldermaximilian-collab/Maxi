@@ -27,6 +27,8 @@ export const BRANDS = {
   withings: { name: 'Withings', app: 'Withings', direkt: 'withings', health: true, pfad: ['Profil', 'Partner-Apps', 'Health'], such: ['withings', 'health mate', 'healthmate'] },
   suunto: { name: 'Suunto', app: 'Suunto', direkt: null, health: true, pfad: ['Profil', 'Partnerdienste', 'Apple Health'], such: ['suunto'] },
   coros: { name: 'COROS', app: 'COROS', direkt: null, health: true, pfad: ['Profil', 'Einstellungen', 'Drittanbieter-Apps', 'Apple Health'], such: ['coros'] },
+  // Slopes (Ski/Snowboard) hat keine offene Schnittstelle, schreibt Ski-Tage aber als Trainings nach Apple Health
+  slopes: { name: 'Slopes', app: 'Slopes', direkt: null, health: true, pfad: ['Einstellungen', 'Apple Health', 'Trainings sichern'], such: ['slopes', 'consumedbycode'] },
   fitbit: { name: 'Fitbit', app: 'Fitbit', direkt: 'fitbit', health: false, pfad: null, such: ['fitbit'], svg: SI.fitbit, box: '0 0 24 24', farbe: '#00B0B9' }
 };
 export const BRAND_ORDER = Object.keys(BRANDS);

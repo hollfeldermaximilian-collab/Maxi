@@ -81,3 +81,59 @@ def test_mengenbegrenzung_ohne_und_mit_anmeldung(client, off, monkeypatch):
     login_email(client, "a@example.org")
     codes = [client.get("/konto/produkt/40084015").status_code for _ in range(4)]
     assert codes == [200, 200, 200, 429]
+
+
+def test_upce_gtin14_und_varianten():
+    from strivon_api.produkt import canonical, expand_upce, valid_gtin, variants
+    assert expand_upce("04252614") == "042100005264" and valid_gtin("042100005264")
+    assert expand_upce("04252615") is None and expand_upce("40084015") is None
+    assert canonical("0425261-4") == "042100005264"  # UPC-E von kleinen Packungen (z. B. Süßigkeiten)
+    assert canonical("40084015") == "40084015"  # EAN-8 bleibt
+    assert canonical("04006381333931") == "4006381333931"  # GTIN-14 mit führender 0
+    assert canonical("4006381333932") is None
+    assert variants("036000291452") == ["036000291452", "0036000291452"]
+    assert variants("0036000291452") == ["0036000291452", "036000291452"]
+    assert variants("40084015") == ["40084015", "0000040084015"]
+    assert variants("4006381333931") == ["4006381333931"]
+
+
+def test_upce_sucht_als_upc_a(client, off):
+    off.answers["0042100005264"] = {"status": 1, "product": {"product_name": "Kaugummi", "quantity": "14 g",
+                                                             "nutriments": {"energy-kcal_100g": 160}}}
+    p = client.get("/konto/produkt/04252614").json()
+    assert p["found"] is True and p["gtin"] == "042100005264" and p["kcal"] == 160
+    assert [c[0].rsplit("/", 1)[1] for c in off.calls] == ["042100005264.json", "0042100005264.json"]
+
+
+def test_portion_kj_und_getraenk(client, off):
+    # nur pro Portion angegeben → mit Portionsgröße auf 100 g umgerechnet
+    off.answers["4006381333931"] = {"status": 1, "product": {
+        "product_name": "Schokoriegel", "quantity": "4 x 30 g", "serving_quantity": 30,
+        "nutriments": {"energy-kcal_serving": 150, "proteins_serving": 1.5, "fat_serving": 7.2}}}
+    p = client.get("/konto/produkt/4006381333931").json()
+    assert p["kcal"] == 500 and p["protein"] == 5.0 and p["fat"] == 24.0 and p["per"] == "100g"
+    # Energie nur als „energy_100g“ (kJ); Getränk ohne Mengenangabe an der Kategorie erkannt
+    off.answers["5000112637922"] = {"status": 1, "product": {
+        "product_name": "Milch 1,5 %", "categories_tags": ["en:dairies", "en:milks"],
+        "nutriments": {"energy_100g": 197, "energy_unit": "kJ", "proteins_100g": 3.4}}}
+    p = client.get("/konto/produkt/5000112637922").json()
+    assert p["kcal"] == 47 and p["per"] == "100ml" and p["protein"] == 3.4
+    # Werte „wie verkauft“ bei Tabelle pro 100 g
+    off.answers["40084015"] = {"status": 1, "product": {
+        "product_name_en": "Gummy bears", "nutrition_data_per": "100g", "quantity": "200 g",
+        "nutriments": {"energy-kcal": 343, "sugars": 46}}}
+    p = client.get("/konto/produkt/40084015").json()
+    assert p["name"] == "Gummy bears" and p["kcal"] == 343 and p["sugar"] == 46.0
+
+
+def test_alter_fehltreffer_wird_neu_gefragt(client, off):
+    import json
+    from strivon_api import db
+    with db.conn() as c:
+        c.execute("""INSERT INTO produkt_cache(gtin, body, fetched_at) VALUES (%s, %s, now())
+                     ON CONFLICT (gtin) DO UPDATE SET body = excluded.body, fetched_at = now()""",
+                  ("4006381333931", json.dumps({"found": False, "gtin": "4006381333931"})))
+    off.answers["4006381333931"] = {"status": 1, "product": {"product_name": "Gefunden",
+                                                             "nutriments": {"energy-kcal_100g": 100}}}
+    assert client.get("/konto/produkt/4006381333931").json()["found"] is True
+    assert len(off.calls) == 1

@@ -2,7 +2,7 @@
 // Startet die App nach dem ersten Besuch auch ohne Internet. Alle Pfade sind relativ zum Ordner der App,
 // damit es unter „/“ und unter „/strivon/“ gleich funktioniert. Daten der Nutzer:innen liegen nicht hier,
 // sondern im Speicher des Browsers (localStorage) – der Service Worker speichert nur die App-Dateien.
-const VERSION = '5ade303d585f';
+const VERSION = '298d78b66b67';
 const PRECACHE = [
 "./",
 "manifest.webmanifest",
@@ -29,6 +29,7 @@ const PRECACHE = [
 "js/coachfigure.js",
 "js/coachtour.js",
 "js/core/adminstats.js",
+"js/core/barcode.js",
 "js/core/body.js",
 "js/core/chat.js",
 "js/core/chatapi.js",
@@ -39,6 +40,7 @@ const PRECACHE = [
 "js/core/erinnerungen.js",
 "js/core/erkennen.js",
 "js/core/fotos.js",
+"js/core/freunde.js",
 "js/core/gpx.js",
 "js/core/insights.js",
 "js/core/mealcalc.js",
@@ -59,6 +61,7 @@ const PRECACHE = [
 "js/core/widgets.js",
 "js/core/workouts.js",
 "js/core/xp.js",
+"js/core/ziele.js",
 "js/data/exercises.js",
 "js/data/foods.js",
 "js/data/skills.js",

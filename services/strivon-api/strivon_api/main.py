@@ -11,8 +11,8 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import (accounts, admin, chat, codes, community, crypto, data, db, email_login, health, integrations, ki, oidc,
-               passwort, produkt, push)
+from . import (accounts, admin, benutzername, chat, codes, community, crypto, data, db, email_login, freunde, health,
+               integrations, ki, oidc, passwort, produkt, push)
 from .config import settings
 from .security import (NATIVE_ORIGINS, ApiError, check_csrf, clear_session_cookie, current_user, host_of, require_user,
                        rollen, session_raw)
@@ -29,6 +29,7 @@ async def lifespan(app: FastAPI):
         try:
             db.migrate()
             codes.startup()  # Start-Codes (nur Hashes) idempotent übernehmen
+            benutzername.startup()  # Konten ohne Benutzernamen versorgen (Namens-Codes zuerst)
             if s.push_enabled:
                 push.vapid()
             if s.scheduler and s.push_enabled:
@@ -145,7 +146,9 @@ def status(request: Request):
                 code = codes.any_active(c)
                 if u:
                     user = {"id": u["id"], "email": u["email"], "name": u["name"],
-                            "anbieter": accounts.providers_of(c, u["id"]), **rollen(u)}
+                            "anbieter": accounts.providers_of(c, u["id"]), **rollen(u),
+                            "auffindbar": freunde.auffindbar(c, u["id"]),
+                            "benutzername": benutzername.vergeben(c, u["id"])}  # ältere Konten: beim ersten Abruf
         except Exception:  # noqa: BLE001
             log.exception("Status: Datenbank nicht erreichbar")
             return JSONResponse({"verfuegbar": False, "providers": {"google": False, "apple": False, "email": False,
@@ -217,7 +220,8 @@ def export(request: Request):
     user = require_user(request)
     with db.conn() as c:
         c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-        u = c.execute("SELECT id, email, email_verified, name, created_at, last_login_at FROM users WHERE id = %s",
+        u = c.execute("SELECT id, email, email_verified, name, benutzername, auffindbar, created_at, last_login_at "
+                      "FROM users WHERE id = %s",
                       (user["id"],)).fetchone()
         privat = {coll: data.all_docs(c, user["id"], coll) for coll in data.COLLS}
         gemeinsam = {}
@@ -260,5 +264,5 @@ def _fruehere_freischaltungen(c, user_id: str) -> dict | None:
 
 
 for r in (oidc.router, email_login.router, passwort.router, codes.router, data.router, community.router, chat.router,
-          ki.router, push.router, health.router, produkt.router, integrations.router, admin.router):
+          ki.router, push.router, health.router, produkt.router, integrations.router, admin.router, freunde.router):
     app.include_router(r)

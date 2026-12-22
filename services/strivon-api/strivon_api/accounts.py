@@ -75,6 +75,8 @@ def user_for_identity(c, provider: str, subject: str, email: str | None, verifie
         taken = email and c.execute("SELECT 1 FROM users WHERE email = %s", (email,)).fetchone()
         c.execute("INSERT INTO users(id, email, email_verified, name) VALUES (%s, %s, %s, %s)",
                   (uid, None if taken or not verified else email, bool(verified and email and not taken), (name or "")[:120] or None))
+        from .benutzername import vergeben  # spät: benutzername → codes → accounts
+        vergeben(c, uid, name)
     c.execute("INSERT INTO identities(provider, subject, user_id, email) VALUES (%s, %s, %s, %s)",
               (provider, subject, uid, email))
     return uid

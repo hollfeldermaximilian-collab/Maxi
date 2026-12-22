@@ -217,6 +217,9 @@ export const healthHintergrund = an => nativeCall('StrivonNative', 'healthHinter
 export const essenErkennen = bild => nativeCall('StrivonNative', 'essenErkennen', { bild });
 /** Text auf dem Foto lesen → { zeilen:[{text, conf, x, y, w, h}] } (normiert, Ursprung oben links). */
 export const textErkennen = bild => nativeCall('StrivonNative', 'textErkennen', { bild });
+/** Nativer Strichcode-Scanner (AVFoundation) → { code, typ } oder { manuell: true }. Fehler: abgebrochen,
+ *  kamera_verweigert, belegt, unavailable (ältere App-Version ohne Scanner → Web-Kamera nutzen). */
+export const barcodeScannen = () => nativeCall('StrivonNative', 'barcodeScannen');
 
 // ------------------------------------------------------------------ Home-Bildschirm-Widgets (StrivonWidgets)
 /** Datenstand der Widgets (JSON-Text) in den App-Group-Speicher dieses iPhones schreiben; null löscht ihn. Bleibt auf dem Gerät. */

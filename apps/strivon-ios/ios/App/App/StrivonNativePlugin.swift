@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import AVFoundation
 import Capacitor
 import HealthKit
 import AuthenticationServices
@@ -10,8 +11,9 @@ import ImageIO
 import WidgetKit
 
 /// Natives STRIVON-Plugin: Apple Health (nur lesen), „Mit Apple anmelden“,
-/// Web-Anmeldung (ASWebAuthenticationSession), ein kleiner Schlüsselbund-Tresor und die geschützte Anzeige von
-/// Einmal-Fotos aus den Freunde-Chats (EinmalFoto.swift) und der Datenstand für die Home-Bildschirm-Widgets (StrivonWidgets).
+/// Web-Anmeldung (ASWebAuthenticationSession), ein kleiner Schlüsselbund-Tresor, die geschützte Anzeige von
+/// Einmal-Fotos aus den Freunde-Chats (EinmalFoto.swift), der Strichcode-Scanner (BarcodeScanner.swift) und der
+/// Datenstand für die Home-Bildschirm-Widgets (StrivonWidgets).
 /// Vertrag mit der Web-App: siehe docs/IOS.md („Natives Plugin“). Aufruf in JS: registerPlugin('StrivonNative').
 @objc(StrivonNativePlugin)
 public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControllerDelegate,
@@ -32,6 +34,7 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
         CAPPluginMethod(name: "einmalFotoZeigen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "essenErkennen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "textErkennen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "barcodeScannen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "widgetDatenSetzen", returnType: CAPPluginReturnPromise)
     ]
 
@@ -40,6 +43,7 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
     private var appleCall: CAPPluginCall?
     private var webSession: ASWebAuthenticationSession?
     private weak var einmalFoto: EinmalFotoViewController?
+    private weak var scanner: BarcodeScannerViewController?
     private static let hintergrundKey = "strivon.health.hintergrund"
 
     override public func load() {
@@ -334,7 +338,11 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
         case .tennis: return "Tennis"
         case .boxing, .kickboxing: return "Boxen"
         case .climbing: return "Klettern"
-        case .downhillSkiing, .crossCountrySkiing: return "Skifahren"
+        case .downhillSkiing: return "Skifahren"
+        case .crossCountrySkiing: return "Langlauf"
+        case .snowboarding: return "Snowboarden"
+        case .snowSports: return "Wintersport"
+        case .skatingSports: return "Eislaufen"
         default: return "Training"
         }
     }
@@ -536,6 +544,44 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
             } else {
                 zeigen()
             }
+        }
+    }
+
+    // MARK: - Strichcode-Scanner (BarcodeScanner.swift): AVFoundation statt Einzelbildern in der Web-Ansicht
+
+    /// Öffnet den nativen Scanner → { code, typ } · { manuell: true } („Nummer eintippen“) · Fehler „abgebrochen“,
+    /// „kamera_verweigert“, „belegt“, „kamera_fehler“. Es wird kein Bild gespeichert oder verschickt.
+    @objc func barcodeScannen(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if self.scanner != nil {
+                call.reject("Der Scanner ist schon offen.", "belegt")
+                return
+            }
+            let status = AVCaptureDevice.authorizationStatus(for: .video)
+            if status == .denied || status == .restricted {
+                call.reject("Kamera nicht freigegeben. Erlaube sie in den iPhone-Einstellungen unter STRIVON.",
+                            "kamera_verweigert")
+                return
+            }
+            guard var oben = self.bridge?.viewController else {
+                call.reject("Kein Fenster verfügbar.", "nicht_verfuegbar")
+                return
+            }
+            while let darueber = oben.presentedViewController, !darueber.isBeingDismissed { oben = darueber }
+            let ansicht = BarcodeScannerViewController { ergebnis in
+                switch ergebnis {
+                case .code(let code, let typ):
+                    call.resolve(["code": code, "typ": typ])
+                case .manuell:
+                    call.resolve(["manuell": true])
+                case .abgebrochen:
+                    call.reject("Abgebrochen.", "abgebrochen")
+                case .fehler(let text, let code):
+                    call.reject(text, code)
+                }
+            }
+            self.scanner = ansicht
+            oben.present(ansicht, animated: true)
         }
     }
 

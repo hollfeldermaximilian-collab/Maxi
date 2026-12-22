@@ -290,7 +290,7 @@ export function loginView(el) {
 const PROV = { google: 'Google', apple: 'Apple', email: 'E-Mail-Code' };
 
 export function accountView(el) {
-  let push = null, pushErr = null, busy = '';
+  let push = null, pushErr = null, busy = '', nameEdit = false;
   const load = async () => {
     if (!cap.uid || !cap.server) return;
     const S = await server();
@@ -324,6 +324,10 @@ export function accountView(el) {
       ${s.health_import && native() ? `<a class="card link row" href="#applehealth" style="margin-top:12px"><span class="thumb acc">${icon('heart')}</span><span class="grow"><b>Apple Health</b><br><span class="small muted">${native() ? 'Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Trainings direkt aus Apple Health – mit einem Tipp verbinden.' : 'Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Trainings täglich automatisch in dein Konto – Schritt für Schritt einrichten.'}</span></span>${icon('right')}</a>`
         : ''}
 
+      ${s.community ? `<div class="card" style="margin-top:12px">${u.benutzername ? (nameEdit
+        ? `<form id="acc-un" class="stack" style="margin-bottom:14px" novalidate><label class="field"><span>Benutzername</span><input class="input" name="n" value="${esc(u.benutzername)}" maxlength="20" autocapitalize="off" autocomplete="off" spellcheck="false" aria-describedby="acc-un-h"></label><p class="tiny muted" id="acc-un-h">3–20 Zeichen: a–z, 0–9, Punkt und Unterstrich. Muss frei sein.</p><div class="row" style="gap:8px"><button class="btn small primary" ${busy === 'name' ? 'disabled' : ''}>Speichern</button><button class="btn small ghost" type="button" data-act="unab">Abbrechen</button></div></form>`
+        : `<div class="row between" style="gap:10px;margin-bottom:14px"><span class="grow"><b>Benutzername</b><br><span class="acc-handle" style="font-size:1.05rem;font-weight:600;user-select:all">@${esc(u.benutzername)}</span><br><span class="small muted">Gib ihn weiter – Freunde finden dich damit unter „Freunde“.</span></span><button class="btn small" data-act="unedit">Ändern</button></div>`) : ''}<label class="switch"><span><b>In der Freunde-Suche auffindbar</b><br><span class="small muted">Freunde finden dich im Reiter „Freunde“ über deinen Benutzernamen und deinen Vornamen bzw. deinen Namen in der Community – nie über E-Mail-Adresse oder Nachnamen.</span></span><input type="checkbox" id="acc-find" ${u.auffindbar !== false ? 'checked' : ''} ${busy === 'find' ? 'disabled' : ''}></label></div>` : ''}
+
       <div class="card" style="margin-top:12px"><h3>Deine Daten im Konto</h3>
         <p class="small muted" style="margin-top:6px">Verschlüsselt gespeichert, an niemanden weitergegeben, nicht ausgewertet.</p>
         <div class="row" style="margin-top:10px"><button class="btn small" data-act="export">${icon('download')}Konto exportieren (JSON)</button><button class="btn small ghost" data-act="logoutall">Auf allen Geräten abmelden</button></div>
@@ -332,6 +336,8 @@ export function accountView(el) {
 
   const off = delegate(el, {
     sync: async () => { await store.pull(); store.flush(); draw(); },
+    unedit: () => { nameEdit = true; draw(); el.querySelector('#acc-un [name=n]')?.focus(); },
+    unab: () => { nameEdit = false; draw(); },
     logout: async () => {
       if (store.status.pending && !await confirmDialog(`${store.status.pending} Änderung(en) sind noch nicht hochgeladen und gehen beim Abmelden auf diesem Gerät verloren. Trotzdem abmelden?`, { ok: 'Abmelden', danger: true })) return;
       signOut('logout', 'Abgemeldet. Deine Daten bleiben im Konto.');
@@ -363,11 +369,37 @@ export function accountView(el) {
     },
     pushtest: async () => { try { await (await server()).pushTest(); toast('Testnachricht gesendet.', { type: 'ok' }); } catch (e) { toast(errText(e), { type: 'err' }); } }
   });
+  const onFind = async e => {
+    if (e.target.id !== 'acc-find') return;
+    const an = e.target.checked; busy = 'find'; draw();
+    try {
+      await (await server()).auffindbarSetzen(an);
+      if (cap.server?.user) cap.server.user.auffindbar = an;
+      toast(an ? 'Freunde können dich jetzt finden.' : 'Du erscheinst nicht mehr in der Freunde-Suche.', { type: 'ok' });
+    } catch (err) { toast(errText(err), { type: 'err' }); }
+    busy = ''; draw();
+  };
+  const onName = async e => {
+    if (e.target.id !== 'acc-un') return;
+    e.preventDefault();
+    const n = e.target.querySelector('[name=n]').value.trim().toLowerCase().replace(/^@/, '');
+    if (!/^[a-z0-9][a-z0-9._]{1,18}[a-z0-9_]$/.test(n) || n.includes('..')) { toast('3–20 Zeichen aus a–z, 0–9, Punkt und Unterstrich.', { type: 'err' }); return; }
+    busy = 'name'; draw();
+    try {
+      const r = await (await server()).benutzernameSetzen(n);
+      if (cap.server?.user) cap.server.user.benutzername = r.benutzername;
+      const so = store.meta('social', null); if (so?.handle) store.setMeta('social', { ...so, handle: r.benutzername });
+      nameEdit = false; toast(`Dein Benutzername ist jetzt @${r.benutzername}.`, { type: 'ok' });
+    } catch (err) { toast(errText(err), { type: 'err' }); }
+    busy = ''; draw();
+  };
+  el.addEventListener('change', onFind);
+  el.addEventListener('submit', onName);
   const offS = store.on(c => { if (c === 'status') draw(); });
   const onCap = () => { draw(); load(); };
   document.addEventListener('athvx:cap', onCap);
   draw(); load();
-  return () => { off(); offS(); document.removeEventListener('athvx:cap', onCap); };
+  return () => { off(); offS(); el.removeEventListener('change', onFind); el.removeEventListener('submit', onName); document.removeEventListener('athvx:cap', onCap); };
 }
 
 /** Kurztext für Profil und Einstellungen. */

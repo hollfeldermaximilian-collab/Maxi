@@ -1,4 +1,4 @@
-// Ernährungs-Bausteine: Tagesziele, Einträge eines Tages, Ring (arc) und Wochenleiste mit Tagesringen.
+// Ernährungs-Bausteine: Tagesziele, Einträge eines Tages, Ring (arc, für „Heute“) und Wochenleiste mit Tagessäulen (Essen).
 // Genutzt auf „Essen“, „Heute“ und im Coach. Aktionen der Wochenleiste (data-act): day, pweek, nweek – die Ansicht verdrahtet sie.
 import { icon, esc } from '../ui.js';
 import { store } from '../store.js';
@@ -61,14 +61,20 @@ export function arc(frac, size, stroke, color, { dashed = false } = {}) {
     + (v > 0 ? `<circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - v)).toFixed(2)}"/>` : '') + '</svg>';
 }
 
-/** Wochenleiste Mo–So der Woche von `date`; Ring = Anteil am Tagesbudget (Ziel + Bewegung), voller Ring ohne Ziel, gestrichelt = keine Einträge. */
-export function dayStrip(date) {
+/** Wochenleiste Mo–So der Woche von `date` als Säulen: Höhe = Anteil am Tagesbudget (Ziel + Bewegung), Spitze rot = drüber;
+ *  ohne Ziel halbe Höhe, ohne Einträge nur ein Strich. Aktionen: day, pweek, nweek. */
+export function weekBars(date) {
   const today = localDate(), ws = weekStartOf(date);
   const week = [...Array(7)].map((_, i) => {
-    const d = addDays(ws, i), fut = d > today, de = entriesFor(d), k = totals(de).kcal.value;
-    const gk = de.length ? budgetFor(d, goalsFor(d), { deficit: false }).budget : null, frac = de.length ? (gk && k ? k / gk : 1) : 0;
+    const d = addDays(ws, i), fut = d > today, de = entriesFor(d), k = totals(de).kcal.value ?? 0;
+    const gk = de.length ? budgetFor(d, goalsFor(d), { deficit: false }).budget : null;
+    const frac = de.length ? (gk ? k / gk : 0.5) : 0, over = gk && frac > 1;
+    const h = de.length ? Math.max(10, Math.round(Math.min(frac, 1.2) / 1.2 * 100)) : 0;
     const long = parseLocalDate(d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
-    return `<button class="n-day${d === today ? ' today' : ''}" data-act="day" data-d="${d}" aria-pressed="${d === date}" ${fut ? 'disabled' : ''} aria-label="${esc(long)}: ${de.length ? `${de.length} ${de.length === 1 ? 'Eintrag' : 'Einträge'}` : 'keine Einträge'}"><span class="wd">${DAY_SHORT[i]}</span><span class="dn">${arc(frac, 42, 3.5, gk && k ? ampel(frac) : 'var(--accent)', { dashed: !de.length })}<b>${parseLocalDate(d).getDate()}</b></span></button>`;
+    const what = !de.length ? 'keine Einträge' : !gk ? `${fmtKcal(k)} kcal gegessen` : over ? `${fmtKcal(k - gk)} kcal über dem Budget` : `${fmtKcal(gk - k)} kcal übrig`;
+    return `<button class="es-wd${d === today ? ' today' : ''}${over ? ' over' : ''}" data-act="day" data-d="${d}" aria-pressed="${d === date}" ${fut ? 'disabled' : ''} aria-label="${esc(long)}: ${what}">
+      <span class="es-wcol" aria-hidden="true">${h ? `<i style="height:${h}%"></i>` : ''}${gk ? '<em></em>' : ''}</span><span class="es-wl">${DAY_SHORT[i]}</span><b class="tnum">${parseLocalDate(d).getDate()}</b></button>`;
   }).join('');
-  return `<div class="n-week" role="group" aria-label="Tag wählen"><button class="btn icon ghost small" data-act="pweek" aria-label="Vorherige Woche">${icon('left')}</button>${week}<button class="btn icon ghost small" data-act="nweek" aria-label="Nächste Woche" ${addDays(ws, 7) > today ? 'disabled' : ''}>${icon('right')}</button></div>`;
+  return `<div class="es-week" role="group" aria-label="Tag wählen"><button class="es-wnav" data-act="pweek" aria-label="Vorherige Woche">${icon('left')}</button><div class="es-wdays">${week}</div><button class="es-wnav" data-act="nweek" aria-label="Nächste Woche" ${addDays(ws, 7) > today ? 'disabled' : ''}>${icon('right')}</button></div>`;
 }
+const fmtKcal = v => Math.round(v).toLocaleString('de-DE');

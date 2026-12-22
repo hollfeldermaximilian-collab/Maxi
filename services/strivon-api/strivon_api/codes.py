@@ -26,7 +26,7 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from . import accounts, db
+from . import accounts, benutzername, db
 from .security import ApiError, check_csrf, client_ip, create_session, login_response, new_id, rate_ok, rollen
 
 log = logging.getLogger("strivon.codes")
@@ -232,6 +232,8 @@ def anmelden(body: CodeIn, request: Request):
                           (uid, name))
                 c.execute("INSERT INTO identities(provider, subject, user_id, email) VALUES (%s, %s, %s, NULL)",
                           (PROVIDER, row["hash"], uid))
+                # Benutzername gleich mit: Namens-Code JONAS → „jonas“, sonst aus dem Kontonamen
+                benutzername.vergeben(c, uid, name, norm.lower() if guessable(row) else None, namens_code=guessable(row))
             if not err:
                 raw = create_session(c, uid, request.headers.get("user-agent", ""))
                 u = c.execute("SELECT id, email, name FROM users WHERE id = %s", (uid,)).fetchone()
