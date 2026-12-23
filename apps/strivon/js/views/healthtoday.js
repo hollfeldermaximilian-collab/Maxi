@@ -15,7 +15,7 @@ const GOALS = [6000, 8000, 10000, 12000, 15000];
 let cache = null; // {am, werte} – letzte Lesung (bleibt beim Neuzeichnen der Startseite erhalten)
 let reading = null;
 
-const stepGoal = () => { const g = Number(prefs().stepGoal); return Number.isFinite(g) && g >= 1000 && g <= 100000 ? Math.round(g) : 10000; };
+const stepGoal = () => { const g = Number(prefs().stepGoal); return Number.isFinite(g) && g >= 1000 && g <= 100000 ? Math.round(g) : 8000; }; // Standard wie core/schritte.js
 const fmtInt = n => (n == null ? '–' : Math.round(n).toLocaleString('de-DE'));
 const fmtSleep = m => (m == null ? '–' : `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')} min`);
 const hidden = () => { try { return localStorage.getItem(HIDE_KEY) === '1'; } catch { return false; } };

@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import UserNotifications
 import Capacitor
 
@@ -17,7 +18,10 @@ public class StrivonErinnerungenPlugin: CAPPlugin, CAPBridgedPlugin, Notificatio
         CAPPluginMethod(name: "stand", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "erlauben", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "planen", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "alleLoeschen", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "alleLoeschen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "testen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "badge", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "einstellungenOeffnen", returnType: CAPPluginReturnPromise)
     ]
 
     private static let praefix = "strivon.erinnerung."
@@ -57,7 +61,7 @@ public class StrivonErinnerungenPlugin: CAPPlugin, CAPBridgedPlugin, Notificatio
     }
 
     @objc func erlauben(_ call: CAPPluginCall) {
-        center.requestAuthorization(options: [.alert, .sound]) { _, error in
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { _, error in
             if let error = error {
                 call.reject(error.localizedDescription, "erinnerung_fehler", error)
                 return
@@ -164,6 +168,46 @@ public class StrivonErinnerungenPlugin: CAPPlugin, CAPBridgedPlugin, Notificatio
                 self.center.removeDeliveredNotifications(withIdentifiers: gezeigt)
                 call.resolve(["ok": true])
             }
+        }
+    }
+
+    // MARK: - Test, Zähler am App-Symbol, Einstellungen
+
+    /// Test-Mitteilung in 3 Sekunden – zeigt ohne Server, ob Mitteilungen auf diesem iPhone ankommen.
+    @objc func testen(_ call: CAPPluginCall) {
+        center.getNotificationSettings { settings in
+            let erlaubnis = StrivonErinnerungenPlugin.erlaubnisText(settings.authorizationStatus)
+            guard erlaubnis == "granted" else {
+                call.resolve(["ok": false, "erlaubnis": erlaubnis])
+                return
+            }
+            let inhalt = UNMutableNotificationContent()
+            inhalt.title = String((call.getString("titel") ?? "STRIVON").prefix(80))
+            inhalt.body = String((call.getString("text") ?? "So sehen Mitteilungen von STRIVON aus.").prefix(200))
+            inhalt.sound = .default
+            inhalt.userInfo = ["ziel": "mitteilungen"]
+            let ausloeser = UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false)
+            let anfrage = UNNotificationRequest(identifier: StrivonErinnerungenPlugin.praefix + "test", content: inhalt, trigger: ausloeser)
+            self.center.add(anfrage) { error in
+                call.resolve(["ok": error == nil, "erlaubnis": erlaubnis])
+            }
+        }
+    }
+
+    /// Zahl am App-Symbol (ungelesene Nachrichten); 0 entfernt sie.
+    @objc func badge(_ call: CAPPluginCall) {
+        let zahl = max(0, min(9999, call.getInt("zahl") ?? 0))
+        center.setBadgeCount(zahl) { _ in call.resolve(["ok": true]) }
+    }
+
+    /// iOS-Einstellungen der App öffnen (Mitteilungen erlauben, wenn sie verboten wurden).
+    @objc func einstellungenOeffnen(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else {
+                call.resolve(["ok": false])
+                return
+            }
+            UIApplication.shared.open(url) { ok in call.resolve(["ok": ok]) }
         }
     }
 

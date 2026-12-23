@@ -7,6 +7,7 @@ class StrivonBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(StrivonNativePlugin())
         bridge?.registerPluginInstance(StrivonErinnerungenPlugin())
+        bridge?.registerPluginInstance(StrivonSiriPlugin()) // Siri-Kurzbefehle (SiriKurzbefehle.swift)
         // Kein Zurückwischen in der WebView: die App hat ihre eigene Navigation
         webView?.allowsBackForwardNavigationGestures = false
     }

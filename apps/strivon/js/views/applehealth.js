@@ -77,7 +77,8 @@ export function nativeHealthSync({ force = false, minMs } = {}) {
     if (!payload) { setNat({ letzte: new Date().toISOString(), werte: [], trainings: 0, leer: true, fehler: null }); return { ok: true, leer: true }; }
     const r = await (await server()).healthSenden(payload);
     setNat({ letzte: new Date().toISOString(), werte: healthKeys(payload), tage: payload.tage.length, trainings: payload.trainings.length, leer: false, fehler: null });
-    store.pull?.().catch(() => { });
+    // Einschlafzeit und Schlafphasen speichert der Server nicht: nach dem Abgleich im Tages-Dokument ergänzen (views/schlaf.js)
+    store.pull?.().catch(() => { }).then(() => import('./schlaf.js')).then(m => m.schlafMerken(res)).catch(() => { });
     return { ok: true, r, payload };
   })().catch(e => { setNat({ fehler: { am: new Date().toISOString(), meldung: errText(e), code: e?.code || null } }); throw e; })
     .finally(() => { syncing = null; document.dispatchEvent(new CustomEvent('strivon:health-sync')); });

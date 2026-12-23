@@ -83,3 +83,68 @@ export function toBase64(bytes) {
   for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(out);
 }
+
+// ------------------------------------------------------------------ Gruppen, Reaktionen, Antworten
+// Feste Auswahl, gleich wie auf dem Server (chat.py): Reaktionen und Gruppenbild (Symbol + Farbe, kein Upload).
+export const REAKTIONEN = ['👍', '❤️', '😂', '🔥', '💪', '😮'];
+export const DAUMEN = REAKTIONEN[0]; // Doppeltippen
+export const GRUPPEN_EMOJI = ['🏃', '🚴', '🏊', '⚽', '🏀', '🎾', '🧘', '🔥', '💪', '🎯', '🏆', '⚡', '🌟', '🥇', '🍀', '🎉'];
+export const GRUPPEN_FARBEN = [['gruen', 'Grün'], ['blau', 'Blau'], ['violett', 'Violett'], ['rot', 'Rot'], ['orange', 'Orange'], ['gelb', 'Gelb'], ['grau', 'Grau']];
+export const MAX_MITGLIEDER = 20;
+
+/** Gültiges Gruppenbild oder null (nur Werte aus der festen Auswahl). */
+export function gruppenBild(b) {
+  return b && GRUPPEN_EMOJI.includes(b.emoji) && GRUPPEN_FARBEN.some(([k]) => k === b.farbe) ? { emoji: b.emoji, farbe: b.farbe } : null;
+}
+/** Avatar einer Gruppe: Symbol auf Farbe, sonst das Gruppen-Symbol. Nur Werte aus der Auswahl landen im HTML. */
+export function gruppenAvatarHTML(b, cls = '', fallback = '') {
+  const g = gruppenBild(b);
+  return g ? `<span class="avatar grp grp-${g.farbe}${cls ? ` ${cls}` : ''}" aria-hidden="true"><span class="grp-emoji">${g.emoji}</span></span>`
+    : `<span class="avatar grp${cls ? ` ${cls}` : ''}" aria-hidden="true">${fallback}</span>`;
+}
+/** Zufälliges Startbild für eine neue Gruppe (zur Vorauswahl). */
+export function zufallsBild(rnd = Math.random) {
+  return { emoji: GRUPPEN_EMOJI[Math.floor(rnd() * GRUPPEN_EMOJI.length)], farbe: GRUPPEN_FARBEN[Math.floor(rnd() * GRUPPEN_FARBEN.length)][0] };
+}
+/** Gleiches Emoji mit oder ohne Variationszeichen (❤ / ❤️). */
+const ohneVS = e => String(e || '').replace(/\uFE0F/g, '');
+export const gleicheReaktion = (a, b) => ohneVS(a) === ohneVS(b);
+/** Eigene Reaktion auf eine Nachricht (oder null). */
+export function meineReaktion(rx, me) {
+  for (const [e, us] of Object.entries(rx || {})) if ((us || []).includes(me)) return e;
+  return null;
+}
+/** Neue eigene Reaktion beim Tippen: dieselbe nochmal = entfernen (null), sonst diese. */
+export function reaktionUmschalten(rx, me, emoji) {
+  const cur = meineReaktion(rx, me);
+  return cur && gleicheReaktion(cur, emoji) ? null : emoji;
+}
+/** Reaktionen lokal anwenden (sofort sichtbar, bis der Server antwortet). */
+export function reaktionAnwenden(rx, me, emoji) {
+  const out = {};
+  for (const [e, us] of Object.entries(rx || {})) { const r = (us || []).filter(u => u !== me); if (r.length) out[e] = r; }
+  if (emoji) { const k = REAKTIONEN.find(e => gleicheReaktion(e, emoji)) || emoji; out[k] = [...(out[k] || []), me]; }
+  return out;
+}
+/** Für die Anzeige unter der Blase: [{ emoji, n, mine }] in der Reihenfolge der Auswahl, dann übrige. */
+export function reaktionChips(rx, me) {
+  const keys = Object.keys(rx || {}).filter(k => (rx[k] || []).length);
+  const order = k => { const i = REAKTIONEN.findIndex(e => gleicheReaktion(e, k)); return i < 0 ? 99 : i; };
+  return keys.sort((a, b) => order(a) - order(b)).map(emoji => ({ emoji, n: rx[emoji].length, mine: rx[emoji].includes(me) }));
+}
+/** Kurztext für ein Zitat (Antwort): wer und was. */
+export function zitatText(antwort, me, nameOf) {
+  if (!antwort) return null;
+  if (!antwort.von) return { wer: '', text: antwort.vorschau || 'Nachricht nicht verfügbar' };
+  return { wer: antwort.von === me ? 'Du' : nameOf(antwort.von), text: antwort.vorschau || '' };
+}
+/** Freunde für einen Chat/eine Gruppe filtern (Suchfeld über der Liste): Name oder @Name, ohne Akzente. */
+export function freundeFiltern(ids, q, nameOf, handleOf = () => '') {
+  const n = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const t = n(q).replace(/^@/, '');
+  if (!t) return ids;
+  return ids.filter(id => n(nameOf(id)).split(/\s+/).some(w => w.startsWith(t)) || n(nameOf(id)).includes(t) || n(handleOf(id)).startsWith(t));
+}
+
+/** Chats, deren ungeöffnete Einmal-Fotos beim nächsten Öffnen zuerst gezeigt werden (Chatliste → Chat). */
+export const fotosZuerst = new Set();

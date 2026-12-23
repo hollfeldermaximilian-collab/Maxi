@@ -1,6 +1,8 @@
 // Nahrungsergänzung: geplante Einnahmen je Tag (Kalender), Kalenderdatei (ICS) und Erinnerungen als lokale
 // Mitteilungen in der iOS-App (Plugin StrivonErinnerungen, Erinnerungen.swift). Im Web schickt weiter der Server
 // die Push-Nachrichten (strivon_api/push.py) – dort entscheidet er selbst, ob der Eintrag schon abgehakt ist.
+// planeJetzt() plant auf dem iPhone zusätzlich Training, Essen, Wasser und Wochenfazit (core/mitteilungen.js) –
+// je nach den Mitteilungs-Einstellungen (meta/mitteilungen) und ohne Ruhezeit.
 // Die Berechnungen sind rein (in Node testbar); nur startErinnerungen()/planeJetzt() laden Store und App-Hülle.
 import { addDays, weekdayMon0 } from './util.js';
 
@@ -124,17 +126,47 @@ export function planeJetzt({ erzwingen = false } = {}) {
     if (!N.isNative() || !(await N.hasPlugin(PLUGIN))) return null;
     const { store } = await import('../store.js');
     const { localDate } = await import('./util.js');
-    const jetzt = new Date(), heute = localDate(jetzt);
-    const plan = mitteilungenPlanen(store.meta('supplements', []) || [], {
-      heute, minuteJetzt: jetzt.getHours() * 60 + jetzt.getMinutes(), genommenHeute: store.get('metrics', heute)?.supps || []
-    });
-    const schluessel = JSON.stringify(plan.eintraege);
+    const M = await import('./mitteilungen.js');
+    const jetzt = new Date(), heute = localDate(jetzt), minuteJetzt = jetzt.getHours() * 60 + jetzt.getMinutes();
+    const ein = M.einstellungen(store.meta('mitteilungen', null));
+    const plan = ein.supps ? mitteilungenPlanen(store.meta('supplements', []) || [], {
+      heute, minuteJetzt, genommenHeute: store.get('metrics', heute)?.supps || []
+    }) : { eintraege: [], anzahl: 0, gekuerzt: false };
+    // Training, Essen, Wasser, Wochenfazit: einmalige Einträge für die nächsten 7 Tage (Platz nach der Nahrungsergänzung)
+    const weitere = M.lokaleMitteilungen(ein, { heute, minuteJetzt, ...(await tagesstand(store, heute)), platz: MAX_MITTEILUNGEN - plan.anzahl });
+    // Fasten-Timer (core/fasten.js): „geschafft“ bzw. „Essfenster schließt bald“ – höchstens ein Eintrag
+    const F = await import('./fasten.js');
+    const fasten = plan.anzahl + weitere.length < MAX_MITTEILUNGEN ? F.fastenMitteilungen(store.meta('fasten', null), jetzt.getTime()) : [];
+    // Schritte (core/schritte.js): abends, wenn das Tagesziel beim letzten Abgleich noch weit weg war – höchstens ein Eintrag
+    const S = await import('./schritte.js'), A = await import('../app.js');
+    const schritt = plan.anzahl + weitere.length + fasten.length < MAX_MITTEILUNGEN ? S.schritteMitteilung(S.erinnerungEinstellung(A.prefs().stepReminder), {
+      heute, minuteJetzt, schritteHeute: store.get('metrics', heute)?.steps ?? null, ziel: S.schrittZiel(A.prefs().stepGoal), inRuhezeit: m => M.inRuhezeit(ein, m)
+    }) : null;
+    const eintraege = [...plan.eintraege, ...weitere, ...fasten, ...(schritt ? [schritt] : [])];
+    const schluessel = JSON.stringify(eintraege);
     if (!erzwingen && schluessel === letzterPlan) return null;
-    const r = await N.nativeCall(PLUGIN, 'planen', { eintraege: plan.eintraege });
+    const r = await N.nativeCall(PLUGIN, 'planen', { eintraege });
     if (r?.erlaubnis === 'granted') letzterPlan = schluessel; // ohne Erlaubnis beim nächsten Mal erneut versuchen
     return { geplant: r?.geplant ?? 0, gekuerzt: !!(r?.gekuerzt || plan.gekuerzt), erlaubnis: r?.erlaubnis || 'prompt' };
   }).catch(() => null);
   return kette;
+}
+
+/** Was die lokalen Erinnerungen wissen müssen: geplante Trainings der nächsten 7 Tage, heute schon gegessen/getrunken/trainiert. */
+async function tagesstand(store, heute) {
+  const out = { trainings: [], gegessenHeute: false, wasserHeuteErreicht: false, trainiertHeute: false };
+  try {
+    const A = await import('../app.js');
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(heute, i), r = A.plannedFor(d);
+      if (r?.day && !r.skipped && r.time) out.trainings.push({ datum: d, zeit: String(r.time).padStart(5, '0'), titel: r.day.title, minuten: r.day.est_min });
+    }
+  } catch { /* ohne Plan keine Trainings-Erinnerung */ }
+  out.gegessenHeute = store.all('foodlog').some(e => e?.date === heute);
+  out.trainiertHeute = store.all('sessions').some(s => s?.date === heute && s.status !== 'active');
+  const ziel = (store.meta('nutritionGoals', {}) || {}).water_ml || 2000;
+  out.wasserHeuteErreicht = ((store.get('metrics', heute) || {}).water_ml || 0) >= ziel;
+  return out;
 }
 
 /** Stand auf diesem iPhone: {erlaubnis: 'granted'|'denied'|'prompt', geplant} oder null (Web/alte App-Version). */
@@ -161,7 +193,7 @@ export async function startErinnerungen() {
   const { store } = await import('../store.js');
   let t = 0;
   const bald = () => { clearTimeout(t); t = setTimeout(() => planeJetzt(), 500); };
-  store.on(c => { if (c === 'meta' || c === 'metrics' || c === '*') bald(); });
+  store.on(c => { if (['meta', 'metrics', 'foodlog', 'sessions', '*'].includes(c)) bald(); }); // z. B. gegessen → heutige Essen-Erinnerung fällt weg
   document.addEventListener('strivon:resume', bald);
   N.onNative(PLUGIN, 'geoeffnet', d => { const ziel = String(d?.ziel || 'nutrition').replace(/[^a-z0-9/-]/gi, ''); location.hash = ziel || 'nutrition'; });
   bald();

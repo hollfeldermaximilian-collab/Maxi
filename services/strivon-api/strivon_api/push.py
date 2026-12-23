@@ -10,6 +10,13 @@ mit KI formuliert, wenn ein Schlüssel hinterlegt ist, sonst aus einer festen Vo
 Erinnerungen: Je Eintrag der Liste „Nahrungsergänzung“ (meta/supplements, in der App eingestellt) bis zu drei Uhrzeiten
 an gewählten Wochentagen. Verschickt wird nur, wenn der Eintrag an dem Tag noch nicht abgehakt ist (metrics/<datum>.supps),
 höchstens einmal je Uhrzeit (Vermerk in rate_events) und an alle Geräte der Person mit aktivem Push – auch ohne Coach-Nachricht.
+
+Mitteilungs-Einstellungen (meta/mitteilungen, in der App unter Profil › Mitteilungen; gleiche Standardwerte wie
+js/core/mitteilungen.js): Kategorien einzeln an/aus – Nachrichten, Freundschaftsanfragen, Gruppen, Training, Essen
+eintragen, Wasser, Nahrungsergänzung, Wochenfazit –, „Vorschau zeigen“ (Standard aus: nur, von wem etwas kam) und eine
+Ruhezeit (Standard 22–7 Uhr). In der Ruhezeit kommen keine Erinnerungen; Nachrichten und Anfragen kommen leise (ohne Ton).
+Training, Essen, Wasser und Wochenfazit schickt der Server nur an Browser – die iOS-App plant sie selbst als lokale
+Mitteilungen (core/erinnerungen.js), damit sie auch ohne APNs-Schlüssel und ohne Netz ankommen.
 """
 from __future__ import annotations
 
@@ -41,6 +48,12 @@ PUSH_SUFFIXES = (".push.apple.com", ".notify.windows.com", ".push.services.mozil
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 WINDOW = dt.timedelta(hours=3)
 SUPP_WINDOW = dt.timedelta(hours=2)
+ERINNERUNG_WINDOW = dt.timedelta(hours=1)
+KATEGORIEN = ("chat", "freunde", "gruppen", "training", "essen", "wasser", "supps", "wochenfazit")
+STANDARD = {"chat": True, "freunde": True, "gruppen": True, "training": True, "essen": True, "wasser": False,
+            "supps": True, "wochenfazit": True, "vorschau": False, "ruhe": {"an": True, "von": "22:00", "bis": "07:00"},
+            "trainingVorlauf": 30, "essenZeit": "19:30", "wasserZeiten": ["11:00", "15:00", "18:00"], "fazitZeit": "18:00"}
+VORLAUF = (0, 15, 30, 60)
 
 
 # ------------------------------------------------------------------ VAPID
@@ -313,6 +326,170 @@ def coach_message(user_id: str, day: dt.date, *, use_ki: bool) -> dict:
     return {**msg, "url": "./#heute", "tag": "strivon-coach"}
 
 
+# ------------------------------------------------------------------ Mitteilungs-Einstellungen (meta/mitteilungen)
+def einstellungen(raw) -> dict:
+    """Gespeicherte Einstellungen mit Standardwerten ergänzen und prüfen (wie einstellungen() in core/mitteilungen.js)."""
+    r = raw if isinstance(raw, dict) else {}
+    out = {k: r[k] if isinstance(r.get(k), bool) else STANDARD[k] for k in KATEGORIEN}
+    out["vorschau"] = r.get("vorschau") is True
+    ru = r.get("ruhe") if isinstance(r.get("ruhe"), dict) else {}
+    zeit = lambda v, d: v if isinstance(v, str) and TIME_RE.match(v) else d  # noqa: E731
+    out["ruhe"] = {"an": ru["an"] if isinstance(ru.get("an"), bool) else STANDARD["ruhe"]["an"],
+                   "von": zeit(ru.get("von"), STANDARD["ruhe"]["von"]), "bis": zeit(ru.get("bis"), STANDARD["ruhe"]["bis"])}
+    v = r.get("trainingVorlauf")
+    out["trainingVorlauf"] = v if isinstance(v, int) and not isinstance(v, bool) and v in VORLAUF else STANDARD["trainingVorlauf"]
+    out["essenZeit"] = zeit(r.get("essenZeit"), STANDARD["essenZeit"])
+    wz = sorted({t for t in (r.get("wasserZeiten") or []) if isinstance(t, str) and TIME_RE.match(t)})[:6] \
+        if isinstance(r.get("wasserZeiten"), list) else []
+    out["wasserZeiten"] = wz or list(STANDARD["wasserZeiten"])
+    out["fazitZeit"] = zeit(r.get("fazitZeit"), STANDARD["fazitZeit"])
+    return out
+
+
+def mitteilungen(c, user_id: str) -> dict:
+    try:
+        return einstellungen(_meta(c, user_id, "mitteilungen"))
+    except Exception:  # noqa: BLE001 – kaputte Einstellungen: Standard statt keiner Mitteilung
+        log.exception("Mitteilungs-Einstellungen nicht lesbar")
+        return einstellungen(None)
+
+
+def _minuten(t: str) -> int:
+    hh, mm = (int(x) for x in t.split(":"))
+    return hh * 60 + mm
+
+
+def in_ruhe(p: dict, local: dt.datetime) -> bool:
+    """Liegt die Ortszeit in der Ruhezeit? Darf über Mitternacht gehen (22:00–07:00)."""
+    r = p.get("ruhe") or {}
+    if not r.get("an"):
+        return False
+    von, bis, m = _minuten(r["von"]), _minuten(r["bis"]), local.hour * 60 + local.minute
+    if von == bis:
+        return False
+    return von <= m < bis if von < bis else m >= von or m < bis
+
+
+def _ortszeit(sub: dict, now_utc: dt.datetime) -> dt.datetime:
+    try:
+        return now_utc.astimezone(ZoneInfo(sub.get("zeitzone") or "Europe/Berlin"))
+    except (ZoneInfoNotFoundError, ValueError):
+        return now_utc.astimezone(ZoneInfo("Europe/Berlin"))
+
+
+def an_personen(empfaenger: list[str], kategorie: str, msg: dict, *, badge: dict[str, int] | None = None,
+                now_utc: dt.datetime | None = None) -> int:
+    """Mitteilung (Nachrichten, Freunde, Gruppen) an alle aktiven Geräte der Empfänger – nur, wenn die Kategorie an ist.
+    In der Ruhezeit kommt sie leise (ohne Ton). msg["vorschau"] (und msg["vorschau_titel"]) ersetzt Text (und Titel) bei
+    „Vorschau zeigen“; badge = Zahl am
+    App-Symbol je Person. Gibt die Zahl der Versandversuche zurück; Fehler beim Versand bleiben folgenlos."""
+    s = settings()
+    empfaenger = sorted({u for u in empfaenger or [] if u})
+    if not (s.configured and s.push_enabled and empfaenger):
+        return 0
+    now_utc = now_utc or dt.datetime.now(dt.UTC)
+    with db.conn() as c:
+        subs = c.execute("SELECT * FROM push_subs WHERE aktiv AND user_id = ANY(%s)", (empfaenger,)).fetchall()
+        prefs = {uid: mitteilungen(c, uid) for uid in {r["user_id"] for r in subs}}
+    n = 0
+    for sub in subs:
+        p = prefs[sub["user_id"]]
+        if not p.get(kategorie, True):
+            continue
+        m = {k: v for k, v in msg.items() if k not in ("vorschau", "vorschau_titel")}
+        if p.get("vorschau") and msg.get("vorschau"):
+            m["body"] = msg["vorschau"]
+            m["title"] = msg.get("vorschau_titel") or m.get("title")
+        if in_ruhe(p, _ortszeit(sub, now_utc)):
+            m["leise"] = True
+        if badge and sub["user_id"] in badge:
+            m["badge"] = badge[sub["user_id"]]
+        try:
+            deliver(sub, m)
+        except Exception:  # noqa: BLE001
+            log.exception("Mitteilung (%s) fehlgeschlagen", kategorie)
+        n += 1
+    return n
+
+
+def _heute_docs(c, user_id: str, coll: str, now_utc: dt.datetime) -> list[dict]:
+    """Dokumente einer Sammlung, die in den letzten zwei Tagen geändert wurden (statt alle zu entschlüsseln)."""
+    seit = (now_utc - dt.timedelta(days=2)).astimezone(dt.UTC).isoformat()
+    rows = c.execute("""SELECT doc_id, body FROM docs WHERE user_id = %s AND coll = %s AND NOT deleted AND updated_at >= %s
+                        LIMIT 500""", (user_id, coll, seit[:19])).fetchall()
+    out = []
+    for r in rows:
+        try:
+            out.append(crypto.decrypt_json(r["body"], data._aad(user_id, coll, r["doc_id"])) or {})
+        except ValueError:
+            continue
+    return out
+
+
+def _einmal(c, key: str) -> bool:
+    """True beim ersten Mal (Vermerk in rate_events), danach False."""
+    if c.execute("SELECT 1 FROM rate_events WHERE bucket = %s LIMIT 1", (key,)).fetchone():
+        return False
+    c.execute("INSERT INTO rate_events(bucket) VALUES (%s)", (key,))
+    return True
+
+
+def erinnerung_jobs(c, now_utc: dt.datetime) -> list[tuple[str, dict]]:
+    """Training, Essen, Wasser und Wochenfazit für Browser-Abos (die iOS-App plant diese selbst lokal).
+    Je Erinnerung höchstens einmal (Vermerk in rate_events); nie in der Ruhezeit."""
+    jobs: list[tuple[str, dict]] = []
+    users = c.execute("""SELECT DISTINCT ON (user_id) user_id, zeitzone FROM push_subs WHERE aktiv AND art <> 'apns'
+                         ORDER BY user_id, created_at""").fetchall()
+    for row in users:
+        uid = row["user_id"]
+        try:
+            local = _ortszeit(row, now_utc)
+            p = mitteilungen(c, uid)
+            if in_ruhe(p, local):
+                continue
+            day = local.date()
+            ds = day.isoformat()
+
+            def faellig(t: str, fenster: dt.timedelta = ERINNERUNG_WINDOW, local: dt.datetime = local) -> bool:
+                at = local.replace(hour=_minuten(t) // 60, minute=_minuten(t) % 60, second=0, microsecond=0)
+                return at <= local < at + fenster
+
+            if p["training"]:
+                pl = plan_for(c, uid, day)
+                if pl["kind"] == "training" and pl.get("uhrzeit"):
+                    start = _minuten(pl["uhrzeit"].zfill(5))
+                    um = max(0, start - p["trainingVorlauf"])
+                    t = f"{um // 60:02d}:{um % 60:02d}"
+                    erledigt = any(d.get("date") == ds and d.get("status") != "active" for d in _heute_docs(c, uid, "sessions", now_utc))
+                    if faellig(t, dt.timedelta(minutes=max(15, p["trainingVorlauf"]))) and not erledigt \
+                            and _einmal(c, f"tr:{uid}:{ds}"):
+                        dauer = f" – ca. {pl['minuten']} min" if pl.get("minuten") else ""
+                        jobs.append((uid, {"title": f"{'Gleich' if p['trainingVorlauf'] else 'Jetzt'}: {pl['title']}",
+                                           "body": f"Um {pl['uhrzeit']} steht dein Training an{dauer}.",
+                                           "url": "./#today", "tag": "strivon-training"}))
+            if p["essen"] and faellig(p["essenZeit"], SUPP_WINDOW):
+                gegessen = any(d.get("date") == ds for d in _heute_docs(c, uid, "foodlog", now_utc))
+                if not gegessen and _einmal(c, f"es:{uid}:{ds}"):
+                    jobs.append((uid, {"title": "Essen eintragen?", "body": "Heute ist noch nichts eingetragen. Ein Foto reicht schon.",
+                                       "url": "./#nutrition", "tag": "strivon-essen"}))
+            if p["wochenfazit"] and day.weekday() == 6 and faellig(p["fazitZeit"], WINDOW) and _einmal(c, f"wf:{uid}:{ds}"):
+                jobs.append((uid, {"title": "Dein Wochenfazit", "body": "Wie lief deine Woche? Der Coach fasst sie dir in drei Sätzen zusammen.",
+                                   "url": "./#wochenfazit", "tag": "strivon-wochenfazit"}))
+            if p["wasser"]:
+                for t in p["wasserZeiten"]:
+                    if not faellig(t):
+                        continue
+                    m = data.read_doc(c, uid, "metrics", ds) or {}
+                    ziel = (_meta(c, uid, "nutritionGoals") or {}).get("water_ml") or 2000
+                    if (m.get("water_ml") or 0) < ziel and _einmal(c, f"wa:{uid}:{ds}:{t}"):
+                        jobs.append((uid, {"title": "Ein Glas Wasser?", "body": "Bis zu deinem Trinkziel fehlt noch etwas.",
+                                           "url": "./#nutrition", "tag": "strivon-wasser"}))
+                    break
+        except Exception:  # noqa: BLE001 – ein kaputter Eintrag darf den Planer nicht anhalten
+            log.exception("Erinnerungen nicht lesbar")
+    return jobs
+
+
 # ------------------------------------------------------------------ Versand
 def deliver(sub: dict, payload: dict) -> bool:
     if sub.get("art") == "apns":
@@ -417,7 +594,7 @@ def supplement_jobs(c, now_utc: dt.datetime) -> list[tuple[str, dict]]:
         except Exception:  # noqa: BLE001 – ein kaputter Eintrag darf den Planer nicht anhalten
             log.exception("Erinnerungen nicht lesbar")
             continue
-        if not isinstance(items, list):
+        if not isinstance(items, list) or not mitteilungen(c, uid)["supps"]:
             continue
         day = local.date().isoformat()
         taken = None
@@ -466,7 +643,7 @@ def run_once(now_utc: dt.datetime | None = None) -> int:
     with db.conn() as c:
         if not c.execute("SELECT pg_try_advisory_xact_lock(hashtext('strivon-planer')) AS ok").fetchone()["ok"]:
             return 0
-        reminders = supplement_jobs(c, now_utc)
+        reminders = supplement_jobs(c, now_utc) + erinnerung_jobs(c, now_utc)
         for sub in c.execute("SELECT * FROM push_subs WHERE aktiv AND coach").fetchall():
             day = due(sub, now_utc)
             if day:
@@ -482,6 +659,7 @@ def run_once(now_utc: dt.datetime | None = None) -> int:
     for uid, msg in reminders:
         with db.conn() as c:
             # Die iOS-App plant Erinnerungen selbst als lokale Mitteilungen (core/erinnerungen.js) – nicht doppelt per APNs
+            # (Nahrungsergänzung, Training, Essen, Wasser, Wochenfazit)
             subs = c.execute("SELECT * FROM push_subs WHERE user_id = %s AND aktiv AND art <> 'apns'", (uid,)).fetchall()
         for sub in subs:
             try:

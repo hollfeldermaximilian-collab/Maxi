@@ -39,12 +39,16 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>STRIVON nutzt die Kamera nur, wenn du selbst ein Foto machst: von deiner Mahlzeit, einem Barcode oder einer Nährwerttabelle, für den Technik-Check, für dein Profilbild oder als Einmal-Foto für deine Freunde.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Nur für den Wetter-Tipp, wenn du ihn einschaltest: STRIVON rundet deinen Standort auf etwa 1 km und sucht damit das beste Wetter fürs Draußen-Training. Nur dieser gerundete Ort bleibt auf deinem iPhone.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>STRIVON öffnet deine Fotos nur, wenn du selbst ein Bild auswählst, z. B. von einer Mahlzeit, für dein Profilbild oder für einen Freunde-Chat.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>STRIVON nutzt das Mikrofon nur, solange du einen Text diktierst, z. B. deine Mahlzeit oder eine Frage an den Coach.</string>
+	<string>STRIVON nutzt das Mikrofon nur, solange du eine Sprachnachricht an Freunde aufnimmst oder einen Text diktierst, z. B. deine Mahlzeit oder eine Frage an den Coach.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Dein Diktat wird in Text umgewandelt, damit STRIVON deine Mahlzeit oder Frage versteht. Die Aufnahme wird nicht gespeichert.</string>
 	<key>NSHealthShareUsageDescription</key>

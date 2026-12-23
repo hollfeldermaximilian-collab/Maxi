@@ -5,7 +5,8 @@ import { store } from '../store.js';
 import { app, prefs, doneSessions, activities, mod } from '../app.js';
 import { localDate, addDays, parseNum, round, mean, parseLocalDate, uid } from '../core/util.js';
 import { fmtNum, fmtDuration } from '../core/units.js';
-import { recoveryScore, loadTrend, RECOVERY_INPUTS, RECOVERY_VERSION, MIN_BASELINE_DAYS } from '../core/recovery.js';
+import { loadTrend } from '../core/recovery.js';
+import { erholungBlock, eingabenSheet } from './erholung.js';
 import { sessionSummary } from '../core/stats.js';
 import { pageHead, delegate } from './common.js';
 import { bodyCard, bodySheet, weightSeries } from './bodysheet.js';
@@ -182,20 +183,12 @@ export function health(el, param) {
     const p = prefs();
     const mm = metricsMap();
     const t = localDate();
-    const disabled = store.meta('recoveryDisabled', []);
-    const off = disabled.includes('all');
-    const r = off ? null : recoveryScore(mm, t, { disabled });
     const todayM = mm[t] || {};
     const anyVal = k => Object.values(mm).some(m => m[k] != null);
     const metricsShown = Object.keys(METRICS).filter(k => (k !== 'weight' || p.showWeight) && (!['body_fat_pct', 'muscle_kg', 'waist_cm', 'active_kcal', 'vo2max', 'distance_km'].includes(k) || anyVal(k)));
     el.innerHTML = `${pageHead('Gesundheit', 'Schlaf, Erholung, Körper – keine Diagnose', `<button class="btn primary" data-act="add">${icon('plus')}Tageswerte</button>`)}
       <div class="grid4">${[['sleep_min', 'Schlaf'], ['rhr', 'Ruhepuls'], ['hrv', 'HRV'], ['readiness', 'Bereitschaft']].map(([k, l]) => `<div class="tile metric"><b>${todayM[k] != null ? (k === 'sleep_min' ? `${Math.floor(todayM[k] / 60)}:${String(todayM[k] % 60).padStart(2, '0')} h` : METRICS[k].fmt(todayM[k])) : '–'}</b><span>${l} heute${todayM[k] != null && METRICS[k].unit && k !== 'sleep_min' ? ` (${METRICS[k].unit})` : ''}</span></div>`).join('')}</div>
-      <div class="card" style="margin-top:12px"><div class="row between"><h3>Erholung</h3><button class="btn small ghost" data-act="recset">${icon('settings')}Eingaben</button></div>
-        ${off ? '<p class="small muted" style="margin-top:6px">Recovery-Wert ausgeschaltet.</p>' : r.status === 'ok' ? `<div class="row nowrap" style="margin-top:8px"><b style="font:800 40px var(--display)">${r.score}</b><div><b>${esc(r.band)}</b><br><span class="small muted">Sicherheit ${Math.round(r.confidence * 100)} % · ${esc(RECOVERY_VERSION)}</span></div></div>
-          <ul class="small" style="margin-top:8px">${r.used.map(u => `<li>${esc(u.name)}: ${u.k === 'sleep_min' ? fmtDuration(u.value * 60) : fmtNum(u.value, 0)} (Basis ${u.k === 'sleep_min' ? fmtDuration(u.baseline * 60) : fmtNum(u.baseline, 0)})</li>`).join('')}</ul>
-          ${r.missing.length ? `<p class="tiny">Nicht berücksichtigt: ${r.missing.map(esc).join(', ')}</p>` : ''}
-          <p class="small" style="margin-top:8px"><b>Optionen:</b> ${r.options.map(esc).join(' · ')}</p><p class="tiny">${esc(r.note)}</p>`
-          : `<p class="small muted" style="margin-top:6px">${esc(r.message)}</p>`}</div>
+      ${erholungBlock()}
       ${bodyCard()}
       <div class="card" style="margin-top:12px"><div class="row between"><h3>Verlauf</h3><div class="seg">${[7, 30, 90].map(d => `<button data-act="range" data-d="${d}" aria-pressed="${range === d}">${d} T</button>`).join('')}</div></div>
         <div class="chips" style="margin-top:8px">${metricsShown.map(k => `<button class="chip" data-act="metric" data-k="${k}" aria-pressed="${metric === k}">${METRICS[k].name}</button>`).join('')}</div>
@@ -214,20 +207,30 @@ export function health(el, param) {
         <p class="small muted" style="margin-top:6px">${lt.ratio > 1.5 ? 'Diese Woche deutlich mehr als üblich. Steigerungen in kleinen Schritten sind meist besser verträglich.' : lt.ratio < 0.6 ? 'Diese Woche deutlich weniger als üblich – völlig in Ordnung, z. B. bei Entlastung oder Urlaub.' : 'Im Rahmen deiner üblichen Belastung.'}</p>` : '<p class="small muted">Noch zu wenige Einheiten für einen Trend.</p>'}
       <p class="tiny" style="margin-top:8px">Einheit: Anstrengung (RPE) × Minuten. ${assumed ? `${assumed} Einheiten ohne RPE mit Annahme (Kraft 5, Ausdauer 4).` : ''} Kein Verletzungsrisiko-Wert.</p>`, { title: 'Trainingsbelastung' });
   };
-  /** Vier Gruppen statt sechs Karten: Analysen, Fotos, Schlaf-Tipps, Verbinden (Apple Health nur in der App). */
+  const schlafBasics = () => openSheet(`<ul class="small stack" style="padding-left:18px">
+        <li>Möglichst regelmäßige Aufsteh- und Schlafenszeit, auch am Wochenende.</li><li>Helles Tageslicht am Morgen, gedimmtes Licht am Abend.</li>
+        <li>Koffein eher am Vormittag; schwere Mahlzeiten und Alkohol spät abends können den Schlaf stören.</li><li>Kühl, dunkel, ruhig schlafen.</li>
+        <li>Anhaltende Schlafprobleme, Schnarchen mit Atemaussetzern oder Tagesmüdigkeit ärztlich abklären lassen.</li></ul>`, { title: 'Schlaf-Basics' });
+  /** Vier Gruppen statt vieler Karten: Analysen, Körper (Maße, Schritte, Fotos), Schlaf, Verbinden (Apple Health nur in der App). */
   const groups = () => [
     {
       key: 'analysen', icon: 'spark', title: 'Analysen', items: () => [
         { href: '#zusammenhaenge', icon: 'spark', title: 'Zusammenhänge', sub: 'Schlaf, Essen & Co. an Trainingstagen' },
         { href: '#zyklus', icon: 'calendar', title: 'Zyklus', sub: cycleStatus() },
-        { run: loadSheet, icon: 'bolt', title: 'Trainingsbelastung', sub: 'Diese Woche im Vergleich' }
+        { run: loadSheet, icon: 'bolt', title: 'Trainingsbelastung', sub: 'Diese Woche im Vergleich' },
+        { href: '#erholung', icon: 'heart', title: 'Erholung', sub: 'Wie der Wert entsteht' },
+        { href: '#monatsbericht', icon: 'history', title: 'Monatsbericht', sub: 'Dein Monat im Rückblick' }
       ]
     },
-    { key: 'fotos', icon: 'camera', title: 'Fotos', open: () => { const sh = openSheet('<div class="h-photos"></div>', { title: 'Fortschrittsfotos' }); photosCard(sh.el.firstElementChild); } },
-    { key: 'schlaf', icon: 'moon', title: 'Schlaf', open: () => openSheet(`<ul class="small stack" style="padding-left:18px">
-        <li>Möglichst regelmäßige Aufsteh- und Schlafenszeit, auch am Wochenende.</li><li>Helles Tageslicht am Morgen, gedimmtes Licht am Abend.</li>
-        <li>Koffein eher am Vormittag; schwere Mahlzeiten und Alkohol spät abends können den Schlaf stören.</li><li>Kühl, dunkel, ruhig schlafen.</li>
-        <li>Anhaltende Schlafprobleme, Schnarchen mit Atemaussetzern oder Tagesmüdigkeit ärztlich abklären lassen.</li></ul>`, { title: 'Schlaf-Basics' }) },
+    { key: 'koerpermasse', icon: 'body', title: 'Körper', items: () => [
+        { href: '#masse', icon: 'body', title: 'Körpermaße', sub: 'Bauch, Taille, Hüfte … mit Verlauf' },
+        { href: '#schritte', icon: 'run', title: 'Schritte-Ziel', sub: 'Tagesziel, Woche, Erinnerung' },
+        { run: () => { const sh = openSheet('<div class="h-photos"></div>', { title: 'Fortschrittsfotos' }); photosCard(sh.el.firstElementChild); }, icon: 'camera', title: 'Fortschrittsfotos', sub: 'Vorher/nachher vergleichen' }
+      ] },
+    { key: 'schlaf', icon: 'moon', title: 'Schlaf', items: () => [
+        { href: '#schlaf', icon: 'moon', title: 'Schlaf-Auswertung', sub: 'Dauer, Regelmäßigkeit, Training' },
+        { run: schlafBasics, icon: 'info', title: 'Schlaf-Basics', sub: 'Allgemeine Tipps' }
+      ] },
     native()
       ? { key: 'verbinden', icon: 'link', title: 'Verbinden', items: () => [
         { href: '#applehealth', icon: 'heart', title: 'Apple Health', sub: 'Schritte, Schlaf, Ruhepuls, Gewicht – automatisch' },
@@ -257,14 +260,7 @@ export function health(el, param) {
     body: () => bodySheet(),
     metric: b => { metric = b.dataset.k; el.querySelectorAll('[data-act=metric]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawChart(); },
     range: b => { range = Number(b.dataset.d); el.querySelectorAll('[data-act=range]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawChart(); },
-    recset: () => {
-      const dis = new Set(store.meta('recoveryDisabled', []));
-      const sh = openSheet(`<div class="stack"><p class="small muted">Wähle, welche Werte in den Recovery-Wert einfließen. Ein Wert erscheint erst nach ${MIN_BASELINE_DAYS} Tagen persönlicher Basis.</p>
-        <label class="switch"><span><b>Recovery-Wert anzeigen</b></span><input type="checkbox" data-k="all" ${dis.has('all') ? '' : 'checked'}></label>
-        ${RECOVERY_INPUTS.map(i => `<label class="switch"><span>${esc(i.name)} <span class="tiny">Gewicht ${Math.round(i.w * 100)} %</span></span><input type="checkbox" data-k="${i.k}" ${dis.has(i.k) ? '' : 'checked'}></label>`).join('')}
-        <p class="tiny">Methode ${RECOVERY_VERSION}: Abweichung von deinem 28-Tage-Mittel, gewichtet, auf 0–100 skaliert. Keine medizinische Aussage.</p></div>`, { title: 'Recovery-Eingaben' });
-      sh.el.onchange = e => { const k = e.target.dataset.k; if (!k) return; e.target.checked ? dis.delete(k) : dis.add(k); store.setMeta('recoveryDisabled', [...dis]); };
-    }
+    recset: () => eingabenSheet()
   });
   const offG = bindGroups(el, groups);
   const offS = store.on(c => { if (c === 'metrics' || c === 'meta') draw(); });

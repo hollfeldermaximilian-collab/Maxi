@@ -16,7 +16,10 @@ def test_eigene_dokumente_lesen_schreiben(client, app):
     assert r.json() == {"ok": True}
     b_client, b = second(app, client, "b@example.org")
     docs = b_client.get("/konto/gemeinsam/profiles").json()["docs"]
-    assert docs == [{"id": a, "data": {"uid": a, "display_name": "Anna", "handle": "anna"}}]
+    from strivon_api import db
+    with db.conn() as c:  # der @Name im Profil ist immer der (eindeutige) Konto-Benutzername
+        bn = c.execute("SELECT benutzername FROM users WHERE id = %s", (a,)).fetchone()["benutzername"]
+    assert docs == [{"id": a, "data": {"uid": a, "display_name": "Anna", "handle": bn}}]
     assert b_client.get(f"/konto/gemeinsam/profiles/{a}").json()["exists"] is True
     # Fremde Dokumente nicht schreiben oder löschen
     r = b_client.put(f"/konto/gemeinsam/profiles/{a}", json={"display_name": "Hack"}, headers=CSRF)

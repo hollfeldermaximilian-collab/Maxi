@@ -1,10 +1,10 @@
 // Übungsbibliothek und Übungsdetail mit 3D-Viewer (Kap. 11, 12, 13, 16, 17) – plus eigene Übungen („Meine Übungen“, nur im eigenen Konto, ohne 3D-Modell).
-import { icon, esc, openSheet, toast, lineChart, reducedMotion, confirmDialog } from '../ui.js';
+import { icon, esc, openSheet, toast, reducedMotion, confirmDialog } from '../ui.js';
 import { store } from '../store.js';
 import { app, V, vname, prefs, setPrefs, profile, doneSessions, activeSession, plan, savePlan, regeneratePlan, customExercises } from '../app.js';
 import { normalize } from '../core/nutrition.js';
 import { EQUIPMENT_NAMES, substitutes, availableEquipment, DEFAULT_SETS } from '../core/plan.js';
-import { computePRs, lastPerformance, plateCalc, e1rm, e1rmEligible, isWork, E1RM_METHOD, suggestProgression } from '../core/stats.js';
+import { computePRs, lastPerformance, plateCalc, isWork, suggestProgression } from '../core/stats.js';
 import { fmtNum, fromKg, toKg } from '../core/units.js';
 import { parseNum, uid } from '../core/util.js';
 import { pageHead, MUSCLE_NAMES, PATTERN_NAMES, setLine, muscleChips, delegate, w } from './common.js';
@@ -261,9 +261,9 @@ export function exerciseDetail(el, id) {
         ${prs?.maxWeight ? `<p class="small">Höchstlast: ${w(prs.maxWeight.value)} × ${prs.maxWeight.reps}${prs.bestE1rm ? ` · e1RM ≈ ${w(prs.bestE1rm.value)}` : ''}</p>` : ''}
         ${prs?.maxReps ? `<p class="small">Max. Wiederholungen: ${prs.maxReps.value}</p>` : ''}
         ${prog.action !== 'none' ? `<p class="small" style="margin-top:6px;color:var(--accent)">${esc(prog.reason)}</p><p class="tiny">${esc(prog.basis || '')} · Regel ${esc(prog.rule_version)} (Beispiel 8–12 Wdh.)</p>` : ''}
-        <div id="ex-chart" style="height:150px;margin-top:8px"></div>
-        ${e1rmEligible(v) ? `<p class="tiny">${esc(E1RM_METHOD)}</p>` : ''}</div>
+        <a class="linkbtn small" href="#rekorde" style="display:inline-block;margin-top:8px">Alle Rekorde ansehen</a></div>
       ${own ? '' : `<div class="card"><h3>Alternativen</h3><div class="list" style="margin-top:4px">${subs.map(x => `<a class="li" href="#ex-${esc(x.id)}"><span class="grow"><span class="ttl">${esc(vname(x.id))}</span><br><span class="sub">${esc(x.why)}</span></span>${icon('right')}</a>`).join('') || '<p class="small muted">Keine Alternative mit deiner Ausrüstung.</p>'}</div></div>`}</div>
+    <div class="card" id="ex-rk" style="margin-top:14px"></div>
     ${isBar ? `<div class="card" style="margin-top:14px"><h3>Scheibenrechner</h3>
       <div class="row" style="margin-top:8px"><label class="field" style="flex:1"><span>Zielgewicht (${p.units})</span><input class="input" id="pc-t" inputmode="decimal" value="${last?.sets?.find(isWork)?.weight_kg ? fmtNum(fromKg(last.sets.find(isWork).weight_kg, p.units)) : ''}"></label>
       <label class="field" style="width:120px"><span>Stange (kg)</span><input class="input" id="pc-b" inputmode="decimal" value="${fmtNum(p.bar)}"></label></div>
@@ -277,15 +277,9 @@ export function exerciseDetail(el, id) {
   if (!own) mountViewer(el, v).then(d => { if (alive) disposeViewer = d; else d?.(); });
   if (hasMuscles) import('../musclemap.js').then(m => { const box = el.querySelector('#ex-mm'); if (box) box.innerHTML = m.muscleMapSVG({ values: muscleValues, selected: null, side: ['back', 'hamstrings', 'glutes', 'calves', 'triceps'].includes(v.muscles.primary[0]) ? 'back' : 'front' }); }).catch(() => { });
 
-  // Verlauf
-  const pts = hist.slice().reverse().map(s => {
-    const ex = s.exercises.find(e => e.variant_id === v.id); if (!ex) return null;
-    const work = ex.sets.filter(isWork); if (!work.length) return null;
-    const val = e1rmEligible(v) ? Math.max(...work.map(x => e1rm(x.weight_kg, x.reps) || 0)) : work.some(x => x.weight_kg) ? Math.max(...work.map(x => x.weight_kg || 0)) : Math.max(...work.map(x => x.reps || x.sec || 0));
-    return val ? { label: new Date(s.started_at).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }), v: Math.round((work.some(x => x.weight_kg) ? fromKg(val, p.units) : val) * 10) / 10 } : null;
-  }).filter(Boolean);
-  const ch = el.querySelector('#ex-chart');
-  if (ch) { if (pts.length >= 2) lineChart(ch, pts, { fmt: x => fmtNum(x) }); else ch.remove(); }
+  // Verlauf: Rekorde & Kurve (rekorde.js)
+  let offRk = null;
+  import('./rekorde.js').then(m => { if (alive) offRk = m.rekordKarte(el.querySelector('#ex-rk'), v); }).catch(() => el.querySelector('#ex-rk')?.remove());
 
   const calc = () => {
     const out = el.querySelector('#pc-out'); if (!out) return;
@@ -334,7 +328,7 @@ export function exerciseDetail(el, id) {
       store.put('sessions', s); go('session');
     }
   });
-  const dispose = () => { alive = false; off(); el.removeEventListener('input', onInput); disposeViewer?.(); if (el._exOff === dispose) el._exOff = null; };
+  const dispose = () => { alive = false; off(); offRk?.(); el.removeEventListener('input', onInput); disposeViewer?.(); if (el._exOff === dispose) el._exOff = null; };
   el._exOff = dispose;
   return () => el._exOff?.(); // der Router hält die erste Rückgabe – sie räumt immer das aktuell Gezeichnete ab
 }

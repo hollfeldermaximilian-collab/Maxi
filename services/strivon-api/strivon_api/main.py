@@ -11,8 +11,8 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import (accounts, admin, benutzername, chat, codes, community, crypto, data, db, email_login, freunde, health,
-               integrations, ki, oidc, passwort, produkt, push)
+from . import (accounts, admin, benutzername, chat, chat_medien, codes, community, crypto, data, db, email_login, freunde,
+               health, integrations, ki, motivation, oidc, passwort, produkt, push, wetter)
 from .config import settings
 from .security import (NATIVE_ORIGINS, ApiError, check_csrf, clear_session_cookie, current_user, host_of, require_user,
                        rollen, session_raw)
@@ -238,6 +238,9 @@ def export(request: Request):
         verbindungen = integrations.export_rows(c, user["id"])
         frueher = _fruehere_freischaltungen(c, user["id"])
         nachrichten = chat.export(c, user["id"])
+        nachrichten["medien"] = chat_medien.export(c, user["id"])  # Sprachnachrichten, Fotos, Sticker, GIFs, Pläne
+        trainingstage = [r["tag"].isoformat() for r in c.execute(  # Motivation: nur Daten für Serien
+            "SELECT tag FROM motivation_tage WHERE user_id = %s ORDER BY tag", (user["id"],)).fetchall()]
 
     def plain(rows):
         return [{k: (v.isoformat() if isinstance(v, (dt.date, dt.datetime)) else v) for k, v in r.items()} for r in rows]
@@ -245,6 +248,7 @@ def export(request: Request):
                "konto": plain([u])[0], "anmeldewege": plain(ids), "sitzungen": plain(sess), "push": plain(subs),
                "health_token": plain([tok])[0] if tok else None, "ki_nutzung": plain(usage), "verbindungen": verbindungen,
                "fruehere_freischaltungen": frueher, "chats": nachrichten,
+               "motivation": {"trainingstage": trainingstage},
                "daten": privat, "gemeinsam": gemeinsam}
     name = f"strivon-export-{dt.date.today().isoformat()}.json"
     return JSONResponse(payload, headers={"Content-Disposition": f'attachment; filename="{name}"'})
@@ -264,5 +268,6 @@ def _fruehere_freischaltungen(c, user_id: str) -> dict | None:
 
 
 for r in (oidc.router, email_login.router, passwort.router, codes.router, data.router, community.router, chat.router,
-          ki.router, push.router, health.router, produkt.router, integrations.router, admin.router, freunde.router):
+          ki.router, push.router, health.router, produkt.router, integrations.router, admin.router, freunde.router,
+          chat_medien.router, motivation.router, wetter.router):
     app.include_router(r)

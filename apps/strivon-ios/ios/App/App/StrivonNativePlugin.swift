@@ -35,7 +35,9 @@ public class StrivonNativePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCo
         CAPPluginMethod(name: "essenErkennen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "textErkennen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "barcodeScannen", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "widgetDatenSetzen", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "widgetDatenSetzen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pauseZeigen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pauseBeenden", returnType: CAPPluginReturnPromise)
     ]
 
     private let healthStore = HKHealthStore()

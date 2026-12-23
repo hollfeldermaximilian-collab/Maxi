@@ -3,7 +3,11 @@
 Regeln (der Server erzwingt sie, die App zeigt sie nur an):
 - Chatten nur unter gegenseitigen Freunden (beide stehen in shared/social.friends des anderen); wer blockiert ist
   (social.blocked, in beide Richtungen), kann nicht mehr schreiben, und seine Nachrichten werden nicht ausgeliefert –
-  auch nicht in Gruppen. Gruppen legt jemand mit eigenen Freunden an (höchstens 20 Mitglieder).
+  auch nicht in Gruppen. Gruppen legt jemand mit eigenen Freunden an (höchstens 20 Mitglieder); wer sie anlegt, ist
+  Admin. Jedes Mitglied kann eigene Freunde hinzufügen (sie sehen Nachrichten erst ab ihrem Beitritt), Name und Bild
+  (Emoji + Farbe) ändern und den Chat stummschalten; nur Admins entfernen Mitglieder und ernennen Admins. Geht der
+  letzte Admin, rückt das am längsten dabei Mitglied nach.
+- Antworten (Zitat) und Reaktionen (feste Emoji-Auswahl, eine je Person) auf sichtbare Nachrichten.
 - Einmal-Foto: Jede Empfängerin/jeder Empfänger kann es genau einmal öffnen (POST …/oeffnen liefert die Bytes und
   vermerkt sofort „angesehen“). Haben alle es gesehen, werden die Bild-Bytes sofort gelöscht; die Nachricht bleibt als
   „Angesehen“ stehen. Unangesehene Fotos verfallen nach 7 Tagen. Wer es geschickt hat, kann es nicht mehr öffnen.
@@ -45,6 +49,17 @@ FOTO_TAGE = 7
 SEITE = 50
 INFO_SCREENSHOT = "{name} hat einen Screenshot gemacht"
 INFO_VERLASSEN = "{name} hat die Gruppe verlassen"
+INFO_HINZU = "{name} hat {wen} hinzugefügt"
+INFO_ENTFERNT = "{name} hat {wen} entfernt"
+INFO_UMBENANNT = "{name} hat die Gruppe in „{neu}“ umbenannt"
+INFO_NAME_WEG = "{name} hat den Gruppennamen entfernt"
+INFO_BILD = "{name} hat das Gruppenbild geändert"
+INFO_ADMIN = "{name} hat {wen} zum Admin gemacht"
+INFO_NEUER_ADMIN = "{wen} ist jetzt Admin"
+# Feste Auswahl (gleich in der App, core/chat.js): kein freier Text, also nichts für den Wortfilter
+REAKTIONEN = ("👍", "❤️", "😂", "🔥", "💪", "😮")  # Doppeltippen in der App = 👍
+GRUPPEN_EMOJI = ("🏃", "🚴", "🏊", "⚽", "🏀", "🎾", "🧘", "🔥", "💪", "🎯", "🏆", "⚡", "🌟", "🥇", "🍀", "🎉")
+GRUPPEN_FARBEN = ("gruen", "blau", "violett", "rot", "orange", "gelb", "grau")
 
 
 # ------------------------------------------------------------------ Hilfen
@@ -151,13 +166,74 @@ async def _bild_body(request: Request, limit: int) -> bytes:
     return raw
 
 
+CHAT_SPALTEN = "id, art, name, paar, bild, erstellt_von"
+
+
 def _member(c, chat_id: str, uid: str, lock: bool = False) -> dict:
-    row = c.execute("SELECT id, art, name, paar FROM chats WHERE id = %s" + (" FOR UPDATE" if lock else ""),
+    row = c.execute(f"SELECT {CHAT_SPALTEN} FROM chats WHERE id = %s" + (" FOR UPDATE" if lock else ""),
                     (chat_id,)).fetchone()
     if not row or not c.execute("SELECT 1 FROM chat_mitglieder WHERE chat_id = %s AND user_id = %s",
                                 (chat_id, uid)).fetchone():
         raise ApiError(404, "chat", "Diesen Chat gibt es nicht.")
     return row
+
+
+def _mitglied(c, chat_id: str, uid: str) -> dict:
+    """Mitgliedschaft (admin, stumm, seit, gelesen_bis) – nur nach _member aufrufen."""
+    return c.execute("SELECT admin, stumm, seit, gelesen_bis FROM chat_mitglieder WHERE chat_id = %s AND user_id = %s",
+                     (chat_id, uid)).fetchone() or {"admin": False, "stumm": False, "seit": 0, "gelesen_bis": 0}
+
+
+def _gruppe_admin(c, chat: dict, uid: str) -> None:
+    if chat["art"] != "gruppe":
+        raise ApiError(400, "einzelchat", "Das geht nur in Gruppen.")
+    if not _mitglied(c, chat["id"], uid)["admin"]:
+        raise ApiError(403, "kein_admin", "Das dürfen nur Admins der Gruppe.")
+
+
+def _stumm(c, chat_id: str, uids: list[str]) -> list[str]:
+    """Empfänger ohne die, die den Chat stummgeschaltet haben (für Mitteilungen)."""
+    if not uids:
+        return []
+    still = {r["user_id"] for r in c.execute("SELECT user_id FROM chat_mitglieder WHERE chat_id = %s AND stumm",
+                                             (chat_id,)).fetchall()}
+    return [u for u in uids if u not in still]
+
+
+def _letzte_id(c, chat_id: str) -> int:
+    return c.execute("SELECT coalesce(max(id), 0) AS n FROM chat_nachrichten WHERE chat_id = %s", (chat_id,)).fetchone()["n"]
+
+
+def _admin_nachruecken(c, chat_id: str) -> None:
+    """Hat eine Gruppe keinen Admin mehr, wird das am längsten dabei Mitglied Admin."""
+    if c.execute("SELECT 1 FROM chat_mitglieder WHERE chat_id = %s AND admin", (chat_id,)).fetchone():
+        return
+    nxt = c.execute("""SELECT user_id FROM chat_mitglieder WHERE chat_id = %s ORDER BY beigetreten_at, user_id LIMIT 1""",
+                    (chat_id,)).fetchone()
+    if nxt:
+        c.execute("UPDATE chat_mitglieder SET admin = true WHERE chat_id = %s AND user_id = %s", (chat_id, nxt["user_id"]))
+        _info(c, chat_id, INFO_NEUER_ADMIN.format(wen=_name(c, nxt["user_id"])))
+
+
+def _aad_gruppenbild(chat_id: str) -> str:
+    return f"chat|{chat_id}|bild"
+
+
+def _gruppenbild(chat: dict) -> dict | None:
+    return crypto.decrypt_json(chat["bild"], _aad_gruppenbild(chat["id"])) if chat.get("bild") else None
+
+
+def _clean_bild(bild) -> dict | None:
+    """Gruppenbild: Emoji und Farbe aus fester Auswahl (kein Upload)."""
+    if bild is None:
+        return None
+    if not isinstance(bild, dict) or bild.get("emoji") not in GRUPPEN_EMOJI or bild.get("farbe") not in GRUPPEN_FARBEN:
+        raise ApiError(400, "bild", "Gruppenbild: bitte ein Symbol und eine Farbe aus der Auswahl.")
+    return {"emoji": bild["emoji"], "farbe": bild["farbe"]}
+
+
+def _namen_liste(namen: list[str]) -> str:
+    return namen[0] if len(namen) == 1 else ", ".join(namen[:-1]) + " und " + namen[-1]
 
 
 def _members(c, chat_id: str) -> list[str]:
@@ -195,28 +271,105 @@ def purge(c) -> int:
     """Bild-Bytes löschen, sobald alle Empfänger das Foto gesehen haben oder es abgelaufen ist."""
     return c.execute("""UPDATE chat_fotos f SET bild = NULL WHERE bild IS NOT NULL AND (laeuft_ab <= now() OR NOT EXISTS (
                           SELECT 1 FROM chat_foto_empfaenger e WHERE e.nachricht_id = f.nachricht_id
-                          AND e.angesehen_at IS NULL))""").rowcount
+                          AND e.angesehen_at IS NULL))""").rowcount + _purge_medien(c)
 
 
-def _push(empfaenger: list[str], body: str, chat_id: str) -> None:
-    """Mitteilung an alle aktiven Geräte (ohne Inhalt); Fehler beim Versand bleiben folgenlos."""
+def _purge_medien(c) -> int:
+    from . import chat_medien
+    return chat_medien.purge(c)  # Audio abgelaufener Sprachnachrichten
+
+
+def _ungelesen_gesamt(c, uids: list[str]) -> dict[str, int]:
+    """Ungelesene Nachrichten je Person über alle Chats (Zahl am App-Symbol; ohne Hinweise und eigene Nachrichten)."""
+    if not uids:
+        return {}
+    rows = c.execute("""SELECT m.user_id, count(n.id) AS n FROM chat_mitglieder m
+                        JOIN chat_nachrichten n ON n.chat_id = m.chat_id AND n.id > m.gelesen_bis
+                          AND n.von IS NOT NULL AND n.von <> m.user_id
+                        WHERE m.user_id = ANY(%s) GROUP BY m.user_id""", (list(uids),)).fetchall()
+    out = {u: 0 for u in uids}
+    out.update({r["user_id"]: int(r["n"]) for r in rows})
+    return out
+
+
+def _push(empfaenger: list[str], body: str, chat_id: str, *, text: str | None = None, von: str | None = None,
+          kategorie: str | None = None) -> None:
+    """Mitteilung an die Empfänger über push.an_personen: nur bei eingeschalteter Kategorie (Nachrichten bzw. Gruppen),
+    leise in der Ruhezeit, mit der Zahl ungelesener Nachrichten am App-Symbol. Ohne „Vorschau zeigen“ steht darin nur,
+    von wem etwas kam – mit Vorschau auch der Text (text). Tippen öffnet den Chat. Fehler beim Versand bleiben folgenlos."""
     s = settings()
     if not (s.push_enabled and empfaenger):
         return
     from . import push
-    with db.conn() as c:
-        subs = c.execute("SELECT * FROM push_subs WHERE aktiv AND user_id = ANY(%s)", (empfaenger,)).fetchall()
-    msg = {"title": "STRIVON", "body": body, "url": "./#community", "tag": f"strivon-chat-{chat_id}"}
-    for sub in subs:
-        try:
-            push.deliver(sub, msg)
-        except Exception:  # noqa: BLE001
-            log.exception("Chat-Mitteilung fehlgeschlagen")
+    kategorie = kategorie or ("gruppen" if "zu einer Gruppe hinzugefügt" in body else "chat")
+    try:
+        with db.conn() as c:
+            chat = c.execute("SELECT id, art, name FROM chats WHERE id = %s", (chat_id,)).fetchone()
+            if kategorie == "chat":
+                empfaenger = _stumm(c, chat_id, list(empfaenger))
+            badge = _ungelesen_gesamt(c, list(empfaenger))
+            gruppe = (_chat_name(chat) or "Gruppe") if chat and chat["art"] == "gruppe" else None
+    except Exception:  # noqa: BLE001 – Mitteilung ohne Extras ist besser als keine
+        log.exception("Chat-Mitteilung: Angaben nicht lesbar")
+        chat, badge, gruppe = None, None, None
+    msg = {"title": gruppe or "STRIVON", "body": body, "url": f"./#chat/{chat_id}", "tag": f"strivon-chat-{chat_id}"}
+    if text and von:
+        kurz = " ".join(str(text).split())
+        kurz = kurz if len(kurz) <= 140 else kurz[:139] + "…"
+        msg["vorschau"] = f"{von}: {kurz}" if gruppe else kurz
+        if not gruppe:
+            msg["vorschau_titel"] = von
+    push.an_personen(list(empfaenger), kategorie, msg, badge=badge)
 
 
 # ------------------------------------------------------------------ Darstellung
-def _msg_json(c, row: dict, uid: str) -> dict:
-    base = {"id": row["id"], "von": row["von"], "zeit": _iso(row["created_at"]), "art": row["art"]}
+MSG_SPALTEN = "id, chat_id, von, art, body, created_at, antwort_auf"
+
+
+def _reaktionen(c, mids: list[int], hidden: list[str]) -> dict[int, dict[str, list[str]]]:
+    """Reaktionen je Nachricht ({emoji: [Personen]}), ohne die von Blockierten."""
+    out: dict[int, dict[str, list[str]]] = {}
+    if not mids:
+        return out
+    for r in c.execute("""SELECT nachricht_id, user_id, emoji FROM chat_reaktionen WHERE nachricht_id = ANY(%s)
+                          ORDER BY created_at, user_id""", (mids,)).fetchall():
+        if r["user_id"] in hidden or not 0 <= r["emoji"] < len(REAKTIONEN):
+            continue
+        out.setdefault(r["nachricht_id"], {}).setdefault(REAKTIONEN[r["emoji"]], []).append(r["user_id"])
+    return out
+
+
+def _ctx(c, chat_id: str, uid: str, mids: list[int], g: _Graph | None = None) -> dict:
+    """Was _msg_json je Seite einmal braucht: Blockierte, Beitritt (seit), Reaktionen."""
+    hidden = _hidden(c, g or _Graph(c), chat_id, uid)
+    return {"hidden": hidden, "seit": _mitglied(c, chat_id, uid)["seit"], "rx": _reaktionen(c, mids, hidden)}
+
+
+def _antwort_json(c, row: dict, ctx: dict) -> dict | None:
+    """Zitat der Nachricht, auf die geantwortet wird (Vorschau wie in der Chatliste)."""
+    ref_id = row.get("antwort_auf")
+    if not ref_id:
+        return None
+    ref = c.execute(f"SELECT {MSG_SPALTEN} FROM chat_nachrichten WHERE id = %s AND chat_id = %s",
+                    (ref_id, row["chat_id"])).fetchone()
+    if not ref:
+        return None
+    if ref["id"] <= ctx["seit"] or (ref["von"] and ref["von"] in ctx["hidden"]):
+        return {"id": ref["id"], "von": None, "art": "info", "vorschau": "Nachricht nicht verfügbar"}
+    return {"id": ref["id"], "von": ref["von"], "art": ref["art"], "vorschau": _vorschau(c, ref)["vorschau"]}
+
+
+def _msg_json(c, row: dict, uid: str, ctx: dict | None = None) -> dict:
+    """Eine Nachricht für die App. `ctx` (aus _ctx) einmal je Seite; Reaktionen und Antwort-Zitat gelten für jede Art."""
+    ctx = ctx or _ctx(c, row["chat_id"], uid, [row["id"]])
+    base = {"id": row["id"], "von": row["von"], "zeit": _iso(row["created_at"]), "art": row["art"],
+            "reaktionen": ctx["rx"].get(row["id"], {})}
+    antwort = _antwort_json(c, row, ctx)
+    if antwort:
+        base["antwort"] = antwort
+    if row["art"] in ("sprache", "sticker", "gif", "plan", "bild"):  # Sprachnachricht, Sticker, GIF, Plan, behaltenes Foto (chat_medien.py)
+        from . import chat_medien
+        return {**base, **chat_medien.inhalt(c, row, uid)}
     if row["art"] in ("text", "info"):
         body = crypto.decrypt_json(row["body"], _aad_msg(row["chat_id"], row["id"])) if row["body"] else {}
         return {**base, "text": body.get("text", "")}
@@ -239,6 +392,9 @@ def _msg_json(c, row: dict, uid: str) -> dict:
 
 
 def _vorschau(c, row: dict) -> dict:
+    if row["art"] in ("sprache", "sticker", "gif", "plan", "bild"):
+        from . import chat_medien
+        return {"art": row["art"], "von": row["von"], "zeit": _iso(row["created_at"]), "vorschau": chat_medien.vorschau(row)}
     if row["art"] == "foto":
         text = "Einmal-Foto"
     else:
@@ -249,28 +405,42 @@ def _vorschau(c, row: dict) -> dict:
 
 
 def _chat_json(c, g: _Graph, chat: dict, uid: str) -> dict:
-    mitglieder = _members(c, chat["id"])
+    rows = c.execute("SELECT user_id, admin FROM chat_mitglieder WHERE chat_id = %s ORDER BY user_id", (chat["id"],)).fetchall()
+    mitglieder = [r["user_id"] for r in rows]
     hidden = _hidden(c, g, chat["id"], uid)
-    last = c.execute("""SELECT id, chat_id, von, art, body, created_at FROM chat_nachrichten
-                        WHERE chat_id = %s AND (von IS NULL OR NOT von = ANY(%s)) ORDER BY id DESC LIMIT 1""",
-                     (chat["id"], hidden)).fetchone()
-    seen = c.execute("SELECT gelesen_bis FROM chat_mitglieder WHERE chat_id = %s AND user_id = %s",
-                     (chat["id"], uid)).fetchone()
+    mine = _mitglied(c, chat["id"], uid)
+    last = c.execute(f"""SELECT {MSG_SPALTEN} FROM chat_nachrichten
+                         WHERE chat_id = %s AND id > %s AND (von IS NULL OR NOT von = ANY(%s)) ORDER BY id DESC LIMIT 1""",
+                     (chat["id"], mine["seit"], hidden)).fetchone()
     unread = c.execute("""SELECT count(*) AS n FROM chat_nachrichten WHERE chat_id = %s AND id > %s
                           AND von IS NOT NULL AND von <> %s AND NOT von = ANY(%s)""",
-                       (chat["id"], seen["gelesen_bis"] if seen else 0, uid, hidden)).fetchone()["n"]
-    return {"id": chat["id"], "art": chat["art"], "name": _chat_name(chat), "mitglieder": mitglieder,
-            "zuletzt": _vorschau(c, last) if last else None, "ungelesen": unread}
+                       (chat["id"], max(mine["gelesen_bis"], mine["seit"]), uid, hidden)).fetchone()["n"]
+    # Ungeöffnete Einmal-Fotos an mich (ältestes zuerst): Die App zeigt sie beim Öffnen des Chats vor dem Verlauf
+    fotos = [r["id"] for r in c.execute("""SELECT n.id FROM chat_nachrichten n JOIN chat_fotos f ON f.nachricht_id = n.id
+                 JOIN chat_foto_empfaenger e ON e.nachricht_id = n.id AND e.user_id = %s
+                 WHERE n.chat_id = %s AND e.angesehen_at IS NULL AND f.bild IS NOT NULL AND f.laeuft_ab > now()
+                 AND NOT n.von = ANY(%s) ORDER BY n.id""", (uid, chat["id"], hidden)).fetchall()]
+    out = {"id": chat["id"], "art": chat["art"], "name": _chat_name(chat), "mitglieder": mitglieder,
+           "zuletzt": _vorschau(c, last) if last else None, "ungelesen": unread, "stumm": mine["stumm"],
+           "neue_fotos": fotos}
+    if chat["art"] == "gruppe":
+        out.update({"bild": _gruppenbild(chat), "admins": [r["user_id"] for r in rows if r["admin"]],
+                    "ich_admin": mine["admin"], "max_mitglieder": MAX_MITGLIEDER})
+    return out
 
 
 # ------------------------------------------------------------------ Chats
 class ChatIn(BaseModel):
     mitglieder: list[str] = []
     name: str | None = None
+    gruppe: bool = False  # auch mit nur einem Freund eine Gruppe (statt Einzelchat)
+    bild: dict | None = None
 
 
 class NameIn(BaseModel):
+    """Gruppe bearbeiten: nur die mitgeschickten Felder ändern sich (name: null entfernt den Namen)."""
     name: str | None = None
+    bild: dict | None = None
 
 
 class GelesenIn(BaseModel):
@@ -279,6 +449,24 @@ class GelesenIn(BaseModel):
 
 class TextIn(BaseModel):
     text: str = ""
+    antwort_auf: int | None = None
+
+
+class MitgliederIn(BaseModel):
+    mitglieder: list[str] = []
+
+
+class AdminIn(BaseModel):
+    user_id: str
+    admin: bool = True
+
+
+class StummIn(BaseModel):
+    an: bool = True
+
+
+class ReaktionIn(BaseModel):
+    emoji: str | None = None  # None = eigene Reaktion entfernen
 
 
 def _clean_name(name: str | None) -> str | None:
@@ -296,8 +484,8 @@ def chats(request: Request):
     uid = user["id"]
     with db.conn() as c:
         g = _Graph(c)
-        rows = c.execute("""SELECT k.id, k.art, k.name, k.paar FROM chats k JOIN chat_mitglieder m ON m.chat_id = k.id
-                            WHERE m.user_id = %s""", (uid,)).fetchall()
+        rows = c.execute(f"""SELECT {', '.join('k.' + s.strip() for s in CHAT_SPALTEN.split(','))} FROM chats k
+                             JOIN chat_mitglieder m ON m.chat_id = k.id WHERE m.user_id = %s""", (uid,)).fetchall()
         out = []
         for chat in rows:
             other = _paar_partner(chat, uid)
@@ -308,8 +496,22 @@ def chats(request: Request):
     return _no_store({"chats": out})
 
 
+def _neu_mitglied(c, chat_id: str, uid: str, *, admin: bool = False, seit: int = 0) -> None:
+    c.execute("""INSERT INTO chat_mitglieder(chat_id, user_id, admin, seit, gelesen_bis) VALUES (%s, %s, %s, %s, %s)
+                 ON CONFLICT DO NOTHING""", (chat_id, uid, admin, seit, seit))
+
+
+def _freunde_pruefen(g: _Graph, uid: str, andere: list[str]) -> None:
+    for o in andere:
+        if g.blocked(uid, o):
+            raise ApiError(403, "blockiert", "Mit dieser Person kannst du nicht chatten.")
+        if not g.friends(uid, o):
+            raise ApiError(403, "nicht_befreundet", "Chatten geht nur mit Freunden (beide haben sich hinzugefügt).")
+
+
 @router.post("/konto/freunde/chats")
 def chat_neu(body: ChatIn, request: Request):
+    """Einzelchat (eine Person, ohne Name/Gruppe) oder Gruppe; wer die Gruppe anlegt, ist ihr erster Admin."""
     check_csrf(request)
     _check_enabled()
     user = require_user(request)
@@ -318,47 +520,147 @@ def chat_neu(body: ChatIn, request: Request):
     if not 1 <= len(andere) <= MAX_MITGLIEDER - 1:
         raise ApiError(400, "mitglieder", f"Bitte 1 bis {MAX_MITGLIEDER - 1} Freunde auswählen.")
     name = _clean_name(body.name)
+    bild = _clean_bild(body.bild)
     with db.conn() as c:
         if not rate_ok(c, f"chat-neu:{uid}", 30, 3600):
             raise ApiError(429, "rate_limited", "Zu viele neue Chats. Bitte später erneut versuchen.")
         g = _Graph(c)
-        for o in andere:
-            if g.blocked(uid, o):
-                raise ApiError(403, "blockiert", "Mit dieser Person kannst du nicht chatten.")
-            if not g.friends(uid, o):
-                raise ApiError(403, "nicht_befreundet", "Chatten geht nur mit Freunden (beide haben sich hinzugefügt).")
-        if len(andere) == 1 and not name:
+        _freunde_pruefen(g, uid, andere)
+        if len(andere) == 1 and not name and not body.gruppe and not bild:
             paar = "|".join(sorted((uid, andere[0])))
-            chat = c.execute("SELECT id, art, name, paar FROM chats WHERE paar = %s FOR UPDATE", (paar,)).fetchone()
+            chat = c.execute(f"SELECT {CHAT_SPALTEN} FROM chats WHERE paar = %s FOR UPDATE", (paar,)).fetchone()
             if not chat:
-                chat = c.execute("""INSERT INTO chats(id, art, paar) VALUES (%s, 'einzel', %s)
-                                    RETURNING id, art, name, paar""", ("c_" + secrets.token_hex(12), paar)).fetchone()
+                chat = c.execute(f"""INSERT INTO chats(id, art, paar) VALUES (%s, 'einzel', %s)
+                                     RETURNING {CHAT_SPALTEN}""", ("c_" + secrets.token_hex(12), paar)).fetchone()
             for m in (uid, andere[0]):
                 c.execute("INSERT INTO chat_mitglieder(chat_id, user_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
                           (chat["id"], m))
         else:
             cid = "c_" + secrets.token_hex(12)
-            chat = c.execute("INSERT INTO chats(id, art, name) VALUES (%s, 'gruppe', %s) RETURNING id, art, name, paar",
-                             (cid, crypto.encrypt_json(name, _aad_chat(cid)) if name else None)).fetchone()
-            for m in (uid, *andere):
-                c.execute("INSERT INTO chat_mitglieder(chat_id, user_id) VALUES (%s, %s)", (cid, m))
+            chat = c.execute(f"""INSERT INTO chats(id, art, name, bild, erstellt_von) VALUES (%s, 'gruppe', %s, %s, %s)
+                                 RETURNING {CHAT_SPALTEN}""",
+                             (cid, crypto.encrypt_json(name, _aad_chat(cid)) if name else None,
+                              crypto.encrypt_json(bild, _aad_gruppenbild(cid)) if bild else None, uid)).fetchone()
+            _neu_mitglied(c, cid, uid, admin=True)
+            for m in andere:
+                _neu_mitglied(c, cid, m)
         return _no_store({"chat": _chat_json(c, g, chat, uid)})
 
 
 @router.patch("/konto/freunde/chats/{chat_id}")
 def chat_umbenennen(chat_id: str, body: NameIn, request: Request):
+    """Name und/oder Bild einer Gruppe ändern (jedes Mitglied; alle sehen einen Hinweis im Chat)."""
     check_csrf(request)
     _check_enabled()
     user = require_user(request)
-    name = _clean_name(body.name)
+    uid = user["id"]
+    felder = body.model_fields_set or {"name"}
+    name = _clean_name(body.name) if "name" in felder else None
+    bild = _clean_bild(body.bild) if "bild" in felder else None
     with db.conn() as c:
-        chat = _member(c, chat_id, user["id"], lock=True)
+        chat = _member(c, chat_id, uid, lock=True)
         if chat["art"] != "gruppe":
             raise ApiError(400, "einzelchat", "Nur Gruppen haben einen Namen.")
-        c.execute("UPDATE chats SET name = %s WHERE id = %s",
-                  (crypto.encrypt_json(name, _aad_chat(chat_id)) if name else None, chat_id))
-        chat = c.execute("SELECT id, art, name, paar FROM chats WHERE id = %s", (chat_id,)).fetchone()
-        return _no_store({"chat": _chat_json(c, _Graph(c), chat, user["id"])})
+        wer = _name(c, uid)
+        if "name" in felder and name != _chat_name(chat):
+            c.execute("UPDATE chats SET name = %s WHERE id = %s",
+                      (crypto.encrypt_json(name, _aad_chat(chat_id)) if name else None, chat_id))
+            _info(c, chat_id, INFO_UMBENANNT.format(name=wer, neu=name) if name else INFO_NAME_WEG.format(name=wer))
+        if "bild" in felder and bild != _gruppenbild(chat):
+            c.execute("UPDATE chats SET bild = %s WHERE id = %s",
+                      (crypto.encrypt_json(bild, _aad_gruppenbild(chat_id)) if bild else None, chat_id))
+            _info(c, chat_id, INFO_BILD.format(name=wer))
+        chat = c.execute(f"SELECT {CHAT_SPALTEN} FROM chats WHERE id = %s", (chat_id,)).fetchone()
+        return _no_store({"chat": _chat_json(c, _Graph(c), chat, uid)})
+
+
+@router.post("/konto/freunde/chats/{chat_id}/mitglieder")
+def mitglieder_hinzufuegen(chat_id: str, body: MitgliederIn, request: Request, background: BackgroundTasks):
+    """Eigene Freunde in eine Gruppe holen (jedes Mitglied). Neue sehen Nachrichten erst ab jetzt."""
+    check_csrf(request)
+    _check_enabled()
+    user = require_user(request)
+    uid = user["id"]
+    with db.conn() as c:
+        chat = _member(c, chat_id, uid, lock=True)
+        if chat["art"] != "gruppe":
+            raise ApiError(400, "einzelchat", "Mitglieder hinzufügen geht nur in Gruppen.")
+        drin = set(_members(c, chat_id))
+        neu = [m for m in dict.fromkeys(x for x in body.mitglieder if isinstance(x, str) and x) if m not in drin]
+        if not neu:
+            raise ApiError(400, "mitglieder", "Bitte mindestens einen Freund auswählen, der noch nicht in der Gruppe ist.")
+        if len(drin) + len(neu) > MAX_MITGLIEDER:
+            raise ApiError(400, "zu_viele", f"Eine Gruppe hat höchstens {MAX_MITGLIEDER} Mitglieder.")
+        if not rate_ok(c, f"chat-mitglieder:{uid}", 60, 3600):
+            raise ApiError(429, "rate_limited", "Zu oft geändert. Bitte später erneut versuchen.")
+        g = _Graph(c)
+        _freunde_pruefen(g, uid, neu)
+        seit = _letzte_id(c, chat_id)
+        for m in neu:
+            _neu_mitglied(c, chat_id, m, seit=seit)
+        wer = _name(c, uid)
+        _info(c, chat_id, INFO_HINZU.format(name=wer, wen=_namen_liste([_name(c, m) for m in neu])))
+        chat = c.execute(f"SELECT {CHAT_SPALTEN} FROM chats WHERE id = %s", (chat_id,)).fetchone()
+        out = _chat_json(c, g, chat, uid)
+    background.add_task(_push, neu, f"{wer} hat dich zu einer Gruppe hinzugefügt", chat_id, kategorie="gruppen")
+    return _no_store({"chat": out})
+
+
+@router.delete("/konto/freunde/chats/{chat_id}/mitglieder/{mitglied}")
+def mitglied_entfernen(chat_id: str, mitglied: str, request: Request):
+    """Nur Admins; sich selbst entfernt man über „verlassen“."""
+    check_csrf(request)
+    _check_enabled()
+    user = require_user(request)
+    uid = user["id"]
+    with db.conn() as c:
+        chat = _member(c, chat_id, uid, lock=True)
+        _gruppe_admin(c, chat, uid)
+        if mitglied == uid:
+            raise ApiError(400, "selbst", "Zum Verlassen bitte „Gruppe verlassen“ nutzen.")
+        if mitglied not in _members(c, chat_id):
+            raise ApiError(404, "mitglied", "Diese Person ist nicht in der Gruppe.")
+        _leave(c, chat, mitglied, info=False)
+        _info(c, chat_id, INFO_ENTFERNT.format(name=_name(c, uid), wen=_name(c, mitglied)))
+        chat = c.execute(f"SELECT {CHAT_SPALTEN} FROM chats WHERE id = %s", (chat_id,)).fetchone()
+        return _no_store({"chat": _chat_json(c, _Graph(c), chat, uid)})
+
+
+@router.post("/konto/freunde/chats/{chat_id}/admin")
+def admin_setzen(chat_id: str, body: AdminIn, request: Request):
+    """Admins ernennen andere zu Admins oder nehmen es zurück; der letzte Admin bleibt (sonst rückt jemand nach)."""
+    check_csrf(request)
+    _check_enabled()
+    user = require_user(request)
+    uid = user["id"]
+    with db.conn() as c:
+        chat = _member(c, chat_id, uid, lock=True)
+        _gruppe_admin(c, chat, uid)
+        if body.user_id not in _members(c, chat_id):
+            raise ApiError(404, "mitglied", "Diese Person ist nicht in der Gruppe.")
+        vorher = _mitglied(c, chat_id, body.user_id)["admin"]
+        if not body.admin and body.user_id == uid and not c.execute(
+                "SELECT 1 FROM chat_mitglieder WHERE chat_id = %s AND admin AND user_id <> %s", (chat_id, uid)).fetchone():
+            raise ApiError(400, "letzter_admin", "Du bist der einzige Admin. Ernenne zuerst jemand anderen.")
+        c.execute("UPDATE chat_mitglieder SET admin = %s WHERE chat_id = %s AND user_id = %s",
+                  (body.admin, chat_id, body.user_id))
+        if body.admin and not vorher:
+            _info(c, chat_id, INFO_ADMIN.format(name=_name(c, uid), wen=_name(c, body.user_id)))
+        chat = c.execute(f"SELECT {CHAT_SPALTEN} FROM chats WHERE id = %s", (chat_id,)).fetchone()
+        return _no_store({"chat": _chat_json(c, _Graph(c), chat, uid)})
+
+
+@router.post("/konto/freunde/chats/{chat_id}/stumm")
+def chat_stumm(chat_id: str, body: StummIn, request: Request):
+    """Stummgeschaltet: keine Mitteilungen aus diesem Chat (Nachrichten kommen weiter an)."""
+    check_csrf(request)
+    _check_enabled()
+    user = require_user(request)
+    with db.conn() as c:
+        _member(c, chat_id, user["id"])
+        c.execute("UPDATE chat_mitglieder SET stumm = %s WHERE chat_id = %s AND user_id = %s",
+                  (body.an, chat_id, user["id"]))
+    return _no_store({"ok": True, "stumm": body.an})
 
 
 @router.post("/konto/freunde/chats/{chat_id}/verlassen")
@@ -380,8 +682,10 @@ def _leave(c, chat: dict, uid: str, info: bool = True) -> None:
                  AND n.chat_id = %s AND e.user_id = %s AND e.angesehen_at IS NULL""", (chat["id"], uid))
     if not _members(c, chat["id"]):
         c.execute("DELETE FROM chats WHERE id = %s", (chat["id"],))
-    elif chat["art"] == "gruppe" and info:
-        _info(c, chat["id"], INFO_VERLASSEN.format(name=_name(c, uid)))
+    elif chat["art"] == "gruppe":
+        if info:
+            _info(c, chat["id"], INFO_VERLASSEN.format(name=_name(c, uid)))
+        _admin_nachruecken(c, chat["id"])
     purge(c)
 
 
@@ -406,11 +710,13 @@ def nachrichten(chat_id: str, request: Request, vor: int | None = None, n: int =
     n = max(1, min(n, 100))
     with db.conn() as c:
         _member(c, chat_id, uid)
-        hidden = _hidden(c, _Graph(c), chat_id, uid)
-        rows = c.execute("""SELECT id, chat_id, von, art, body, created_at FROM chat_nachrichten
-                            WHERE chat_id = %s AND (%s::bigint IS NULL OR id < %s) AND (von IS NULL OR NOT von = ANY(%s))
-                            ORDER BY id DESC LIMIT %s""", (chat_id, vor, vor, hidden, n)).fetchall()
-        out = [_msg_json(c, r, uid) for r in reversed(rows)]
+        ctx = _ctx(c, chat_id, uid, [])
+        rows = c.execute(f"""SELECT {MSG_SPALTEN} FROM chat_nachrichten
+                             WHERE chat_id = %s AND id > %s AND (%s::bigint IS NULL OR id < %s)
+                             AND (von IS NULL OR NOT von = ANY(%s)) ORDER BY id DESC LIMIT %s""",
+                         (chat_id, ctx["seit"], vor, vor, ctx["hidden"], n)).fetchall()
+        ctx["rx"] = _reaktionen(c, [r["id"] for r in rows], ctx["hidden"])
+        out = [_msg_json(c, r, uid, ctx) for r in reversed(rows)]
     return _no_store({"nachrichten": out})
 
 
@@ -442,17 +748,69 @@ def text_senden(chat_id: str, body: TextIn, request: Request, background: Backgr
         chat = _member(c, chat_id, uid, lock=True)
         if not rate_ok(c, f"chat-text:{uid}", 60, 600):
             raise ApiError(429, "rate_limited", "Zu viele Nachrichten. Bitte kurz warten.")
-        empf = _recipients(c, _Graph(c), chat, uid)
-        row = c.execute("""INSERT INTO chat_nachrichten(chat_id, von, art) VALUES (%s, %s, 'text')
-                           RETURNING id, chat_id, von, art, created_at""", (chat_id, uid)).fetchone()
+        g = _Graph(c)
+        empf = _recipients(c, g, chat, uid)
+        antwort = _antwort_pruefen(c, g, chat_id, uid, body.antwort_auf)
+        row = c.execute(f"""INSERT INTO chat_nachrichten(chat_id, von, art, antwort_auf) VALUES (%s, %s, 'text', %s)
+                            RETURNING {MSG_SPALTEN}""", (chat_id, uid, antwort)).fetchone()
         enc = crypto.encrypt_json({"text": text}, _aad_msg(chat_id, row["id"]))
         c.execute("UPDATE chat_nachrichten SET body = %s WHERE id = %s", (enc, row["id"]))
         c.execute("UPDATE chat_mitglieder SET gelesen_bis = greatest(gelesen_bis, %s) WHERE chat_id = %s AND user_id = %s",
                   (row["id"], chat_id, uid))
         msg = _msg_json(c, {**row, "body": enc}, uid)
         absender = _name(c, uid)
-    background.add_task(_push, empf, f"Neue Nachricht von {absender}", chat_id)
+        empf = _stumm(c, chat_id, empf)
+    background.add_task(_push, empf, f"Neue Nachricht von {absender}", chat_id, text=text, von=absender)
     return _no_store({"nachricht": msg})
+
+
+def _antwort_pruefen(c, g: _Graph, chat_id: str, uid: str, antwort_auf: int | None) -> int | None:
+    """Antworten nur auf sichtbare Nachrichten desselben Chats (nicht auf Hinweise). Auch für andere Nachrichtenarten."""
+    if not antwort_auf:
+        return None
+    ref = c.execute("SELECT id, von, art FROM chat_nachrichten WHERE id = %s AND chat_id = %s",
+                    (antwort_auf, chat_id)).fetchone()
+    if (not ref or ref["art"] == "info" or ref["id"] <= _mitglied(c, chat_id, uid)["seit"]
+            or (ref["von"] and ref["von"] != uid and g.blocked(uid, ref["von"]))):
+        raise ApiError(400, "antwort", "Auf diese Nachricht kann man nicht antworten.")
+    return ref["id"]
+
+
+@router.post("/konto/freunde/nachrichten/{mid}/reaktion")
+def reaktion(mid: int, body: ReaktionIn, request: Request):
+    """Eine Reaktion je Person und Nachricht (feste Auswahl); emoji: null entfernt sie. Für alle Nachrichtenarten außer
+    Hinweisen."""
+    check_csrf(request)
+    _check_enabled()
+    user = require_user(request)
+    uid = user["id"]
+    erlaubt = [e.replace("\ufe0f", "") for e in REAKTIONEN]
+    idx = None
+    if body.emoji is not None:
+        e = body.emoji.replace("\ufe0f", "")
+        if e not in erlaubt:
+            raise ApiError(400, "reaktion", "Diese Reaktion gibt es nicht.")
+        idx = erlaubt.index(e)
+    with db.conn() as c:
+        msg = c.execute("SELECT id, chat_id, von, art FROM chat_nachrichten WHERE id = %s", (mid,)).fetchone()
+        if not msg or not c.execute("SELECT 1 FROM chat_mitglieder WHERE chat_id = %s AND user_id = %s",
+                                    (msg["chat_id"], uid)).fetchone():
+            raise ApiError(404, "nachricht", "Nachricht nicht gefunden.")
+        g = _Graph(c)
+        if msg["art"] == "info" or msg["id"] <= _mitglied(c, msg["chat_id"], uid)["seit"] or (
+                msg["von"] and msg["von"] != uid and g.blocked(uid, msg["von"])):
+            raise ApiError(400, "reaktion", "Auf diese Nachricht kann man nicht reagieren.")
+        if not rate_ok(c, f"chat-reaktion:{uid}", 120, 600):
+            raise ApiError(429, "rate_limited", "Zu viele Reaktionen. Bitte kurz warten.")
+        if idx is None:
+            c.execute("DELETE FROM chat_reaktionen WHERE nachricht_id = %s AND user_id = %s", (mid, uid))
+        else:
+            c.execute("""INSERT INTO chat_reaktionen(nachricht_id, user_id, emoji) VALUES (%s, %s, %s)
+                         ON CONFLICT (nachricht_id, user_id) DO UPDATE SET emoji = excluded.emoji, created_at = now()""",
+                      (mid, uid, idx))
+        hidden = _hidden(c, g, msg["chat_id"], uid)
+        rx = _reaktionen(c, [mid], hidden).get(mid, {})
+    return _no_store({"reaktionen": rx})
 
 
 @router.delete("/konto/freunde/nachrichten/{mid}")
@@ -489,8 +847,8 @@ async def foto_senden(chat_id: str, request: Request, background: BackgroundTask
             if not empf:
                 raise ApiError(409, "keine_empfaenger", "In diesem Chat ist niemand, der das Foto bekommen kann.")
             purge(c)
-            row = c.execute("""INSERT INTO chat_nachrichten(chat_id, von, art) VALUES (%s, %s, 'foto')
-                               RETURNING id, chat_id, von, art, body, created_at""", (chat_id, uid)).fetchone()
+            row = c.execute(f"""INSERT INTO chat_nachrichten(chat_id, von, art) VALUES (%s, %s, 'foto')
+                                RETURNING {MSG_SPALTEN}""", (chat_id, uid)).fetchone()
             c.execute("""INSERT INTO chat_fotos(nachricht_id, mime, dauer, sha256, bild, laeuft_ab)
                          VALUES (%s, %s, %s, %s, %s, now() + make_interval(days => %s))""",
                       (row["id"], mime, dauer, hashlib.sha256(raw).hexdigest(), crypto.encrypt_bytes(raw, _aad_foto(row["id"])),
@@ -499,7 +857,7 @@ async def foto_senden(chat_id: str, request: Request, background: BackgroundTask
                 c.execute("INSERT INTO chat_foto_empfaenger(nachricht_id, user_id) VALUES (%s, %s)", (row["id"], m))
             c.execute("UPDATE chat_mitglieder SET gelesen_bis = greatest(gelesen_bis, %s) WHERE chat_id = %s AND user_id = %s",
                       (row["id"], chat_id, uid))
-            return empf, _msg_json(c, row, uid), _name(c, uid)
+            return _stumm(c, chat_id, empf), _msg_json(c, row, uid), _name(c, uid)
 
     empf, msg, absender = await run_in_threadpool(run)
     background.add_task(_push, empf, f"{absender} hat dir ein Einmal-Foto geschickt", chat_id)
@@ -582,6 +940,9 @@ async def melden(request: Request):
                 raise ApiError(429, "rate_limited", "Zu viele Meldungen. Bitte später erneut versuchen.")
             if msg["art"] == "text":
                 inhalt = {"text": crypto.decrypt_json(msg["body"], _aad_msg(msg["chat_id"], mid)).get("text", "")}
+            elif msg["art"] in ("sprache", "sticker", "gif", "plan", "bild"):
+                from . import chat_medien
+                inhalt = chat_medien.meldung_inhalt(c, msg, bild_b64)
             else:
                 f = c.execute("SELECT mime, sha256 FROM chat_fotos WHERE nachricht_id = %s", (mid,)).fetchone()
                 try:

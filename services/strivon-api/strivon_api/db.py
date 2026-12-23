@@ -349,6 +349,76 @@ MIGRATIONS: list[str] = [
     ALTER TABLE users ADD COLUMN IF NOT EXISTS benutzername text;
     CREATE UNIQUE INDEX IF NOT EXISTS users_benutzername ON users(benutzername);
     """,
+    # 14 – Gruppenchats: Gruppenbild (Emoji + Farbe, verschlüsselt), Admins, Stummschalten, Beitritt (neue Mitglieder
+    #      sehen erst Nachrichten ab ihrem Beitritt), Antworten auf Nachrichten, Reaktionen (feste Emoji-Auswahl).
+    #      Bestehende Gruppen hatten keine Rollen: dort werden alle Mitglieder Admin.
+    """
+    ALTER TABLE chats ADD COLUMN IF NOT EXISTS bild bytea;
+    ALTER TABLE chats ADD COLUMN IF NOT EXISTS erstellt_von text REFERENCES users(id) ON DELETE SET NULL;
+    ALTER TABLE chat_mitglieder ADD COLUMN IF NOT EXISTS admin boolean NOT NULL DEFAULT false;
+    ALTER TABLE chat_mitglieder ADD COLUMN IF NOT EXISTS stumm boolean NOT NULL DEFAULT false;
+    ALTER TABLE chat_mitglieder ADD COLUMN IF NOT EXISTS seit bigint NOT NULL DEFAULT 0;
+    ALTER TABLE chat_mitglieder ADD COLUMN IF NOT EXISTS beigetreten_at timestamptz NOT NULL DEFAULT now();
+    UPDATE chat_mitglieder SET admin = true WHERE chat_id IN (SELECT id FROM chats WHERE art = 'gruppe');
+    ALTER TABLE chat_nachrichten ADD COLUMN IF NOT EXISTS antwort_auf bigint REFERENCES chat_nachrichten(id) ON DELETE SET NULL;
+    CREATE TABLE IF NOT EXISTS chat_reaktionen (
+      nachricht_id bigint NOT NULL REFERENCES chat_nachrichten(id) ON DELETE CASCADE,
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      emoji smallint NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (nachricht_id, user_id)
+    );
+    """,
+    # 15 – Chat-Medien (chat_medien.py): Sprachnachrichten (Audio verschlüsselt, nach 30 Tagen gelöscht), Fotos „im Chat
+    #      behalten“ (verschlüsselt, bis die Absenderin/der Absender sie löscht), Sticker, GIFs, geteilte Trainingspläne.
+    """
+    DO $$ DECLARE r record; BEGIN
+      FOR r IN SELECT conname FROM pg_constraint WHERE conrelid = 'chat_nachrichten'::regclass AND contype = 'c'
+               AND pg_get_constraintdef(oid) LIKE '%art%' LOOP
+        EXECUTE format('ALTER TABLE chat_nachrichten DROP CONSTRAINT %I', r.conname);
+      END LOOP;
+    END $$;
+    ALTER TABLE chat_nachrichten ADD CONSTRAINT chat_nachrichten_art_check
+      CHECK (art IN ('text', 'foto', 'info', 'sprache', 'sticker', 'gif', 'plan', 'bild'));
+    CREATE TABLE IF NOT EXISTS chat_sprache (
+      nachricht_id bigint PRIMARY KEY REFERENCES chat_nachrichten(id) ON DELETE CASCADE,
+      mime text NOT NULL,
+      dauer_ms int NOT NULL,
+      sha256 text NOT NULL,
+      audio bytea,
+      laeuft_ab timestamptz NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS chat_sprache_laeuft_ab ON chat_sprache(laeuft_ab) WHERE audio IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS chat_bilder (
+      nachricht_id bigint PRIMARY KEY REFERENCES chat_nachrichten(id) ON DELETE CASCADE,
+      mime text NOT NULL,
+      sha256 text NOT NULL,
+      bild bytea,
+      w int NOT NULL DEFAULT 0,
+      h int NOT NULL DEFAULT 0
+    );
+    """,
+    # 16 – Motivation (motivation.py): Trainingstage für Serien unter Freunden (nur Datum, höchstens 120 Tage),
+    #      „Serien teilen“ aus, Anfeuern während des Trainings (nach 7 Tagen gelöscht).
+    """
+    CREATE TABLE IF NOT EXISTS motivation_tage (
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      tag date NOT NULL,
+      PRIMARY KEY (user_id, tag)
+    );
+    CREATE TABLE IF NOT EXISTS motivation_aus (
+      user_id text PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      seit timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS motivation_anfeuern (
+      id bigserial PRIMARY KEY,
+      von text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      an text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      at timestamptz NOT NULL DEFAULT now(),
+      gesehen boolean NOT NULL DEFAULT false
+    );
+    CREATE INDEX IF NOT EXISTS motivation_anfeuern_an ON motivation_anfeuern(an) WHERE NOT gesehen;
+    """,
 ]
 # Ab dieser Migration werden aktive Konten je Tag gezählt (Admin-Panel: ältere Tage ohne Wert)
 AKTIV_TAGE_VERSION = 11

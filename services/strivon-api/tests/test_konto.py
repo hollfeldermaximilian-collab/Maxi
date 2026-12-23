@@ -15,7 +15,8 @@ def test_export_und_loeschen(client):
     assert ex["konto"]["email"] == "a@example.org" and ex["daten"]["meta"][0]["id"] == "plan"
     assert ex["gemeinsam"]["profiles"]["display_name"] == "Anna" and ex["health_token"]["created_at"]
     assert ex["fruehere_freischaltungen"]["berechtigungen"][0]["plan"] == "code-lifetime"
-    assert ex["chats"] == {"chats": [], "nachrichten": [], "einmal_fotos_gesendet": 0, "profilbild": None}
+    assert ex["chats"] == {"chats": [], "nachrichten": [], "einmal_fotos_gesendet": 0, "profilbild": None,
+                           "medien": {"sprachnachrichten_gesendet": 0, "fotos_behalten": [], "sticker": [], "gifs": [], "plaene": []}}
     assert "token_hash" not in r.text
     assert client.request("DELETE", "/konto", json={}, headers=CSRF).json()["code"] == "bestaetigung"
     assert client.request("DELETE", "/konto", json={"bestaetigt": True}, headers=CSRF).json()["ok"]

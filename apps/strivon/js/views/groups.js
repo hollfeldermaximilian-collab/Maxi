@@ -46,10 +46,12 @@ export function progressGroup() {
     key: 'fortschritt', icon: 'trophy', title: 'Fortschritt', items: () => {
       const goals = store.meta('strengthGoals', []) || [];
       return [
+        { href: '#rekorde', icon: 'trophy', title: 'Meine Rekorde', sub: 'Bestleistungen und Kurven je Übung' },
         { href: '#analysis', icon: 'body', title: 'Analyse', sub: 'Muskelkarte, Volumen und Bestwerte' },
         { href: '#ziele', icon: 'trophy', title: 'Kraftziele', sub: goals.length ? `${goals.length} ${goals.length === 1 ? 'Ziel' : 'Ziele'} mit Prognose` : 'Ziel setzen, mit Prognose' },
         { href: '#skills', icon: 'flag', title: 'Skill-Wege', sub: 'Klimmzug, Handstand und mehr' },
         { href: '#monat', icon: 'calendar', title: 'Monatsziele', sub: 'Wechselnde Abzeichen' },
+        { href: '#monatsbericht', icon: 'history', title: 'Monatsbericht', sub: 'Dein Vormonat im Rückblick, teilbar' },
         mod('gamification') && { href: '#progress', icon: 'flame', title: 'Serie & Level', sub: 'Ruhetage zählen mit' }
       ];
     }

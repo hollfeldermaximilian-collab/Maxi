@@ -12,12 +12,21 @@ const req = (method, path, { json, body, type, raw = false } = {}) =>
 export const chatVerfuegbar = () => standalone() && !!cap.server?.chat && !!cap.uid;
 
 export const chats = () => req('GET', 'chats');
-export const chatNeu = (mitglieder, name) => req('POST', 'chats', { json: { mitglieder, ...(name ? { name } : {}) } });
+export const chatNeu = (mitglieder, name, { gruppe = false, bild = null } = {}) =>
+  req('POST', 'chats', { json: { mitglieder, ...(name ? { name } : {}), ...(gruppe ? { gruppe: true } : {}), ...(bild ? { bild } : {}) } });
+/** Gruppe bearbeiten: nur mitgeschickte Felder ändern sich ({ name } und/oder { bild }). */
+export const chatBearbeiten = (id, felder) => req('PATCH', `chats/${enc(id)}`, { json: felder });
+export const mitgliederHinzu = (id, mitglieder) => req('POST', `chats/${enc(id)}/mitglieder`, { json: { mitglieder } });
+export const mitgliedEntfernen = (id, uid) => req('DELETE', `chats/${enc(id)}/mitglieder/${enc(uid)}`);
+export const adminSetzen = (id, user_id, admin = true) => req('POST', `chats/${enc(id)}/admin`, { json: { user_id, admin } });
+export const stummSchalten = (id, an) => req('POST', `chats/${enc(id)}/stumm`, { json: { an: !!an } });
+/** Reaktion setzen (emoji) oder entfernen (null); Antwort: { reaktionen } dieser Nachricht. */
+export const reagieren = (nid, emoji) => req('POST', `nachrichten/${enc(nid)}/reaktion`, { json: { emoji: emoji || null } });
 export const chatUmbenennen = (id, name) => req('PATCH', `chats/${enc(id)}`, { json: { name } });
 export const chatVerlassen = id => req('POST', `chats/${enc(id)}/verlassen`, { json: {} });
 export const gelesen = (id, bis) => req('POST', `chats/${enc(id)}/gelesen`, { json: { bis } });
 export const nachrichten = (id, vor = null) => req('GET', `chats/${enc(id)}/nachrichten?n=50${vor ? `&vor=${enc(vor)}` : ''}`);
-export const senden = (id, text) => req('POST', `chats/${enc(id)}/nachrichten`, { json: { text } });
+export const senden = (id, text, antwortAuf = null) => req('POST', `chats/${enc(id)}/nachrichten`, { json: { text, ...(antwortAuf ? { antwort_auf: antwortAuf } : {}) } });
 export const nachrichtLoeschen = nid => req('DELETE', `nachrichten/${enc(nid)}`);
 export const fotoSenden = (id, blob, dauer) => req('POST', `chats/${enc(id)}/fotos?dauer=${Number(dauer) || 0}`, { body: blob, type: blob.type || 'image/jpeg' });
 export const screenshotMelden = fid => req('POST', `fotos/${enc(fid)}/screenshot`, { json: {} });
@@ -28,7 +37,8 @@ export const profilbildLoeschen = () => req('DELETE', 'profilbild');
 /** Einmal-Foto öffnen: Der Server gibt die Bytes genau einmal heraus und löscht sie danach. */
 export async function fotoOeffnen(fid) {
   const res = await req('POST', `fotos/${enc(fid)}/oeffnen`, { raw: true });
-  return { bytes: new Uint8Array(await res.arrayBuffer()), type: (res.headers.get('content-type') || 'image/jpeg').split(';')[0] };
+  const dauer = Number(res.headers.get('x-dauer'));
+  return { bytes: new Uint8Array(await res.arrayBuffer()), type: (res.headers.get('content-type') || 'image/jpeg').split(';')[0], ...(Number.isFinite(dauer) && res.headers.get('x-dauer') !== null ? { dauer } : {}) };
 }
 /** Profilbild als Blob (null, wenn keins da ist). */
 export async function profilbild(uid, v) {

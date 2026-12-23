@@ -16,6 +16,7 @@ import { accountSummary } from './account.js';
 import { isWebBuild, isInstalled, installGuideHTML, onPwaChange, promptInstall } from '../pwa.js';
 import { avatarHTML, hydrateAvatars, profilbildSheet } from './avatar.js';
 import { chatVerfuegbar } from '../core/chatapi.js';
+import { einstellungen as mtEinstellungen, zusammenfassung as mtZusammenfassung } from '../core/mitteilungen.js';
 
 const APP_VERSION = '1.0.0';
 
@@ -39,7 +40,8 @@ function profileGroups(lv, xp) {
       item('health', 'heart', 'Gesundheit & Körper', 'Schlaf, Puls, Gewicht, Fotos'),
       native() ? item('applehealth', 'heart', 'Apple Health', 'Schritte, Schlaf, Puls, Trainings') : '',
       item('verbindungen', 'link', 'Apps & Geräte', 'Strava, Garmin, Polar, WHOOP, Oura')]],
-    ['einstellungen', 'settings', 'Einstellungen', 'Design, Einheiten, Bereiche', [
+    ['einstellungen', 'settings', 'Einstellungen', 'Mitteilungen, Design, Einheiten', [
+      item('mitteilungen', 'bell', 'Mitteilungen', mtZusammenfassung(mtEinstellungen(store.meta('mitteilungen', null)))),
       item('einstellungen-darstellung', 'moon', 'Darstellung', `${THEMES[p.theme || 'dark']}${p.reduceMotion ? ' · wenig Bewegung' : ''}`),
       item('einstellungen-training', 'timer', 'Training', `Pause ${p.restDefault} s · ${p.haptics !== false ? 'Vibration an' : 'Vibration aus'}`),
       item('einstellungen-einheiten', 'scale', 'Einheiten & Studio', `${p.units} · ${p.dist} · Stange ${fmtNum(p.bar)} kg`),
@@ -240,6 +242,7 @@ export function privacy(el, param) {
       let errs = [];
       try { errs = errs.concat(await (await import('./community.js')).leaveCommunity()); } catch { /* */ }
       try { await (await import('./health.js')).wipePhotos(); } catch { /* */ }
+      try { await (await import('../core/startbild.js')).bgAlleLoeschen(); } catch { /* */ }
       errs = errs.concat(await store.wipeAll());
       try { for (const k of Object.keys(localStorage)) if (k.startsWith('athvx:')) localStorage.removeItem(k); } catch { /* */ }
       if (errs.length) toast(`Lokal gelöscht. ${errs.length} Cloud-Einträge konnten nicht gelöscht werden – bei bestehender Verbindung erneut „Alles löschen“ ausführen.`, { type: 'err', ms: 9000 });

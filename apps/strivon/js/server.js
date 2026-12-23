@@ -21,11 +21,14 @@ const authListeners = new Set();
 export function onAbmeldung(fn) { authListeners.add(fn); return () => authListeners.delete(fn); }
 
 function err(code, message, extra = {}) { return { code, message, ...extra }; }
+/** Offline (Gerät ohne Netz): Server-Funktionen sagen das ehrlich; Einträge landen in der Warteschlange des Stores. */
+export const OFFLINE_TEXT = 'Du bist offline – dafür braucht STRIVON Internet. Deine Einträge bleiben auf dem Gerät und werden abgeglichen, sobald du wieder online bist.';
+const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 /** Anfrage an den eigenen Server. body: JSON-Objekt – oder rohe Daten (Blob/Bytes) mit `type` (z. B. image/jpeg). */
-export async function call(method, path, body, { signal, raw = false, type } = {}) {
+export async function call(method, path, body, { signal, raw = false, type, headers = null } = {}) {
   const native = isNative();
-  const opts = { method, credentials: native ? 'omit' : 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal };
+  const opts = { method, credentials: native ? 'omit' : 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', ...(headers || {}) }, signal };
   if (native) {
     Object.assign(opts.headers, CSRF, { 'X-Strivon-Client': clientId() });
     const token = await sitzung.get();
@@ -33,9 +36,11 @@ export async function call(method, path, body, { signal, raw = false, type } = {
   } else if (method !== 'GET' && method !== 'HEAD') Object.assign(opts.headers, CSRF);
   if (body !== undefined) { opts.headers['Content-Type'] = type || 'application/json'; opts.body = type ? body : JSON.stringify(body); }
   let res;
+  if (offline()) throw err('offline', OFFLINE_TEXT); // ehrlich und sofort statt Zeitüberschreitung
   try { res = await fetch(base() + path, opts); }
   catch (e) {
     if (e?.name === 'AbortError') throw err('cancelled', 'Abgebrochen.');
+    if (offline()) throw err('offline', OFFLINE_TEXT);
     throw err('network', 'Server nicht erreichbar – bitte Internetverbindung prüfen.');
   }
   if (raw && res.ok) return res;
@@ -151,6 +156,15 @@ export async function exportieren() { const res = await call('GET', 'export', un
 export function freundeSuchen(q, { signal } = {}) { return call('POST', 'freunde/suche', { q: String(q || '').slice(0, 100) }, { signal }); }
 /** Offene Freundschaftsanfragen an mich (auch vor dem Community-Beitritt) → {anzahl, namen}. */
 export function freundeAnfragen() { return call('GET', 'freunde/anfragen'); }
+/** „Vielleicht kennst du“ → {vorschlaege: [{id, name, handle, avatar_v, status, grund: freunde|gruppe|challenge|neu,
+ *  gemeinsam?, gemeinsam_namen?}]}. */
+export function freundeVorschlaege() { return call('GET', 'freunde/vorschlaege'); }
+/** Community-Profil: 'auto' (anlegen/angleichen, nicht nach Verlassen), 'beitreten' (ausdrücklich), 'verlassen'. */
+export function communityProfil(aktion = 'auto') { return call('POST', 'freunde/profil', { aktion }); }
+/** Benutzername beim Tippen prüfen: {name, gueltig, frei, eigener, fehler, vorschlag}. */
+export function benutzernamePruefen(name, { signal } = {}) { return call('POST', 'benutzername/pruefen', { name: String(name || '').slice(0, 60) }, { signal }); }
+/** Spitzname prüfen (Länge, Wortfilter) – gespeichert wird er nur privat in meta/spitznamen. */
+export function spitznamePruefen(name) { return call('POST', 'freunde/spitzname/pruefen', { name: String(name || '').slice(0, 200) }); }
 /** In der Freunde-Suche auffindbar sein (Standard an). */
 export async function benutzernameSetzen(name) { const r = await call('POST', 'benutzername', { name: String(name || '').trim().slice(0, 40) }); if (me && r?.benutzername) me = { ...me, benutzername: r.benutzername }; return r; }
 export async function auffindbarSetzen(an) { const r = await call('POST', 'freunde/auffindbar', { an: !!an }); if (me) me = { ...me, auffindbar: !!an }; return r; }
@@ -429,6 +443,9 @@ export function healthSenden(payload) { return call('POST', 'health', payload); 
 // ------------------------------------------------------------------ Produktsuche (Open Food Facts, über den Server)
 /** Barcode → {found, gtin, name, brand, quantity, serving_g, per, kcal, protein, carbs, fat, satfat, sugar, fiber, salt, source, license, url}. */
 export function produkt(gtin, { signal } = {}) { return call('GET', `produkt/${enc(String(gtin).replace(/\D/g, ''))}`, undefined, { signal }); }
+/** Wetter-Tipp: Vorhersage über den STRIVON-Server (Open-Meteo), Position schon hier auf ~1 km gerundet. */
+export function wetter(lat, lon, { signal } = {}) { return call('POST', 'wetter', { lat: Math.round(Number(lat) * 100) / 100, lon: Math.round(Number(lon) * 100) / 100 }, { signal }); }
+export function wetterOrte(name, { signal } = {}) { return call('POST', 'wetter/orte', { name: String(name || '').trim().slice(0, 80) }, { signal }); }
 
 // ------------------------------------------------------------------ Verbundene Apps (#verbindungen)
 // Strava, Polar, WHOOP, Oura, Fitbit, Withings über deren OAuth; der Server liest, speichert verschlüsselt im Konto.

@@ -133,6 +133,7 @@ def test_erinnerung_nahrungsergaenzung(client, sent, settings_patch):
     settings_patch(ki_key="")
     login_email(client, "s@example.org")
     put_meta(client, "supplements", [KREATIN, {"id": "sp_d", "name": "Vitamin D", "remind": {"on": False, "times": ["08:00"]}}])
+    put_meta(client, "mitteilungen", {"essen": False})  # hier nur Nahrungsergänzung zählen (Essen: test_push_mitteilungen.py)
     # nur Erinnerungen, keine Coach-Nachricht auf diesem Gerät
     assert client.post("/konto/push", json={"subscription": SUB, "uhrzeit": "07:30", "zeitzone": "Europe/Berlin", "coach": False},
                        headers=CSRF).json()["ok"]

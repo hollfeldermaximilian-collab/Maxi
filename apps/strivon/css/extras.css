@@ -87,3 +87,31 @@
 .h-photos > .row:first-child > h3 { display: none; }
 .td-nplus { margin: 10px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--ink2); }
 .td-nplus b { color: var(--ink); }
+
+/* ---------- Freunde-Reiter: Anfragen oben, Suche beim Tippen, „Vielleicht kennst du“ ---------- */
+.cf-req { margin-bottom: 12px; border: 1px solid var(--ok-line); }
+.cf-req h3, .cf-find h3 { display: flex; align-items: center; gap: 8px; }
+.cf-count { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--ok-bg); color: var(--ok-text); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.cf-q { position: relative; margin-top: 8px; }
+.cf-q .input { padding-left: 40px; }
+.cf-q-ic { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); display: flex; color: var(--ink2); pointer-events: none; }
+.cf-q-ic svg { width: 18px; height: 18px; }
+#cf-res:not(:empty) { margin-top: 8px; }
+#cf-res.cf-busy .li { opacity: .55; transition: opacity .15s; }
+.cf-load { display: flex; align-items: center; gap: 8px; padding: 10px 2px; }
+.cf-spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--ink); animation: spin .8s linear infinite; }
+.cf-leer, .cf-hint { padding: 10px 2px; }
+.cf-btns { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.pill.cf-ok { background: var(--ok-bg); color: var(--ok-text); }
+.cf-me { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.cf-nick { font-weight: 500; color: var(--ink2); }
+.cf-friend { cursor: pointer; }
+.cf-check { min-height: 18px; }
+.cf-check.ok { color: var(--ok-text); }
+.cf-check.err { color: var(--err-text); }
+@media (prefers-reduced-motion: reduce) { .cf-spin { animation: none; } }
+.login-legal { margin-top: 4px; text-align: center; line-height: 1.45; }
+.login-legal .linkbtn { padding: 0; min-height: 0; font: inherit; color: inherit; text-decoration: underline; display: inline; }
+.login-legal a { color: inherit; text-decoration: underline; }
+#cf-res .li .grow, .cf-req .li .grow, .cf-vor .li .grow { min-width: 0; }
+.cf-1z { display: inline-block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }

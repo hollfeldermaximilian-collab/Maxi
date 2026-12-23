@@ -110,12 +110,27 @@ export function packGrams(quantity) {
  * Portionsangabe, bei Mehrfachpackungen „1 Stück“. Reihenfolge = Vorauswahl: kleine Einzelpackung (bis 250 g/ml,
  * z. B. eine Tafel Schokolade) zuerst – eine Herstellerportion von 3–25 g ist selten „das, was man gegessen hat“.
  */
+/** Gefäß eines Getränks für die Portion: steht es im Namen/der Menge, sonst nach Größe (bis 355 ml meist Dose). */
+function drinkVessel(off, ml) {
+  const t = normalize(`${off?.name || ''} ${off?.quantity || ''}`);
+  if (/\b(dose|dosen|can|cans)\b/.test(t)) return 'Dose';
+  if (/\b(flasche|flaschen|bottle|pet|glasflasche|mehrweg)\b/.test(t)) return 'Flasche';
+  if (/\b(packung|tetra|karton|tetrapak)\b/.test(t) || (ml >= 500 && /\b(milch|vollmilch|saft|kakao|hafermilch|sojadrink|haferdrink)\b/.test(t))) return 'Packung';
+  return ml && ml <= 355 ? 'Dose/Flasche' : 'Flasche';
+}
 export function offServings(off) {
   const pack = packGrams(off?.quantity);
   const sv = Number(off?.serving_g);
-  const packS = pack ? { label: '1 Packung', g: pack.g } : null;
-  const eachS = pack && pack.n > 1 && pack.each ? { label: '1 Stück', g: pack.each } : null;
-  const servS = sv > 0 && sv <= 5000 ? { label: '1 Portion', g: round(sv, 1) } : null;
+  const drink = /ml/i.test(String(off?.per || '')) || /\d\s*(ml|cl|l)\b/i.test(String(off?.quantity || ''));
+  const gefaess = drink ? drinkVessel(off, pack?.each || pack?.g) : null;
+  const packS = pack ? { label: drink && pack.n === 1 ? `1 ${gefaess}` : '1 Packung', g: pack.g } : null;
+  const eachS = pack && pack.n > 1 && pack.each ? { label: drink ? `1 ${gefaess}` : '1 Stück', g: pack.each } : null;
+  const servS = sv > 0 && sv <= 5000 ? { label: drink ? '1 Glas' : '1 Portion', g: round(sv, 1) } : null;
+  if (drink) { // Getränke: Dose/Flasche zuerst, dazu ein Glas (250 ml), wenn das Gefäß größer ist
+    const one = eachS || packS, glas = !one || one.g > 300 ? { label: '1 Glas', g: 250 } : null;
+    const serv = servS && (!one || Math.abs(servS.g - one.g) >= 0.5) ? servS : null;
+    return [one, serv || glas, eachS ? packS : null].filter((s, i, all) => s && all.findIndex(x => x && Math.abs(x.g - s.g) < 0.5) === i);
+  }
   const order = eachS ? [eachS, servS, packS] : packS && packS.g <= 250 ? [packS, servS] : [servS, packS];
   return order.filter((s, i, all) => s && all.findIndex(x => x && Math.abs(x.g - s.g) < 0.5) === i);
 }

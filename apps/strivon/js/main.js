@@ -26,11 +26,19 @@ const VIEWS = {
   ex: () => import('./views/exercise.js').then(m => m.exerciseDetail),
   session: () => import('./views/session.js').then(m => m.liveSession),
   replay: () => import('./views/session.js').then(m => m.replay),
+  rekorde: () => import('./views/rekorde.js').then(m => m.rekordeView),
   nutrition: () => import('./views/nutrition.js').then(m => m.nutrition),
   recipes: () => import('./views/nutrition.js').then(m => m.recipesView),
+  einkauf: () => import('./views/einkauf.js').then(m => m.einkauf),
   endurance: () => import('./views/endurance.js').then(m => m.endurance),
   act: () => import('./views/endurance.js').then(m => m.activityDetail),
   health: () => import('./views/health.js').then(m => m.health),
+  // Gesundheit: Erholung, Schlaf, Körpermaße, Schritte, Monatsbericht
+  erholung: () => import('./views/erholung.js').then(m => m.erholungView),
+  schlaf: () => import('./views/schlaf.js').then(m => m.schlafView),
+  masse: () => import('./views/masse.js').then(m => m.masseView),
+  schritte: () => import('./views/schritte.js').then(m => m.schritteView),
+  monatsbericht: () => import('./views/monatsbericht.js').then(m => m.monatsberichtView),
   coach: () => import('./views/coach.js').then(m => m.coach),
   community: () => import('./views/community.js').then(m => m.community),
   chat: () => import('./views/chat.js').then(m => m.chatView),
@@ -56,6 +64,7 @@ const VIEWS = {
   zyklus: () => import('./views/insights.js').then(m => m.cycleView),
   // Coach-Extras & Essensideen (views/coachx.js, views/nutri-ai.js)
   wochenfazit: () => import('./views/coachx.js').then(m => m.weeklyView),
+  mitteilungen: () => import('./views/mitteilungen.js').then(m => m.mitteilungenView),
   technik: () => import('./views/coachx.js').then(m => m.techView),
   essensplan: () => import('./views/nutri-ai.js').then(m => m.mealPlanView),
   // Training nach Sportart, eigene Workouts & Übungen (views/sport.js)
@@ -73,9 +82,9 @@ const PUBLIC = new Set(['onboarding', 'anmelden', 'konto', 'library', 'ex', 'hel
 const NO_ACCOUNT = new Set(['anmelden', 'help', 'install']);
 // Untere Leiste: fünf Reiter, „Essen“ in der Mitte. Kein Plus-Knopf – Essen erfassen läuft über den Essen-Reiter.
 const NAV = [
-  { r: 'today', label: 'Start', ic: 'home', match: ['today', 'calendar', 'profile', 'einstellungen', 'privacy', 'progress', 'help', 'install', 'monat', 'zusammenhaenge', 'zyklus', 'verbindungen', 'applehealth', 'konto', 'health', 'coach', 'wochenfazit', 'admin'] },
-  { r: 'training', label: 'Training', ic: 'dumbbell', match: ['training', 'analysis', 'library', 'ex', 'session', 'replay', 'timer', 'orte', 'ziele', 'cooldown', 'skills', 'skill', 'planimport', 'laufziel', 'sport', 'workout', 'endurance', 'technik'] },
-  { r: 'nutrition', label: 'Essen', ic: 'cutlery', match: ['nutrition', 'recipes', 'essensplan'] },
+  { r: 'today', label: 'Start', ic: 'home', match: ['today', 'calendar', 'profile', 'einstellungen', 'privacy', 'progress', 'help', 'install', 'monat', 'zusammenhaenge', 'zyklus', 'verbindungen', 'applehealth', 'konto', 'health', 'erholung', 'schlaf', 'masse', 'schritte', 'monatsbericht', 'coach', 'wochenfazit', 'mitteilungen', 'admin'] },
+  { r: 'training', label: 'Training', ic: 'dumbbell', match: ['training', 'analysis', 'library', 'ex', 'session', 'replay', 'timer', 'orte', 'ziele', 'cooldown', 'skills', 'skill', 'planimport', 'laufziel', 'sport', 'workout', 'endurance', 'technik', 'rekorde'] },
+  { r: 'nutrition', label: 'Essen', ic: 'cutlery', match: ['nutrition', 'recipes', 'essensplan', 'einkauf'] },
   { r: 'history', label: 'Verlauf', ic: 'clock', match: ['history', 'hist', 'act'] },
   { r: 'community', label: 'Freunde', ic: 'users', match: ['community', 'chat'] }
 ];
@@ -368,9 +377,11 @@ async function boot() {
     import('./views/applehealth.js').then(m => m.initNativeHealth()).catch(() => {});
     import('./core/erinnerungen.js').then(m => m.startErinnerungen()).catch(() => {}); // Nahrungsergänzung: lokale Mitteilungen
     import('./core/widgets.js').then(m => m.startWidgets()).catch(() => {}); // Home-Bildschirm-Widgets: Datenstand + Links
+    import('./core/siri.js').then(m => m.startSiri()).catch(() => {}); // Siri-Kurzbefehle: Wasser-Warteschlange + Aktionen
   }
   import('./core/dedupe.js').then(m => m.startDedupe(store)).catch(() => {}); // Health-/Strava-Trainings nicht doppelt: an Einheiten hängen, Doppelte zusammenführen
   initPWA(); // früh, damit das Installationsangebot (Android/Chrome) nicht verpasst wird
+  import('./offline.js').then(m => m.startOfflineHinweis(store)).catch(() => {}); // „Offline – wird später abgeglichen“
   await loadCatalog();
   bar?.set(0.55).creep(0.7, 800);
   addEventListener('hashchange', render);
@@ -392,6 +403,8 @@ async function boot() {
     document.dispatchEvent(new CustomEvent('athvx:cap'));
     // Verbundene Apps (Strava, Polar …) höchstens stündlich im Hintergrund abrufen
     if (hasAccount()) setTimeout(() => import('./views/connections.js').then(m => m.autoSyncConnections()).catch(() => {}), 4000);
+    // Mit Konto automatisch in der Community (Profil still anlegen/angleichen; nicht nach „Community verlassen“)
+    if (hasAccount()) setTimeout(() => import('./core/communityauto.js').then(m => m.communityAutomatisch()).catch(() => {}), 1200);
     if (booted && current && !NO_ACCOUNT.has(current.name) && !hasAccount()) render();
     document.dispatchEvent(new CustomEvent('strivon:cloud'));
   });
@@ -412,7 +425,14 @@ async function boot() {
   });
   bar?.set(0.8).creep(0.9, 900);
   booted = true;
-  import('./core/chatapi.js').then(m => m.initChatBadge()).catch(() => {}); // Punkt am Freunde-Reiter bei ungelesenen Chats
+  import('./core/chatapi.js').then(m => { // Punkt am Freunde-Reiter + Zahl am App-Symbol bei ungelesenen Chats
+    m.initChatBadge();
+    const badge = () => import('./native.js').then(N => N.appBadge(m.ungelesen())).catch(() => {});
+    m.onUngelesen(badge);
+    // Eine Mitteilung kann eine ältere Zahl gesetzt haben: nach dem Abgleich beim Start/Zurückkehren neu setzen
+    setTimeout(badge, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(badge, 5000); });
+  }).catch(() => {});
   // Abdeckung aus <main> lösen: render() leert <main>, der Balken bleibt stehen, bis die erste Ansicht fertig ist.
   if (bootEl) document.body.appendChild(bootEl);
   await render();

@@ -111,7 +111,8 @@ def test_blockieren_auch_in_gruppen(leute):
     # Umbenennen, Verlassen
     assert b.c.patch(f"/konto/freunde/chats/{g['id']}", json={"name": "Neu"}, headers=CSRF).json()["chat"]["name"] == "Neu"
     assert c.post(f"/konto/freunde/chats/{g['id']}/verlassen").json()["ok"]
-    assert [x["text"] for x in a.msgs(g["id"]) if x["art"] == "info"] == ["Cem hat die Gruppe verlassen"]
+    assert [x["text"] for x in a.msgs(g["id"]) if x["art"] == "info"] == ["Ben hat die Gruppe in „Neu“ umbenannt",
+                                                                         "Cem hat die Gruppe verlassen"]
     assert c.get(f"/konto/freunde/chats/{g['id']}/nachrichten").status_code == 404
     assert a.post("/konto/freunde/chats", json={"mitglieder": [a.id]}).json()["code"] == "mitglieder"
 
@@ -227,7 +228,7 @@ def test_push_ohne_inhalt(leute, monkeypatch):
     a.foto(chat["id"])
     assert [s[0] for s in sent] == [b.id, b.id]
     assert sent[0][1]["body"] == "Neue Nachricht von Anna" and "Geheimer" not in str(sent)
-    assert sent[1][1]["body"] == "Anna hat dir ein Einmal-Foto geschickt" and sent[1][1]["url"] == "./#community"
+    assert sent[1][1]["body"] == "Anna hat dir ein Einmal-Foto geschickt" and sent[1][1]["url"] == f"./#chat/{chat['id']}"
 
 
 def test_konto_loeschen_raeumt_auf(leute):

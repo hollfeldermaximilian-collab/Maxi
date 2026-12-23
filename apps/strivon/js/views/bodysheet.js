@@ -8,7 +8,7 @@ import { localDate, addDays, parseNum, parseLocalDate } from '../core/util.js';
 import { fmtNum } from '../core/units.js';
 import { bmi, bmiBand, BMI_NOTE, composition, ffmi, smoothWeights, trendPerWeek, ageFrom } from '../core/body.js';
 
-export const MEASURES = [['waist_cm', 'Taille'], ['hip_cm', 'Hüfte'], ['chest_cm', 'Brust'], ['arm_cm', 'Oberarm'], ['thigh_cm', 'Oberschenkel'], ['calf_cm', 'Wade'], ['neck_cm', 'Hals']];
+export const MEASURES = [['belly_cm', 'Bauch'], ['waist_cm', 'Taille'], ['hip_cm', 'Hüfte'], ['chest_cm', 'Brust'], ['arm_cm', 'Oberarm'], ['thigh_cm', 'Oberschenkel'], ['calf_cm', 'Wade'], ['neck_cm', 'Hals']];
 export const BODY_FIELDS = {
   weight: { name: 'Gewicht', unit: 'kg', lim: [25, 400], dec: 1 },
   body_fat_pct: { name: 'Körperfett', unit: '%', lim: [3, 70], dec: 1 },
@@ -130,7 +130,7 @@ export function bodyCard() {
   const s = bodySnapshot();
   const showW = p.showWeight;
   const has = (showW && s.weight != null) || s.bodyFat != null || s.muscle != null || s.measures.length;
-  const head = `<div class="row between"><h3>Körper</h3><button class="btn small" data-act="body">${icon('edit')}Körperwerte</button></div>`;
+  const head = `<div class="row between"><h3>Körper</h3><div class="row" style="gap:6px"><a class="btn small ghost" href="#masse">${icon('body')}Maße</a><button class="btn small" data-act="body">${icon('edit')}Körperwerte</button></div></div>`;
   if (!has) return `<div class="card body-card" style="margin-top:12px">${head}<p class="small muted" style="margin-top:6px">Trag Gewicht, Größe, Körperfett und Muskelmasse ein – STRIVON zeigt dir BMI, Zusammensetzung, fettfreie Masse und deinen geglätteten Gewichtstrend.</p></div>`;
   const tiles = [];
   if (showW && s.weight != null) {

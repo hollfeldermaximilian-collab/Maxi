@@ -16,6 +16,7 @@ import { setLine, MUSCLE_NAMES, delegate } from './common.js';
 import { perSideOK, defaultBar, toPerSide, fromPerSide, compareToLast, liftAnalogy } from '../core/trainlog.js';
 import { placesState, eqSummary } from './extras.js';
 import { isCardioTemplate, templateSport, templateSummary } from '../core/sports.js';
+import { satzRekorde, meldeRekord, ARTEN } from '../core/rekorde.js';
 
 const TYPE_CYCLE = ['work', 'warmup', 'top', 'backoff', 'drop', 'amrap', 'failed'];
 const TYPE_SHORT = { warmup: 'W', top: 'T', backoff: 'B', drop: 'D', amrap: 'A', failed: 'F' };
@@ -326,11 +327,94 @@ export function liveSession(el) {
     return ex.uid === focusUid() ? focusCard(ex) : miniCard(ex);
   }
 
+  // Pause: großer Countdown mit Trainingsverlauf (aktuelle/nächste Übung, Satz x von y, letzte Werte, Fortschritt)
+  let restKlein = false;
+  function naechster() {
+    for (const [i, e] of s.exercises.entries()) { const j = e.sets.findIndex(x => !x.done); if (j >= 0) return { ex: e, i, set: e.sets[j] }; }
+    return null;
+  }
+  function satzNr(ex, set) {
+    const arbeit = ex.sets.filter(x => x.type !== 'warmup');
+    return set.type === 'warmup' ? 'Aufwärmen' : `Satz ${arbeit.indexOf(set) + 1} von ${arbeit.length}`;
+  }
+  function zielText(set) {
+    if (!set?.target) return '';
+    const t = `${set.target[0]}${set.target[1] !== set.target[0] ? '–' + set.target[1] : ''}`;
+    return set.unit === 'sec' ? `Ziel ${t} s` : set.unit === 'm' ? `Ziel ${t} m` : `Ziel ${t} Wdh.`;
+  }
+  function restInfo() {
+    const nx = naechster();
+    const fertig = s.rest?.set_id ? s.exercises.flatMap(e => e.sets.map(x => [e, x])).find(([, x]) => x.id === s.rest.set_id) : null;
+    // gleicher Satz beim letzten Mal (n-ter Arbeitssatz)
+    const lastWork = nx ? (L(nx.ex)?.sets || []).filter(x => x.type !== 'warmup') : [];
+    const zuletzt = nx && nx.set.type !== 'warmup' ? lastWork[nx.ex.sets.filter(x => x.type !== 'warmup').indexOf(nx.set)] || null : null;
+    return { nx, fertig, zuletzt };
+  }
+  const RING = 2 * Math.PI * 54;
   function restBar() {
     const left = s.rest ? Math.ceil((new Date(s.rest.until) - Date.now()) / 1000) : 0;
     if (!s.rest || left <= -3) return '';
-    return `<div class="restbar glass" role="timer" aria-live="off">${icon('timer', 'width="22" height="22" style="color:var(--accent)"')}<div class="grow"><span class="small muted">Pause</span><br><b data-rest>${left > 0 ? fmtDuration(left, true) : '0:00'}</b></div>
-      <button class="btn small" data-act="rest" data-d="-15" aria-label="15 Sekunden weniger">−15</button><button class="btn small" data-act="rest" data-d="15" aria-label="15 Sekunden mehr">+15</button><button class="btn small ghost" data-act="restskip">Überspringen</button></div>`;
+    const anteil = Math.max(0, Math.min(1, left / Math.max(1, s.rest.total || 60)));
+    const { nx, fertig, zuletzt } = restInfo();
+    const btns = `<button class="btn small" data-act="rest" data-d="-15" aria-label="15 Sekunden weniger">−15</button><button class="btn small" data-act="rest" data-d="15" aria-label="15 Sekunden mehr">+15</button><button class="btn small ghost" data-act="restskip">Überspringen</button>`;
+    const vname = e => esc(V(e.variant_id)?.name || 'Übung');
+    if (restKlein) return `<div class="restbar glass" role="timer" aria-live="off">${icon('timer', 'width="22" height="22" style="color:var(--accent)"')}<div class="grow"><span class="small muted">Pause${nx ? ` · als Nächstes ${vname(nx.ex)}` : ''}</span><br><b data-rest>${left > 0 ? fmtDuration(left, true) : '0:00'}</b></div>
+      ${btns}<button class="btn icon small ghost" data-act="restgross" aria-label="Pause groß anzeigen">${icon('timer')}</button></div>`;
+    return `<section class="restpanel glass${left <= 5 ? ' ende' : ''}" role="timer" aria-live="off" aria-label="Pause">
+      <div class="rp-kopf"><span class="kicker">PAUSE</span><span class="tiny muted tnum">Übung ${nx ? nx.i + 1 : s.exercises.length} von ${s.exercises.length} · <span data-tick="dur">${fmtDuration(sessionDurationSec(s), true)}</span></span><button class="linkbtn tiny" data-act="restklein">Klein</button></div>
+      <div class="rp-uhr"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" class="rp-spur"/><circle cx="60" cy="60" r="54" class="rp-rest" data-ring stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${(RING * (1 - anteil)).toFixed(1)}"/></svg>
+        <b data-rest class="tnum">${left > 0 ? fmtDuration(left, true) : '0:00'}</b></div>
+      <div class="rp-knoepfe">${btns}</div>
+      ${nx ? `<div class="rp-naechst"><span class="tiny muted">Als Nächstes</span><b>${vname(nx.ex)}</b>
+        <span class="small">${esc(satzNr(nx.ex, nx.set))}${zielText(nx.set) ? ` · ${esc(zielText(nx.set))}` : ''}${nx.set.weight_kg > 0 ? ` · ${esc(fmtNum(fromKg(nx.set.weight_kg, unit)))} ${unit}` : ''}</span>
+        ${zuletzt ? `<span class="tiny muted">Letztes Mal: ${esc(setText(zuletzt, V(nx.ex.variant_id)))}</span>` : ''}</div>`
+        : '<div class="rp-naechst"><b>Alle Sätze erledigt</b><span class="small muted">Beende das Training, wenn du fertig bist.</span></div>'}
+      ${fertig ? `<p class="tiny muted rp-gerade">Gerade: ${vname(fertig[0])} · ${esc(setLabel(fertig[0], fertig[1]))} · ${esc(setText(fertig[1], V(fertig[0].variant_id)))}</p>` : ''}
+      <ol class="rp-liste" aria-label="Trainingsverlauf">${s.exercises.map((e, i) => { const d = e.sets.filter(x => x.done).length, t = e.sets.length; return `<li class="${d === t ? 'fertig' : nx && i === nx.i ? 'jetzt' : ''}"><span class="grow">${vname(e)}</span><span class="tnum tiny">${d}/${t}</span></li>`; }).join('')}</ol>
+    </section>`;
+  }
+  /** Live Activity (Sperrbildschirm/Dynamic Island) mit der Pause abgleichen – nur in der iPhone-App, sonst still. */
+  function syncLive() {
+    const r = s.rest, nx = naechster();
+    import('../native.js').then(n => {
+      if (typeof n.pauseAnzeige !== 'function') return;
+      if (!r || new Date(r.until) <= Date.now()) { n.pauseAnzeige(null); return; }
+      const nach = nx ? nx.ex.sets.filter(x => !x.done).length === 1 ? s.exercises.slice(nx.i + 1).find(e => e.sets.some(x => !x.done)) : null : null;
+      n.pauseAnzeige({ ende: r.until, gesamt: r.total || 60, titel: s.title || 'Training', uebung: V(nx?.ex.variant_id)?.name || 'Alle Sätze erledigt', satz: nx ? satzNr(nx.ex, nx.set) : '', naechste: nach ? V(nach.variant_id)?.name || '' : '' });
+    }).catch(() => { });
+  }
+  /** Neuer Rekord mit diesem Satz? Dann kurz feiern und melden (Ereignis für Teilen usw., siehe core/rekorde.js). */
+  function rekordCheck(ex, set, v) {
+    let neu = [];
+    try { neu = satzRekorde(set, ex, s, hist, v); } catch { return; }
+    if (!neu.length) return;
+    set.pr = neu.map(r => r.art);
+    meldeRekord({ variant_id: ex.variant_id, name: v?.name || '', rekorde: neu, set: { ...set }, session_id: s.id, at: new Date().toISOString() });
+    feier(v?.name || 'Übung', neu);
+  }
+  function feier(name, neu) {
+    const r = neu[0], kg = ['gewicht', 'e1rm', 'volumen'].includes(r.art);
+    const wert = x => r.art === 'zeit' ? fmtDuration(x, true) : kg ? `${fmtNum(fromKg(x, unit), r.art === 'volumen' ? 0 : 1)} ${unit}` : `${fmtNum(x, 0)} Wdh.`;
+    const box = document.createElement('div');
+    box.className = 'rk-feier'; box.setAttribute('role', 'status');
+    box.innerHTML = `<div class="rk-feier-k">${icon('trophy', 'width="34" height="34"')}<b>Neuer Rekord!</b><span>${esc(name)}</span><span class="tnum">${esc(ARTEN[r.art]?.name || '')}: ${esc(wert(r.wert))}${r.vorher != null ? ` <small>(vorher ${esc(wert(r.vorher))})</small>` : ''}</span>${neu.length > 1 ? `<span class="tiny">+ ${neu.length - 1} weitere${neu.length > 2 ? '' : 'r'} Rekord${neu.length > 2 ? 'e' : ''}</span>` : ''}</div>`;
+    document.body.appendChild(box);
+    if (p.haptics) haptic([30, 40, 30, 40, 80]);
+    const weg = () => { box.classList.add('weg'); setTimeout(() => box.remove(), 300); };
+    box.addEventListener('click', weg);
+    setTimeout(weg, reducedMotion() ? 2500 : 3200);
+  }
+  /** Kurzer Ton am Ende der Pause (Web Audio), ohne Tondatei. */
+  function tonBereit() { // im Klick (Satz abhaken) anlegen – iOS spielt Web Audio sonst nicht ab
+    try { const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC || p.restSound === false) return null; pieps.ctx ||= new AC(); if (pieps.ctx.state === 'suspended') pieps.ctx.resume(); return pieps.ctx; } catch { return null; }
+  }
+  function pieps() {
+    if (p.restSound === false) return;
+    try {
+      const ctx = pieps.ctx; if (!ctx) return;
+      const t = ctx.currentTime;
+      [0, 0.22].forEach((d, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = i ? 1046 : 880; g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.25, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.18); o.connect(g).connect(ctx.destination); o.start(t + d); o.stop(t + d + 0.2); });
+    } catch { /* Ton ist Zusatz */ }
   }
 
   function header() {
@@ -424,6 +508,7 @@ export function liveSession(el) {
   function startRest(sec, setId) {
     if (!p.autoRest || !sec) return;
     s.rest = { until: new Date(Date.now() + sec * 1000).toISOString(), total: sec, set_id: setId, notified: false };
+    restKlein = false; tonBereit(); syncLive();
   }
 
   function toggleCheck(btn) {
@@ -445,6 +530,7 @@ export function liveSession(el) {
       set.done = true; set.done_at = new Date().toISOString();
       ev('set_done', { set_id: set.id, variant_id: ex.variant_id });
       toast(`${setLabel(ex, set)}: ${setText(set, v)}`, { type: 'ok', ms: 2200 });
+      rekordCheck(ex, set, v);
       // Superset: Pause erst nach der letzten Übung der Gruppe
       const grp = ex.superset ? s.exercises.filter(e => e.superset === ex.superset) : [ex];
       const lastInGroup = grp[grp.length - 1] === ex;
@@ -452,9 +538,9 @@ export function liveSession(el) {
       if (p.haptics) haptic(15);
       if (focusMode()) fxAdvance(ex, set);
     } else {
-      set.done = false; delete set.done_at;
+      set.done = false; delete set.done_at; delete set.pr;
       ev('set_undo', { set_id: set.id });
-      if (s.rest?.set_id === set.id) s.rest = null;
+      if (s.rest?.set_id === set.id) { s.rest = null; syncLive(); }
     }
     save();
     patchEx(exUid);
@@ -616,7 +702,7 @@ export function liveSession(el) {
       const upd = !!sh.el.querySelector('#fin-upd')?.checked;
       const share = sh.el.querySelector('#fin-share')?.checked;
       if (s.status === 'paused') { s.paused_ms += Date.now() - new Date(s.paused_at).getTime(); s.paused_at = null; }
-      s.status = 'done'; s.ended_at = new Date().toISOString(); s.rest = null;
+      s.status = 'done'; s.ended_at = new Date().toISOString(); s.rest = null; syncLive();
       // nicht abgeschlossene, leere Sätze entfernen (bleiben als Plan-Abweichung sichtbar)
       for (const e of s.exercises) e.sets = e.sets.filter(x => x.done);
       s.exercises = s.exercises.filter(e => e.sets.length);
@@ -636,6 +722,7 @@ export function liveSession(el) {
       toast(`Gespeichert${xp ? ` · +${xp} XP` : ''}.`, { type: 'ok' });
       go(`hist-${s.id}`);
       if (share) setTimeout(() => import('./community.js').then(m => m.shareSessionSheet(s.id)), 300);
+      else if (prs.length && mod('community')) setTimeout(() => import('./motivation.js').then(m => m.rekordFragen(s.title, prs.map(x => ({ name: V(x.variant_id)?.name, kind: x.kind, value: x.kind === 'reps' ? x.value : fromKg(x.value, unit), unit })))), 700); // „Mit Freunden teilen?“
     };
   }
 
@@ -696,8 +783,10 @@ export function liveSession(el) {
     },
     info: b => { const ex = s.exercises.find(e => e.uid === b.closest('[data-ex]').dataset.ex); import('./exercise.js').then(m => m.exerciseSheet(ex.variant_id)); },
     addex: () => addExerciseSheet(),
-    rest: b => { if (!s.rest) return; s.rest.until = new Date(new Date(s.rest.until).getTime() + Number(b.dataset.d) * 1000).toISOString(); save(); el.querySelector('#restslot').innerHTML = restBar(); },
-    restskip: () => { s.rest = null; save(); el.querySelector('#restslot').innerHTML = ''; },
+    rest: b => { if (!s.rest) return; const d = Number(b.dataset.d); s.rest.until = new Date(Math.max(Date.now(), new Date(s.rest.until).getTime() + d * 1000)).toISOString(); if (d > 0) s.rest.total = (s.rest.total || 0) + d; s.rest.notified = false; save(); el.querySelector('#restslot').innerHTML = restBar(); syncLive(); },
+    restskip: () => { s.rest = null; save(); el.querySelector('#restslot').innerHTML = ''; syncLive(); },
+    restklein: () => { restKlein = true; el.querySelector('#restslot').innerHTML = restBar(); },
+    restgross: () => { restKlein = false; el.querySelector('#restslot').innerHTML = restBar(); },
     pause: () => {
       if (s.status === 'paused') { s.paused_ms += Date.now() - new Date(s.paused_at).getTime(); s.paused_at = null; s.status = 'active'; ev('resume'); }
       else { s.status = 'paused'; s.paused_at = new Date().toISOString(); ev('pause'); }
@@ -706,6 +795,7 @@ export function liveSession(el) {
     finish: () => finishSheet(),
     discard: async () => {
       if (!await confirmDialog('Training verwerfen? Alle Sätze dieser Session werden gelöscht.', { ok: 'Verwerfen', danger: true })) return;
+      s.rest = null; syncLive();
       store.del('sessions', s.id); try { (await import('./community.js')).stopLive(); } catch { /* */ }
       toast('Verworfen.'); go('today');
     },
@@ -736,8 +826,11 @@ export function liveSession(el) {
     if (!s.rest) return;
     const left = Math.ceil((new Date(s.rest.until) - Date.now()) / 1000);
     const b = el.querySelector('[data-rest]'); if (b) b.textContent = left > 0 ? fmtDuration(left, true) : '0:00';
+    const ring = el.querySelector('[data-ring]');
+    if (ring) ring.setAttribute('stroke-dashoffset', (RING * (1 - Math.max(0, Math.min(1, left / Math.max(1, s.rest.total || 60))))).toFixed(1));
+    el.querySelector('.restpanel')?.classList.toggle('ende', left <= 5);
     if (left <= 0 && !s.rest.notified) {
-      s.rest.notified = true; save();
+      s.rest.notified = true; save(); syncLive(); pieps();
       if (p.haptics) haptic([60, 40, 60]);
       toast('Pause vorbei – nächster Satz.', { type: 'ok', ms: 2500 });
       if (p.audioCues) speak('Pause vorbei.');
@@ -745,6 +838,7 @@ export function liveSession(el) {
     if (left < -3) { s.rest = null; save(); el.querySelector('#restslot').innerHTML = ''; }
   };
   document.addEventListener('athvx:tick', onTick);
+  syncLive(); // nach einem Neustart: laufende Pause wieder anzeigen bzw. alte Anzeige beenden
   const liveTimer = setInterval(() => { if (mod('community') && p.liveShare) import('./community.js').then(m => m.updateLive(s)).catch(() => { }); }, 60000);
   const offStore = store.on(c => {
     if (writing) return;

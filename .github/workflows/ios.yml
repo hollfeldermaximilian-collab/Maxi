@@ -271,6 +271,13 @@ jobs:
           else
             ls "$RUNNER_TEMP/export"
             echo "Signiert exportiert (nicht hochgeladen): App und Widgets sind korrekt signiert."
+            # Push: der App-Store-Export muss aps-environment = production tragen (App.entitlements sagt development für Xcode)
+            ipa="$(ls "$RUNNER_TEMP"/export/*.ipa 2>/dev/null | head -1)"
+            if [ -n "$ipa" ]; then
+              rm -rf "$RUNNER_TEMP/ipa" && mkdir -p "$RUNNER_TEMP/ipa" && unzip -q "$ipa" -d "$RUNNER_TEMP/ipa"
+              aps="$(codesign -d --entitlements :- "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | plutil -extract aps-environment raw -o - - 2>/dev/null || true)"
+              if [ "$aps" = production ]; then echo "Push: aps-environment = production"; else echo "::warning::Push: aps-environment ist '${aps:-fehlt}' statt production"; fi
+            fi
           fi
 
       - name: Schlüssel entfernen

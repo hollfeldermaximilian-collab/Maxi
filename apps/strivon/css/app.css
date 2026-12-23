@@ -784,3 +784,9 @@ details.pg[open] .pg-items { animation: pgIn .2s ease-out; }
 @media (max-height: 640px) { .login-photo h1.mono-h { font-size: clamp(38px, 11vw, 52px); } .login-photo .login-brand .logo-stack { height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .mono-img, .mono-photo img { transition: none; } }
 
+
+/* Profil › Mitteilungen (views/mitteilungen.js) */
+.mt-kat + .mt-kat { border-top: 1px solid var(--line); }
+.mt-sub { margin: -4px 0 10px; gap: 8px; color: var(--ink2); align-items: center; flex-wrap: wrap; }
+.mt-time { width: 124px; padding: 6px 8px; min-height: 36px; }
+.mt-hint .thumb { flex: none; }

@@ -1,15 +1,16 @@
-// Konto (Dienst strivon-api): Anmelden mit Apple, Google, E-Mail oder Testcode, Konto-Verwaltung und tägliche
-// Coach-Nachricht. Angeboten wird nur, was der Server wirklich kann. Die Zustimmung zur Speicherung holt
+// Konto (Dienst strivon-api): Anmelden mit Apple, Google, E-Mail oder Testcode, Konto-Verwaltung und Link zu den
+// Mitteilungen (views/mitteilungen.js). Angeboten wird nur, was der Server wirklich kann. Die Zustimmung zur Speicherung holt
 // die Einrichtung (onboarding.js) direkt nach der Anmeldung als eigenen Schritt ein.
-import { icon, esc, toast, confirmDialog, LOGO } from '../ui.js';
+import { icon, esc, toast, confirmDialog, openSheet, LOGO } from '../ui.js';
 import { store } from '../store.js';
 import { cap, standalone, refreshAccount, accountsAvailable, saveFile, native, pushAvailable } from '../platform.js';
 import { profile } from '../app.js';
 import { go } from '../main.js';
-import { pageHead, delegate } from './common.js';
+import { pageHead, delegate, regelnHTML } from './common.js';
 import { loadingBar } from '../loader.js';
 import { localDate } from '../core/util.js';
 import { LOGIN_FOTO } from '../core/fotos.js';
+import { benutzernameNorm, benutzernameFehler } from '../core/freunde.js';
 
 const server = () => import('../server.js');
 
@@ -68,6 +69,8 @@ async function afterLogin(bar, { name = '' } = {}) {
   await refreshAccount();
   bar?.set(0.6, 'Deine Daten werden geladen …').creep(0.9, 4000);
   await settled;
+  // Mit Konto automatisch in der Community; den Regeln wurde auf dem Anmeldebildschirm zugestimmt (ZUSTIMMUNG)
+  import('../core/communityauto.js').then(m => m.communityAutomatisch({ regeln: true })).catch(() => {});
   if (name && !store.meta('account', null)?.name) store.setMeta('account', { ...(store.meta('account', null) || {}), name, created_at: store.meta('account', null)?.created_at || new Date().toISOString(), via: 'server' });
   if (bar) await bar.done();
   go(profile() ? 'today' : 'onboarding');
@@ -92,6 +95,9 @@ export function hasAccount() {
   if (standalone()) return !!cap.uid || (!!store.scope && store.scope !== 'local' && !!cap.server?.fehler);
   return !!cap.uid && !!(store.meta('account', null) || profile());
 }
+
+// Apple-Richtlinie 1.2: Zustimmung zu den Community-Regeln beim Anlegen/Anmelden (Profil in der Community kommt automatisch)
+const ZUSTIMMUNG = `<p class="tiny muted login-legal">Mit dem Fortfahren stimmst du den <button type="button" class="linkbtn" data-act="regelnzeigen">Community-Regeln</button> zu. Du bist dann automatisch bei „Freunde“ – sichtbar sind nur Vorname, Benutzername und Profilbild. <a href="./datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>`;
 
 // ------------------------------------------------------------------ Anmelden (#anmelden) – der Start der App
 // Ein Bildschirm ohne Scrollen: Logo, Apple/Google/E-Mail, darunter klein der Testcode (für Testkonten und die App-Prüfung).
@@ -132,7 +138,8 @@ export function loginView(el) {
             ${apple ? `<button class="btn block login-apple" data-act="${app ? 'applenativ' : 'apple'}" ${busy ? 'disabled' : ''}>${APPLE}Mit Apple fortfahren</button>` : ''}
             ${p.google ? `<button class="btn block login-google" data-act="${app ? 'googlenativ' : 'google'}" ${busy ? 'disabled' : ''}>${GOOGLE}Mit Google fortfahren</button>` : ''}
             ${pwOK || p.email ? `<button class="btn block login-mail" data-act="${pwOK ? 'email' : 'code'}" ${busy ? 'disabled' : ''}>${icon('mail')}Mit E-Mail fortfahren</button>` : ''}</div>
-            ${p.code ? `<button class="login-skip" data-act="testcode" type="button">Testcode eingeben</button>` : ''}`
+            ${p.code ? `<button class="login-skip" data-act="testcode" type="button">Testcode eingeben</button>` : ''}
+            ${ZUSTIMMUNG}`
           : `<p class="muted login-off">${cap.server?.fehler === 'network' ? 'Keine Verbindung. Bitte Internet prüfen.' : 'STRIVON ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.'}</p>
             <button class="btn primary block" data-act="retry">${icon('refresh')}Erneut versuchen</button>`}</div>`);
       return;
@@ -147,7 +154,7 @@ export function loginView(el) {
           <input class="input" type="email" name="email" autocomplete="${reg ? 'email' : 'username'}" inputmode="email" autocapitalize="off" placeholder="E-Mail-Adresse" aria-label="E-Mail-Adresse" value="${esc(email)}" required>
           <div class="login-pw"><input class="input" type="${showPw ? 'text' : 'password'}" name="passwort" autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="${reg ? 'Passwort (mind. 8 Zeichen)' : 'Passwort'}" aria-label="Passwort" minlength="${reg ? 8 : 1}" required><button type="button" class="btn ghost small" data-act="showpw" aria-label="${showPw ? 'Passwort verbergen' : 'Passwort anzeigen'}">${showPw ? 'Verbergen' : 'Anzeigen'}</button></div>
           <button class="btn primary block" ${busy ? 'disabled' : ''}>${busy ? 'Einen Moment …' : reg ? 'Konto erstellen' : 'Anmelden'}</button>
-        </form>
+        </form>${reg ? ZUSTIMMUNG : ''}
         ${!reg && cap.server?.passwort_reset ? `<button type="button" class="login-skip" data-act="forgot">Passwort vergessen?</button>` : ''}
         ${p.email ? `<button type="button" class="login-skip" data-act="code">Lieber mit Code per E-Mail</button>` : ''}`);
       return;
@@ -272,6 +279,7 @@ export function loginView(el) {
     google: async () => (await server()).anmelden('google'),
     apple: async () => (await server()).anmelden('apple'),
     email: to('email'), code: to('code'), testcode: to('testcode'),
+    regelnzeigen: () => openSheet(`<div class="stack">${regelnHTML()}</div>`, { title: 'Community-Regeln' }),
     back: to('start'), codeback: to('code'), toemail: to('email'),
     register: () => { mode = 'register'; error = null; draw(); },
     login: () => { mode = 'login'; error = null; draw(); },
@@ -306,7 +314,6 @@ export function accountView(el) {
       el.innerHTML = `${pageHead('Konto', '', '', { r: 'profile', label: 'Profil' })}<div class="card"><h3>Nicht angemeldet</h3><p class="small muted" style="margin-top:6px">Mit einem kostenlosen Konto sind deine Daten auf allen Geräten gleich – verschlüsselt gespeichert, an niemanden weitergegeben.</p>${accountsAvailable() ? `<a class="btn primary" href="#anmelden" style="margin-top:12px">Anmelden</a>` : '<p class="note" style="margin-top:8px">Anmeldung gerade nicht möglich. Bitte später erneut versuchen.</p>'}</div>`;
       return;
     }
-    const time = push?.server?.uhrzeit || '12:00';
     const coachOn = !!(push?.server?.aktiv && push.server.coach !== false);
     el.innerHTML = `${pageHead('Konto', esc(u.email || u.name || ''), '', { r: 'profile', label: 'Profil' })}
       <div class="card"><div class="row between"><h3>Angemeldet</h3><span class="pill acc">${icon('cloud', 'width="12" height="12"')} Sync an</span></div>
@@ -315,18 +322,18 @@ export function accountView(el) {
         ${st.error ? `<p class="note warn" style="margin-top:6px">${esc(st.error)}</p>` : ''}
         <div class="row" style="margin-top:12px"><button class="btn small" data-act="sync">${icon('refresh')}Jetzt synchronisieren</button><button class="btn small" data-act="logout">${icon('logout')}Abmelden</button></div></div>
 
-      ${pushAvailable() ? `<div class="card" style="margin-top:12px"><div class="row between"><h3>Tägliche Coach-Nachricht</h3>${coachOn ? '<span class="pill acc">An</span>' : '<span class="pill">Aus</span>'}</div>
-        <p class="small muted" style="margin-top:6px">Einmal am Tag eine kurze Nachricht vom Coach: was heute ansteht und ein Tipp.${native() ? ' Kommt als Mitteilung auf dieses iPhone.' : ' Auf dem iPhone nur in der installierten App (Home-Bildschirm, ab iOS 16.4).'}</p>
-        ${pushErr ? `<p class="note warn" style="margin-top:6px">${esc(pushErr)}</p>` : ''}
-        <div class="row" style="margin-top:10px"><label class="row nowrap small">Uhrzeit <input class="input" type="time" id="push-t" value="${esc(time)}" style="width:120px"></label>
-          ${coachOn ? `<button class="btn small primary" data-act="pushon">Speichern</button><button class="btn small" data-act="pushtest">Test senden</button><button class="btn small ghost" data-act="pushoff">Ausschalten</button>` : `<button class="btn small primary" data-act="pushon" ${busy === 'push' ? 'disabled' : ''}>${icon('bell')}Einschalten</button>`}</div></div>` : ''}
+      <a class="card link row" href="#mitteilungen" style="margin-top:12px"><span class="thumb acc">${icon('bell')}</span><span class="grow"><b>Mitteilungen</b><br><span class="small muted">Coach-Nachricht ${coachOn ? `um ${esc(push.server.uhrzeit || '')}` : 'aus'} · Erinnerungen, Nachrichten, Anfragen</span></span>${icon('right')}</a>
+      ${pushErr ? `<p class="note warn" style="margin-top:6px">${esc(pushErr)}</p>` : ''}
 
       ${s.health_import && native() ? `<a class="card link row" href="#applehealth" style="margin-top:12px"><span class="thumb acc">${icon('heart')}</span><span class="grow"><b>Apple Health</b><br><span class="small muted">${native() ? 'Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Trainings direkt aus Apple Health – mit einem Tipp verbinden.' : 'Schritte, Schlaf, Ruhepuls, HRV, Gewicht und Trainings täglich automatisch in dein Konto – Schritt für Schritt einrichten.'}</span></span>${icon('right')}</a>`
         : ''}
 
       ${s.community ? `<div class="card" style="margin-top:12px">${u.benutzername ? (nameEdit
-        ? `<form id="acc-un" class="stack" style="margin-bottom:14px" novalidate><label class="field"><span>Benutzername</span><input class="input" name="n" value="${esc(u.benutzername)}" maxlength="20" autocapitalize="off" autocomplete="off" spellcheck="false" aria-describedby="acc-un-h"></label><p class="tiny muted" id="acc-un-h">3–20 Zeichen: a–z, 0–9, Punkt und Unterstrich. Muss frei sein.</p><div class="row" style="gap:8px"><button class="btn small primary" ${busy === 'name' ? 'disabled' : ''}>Speichern</button><button class="btn small ghost" type="button" data-act="unab">Abbrechen</button></div></form>`
-        : `<div class="row between" style="gap:10px;margin-bottom:14px"><span class="grow"><b>Benutzername</b><br><span class="acc-handle" style="font-size:1.05rem;font-weight:600;user-select:all">@${esc(u.benutzername)}</span><br><span class="small muted">Gib ihn weiter – Freunde finden dich damit unter „Freunde“.</span></span><button class="btn small" data-act="unedit">Ändern</button></div>`) : ''}<label class="switch"><span><b>In der Freunde-Suche auffindbar</b><br><span class="small muted">Freunde finden dich im Reiter „Freunde“ über deinen Benutzernamen und deinen Vornamen bzw. deinen Namen in der Community – nie über E-Mail-Adresse oder Nachnamen.</span></span><input type="checkbox" id="acc-find" ${u.auffindbar !== false ? 'checked' : ''} ${busy === 'find' ? 'disabled' : ''}></label></div>` : ''}
+        ? `<form id="acc-un" class="stack" style="margin-bottom:14px" novalidate><label class="field"><span>Benutzername</span><input class="input" name="n" value="${esc(u.benutzername)}" maxlength="20" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="acc-un-h acc-un-c"></label><p class="tiny muted" id="acc-un-h">3–20 Zeichen: a–z, 0–9, Punkt und Unterstrich. Jeden Benutzernamen gibt es nur einmal.</p><p class="tiny cf-check" id="acc-un-c" aria-live="polite"></p><div class="row" style="gap:8px"><button class="btn small primary" ${busy === 'name' ? 'disabled' : ''}>Speichern</button><button class="btn small ghost" type="button" data-act="unab">Abbrechen</button></div></form>`
+        : `<div class="row between" style="gap:10px;margin-bottom:14px"><span class="grow"><b>Benutzername</b><br><span class="acc-handle" style="font-size:1.05rem;font-weight:600;user-select:all">@${esc(u.benutzername)}</span><br><span class="small muted">Gib ihn weiter – Freunde finden dich damit unter „Freunde“.</span></span><button class="btn small" data-act="unedit">Ändern</button></div>`) : ''}<label class="switch"><span><b>In der Freunde-Suche auffindbar</b><br><span class="small muted">Freunde finden dich im Reiter „Freunde“ über deinen Benutzernamen und deinen Vornamen bzw. deinen Namen in der Community – nie über E-Mail-Adresse oder Nachnamen.</span></span><input type="checkbox" id="acc-find" ${u.auffindbar !== false ? 'checked' : ''} ${busy === 'find' ? 'disabled' : ''}></label>
+        ${store.meta('social', {})?.verlassen
+          ? `<div class="row between" style="gap:10px;margin-top:14px"><span class="grow"><b>Community</b><br><span class="small muted">Du hast die Community verlassen – Freunde, Chats und Feed sind aus. Du wirst nicht automatisch wieder eingetragen.</span></span><button class="btn small" data-act="rejoin" ${busy === 'comm' ? 'disabled' : ''}>Wieder beitreten</button></div>`
+          : `<div class="row between" style="gap:10px;margin-top:14px"><span class="grow"><b>In der Community sichtbar</b><br><span class="small muted">Mit deinem Konto bist du automatisch dabei. Andere sehen nur Anzeigename, Benutzername und Profilbild.</span></span><button class="btn small ghost" data-act="leavecomm" style="color:var(--err)" ${busy === 'comm' ? 'disabled' : ''}>Community verlassen</button></div>`}</div>` : ''}
 
       <div class="card" style="margin-top:12px"><h3>Deine Daten im Konto</h3>
         <p class="small muted" style="margin-top:6px">Verschlüsselt gespeichert, an niemanden weitergegeben, nicht ausgewertet.</p>
@@ -338,6 +345,20 @@ export function accountView(el) {
     sync: async () => { await store.pull(); store.flush(); draw(); },
     unedit: () => { nameEdit = true; draw(); el.querySelector('#acc-un [name=n]')?.focus(); },
     unab: () => { nameEdit = false; draw(); },
+    unvorschlag: b => { const i = el.querySelector('#acc-un [name=n]'); if (i) { i.value = b.dataset.n; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); } },
+    leavecomm: async () => {
+      if (!await confirmDialog('Community verlassen? Profil, Profilbild, Beiträge, Kommentare, Reaktionen, geteilte Pläne, Challenges und Live-Status werden gelöscht. Du wirst danach nicht automatisch wieder eingetragen.', { ok: 'Verlassen & löschen', danger: true })) return;
+      busy = 'comm'; draw();
+      try { const errs = await (await import('./community.js')).leaveCommunity(); toast(errs.length ? `Teilweise gelöscht (nicht: ${errs.join(', ')}).` : 'Du hast die Community verlassen.', { type: errs.length ? 'err' : 'ok' }); }
+      catch (e) { toast(errText(e), { type: 'err' }); }
+      busy = ''; draw();
+    },
+    rejoin: async () => {
+      busy = 'comm'; draw();
+      try { const r = await (await import('../core/communityauto.js')).communityAutomatisch({ beitreten: true }); toast(r ? 'Willkommen zurück in der Community!' : 'Hat nicht geklappt. Bitte später erneut versuchen.', { type: r ? 'ok' : 'err' }); }
+      catch (e) { toast(errText(e), { type: 'err' }); }
+      busy = ''; draw();
+    },
     logout: async () => {
       if (store.status.pending && !await confirmDialog(`${store.status.pending} Änderung(en) sind noch nicht hochgeladen und gehen beim Abmelden auf diesem Gerät verloren. Trotzdem abmelden?`, { ok: 'Abmelden', danger: true })) return;
       signOut('logout', 'Abgemeldet. Deine Daten bleiben im Konto.');
@@ -354,20 +375,7 @@ export function accountView(el) {
     export: async () => {
       try { const d = await (await server()).exportieren(); const r = await saveFile(`strivon-konto-${localDate()}.json`, JSON.stringify(d, null, 2)); toast(r === 'saved' ? 'Export gespeichert.' : r === 'copied' ? 'Export in die Zwischenablage kopiert.' : 'Export nicht möglich.', { type: r === 'failed' ? 'err' : 'ok' }); }
       catch (e) { toast(errText(e), { type: 'err' }); }
-    },
-    pushon: async () => {
-      const t = el.querySelector('#push-t')?.value || '12:00';
-      busy = 'push'; draw();
-      try { await (await server()).pushAbonnieren({ uhrzeit: t, coach: true }); toast(`Coach-Nachricht täglich um ${t}.`, { type: 'ok' }); } catch (e) { toast(errText(e), { type: 'err', ms: 6000 }); }
-      busy = ''; load();
-    },
-    pushoff: async () => {
-      // Erinnerungen (Nahrungsergänzung) brauchen das Abo weiter – dann nur die Coach-Nachricht abschalten
-      const reminders = (store.meta('supplements', []) || []).some(x => x?.remind?.on);
-      try { const S = await server(); reminders ? await S.pushAbonnieren({ uhrzeit: push?.server?.uhrzeit || '12:00', coach: false }) : await S.pushKuendigen(); toast(reminders ? 'Coach-Nachricht aus. Deine Erinnerungen bleiben an.' : 'Coach-Nachricht aus.', { type: 'ok' }); } catch (e) { toast(errText(e), { type: 'err' }); }
-      load();
-    },
-    pushtest: async () => { try { await (await server()).pushTest(); toast('Testnachricht gesendet.', { type: 'ok' }); } catch (e) { toast(errText(e), { type: 'err' }); } }
+    }
   });
   const onFind = async e => {
     if (e.target.id !== 'acc-find') return;
@@ -382,8 +390,9 @@ export function accountView(el) {
   const onName = async e => {
     if (e.target.id !== 'acc-un') return;
     e.preventDefault();
-    const n = e.target.querySelector('[name=n]').value.trim().toLowerCase().replace(/^@/, '');
-    if (!/^[a-z0-9][a-z0-9._]{1,18}[a-z0-9_]$/.test(n) || n.includes('..')) { toast('3–20 Zeichen aus a–z, 0–9, Punkt und Unterstrich.', { type: 'err' }); return; }
+    const n = benutzernameNorm(e.target.querySelector('[name=n]').value);
+    const f = benutzernameFehler(n);
+    if (f) { toast(f, { type: 'err' }); return; }
     busy = 'name'; draw();
     try {
       const r = await (await server()).benutzernameSetzen(n);
@@ -393,13 +402,36 @@ export function accountView(el) {
     } catch (err) { toast(errText(err), { type: 'err' }); }
     busy = ''; draw();
   };
+  // Beim Tippen prüfen: Regeln sofort, „frei/vergeben“ kurz danach über den Server (mit freiem Vorschlag). Kein @ nötig.
+  let unT = 0, unAbort = null;
+  const onUnInput = e => {
+    if (e.target.name !== 'n' || !e.target.closest('#acc-un')) return;
+    const inp = e.target; if (inp.value.includes('@')) inp.value = inp.value.replace(/@/g, '');
+    const out = el.querySelector('#acc-un-c'); if (!out) return;
+    const n = benutzernameNorm(inp.value), f = benutzernameFehler(n);
+    clearTimeout(unT); unAbort?.abort(); out.className = 'tiny cf-check';
+    if (f) { out.textContent = f; out.classList.add('err'); return; }
+    if (n === u0()?.benutzername) { out.textContent = 'Das ist dein aktueller Benutzername.'; return; }
+    out.textContent = 'Wird geprüft …';
+    unT = setTimeout(async () => {
+      const ctl = unAbort = new AbortController();
+      try {
+        const r = await (await server()).benutzernamePruefen(n, { signal: ctl.signal });
+        if (ctl.signal.aborted || !out.isConnected) return;
+        if (r.frei) { out.innerHTML = `${icon('check', 'width="12" height="12"')} @${esc(r.name)} ist frei.`; out.classList.add('ok'); }
+        else { out.innerHTML = `${esc(r.fehler || 'Schon vergeben.')}${r.vorschlag ? ` Frei wäre z. B. <button type="button" class="linkbtn" data-act="unvorschlag" data-n="${esc(r.vorschlag)}">@${esc(r.vorschlag)}</button>` : ''}`; out.classList.add('err'); }
+      } catch (err) { if (err?.code !== 'cancelled' && out.isConnected) out.textContent = ''; }
+    }, 350);
+  };
+  const u0 = () => cap.server?.user;
+  el.addEventListener('input', onUnInput);
   el.addEventListener('change', onFind);
   el.addEventListener('submit', onName);
   const offS = store.on(c => { if (c === 'status') draw(); });
   const onCap = () => { draw(); load(); };
   document.addEventListener('athvx:cap', onCap);
   draw(); load();
-  return () => { off(); offS(); el.removeEventListener('change', onFind); el.removeEventListener('submit', onName); document.removeEventListener('athvx:cap', onCap); };
+  return () => { off(); offS(); clearTimeout(unT); el.removeEventListener('input', onUnInput); el.removeEventListener('change', onFind); el.removeEventListener('submit', onName); document.removeEventListener('athvx:cap', onCap); };
 }
 
 /** Kurztext für Profil und Einstellungen. */

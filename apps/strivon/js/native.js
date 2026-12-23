@@ -203,6 +203,16 @@ export async function apnsToken({ ask = true } = {}) {
 }
 /** Zuletzt bekanntes Gerätetoken (ohne Nachfrage), sonst null. */
 export const apnsTokenBekannt = () => tresorLesen('apns_token');
+/** Zahl am App-Symbol (ungelesene Nachrichten): App über StrivonErinnerungen, installierte Web-App über die Badging-API. */
+export async function appBadge(n) {
+  const zahl = Math.max(0, Math.round(Number(n) || 0));
+  if (isNative()) { try { await nativeCall('StrivonErinnerungen', 'badge', { zahl }); } catch { /* ältere App-Version */ } return; }
+  try { if (zahl && navigator.setAppBadge) await navigator.setAppBadge(zahl); else if (navigator.clearAppBadge) await navigator.clearAppBadge(); } catch { /* nicht unterstützt */ }
+}
+/** Lokale Test-Mitteilung in 3 s (ohne Server) → {ok, erlaubnis}; wirft bei älteren App-Versionen. */
+export const mitteilungTesten = (titel, text) => nativeCall('StrivonErinnerungen', 'testen', { titel, text });
+/** iOS-Einstellungen › Mitteilungen › STRIVON öffnen → {ok}. */
+export const mitteilungsEinstellungen = () => nativeCall('StrivonErinnerungen', 'einstellungenOeffnen');
 
 // ------------------------------------------------------------------ Apple Health (StrivonNative)
 export async function healthVerfuegbar() {
@@ -223,6 +233,21 @@ export const barcodeScannen = () => nativeCall('StrivonNative', 'barcodeScannen'
 
 // ------------------------------------------------------------------ Home-Bildschirm-Widgets (StrivonWidgets)
 /** Datenstand der Widgets (JSON-Text) in den App-Group-Speicher dieses iPhones schreiben; null löscht ihn. Bleibt auf dem Gerät. */
+/**
+ * Pause auf Sperrbildschirm/Dynamic Island (Live Activity, iOS 16.1+). info = { ende (ISO), gesamt (s), titel, uebung, satz, naechste }
+ * oder null zum Beenden. Ohne iPhone-App bzw. in älteren App-Versionen passiert still nichts.
+ */
+let pauseLaeuft = false; // nur zur Auskunft; das Beenden räumt immer alle Pausen-Anzeigen ab
+export async function pauseAnzeige(info) {
+  if (!isNative()) return false;
+  try {
+    if (!info) { await nativeCall('StrivonNative', 'pauseBeenden'); pauseLaeuft = false; return true; } // beendet auch Reste nach einem Neustart der App
+    const r = await nativeCall('StrivonNative', 'pauseZeigen', { ende: Date.parse(info.ende) / 1000, gesamt: Math.round(info.gesamt || 60),
+      titel: String(info.titel || 'Training').slice(0, 60), uebung: String(info.uebung || '').slice(0, 60), satz: String(info.satz || '').slice(0, 30), naechste: String(info.naechste || '').slice(0, 60) });
+    pauseLaeuft = !!r?.aktiv;
+    return pauseLaeuft;
+  } catch { return false; } // ältere App ohne Live Activity oder in iOS abgeschaltet
+}
 export const widgetDatenSetzen = text => nativeCall('StrivonNative', 'widgetDatenSetzen', { daten: text == null ? null : String(text) });
 /** Links in die App (strivon://…, z. B. Tipp auf ein Widget) – beim Kaltstart und solange die App läuft. fn(url).
  *  Beim Kaltstart melden sich derselbe Link als Ereignis und als Start-Adresse: er wird nur einmal weitergegeben. */

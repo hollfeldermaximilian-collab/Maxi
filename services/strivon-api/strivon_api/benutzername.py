@@ -33,6 +33,21 @@ def gueltig(name: str) -> bool:
     return bool(NAME_RE.fullmatch(name)) and ".." not in name and name not in RESERVIERT
 
 
+def fehler(name: str) -> str | None:
+    """Verständlicher Grund, warum ein (schon normierter) Benutzername nicht geht – None, wenn er gültig ist."""
+    if len(name) < 3:
+        return "Mindestens 3 Zeichen."
+    if len(name) > 20:
+        return "Höchstens 20 Zeichen."
+    if not re.fullmatch(r"[a-z0-9._]+", name):
+        return "Nur a–z, 0–9, Punkt und Unterstrich (keine Leerzeichen, Umlaute oder @)."
+    if name.startswith(".") or name.endswith(".") or ".." in name:
+        return "Nicht mit Punkt beginnen oder enden, keine zwei Punkte hintereinander."
+    if name in RESERVIERT:
+        return "Dieser Name ist reserviert."
+    return None if gueltig(name) else "Nur a–z, 0–9, Punkt und Unterstrich."
+
+
 def basis(name: str | None) -> str:
     """Vorname → Grundform („Jürgen Müller“ → „juergen“); leer, wenn nichts Brauchbares übrig bleibt."""
     teile = (name or "").split()
@@ -114,3 +129,12 @@ def startup() -> None:
         return
     if n:
         log.info("%d Benutzername(n) vergeben", n)
+    try:
+        from .freunde import handles_angleichen
+        with db.conn() as c:
+            m = handles_angleichen(c)
+    except Exception:  # noqa: BLE001
+        log.exception("Community-Handles konnten nicht angeglichen werden")
+        return
+    if m:
+        log.info("%d Community-Handle(s) an den Benutzernamen angeglichen", m)

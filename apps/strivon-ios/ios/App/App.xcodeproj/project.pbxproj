@@ -22,6 +22,11 @@
 		5A1F00000000000000000008 /* EinmalFoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1F00000000000000000007 /* EinmalFoto.swift */; };
 		5A1F0000000000000000D002 /* Erinnerungen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1F0000000000000000D001 /* Erinnerungen.swift */; };
 		5A1F0000000000000000E002 /* BarcodeScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1F0000000000000000E001 /* BarcodeScanner.swift */; };
+		5A1F00000000000000005E02 /* SiriKurzbefehle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1F00000000000000005E01 /* SiriKurzbefehle.swift */; };
+		5A1F0000000000000000F002 /* PauseAttribute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1F0000000000000000F001 /* PauseAttribute.swift */; };
+		5A1F0000000000000000F003 /* PauseAttribute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1F0000000000000000F001 /* PauseAttribute.swift */; };
+		5A1F0000000000000000F005 /* PauseLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1F0000000000000000F004 /* PauseLiveActivity.swift */; };
+		5A1F0000000000000000F007 /* PauseAnzeige.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1F0000000000000000F006 /* PauseAnzeige.swift */; };
 		89269C7E4BA1D809965BB46F /* Bausteine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 769B1CB3A632724DCBED47F7 /* Bausteine.swift */; };
 		9575E845302683A8004C1ED7 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E844302683A6004C1ED7 /* App.swift */; };
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
@@ -78,6 +83,10 @@
 		5A1F00000000000000000007 /* EinmalFoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EinmalFoto.swift; sourceTree = "<group>"; };
 		5A1F0000000000000000D001 /* Erinnerungen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Erinnerungen.swift; sourceTree = "<group>"; };
 		5A1F0000000000000000E001 /* BarcodeScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeScanner.swift; sourceTree = "<group>"; };
+		5A1F00000000000000005E01 /* SiriKurzbefehle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriKurzbefehle.swift; sourceTree = "<group>"; };
+		5A1F0000000000000000F001 /* PauseAttribute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PauseAttribute.swift; sourceTree = "<group>"; };
+		5A1F0000000000000000F004 /* PauseLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PauseLiveActivity.swift; sourceTree = "<group>"; };
+		5A1F0000000000000000F006 /* PauseAnzeige.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PauseAnzeige.swift; sourceTree = "<group>"; };
 		769B1CB3A632724DCBED47F7 /* Bausteine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Bausteine.swift; sourceTree = "<group>"; };
 		9575E844302683A6004C1ED7 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
@@ -112,6 +121,8 @@
 				769B1CB3A632724DCBED47F7 /* Bausteine.swift */,
 				0B199A289539C183787F51CE /* EssenWidgets.swift */,
 				3CEB261CDA7B7DBECB5E1D5A /* TrainingWidgets.swift */,
+				5A1F0000000000000000F001 /* PauseAttribute.swift */,
+				5A1F0000000000000000F004 /* PauseLiveActivity.swift */,
 				586BE91AEF4BD41F5EC6F0B3 /* TagWidgets.swift */,
 				21812FB87ADFD0803546A18F /* Info.plist */,
 				B1BB2041366690558A600ACB /* StrivonWidgets.entitlements */,
@@ -149,6 +160,8 @@
 				5A1F00000000000000000007 /* EinmalFoto.swift */,
 				5A1F0000000000000000D001 /* Erinnerungen.swift */,
 				5A1F0000000000000000E001 /* BarcodeScanner.swift */,
+				5A1F00000000000000005E01 /* SiriKurzbefehle.swift */,
+				5A1F0000000000000000F006 /* PauseAnzeige.swift */,
 				5A1F00000000000000000003 /* PrivacyInfo.xcprivacy */,
 				5A1F00000000000000000005 /* App.entitlements */,
 				9575E844302683A6004C1ED7 /* App.swift */,
@@ -228,9 +241,10 @@
 			};
 			buildConfigurationList = 504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */;
 			compatibilityVersion = "Xcode 8.0";
-			developmentRegion = en;
+			developmentRegion = de;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				de,
 				en,
 				Base,
 			);
@@ -281,6 +295,8 @@
 				89269C7E4BA1D809965BB46F /* Bausteine.swift in Sources */,
 				A6FBC6EF43FA0DE8F45EE631 /* EssenWidgets.swift in Sources */,
 				1D9F419A58E0772604C04F21 /* TrainingWidgets.swift in Sources */,
+				5A1F0000000000000000F003 /* PauseAttribute.swift in Sources */,
+				5A1F0000000000000000F005 /* PauseLiveActivity.swift in Sources */,
 				B66D75074F5AFAB3DE2B897B /* TagWidgets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -297,6 +313,9 @@
 				5A1F00000000000000000008 /* EinmalFoto.swift in Sources */,
 				5A1F0000000000000000D002 /* Erinnerungen.swift in Sources */,
 				5A1F0000000000000000E002 /* BarcodeScanner.swift in Sources */,
+				5A1F00000000000000005E02 /* SiriKurzbefehle.swift in Sources */,
+				5A1F0000000000000000F002 /* PauseAttribute.swift in Sources */,
+				5A1F0000000000000000F007 /* PauseAnzeige.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -330,7 +349,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = NO;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -352,7 +371,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = NO;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

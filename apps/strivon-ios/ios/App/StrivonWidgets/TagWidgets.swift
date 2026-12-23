@@ -34,8 +34,8 @@ struct SchrittRing: View {
 
 extension Tagesstand {
     var schrittziel: Double {
-        let z = daten?.health?.schrittziel ?? 10000
-        return z >= 1000 ? z : 10000
+        let z = daten?.health?.schrittziel ?? 8000
+        return z >= 1000 ? z : 8000
     }
 }
 
@@ -472,6 +472,7 @@ struct StrivonWidgetPaket: WidgetBundle {
     var body: some Widget {
         EssenUndTraining().body
         TagUndGesundheit().body
+        PauseLiveActivity() // Pause im Training (Live Activity; die Widget-Erweiterung setzt iOS 16.1 voraus)
     }
 }
 

@@ -1,0 +1,30 @@
+/* Gesundheit: Erholung, Schlaf, Körpermaße, Schritte, Monatsbericht (views/erholung.js, schlaf.js, masse.js,
+   schritte.js, monatsbericht.js, gesundheitkarten.js). Präfix gs-. */
+.gs-card .ring b { font-variant-numeric: tabular-nums; }
+.gs-card h3 small { font-size: 13px; font-weight: 600; }
+.gs-big { display: block; font: 800 34px/1.1 var(--display); }
+.gs-erh-top h2 { font: 800 22px/1.2 var(--display); }
+.gs-teil { display: grid; gap: 6px; }
+.gs-bar { height: 8px; border-radius: 99px; background: var(--raised); overflow: hidden; }
+.gs-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.gs-erh-normal .gs-bar i, .gs-erh-top.gs-erh-normal ~ .card .gs-bar i { background: #f5b83d; }
+.gs-erh-top.gs-erh-locker ~ .card .gs-bar i { background: #7d8bff; }
+.gs-fehlt { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.gs-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.gs-2 .tile { display: grid; gap: 2px; min-width: 0; }
+.gs-tiles .tile b { font-size: 20px; }
+#sl-korr .btn { white-space: normal; max-width: 100%; height: auto; }
+.gs-tiles .tile .linkbtn { padding: 0; min-height: 0; }
+.gs-phasen { display: flex; gap: 2px; height: 12px; border-radius: 99px; overflow: hidden; margin-top: 12px; }
+.gs-phasen span { min-width: 4px; }
+.gs-masse .li[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.gs-mval { display: grid; justify-items: end; gap: 2px; text-align: right; }
+.gs-steps-top .ring b { font-size: 22px !important; }
+.gs-stepbars .bars .b:not(.ok) i:not(.gap) { opacity: .4; }
+.gs-mb-hero h2 { font: 800 24px/1.2 var(--display); }
+.gs-mb-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.gs-mb-tiles .tile { display: grid; gap: 4px; }
+.gs-mb-tiles .tile b { font: 800 22px/1.15 var(--display); }
+.gs-tl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink2); }
+.gs-tl svg { width: 15px; height: 15px; color: var(--accent); }
+@media (min-width: 720px) { .gs-mb-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

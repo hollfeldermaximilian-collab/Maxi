@@ -170,6 +170,7 @@ malinpaulainvestieren strivon anmeldung email      # fragt das SMTP-Postfach (od
 malinpaulainvestieren strivon anmeldung google --aus
 malinpaulainvestieren strivon ki                   # Claude-API-Schlüssel, Tageslimit je Nutzer, Monatsbudget
 malinpaulainvestieren strivon ki --aus
+malinpaulainvestieren strivon gifs                 # optional: GIF-Suche im Chat (GIPHY-API-Schlüssel), --aus = abschalten
 malinpaulainvestieren strivon push an|aus|neu      # tägliche Coach-Nachricht (neu = neue Schlüssel, alle Abos neu)
 malinpaulainvestieren strivon moderation a@b.de    # wer Community-Beiträge entfernen darf (Komma-getrennt)
 malinpaulainvestieren strivon admin a@b.de         # Admin-Panel für dieses (bestehende) Konto freischalten
@@ -267,6 +268,12 @@ unter „Sign in with Apple for Email Communication“ eingetragen werden (für 
 > nicht (im Browser gar nicht); erkennt die App einen, erfährt es der Absender. Meldest du eine Nachricht, bekommt nur
 > der Betreiber eine verschlüsselte Kopie (bei Fotos das Bild, das du gesehen hast); nach der Prüfung löschen wir die
 > Kopie. Push-Mitteilungen nennen nur den Absender, nie den Inhalt.
+>
+> **Sprachnachrichten, Fotos im Chat, GIFs, Pläne.** Sprachnachrichten werden nur aufgenommen, solange du die
+> Aufnahme startest, und nach 30 Tagen gelöscht. Fotos „im Chat behalten“ bleiben (verschlüsselt), bis du sie
+> löschst; alle im Chat können sie speichern. Geteilte Pläne enthalten nur Übungen, Sätze und Zeiten. Ist die
+> GIF-Suche eingeschaltet, schickt unser Server den Suchbegriff ohne deine IP-Adresse und ohne Kontobezug an GIPHY
+> (USA) und lädt die GIFs selbst – GIPHY erfährt nicht, wer sucht oder ansieht.
 >
 > **Profilbild.** Ein Profilbild, das du aus deinen Fotos wählst, sehen nur angemeldete Nutzer; du kannst es jederzeit
 > entfernen.
@@ -478,6 +485,26 @@ malinpaulainvestieren strivon chat meldung 3 loeschen # Nachricht löschen und M
   Zeitpunkt des Profilbilds.
 - Push nennt nur den Absender („Neue Nachricht von …“, „… hat dir ein Einmal-Foto geschickt“), nie den Inhalt.
 
+**Chat-Medien** (`chat_medien.py`, Migration 15) – gleiche Regeln wie Texte (nur Mitglieder, Blockierte sehen nichts,
+neue Gruppenmitglieder erst ab Beitritt), alles verschlüsselt:
+
+- **Sprachnachrichten:** bis 2 Minuten und 1,5 MB, AAC/MP4 (iPhone, Safari, Chrome) oder WebM/Ogg-Opus (Firefox),
+  Dateikopf geprüft. Nach 30 Tagen löscht der Server die Audiodaten (die Nachricht bleibt als „abgelaufen“). Im Web
+  braucht das Mikrofon `Permissions-Policy: microphone=(self)` (Caddy, Block `strivon_dateien`).
+- **Foto „im Chat behalten“:** JPEG/WebP bis 1,5 MB mit Bildunterschrift (bis 300 Zeichen, Wortfilter; kommt im
+  Header `X-Bildtext`, nicht in der Adresse). Beliebig oft ansehbar und speicherbar, bis die Absenderin/der
+  Absender es löscht. Melden wie bei Einmal-Fotos (sha256-Abgleich); `chat meldung ID bild` zeigt auch gemeldete
+  Sprachnachrichten (dann Audio).
+- **Sticker:** nur die eigenen, selbst gezeichneten STRIVON-Sticker (feste Liste, keine Fremddateien).
+- **Trainingsplan/Training teilen:** bereinigte Kopie (Übungen, Sätze, Zeiten – ohne Verlauf, Gewichte, Angaben zur
+  Person), höchstens 48 KB, Texte durch den Wortfilter. Empfänger übernehmen einen Plan als neue Planversion (die alte
+  bleibt) oder ein Training als eigenes Workout.
+- **GIFs (optional):** nur mit `STRIVON_GIPHY_KEY` (`strivon gifs`). Suche (`POST`, Begriff nicht in Protokollen) und
+  GIF-Dateien laufen über den Server – GIPHY sieht weder IP-Adresse noch Konto der Nutzer. Jugendschutz „g“,
+  anstößige Suchbegriffe liefern nichts, nur Dateien von `*.giphy.com`, höchstens 4 MB, kleiner Zwischenspeicher
+  (8 MB). Ohne Schlüssel ist die GIF-Suche in der App ausgeblendet.
+- Export: eigene Sticker, GIF-Kennungen, Pläne, Bildunterschriften und die Zahl gesendeter Sprachnachrichten.
+
 ### Admin-Panel (Kennzahlen für den Betreiber)
 
 - **Einrichten:** Zuerst in der App oder Web-App ein Konto mit der gewünschten Adresse anlegen, dann
@@ -496,9 +523,11 @@ malinpaulainvestieren strivon chat meldung 3 loeschen # Nachricht löschen und M
 
 ### Moderation: Regeln, Wortfilter, Konten sperren (App-Store-Richtlinie 1.2)
 
-- **Community-Regeln:** Wer der Community beitritt, stimmt ihnen ausdrücklich zu (keine Beleidigungen/Belästigung,
-  kein Hass, keine Gewalt, keine Nacktheit/sexuellen Inhalte, nichts Illegales, Fotos anderer nur mit Einverständnis;
-  Null Toleranz). Schon Beigetretene werden vor dem nächsten Posten/Chatten einmal gefragt. Nachlesen: App › Hilfe ›
+- **Community-Regeln:** Mit Konto ist man automatisch in der Community (Profil: nur Anzeigename, Benutzername,
+  Profilbild). Der Zustimmung zu den Regeln (keine Beleidigungen/Belästigung, kein Hass, keine Gewalt, keine
+  Nacktheit/sexuellen Inhalte, nichts Illegales, Fotos anderer nur mit Einverständnis; Null Toleranz) dient der Satz
+  auf dem Anmelde-/Registrieren-Bildschirm; ältere Konten sehen beim ersten Öffnen von „Freunde“ einmal das Fenster
+  „Community-Regeln“ mit „Verstanden“ (`meta/social.regeln` = `REGELN_STAND`). Verlassen: Profil › Konto. Nachlesen: App › Hilfe ›
   Community-Regeln (`#help-regeln`), auch unter Rechtliches und in der Datenschutzerklärung verlinkt.
 - **Wortfilter** (`strivon_api/wortfilter.py`): kleine deutsch/englische Liste eindeutig anstößiger Begriffe, nur ganze
   Wörter bzw. Wortfolgen (kein „Scunthorpe“-Problem), nach Vereinheitlichung (Umlaute, 0/1/3/4/5/@/$, gedehnte
@@ -529,13 +558,56 @@ malinpaulainvestieren strivon konto entsperren S1A2B3C4                        #
 Die iPhone-App (Capacitor, siehe `docs/IOS.md`) spricht dieselbe API wie die Web-App. Der Server unterscheidet sie
 am `Origin` `capacitor://localhost` (bzw. `ionic://localhost`) oder am Kopf `X-Strivon-Client: ios…`.
 
-**Einrichten (als root):** `malinpaulainvestieren strivon ios` fragt Bundle-ID, Team ID, APNs Key ID, den Pfad zur
-APNs-`.p8`-Datei; danach startet der Konten-Dienst neu und zeigt den Stand (`strivon ios stand`).
+**Einrichten (als root):** `malinpaulainvestieren strivon ios` fragt Bundle-ID, Team ID, APNs Key ID und den
+APNs-Schlüssel (Pfad zur `.p8`-Datei auf dem Server oder `e` = Inhalt einfügen, ohne Anzeige); danach startet der
+Konten-Dienst neu und zeigt den Stand (`strivon ios stand`).
 `strivon ios --aus` entfernt den APNs-Schlüssel.
 `strivon apns test <E-Mail>` schickt eine Test-Mitteilung an alle iPhones dieses Kontos.
 
+**APNs-Schlüssel anlegen – Schritt für Schritt** (einmalig; ohne ihn kommen Nachrichten und Freundschaftsanfragen
+nicht aufs iPhone, die lokalen Erinnerungen der App gehen trotzdem):
+
+1. developer.apple.com › Account › **Certificates, IDs & Profiles** › **Keys** › **+**.
+2. Einen Namen eintragen (z. B. „STRIVON Push“), **Apple Push Notifications service (APNs)** ankreuzen
+   (Umgebung „Sandbox & Production“), **Continue** › **Register**.
+3. **Download** – die `.p8`-Datei gibt es nur dieses eine Mal; sicher aufbewahren (nie ins Repo, nie in einen Chat).
+4. Die **Key ID** (10 Zeichen) steht auf derselben Seite, die **Team ID** unter Account › **Membership details**.
+5. Auf dem Server als root: `malinpaulainvestieren strivon ios` – Bundle-ID (`de.strivon.app`), Team ID, Key ID
+   eingeben, bei der Frage nach der `.p8` `e` tippen, die geöffnete `.p8` (Texteditor) komplett kopieren und
+   einfügen. Die Sandbox-Frage mit `nein` beantworten (TestFlight und App Store laufen über Produktion).
+6. Prüfen: `malinpaulainvestieren strivon ios stand`, dann in der App Profil › Mitteilungen › „Test-Mitteilung
+   senden“ oder `malinpaulainvestieren strivon apns test <deine E-Mail>`.
+
+Die TestFlight-/App-Store-Builds bekommen `aps-environment = production` automatisch: Der Export in
+`.github/workflows/ios.yml` signiert mit dem Distributionsprofil (`app-store-connect`), Xcode setzt den Wert dabei
+aus dem Profil (in `App.entitlements` steht für Builds aus Xcode `development`).
+
+**Mitteilungen in der App** (Profil › Mitteilungen, Karte „Mitteilungen aktivieren?“ auf Start): Ein Tipp holt die
+Erlaubnis von iOS bzw. des Browsers, meldet das Gerät beim Server an und plant die lokalen Erinnerungen. Gezeigt
+wird ehrlich: an · in iOS verboten (Knopf öffnet die iPhone-Einstellungen) · Server noch nicht bereit. Einstellungen
+liegen synchronisiert in `meta/mitteilungen` (keine eigene Tabelle):
+
+| Kategorie | Standard | Woher |
+|---|---|---|
+| Nachrichten (`chat`) | an | Server (APNs/Web-Push); stummgeschaltete Chats nie |
+| Freundschaftsanfragen (`freunde`) | an | Server, sobald jemand in `shared/social.friends` dazukommt (Anfrage bzw. „angenommen“); nicht bei Blockade, je Paar höchstens einmal am Tag |
+| Gruppen (`gruppen`) | an | Server, wenn dich jemand zu einer Gruppe hinzufügt |
+| Training (`training`) | an | iPhone lokal bzw. Server für Browser: 0/15/30/60 min vor der Uhrzeit im Plan |
+| Essen eintragen (`essen`) | an | lokal bzw. Server: abends (Standard 19:30), wenn heute nichts eingetragen ist |
+| Wasser (`wasser`) | aus | lokal bzw. Server: zu gewählten Uhrzeiten, bis das Trinkziel erreicht ist |
+| Nahrungsergänzung (`supps`) | an | wie bisher (Uhrzeiten je Eintrag) |
+| Wochenfazit (`wochenfazit`) | an | lokal bzw. Server: sonntags (Standard 18:00), öffnet `#wochenfazit` |
+
+„Nachrichtentext zeigen“ (`vorschau`) ist aus: Dann nennt eine Mitteilung nur, von wem etwas kam. Ruhezeit
+(Standard 22–7 Uhr): keine Erinnerungen, Nachrichten und Anfragen kommen ohne Ton (APNs `interruption-level:
+passive`, Web-Push `silent`). Tippen öffnet den Chat (`#chat/<id>`) bzw. Freunde (`#community/friends`); die Zahl am
+App-Symbol ist die Zahl ungelesener Nachrichten. Training, Essen, Wasser und Wochenfazit schickt der Server nur an
+Browser – das iPhone plant sie lokal (`core/erinnerungen.js`, höchstens 64 geplante Mitteilungen, Nahrungsergänzung
+zuerst), damit nichts doppelt kommt.
+
 | Variable (`.env`) | Bedeutung |
 |---|---|
+| `STRIVON_GIPHY_KEY` | Optional: GIPHY-API-Schlüssel für die GIF-Suche im Chat (`strivon gifs`; nur in `.env`, nie im Repo). Leer = GIF-Suche aus |
 | `STRIVON_IOS_BUNDLE_ID` | Bundle-ID der App (Standard `de.strivon.app`) – APNs-Topic, `aud` bei „Mit Apple anmelden“ in der App |
 | `STRIVON_APNS_KEY_ID`, `STRIVON_APNS_TEAM_ID` | APNs-Key (developer.apple.com › Keys, „Apple Push Notifications service“); Team ID fällt auf `STRIVON_APPLE_TEAM_ID` zurück |
 | `STRIVON_APNS_KEY_P8` | Inhalt der `.p8`-Datei, base64 (macht `strivon ios`; nur in `.env`, nie im Repo) |
@@ -563,8 +635,8 @@ einzutragen (die Rückruf-Adresse bleibt die der Web-Anmeldung). **Mit Apple anm
 haben, die Web-Einrichtung (`strivon anmeldung apple`) ist dafür nicht nötig.
 
 **Push an die App (APNs):** HTTP/2 an `api.push.apple.com` (bzw. `api.sandbox.push.apple.com`), Anmeldung per
-ES256-JWT (50 min zwischengespeichert), Topic = Bundle-ID. Coach-Nachricht und Erinnerungen
-(Nahrungsergänzung) gehen an Web-Push **und** iPhones. Meldet Apple 410/`BadDeviceToken`/`Unregistered`, wird das
+ES256-JWT (50 min zwischengespeichert), Topic = Bundle-ID. Coach-Nachricht, Chat- und Freunde-Mitteilungen gehen an
+Web-Push **und** iPhones, Erinnerungen nur an Web-Push (das iPhone plant sie lokal). Meldet Apple 410/`BadDeviceToken`/`Unregistered`, wird das
 Gerät entfernt. Geräte stehen in `push_subs` (`endpoint = apns:<token>`, `art = 'apns'`).
 
 ### API (Kurzfassung)
@@ -584,9 +656,13 @@ Alle Antworten JSON, Fehler als `{"code": "…", "message": "…"}`. Ändernde A
 | `GET /konto/daten?seit=N` | Änderungen seit Stand N `{changes[{coll,id,data\|null}], seq, mehr}` |
 | `GET/PUT/DELETE /konto/daten/{coll}[/{id}]` | Dokumente der Sammlungen aus `store.js`; neuere `updated_at` gewinnt (`behalten: neu\|server`) |
 | `GET/PUT/DELETE /konto/gemeinsam/{coll}[/{uid}]` | Community (nur eigene Dokumente; Moderatoren dürfen Beiträge entfernen) |
-| `POST /konto/freunde/suche` `{q}` | Freunde per Name finden (ab 2 Zeichen, 60 Suchen/10 Min.): über den Benutzernamen (genau zuerst), Mitglieder zusätzlich über den Anzeigenamen, andere Konten nur über den Vornamen; nur `auffindbar`, ohne Befreundete/Blockierte, keine E-Mail |
+| `POST /konto/freunde/suche` `{q}` | Freunde per Name finden (ab 2 Zeichen, 150 Suchen/10 Min., `@` wird ignoriert): Benutzername, Anzeigename (Mitglieder) bzw. Vorname (andere Konten), auch Teilwort, gleich klingend (Benny/Benni, Meyer/Maier) und mit Tippfehlern; Rang genau > Anfang > Laut/Tippfehler; nur `auffindbar`, Befreundete mit `status: "freund"`, ohne Blockierte, keine E-Mail |
+| `GET /konto/freunde/vorschlaege` | „Vielleicht kennst du“: Freunde von Freunden (`gemeinsam`, Namen nur, wenn auch meine Freunde), gemeinsame Gruppenchats und Challenges, sonst neue Mitglieder; nur auffindbare, nicht befreundete, nicht blockierte |
+| `POST /konto/freunde/profil` `{aktion: auto\|beitreten\|verlassen}` | Automatisches Community-Profil (Anzeigename = Vorname bzw. Benutzername, `handle` = Benutzername; idempotent). Nach `verlassen` legt `auto` nichts mehr an (Markierung im nicht abrufbaren Bereich `verlassen`), erst `beitreten` |
+| `POST /konto/benutzername/pruefen` `{name}` | Beim Tippen: `{name, gueltig, frei, eigener, fehler, vorschlag}` (z. B. `jonas2`; 120/10 Min.) |
+| `POST /konto/freunde/spitzname/pruefen` `{name}` | Spitzname prüfen (höchstens 30 Zeichen, Wortfilter). Gespeichert wird er nur privat in `meta/spitznamen` der App, nie geteilt |
 | `GET /konto/freunde/anfragen` · `POST /konto/freunde/auffindbar` `{an}` | Offene Anfragen an mich (auch vor dem Beitritt) · in der Suche auffindbar (Standard an) |
-| `POST /konto/benutzername` `{name}` | Eigenen Benutzernamen ändern (eindeutig, 3–20 Zeichen a–z 0–9 . _; 409 `benutzername_vergeben`, höchstens 10× am Tag); das Community-Profil zieht mit. Jedes Konto bekommt automatisch einen (Namens-Code JONAS → `jonas`, sonst Vorname, Doppelte `max2`; ältere Konten beim Start) |
+| `POST /konto/benutzername` `{name}` | Eigenen Benutzernamen ändern (eindeutig, 3–20 Zeichen a–z 0–9 . _, `@` wird ignoriert; 400 mit Grund, 409 `benutzername_vergeben` mit freiem Vorschlag, höchstens 10× am Tag); das Community-Profil zieht mit – der `handle` im Profil ist immer der Benutzername (beim Speichern und beim Start angeglichen). Jedes Konto bekommt automatisch einen (Namens-Code JONAS → `jonas`, sonst Vorname, Doppelte `max2`; ältere Konten beim Start) |
 | `POST /konto/ki` `{messages, bilder[], websuche, json, max_tokens}` → `{text}` · `GET /konto/ki` | KI (`unavailable` 503, `rate_limited` 429 mit `grund: tageslimit\|monatsbudget\|anbieter`, `refused`, `image_rejected`) |
 | `GET/POST/DELETE /konto/push` · `POST /konto/push/test` | Push-Abo mit `uhrzeit` (HH:MM), `zeitzone`, `aktiv` |
 | `GET/POST/DELETE /konto/health/token` · `POST /konto/health` | Health-Import (Health-Schlüssel oder normale Sitzung; optional `{tage: [{datum, …}]}` bis 14 Tage, `quelle: "ios-app"`) |

@@ -96,8 +96,17 @@ def payload_for(msg: dict) -> dict:
     title = str(msg.get("title") or "STRIVON")[:120]
     body = str(msg.get("body") or "")[:400]
     tag = str(msg.get("tag") or "strivon")[:60]
-    return {"aps": {"alert": {"title": title, "body": body}, "sound": "default", "thread-id": "-".join(tag.split("-")[:2])},
-            "url": str(msg.get("url") or "./#heute")[:200], "tag": tag}
+    # Chats je Chat gruppiert (strivon-chat-<id>), sonst je Art (strivon-supp-… → strivon-supp)
+    thread = tag if tag.startswith("strivon-chat-") else "-".join(tag.split("-")[:2])
+    aps: dict = {"alert": {"title": title, "body": body}, "thread-id": thread}
+    if msg.get("leise"):
+        aps["interruption-level"] = "passive"  # Ruhezeit: ohne Ton, Bildschirm bleibt aus
+    else:
+        aps["sound"] = "default"
+    badge = msg.get("badge")
+    if isinstance(badge, int) and not isinstance(badge, bool) and badge >= 0:
+        aps["badge"] = min(badge, 9999)  # ungelesene Nachrichten am App-Symbol
+    return {"aps": aps, "url": str(msg.get("url") or "./#heute")[:200], "tag": tag}
 
 
 def send(token: str, msg: dict, *, sandbox: bool = False) -> ApnsResult:

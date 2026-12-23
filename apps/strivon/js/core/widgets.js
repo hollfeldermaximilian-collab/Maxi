@@ -34,7 +34,7 @@ export function zeitraum(heute) {
 /** Schrittziel wie auf der Startseite (1.000–100.000, sonst 10.000). */
 export function schrittziel(v) {
   const g = Number(v);
-  return Number.isFinite(g) && g >= 1000 && g <= 100000 ? Math.round(g) : 10000;
+  return Number.isFinite(g) && g >= 1000 && g <= 100000 ? Math.round(g) : 8000; // Standard wie core/schritte.js
 }
 
 function trainingVon(pl) {
@@ -162,7 +162,7 @@ export function widgetDaten(e = {}) {
 }
 
 // ------------------------------------------------------------------ Tipp auf ein Widget → passende Seite
-const ZIELE = { start: 'today', essen: 'nutrition', training: 'training', kalender: 'calendar', fortschritt: 'progress' };
+const ZIELE = { start: 'today', essen: 'nutrition', training: 'training', kalender: 'calendar', fortschritt: 'progress', session: 'session' }; // session: Tipp auf die Pause-Anzeige
 const KAMERA = { essen: 'meal', barcode: 'barcode' };
 
 /** Widget-Link strivon://oeffnen/<ziel> → {route, kamera} oder null (alles andere, z. B. strivon://anmeldung, bleibt unberührt).

@@ -20,6 +20,7 @@
 #   (Konto mit E-Mail + Passwort geht immer, ohne Einrichtung. Der E-Mail-Code ist automatisch an, sobald ein
 #    Postfach da ist – auch das der Finanzseite; „anmeldung email --aus“ schaltet ihn ab.)
 #   malinpaulainvestieren strivon ki                   Claude-API-Schlüssel und Grenzen eintragen (--aus = abschalten)
+#   malinpaulainvestieren strivon gifs                 GIF-Suche im Chat (GIPHY-API-Schlüssel, --aus = abschalten)
 #   malinpaulainvestieren strivon push an|aus|neu      tägliche Coach-Nachricht per Push (neu = neue Schlüssel)
 #   malinpaulainvestieren strivon moderation a@b.de    wer Community-Beiträge entfernen darf (mehrere mit Komma)
 #   malinpaulainvestieren strivon admin a@b.de         Admin-Panel freischalten (Zahlen zu Konten, Aktivität …; in der
@@ -574,6 +575,25 @@ cmd_ki() {
   konten_neustart
 }
 
+cmd_gifs() {
+  [ -z "${1:-}" ] || [ "$1" = --aus ] || die "Unbekannt: $1 (ohne Zusatz = einrichten, --aus = abschalten)"
+  konten_vorbereiten
+  if [ "${1:-}" = --aus ]; then
+    env_set STRIVON_GIPHY_KEY ""; ok "GIF-Suche ausgeschaltet (eigene STRIVON-Sticker gehen weiter)."; konten_neustart; return 0
+  fi
+  local key
+  printf '%sGIF-Suche im Chat über GIPHY%s (optional – die eigenen STRIVON-Sticker gehen immer).
+' "$B" "$N"
+  info "Schlüssel: developers.giphy.com › Create an App › API (kostenlos, eigenes Konto). Suche und GIF-Bilder laufen"
+  info "über diesen Server, GIPHY sieht weder IP-Adressen noch Konten der Nutzer; Jugendschutz-Stufe „g“."
+  tty_leeren
+  ask_geheim key "GIPHY-API-Schlüssel" "$(env_get STRIVON_GIPHY_KEY)"
+  [[ "$key" =~ ^[A-Za-z0-9]{20,64}$ ]] || die "Das sieht nicht wie ein GIPHY-API-Schlüssel aus."
+  env_set STRIVON_GIPHY_KEY "$key"
+  ok "GIF-Suche eingetragen."
+  konten_neustart
+}
+
 cmd_push() {
   case "${1:-}" in an|aus|neu) ;; *) die "an, aus oder neu angeben, z. B.: malinpaulainvestieren strivon push an" ;; esac
   konten_vorbereiten
@@ -805,7 +825,7 @@ cmd_ios() {
   info "1. Bundle-ID = die App ID der iPhone-App (Xcode › Signing, App Store Connect). Standard: de.strivon.app"
   info "2. Certificates, Identifiers & Profiles › Keys › neuer Key mit \"Apple Push Notifications service (APNs)\""
   info "   (ein vorhandener Key mit \"Sign in with Apple\" kann APNs zusätzlich bekommen) › .p8 herunterladen"
-  info "   (geht nur einmal), auf den Server kopieren (z. B. /root/AuthKey_APNS.p8), Key ID notieren."
+  info "   (geht nur einmal), Key ID notieren. Den Schlüssel gleich einfügen (e) oder vorher auf den Server kopieren."
   info "3. Die Team ID steht unter Membership details."
   tty_leeren
   cur="$(env_get STRIVON_IOS_BUNDLE_ID)"; ask bundle "Bundle-ID" "${cur:-de.strivon.app}"
@@ -816,8 +836,22 @@ cmd_ios() {
   ask kid "APNs Key ID (10 Zeichen, leer = Push an die App aus)" "$(env_get STRIVON_APNS_KEY_ID)"
   [ -z "$kid" ] || [[ "$kid" =~ ^[A-Z0-9]{10}$ ]] || die "Die Key ID hat 10 Zeichen (Großbuchstaben und Ziffern)."
   if [ -n "$kid" ]; then
-    ask p8 "Pfad zur APNs-.p8-Datei (Enter = bisherigen Schlüssel behalten)" ""
-    if [ -n "$p8" ]; then
+    ask p8 "Pfad zur APNs-.p8-Datei, e = Inhalt einfügen (Enter = bisherigen Schlüssel behalten)" ""
+    if [ "$p8" = e ] || [ "$p8" = E ]; then
+      # Inhalt der .p8 einfügen (ohne Anzeige): .p8 im Editor öffnen, alles kopieren, hier einfügen
+      local zeile inhalt="" n=0
+      printf '    .p8-Inhalt einfügen (wird nicht angezeigt; Ende mit der Zeile -----END PRIVATE KEY-----):\n' > /dev/tty
+      while IFS= read -rs zeile < /dev/tty; do
+        inhalt+="${zeile//$'\r'/}"$'\n'; n=$((n + 1))
+        case "$zeile" in *"END PRIVATE KEY"*) break ;; esac
+        [ "$n" -lt 40 ] || break
+      done
+      printf '\n' > /dev/tty
+      case "$inhalt" in *"BEGIN PRIVATE KEY"*"END PRIVATE KEY"*) ;; *) die "Das ist kein vollständiger .p8-Schlüssel (BEGIN … END PRIVATE KEY)." ;; esac
+      env_set STRIVON_APNS_KEY_P8 "$(printf '%s' "$inhalt" | base64 -w0)"
+      inhalt=""
+      ok "Schlüssel übernommen."
+    elif [ -n "$p8" ]; then
       [ -f "$p8" ] || die "Datei nicht gefunden: $p8"
       grep -q "BEGIN PRIVATE KEY" "$p8" || die "Das ist keine .p8-Schlüsseldatei von Apple."
       env_set STRIVON_APNS_KEY_P8 "$(base64 -w0 < "$p8")"
@@ -857,6 +891,7 @@ case "${1:-status}" in
   konten) cmd_konten ;;
   anmeldung) shift; cmd_anmeldung "${1:-}" "${2:-}" ;;
   ki) shift; cmd_ki "${1:-}" ;;
+  gif|gifs) shift; cmd_gifs "${1:-}" ;;
   push) shift; cmd_push "${1:-}" ;;
   moderation) shift; cmd_moderation "${1:-}" ;;
   admin) shift; cmd_admin "${1:-}" "${2:-}" ;;

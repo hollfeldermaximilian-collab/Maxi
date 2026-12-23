@@ -21,7 +21,9 @@ class Store {
     this.db = null; this.uid = null; this.scope = null; this.unsubs = [];
     this.saveTimers = {};
     this.revs = {}; this.allCache = {}; // Änderungszähler je Sammlung (für zwischengespeicherte Listen)
-    addEventListener('online', () => { this.status.online = true; this.emit('status'); this.flush(); });
+    addEventListener('online', () => this.wiederOnline());
+    // App wieder im Vordergrund: wartende Uploads nicht erst nach dem Backoff schicken
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && this.outbox.some(o => o.retryAt)) { for (const o of this.outbox) delete o.retryAt; this.flush(); } });
     addEventListener('offline', () => { this.status.online = false; this.emit('status'); });
   }
 
@@ -206,8 +208,19 @@ class Store {
     this.flushTimer = setTimeout(() => this.flush(), 400);
   }
 
+  /** Wieder verbunden: Wartezeiten (Backoff) der Warteschlange aufheben, sofort hochladen, dann Server-Stand holen.
+   *  Konflikte löst der Server je Eintrag: die neuere Änderung (updated_at) gewinnt; ältere kommen als Server-Stand zurück. */
+  async wiederOnline() {
+    this.status.online = true; this.status.error = null; this.emit('status');
+    for (const o of this.outbox) { delete o.retryAt; o.tries = 0; }
+    lsSet(this.key('_outbox'), this.outbox);
+    await this.flush();
+    if (this.db && !this.outbox.length) await this.pull();
+  }
+
   async flush() {
     if (!this.db || this.flushing || !this.outbox.length) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) { this.status.online = false; return; } // offline: nichts verbrauchen, „online“ holt es nach
     this.flushing = true;
     try {
       let i = 0;

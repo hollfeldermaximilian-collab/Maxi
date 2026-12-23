@@ -6,7 +6,6 @@ import { cap } from '../platform.js';
 import { app, prefs, setPrefs, plan, plannedFor, schedule, setSchedule, activeSession, doneSessions, activities, greeting, mod, DAYTYPE_ICON, V } from '../app.js';
 import { localDate, addDays, startOfWeek, weekdayMon0, WEEKDAYS, WEEKDAYS_LONG, parseLocalDate, isoWeek } from '../core/util.js';
 import { sessionSummary } from '../core/stats.js';
-import { recoveryScore } from '../core/recovery.js';
 import { entriesFor, goalsFor, budgetFor, arc, ampel } from './nutri-overview.js';
 import { totals, budgetFrac } from '../core/nutrition.js';
 import { goalsSheet } from './goals.js';
@@ -18,21 +17,27 @@ import { runPlanTodayCard, runPlanCalendarItems, hasRunSession } from './rungoal
 import { insightHint } from './insights.js';
 import { weeklyCard } from './coachx.js';
 import { healthTodaySlot, mountHealthToday } from './healthtoday.js';
+import { erholungKarte, schritteKarte, monatsberichtHinweis, erholungHeute, stepGoal, metricsMap } from './gesundheitkarten.js';
+import { registerStartCard } from '../core/startlayout.js';
+import { startGrid, startGridNachZeichnen, mountStartGrid, wennFrei, startBearbeiten } from './startanpassen.js';
+import './startkarten.js'; // weitere Karten (Wetter-Tipp …)
+import { mitteilungenSlot, mountMitteilungenHinweis } from './mitteilungen.js';
+import { liveStartSlot, mountLiveStart } from './motivation.js';
 import { groupRow, bindGroups, progressGroup, bodyGroup, coachGroup } from './groups.js';
 import { einnahmenAm, icsEinnahmen, hatErinnerung } from '../core/erinnerungen.js';
 import { fotoFuer } from '../core/fotos.js';
 
-const CARDS = {
-  today: 'Heutige Einheit', nutrition: 'Ernährung heute', week: 'Diese Woche', quick: 'Bereiche', recovery: 'Erholung', trend: 'Langfristiger Trend', streak: 'Serie & Level'
-};
 /** Kompakte Startseite: nur das Wichtigste; Erholung, Trend und Serie lassen sich unter „Startseite anpassen“ zuschalten. */
 const COMPACT = ['today', 'nutrition', 'week', 'quick'];
-const PRESETS = {
-  gym: ['today', 'week', 'quick'],
-  endurance: ['today', 'week', 'recovery', 'quick'],
-  hybrid: COMPACT,
-  wellbeing: ['today', 'nutrition', 'recovery', 'quick']
-};
+// Eingebaute Startseiten-Karten (Raster wie Widgets, Größen: s Klein 1×1, t Hoch 1×2, m Mittel 2×1, l Groß 2×2)
+registerStartCard({ key: 'today', title: 'Heutige Einheit', icon: 'dumbbell', desc: 'Was heute ansteht – mit Start.', sizes: ['s', 'm', 'l'], size: 'm', render: s => todayCard(s) });
+registerStartCard({ key: 'nutrition', title: 'Ernährung heute', icon: 'food', desc: 'Kalorien übrig und Makros.', sizes: ['s', 't', 'm', 'l'], size: 'm', render: s => nutritionCard(s) });
+registerStartCard({ key: 'week', title: 'Diese Woche', icon: 'calendar', desc: 'Einheiten und aktive Minuten.', sizes: ['s', 'm', 'l'], size: 'm', render: s => weekCard(s) });
+registerStartCard({ key: 'quick', title: 'Bereiche', icon: 'list', desc: 'Planen, Körper, Coach, Fortschritt.', sizes: ['m'], size: 'm', render: () => quickCard() });
+registerStartCard({ key: 'recovery', title: 'Erholung', icon: 'heart', desc: 'Erholungs-Wert aus deinen Werten (Schätzung).', sizes: ['s', 'm'], size: 'm', default: false, render: s => (s === 's' ? erholungMini() : erholungKarte()) });
+registerStartCard({ key: 'schritte', title: 'Schritte-Ziel', icon: 'run', desc: 'Schritte heute zum Tagesziel.', sizes: ['s', 'm'], size: 's', default: false, render: s => (s === 's' ? schritteMini() : schritteKarte()) });
+registerStartCard({ key: 'trend', title: 'Langfristiger Trend', icon: 'route', desc: 'Einheiten pro Woche.', sizes: ['m', 'l'], size: 'm', default: false, render: s => trendCard(s) });
+registerStartCard({ key: 'streak', title: 'Serie & Level', icon: 'flame', desc: 'Tage in Folge und Level.', sizes: ['s', 'm'], size: 's', default: false, render: s => streakCard(s) });
 /** Einmalig: bestehende Startseiten auf die kompakte Auswahl kürzen (Wunsch: weniger, übersichtlicher). */
 function compactOnce() {
   if (store.meta('dashKompakt', false)) return;
@@ -50,7 +55,8 @@ function minutesByDay(from, n) {
   return out;
 }
 
-function todayCard() {
+function todayCard(size = 'm') {
+  if (size === 's') return todayMini();
   const t = localDate();
   const act = activeSession();
   if (act) return `<div class="card hero"><p class="kicker">LÄUFT</p><div class="row between" style="margin-top:6px"><div><h2>${esc(act.title)}</h2><p class="muted small tnum"><span data-tick="dur"></span></p></div><a class="btn primary" href="#session">${icon('play')}Fortsetzen</a></div></div>`;
@@ -73,7 +79,20 @@ function todayCard() {
   return `<div class="card hero"><div class="row between"><p class="kicker">HEUTE${pf.time ? ` · ${esc(pf.time)} UHR` : ''}${pf.moved ? ' · VERSCHOBEN' : ''}</p><span class="pill">${icon('clock', 'width="13" height="13"')} ca. ${d.est_min} min</span></div>
     <div class="row between" style="margin-top:6px;align-items:flex-end"><div><h2>${esc(d.title)}</h2><p class="muted small" style="margin-top:4px">${isStrength ? `${d.exercises.length} Übungen · ${d.exercises.slice(0, 3).map(pe => esc(V(pe.variant_id)?.name || '')).join(', ')}${d.exercises.length > 3 ? ' …' : ''}` : esc(d.endurance.segments.map(s => s.label).join(' · '))}</p></div>
     </div>
+    ${size === 'l' && isStrength ? `<ol class="sl-exlist">${d.exercises.slice(0, 8).map(pe => `<li><span>${esc(V(pe.variant_id)?.name || '')}</span><span class="tiny tnum">${pe.sets.filter(x => x.type === 'work').length} Sätze</span></li>`).join('')}${d.exercises.length > 8 ? `<li class="tiny">+ ${d.exercises.length - 8} weitere</li>` : ''}</ol>` : ''}
     <button class="linkbtn small" data-act="adjust" style="margin-top:10px">${icon('edit', 'width="14" height="14"')} Heute anpassen</button></div>`;
+}
+/** Klein (1×1): nur das Wichtigste; Antippen öffnet Training bzw. die laufende Einheit. */
+function todayMini() {
+  const t = localDate(), act = activeSession();
+  const mini = (href, kicker, title, sub, cls = '') => `<a class="card link sl-mini ${cls}" href="${href}"><p class="kicker">${kicker}</p><b class="sl-big2">${esc(title)}</b><span class="tiny">${sub}</span></a>`;
+  if (act) return mini('#session', 'LÄUFT', act.title, '<span data-tick="dur"></span>', 'hero');
+  if (!plan()) return mini('#onboarding', 'HEUTE', 'Noch kein Plan', 'Plan erstellen');
+  const pf = plannedFor(t);
+  const done = doneSessions().filter(s => s.date === t);
+  if (done.length && (!pf?.day || done.some(s => s.plan_day_id === pf.day.id))) return mini(`#hist-${esc(done[0].id)}`, 'ERLEDIGT', done[0].title, fmtDuration(sessionSummary(done[0], app.byId).duration_sec));
+  if (!pf || pf.skipped) return mini('#training', 'HEUTE', pf?.skipped ? 'Ausgelassen' : 'Ruhetag', 'Erholung gehört dazu');
+  return mini('#training', `HEUTE${pf.time ? ` · ${esc(pf.time)}` : ''}`, pf.day.title, `ca. ${pf.day.est_min} min`, 'hero');
 }
 
 /** Trainingszeiten je Wochentag + Ort. Ehrlich: keine automatische Standort-Erkennung in dieser Version. */
@@ -99,7 +118,7 @@ export function scheduleSheet() {
   });
 }
 
-function weekCard() {
+function weekCard(size = 'm') {
   const t = localDate(), ws = startOfWeek(t);
   const mins = minutesByDay(ws, 7);
   const items = Object.keys(mins).map((d, i) => {
@@ -111,40 +130,53 @@ function weekCard() {
   const doneMin = Object.values(mins).reduce((a, b) => a + (b || 0), 0);
   const nDone = doneSessions().filter(s => s.date >= ws).length + activities().filter(a => a.date >= ws).length;
   const nPlan = plan()?.days.length || 0;
+  if (size === 's') return `<a class="card link sl-mini" href="#calendar"><p class="kicker">KW ${isoWeek(t)}</p><b class="sl-big tnum">${nDone}${nPlan ? `<small class="muted"> / ${nPlan}</small>` : ''}</b><span class="tiny">Einheiten · ${doneMin} min aktiv</span></a>`;
   return `<div class="card"><div class="row between"><h3>Diese Woche</h3><span class="small muted">KW ${isoWeek(t)}</span></div>
     <div class="row" style="margin:10px 0 12px;gap:22px"><div class="metric"><b>${nDone}${nPlan ? `<span class="muted" style="font-size:15px"> / ${nPlan}</span>` : ''}</b><span>Einheiten</span></div><div class="metric"><b>${doneMin}</b><span>aktive Minuten</span></div></div>
-    ${bars(items, { height: 90 })}<p class="tiny" style="margin-top:8px">Gefüllt = erfasst · grau = geplant · schraffiert = keine Daten</p></div>`;
-}
-
-function recoveryCard() {
-  if (!mod('health')) return '';
-  const metrics = Object.fromEntries(store.all('metrics').map(m => [m.id, m]));
-  const r = recoveryScore(metrics, localDate(), { disabled: store.meta('recoveryDisabled', []) });
-  const last = Object.keys(metrics).sort().pop();
-  if (r.status !== 'ok') return `<a class="card link" href="#health"><div class="row between"><h3>Erholung</h3>${icon('right', 'width="18" height="18"')}</div><p class="muted small" style="margin-top:8px">${esc(r.message)}</p><p class="tiny" style="margin-top:8px">${last ? `Letzter Eintrag: ${parseLocalDate(last).toLocaleDateString('de-DE')} · Quelle: manuell` : 'Noch keine Gesundheitswerte erfasst.'}</p></a>`;
-  return `<a class="card link" href="#health"><div class="row between"><div><h3>Erholung</h3><p class="small muted" style="margin-top:4px">${esc(r.band)}</p><p class="tiny" style="margin-top:6px">Quelle: manuelle Einträge · Modell ${r.version} · Sicherheit ${Math.round(r.confidence * 100)} %</p></div>${ring(r.score / 100, { size: 76, label: String(r.score), title: `Erholung ${r.score} von 100` })}</div></a>`;
+    ${bars(items, { height: size === 'l' ? 170 : 90 })}<p class="tiny" style="margin-top:8px">Gefüllt = erfasst · grau = geplant · schraffiert = keine Daten</p></div>`;
 }
 
 /** Ernährung kompakt: Kalorienring + drei Makro-Balken. Nur Anzeige – geöffnet wird „Essen“ über die untere Leiste. */
 const MACRO_BARS = [['protein', 'Protein', 'var(--m-protein)'], ['carbs', 'Kohlenhydrate', 'var(--m-carbs)'], ['fat', 'Fett', 'var(--m-fat)']];
-function nutritionCard() {
+function nutritionCard(size = 'm') {
   if (!mod('nutrition')) return '';
-  const p = prefs();
-  if (!p.showEnergy && !p.showMacros) return '';
+  const p0 = prefs();
+  if (!p0.showEnergy && !p0.showMacros) return '';
+  const p = size === 's' ? { ...p0, showMacros: p0.showEnergy === false } : p0; // Klein: nur der Ring
   const d = localDate(), es = entriesFor(d), t = totals(es), g = goalsFor(d);
   // Ring und „übrig“ relativ zum Budget (Ziel + Bewegung, nie doppelt); drüber = rot, gesperrt wird nichts.
   const b = g.kcal ? budgetFor(d, g, { deficit: false }) : null;
   const kcal = t.kcal.value ?? 0, gk = b?.budget || g.kcal || null, frac = budgetFrac(kcal, gk);
   const kcalTxt = gk ? (kcal <= gk ? `<b class="tnum">${fmtInt(gk - kcal)}</b><span>kcal übrig</span>` : `<b class="tnum">${fmtInt(kcal - gk)}</b><span>kcal drüber</span>`) : `<b class="tnum">${fmtInt(kcal)}</b><span>kcal gegessen</span>`;
   const plus = b?.credited > 0 ? `<p class="td-nplus tnum">${fmtInt(b.goal)} Ziel + ${fmtInt(b.credited)} Bewegung = <b>${fmtInt(b.budget)}</b> heute</p>` : '';
-  return `<section class="card td-nutri" aria-label="Ernährung heute"><div class="td-nlink">
+  const extra = size === 'l' ? nutriExtra(d, es, p0) : '';
+  return `<section class="card td-nutri td-${size}" aria-label="Ernährung heute"><div class="td-nlink">
       ${p.showEnergy !== false ? `<span class="nring td-nring" role="img" aria-label="${gk ? `${Math.round(Math.min(9.99, frac) * 100)} % ${b?.credited > 0 ? 'des Budgets (Ziel + Bewegung)' : 'des Kalorienziels'}` : 'kein Kalorienziel'}">${arc(frac, 64, 7, ampel(frac))}<span class="td-nk">${kcalTxt}</span></span>` : ''}
       ${p.showMacros !== false ? `<span class="td-macros">${MACRO_BARS.map(([k, n, col]) => { const v = t[k].value ?? 0, gm = g[k] || null; return `<span class="td-m"><span class="row between nowrap"><span>${n}</span><span class="tnum">${fmtInt(v)}${gm ? ` / ${gm}` : ''} g</span></span><span class="hbar"><i style="width:${gm ? Math.round(Math.min(1, v / gm) * 100) : 0}%;background:${col}"></i></span></span>`; }).join('')}</span>` : ''}
     </div>
-    ${p.showEnergy !== false ? plus : ''}
+    ${p.showEnergy !== false && size !== 's' ? plus : ''}${extra}
     ${gk ? '' : '<div class="row" style="margin-top:10px"><button class="linkbtn small" data-act="ngoals">Ziel festlegen</button></div>'}</section>`;
 }
+/** Groß: zusätzlich Wasser und Einträge des Tages. */
+function nutriExtra(d, es, p) {
+  const w = store.get('metrics', d)?.water_ml || 0, wg = p.waterGoal || 2000;
+  return `<div class="td-nextra">${p.water !== false ? `<span class="td-m"><span class="row between nowrap"><span>Wasser</span><span class="tnum">${fmtInt(w)} / ${fmtInt(wg)} ml</span></span><span class="hbar"><i style="width:${Math.round(Math.min(1, w / wg) * 100)}%;background:var(--info)"></i></span></span>` : ''}
+    <a class="linkbtn small" href="#nutrition">${es.length ? `${es.length} ${es.length === 1 ? 'Eintrag' : 'Einträge'} heute ansehen` : 'Erste Mahlzeit eintragen'}</a></div>`;
+}
 const fmtInt = v => Math.round(v).toLocaleString('de-DE');
+
+/** Klein (1×1) für Erholung und Schritte (Mittel: Karten aus gesundheitkarten.js). */
+function erholungMini() {
+  if (!mod('health')) return '';
+  const r = erholungHeute(); if (r.status === 'off') return '';
+  if (r.status !== 'ok') return `<a class="card link sl-mini" href="#erholung"><p class="kicker">ERHOLUNG</p><b class="sl-big">–</b><span class="tiny">Werte fehlen</span></a>`;
+  return `<a class="card link sl-mini" href="#erholung"><p class="kicker">ERHOLUNG</p>${ring(r.score / 100, { size: 54, stroke: 6, label: String(r.score), title: `Erholung ${r.score} von 100` })}<span class="tiny">${esc(r.empfehlung.titel)}</span></a>`;
+}
+function schritteMini() {
+  if (!mod('health')) return '';
+  const ziel = stepGoal(), v = metricsMap()[localDate()]?.steps, has = v != null && Number.isFinite(Number(v));
+  return `<a class="card link sl-mini" href="#schritte"><p class="kicker">SCHRITTE</p>${ring(has ? v / ziel : null, { size: 54, stroke: 6, label: has ? `${Math.min(999, Math.round(v / ziel * 100))}%` : '–', title: has ? `${fmtInt(v)} von ${fmtInt(ziel)} Schritten` : 'Heute noch keine Schritte' })}<span class="tiny tnum">${has ? fmtInt(v) : '–'} / ${fmtInt(ziel)}</span></a>`;
+}
 
 /** Planen: Kalender, Zeiten, Laufziel, Ausdauer. */
 function planGroup() {
@@ -160,15 +192,15 @@ function planGroup() {
 const homeGroups = () => [planGroup(), bodyGroup(), coachGroup(), progressGroup()];
 function quickCard() { return groupRow(homeGroups(), 'Bereiche'); }
 
-function trendCard() {
+function trendCard(size = 'm') {
   const t = localDate(), ws = startOfWeek(t);
   const weeks = [];
-  for (let i = 7; i >= 0; i--) {
+  for (let i = size === 'l' ? 15 : 7; i >= 0; i--) {
     const from = addDays(ws, -7 * i), to = addDays(from, 6);
     const n = doneSessions().filter(s => s.date >= from && s.date <= to).length + activities().filter(a => a.date >= from && a.date <= to).length;
     weeks.push({ label: `KW${isoWeek(from)}`, value: n, title: `${n} Einheiten`, cls: i === 0 ? 'today' : '' });
   }
-  return `<div class="card"><div class="row between"><h3>Langfristiger Trend</h3><span class="small muted">Einheiten pro Woche</span></div><div style="margin-top:12px">${bars(weeks, { height: 80 })}</div></div>`;
+  return `<div class="card"><div class="row between"><h3>Langfristiger Trend</h3><span class="small muted">Einheiten pro Woche</span></div><div style="margin-top:12px">${bars(weeks, { height: size === 'l' ? 170 : 80 })}</div></div>`;
 }
 
 /** Serie als kleiner Chip oben rechts (nur mit Gamification und ab 1 Tag). */
@@ -202,44 +234,35 @@ function monoPill() {
     : `<a class="btn xl mono-pill" href="#endurance-add">${icon('plus')}${esc(d.title)} erfassen</a>`;
 }
 
-function streakCard() {
+function streakCard(size = 'm') {
   if (!mod('gamification')) return '';
   const p = plan();
   const s = streak({ activeDays: [...new Set([...doneSessions().map(x => x.date), ...activities().map(a => a.date)])], plannedWeekdays: p ? p.days.map(d => d.weekday) : [], pauses: store.meta('pauses', []) });
   const xp = totalXP(store.all('xp')); const L = levelFor(xp);
+  if (size === 's') return `<a class="card link sl-mini" href="#progress"><p class="kicker">SERIE</p><b class="sl-big tnum">${s.days}</b><span class="tiny">${s.days === 1 ? 'Tag' : 'Tage'} · Level ${L.level}</span></a>`;
   return `<a class="card link" href="#progress"><div class="row between"><div class="metric"><b>${s.days} ${s.days === 1 ? 'Tag' : 'Tage'}</b><span>Serie (Ruhetage zählen)</span></div><div class="metric" style="text-align:right"><b>Level ${L.level}</b><span>${xp} XP</span></div></div><div class="hbar" style="margin-top:12px"><i style="width:${Math.round(L.progress * 100)}%"></i></div></a>`;
-}
-
-/** Erste Karte, Ernährung und Bereiche volle Breite, alle anderen im Raster. */
-function layout(cards, renderCard) {
-  const out = []; let grid = [];
-  let hints = runPlanTodayCard() + (hintCards(1) || insightHint()); // höchstens ein Hinweis (Plateau, Balance, Kraftziel …) nach der ersten Karte
-  const flush = () => { if (grid.length) out.push(`<div class="grid2">${grid.join('')}</div>`); grid = []; };
-  cards.forEach((k, i) => { const html = renderCard(k); if (!html) return; if (i === 0 || k === 'nutrition' || k === 'quick') { flush(); out.push(html); } else grid.push(html); if (hints) { flush(); out.push(hints); hints = ''; } });
-  if (hints) out.push(hints);
-  flush();
-  return out.join('');
 }
 
 export function today(el) {
   compactOnce();
-  const p = prefs();
   const name = store.meta('social', {})?.display_name || store.meta('account', null)?.name || cap.server?.user?.name || '';
-  const cards = (p.dashboard || []).filter(k => CARDS[k]);
-  const renderCard = k => ({ today: todayCard, week: weekCard, recovery: recoveryCard, nutrition: nutritionCard, quick: quickCard, trend: trendCard, streak: streakCard }[k]());
   const draw = () => {
     const sc = store.status.mode === 'cloud' && !store.status.pending && !store.status.loading && store.status.online !== false ? '' : syncChip(); // nur bei Problemen
     const foto = fotoFuer('today');
     el.innerHTML = `<header class="mono-head home-mono"><img class="mono-img" src="${foto.src}" alt="${esc(foto.alt)}" decoding="async">
       <div class="mono-top">${sc ? `<div>${sc}</div>` : '<span></span>'}<a class="mono-round" href="#profile" aria-label="Profil und Einstellungen">${name ? esc(name.trim()[0].toUpperCase()) : icon('user')}</a></div>
       <div class="mono-body"><p class="mono-label">${new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1 class="mono-h">${greeting()}${name ? `,<br>${esc(name)}` : '.'}</h1>${monoStats()}${monoPill()}</div></header>
-      <div class="stack">${startPathCard()}${healthTodaySlot()}${weeklyCard()}${layout(cards, renderCard)}<button class="linkbtn small" data-act="edit" style="justify-self:center">Startseite anpassen</button></div>`;
+      <div class="stack">${startPathCard()}${mitteilungenSlot()}${liveStartSlot()}${healthTodaySlot()}${weeklyCard()}${monatsberichtHinweis()}${runPlanTodayCard() + (hintCards(1) || insightHint())}${startGrid()}</div>`;
+    startGridNachZeichnen(el); // Raster-Positionen, Bearbeiten-Modus, Hintergrundbild
   };
   draw();
   const offSync = bindSync(el);
   const offHealth = mountHealthToday(el);
+  const offMt = mountMitteilungenHinweis(el);
+  const offLive = mountLiveStart(el); // Freunde, die gerade trainieren (Anfeuern 👍)
   const offGroups = bindGroups(el, homeGroups);
-  const offStore = store.on(c => { if (['sessions', 'meta', 'foodlog', 'metrics', 'activities', 'xp', '*'].includes(c)) draw(); });
+  const offStore = store.on(c => { if (['sessions', 'meta', 'foodlog', 'metrics', 'activities', 'xp', '*'].includes(c)) wennFrei(draw); });
+  const offGrid = mountStartGrid(el, draw);
   const off = delegate(el, {
     ngoals: () => goalsSheet(),
     free: () => import('./session.js').then(m => m.startFree()),
@@ -247,12 +270,12 @@ export function today(el) {
     hintx: b => dismissHint(b.dataset.k),
     hintmore: b => hintSheet(b.dataset.k),
     adjust: () => adjustSheet(),
-    edit: () => editDashboard(),
+    edit: () => startBearbeiten(el),
     startpath: () => startPathSheet()
   });
-  const onBurn = () => { const old = el.querySelector('.td-nutri'); if (old) old.outerHTML = nutritionCard() || '<span hidden></span>'; };
+  const onBurn = () => { const old = el.querySelector('.td-nutri'); if (old) old.outerHTML = nutritionCard(old.closest('.sl-cell')?.dataset.s || 'm') || '<span hidden></span>'; };
   document.addEventListener('strivon:bewegung', onBurn);
-  return () => { off(); offStore(); offSync(); offHealth(); offGroups(); document.removeEventListener('strivon:bewegung', onBurn); };
+  return () => { off(); offStore(); offGrid(); offSync(); offHealth(); offMt(); offLive(); offGroups(); document.removeEventListener('strivon:bewegung', onBurn); };
 }
 
 /** „Heute anpassen“: kürzer, verschieben, auslassen, Zeiten – ein Fenster statt vier Knöpfe. */
@@ -297,30 +320,6 @@ function shortSheet() {
         <button class="btn primary" data-go>${icon('play')}So starten</button><p class="tiny">Gilt nur für heute; dein Plan bleibt unverändert.</p></div>`;
       s.el.querySelector('[data-go]').onclick = () => { s.close(); import('./session.js').then(m => m.startFromDay(r.day, 'Gekürzt auf ' + b.dataset.m + ' min')); };
     }
-  };
-}
-
-function editDashboard() {
-  const p = prefs();
-  let order = [...p.dashboard];
-  const s = openSheet('', { title: 'Dashboard anpassen' });
-  const draw = () => {
-    s.el.innerHTML = `<p class="small muted">Karten ein-/ausblenden und sortieren. Gespeichert in deinem Profil.</p>
-      <div class="list" style="margin-top:10px">${Object.entries(CARDS).map(([k, n]) => {
-        const i = order.indexOf(k);
-        return `<div class="li" style="cursor:default"><label class="switch grow"><span>${n}</span><input type="checkbox" data-k="${k}" ${i >= 0 ? 'checked' : ''}></label>
-          <button class="btn icon small ghost" data-up="${k}" aria-label="${n} nach oben" ${i <= 0 ? 'disabled' : ''}>${icon('up')}</button><button class="btn icon small ghost" data-down="${k}" aria-label="${n} nach unten" ${i < 0 || i === order.length - 1 ? 'disabled' : ''}>${icon('down')}</button></div>`;
-      }).join('')}</div>
-      <p class="label" style="margin-top:16px">Voreinstellungen</p><div class="chips" style="margin-top:8px">${Object.keys(PRESETS).map(k => `<button class="chip" data-preset="${k}">${{ gym: 'Gym', endurance: 'Ausdauer', hybrid: 'Hybrid', wellbeing: 'Wellbeing' }[k]}</button>`).join('')}</div>`;
-  };
-  draw();
-  const save = () => setPrefs({ dashboard: order });
-  s.el.onchange = e => { const k = e.target.dataset.k; if (!k) return; order = e.target.checked ? [...order, k] : order.filter(x => x !== k); save(); draw(); };
-  s.el.onclick = e => {
-    const b = e.target.closest('button'); if (!b) return;
-    const mv = (k, d) => { const i = order.indexOf(k); const j = i + d; if (i < 0 || j < 0 || j >= order.length) return; [order[i], order[j]] = [order[j], order[i]]; };
-    if (b.dataset.up) mv(b.dataset.up, -1); else if (b.dataset.down) mv(b.dataset.down, 1); else if (b.dataset.preset) order = [...PRESETS[b.dataset.preset]]; else return;
-    save(); draw();
   };
 }
 
