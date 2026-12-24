@@ -42,18 +42,16 @@
 .es-wnav:disabled { opacity: .3; cursor: default; }
 @media (hover: hover) and (pointer: fine) { .es-wnav:hover:not(:disabled) { background: var(--raised); color: var(--ink); } }
 .es-wdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.es-wd { --wd-bg: var(--bg); display: grid; justify-items: center; gap: 5px; padding: 8px 0 7px; border: 1px solid transparent; border-radius: 16px; background: none; color: var(--ink2); cursor: pointer; font: 600 11.5px var(--font); letter-spacing: .06em; text-transform: uppercase; }
-.es-wcol { position: relative; width: 12px; height: 44px; border-radius: 4px; background: var(--raised); overflow: hidden; }
-.es-wcol i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 4px 4px 0 0; background: var(--ink3); }
-.es-wcol em { position: absolute; left: 0; right: 0; bottom: 83.3%; height: 2px; background: var(--wd-bg); }
-.es-wd b { font: 700 15px/1 var(--font); color: var(--ink); letter-spacing: 0; }
+.es-wd { display: grid; justify-items: center; gap: 6px; padding: 8px 0 9px; border: 1px solid transparent; border-radius: 18px; background: none; color: var(--ink2); cursor: pointer; font: 600 11px var(--font); letter-spacing: .06em; text-transform: uppercase; }
+.es-wring { position: relative; width: 38px; height: 38px; display: grid; place-items: center; }
+.es-wring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.es-wring b { position: relative; font: 700 14px/1 var(--font); color: var(--ink); letter-spacing: 0; }
 .es-wd.today .es-wl { color: var(--ink); }
-.es-wd.over .es-wcol i { background: var(--ampel-rot); }
-.es-wd[aria-pressed=true] { --wd-bg: var(--surface); background: var(--surface); border-color: var(--line); color: var(--ink); }
-.es-wd[aria-pressed=true]:not(.over) .es-wcol i { background: var(--ink); }
-.es-wd:disabled { opacity: .4; cursor: default; }
-.es-wd:disabled .es-wcol { background: none; box-shadow: inset 0 0 0 1px var(--line); }
-@media (hover: hover) and (pointer: fine) { .es-wd:not(:disabled):not([aria-pressed=true]):hover { background: var(--raised); --wd-bg: var(--raised); } }
+.es-wd.today:not([aria-pressed=true]) .es-wring b { color: var(--accent); }
+.es-wd[aria-pressed=true] { background: var(--surface); border-color: var(--line); color: var(--ink); }
+.es-wd:disabled { cursor: default; }
+.es-wd:disabled .es-wl, .es-wd:disabled .es-wring b { color: var(--ink3); }
+@media (hover: hover) and (pointer: fine) { .es-wd:not(:disabled):not([aria-pressed=true]):hover { background: var(--raised); } }
 
 /* Restzahl + Tagesband + Zahlenzeile */
 .es-sum { margin: 0; }

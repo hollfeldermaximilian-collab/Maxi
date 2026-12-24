@@ -1,3 +1,3 @@
 STRIVON Web-Version 1.0.0
-gebaut 2026-12-24T11:36Z aus app/ (tools/build-web.sh)
-Service Worker f4d1d5d4c9a3 (185 Dateien)
+gebaut 2026-12-24T13:28Z aus app/ (tools/build-web.sh)
+Service Worker 5abd13d638d8 (185 Dateien)
