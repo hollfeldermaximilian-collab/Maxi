@@ -1,0 +1,129 @@
+# STRIVON iOS-App über Codemagic (Ersatz, wenn GitHub keinen Mac zuteilt): signiert bauen und zu TestFlight hochladen.
+# Dasselbe wie .github/workflows/ios.yml (Job „testflight“). Startet nur per Knopf in Codemagic („Start new build“).
+# Schlüssel NICHT ins Repo: in Codemagic › App › Environment variables, Gruppe „strivon_ios“ anlegen mit
+#   ASC_KEY_ID, ASC_ISSUER_ID, APPLE_TEAM_ID und ASC_KEY_P8 (kompletter Inhalt der .p8-Datei, „Secure“ ankreuzen).
+workflows:
+  strivon-testflight:
+    name: STRIVON → TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      groups:
+        - strivon_ios
+      vars:
+        STRIVON_SERVER_URL: https://malinpaulainvestieren.com
+        STRIVON_BUNDLE_ID: de.strivon.app
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Schlüssel prüfen
+        script: |
+          missing=""
+          for n in ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID ASC_KEY_P8; do [ -n "${!n}" ] || missing="$missing $n"; done
+          if [ -n "$missing" ]; then echo "Fehlende Codemagic-Variablen (Gruppe strivon_ios):$missing"; exit 1; fi
+          echo "Variablen vollständig. Bundle-ID: $STRIVON_BUNDLE_ID"
+      - name: Abhängigkeiten und Web-App
+        script: |
+          cd apps/strivon-ios
+          npm ci --no-audit --no-fund
+          npx cap sync ios
+          bash scripts/native-config.sh "$STRIVON_SERVER_URL"
+      - name: API-Schlüssel bereitstellen
+        script: |
+          mkdir -p "$HOME/strivon-keys"
+          key="$HOME/strivon-keys/AuthKey_${ASC_KEY_ID}.p8"
+          umask 077
+          printf '%s\n' "$ASC_KEY_P8" > "$key"
+          if ! grep -qx -- "-----BEGIN PRIVATE KEY-----" "$key"; then
+            body=$(tr -d ' \r\n\t' < "$key" | sed -e 's/-----BEGINPRIVATEKEY-----//' -e 's/-----ENDPRIVATEKEY-----//')
+            { echo "-----BEGIN PRIVATE KEY-----"; echo "$body" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$key"
+          fi
+          openssl pkey -in "$key" -noout || { echo "ASC_KEY_P8 ist kein gültiger .p8-Inhalt (von -----BEGIN PRIVATE KEY----- bis -----END PRIVATE KEY-----)."; exit 1; }
+          echo "Schlüssel ${ASC_KEY_ID} bereit."
+      - name: Alte CI-Entwicklerzertifikate entfernen
+        # Wie in ios.yml: nur per API angelegte Entwicklerzertifikate („Created via API“), nie Verteilungszertifikate.
+        ignore_failure: true
+        script: |
+          python3 -m venv "$HOME/asc" && "$HOME/asc/bin/pip" install --quiet pyjwt cryptography
+          "$HOME/asc/bin/python" - <<'PY'
+          import json, os, time, urllib.request, jwt
+          kid = os.environ['ASC_KEY_ID']
+          key = open(os.path.expanduser(f'~/strivon-keys/AuthKey_{kid}.p8')).read()
+          now = int(time.time())
+          tok = jwt.encode({'iss': os.environ['ASC_ISSUER_ID'], 'iat': now, 'exp': now + 600, 'aud': 'appstoreconnect-v1'},
+                           key, algorithm='ES256', headers={'kid': kid, 'typ': 'JWT'})
+          API = 'https://api.appstoreconnect.apple.com/v1/certificates'
+          def call(method, url):
+              req = urllib.request.Request(url, method=method, headers={'Authorization': f'Bearer {tok}'})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  body = r.read()
+                  return json.loads(body) if body else {}
+          certs = call('GET', API + '?filter%5BcertificateType%5D=DEVELOPMENT,IOS_DEVELOPMENT&limit=200').get('data', [])
+          n = 0
+          for c in certs:
+              a = c.get('attributes') or {}
+              if a.get('certificateType') not in ('DEVELOPMENT', 'IOS_DEVELOPMENT'):
+                  continue
+              if 'Created via API' not in f"{a.get('displayName') or ''} {a.get('name') or ''}":
+                  continue
+              call('DELETE', f"{API}/{c['id']}")
+              n += 1
+          print(f'{n} alte CI-Entwicklerzertifikat(e) widerrufen, {len(certs) - n} andere unberührt.')
+          PY
+      - name: Archiv bauen (signiert)
+        script: |
+          set -o pipefail
+          cd apps/strivon-ios
+          VERSION=$(node -p "require('./package.json').version")
+          # Build-Nummer aus der Uhrzeit (UTC), gleich wie bei GitHub: steigt immer, keine Doppelten
+          BUILD=$(date -u +%y%m%d%H%M)
+          echo "Version $VERSION, Build $BUILD"
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$HOME/STRIVON.xcarchive" \
+            -derivedDataPath "$HOME/dd" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/strivon-keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            STRIVON_BUNDLE_ID="$STRIVON_BUNDLE_ID" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD" \
+            archive > "$HOME/archive.log" 2>&1 || true
+          grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" "$HOME/archive.log" | head -150 || true
+          if ! grep -q "ARCHIVE SUCCEEDED" "$HOME/archive.log"; then
+            grep -nE "[Pp]rovisioning|[Ss]igning|App Group" "$HOME/archive.log" | head -60 || true
+            exit 1
+          fi
+      - name: Hochladen zu App Store Connect
+        script: |
+          set -o pipefail
+          cat > "$HOME/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$HOME/STRIVON.xcarchive" \
+            -exportOptionsPlist "$HOME/ExportOptions.plist" \
+            -exportPath "$HOME/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/strivon-keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Hochgeladen – erscheint nach der Verarbeitung (ca. 10–30 min) in App Store Connect › TestFlight."
+      - name: Schlüssel entfernen
+        script: rm -rf "$HOME/strivon-keys"

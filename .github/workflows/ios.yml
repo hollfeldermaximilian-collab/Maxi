@@ -214,6 +214,9 @@ jobs:
         run: |
           set -o pipefail
           VERSION=$(node -p "require('./package.json').version")
+          # Build-Nummer aus der Uhrzeit (UTC), gleich wie in codemagic.yaml: steigt immer, auch wenn mal über Codemagic gebaut wird
+          BUILD=$(date -u +%y%m%d%H%M)
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
           xcodebuild \
             -project ios/App/App.xcodeproj \
             -scheme App \
@@ -228,7 +231,7 @@ jobs:
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             STRIVON_BUNDLE_ID="$STRIVON_BUNDLE_ID" \
             MARKETING_VERSION="$VERSION" \
-            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CURRENT_PROJECT_VERSION="$BUILD" \
             archive | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
           grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/archive.log"
 
@@ -267,7 +270,7 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           if [ "$ZIEL" = "upload" ]; then
-            echo "Hochgeladen: Build ${{ github.run_number }} – erscheint nach der Verarbeitung (ca. 10–30 min) in App Store Connect › TestFlight."
+            echo "Hochgeladen: Build ${BUILD} – erscheint nach der Verarbeitung (ca. 10–30 min) in App Store Connect › TestFlight."
           else
             ls "$RUNNER_TEMP/export"
             echo "Signiert exportiert (nicht hochgeladen): App und Widgets sind korrekt signiert."
