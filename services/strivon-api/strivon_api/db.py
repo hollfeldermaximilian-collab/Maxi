@@ -419,6 +419,19 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX IF NOT EXISTS motivation_anfeuern_an ON motivation_anfeuern(an) WHERE NOT gesehen;
     """,
+    # 17 – Plan-Codes (plan_codes.py): Trainingspläne per Code teilen. Nur die Prüfsumme des Codes (HMAC), Plan und
+    #      Code verschlüsselt, Zähler „wie oft übernommen“ – keine Liste, wer.
+    """
+    CREATE TABLE IF NOT EXISTS plan_codes (
+      kennung bytea PRIMARY KEY,
+      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      plan bytea NOT NULL,
+      erstellt timestamptz NOT NULL DEFAULT now(),
+      geaendert timestamptz,
+      abrufe integer NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS plan_codes_user ON plan_codes(user_id);
+    """,
 ]
 # Ab dieser Migration werden aktive Konten je Tag gezählt (Admin-Panel: ältere Tage ohne Wert)
 AKTIV_TAGE_VERSION = 11

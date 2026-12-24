@@ -2,7 +2,7 @@
 // Startet die App nach dem ersten Besuch auch ohne Internet. Alle Pfade sind relativ zum Ordner der App,
 // damit es unter „/“ und unter „/strivon/“ gleich funktioniert. Daten der Nutzer:innen liegen nicht hier,
 // sondern im Speicher des Browsers (localStorage) – der Service Worker speichert nur die App-Dateien.
-const VERSION = '1928f07174a6';
+const VERSION = 'f4d1d5d4c9a3';
 const PRECACHE = [
 "./",
 "manifest.webmanifest",
@@ -63,6 +63,7 @@ const PRECACHE = [
 "js/core/nativehealth.js",
 "js/core/nutrition.js",
 "js/core/plan.js",
+"js/core/plancodes.js",
 "js/core/planimport.js",
 "js/core/recovery.js",
 "js/core/regeln.js",
@@ -146,6 +147,7 @@ const PRECACHE = [
 "js/views/nutri-overview.js",
 "js/views/nutrition.js",
 "js/views/onboarding.js",
+"js/views/plancodes.js",
 "js/views/planimport.js",
 "js/views/profile.js",
 "js/views/rekorde.js",

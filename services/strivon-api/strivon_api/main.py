@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import (accounts, admin, benutzername, chat, chat_medien, codes, community, crypto, data, db, email_login, freunde,
-               health, integrations, ki, motivation, oidc, passwort, produkt, push, wetter)
+               health, integrations, ki, motivation, oidc, plan_codes, passwort, produkt, push, wetter)
 from .config import settings
 from .security import (NATIVE_ORIGINS, ApiError, check_csrf, clear_session_cookie, current_user, host_of, require_user,
                        rollen, session_raw)
@@ -239,6 +239,7 @@ def export(request: Request):
         frueher = _fruehere_freischaltungen(c, user["id"])
         nachrichten = chat.export(c, user["id"])
         nachrichten["medien"] = chat_medien.export(c, user["id"])  # Sprachnachrichten, Fotos, Sticker, GIFs, Pläne
+        plancodes = plan_codes.export(c, user["id"])  # eigene Plan-Codes mit Plan und Zähler
         trainingstage = [r["tag"].isoformat() for r in c.execute(  # Motivation: nur Daten für Serien
             "SELECT tag FROM motivation_tage WHERE user_id = %s ORDER BY tag", (user["id"],)).fetchall()]
 
@@ -247,7 +248,7 @@ def export(request: Request):
     payload = {"format": "strivon-export-v1", "erstellt": dt.datetime.now(dt.UTC).isoformat(),
                "konto": plain([u])[0], "anmeldewege": plain(ids), "sitzungen": plain(sess), "push": plain(subs),
                "health_token": plain([tok])[0] if tok else None, "ki_nutzung": plain(usage), "verbindungen": verbindungen,
-               "fruehere_freischaltungen": frueher, "chats": nachrichten,
+               "fruehere_freischaltungen": frueher, "chats": nachrichten, "plan_codes": plancodes,
                "motivation": {"trainingstage": trainingstage},
                "daten": privat, "gemeinsam": gemeinsam}
     name = f"strivon-export-{dt.date.today().isoformat()}.json"
@@ -269,5 +270,5 @@ def _fruehere_freischaltungen(c, user_id: str) -> dict | None:
 
 for r in (oidc.router, email_login.router, passwort.router, codes.router, data.router, community.router, chat.router,
           ki.router, push.router, health.router, produkt.router, integrations.router, admin.router, freunde.router,
-          chat_medien.router, motivation.router, wetter.router):
+          chat_medien.router, motivation.router, wetter.router, plan_codes.router):
     app.include_router(r)

@@ -8,6 +8,7 @@ import { sessionSummary, computePRs, muscleLoad, VOLUME_DEFINITION, E1RM_METHOD,
 import { substitutes, estimateDay, ENGINE_VERSION, GOALS, DEFAULT_SETS } from '../core/plan.js';
 import { pageHead, setLine, MUSCLE_NAMES, delegate, w, wv } from './common.js';
 import { go } from '../main.js';
+import { standalone, cap } from '../platform.js';
 import { placesState } from './extras.js';
 import { sportTiles } from './sport.js';
 import { groupRow, bindGroups, progressGroup } from './groups.js';
@@ -60,6 +61,7 @@ export function trainingHub(el) {
         { href: '#workout-new:strength', icon: 'plus', title: 'Workout erstellen', sub: 'Übungen, Sätze, Gewicht' },
         { run: newExercise, icon: 'edit', title: 'Übung erstellen', sub: 'Eigene Übung, nur für dich' },
         { href: '#planimport', icon: 'upload', title: 'Plan übernehmen', sub: 'Foto, Text oder Diktat' },
+        ...(standalone() && cap.uid ? [{ href: '#planimport/code', icon: 'link', title: 'Plan per Code', sub: 'Code von Freunden oder aus einem Post' }] : []),
         { href: '#laufziel', icon: 'run', title: 'Laufziel', sub: store.meta('runPlan', null)?.weeks ? 'Plan aktiv · Fortschritt' : 'z. B. 10 km bis zu einem Datum' }
       ]
     },
@@ -179,6 +181,8 @@ export function trainingHub(el) {
         <button class="li" data-m="regen"><span class="thumb">${icon('refresh')}</span><span class="grow">Plan neu erzeugen<br><span class="sub">gleiche Angaben, neue Übungsauswahl – Vorschau vor dem Speichern</span></span></button>
         <a class="li" href="#onboarding"><span class="thumb">${icon('edit')}</span><span class="grow">Angaben ändern<br><span class="sub">Ziel, Tage, Zeit, Ausrüstung, Einschränkungen</span></span></a>
         <a class="li" href="#planimport"><span class="thumb">${icon('upload')}</span><span class="grow">Eigenen Plan übernehmen<br><span class="sub">aus Text, Diktat oder Foto – Vorschau vor dem Speichern</span></span></a>
+        ${standalone() && cap.uid ? `<a class="li" href="#planimport/code"><span class="thumb">${icon('link')}</span><span class="grow">Plan per Code übernehmen<br><span class="sub">Code eingeben, Plan ansehen, übernehmen</span></span></a>
+        <button class="li" data-m="code"><span class="thumb">${icon('share')}</span><span class="grow">Plan per Code teilen<br><span class="sub">eigener Code für Freunde oder deine Community – mit Zähler</span></span></button>` : ''}
         <button class="li" data-m="versions"><span class="thumb">${icon('history')}</span><span class="grow">Versionen &amp; Wiederherstellen</span></button>
         ${mod('community') ? `<button class="li" data-m="share"><span class="thumb">${icon('share')}</span><span class="grow">Plan teilen (Kopie für andere)</span></button>` : ''}
         <button class="li" data-m="export"><span class="thumb">${icon('download')}</span><span class="grow">Plan als JSON exportieren</span></button></div>`, { title: 'Plan' });
@@ -186,6 +190,7 @@ export function trainingHub(el) {
         const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return; sh.close();
         if (m === 'regen') regenSheet();
         if (m === 'versions') versionsSheet();
+        if (m === 'code') import('./plancodes.js').then(x => x.planTeilenSheet());
         if (m === 'share') import('./community.js').then(x => x.sharePlanSheet());
         if (m === 'export') { const { saveFile } = await import('../platform.js'); const r = await saveFile(`athvx-plan-v${plan().version}.json`, JSON.stringify(plan(), null, 2)); toast(r === 'saved' ? 'Exportiert.' : r === 'copied' ? 'In die Zwischenablage kopiert.' : 'Export fehlgeschlagen.', { type: r === 'failed' ? 'err' : 'ok' }); }
       };

@@ -193,3 +193,10 @@
   .stk *, .md-rec-dot, .ef-count b.tick, .md-view { animation: none !important; }
 }
 :root.reduce-motion .stk *, :root.reduce-motion .md-rec-dot { animation: none !important; }
+
+/* Plan per Code (views/plancodes.js) */
+.pc-code { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: .04em; }
+.pc-card { padding: 12px 14px; border-radius: 14px; background: var(--raised); }
+.pc-card.frisch { box-shadow: 0 0 0 2px var(--accent) inset; }
+.pc-big { font-size: 18px; letter-spacing: .04em; word-break: break-all; }
+.pc-btns { gap: 6px; flex-wrap: wrap; }

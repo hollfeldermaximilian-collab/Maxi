@@ -7,6 +7,7 @@ import { askClaudeJSON } from '../platform.js';
 import { WEEKDAYS_LONG } from '../core/util.js';
 import { fmtNum, fromKg } from '../core/units.js';
 import { normalize } from '../core/nutrition.js';
+import { codeTabHTML, codeHolen, codeNehmen } from './plancodes.js';
 import { parsePlanText, fromStructured, buildImportedPlan, assignWeekdays, reviewStats, norm, PHOTO_PROMPT } from '../core/planimport.js';
 import { pageHead, delegate, aiAvailable, aiImages, aiErrorText, aiMissingNote } from './common.js';
 import { loadingBar } from '../loader.js';
@@ -33,17 +34,20 @@ function schemeText(it) {
   if (it.perSet) parts.push(`${it.perSet.length} Sätze: ${it.perSet.join('/')}`);
   else if (it.sets || it.reps) {
     const r = it.reps ? (it.reps[0] === it.reps[1] ? it.reps[0] : `${it.reps[0]}–${it.reps[1]}`) : '8–12';
-    parts.push(`${it.sets || DEFAULT_SETS}× ${r}${it.unit === 'sec' ? ' s' : ''}`);
+    parts.push(`${it.warmup ? `${it.warmup} ${it.warmup === 1 ? 'Aufwärmsatz' : 'Aufwärmsätze'} + ` : ''}${it.sets || DEFAULT_SETS}× ${r}${it.unit === 'sec' ? ' s' : ''}`);
   } else parts.push(`Schema fehlt → ${DEFAULT_SETS}× 8–12`);
   if (it.weight_kg != null) { const u = prefs().units; parts.push(`${fmtNum(fromKg(it.weight_kg, u), 1)} ${u}`); }
   if (it.rest != null) parts.push(`Pause ${restTxt(it.rest)}`);
   return parts.join(' · ');
 }
 
-export async function planImportView(el) {
+export async function planImportView(el, param = null) {
   await loadCatalog();
   const saved = store.meta(DRAFT, null);
-  const st = { mode: saved?.mode || 'text', text: saved?.text || '', parsed: null, method: 'text', listening: false, busy: false, imgs: null };
+  const st = { mode: saved?.mode || 'text', text: saved?.text || '', parsed: null, method: 'text', listening: false, busy: false, imgs: null, codeText: '', code: null };
+  // #planimport/code oder #planimport/code/MAXPUSH (Link aus einem Post): direkt zur Code-Eingabe
+  const m = /^code(?:\/(.{0,40}))?$/i.exec(param || '');
+  if (m) { st.mode = 'code'; st.codeText = (m[1] || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 24); }
   const aliases = () => store.meta('importAliases', {}) || {};
   const saveDraft = () => store.setMeta(DRAFT, { mode: st.mode, text: st.text.slice(0, 8000) });
 
@@ -51,7 +55,7 @@ export async function planImportView(el) {
 
   // ------------------------------------------------------------ Eingabe
   function inputHTML() {
-    const tabs = [['text', 'edit', 'Text'], ['voice', 'mic', 'Diktat'], ['photo', 'camera', 'Foto']];
+    const tabs = [['text', 'edit', 'Text'], ['voice', 'mic', 'Diktat'], ['photo', 'camera', 'Foto'], ['code', 'link', 'Code']];
     let body = '';
     if (st.mode === 'text') {
       body = `<p class="small muted">Füge deinen Plan ein, wie er ist – aus Notizen, Chat oder Tabelle. Überschriften wie „Tag 1“ oder „Montag“ werden zu Trainingstagen.</p>
@@ -66,6 +70,8 @@ export async function planImportView(el) {
         <p class="tiny" style="margin-top:6px">${icon('info', 'width="12" height="12"')} Die Spracherkennung macht dein Browser; je nach Browser läuft sie über dessen Anbieter-Server. STRIVON speichert keine Aufnahme.</p>
         <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn primary" data-act="parse" ${st.text.trim() ? '' : 'disabled'}>${icon('check')}Erkennen</button></div>`
         : `<p class="note">Diktat wird von diesem Browser nicht unterstützt. Tipp: Die Mikrofon-Taste deiner Handy-Tastatur funktioniert im Textfeld trotzdem – wechsle dafür zu „Text“.</p>`;
+    } else if (st.mode === 'code') {
+      body = codeTabHTML(st);
     } else {
       const ai = aiAvailable();
       body = !ai ? `${aiMissingNote('Das Lesen von Fotos')}<p class="small muted" style="margin-top:8px">Alternative: Plan abtippen oder diktieren.</p>`
@@ -75,7 +81,7 @@ export async function planImportView(el) {
         <div data-slot="bar"></div>
         <p class="tiny" style="margin-top:8px">${icon('lock', 'width="12" height="12"')} Das Foto wird verkleinert (ohne Standortdaten), nur zum Ablesen an Claude gesendet und nicht gespeichert.</p>`;
     }
-    return `${pageHead('Eigenen Plan übernehmen', 'Aus Text, Diktat oder Foto – du prüfst alles, bevor etwas gespeichert wird', '', { r: 'training', label: 'Training' })}
+    return `${pageHead('Eigenen Plan übernehmen', 'Aus Text, Diktat, Foto oder Plan-Code – du prüfst alles, bevor etwas gespeichert wird', '', { r: 'training', label: 'Training' })}
       <div class="seg pi-seg" role="group" aria-label="Eingabeart">${tabs.map(([k, ic, t]) => `<button data-act="mode" data-m="${k}" aria-pressed="${st.mode === k}">${icon(ic, 'width="16" height="16"')}${t}</button>`).join('')}</div>
       <div class="card" style="margin-top:12px">${body}</div>
       ${plan() ? `<p class="small muted" style="margin-top:12px">${icon('info', 'width="14" height="14"')} Dein aktueller Plan wird erst beim Speichern ersetzt; die alte Version bleibt im Planverlauf.</p>` : ''}`;
@@ -204,9 +210,13 @@ export async function planImportView(el) {
     parse: () => parseText(),
     mic: () => toggleMic(),
     back: () => { st.parsed = null; draw(); },
-    save: () => save()
+    save: () => save(),
+    codeholen: () => codeHolen(st, draw),
+    codezurueck: () => { st.code = null; draw(); setTimeout(() => el.querySelector('#pi-code')?.focus(), 30); },
+    codenehmen: () => codeNehmen(st)
   });
   const onInput = e => {
+    if (e.target.id === 'pi-code') { st.codeText = e.target.value; const b = el.querySelector('[data-act="codeholen"]'); if (b) b.disabled = !/[A-Za-z0-9]{4}/.test(st.codeText.replace(/[^A-Za-z0-9]/g, '')); }
     if (e.target.id === 'pi-text') { st.text = e.target.value; const b = el.querySelector('[data-act="parse"]'); if (b) b.disabled = !st.text.trim(); }
     const t = e.target.dataset.title; if (t != null && st.parsed) st.parsed.days[t].title = e.target.value.trim() || `Tag ${Number(t) + 1}`;
   };
@@ -223,7 +233,10 @@ export async function planImportView(el) {
       draw();
     }
   };
+  const onKey = e => { if (e.key === 'Enter' && e.target.id === 'pi-code') { e.preventDefault(); codeHolen(st, draw); } };
   el.addEventListener('input', onInput);
   el.addEventListener('change', onChange);
-  return () => { off(); el.removeEventListener('input', onInput); el.removeEventListener('change', onChange); if (isDictating()) stopDictation(); };
+  el.addEventListener('keydown', onKey);
+  if (st.mode === 'code' && st.codeText && /[A-Za-z0-9]{4}/.test(st.codeText.replace(/-/g, ''))) codeHolen(st, draw);
+  return () => { off(); el.removeEventListener('input', onInput); el.removeEventListener('change', onChange); el.removeEventListener('keydown', onKey); if (isDictating()) stopDictation(); };
 }

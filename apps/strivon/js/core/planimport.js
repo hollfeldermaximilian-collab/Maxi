@@ -159,6 +159,13 @@ function takeWeight(s) {
   return [null, s, null];
 }
 
+/** Aufwärmsätze herauslösen: „1 Aufwärmsatz“, „+ 2 Aufwärmsätze“, „1 Warm-up-Satz“, „1 warmup set“. Gibt [Anzahl|null, rest]. */
+export function takeWarmup(s) {
+  const m = String(s).match(/(?:\+\s*)?(?<![\d,.])(\d)\s*(?:x\s*)?(?:aufw(?:ä|ae|a)rm[-\s]?(?:s(?:ä|ae|a)tze?n?|satz|sets?)|warm[-\s]?up[-\s]?(?:s(?:ä|ae|a)tze?n?|satz|sets?)?|warmups?)(?![a-zäöü])\s*(?:\+|und|,|&)?/i);
+  if (!m) return [null, s];
+  return [clampInt(Number(m[1]), 1, 5), s.replace(m[0], ' ')];
+}
+
 const X = '(?:x|×|\\*|mal)';
 const REPS = '(\\d+)(?:\\s*(?:[-–—]|bis|to)\\s*(\\d+))?';
 const UNIT = `(${SEC_U}|${MIN_U}|wdh|wh|wiederholungen|reps|rep)?`;
@@ -170,7 +177,7 @@ export function takeScheme(s) {
   m = s.match(new RegExp(`(?<![\\d,.])(\\d{1,2})\\s*${X}\\s*(?:${REPS}|(max|amrap))\\s*${UNIT}(?![a-z])`, 'i'));
   if (m) return [schemeFrom(m[1], m[2], m[3], m[5], m[4]), s.replace(m[0], ' ')];
   // 4 Sätze à 8, 4 Sätze a 8-10 Wdh., 3 Sätze mit je 12, 3 sets of 10, 4 Sätze 8 Wiederholungen
-  m = s.match(new RegExp(`(\\d{1,2})\\s*(?:saetze|sätze|satze|satz|sets?|serien|runden)\\s*(?:[,:]\\s*)?(?:à|a|á|zu|mit|of|je|x|×|von)?\\s*(?:je\\s*)?(?:${REPS}|(max|amrap))\\s*${UNIT}(?![a-z])`, 'i'));
+  m = s.match(new RegExp(`(\\d{1,2})\\s*(?:arbeits[-\\s]?)?(?:saetze|sätze|satze|satz|sets?|serien|runden)\\s*(?:[,:]\\s*)?(?:à|a|á|zu|mit|of|je|x|×|von)?\\s*(?:je(?:weils)?\\s*)?(?:${REPS}|(max|amrap))\\s*${UNIT}(?![a-z])`, 'i'));
   if (m) return [schemeFrom(m[1], m[2], m[3], m[5], m[4]), s.replace(m[0], ' ')];
   // 8 Wdh x 4 / 10 reps x 3
   m = s.match(new RegExp(`(\\d{1,3})(?:\\s*[-–]\\s*(\\d{1,3}))?\\s*(wdh|wh|wiederholungen|reps)\\s*${X}\\s*(\\d{1,2})(?![\\d])`, 'i'));
@@ -182,7 +189,7 @@ export function takeScheme(s) {
     return [{ sets: list.length, reps: [Math.min(...list), Math.max(...list)], unit: 'reps', perSet: list }, s.replace(m[0], ' ')];
   }
   // 3 Sätze (ohne Wiederholungen)
-  m = s.match(/(\d{1,2})\s*(?:saetze|sätze|satze|sets|serien|runden)(?![a-z])/i);
+  m = s.match(/(\d{1,2})\s*(?:arbeits[-\s]?)?(?:saetze|sätze|satze|sets|serien|runden)(?![a-z])/i);
   if (m) return [{ sets: clampInt(Number(m[1]), 1, 10), reps: null, unit: 'reps' }, s.replace(m[0], ' ')];
   // nur Zeit: „Plank 60 s“
   m = s.match(new RegExp(`(?<![\\d,.])(\\d{1,3})\\s*(${SEC_U}|${MIN_U})(?![a-z])`, 'i'));
@@ -345,6 +352,7 @@ export function parseLine(line, catalog, aliases = {}) {
   const notes = [];
   let s = String(line);
   const [rest, s1] = takeRest(s); s = s1;
+  const [warmup, s0] = takeWarmup(s); s = s0;
   const [weight, s2, wUnit] = takeWeight(s); s = s2;
   const [scheme, s3] = takeScheme(s); s = s3;
   const name = cleanName(s);
@@ -355,7 +363,7 @@ export function parseLine(line, catalog, aliases = {}) {
   return {
     raw: String(line).trim(), name,
     sets: scheme?.sets ?? null, reps: scheme?.reps ?? null, unit: scheme?.unit || 'reps', unitExplicit: !!scheme?.unitExplicit,
-    perSet: scheme?.perSet || null,
+    perSet: scheme?.perSet || null, warmup: warmup || 0,
     weight_kg: weight != null && weight > 0 && weight <= 600 ? weight : null,
     rest: rest != null ? clampInt(rest, 0, 900) : null,
     notes, match: matchExercise(name, catalog, { aliases })
@@ -445,6 +453,12 @@ export function buildImportedPlan(parsed, byId, { now = new Date().toISOString()
         if (it.weight_kg != null) s.weight_kg = it.weight_kg;
         return s;
       });
+      // Aufwärmsätze aus dem eigenen Plan: leichter, etwas mehr Wiederholungen, kürzere Pause
+      const nWarm = clampInt(Number(it.warmup) || 0, 0, 5);
+      if (nWarm) {
+        const wr = unit === 'sec' ? [reps[0], reps[1]] : [Math.max(8, reps[1]), Math.max(10, reps[1] + 2)];
+        sets.unshift(...Array.from({ length: nWarm }, () => ({ type: 'warmup', reps: [...wr], unit, rest: 60 })));
+      }
       exercises.push({ variant_id: v.id, priority: 'core', reason: 'Aus deinem eigenen Plan übernommen', imported_from: it.raw?.slice(0, 120) || it.name, sets, alternatives: (it.match?.alts || []).map(a => a.id).filter(x => x !== v.id).slice(0, 3) });
     }
     const day = { id: `d${i}`, weekday: wds.weekdays[i], type: 'strength', title: d.title || `Tag ${i + 1}`, warmup_min: IMPORT_WARMUP_MIN, exercises, notes: [] };

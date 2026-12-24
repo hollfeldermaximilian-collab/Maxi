@@ -277,6 +277,9 @@ export async function render() {
 async function renderView() {
   const token = ++renderToken;
   let { name, param } = parseHash();
+  // Plan-Code-Link (#planimport/code/MAXPUSH) vor Anmeldung oder Einrichtung merken und danach dort weitermachen
+  if (name === 'planimport' && /^code\//i.test(param || '') && (!hasAccount() || !profile())) planCodeMerken(param);
+  else if (hasAccount() && profile() && name !== 'planimport') { const p = planCodeHolen(); if (p) { history.replaceState(null, '', `${location.pathname}${location.search}#planimport/${p}`); name = 'planimport'; param = p; } }
   // Konto-Pflicht: ohne Konto geht es nur zur Anmeldung (Hilfe und Impressum bleiben offen)
   if (!hasAccount() && !NO_ACCOUNT.has(name)) { history.replaceState(null, '', `${location.pathname}${location.search}#anmelden`); name = 'anmelden'; param = null; }
   if (cleanup) { try { cleanup(); } catch { /* */ } cleanup = null; }
@@ -310,6 +313,15 @@ async function renderView() {
   updateSessionBar(); updateBuddy(current, { hasRoute });
   if (navigator.userActivation?.hasBeenActive !== false && !main.contains(document.activeElement)) main.focus({ preventScroll: true });
   if (!param || name !== prev?.name) window.scrollTo({ top: 0 }); // gleiche Ansicht, anderer Parameter: Position behalten
+}
+
+const PLANCODE_KEY = 'strivon:plancode';
+function planCodeMerken(param) { try { localStorage.setItem(PLANCODE_KEY, JSON.stringify({ p: String(param).slice(0, 40), at: Date.now() })); } catch { /* privat */ } }
+function planCodeHolen() {
+  try {
+    const v = JSON.parse(localStorage.getItem(PLANCODE_KEY) || 'null'); localStorage.removeItem(PLANCODE_KEY);
+    return v && Date.now() - v.at < 864e5 && /^code\/[A-Za-z0-9-]{4,24}$/.test(v.p) ? v.p : null;
+  } catch { return null; }
 }
 
 /** Gibt es diese Ansicht? (STRIVON-Coach zeigt nur Tipps/Links zu echten Bereichen) */
