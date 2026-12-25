@@ -16,6 +16,7 @@ struct Einstellungen: View {
         @Bindable var ablage = ablage
         NavigationStack {
             Form {
+                Group {
                 Section {
                     Picker("Gehirn", selection: $ablage.gehirn) { ForEach(Gehirnwahl.allCases) { Text($0.titel).tag($0) } }
                     if ablage.gehirn == .automatisch || ablage.gehirn == .claude {
@@ -76,6 +77,8 @@ struct Einstellungen: View {
                     Text("Eigenständige App nach dem Vorbild von OpenJarvis (Stanford, Apache-2.0). Kein Produkt von Marvel, Disney oder Apple. Wetter: Open-Meteo.com (CC BY 4.0).")
                         .font(.footnote).foregroundStyle(Farbe.leise)
                 }
+                }
+                .listRowBackground(Farbe.flaeche.opacity(0.75))
             }
             .scrollContentBackground(.hidden).background(Hintergrund())
             .navigationTitle("Einstellungen").navigationBarTitleDisplayMode(.inline)

@@ -86,6 +86,7 @@ struct Einrichtung: View {
     var body: some View {
         NavigationStack {
             Form {
+                Group {
                 Section {
                     Text("Guten Tag. Bevor ich Ihnen zur Hand gehe, bräuchte ich Ihre Erlaubnis. Jede einzelne ist freiwillig und lässt sich zurücknehmen.")
                         .listRowBackground(Color.clear).listRowInsets(.init(top: 4, leading: 4, bottom: 4, trailing: 4))
@@ -97,6 +98,8 @@ struct Einrichtung: View {
                 } header: { Text("Claude-Schlüssel (freiwillig)") } footer: {
                     Text("Mit Schlüssel denkt Claude für mich, das kostet je nach Nutzung. Ohne: \(AufDemGeraet.stand)")
                 }
+                }
+                .listRowBackground(Farbe.flaeche.opacity(0.75))
             }
             .scrollContentBackground(.hidden).background(Hintergrund())
             .navigationTitle("Zu Ihren Diensten")

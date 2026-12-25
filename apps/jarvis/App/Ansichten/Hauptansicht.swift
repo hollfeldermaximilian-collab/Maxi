@@ -144,16 +144,16 @@ private struct Verlauf: View {
     var body: some View {
         ScrollViewReader { rolle in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) {
-                    ForEach(ablage.zeilen) { zeile in
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(ablage.zeilen.suffix(60)) { zeile in
                         if !zeile.text.isEmpty { Zeile(zeile: zeile).id(zeile.id) }
                     }
                     Color.clear.frame(height: 1).id("ende")
                 }
                 .padding(.horizontal, 20).padding(.vertical, 8)
             }
-            .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
+            .onAppear { rolle.scrollTo("ende", anchor: .bottom) }
             .onChange(of: ablage.zeilen.last?.text) { rolle.scrollTo("ende", anchor: .bottom) }
             .onChange(of: ablage.zeilen.count) { withAnimation { rolle.scrollTo("ende", anchor: .bottom) } }
         }

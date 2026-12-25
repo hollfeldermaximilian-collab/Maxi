@@ -47,4 +47,17 @@ final class EinfachTests: XCTestCase {
         XCTAssertEqual(k.rufe.count, 5)
         XCTAssertTrue(u.hasPrefix("Der Anruf"))
     }
+
+    func testBerichteSprechenDenNutzerAn() throws {
+        let e = Einfachgehirn(zone: TimeZone(identifier: "Europe/Berlin")!)
+        XCTAssertEqual(e.anSie("Der Anruf an Papa liegt bereit. Der Nutzer muss ihn nur noch bestätigen."), "Der Anruf an Papa liegt bereit. Sie müssen ihn nur noch bestätigen.")
+        XCTAssertEqual(e.anSie("Wetter für München\nJetzt: 8 °C\nHeute (2026-12-25): 5 bis 8 °C\nÜbermorgen (2026-12-27): 2 °C"), "München\nJetzt: 8 °C\nHeute: 5 bis 8 °C")
+        XCTAssertEqual(e.anSie("2026-12-26 09:00–10:00: Zahnarzt"), "Samstag, 26. Dezember 09:00–10:00: Zahnarzt")
+        // Kein Satz der App darf im Bordwissen „der Nutzer“ sagen.
+        let app = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../../App/Handgriffe.swift").standardized
+        for zeile in try String(contentsOf: app, encoding: .utf8).components(separatedBy: "\n") where zeile.contains("Nutzer") && zeile.contains("\"") && !zeile.contains("///") && !zeile.contains("Bildschirm des Nutzers") {
+            let satz = zeile.components(separatedBy: "\"").enumerated().filter { $0.offset % 2 == 1 }.map(\.element).joined(separator: " ")
+            XCTAssertFalse(e.anSie(satz).contains("Nutzer"), e.anSie(satz))
+        }
+    }
 }

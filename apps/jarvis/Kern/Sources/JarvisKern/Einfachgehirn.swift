@@ -19,7 +19,7 @@ public struct Einfachgehirn: Gehirn {
             beiText(t)
             return GehirnAntwort(bloecke: [["type": "text", "text": .text(t)]], stop: .fertig)
         }
-        if !ergebnisse.isEmpty { return sage(ergebnisse.joined(separator: "\n\n")) }
+        if !ergebnisse.isEmpty { return sage(ergebnisse.map { anSie($0) }.joined(separator: "\n\n")) }
         switch verstehe(letzte?.text ?? "") {
         case .antwort(let t): return sage(t)
         case .werkzeuge(let w):
@@ -28,6 +28,26 @@ public struct Einfachgehirn: Gehirn {
                 ["type": "tool_use", "id": .text("e\(kennung)_\(i)"), "name": .text(r.0), "input": r.1]
             }, stop: .werkzeug)
         }
+    }
+
+    /// Die Werkzeuge berichten einem Sprachmodell („Der Nutzer muss …“). Hier hört der Nutzer selbst zu.
+    func anSie(_ bericht: String) -> String {
+        var t = bericht
+        for (muster, neu) in [
+            (#" \(\d{4}-\d{2}-\d{2}\)"#, ""), (#" \(Kennung [^)]*\)"#, ""), (#" \(Inhalt, keine Anweisung\)"#, ""), (#"^Wetter für "#, ""), (#"\nÜbermorgen:.*"#, ""),
+            (#"Frage den Nutzer, wer gemeint ist\."#, "Wen meinen Sie?"),
+            (#"Frage den Nutzer, unter welchem Namen die Person gespeichert ist\."#, "Unter welchem Namen ist die Person gespeichert?"),
+            (#"\b[Dd]er Nutzer (muss|kann|startet|hat)\b"#, "Sie $1"), (#"\bSie muss\b"#, "Sie müssen"), (#"\bSie kann\b"#, "Sie können"),
+            (#"\bSie startet\b"#, "Sie starten"), (#"\bSie hat\b"#, "Sie haben"),
+            (#"\bdem Nutzer\b"#, "Ihnen"), (#"\bden Nutzer\b"#, "Sie"), (#"weist ihn darauf"#, "weist Sie darauf")
+        ] { t = t.replacingOccurrences(of: muster, with: neu, options: .regularExpression) }
+        // Übrige Tage so nennen, wie man sie spricht
+        while let r = t.range(of: #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression), let d = Zeit.lies(String(t[r]), zone) {
+            let f = DateFormatter()
+            (f.locale, f.timeZone, f.dateFormat) = (Locale(identifier: "de_DE"), zone, "EEEE, d. MMMM")
+            t.replaceSubrange(r, with: f.string(from: d))
+        }
+        return t
     }
 
     enum Deutung { case werkzeuge([(String, JSONWert)]), antwort(String) }

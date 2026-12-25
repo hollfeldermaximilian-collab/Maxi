@@ -26,7 +26,7 @@ bauen() { # Protokoll, Erfolgszeile, xcodebuild-Argumente …
 pruefen() {
   xcodebuild -version
   projekt
-  bauen "$TMP/bau.log" "BUILD SUCCEEDED" -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+  bauen "$TMP/bau.log" "BUILD SUCCEEDED" -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO build
   test -d "$TMP/dd/Build/Products/Debug-iphonesimulator/Jarvis.app/PlugIns/JarvisBildschirm.appex"
 }
 
@@ -46,8 +46,11 @@ print(sorted(d,key=lambda x:[int(t) for t in x[0].split("iOS-")[1].split("-")])[
   bild() { # Name, Wartezeit, Startargumente …
     local name="$1" warten="$2"; shift 2
     xcrun simctl terminate "$geraet" "$ID" 2>/dev/null || true
-    xcrun simctl launch --stderr="$TMP/$name.log" "$geraet" "$ID" "$@" >/dev/null
+    local pid; pid=$(xcrun simctl launch --stderr="$TMP/$name.log" "$geraet" "$ID" "$@" | awk '{print $NF}')
     sleep "$warten"
+    # Hängt der Hauptfaden? Im Ruhezustand wartet er auf Nachrichten, sonst steht hier, womit er beschäftigt ist.
+    sample "$pid" 1 -file "$TMP/$name.sample" >/dev/null 2>&1 || echo "$name: App läuft nicht mehr"
+    echo "== $name: Hauptfaden"; awk '/com.apple.main-thread/{f=1} f&&/^$/{exit} f' "$TMP/$name.sample" 2>/dev/null | grep -E "SwiftUI|Jarvis|AVF|Speech|Audio|mach_msg|semaphore|xpc|libdispatch" | cut -c1-170 | awk 'NR<=8{print;next}{z[NR]=$0}END{for(i=(NR>22?NR-14:9);i<=NR;i++)print z[i]}'
     xcrun simctl io "$geraet" screenshot "$AUS/$name.png" >/dev/null 2>&1
     grep -h "Apples Modell" "$TMP/$name.log" | cut -c1-600 || true
     if [ -n "${BILDER_INS_PROTOKOLL:-}" ]; then # wo die Artefakte nicht erreichbar sind
@@ -58,13 +61,19 @@ print(sorted(d,key=lambda x:[int(t) for t in x[0].split("iOS-")[1].split("-")])[
   bild 1-einrichtung 25
   bild 2-start 12 -eingerichtet YES
   bild 3-wetter 25 -eingerichtet YES -probefrage "Wie wird das Wetter in München?"
+  # Ein langer Verlauf, wie nach Tagen des Gebrauchs. Damit blieb die App einmal beim Start hängen.
+  local daten; daten=$(xcrun simctl get_app_container "$geraet" "$ID" data)
+  xcrun simctl terminate "$geraet" "$ID" 2>/dev/null || true
+  python3 -c '
+import json,sys,time,uuid
+z=[{"id":str(uuid.uuid4()).upper(),"wer":["nutzer","jarvis"][i%2],"text":["Und wie ging es weiter?","Darf ich anmerken, dass dies eine längere Antwort ist, wie sie im Alltag vorkommt. "*4][i%2],"zeit":time.time()-978307200-600+i} for i in range(80)]
+json.dump(z,open(sys.argv[1],"w"))' "$daten/Library/Application Support/Jarvis/verlauf.json"
   bild 4-papa 20 -eingerichtet YES -probefrage "Ruf Papa an"
   bild 5-einstellungen 12 -eingerichtet YES -probeblatt einstellungen
-  # Was Jarvis geantwortet hat, zum Nachlesen im Protokoll
-  local daten; daten=$(xcrun simctl get_app_container "$geraet" "$ID" data)
+  # Was Jarvis zuletzt geantwortet hat, zum Nachlesen im Protokoll
   python3 -c '
 import json,sys
-for z in json.load(open(sys.argv[1])): print(z["wer"]+": "+z["text"])' "$daten/Library/Application Support/Jarvis/verlauf.json"
+for z in json.load(open(sys.argv[1]))[-4:]: print(z["wer"]+": "+z["text"])' "$daten/Library/Application Support/Jarvis/verlauf.json"
 }
 
 testflight() {
