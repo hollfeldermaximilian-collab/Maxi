@@ -30,6 +30,17 @@ pruefen() {
   test -d "$TMP/dd/Build/Products/Debug-iphonesimulator/Jarvis.app/PlugIns/JarvisBildschirm.appex"
 }
 
+# Hängt der Hauptfaden? Im Ruhezustand wartet er auf Nachrichten (mach_msg), sonst steht hier, womit er beschäftigt ist.
+hauptfaden() ( # Name, Prozess. Reine Auskunft: darf den Lauf nie abbrechen.
+  set +eo pipefail
+  echo "== $1 (Prozess $2)"
+  kill -0 "$2" 2>/dev/null || { echo "App läuft nicht mehr"; ls -t ~/Library/Logs/DiagnosticReports/Jarvis* 2>/dev/null | head -1 | xargs -I{} head -c 3000 {}; return; }
+  ps -o %cpu=,etime= -p "$2" | sed 's/^/Rechenlast und Laufzeit: /'
+  sample "$2" 1 -file "$TMP/$1.sample" > "$TMP/$1.sample.log" 2>&1 || tail -2 "$TMP/$1.sample.log"
+  awk '/main-thread|Main Thread/{f=1} f{print; if (++n>=140) exit}' "$TMP/$1.sample" 2>/dev/null | sed -E 's/  \[0x[0-9a-f,x]+\]//g; s/^ +//' | cut -c1-150 |
+    awk '{z[NR]=$0}END{for(i=1;i<=NR;i++)if(i<=3||/x/&&(i%6==0)||z[i]~/Jarvis|mach_msg|semaphore|xpc|psynch/)print z[i]}' | head -30
+)
+
 probefahrt() {
   local app="$TMP/dd/Build/Products/Debug-iphonesimulator/Jarvis.app" geraet
   geraet=$(xcrun simctl list devices available -j | python3 -c '
@@ -46,11 +57,9 @@ print(sorted(d,key=lambda x:[int(t) for t in x[0].split("iOS-")[1].split("-")])[
   bild() { # Name, Wartezeit, Startargumente …
     local name="$1" warten="$2"; shift 2
     xcrun simctl terminate "$geraet" "$ID" 2>/dev/null || true
-    local pid; pid=$(xcrun simctl launch --stderr="$TMP/$name.log" "$geraet" "$ID" "$@" | awk '{print $NF}')
+    local pid=""; pid=$(xcrun simctl launch --stderr="$TMP/$name.log" "$geraet" "$ID" "$@" | awk '{print $NF}')
     sleep "$warten"
-    # Hängt der Hauptfaden? Im Ruhezustand wartet er auf Nachrichten, sonst steht hier, womit er beschäftigt ist.
-    sample "$pid" 1 -file "$TMP/$name.sample" >/dev/null 2>&1 || echo "$name: App läuft nicht mehr"
-    echo "== $name: Hauptfaden"; awk '/com.apple.main-thread/{f=1} f&&/^$/{exit} f' "$TMP/$name.sample" 2>/dev/null | grep -E "SwiftUI|Jarvis|AVF|Speech|Audio|mach_msg|semaphore|xpc|libdispatch" | cut -c1-170 | awk 'NR<=8{print;next}{z[NR]=$0}END{for(i=(NR>22?NR-14:9);i<=NR;i++)print z[i]}'
+    hauptfaden "$name" "$pid" || true
     xcrun simctl io "$geraet" screenshot "$AUS/$name.png" >/dev/null 2>&1
     grep -h "Apples Modell" "$TMP/$name.log" | cut -c1-600 || true
     if [ -n "${BILDER_INS_PROTOKOLL:-}" ]; then # wo die Artefakte nicht erreichbar sind

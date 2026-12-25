@@ -49,7 +49,7 @@ jobs:
     name: Bauen und Probefahrt (Simulator)
     if: github.event_name != 'workflow_dispatch' || !inputs.hochladen
     runs-on: ${{ inputs.mac || 'macos-26-intel' }}
-    timeout-minutes: 45
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
