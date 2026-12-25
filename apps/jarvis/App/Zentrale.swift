@@ -32,6 +32,8 @@ final class Zentrale: NSObject {
     @ObservationIgnored private var lauf: Task<Void, Never>?
     @ObservationIgnored private var laufNummer = 0
     @ObservationIgnored private var antwortFertig = true
+    /// Es wurde schon etwas gesagt oder getan. Dann springt kein anderes Gehirn ein, sonst geschähe es doppelt.
+    @ObservationIgnored private var begonnen = false
     @ObservationIgnored private var teiler = Satzteiler()
 
     /// Kann das gewählte Gehirn Bilder sehen?
@@ -60,34 +62,37 @@ final class Zentrale: NSObject {
 
     // MARK: Gehirn
 
+    private static let claude = "Claude", openJarvis = "OpenJarvis", iphone = "auf dem iPhone"
+
     /// Nach jeder Änderung der Einstellungen: neues Gespräch, das die letzten Wortwechsel kennt.
     func neuesGehirn() {
-        let system = Persona.system(anrede: ablage.anrede)
         let schluessel = Tresor.lies(.claude)
-        func gespraech(_ g: any Gehirn) -> Gespraech {
-            Gespraech(system: system, werkzeuge: Werkzeuge.alle, gehirn: g, kasten: hand, vorher: ablage.wortwechsel())
-        }
-        func claude() {
-            (dialog, gehirnName, siehtBilder) = (gespraech(ClaudeGehirn(schluessel: schluessel)), "Claude", true)
-        }
-        func aufDemGeraet() {
-            siehtBilder = false
-            if let l = AufDemGeraet.dialog(system: Persona.system(anrede: ablage.anrede, knapp: true), kasten: hand, vorher: ablage.wortwechsel()) {
-                (dialog, gehirnName) = (l, "auf dem iPhone")
-            } else {
-                (dialog, gehirnName) = (gespraech(Einfachgehirn()), "Bordwissen")
-            }
-        }
+        siehtBilder = false
         switch ablage.gehirn {
-        case .claude: claude()
-        case .automatisch where !schluessel.isEmpty: claude()
+        case .claude, .automatisch:
+            guard ablage.gehirn == .claude || !schluessel.isEmpty else { break }
+            (dialog, gehirnName, siehtBilder) = (gespraech(ClaudeGehirn(schluessel: schluessel)), Self.claude, true)
+            return
         case .openjarvis:
-            guard let u = OpenJarvisGehirn.pruefeAdresse(ablage.openJarvisAdresse), !ablage.openJarvisModell.isEmpty else { return aufDemGeraet() }
+            guard let u = OpenJarvisGehirn.pruefeAdresse(ablage.openJarvisAdresse), !ablage.openJarvisModell.isEmpty else { break }
             let g = OpenJarvisGehirn(adresse: u, schluessel: Tresor.lies(.openjarvis), modell: ablage.openJarvisModell)
-            (dialog, gehirnName, siehtBilder) = (gespraech(g), "OpenJarvis", false)
-        default: aufDemGeraet()
+            (dialog, gehirnName) = (gespraech(g), Self.openJarvis)
+            return
+        case .iphone: break
         }
+        let e = aufDemGeraet() ?? bordwissen()
+        (dialog, gehirnName) = (e.dialog, e.name)
     }
+
+    private func gespraech(_ g: any Gehirn) -> Gespraech {
+        Gespraech(system: Persona.system(anrede: ablage.anrede), werkzeuge: Werkzeuge.alle, gehirn: g, kasten: hand, vorher: ablage.wortwechsel())
+    }
+
+    private func aufDemGeraet() -> (dialog: any Dialog, name: String)? {
+        AufDemGeraet.dialog(system: Persona.system(anrede: ablage.anrede, knapp: true), kasten: hand, vorher: ablage.wortwechsel()).map { ($0, Self.iphone) }
+    }
+
+    private func bordwissen() -> (dialog: any Dialog, name: String) { (gespraech(Einfachgehirn()), "Bordwissen") }
 
     // MARK: Fragen
 
@@ -114,14 +119,14 @@ final class Zentrale: NSObject {
         lauf = Task {
             await vorige?.value
             guard nummer == laufNummer else { return }
-            do { try await stelle(dialog, t, lage, bild, zeile, nummer) } catch is CancellationError {} catch {
-                guard nummer == laufNummer else { return }
-                if case JarvisFehler.offline = error, gehirnName == "Claude" || gehirnName == "OpenJarvis",
-                   let l = AufDemGeraet.dialog(system: Persona.system(anrede: ablage.anrede, knapp: true), kasten: hand, vorher: ablage.wortwechsel()) {
-                    ablage.schreibe(.hinweis, "Keine Verbindung. Diese Antwort kommt vom iPhone selbst.")
-                    let ersatz = ablage.schreibe(.jarvis, "")
-                    do { try await stelle(l, t, lage, nil, ersatz, nummer) } catch { scheitert(error, nummer) }
-                } else { scheitert(error, nummer) }
+            var (wer, gehirn, bild, zeile) = (dialog, gehirnName, bild, zeile)
+            while true {
+                do { try await stelle(wer, t, lage, bild, zeile, nummer); break } catch is CancellationError { break } catch {
+                    guard nummer == laufNummer else { return }
+                    guard !begonnen, let e = ersatz(fuer: gehirn, error) else { scheitert(error, nummer); break }
+                    if gehirn != Self.iphone { ablage.schreibe(.hinweis, "Keine Verbindung. Diese Antwort kommt vom iPhone selbst.") }
+                    (wer, gehirn, bild, zeile) = (e.dialog, e.name, nil, ablage.schreibe(.jarvis, ""))
+                }
             }
             guard nummer == laufNummer else { return }
             if let r = teiler.rest() { vortragen(r) }
@@ -132,11 +137,22 @@ final class Zentrale: NSObject {
         }
     }
 
+    /// Wer einspringt, wenn ein Gehirn ausfällt: erst Apples Modell, dann die festen Befehle. „Ruf Papa an“ geht immer.
+    private func ersatz(fuer gehirn: String, _ fehler: Error) -> (dialog: any Dialog, name: String)? {
+        switch fehler as? JarvisFehler {
+        case .offline? where gehirn == Self.claude || gehirn == Self.openJarvis: return aufDemGeraet() ?? bordwissen()
+        case .nichtVerfuegbar? where gehirn == Self.iphone: return bordwissen()
+        default: return nil
+        }
+    }
+
     private func stelle(_ d: any Dialog, _ t: String, _ lage: String, _ bild: Data?, _ zeile: UUID, _ nummer: Int) async throws {
         // Über einen Strom, damit die Textstücke garantiert in der richtigen Reihenfolge ankommen.
+        begonnen = false
         let (folge, fort) = AsyncStream<GespraechsEreignis>.makeStream()
         let zuhoerer = Task {
             for await e in folge where nummer == laufNummer {
+                begonnen = true
                 switch e {
                 case .text(let s):
                     ablage.ergaenze(zeile, s)

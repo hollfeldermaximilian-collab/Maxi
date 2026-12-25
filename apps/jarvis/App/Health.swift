@@ -19,7 +19,7 @@ struct Health {
 
     func lies(_ zeitraum: String) async -> Gesundheitswerte {
         let k = Calendar.current, jetzt = Date(), heute = k.startOfDay(for: jetzt)
-        func tag(_ n: Int) -> Date { k.date(byAdding: .day, value: n, to: heute) ?? heute }
+        @Sendable func tag(_ n: Int) -> Date { k.date(byAdding: .day, value: n, to: heute) ?? heute }
         let von: Date, bis: Date, tage: Int
         switch zeitraum {
         case "gestern": (von, bis, tage) = (tag(-1), heute, 1)

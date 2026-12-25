@@ -46,15 +46,20 @@ print(sorted(d,key=lambda x:[int(t) for t in x[0].split("iOS-")[1].split("-")])[
   bild() { # Name, Wartezeit, Startargumente …
     local name="$1" warten="$2"; shift 2
     xcrun simctl terminate "$geraet" "$ID" 2>/dev/null || true
-    xcrun simctl launch "$geraet" "$ID" "$@"
+    xcrun simctl launch --stderr="$TMP/$name.log" "$geraet" "$ID" "$@" >/dev/null
     sleep "$warten"
     xcrun simctl io "$geraet" screenshot "$AUS/$name.png" >/dev/null 2>&1
+    grep -h "Apples Modell" "$TMP/$name.log" | cut -c1-600 || true
+    if [ -n "${BILDER_INS_PROTOKOLL:-}" ]; then # wo die Artefakte nicht erreichbar sind
+      sips -Z 900 -s format jpeg -s formatOptions 55 "$AUS/$name.png" --out "$TMP/$name.jpg" >/dev/null
+      echo "BILD $name $(base64 -i "$TMP/$name.jpg" | tr -d '\n')"
+    fi
   }
-  bild 1-einrichtung 8
-  bild 2-start 5 -eingerichtet YES
-  bild 3-wetter 12 -eingerichtet YES -probefrage "Wie wird das Wetter in München?"
-  bild 4-papa 8 -eingerichtet YES -probefrage "Ruf Papa an"
-  bild 5-einstellungen 5 -eingerichtet YES -probeblatt einstellungen
+  bild 1-einrichtung 25
+  bild 2-start 12 -eingerichtet YES
+  bild 3-wetter 25 -eingerichtet YES -probefrage "Wie wird das Wetter in München?"
+  bild 4-papa 20 -eingerichtet YES -probefrage "Ruf Papa an"
+  bild 5-einstellungen 12 -eingerichtet YES -probeblatt einstellungen
   # Was Jarvis geantwortet hat, zum Nachlesen im Protokoll
   local daten; daten=$(xcrun simctl get_app_container "$geraet" "$ID" data)
   python3 -c '

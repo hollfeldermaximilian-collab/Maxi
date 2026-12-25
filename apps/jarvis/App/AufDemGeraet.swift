@@ -42,6 +42,7 @@ actor LokalerDialog: Dialog {
     private let kasten: any Werkzeugkasten
     private var wortwechsel: [(frage: String, antwort: String)]
     private var sitzung: LanguageModelSession?
+    private let melder = Melder()
 
     init(system: String, kasten: any Werkzeugkasten, vorher: [(frage: String, antwort: String)]) {
         self.system = system
@@ -55,11 +56,12 @@ actor LokalerDialog: Dialog {
         if !wortwechsel.isEmpty {
             anweisung += "\n\nZuletzt:\n" + wortwechsel.map { "Nutzer: \($0.frage.prefix(200))\nJarvis: \($0.antwort.prefix(200))" }.joined(separator: "\n")
         }
-        let werkzeuge: [any Tool] = try Werkzeuge.knapp.map { try LokalesWerkzeug($0, kasten) }
+        let werkzeuge: [any Tool] = try Werkzeuge.knapp.map { try LokalesWerkzeug($0, kasten, melder) }
         return LanguageModelSession(tools: werkzeuge, instructions: anweisung)
     }
 
     func frage(_ text: String, lage: String, bild: Data?, ereignis: @escaping @Sendable (GespraechsEreignis) -> Void) async throws -> String {
+        melder.ereignis = ereignis
         let eingabe = "\(lage.prefix(1200))\n\nFrage: \(text)"
         for versuch in 0..<2 {
             let s: LanguageModelSession
@@ -81,6 +83,9 @@ actor LokalerDialog: Dialog {
                 sitzung = nil
                 // iOS 26 und 27 melden dasselbe mit verschiedenen Fehlertypen; die Namen der Fälle überschneiden sich.
                 let f = String(describing: error)
+                #if DEBUG
+                NSLog("Apples Modell: %@", f)
+                #endif
                 if f.contains("ontextWindowSize") || f.contains("contextSizeExceeded") {
                     if versuch == 0, bisher.isEmpty { continue }
                     throw JarvisFehler.zuLang
@@ -94,6 +99,17 @@ actor LokalerDialog: Dialog {
     }
 }
 
+/// Die Werkzeuge gehören zur Sitzung, die Meldungen zur jeweiligen Frage.
+@available(iOS 26.0, *)
+private final class Melder: @unchecked Sendable {
+    private let sperre = NSLock()
+    private var _ereignis: (@Sendable (GespraechsEreignis) -> Void)?
+    var ereignis: (@Sendable (GespraechsEreignis) -> Void)? {
+        get { sperre.withLock { _ereignis } }
+        set { sperre.withLock { _ereignis = newValue } }
+    }
+}
+
 /// Reicht unsere Werkzeuge an Apples Modell weiter; das Schema entsteht zur Laufzeit aus derselben Beschreibung wie für Claude.
 @available(iOS 26.0, *)
 private struct LokalesWerkzeug: Tool {
@@ -103,12 +119,14 @@ private struct LokalesWerkzeug: Tool {
     let parameters: GenerationSchema
     private let werkzeug: Werkzeug
     private let kasten: any Werkzeugkasten
+    private let melder: Melder
 
-    init(_ w: Werkzeug, _ kasten: any Werkzeugkasten) throws {
+    init(_ w: Werkzeug, _ kasten: any Werkzeugkasten, _ melder: Melder) throws {
         name = w.name
         description = w.beschreibung
         werkzeug = w
         self.kasten = kasten
+        self.melder = melder
         let pflicht = Set((w.schema["required"]?.alsListe ?? []).compactMap(\.alsText))
         let felder = (w.schema["properties"]?.alsObjekt ?? [:]).sorted { $0.key < $1.key }.map { n, f in
             let s: DynamicGenerationSchema
@@ -125,7 +143,10 @@ private struct LokalesWerkzeug: Tool {
         // Leere Angaben lässt dieses Modell gern stehen; sie zählen als weggelassen.
         let sauber = JSONWert.objekt((e.alsObjekt ?? [:]).filter { $0.value != .null && $0.value != "" })
         if let mangel = werkzeug.pruefe(sauber) { return "Eingabe ungültig: \(mangel)" }
-        return await kasten.ausfuehren(name, sauber).text
+        melder.ereignis?(.werkzeugBeginnt(name))
+        let a = await kasten.ausfuehren(name, sauber)
+        melder.ereignis?(.werkzeugFertig(name, a.erfolg))
+        return a.text
     }
 }
 #endif
