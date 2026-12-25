@@ -1,0 +1,6 @@
+Jarvis.xcodeproj/
+Kern/.build/
+App/Info.plist
+App/Jarvis.entitlements
+Bildschirm/Info.plist
+Bildschirm/JarvisBildschirm.entitlements

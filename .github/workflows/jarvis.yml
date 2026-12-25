@@ -1,0 +1,86 @@
+# Jarvis (iPhone-App): Logik auf Linux testen, App auf einem Mac bauen, im Simulator ausprobieren.
+# Auf Knopfdruck: signiert bauen und zu TestFlight hochladen. Anleitung: apps/jarvis/README.md
+name: Jarvis
+
+on:
+  push:
+    paths:
+      - "apps/jarvis/**"
+      - ".github/workflows/jarvis.yml"
+  workflow_dispatch:
+    inputs:
+      hochladen:
+        description: "Signiert bauen und zu TestFlight hochladen"
+        type: boolean
+        default: true
+      mac:
+        description: "Mac-Sorte bei GitHub (eine andere wählen, wenn keiner den Auftrag übernimmt)"
+        type: choice
+        options: [macos-26, macos-latest, macos-15]
+        default: macos-26
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jarvis-${{ github.ref }}-${{ inputs.mac || 'macos-26' }}
+  cancel-in-progress: true
+
+env:
+  JARVIS_BUNDLE_ID: ${{ vars.JARVIS_BUNDLE_ID || 'de.strivon.jarvis' }}
+
+jobs:
+  kern:
+    name: Logik testen (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: |
+          apt-get -qq update && apt-get -qq install -y python3 >/dev/null
+          cd apps/jarvis/Kern
+          python3 Tests/testserver.py 8931 &
+          JARVIS_TESTSERVER=http://127.0.0.1:8931 swift test
+
+  bauen:
+    name: Bauen und Probefahrt (Simulator)
+    if: github.event_name != 'workflow_dispatch' || !inputs.hochladen
+    runs-on: ${{ inputs.mac || 'macos-26' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Bauen
+        run: apps/jarvis/scripts/ios.sh pruefen
+      - name: Probefahrt im Simulator
+        run: AUS="$RUNNER_TEMP/bilder" apps/jarvis/scripts/ios.sh probefahrt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jarvis-bilder
+          path: ${{ runner.temp }}/bilder
+          if-no-files-found: ignore
+
+  testflight:
+    name: Signieren und hochladen (TestFlight)
+    if: github.event_name == 'workflow_dispatch' && inputs.hochladen
+    needs: kern
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Signieren und hochladen
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: apps/jarvis/scripts/ios.sh testflight

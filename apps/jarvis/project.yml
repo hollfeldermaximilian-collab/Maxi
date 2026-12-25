@@ -1,0 +1,90 @@
+# Xcode-Projekt von Jarvis. Erzeugen: `xcodegen generate` (macht der Bau auf GitHub selbst).
+name: Jarvis
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: de
+  createIntermediateGroups: true
+packages:
+  JarvisKern:
+    path: Kern
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Automatic
+    JARVIS_BUNDLE_ID: de.strivon.jarvis
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    GENERATE_INFOPLIST_FILE: NO
+targets:
+  Jarvis:
+    type: application
+    platform: iOS
+    sources: [App, Gemeinsam]
+    dependencies:
+      - package: JarvisKern
+      - target: JarvisBildschirm
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(JARVIS_BUNDLE_ID)
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    entitlements:
+      path: App/Jarvis.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        com.apple.security.application-groups: [group.$(JARVIS_BUNDLE_ID)]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Jarvis
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [de]
+        ITSAppUsesNonExemptEncryption: false
+        JarvisGruppe: group.$(JARVIS_BUNDLE_ID)
+        UIBackgroundModes: [audio]
+        UILaunchScreen:
+          UIColorName: Grund
+        UIRequiredDeviceCapabilities: [arm64]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSMicrophoneUsageDescription: Jarvis hört nur zu, solange Sie es einschalten. Nichts wird aufgezeichnet.
+        NSSpeechRecognitionUsageDescription: Ihre Worte werden in Text verwandelt, wenn Ihr iPhone das kann, ohne Internet auf dem Gerät.
+        NSContactsUsageDescription: Damit „Ruf Papa an“ funktioniert, sucht Jarvis Namen und Nummern in Ihren Kontakten. An das Sprachmodell gehen nur Treffer zu Ihrer Frage.
+        NSHealthShareUsageDescription: Jarvis beantwortet Fragen zu Schritten, Schlaf, Puls, Gewicht und Trainings. Er liest nur, wenn Sie danach fragen.
+        NSHealthUpdateUsageDescription: Jarvis schreibt nichts in Apple Health.
+        NSCalendarsFullAccessUsageDescription: Jarvis nennt Ihre Termine und trägt neue ein, wenn Sie es wünschen.
+        NSLocationWhenInUseUsageDescription: Für das Wetter an Ihrem Ort. Der Standort wird auf etwa einen Kilometer gerundet.
+        NSLocalNetworkUsageDescription: Nur nötig, wenn Sie Ihr eigenes OpenJarvis im Heimnetz verwenden.
+  JarvisBildschirm:
+    type: app-extension
+    platform: iOS
+    sources: [Bildschirm, Gemeinsam]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(JARVIS_BUNDLE_ID).bildschirm
+    entitlements:
+      path: Bildschirm/JarvisBildschirm.entitlements
+      properties:
+        com.apple.security.application-groups: [group.$(JARVIS_BUNDLE_ID)]
+    info:
+      path: Bildschirm/Info.plist
+      properties:
+        CFBundleDisplayName: Jarvis sieht mit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        JarvisGruppe: group.$(JARVIS_BUNDLE_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Uebertragung
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+schemes:
+  Jarvis:
+    build:
+      targets:
+        Jarvis: all
