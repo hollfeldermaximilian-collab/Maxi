@@ -33,7 +33,7 @@ struct Health {
         async let puls = wert(.restingHeartRate, .discreteAverage, min, von, bis)
         async let hrv = wert(.heartRateVariabilitySDNN, .discreteAverage, .secondUnit(with: .milli), von, bis)
         async let gewicht = wert(.bodyMass, .mostRecent, .gramUnit(with: .kilo), tag(-365), jetzt)
-        async let trainings = trainings(von, bis)
+        async let uebungen = trainings(von, bis)
         // Die Nacht gehört zu dem Tag, an dem man aufwacht: 18 Uhr bis 18 Uhr.
         var naechte: [Double] = []
         for n in 0..<tage {
@@ -50,7 +50,7 @@ struct Health {
         g.hrvMs = await hrv
         g.gewichtKg = await gewicht
         g.schlafMinuten = naechte.isEmpty ? nil : naechte.reduce(0, +) / Double(naechte.count)
-        g.trainings = await trainings
+        g.trainings = await uebungen
         return g
     }
 

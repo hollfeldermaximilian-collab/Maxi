@@ -67,6 +67,9 @@ final class Zentrale: NSObject {
         func gespraech(_ g: any Gehirn) -> Gespraech {
             Gespraech(system: system, werkzeuge: Werkzeuge.alle, gehirn: g, kasten: hand, vorher: ablage.wortwechsel())
         }
+        func claude() {
+            (dialog, gehirnName, siehtBilder) = (gespraech(ClaudeGehirn(schluessel: schluessel)), "Claude", true)
+        }
         func aufDemGeraet() {
             siehtBilder = false
             if let l = AufDemGeraet.dialog(system: Persona.system(anrede: ablage.anrede, knapp: true), kasten: hand, vorher: ablage.wortwechsel()) {
@@ -76,8 +79,8 @@ final class Zentrale: NSObject {
             }
         }
         switch ablage.gehirn {
-        case .claude, .automatisch where !schluessel.isEmpty:
-            (dialog, gehirnName, siehtBilder) = (gespraech(ClaudeGehirn(schluessel: schluessel)), "Claude", true)
+        case .claude: claude()
+        case .automatisch where !schluessel.isEmpty: claude()
         case .openjarvis:
             guard let u = OpenJarvisGehirn.pruefeAdresse(ablage.openJarvisAdresse), !ablage.openJarvisModell.isEmpty else { return aufDemGeraet() }
             let g = OpenJarvisGehirn(adresse: u, schluessel: Tresor.lies(.openjarvis), modell: ablage.openJarvisModell)
@@ -137,7 +140,7 @@ final class Zentrale: NSObject {
                 switch e {
                 case .text(let s):
                     ablage.ergaenze(zeile, s)
-                    teiler.fuege(s).forEach(vortragen)
+                    for satz in teiler.fuege(s) { vortragen(satz) }
                 case .werkzeugBeginnt(let w): taetigkeit = Werkzeuge.anzeige(w)
                 case .werkzeugFertig: taetigkeit = ""
                 }
@@ -217,7 +220,10 @@ final class Zentrale: NSObject {
     }
 
     private func beginne(_ art: Ohr.Art) async {
-        do { try await ohr.beginne(art) } catch {
+        do {
+            try await ohr.beginne(art)
+            ordne()
+        } catch {
             dauerhaft = false
             zustand = .ruhe
             melde((error as? Ohr.Hindernis)?.satz ?? Ohr.Hindernis.technik.satz)

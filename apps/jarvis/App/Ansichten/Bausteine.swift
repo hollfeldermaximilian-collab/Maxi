@@ -46,7 +46,7 @@ struct Kugel: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: zustand == .ruhe ? 1 / 20 : 1 / 40, paused: ruhig && zustand != .hoert)) { zeit in
+        TimelineView(.animation(minimumInterval: zustand == .ruhe ? 0.05 : 0.025, paused: ruhig && zustand != .hoert)) { zeit in
             Canvas { bild, groesse in male(&bild, groesse, zeit.date.timeIntervalSinceReferenceDate) }
         }
         .accessibilityHidden(true)

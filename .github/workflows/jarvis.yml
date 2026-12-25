@@ -16,14 +16,14 @@ on:
       mac:
         description: "Mac-Sorte bei GitHub (eine andere wählen, wenn keiner den Auftrag übernimmt)"
         type: choice
-        options: [macos-26, macos-latest, macos-15]
-        default: macos-26
+        options: [macos-latest, macos-26, macos-15]
+        default: macos-latest
 
 permissions:
   contents: read
 
 concurrency:
-  group: jarvis-${{ github.ref }}-${{ inputs.mac || 'macos-26' }}
+  group: jarvis-${{ github.ref }}-${{ inputs.mac || 'macos-latest' }}
   cancel-in-progress: true
 
 env:
@@ -47,7 +47,7 @@ jobs:
   bauen:
     name: Bauen und Probefahrt (Simulator)
     if: github.event_name != 'workflow_dispatch' || !inputs.hochladen
-    runs-on: ${{ inputs.mac || 'macos-26' }}
+    runs-on: ${{ inputs.mac || 'macos-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

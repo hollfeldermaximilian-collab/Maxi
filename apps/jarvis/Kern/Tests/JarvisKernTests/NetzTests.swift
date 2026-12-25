@@ -23,6 +23,28 @@ final class NetzTests: XCTestCase {
         }
     }
 
+    /// Gegen einen echten OpenJarvis-Server (`JARVIS_OPENJARVIS`), hinter dem `server/probe/claude.py` Claude nachstellt.
+    func testEchtesOpenJarvis() async throws {
+        let u = ProcessInfo.processInfo.environment
+        guard let s = u["JARVIS_OPENJARVIS"], let adresse = OpenJarvisGehirn.pruefeAdresse(s) else { throw XCTSkip("OpenJarvis läuft nicht") }
+        func g(_ schluessel: String, _ modell: String = "claude-opus-5-6") -> OpenJarvisGehirn { .init(adresse: adresse, schluessel: schluessel, modell: modell) }
+        let schluessel = u["OPENJARVIS_API_KEY"] ?? ""
+        _ = try await g(schluessel).modelle()
+        do { _ = try await g("falsch").modelle(); XCTFail() } catch {
+            XCTAssertTrue((error as? JarvisFehler)?.satz.contains("OpenJarvis verlangt einen gültigen Schlüssel") == true, "\(error)")
+        }
+
+        let k = Kasten()
+        let t = try await Gespraech(system: Persona.system(anrede: "Sir"), werkzeuge: Werkzeuge.alle, gehirn: g(schluessel), kasten: k)
+            .frage("Wie wird das Wetter in Köln?", lage: "Es ist Freitag.") { _ in }
+        XCTAssertEqual(k.rufe, [#"wetter {"ort":"Köln"}"#])
+        XCTAssertEqual(t, "Schön in Köln, Sir.")
+
+        do { _ = try await g(schluessel, "gpt-5").antworte(frage) { XCTFail("vorgelesen: \($0)") }; XCTFail() } catch {
+            guard case JarvisFehler.nichtVerfuegbar = error else { return XCTFail("\(error)") }
+        }
+    }
+
     func testAbbruchWirktSofort() async throws {
         let g = try gehirn("langsam")
         let f = frage

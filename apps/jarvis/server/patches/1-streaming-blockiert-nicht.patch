@@ -1,0 +1,361 @@
+diff --git a/src/openjarvis/engine/cloud.py b/src/openjarvis/engine/cloud.py
+index b8bd90c5eb6e..cdf01e4efc66 100644
+--- a/src/openjarvis/engine/cloud.py
++++ b/src/openjarvis/engine/cloud.py
+@@ -5,12 +5,14 @@ OpenAI, Anthropic, Google, MiniMax, DeepSeek, and Atlas Cloud API backends.
+ 
+ from __future__ import annotations
+ 
++import asyncio
++import functools
+ import json
+ import logging
+ import os
+ import time
+ import uuid
+-from collections.abc import AsyncIterator, Sequence
++from collections.abc import AsyncIterator, Callable, Iterator, Sequence
+ from typing import Any, Dict, List, Tuple
+ 
+ import httpx
+@@ -26,6 +28,45 @@ from openjarvis.engine._stubs import StreamChunk
+ 
+ logger = logging.getLogger(__name__)
+ 
++_DONE = object()
++
++
++def _off_event_loop(
++    method: Callable[..., Iterator[Any]],
++) -> Callable[..., AsyncIterator[Any]]:
++    """Expose a blocking generator method as an async generator.
++
++    The provider SDK clients used here are synchronous. Iterating them inside a
++    coroutine stalls the whole server until the next token arrives, so every step
++    (connecting included) runs in a worker thread instead.
++    """
++
++    @functools.wraps(method)
++    async def wrapper(*args: Any, **kwargs: Any) -> AsyncIterator[Any]:
++        source = method(*args, **kwargs)
++        step: asyncio.Future[Any] | None = None
++        try:
++            while True:
++                step = asyncio.ensure_future(asyncio.to_thread(next, source, _DONE))
++                item = await asyncio.shield(step)
++                if item is _DONE:
++                    return
++                yield item
++        finally:
++            if step is not None and not step.done():
++                # The caller gave up while a read was in flight. A running generator
++                # cannot be closed, so hang up as soon as that read returns.
++                def hang_up(done: asyncio.Future[Any]) -> None:
++                    if not done.cancelled():
++                        done.exception()
++                    source.close()
++
++                step.add_done_callback(hang_up)
++            else:
++                source.close()
++
++    return wrapper
++
+ # Pricing per million tokens (input, output)
+ PRICING: Dict[str, tuple[float, float]] = {
+     "gpt-4o": (2.50, 10.00),
+@@ -1393,7 +1434,8 @@ class CloudEngine(InferenceEngine):
+                         if delta:
+                             yield delta
+ 
+-    async def _stream_openai(
++    @_off_event_loop
++    def _stream_openai(
+         self,
+         messages: Sequence[Message],
+         *,
+@@ -1401,7 +1443,7 @@ class CloudEngine(InferenceEngine):
+         temperature: float,
+         max_tokens: int,
+         **kwargs: Any,
+-    ) -> AsyncIterator[str]:
++    ) -> Iterator[str]:
+         if self._openai_client is None:
+             raise EngineConnectionError("OpenAI client not available")
+         create_kwargs: Dict[str, Any] = {
+@@ -1421,7 +1463,8 @@ class CloudEngine(InferenceEngine):
+             if delta and delta.content:
+                 yield delta.content
+ 
+-    async def _stream_anthropic(
++    @_off_event_loop
++    def _stream_anthropic(
+         self,
+         messages: Sequence[Message],
+         *,
+@@ -1429,7 +1472,7 @@ class CloudEngine(InferenceEngine):
+         temperature: float,
+         max_tokens: int,
+         **kwargs: Any,
+-    ) -> AsyncIterator[str]:
++    ) -> Iterator[str]:
+         if self._anthropic_client is None:
+             raise EngineConnectionError("Anthropic client not available")
+         system_text = ""
+@@ -1453,7 +1496,8 @@ class CloudEngine(InferenceEngine):
+             for text in stream.text_stream:
+                 yield text
+ 
+-    async def _stream_google(
++    @_off_event_loop
++    def _stream_google(
+         self,
+         messages: Sequence[Message],
+         *,
+@@ -1461,7 +1505,7 @@ class CloudEngine(InferenceEngine):
+         temperature: float,
+         max_tokens: int,
+         **kwargs: Any,
+-    ) -> AsyncIterator[str]:
++    ) -> Iterator[str]:
+         if self._google_client is None:
+             raise EngineConnectionError("Google client not available")
+         system_text = ""
+@@ -1491,7 +1535,8 @@ class CloudEngine(InferenceEngine):
+             if chunk.text:
+                 yield chunk.text
+ 
+-    async def _stream_full_google(
++    @_off_event_loop
++    def _stream_full_google(
+         self,
+         messages: Sequence[Message],
+         *,
+@@ -1499,7 +1544,7 @@ class CloudEngine(InferenceEngine):
+         temperature: float,
+         max_tokens: int,
+         **kwargs: Any,
+-    ) -> AsyncIterator[StreamChunk]:
++    ) -> Iterator[StreamChunk]:
+         """Stream Google text and function-call parts as full chunks."""
+         if self._google_client is None:
+             raise EngineConnectionError("Google client not available")
+@@ -1645,7 +1690,8 @@ class CloudEngine(InferenceEngine):
+             usage=final_usage,
+         )
+ 
+-    async def _stream_openrouter(
++    @_off_event_loop
++    def _stream_openrouter(
+         self,
+         messages: Sequence[Message],
+         *,
+@@ -1653,7 +1699,7 @@ class CloudEngine(InferenceEngine):
+         temperature: float,
+         max_tokens: int,
+         **kwargs: Any,
+-    ) -> AsyncIterator[str]:
++    ) -> Iterator[str]:
+         if self._openrouter_client is None:
+             raise EngineConnectionError("OpenRouter client not available")
+         actual_model = model.removeprefix("openrouter/")
+@@ -1679,7 +1725,8 @@ class CloudEngine(InferenceEngine):
+             if delta and delta.content:
+                 yield delta.content
+ 
+-    async def _stream_atlascloud(
++    @_off_event_loop
++    def _stream_atlascloud(
+         self,
+         messages: Sequence[Message],
+         *,
+@@ -1687,7 +1734,7 @@ class CloudEngine(InferenceEngine):
+         temperature: float,
+         max_tokens: int,
+         **kwargs: Any,
+-    ) -> AsyncIterator[str]:
++    ) -> Iterator[str]:
+         if self._atlascloud_client is None:
+             raise EngineConnectionError("Atlas Cloud client not available")
+         actual_model = model.removeprefix("atlascloud/")
+@@ -1713,7 +1760,8 @@ class CloudEngine(InferenceEngine):
+             if delta and delta.content:
+                 yield delta.content
+ 
+-    async def _stream_minimax(
++    @_off_event_loop
++    def _stream_minimax(
+         self,
+         messages: Sequence[Message],
+         *,
+@@ -1721,7 +1769,7 @@ class CloudEngine(InferenceEngine):
+         temperature: float,
+         max_tokens: int,
+         **kwargs: Any,
+-    ) -> AsyncIterator[str]:
++    ) -> Iterator[str]:
+         if self._minimax_client is None:
+             raise EngineConnectionError("MiniMax client not available")
+         temperature = max(temperature, 0.01)
+@@ -1741,7 +1789,8 @@ class CloudEngine(InferenceEngine):
+             if delta and delta.content:
+                 yield delta.content
+ 
+-    async def _stream_deepseek(
++    @_off_event_loop
++    def _stream_deepseek(
+         self,
+         messages: Sequence[Message],
+         *,
+@@ -1749,7 +1798,7 @@ class CloudEngine(InferenceEngine):
+         temperature: float,
+         max_tokens: int,
+         **kwargs: Any,
+-    ) -> AsyncIterator[str]:
++    ) -> Iterator[str]:
+         if self._deepseek_client is None:
+             raise EngineConnectionError("DeepSeek client not available")
+         create_kwargs: Dict[str, Any] = {
+@@ -1769,7 +1818,8 @@ class CloudEngine(InferenceEngine):
+ 
+     # -- stream_full: rich streaming with tool_calls support ----------------
+ 
+-    async def _stream_full_openai(
++    @_off_event_loop
++    def _stream_full_openai(
+         self,
+         messages: Sequence[Message],
+         *,
+@@ -1777,22 +1827,11 @@ class CloudEngine(InferenceEngine):
+         temperature: float,
+         max_tokens: int,
+         **kwargs: Any,
+-    ) -> AsyncIterator[StreamChunk]:
++    ) -> Iterator[StreamChunk]:
+         """Yield StreamChunks from an OpenAI-compatible streaming response.
+ 
+-        Works for OpenAI, OpenRouter, Atlas Cloud, MiniMax, DeepSeek, and Codex.
++        Works for OpenAI, OpenRouter, Atlas Cloud, MiniMax, and DeepSeek.
+         """
+-        if _is_codex_model(model):
+-            # Codex uses Responses API — fall back to base stream_full wrapper
+-            async for chunk in super().stream_full(
+-                messages,
+-                model=model,
+-                temperature=temperature,
+-                max_tokens=max_tokens,
+-                **kwargs,
+-            ):
+-                yield chunk
+-            return
+         if _is_openrouter_model(model):
+             client = self._openrouter_client
+             if client is None:
+@@ -1887,7 +1926,8 @@ class CloudEngine(InferenceEngine):
+                     finish_reason=finish,
+                 )
+ 
+-    async def _stream_full_anthropic(
++    @_off_event_loop
++    def _stream_full_anthropic(
+         self,
+         messages: Sequence[Message],
+         *,
+@@ -1895,7 +1935,7 @@ class CloudEngine(InferenceEngine):
+         temperature: float,
+         max_tokens: int,
+         **kwargs: Any,
+-    ) -> AsyncIterator[StreamChunk]:
++    ) -> Iterator[StreamChunk]:
+         """Yield StreamChunks from an Anthropic streaming response."""
+         if self._anthropic_client is None:
+             raise EngineConnectionError("Anthropic client not available")
+@@ -1996,6 +2036,10 @@ class CloudEngine(InferenceEngine):
+         elif _is_google_model(model):
+             async for chunk in self._stream_full_google(messages, **kw):
+                 yield chunk
++        elif _is_codex_model(model):
++            # Codex uses the Responses API: fall back to the base wrapper.
++            async for chunk in super().stream_full(messages, **kw):
++                yield chunk
+         else:
+             async for chunk in self._stream_full_openai(messages, **kw):
+                 yield chunk
+diff --git a/tests/engine/test_cloud_stream_off_loop.py b/tests/engine/test_cloud_stream_off_loop.py
+new file mode 100644
+index 0000000..8a21447
+--- /dev/null
++++ b/tests/engine/test_cloud_stream_off_loop.py
+@@ -0,0 +1,72 @@
++"""Provider streams must not stall the event loop between tokens."""
++
++from __future__ import annotations
++
++import asyncio
++import threading
++import time
++from collections.abc import Iterator
++
++import pytest
++
++from openjarvis.engine.cloud import _off_event_loop
++
++
++class _Slow:
++    def __init__(self) -> None:
++        self.closed = threading.Event()
++
++    @_off_event_loop
++    def tokens(self, count: int, fail: bool = False) -> Iterator[int]:
++        try:
++            for i in range(count):
++                time.sleep(0.15)
++                yield i
++            if fail:
++                raise RuntimeError("provider went away")
++        finally:
++            self.closed.set()
++
++
++@pytest.mark.asyncio
++async def test_loop_keeps_running_while_the_provider_is_slow() -> None:
++    gaps: list[float] = []
++
++    async def pulse() -> None:
++        last = time.perf_counter()
++        while True:
++            await asyncio.sleep(0.01)
++            now = time.perf_counter()
++            gaps.append(now - last)
++            last = now
++
++    task = asyncio.create_task(pulse())
++    assert [i async for i in _Slow().tokens(3)] == [0, 1, 2]
++    task.cancel()
++    assert max(gaps) < 0.1
++
++
++@pytest.mark.asyncio
++async def test_errors_reach_the_caller() -> None:
++    slow, seen = _Slow(), []
++    with pytest.raises(RuntimeError, match="provider went away"):
++        async for i in slow.tokens(2, fail=True):
++            seen.append(i)
++    assert seen == [0, 1]
++    assert slow.closed.is_set()
++
++
++@pytest.mark.asyncio
++async def test_cancelling_mid_read_hangs_up() -> None:
++    slow = _Slow()
++
++    async def consume() -> None:
++        async for _ in slow.tokens(100):
++            pass
++
++    task = asyncio.create_task(consume())
++    await asyncio.sleep(0.2)
++    task.cancel()
++    with pytest.raises(asyncio.CancelledError):
++        await task
++    assert await asyncio.to_thread(slow.closed.wait, 1.0)

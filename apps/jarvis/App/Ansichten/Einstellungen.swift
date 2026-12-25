@@ -106,7 +106,10 @@ struct Einstellungen: View {
         Button("Verbindung prüfen") { Task { await pruefeOpenJarvis() } }
         if !modelle.isEmpty {
             Picker("Modell", selection: $ablage.openJarvisModell) { ForEach(modelle, id: \.self) { Text($0).tag($0) } }
-        } else if !ablage.openJarvisModell.isEmpty { LabeledContent("Modell", value: ablage.openJarvisModell) }
+        } else {
+            // Cloud-Modelle führt OpenJarvis nicht in seiner Liste.
+            TextField("Modell, etwa qwen3 oder claude-opus-5-6", text: $ablage.openJarvisModell).textInputAutocapitalization(.never).autocorrectionDisabled()
+        }
         if !ojStand.isEmpty { Text(ojStand).font(.footnote).foregroundStyle(Farbe.leise) }
     }
 
@@ -118,8 +121,8 @@ struct Einstellungen: View {
         ojStand = "Ich klopfe an …"
         do {
             modelle = try await OpenJarvisGehirn(adresse: u, schluessel: ojSchluessel, modell: "").modelle()
-            if !modelle.contains(ablage.openJarvisModell) { ablage.openJarvisModell = modelle.first ?? "" }
-            ojStand = modelle.isEmpty ? "Verbunden, aber dort ist kein Modell geladen." : "Verbunden. \(modelle.count) Modelle verfügbar."
+            if let erstes = modelle.first, !modelle.contains(ablage.openJarvisModell) { ablage.openJarvisModell = erstes }
+            ojStand = modelle.isEmpty ? "Verbunden. Lokale Modelle sind dort keine geladen; bitte tragen Sie das Modell von Hand ein." : "Verbunden. \(modelle.count) Modelle verfügbar."
         } catch { ojStand = (error as? JarvisFehler)?.satz ?? "Keine Verbindung." }
     }
 

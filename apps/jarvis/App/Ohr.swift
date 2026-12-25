@@ -44,7 +44,7 @@ final class Ohr {
     init() {
         let z = NotificationCenter.default
         beobachter.append(z.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
-            let art = (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+            let art = (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap { AVAudioSession.InterruptionType(rawValue: $0) }
             MainActor.assumeIsolated { self?.unterbrochen(art == .began) }
         })
         beobachter.append(z.addObserver(forName: .AVAudioEngineConfigurationChange, object: motor, queue: .main) { [weak self] _ in

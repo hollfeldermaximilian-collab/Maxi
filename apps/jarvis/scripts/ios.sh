@@ -78,6 +78,9 @@ testflight() {
   fi
   openssl pkey -in "$key" -noout 2>/dev/null || { echo "::error::ASC_KEY_P8 ist kein gültiger Schlüssel."; exit 1; }
 
+  { python3 -m venv "$TMP/asc" && "$TMP/asc/bin/pip" install --quiet pyjwt cryptography && "$TMP/asc/bin/python" scripts/zertifikate.py "$key"; } \
+    || echo "Zertifikate nicht aufgeräumt; es geht trotzdem weiter."
+
   local auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
   local version build; version="${JARVIS_VERSION:-1.0.0}"; build=$(date -u +%y%m%d%H%M)
   projekt

@@ -8,7 +8,9 @@ import UserNotifications
 /// Die Freigaben an einer Stelle. Nichts ist Pflicht; Fehlendes fragt Jarvis später, wenn er es braucht.
 struct Freigaben: View {
     @Environment(\.scenePhase) private var phase
-    @State private var stand: [Art: Bool?] = [:]
+    @State private var stand: [Art: Urteil] = [:]
+
+    private enum Urteil { case offen, erlaubt, verweigert }
 
     enum Art: String, CaseIterable, Identifiable {
         case mikrofon, kontakte, health, kalender, mitteilungen
@@ -39,11 +41,11 @@ struct Freigaben: View {
 
     @ViewBuilder
     private func taste(_ a: Art) -> some View {
-        switch stand[a] ?? nil {
-        case true?: Image(systemName: "checkmark").foregroundStyle(Farbe.gold).accessibilityLabel("Erlaubt")
-        case false?:
+        switch stand[a] ?? .offen {
+        case .erlaubt: Image(systemName: "checkmark").foregroundStyle(Farbe.gold).accessibilityLabel("Erlaubt")
+        case .verweigert:
             Button("Öffnen") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }.buttonStyle(.bordered)
-        default:
+        case .offen:
             Button("Erlauben") { Task { await erlaube(a) } }.buttonStyle(.bordered)
         }
     }
@@ -62,7 +64,7 @@ struct Freigaben: View {
     }
 
     private func pruefe() async {
-        func urteil(_ offen: Bool, _ ja: Bool) -> Bool? { offen ? nil : ja }
+        func urteil(_ offen: Bool, _ ja: Bool) -> Urteil { offen ? .offen : ja ? .erlaubt : .verweigert }
         let mikro = AVAudioApplication.shared.recordPermission, sprache = SFSpeechRecognizer.authorizationStatus()
         stand[.mikrofon] = urteil(mikro == .undetermined || sprache == .notDetermined, mikro == .granted && sprache == .authorized)
         let k = CNContactStore.authorizationStatus(for: .contacts)
@@ -71,7 +73,7 @@ struct Freigaben: View {
         stand[.kalender] = urteil(t == .notDetermined || t == .writeOnly, t == .fullAccess)
         let m = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         stand[.mitteilungen] = urteil(m == .notDetermined, m != .denied)
-        stand[.health] = UserDefaults.standard.bool(forKey: "healthGefragt") ? true : .some(nil)
+        stand[.health] = UserDefaults.standard.bool(forKey: "healthGefragt") ? .erlaubt : .offen
     }
 }
 

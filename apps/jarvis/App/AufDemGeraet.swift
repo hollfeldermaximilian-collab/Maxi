@@ -50,19 +50,20 @@ actor LokalerDialog: Dialog {
     }
 
     /// Das Modell fasst wenig Text. Ist es voll, beginnt ein neues Gespräch mit einer Kurzfassung.
-    private func neu(_ ereignis: @escaping @Sendable (GespraechsEreignis) -> Void) throws -> LanguageModelSession {
+    private func neu() throws -> LanguageModelSession {
         var anweisung = system
         if !wortwechsel.isEmpty {
             anweisung += "\n\nZuletzt:\n" + wortwechsel.map { "Nutzer: \($0.frage.prefix(200))\nJarvis: \($0.antwort.prefix(200))" }.joined(separator: "\n")
         }
-        return LanguageModelSession(tools: try Werkzeuge.knapp.map { try LokalesWerkzeug($0, kasten) }, instructions: anweisung)
+        let werkzeuge: [any Tool] = try Werkzeuge.knapp.map { try LokalesWerkzeug($0, kasten) }
+        return LanguageModelSession(tools: werkzeuge, instructions: anweisung)
     }
 
     func frage(_ text: String, lage: String, bild: Data?, ereignis: @escaping @Sendable (GespraechsEreignis) -> Void) async throws -> String {
         let eingabe = "\(lage.prefix(1200))\n\nFrage: \(text)"
         for versuch in 0..<2 {
             let s: LanguageModelSession
-            if let da = sitzung { s = da } else { s = try neu(ereignis) }
+            if let da = sitzung { s = da } else { s = try neu() }
             sitzung = s
             var bisher = ""
             do {

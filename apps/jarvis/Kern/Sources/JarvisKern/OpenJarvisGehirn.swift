@@ -101,7 +101,14 @@ public struct OpenJarvisGehirn: Gehirn {
             }
             if let u = e["usage"] { ein = u["prompt_tokens"]?.alsGanz ?? ein; aus = u["completion_tokens"]?.alsGanz ?? aus }
             guard let wahl = e["choices"]?.alsListe?.first else { continue }
-            if let t = wahl["delta"]?["content"]?.alsText, !t.isEmpty { text += t; beiText(t) }
+            if let t = wahl["delta"]?["content"]?.alsText, !t.isEmpty {
+                // OpenJarvis reicht interne Fehler als gewöhnlichen Antworttext durch. Vorlesen wäre peinlich.
+                for tarnung in ["\n\nError during generation: ", "Sorry, an error occurred: "] where t.hasPrefix(tarnung) && wahl["finish_reason"]?.alsText != nil {
+                    throw JarvisFehler.nichtVerfuegbar("OpenJarvis kam nicht zurecht: \(t.dropFirst(tarnung.count).prefix(200))")
+                }
+                text += t
+                beiText(t)
+            }
             for r in wahl["delta"]?["tool_calls"]?.alsListe ?? [] {
                 let i = r["index"]?.alsGanz ?? 0
                 var v = rufe[i] ?? ("", "", "")

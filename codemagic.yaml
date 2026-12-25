@@ -127,3 +127,32 @@ workflows:
           echo "Hochgeladen – erscheint nach der Verarbeitung (ca. 10–30 min) in App Store Connect › TestFlight."
       - name: Schlüssel entfernen
         script: rm -rf "$HOME/strivon-keys"
+
+  # Jarvis (apps/jarvis): derselbe Weg mit derselben Variablengruppe. In Codemagic den passenden Zweig wählen.
+  jarvis-pruefen:
+    name: Jarvis → bauen und ausprobieren (Simulator)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+    scripts:
+      - name: Bauen
+        script: apps/jarvis/scripts/ios.sh pruefen
+      - name: Probefahrt im Simulator
+        script: AUS="$CM_BUILD_DIR/jarvis-bilder" apps/jarvis/scripts/ios.sh probefahrt
+    artifacts:
+      - jarvis-bilder/*.png
+
+  jarvis-testflight:
+    name: Jarvis → TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      groups:
+        - strivon_ios
+      vars:
+        JARVIS_BUNDLE_ID: de.strivon.jarvis
+      xcode: latest
+    scripts:
+      - name: Signieren und hochladen
+        script: apps/jarvis/scripts/ios.sh testflight
