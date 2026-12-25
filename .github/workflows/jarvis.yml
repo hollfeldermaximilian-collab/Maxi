@@ -16,19 +16,20 @@ on:
       mac:
         description: "Mac-Sorte bei GitHub (eine andere wählen, wenn keiner den Auftrag übernimmt)"
         type: choice
-        options: [macos-latest, macos-26, macos-15]
-        default: macos-latest
+        options: [macos-26-intel, macos-latest, macos-26, macos-15, macos-15-intel]
+        default: macos-26-intel
 
 permissions:
   contents: read
 
 concurrency:
-  group: jarvis-${{ github.ref }}-${{ inputs.mac || 'macos-latest' }}
+  group: jarvis-${{ github.ref }}-${{ inputs.mac || 'macos-26-intel' }}
   cancel-in-progress: true
 
 env:
   JARVIS_BUNDLE_ID: ${{ vars.JARVIS_BUNDLE_ID || 'de.strivon.jarvis' }}
 
+# Intel-Macs, weil GitHub bei den ARM-Macs zeitweise keinen zuteilt (Abbruch nach 15 Minuten).
 jobs:
   kern:
     name: Logik testen (Linux)
@@ -47,7 +48,7 @@ jobs:
   bauen:
     name: Bauen und Probefahrt (Simulator)
     if: github.event_name != 'workflow_dispatch' || !inputs.hochladen
-    runs-on: ${{ inputs.mac || 'macos-latest' }}
+    runs-on: ${{ inputs.mac || 'macos-26-intel' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
