@@ -57,7 +57,7 @@ const T = {
     await p.evaluate(() => { antwort = 'Rechnen Sie mit vier Grad und Regen. Ein Schirm genügt.' }); a = await rede('erinnere mich morgen um neun an den müll und erklär mir den unterschied zwischen wetter und klima'); ok('halb Bord, halb Claude', /Müll/.test(a[0]) && /Schirm/.test(a[0]), a[0]); await p.evaluate(() => antwort = null);
     a = await rede('entscheide zwischen pizza und pasta'); ok('Entscheidung', /Pizza|Pasta/i.test(a[0]), a[0]);
     a = await rede('streich alle aufgaben', 'nein'); ok('Löschen nur nach Ja', await p.evaluate(() => __orion.LISTEN.aufgaben.items.filter(x => !x.erledigt).length) > 2, a.join(' / '));
-    a = await rede('wie bitte'); ok('Wiederholt sich', a[0].length > 3, a[0]);
+    { const vorher = await er(); a = await rede('wie bitte'); ok('Wiederholt sich', a[0] === vorher && vorher.length > 3, a[0]) }
     a = await rede('ich mach die nacht durch'); ok('Der Nachtsatz', /Davon rate ich ab/.test(a[0]), a[0]);
   },
   async dienste() {
@@ -69,9 +69,18 @@ const T = {
     a = await rede('timer nudeln auf drei sekunden'); ok('Timer', /Nudeln/.test(a[0]), a[0]); ok('Insel zeigt Restzeit', await p.isVisible('#insel'), await p.textContent('#insel')); await p.evaluate(() => __orion.halt()); ok('Alarm meldet sich', await warte(() => gesagt.at(-1)?.includes('Nudeln: Die Zeit ist um'), null, 9000), await er()); await pause(400); await bild('9-alarm'); ok('Knopf Stopp', /Stopp/.test(await p.textContent('#tat'))); await warte(() => __orion.hoert, null, 3000); a = await rede('stopp'); await pause(300); ok('Alarm aus', await p.evaluate(() => __orion.alarme.size) === 0, a[0]);
     a = await rede('starte den server alpha neu'); ok('Server fragt vorher', /\?/.test(a[0]) && await p.evaluate(() => !mcpRufe.some(r => r[2]?.confirmation_id)), a[0]); a = await rede('nein'); ok('Nein heißt nein', await p.evaluate(() => !mcpRufe.some(r => r[2]?.confirmation_id)), a[0]); await rede('starte den server alpha neu'); a = await rede('ja'); ok('Ja führt aus, mit der echten Kennung', await p.evaluate(() => mcpRufe.filter(r => r[2]?.confirmation_id === 'c1').length) === 1, a[0]);
     a = await rede('wie geht es den servern'); ok('Serverlage', /3 Dienste|Alpha/.test(a[0]), a[0]); a = await rede('spiel back in black'); ok('Musik', /Back In Black/.test(a[0]), a[0]); await p.evaluate(() => fehler.start_playback = { code: 'tool_error', message: 'No active device' }); a = await rede('spiel back in black'); ok('Musikfehler ehrlich', !/läuft\.?$/.test(a[0]), a[0]); await p.evaluate(() => fehler = {});
+    { const letzter = w => p.evaluate(w => mcpRufe.filter(r => r[1] === w).at(-1)?.[2], w); await p.evaluate(() => fehler = {});
+      a = await rede('spiel danach nirvana'); ok('Warteschlange: nur ein einzelner Titel', (await letzter('add_to_queue'))?.play_uri === 'spotify:nl:titel' && /Lithium/.test(a[0]), a[0]);
+      a = await rede('speicher das lied'); ok('Lied sichern mit echter Kennung', (await letzter('save_to_library'))?.uri === 'spotify:track:x', a[0]); }
     a = await rede('wie läuft tiktok'); ok('TikTok fragt vor dem Verbrauch', /5 Credits/.test(a[0]) && await p.evaluate(() => !mcpRufe.some(r => /tiktok/.test(r[1]))), a[0]); a = await rede('ja'); ok('TikTok', /1\.840|Aufrufe/.test(a[0]), a[0]); a = await rede('wie läuft instagram'); if (/Credits/.test(a[0])) a = await rede('ja'); ok('Instagram ehrlich', /verb|vidIQ|nicht/i.test(a[0]), a[0]);
     a = await rede('ruf für mich papa an und sag dass ich in einer besprechung bin'); if (/wessen Namen/.test(a[0])) a = await rede('alex'); ok('Auftrag offen als Assistent', /eigene Rufnummer/.test(a[0]) && /nicht/.test(a[0]), a[0]); ok('Text nennt Orion zuerst', /hier ist Orion, der digitale Assistent von Alex/.test(await p.inputValue('.karte textarea').catch(() => '')), await p.inputValue('.karte textarea').catch(() => ''));
     await p.evaluate(() => __orion.halt());
+  },
+  /* im Artefakt darf die Seite den Bildschirm nicht wach halten: dann muss Orion das beim Timer sagen */
+  async schirm() {
+    await neu(); let a = await rede('timer auf zehn minuten'); ok('Bildschirm bleibt an: kein Hinweis nötig', /Läuft\.$/.test(a[0]), a[0]);
+    await neu({ schirm: false }); a = await rede('wie spät ist es'); a = await rede('timer eier auf sechs minuten'); ok('sagt, dass der Bildschirm anbleiben muss', /Bildschirm an/.test(a[0]), a[0]); ok('Kalenderknopf dazu', /Kalender/.test(await p.textContent('#tat').catch(() => '')), await p.textContent('#tat').catch(() => ''));
+    a = await rede('erinnere mich morgen um neun an den müll'); ok('auch bei Erinnerungen', /Bildschirm an ist/.test(a[0]), a[0]); await p.evaluate(() => __orion.halt());
   },
   async atem() { await neu(); await rede('atemübung'); ok('Atemübung läuft', await warte(() => /Einatmen|Ausatmen/.test(document.getElementById('lage').textContent), null, 8000), await p.textContent('#lage')); await pause(3600); await bild('10-atmen'); ok('wechselt', await warte(() => /Ausatmen/.test(document.getElementById('lage').textContent), null, 6000)); await p.click('#sprich'); await pause(200); ok('Antippen beendet sie', !/atmen/.test(await p.textContent('#lage')), await p.textContent('#lage')) },
   async werkzeuge() {
@@ -91,6 +100,11 @@ const T = {
     await neu({ leer: true }); ok('leeres Konto', /\w/.test(await p.textContent('#grusstext')), await p.textContent('#hinweis')); await p.evaluate(() => __orion.frage('Lagebericht')); ok('Lagebericht ohne Einträge', await warte(() => (document.querySelector('.er')?.textContent || '').length > 10), await er());
     await neu({}, { breit: { width: 1360, height: 860 } }); await p.keyboard.press('Space'); ok('Leertaste hört zu', await warte(() => __orion.hoert)); await p.keyboard.press('Escape'); ok('Escape beendet', await warte(() => !__orion.hoert && document.body.dataset.z === 'ruhe')); await p.evaluate(() => { __orion.E.rufwort = false }); await p.keyboard.type('l'); await pause(200); ok('Lostippen öffnet das Feld', await p.evaluate(() => 't' in document.body.dataset));
     await neu({}, { breit: { width: 1360, height: 860 } }); await rede('rufwort einschalten'); await warte(() => __orion.hoert); await rede('ja'); await pause(400); await p.evaluate(() => __orion.halt()); await p.evaluate(() => { const o = __orion; satz.length = 0; satz.push('hey orion wie spät ist es') }); ok('Rufwort: „Hey Orion, wie spät ist es“', await warte(() => /\d+ Uhr/.test(document.querySelector('.er')?.textContent || ''), null, 9000), await er());
+  },
+  /* jeder Satz, den die Seite als Beispiel zeigt, muss auch wirklich etwas tun */
+  async sagen() {
+    await neu(); const L = await p.evaluate(() => __orion.SAGEN.flatMap(v => v[1])), CLAUDE = /Wärmepumpe|Kündigung|^Schau dir|Gegenmeinung/;
+    for (const s of L) { const r = await p.evaluate(async s => { __orion.dialog = null; let v; try { v = await __orion.bord(s) } catch (e) { return 'FEHLER ' + e.message } __orion.halt(); return v == null ? null : typeof v === 'string' ? v : v.text ?? '' }, s); ok(s, CLAUDE.test(s) ? r === null || !/^FEHLER/.test(r) : r !== null && !/^FEHLER|kenne ich nicht|nicht verstanden/.test(r), r === null ? 'an Claude' : r) }
   },
   async ansicht() {
     const pruef = () => p.evaluate(() => {

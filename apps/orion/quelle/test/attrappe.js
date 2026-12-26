@@ -29,9 +29,9 @@ module.exports = opt => {
   sample.limits = async () => ({ maxPromptBytes: 2e5, tools: { maxCount: 32 }, webSearch: { maxSearches: 5 }, images: { maxCount: 4, mediaTypes: ['image/jpeg', 'image/png'] } });
   const daten = {
     vidiq_tiktok_my_post_analytics: { posts: [{ id: '1', title: 'Erster Beitrag', create_time: 2, view_count: 1840, like_count: 96, comment_count: 7 }, { id: '2', title: 'Zweiter Beitrag', create_time: 1, view_count: 920, like_count: 51, comment_count: 3 }], _credits: { used: 5 } },
-    search: { entities: [{ name: 'Back In Black', creators: [{ name: 'AC/DC' }], url: 'https://open.spotify.com/track/x', playback: { status: 'PLAYABLE', play_uri: 'spotify:nl:x' } }] },
+    search: { entities: [{ name: 'Back In Black', uri: 'spotify:track:x', entity_type: 'MUSIC', creators: [{ name: 'AC/DC' }], url: 'https://open.spotify.com/track/x', playback: { status: 'PLAYABLE', play_uri: 'spotify:nl:x' } }] },
     get_devices: { devices: [{ id: 'd1', name: 'iPhone', type: 'SMARTPHONE', is_active: true }, { id: 'd2', name: 'Wohnzimmer', type: 'SPEAKER', is_active: false }] },
-    get_currently_playing: { currently_playing_entity: { name: 'Back In Black', uri: 'spotify:nl:x', creators: [{ name: 'AC/DC' }] } }, get_playback_state: { playback_status: 'PLAYING', progress_ms: 6e4, device: { volume_percent: 40 } }, get_queue: { upcoming: [{ entity: { name: 'Thunderstruck', creators: [{ name: 'AC/DC' }] } }] },
+    get_currently_playing: { currently_playing_entity: { name: 'Back In Black', uri: 'spotify:track:x', creators: [{ name: 'AC/DC' }] } }, get_playback_state: { playback_status: 'PLAYING', progress_ms: 6e4, device: { volume_percent: 40 } }, get_queue: { upcoming: [{ entity: { name: 'Thunderstruck', creators: [{ name: 'AC/DC' }] } }] },
     list_services: { services: [{ id: 's1', name: 'Alpha', kind: 'gameserver', status: 'active' }, { id: 's2', name: 'Beta', kind: 'vps', status: 'active' }], domains: [{ id: 'd', name: 'beispiel.de', status: 'active', expires_at: '2027-05-01' }] },
     get_account_overview: { open_invoices: { count: 0 }, balance: { amount: 7, currency: 'EUR' } },
     get_gameserver_live_status: { state: 'running', memory: { percent: 41 }, cpu: { percent_of_limit: 12 }, uptime_seconds: 90000, game: { answers: true, players: 3, max_players: 20 }, warnings: [] },
@@ -41,6 +41,8 @@ module.exports = opt => {
   const mcp = { callTool: async (s, w, e) => {
     mcpRufe.push([s, w, e]);
     if (fehler[w]) throw fehler[w];
+    /* wie in echt: ein Künstlername liefert zuerst den Künstler, dann seine Titel */
+    if (w === 'search' && /^nirvana$/i.test(e.prompt)) return { payload: { entities: [{ name: 'Nirvana', uri: 'spotify:artist:n', entity_type: 'PERSON', playback: { status: 'PLAYABLE', play_uri: 'spotify:nl:kuenstler' } }, { name: 'Lithium', uri: 'spotify:track:l', entity_type: 'MUSIC', creators: [{ name: 'Nirvana' }], playback: { status: 'PLAYABLE', play_uri: 'spotify:nl:titel' } }] } };
     if (w === 'vidiq_instagram_my_account_analytics') throw { code: 'tool_error', message: 'no account' };
     if (/^(?:start|stop|restart|create|shutdown)_/.test(w) && s.startsWith('Next')) return { payload: e.confirmation_id ? { status: 'ok' } : { status: 'needs_confirmation', confirmation_id: 'c1', description: 'Neustart des Servers Alpha' } };
     return { payload: daten[w] || { status: 'ACCEPTED' } } } };
@@ -54,6 +56,8 @@ module.exports = opt => {
     soundButton: async p => { if (!opt.tonknopf) return false; const b = document.createElement('button'); b.textContent = 'Ton'; b.id = 'claudeton'; b.style.cssText = 'width:44px;height:44px'; b.onclick = () => { tts.offen = !tts.offen; ton.forEach(f => f({ drawn: true, on: tts.offen })) }; p.append(b); ton.forEach(f => f({ drawn: true, on: false })); return true }
   };
   self.ttsAttrappe = tts;
+  /* Bildschirm wach halten: im echten Betrachter verboten */
+  Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { if (opt.schirm === false) throw new DOMException('Verboten', 'NotAllowedError'); return { addEventListener() { }, release: async () => { } } } } });
   /* Gehör: jeder Start nimmt den nächsten Satz aus der Warteschlange. „!not-allowed“ löst einen Fehler aus. */
   self.satz = []; self.ohren = 0;
   if (opt.sr !== false) self.SpeechRecognition = self.webkitSpeechRecognition = class {

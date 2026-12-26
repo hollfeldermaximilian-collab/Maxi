@@ -16,6 +16,6 @@ if '--pruefe' in sys.argv:
     innen = ('\nself.__orion={bord,bord1,klar,nachVorn,datumAus,dauerAus,frage,halt,LISTEN,E,B,sichere,hauptsatz,frageSatz,botschaft,sprechbar,satzEnden,geduld,'
              'verbinde,REGELN,tick,mitteile,kontakte,aufgaben,fristen,erinnerungen,routinen,buchungen,gedaechtnis,alarme,mundZu,'
              'get dialog(){return dialog},set dialog(v){dialog=v},get zuletzt(){return zuletzt},set zuletzt(v){zuletzt=v},get thema(){return thema},set thema(v){thema=v},get zuege(){return zuege},'
-             'blatt,farben,neuesGespraech,get seitZ(){return seitZ},set seitZ(v){seitZ=v},get rest(){return offenerRest},set rest(v){offenerRest=v},get frei(){return frei},get hoert(){return hoert},get tts(){return tts}};')
+             'blatt,farben,neuesGespraech,SAGEN,get seitZ(){return seitZ},set seitZ(v){seitZ=v},get rest(){return offenerRest},set rest(v){offenerRest=v},get frei(){return frei},get hoert(){return hoert},get tts(){return tts}};')
     (hier / 'test' / 'seite.html').write_text(seite(innen), encoding='utf-8')
 print(len((hier.parent / 'index.html').read_bytes()), 'Bytes')

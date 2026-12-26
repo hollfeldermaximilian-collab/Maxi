@@ -53,6 +53,6 @@ const zeigLaut=()=>{const b=$('laut'),an=!stumm();b.replaceChildren(icon(an?'lau
 /* Safari gibt die Gerätestimme erst nach einer Berührung frei */
 let entsperrt=false;addEventListener('pointerdown',()=>{if(entsperrt)return;entsperrt=true;if(self.speechSynthesis&&E.vorlesen&&!speechSynthesis.speaking){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}},{capture:true});
 /* Bildschirm wach halten, solange gesprochen, mitgeschrieben oder gezählt wird */
-let sperre=null,wachWunsch=false;
-async function wachBleiben(){wachWunsch=frei||!!mitschrift||wach||laufende().length>0;if(!wachWunsch)return wachAus();if(sperre||document.hidden)return;try{sperre=await navigator.wakeLock?.request('screen')||null;sperre?.addEventListener('release',()=>sperre=null)}catch{sperre=null}}
+let sperre=null,wachWunsch=false,wachNein=!navigator.wakeLock||document.featurePolicy?.allowsFeature?.('screen-wake-lock')===false;
+async function wachBleiben(){wachWunsch=frei||!!mitschrift||wach||laufende().length>0;if(!wachWunsch)return wachAus();if(wachNein||sperre||document.hidden)return;try{sperre=await navigator.wakeLock.request('screen')||null;sperre?.addEventListener('release',()=>sperre=null)}catch(e){sperre=null;if(e?.name==='NotAllowedError'&&!document.hidden)wachNein=true}}
 function wachAus(){const s=sperre;sperre=null;s?.release?.().catch?.(()=>{})}

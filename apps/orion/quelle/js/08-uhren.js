@@ -2,9 +2,11 @@
 const gemeldet=new Set(),alarme=new Map(),stoppuhr={an:0,summe:0,...lies('stoppuhr',{})};let alarmUhr=0,alarmMal=0;
 const laufende=()=>erinnerungen.items.filter(r=>r.art==='timer'&&!alarme.has(r.id)).sort((a,b)=>(a.pausiert||a.faellig-Date.now())-(b.pausiert||b.faellig-Date.now()));
 /* einmal gesagt genügt, danach nur noch der Knopf */
-const klingelHinweis=()=>{const n=lies('klingel',0);leg('klingel',n+1);return n<2?' Klingeln kann ich nur, solange ich offen bin. Der Knopf legt es zusätzlich in Ihren Kalender, der weckt immer.':''};
+const schlaeftEin=()=>MOBIL&&wachNein,klingelHinweis=()=>{const n=lies('klingel',0);leg('klingel',n+1);return n<2?` Klingeln kann ich nur, solange ich offen bin${schlaeftEin()?' und der Bildschirm an ist':''}. Der Knopf legt es zusätzlich in Ihren Kalender, der weckt immer.`:''};
+/* auf dem Handy sperrt sich der Bildschirm von selbst, dann ruht auch die Seite */
+const timerHinweis=()=>{const n=lies('timerhinweis',0);leg('timerhinweis',n+1);return n<2?' Lassen Sie den Bildschirm an, sonst klingelt es erst, wenn Sie zurückkommen.':''};
 function stelle(text,wann,art='erinnerung',dauer=0){darf(2);const r=erinnerungen.setze({text,faellig:wann,art,...(dauer?{dauer}:{})}),d=new Date(wann);merkZuletzt(art,erinnerungen,r);
- if(art==='timer'){thema={zeit:Date.now(),f:r=>dauerAus(' '+r)?bord1('timer '+r.replace(/^(?:noch\s+)?(?:einen?|den)\s+(?:weiteren\s+)?/i,''),r):undefined};insel();return`${text==='Timer'?'Timer':gross(text)}, ${sagDauer(dauer)}. Läuft.`}
+ if(art==='timer'){thema={zeit:Date.now(),f:r=>dauerAus(' '+r)?bord1('timer '+r.replace(/^(?:noch\s+)?(?:einen?|den)\s+(?:weiteren\s+)?/i,''),r):undefined};insel();const lang=schlaeftEin()&&dauer>4e4;if(lang&&dauer>=3e5)kalenderTat({name:gross(text),d},'Auch in den Kalender');return`${text==='Timer'?'Timer':gross(text)}, ${sagDauer(dauer)}. Läuft.`+(lang?timerHinweis():'')}
  const weit=wann-Date.now()>12e5;if(weit)kalenderTat({name:text,d},'Auch in den Kalender');const w=wannSatz(d);return(art==='wecker'?`Wecker steht auf ${inTagen(d)?amTag(d)+', ':''}${uhrS(d)}.`:`${gross(text)}: Ich erinnere Sie ${wann-Date.now()<36e5?'in '+dativ(sagDauer(wann-Date.now())):w}.`)+(weit?klingelHinweis():'')}
 const timerFinden=n=>{const l=laufende(),q=n?.toLowerCase().trim();if(!q&&zuletzt?.art==='timer'&&Date.now()-zuletzt.zeit<3e5){const j=l.find(r=>r.id===zuletzt.v.id);if(j)return j}return q?l.find(r=>r.text.toLowerCase().includes(q)||q.includes(r.text.toLowerCase()))||(l.length===1?l[0]:null):l[0]};
 const restVon=r=>r.pausiert||r.faellig-Date.now();
@@ -37,7 +39,7 @@ function routinenPruefen(){if(E.pause||E.stufe<4||E.modus==='schlaf')return;cons
  else mitteile({id:`r-${r.id}-${h}`,text:r.text,quelle:'Routine, wartet auf Ihren Start',rang:1,start:r.text})}}
 
 /* Mitteilungen: eine Meldung je Anlass */
-const mitteile=m=>{m.id=m.id.replace(/[^\w-]/g,'-');const da=mitteilungen.items.find(v=>v.id===m.id);if(da||lies('mgesehen',[]).includes(m.id)||E.pause)return;leg('mgesehen',[...lies('mgesehen',[]),m.id].slice(-400));const{still,...k}=m;mitteilungen.setze({rang:1,neu:true,...k});if(!still&&E.modus!=='schlaf'&&B.z==='ruhe'&&!frei&&!dialog&&!('b'in B&&B.b==='Mitteilungen')){klang(...TON.fertig);welle(0);toast(m.text,'Ansehen',()=>blatt('Mitteilungen'))}};
+const mitteile=m=>{m.id=m.id.replace(/[^\w-]/g,'-');const da=mitteilungen.items.find(v=>v.id===m.id);if(da||lies('mgesehen',[]).includes(m.id)||E.pause)return;leg('mgesehen',[...lies('mgesehen',[]),m.id].slice(-400));const{still,...k}=m;mitteilungen.setze({rang:1,neu:true,...k});if(!still&&E.modus!=='schlaf'&&B.z==='ruhe'&&!frei&&!dialog&&!('n'in B)&&!('b'in B&&B.b==='Mitteilungen')){klang(...TON.fertig);welle(0);toast(m.text,'Ansehen',()=>blatt('Mitteilungen'))}};
 const anMich=t=>`https://wa.me/${E.wa?wa(E.wa):''}?text=${encodeURIComponent(t)}`;
 let akku=null;
 function akkuMelden(){if(akku&&E.m.akku&&!akku.charging&&akku.level<=.2)mitteile({id:`akku-${iso(jetzt())}-${akku.level<=.1?10:20}`,text:`Der Akku dieses Geräts steht bei ${Math.round(akku.level*100)} Prozent. Ein Ladekabel wäre jetzt keine schlechte Gesellschaft.`,quelle:'Akku'})}

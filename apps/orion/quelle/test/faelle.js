@@ -35,9 +35,9 @@ module.exports = [
   // Zusammen
   ['dolmetscher englisch', '.'], ['dolmetscher aus', nix], ['wie wird das wetter morgen', '.'], ['lagebericht', '.'], ['wochenvorschau', '.'], ['gute nacht', '.'],
   // An Claude
-  ['erklär mir wie eine wärmepumpe funktioniert', claude], ['was hältst du von elektroautos', claude], ['schreib mir ein gedicht über den herbst', claude], ['setz eine kündigung für meinen handyvertrag auf', claude], ['wer hat die glühbirne erfunden', claude], ['was soll ich heute kochen', claude], ['wie lerne ich schneller', claude], ['warum ist der himmel blau', claude], ['hilf mir bei meiner bewerbung', claude], ['was ist der sinn des lebens', '.'], ['wie alt ist der papst', claude], ['ich bin traurig', claude], ['wie mache ich pfannkuchen', claude],
+  ['erklär mir wie eine wärmepumpe funktioniert', claude], ['was hältst du von elektroautos', claude], ['schreib mir ein gedicht über den herbst', claude], ['setz eine kündigung für meinen handyvertrag auf', claude], ['wer hat die glühbirne erfunden', claude], ['was soll ich heute kochen', claude], ['wie lerne ich schneller', claude], ['warum ist der himmel blau', claude], ['hilf mir bei meiner bewerbung', claude], ['was ist der sinn des lebens', '^null$'], ['wie alt ist der papst', claude], ['ich bin traurig', claude], ['wie mache ich pfannkuchen', claude],
   // Zwei Bitten
   ['setz milch auf die einkaufsliste und stell einen timer auf fünf minuten', 'Milch[\\s\\S]*(fünf|5)', "O.aufgaben.items.some(a=>a.text==='Milch'&&!a.erledigt)&&O.erinnerungen.items.some(e=>e.art==='timer')"], ['wie spät ist es und was steht morgen an', '14 Uhr[\\s\\S]*'],
   // Korrekturen und Folgefragen
-  ['timer auf zehn minuten ⏎ nein auf fünfzehn', 'fünfzehn|15'], ['was steht morgen an ⏎ und übermorgen', '.'], ['wie spät ist es in tokio ⏎ und in london', '13 Uhr'], ['wie bitte', '.'], ['noch mal', '.'],
+  ['timer auf zehn minuten ⏎ nein auf fünfzehn', 'fünfzehn|15'], ['was steht morgen an ⏎ und übermorgen', '.'], ['wie spät ist es in tokio ⏎ und in london', '13 Uhr'], ['wie bitte', 'Dolmetscher beendet'], ['noch mal', 'Dolmetscher beendet'],
 ];
