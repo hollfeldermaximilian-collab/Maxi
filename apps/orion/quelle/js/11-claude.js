@@ -18,7 +18,7 @@ NOTFALL: zuerst die 112 nennen und den Anruf anbieten.
 MODUS: ${M[0]}. ${M[2]}
 BERECHTIGUNG: Stufe ${E.stufe}, ${STUFEN[E.stufe][0]}.
 STAND: ${lang(jetzt())}, ${Intl.DateTimeFormat().resolvedOptions().timeZone}.${E.name?` Der Nutzer heißt ${E.name}.`:''}${E.ort?` Wohnort ${E.ort}.`:''}
-KONTAKTE: ${kontakte.items.map(k=>k.name+(k.spitz?` (${k.spitz})`:'')).join(', ')||'keine'}
+${entwurf&&Date.now()-entwurf.zeit<9e5?`OFFENER ENTWURF, noch nicht abgeschickt, ${entwurf.an?'an '+entwurf.an:'„'+entwurf.titel+'“'}: „${String(entwurf.text).slice(0,4000)}“ Änderungswünsche dazu führst du aus, indem du ${entwurf.an?'nachricht_schreiben':'schreiben_aufsetzen'} mit dem vollständigen neuen Text aufrufst.\n`:''}KONTAKTE: ${kontakte.items.map(k=>k.name+(k.spitz?` (${k.spitz})`:'')).join(', ')||'keine'}
 GEDÄCHTNIS: ${nenn(gedaechtnis.items.slice(-80),g=>g.text+(g.sicher===false?' (nur vermutet)':''))}
 ENTSCHEIDUNGEN: ${nenn(entscheidungen.items.slice(-15),d=>`${d.text}, weil ${d.grund||'ohne Grund vermerkt'}`)}
 AUFGABEN: ${nenn(offenL(),v=>v.text+(v.projekt?` [${v.projekt}]`:'')+(v.frist?` bis ${v.frist}`:''))}
@@ -79,11 +79,11 @@ async function frage(text,o={}){text=String(text||'').trim();const bild=bildDate
  halt();const n=nr;bildDatei=null;$('foto').classList.remove('an');text=text||'Was ist auf diesem Bild zu sehen?';
  const d0=dialog,k0=[...$('log').querySelectorAll('.karte')],t0=$('tat').firstChild;uhrAnzeige=null;neuerZug(text,bild&&URL.createObjectURL(bild));funde=[];offenerRest='';
  const M=strom=mund(n,zug.u),da=()=>n===nr,aufraeumen=()=>{const bleibt=dialog&&dialog===d0;if($('tat').firstChild===t0&&t0){if(bleibt){if(!$('log').querySelector('.karte'))$('log').append(...k0)}else tat()}};
- try{let r=bild?null:(o.f||(()=>bord(text)))();if(r?.then){if(B.z!=='denkt')setz('denkt');r=await r;if(!da())return}
+ try{let r=bild?null:(o.f||(()=>bord(text)))();if(r?.then){if(B.z!=='denkt')setz('denkt');r=await r}if(!da())return;
   aufraeumen();if(r!=null&&!offenerRest)return await liefere(n,text,r,M);
   await denke(n,offenerRest||text,M,bild,offenerRest?(r?.text||r||''):'',text)}
  catch(e){if(!da()||e?.code==='cancelled')return;aufraeumen();await liefere(n,text,fehlerSatz(e),M)}}
-async function liefere(n,text,r,M){const o=typeof r==='object'?r:{text:String(r)};if(!o.text){if(!$('log').querySelector('.karte')&&!('a'in B))geh('zentrale');setz('ruhe');nachRede(n);return}
+async function liefere(n,text,r,M){if(n!==nr)return;const o=typeof r==='object'?r:{text:String(r)};if(!o.text){if(!$('log').querySelector('.karte')&&!('a'in B))geh('zentrale');setz('ruhe');nachRede(n);return}
  if(o.sprache)M.sprache(o.sprache);let t=o.text;if(o.nach){M.setz(t+' ');ctl=new AbortController();const w=await o.nach(ctl.signal).catch(()=>'');if(n!==nr)return;if(w)t+=' '+w}
  M.ende(t);if(!o.geheim){letzteAntwort=t;merkZug(text,t)}$('ansage').textContent=t;quellen(funde)}
 /* für Knöpfe: wie gesprochen behandeln */
@@ -99,9 +99,9 @@ async function denke(n,text,M,bild,vorher,ganz){const da=()=>n===nr;
  dazu=t=>{if(!da())return;werk++;const r=rest().trim();fest+=(r?r+' ':'')+t.trim()+' ';ab=alt.length;zeig()};
  clearTimeout(fuell);if(!getippt&&!vorher)fuell=setTimeout(()=>{if(da()&&!kam)M.zwischen(reihum('fuell',['Einen Moment.','Ich denke nach.','Augenblick.','Moment, bitte.','Dazu gleich.']))},1300);
  const netz=!bild&&grenzen.webSearch&&AKTUELL.test(text)&&!TUT.test(text),o={cache:false,effort:'low',signal:c.signal,onText:({text:t})=>{if(!da())return;if(t.length<alt.length||!t.startsWith(alt)){const r=rest().trim();if(r)fest+=r+' ';ab=0}alt=t;zeig()}};
- if(netz){setz('denkt','Ich sehe nach');o.webSearch=true}else if(grenzen.tools){o.tools=werkzeuge().slice(0,grenzen.tools.maxCount||20);if(!bild&&KNAPP.test(text)&&text.split(' ').length<26&&stufeDa('quick')){o.modelTier='quick';delete o.effort}}else if(grenzen.webSearch&&!bild)o.webSearch=true;if(bild)o.images=[bild];
+ if(netz){setz('denkt','Ich sehe nach');o.webSearch=true}else if(grenzen.tools){o.tools=werkzeuge().slice(0,grenzen.tools.maxCount||32);if(!bild&&KNAPP.test(text)&&text.split(' ').length<26&&stufeDa('quick')){o.modelTier='quick';delete o.effort}}else if(grenzen.webSearch&&!bild)o.webSearch=true;if(bild)o.images=[bild];
  const fragen=[{role:'user',content:regeln()},...zuege.slice(-16),{role:'user',content:vorher?`${ganz}\n\n(Schon erledigt und gesagt: „${vorher}“ Offen ist nur noch: ${text})`:text}];
- try{let r;for(let i=0;;i++){try{r=await sample(fragen,o);break}catch(e){if(i>1||!da()||kam||/^(?:cancelled|not_granted|sampling_disabled|rate_limited|session_expired|refused|image_rejected)$/.test(e.code))throw e;if(o.modelTier)delete o.modelTier;else if(o.tools&&/tool/.test(e.code||''))delete o.tools;else if(o.webSearch){delete o.webSearch;if(grenzen.tools)o.tools=werkzeuge().slice(0,grenzen.tools.maxCount||20)}else if(i>0)throw e}}
+ try{let r;for(let i=0;;i++){try{r=await sample(fragen,o);break}catch(e){if(i>1||!da()||kam||/^(?:cancelled|not_granted|sampling_disabled|rate_limited|session_expired|refused|image_rejected)$/.test(e.code))throw e;if(o.modelTier)delete o.modelTier;else if(o.tools&&/tool/.test(e.code||''))delete o.tools;else if(o.webSearch){delete o.webSearch;if(grenzen.tools)o.tools=werkzeuge().slice(0,grenzen.tools.maxCount||32)}else if(i>0)throw e}}
   if(!da())return;letzte=(performance.now()-t0)/1e3;funde.push(...r.sources||[]);await liefere(n,ganz,sauber(stand()).trim()||(LESBAR.test(r.text||'')?sauber(r.text).trim():werk?'Erledigt.':FEHLER.empty_completion),M);zeigSysteme()}
  catch(e){if(!da()||e.code==='cancelled')return;if(/not_granted|sampling_disabled/.test(e.code)){sample=null;zeigSysteme()}if(/rate_limited|not_granted|session/.test(e.code||''))setzFrei(false);await liefere(n,ganz,(stand().trim()?stand().trim()+' ':e.text?sauber(e.text)+' ':'')+fehlerSatz(e),M)}
  finally{if(da())dazu=null}}
@@ -120,7 +120,7 @@ async function uebertrage(text){if(/^(?:(?:beende?|stoppe?|schalte)? ?(?:den )?(
 let mitschrift=null;const MENDE=/[\s,.]*\b(?:(?:und )?(?:die |das |unsere )?(?:mitschrift|protokoll|aufnahme|diktat) (?:beenden|beendet|ende|stopp?en|stopp|aus|fertig)|(?:beende|stoppe?) (?:bitte )?(?:die |das )?(?:mitschrift|protokoll|aufnahme|diktat))[.!]?\s*$/i;
 function mitschriftAn(){if(!ohrDa())return'Zum Mitschreiben brauche ich das Mikrofon, und das ist in dieser Ansicht nicht frei.';mitschrift={teile:[],seit:Date.now()};setzFrei(true);insel();return'Ich schreibe mit. Ton zeichne ich nicht auf, sagen Sie den anderen dennoch Bescheid. Am Ende genügt: „Mitschrift beenden“.'}
 function mitGehoert(t){const m=t.match(MENDE),x=m?t.slice(0,m.index).trim():t.trim();if(x){mitschrift.teile.push(gross(x));zeigMit()}if(m)mitschriftAus()}
-function zeigMit(){if(B.s!=='gespraech'||!zug?.mit){neuerZug('');zug.mit=true}zug.u.setz(mitschrift.teile.slice(-6).join('. ')+'.');zug.u.alles();buehneM.scrollTop=1e6}
+function zeigMit(live=''){if(B.s!=='gespraech'||!zug?.mit){neuerZug('');zug.mit=true}const f=mitschrift.teile.slice(-6).join('. ');zug.u.setz((f?f+'. ':'')+(live?gross(live):''));zug.u.alles();buehneM.scrollTop=1e6}
 function mitschriftAus(){if(!mitschrift)return'Es läuft keine Mitschrift.';const text=mitschrift.teile.join('.\n'),min=Math.max(1,Math.round((Date.now()-mitschrift.seit)/6e4));mitschrift=null;setzFrei(false);insel();frage2('Mitschrift beenden',async()=>{if(!text)return'Es war nichts zu hören, das sich festhalten ließe.';
   const zeigText=(titel,t)=>{karte('',person(titel,`${min} ${min===1?'Minute':'Minuten'}, ${text.split(/\s+/).length} Wörter`),el('p',{class:'klein',style:'white-space:pre-wrap;max-height:240px;overflow:auto',text:t}));tat({text:ablage?'Als Datei sichern':'Kopieren',zeichen:'akte',klick:()=>sichereDatei(`mitschrift-${iso(jetzt())}.txt`,t+'\n\nWortlaut\n'+text)})};
   if(!sample){zeigText('Mitschrift',text);return'Hier ist der Wortlaut. Zum Zusammenfassen bräuchte ich Claude.'}

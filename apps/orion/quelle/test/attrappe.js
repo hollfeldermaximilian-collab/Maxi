@@ -12,7 +12,7 @@ module.exports = opt => {
     L[P + 'buchungen'] = { b1: { zweck: 'Lebensmittel', betrag: 62.4, kat: 'Essen', datum: tag(0), zeit: 1 }, b2: { zweck: 'Bahnticket', betrag: 29, kat: 'Mobilität', datum: tag(0), zeit: 2 } };
     L[P + 'verlauf'] = { g1: { titel: 'Reise nach Wien planen', zuege: [{ role: 'user', content: 'Reise nach Wien planen' }, { role: 'assistant', content: 'Drei Tage genügen.' }], zeit: Date.now() - 9e7 } };
   }
-  self.anfragen = []; self.mcpRufe = []; self.gesagt = []; self.speicher = L; self.fehler = {};
+  self.anfragen = []; self.zeiten = []; self.sampleEnde = 0; self.mcpRufe = []; self.gesagt = []; self.speicher = L; self.fehler = {};
   const sample = async (i, o = {}) => {
     anfragen.push({ i, o: Object.keys(o), stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name) });
     if (self.sampleFehler) throw self.sampleFehler;
@@ -23,7 +23,7 @@ module.exports = opt => {
     if (/Übersetz|übersetz/.test(f) && self.uebersetzung) t = self.uebersetzung;
     let v = '';
     for (const s of t.split(/(?<= )/)) { if (o.signal?.aborted) throw { code: 'cancelled' }; v += s; o.onText?.({ text: v, delta: s }); await new Promise(r => setTimeout(r, self.langsam ?? 6)) }
-    return { text: t, sources: o.webSearch ? [{ url: 'https://www.dwd.de/', title: 'DWD' }] : [] };
+    self.sampleEnde = performance.now(); return { text: t, sources: o.webSearch ? [{ url: 'https://www.dwd.de/', title: 'DWD' }] : [] };
   };
   sample.json = async (i, o) => { const r = await sample(i, o); return JSON.parse(r.text) };
   sample.limits = async () => ({ maxPromptBytes: 2e5, tools: { maxCount: 32 }, webSearch: { maxSearches: 5 }, images: { maxCount: 4, mediaTypes: ['image/jpeg', 'image/png'] } });
@@ -47,7 +47,7 @@ module.exports = opt => {
   let ts = [], ton = [];
   /* Die Stimme spricht Zeile für Zeile, wie die echte */
   const tts = {
-    reihe: [], add: async (l, o) => { if (self.ttsFehler) throw self.ttsFehler; for (const v of l) { gesagt.push(v.text); tts.reihe.push(v) } tts.opt = o; tts.los() },
+    reihe: [], add: async (l, o) => { if (self.ttsFehler) throw self.ttsFehler; for (const v of l) { gesagt.push(v.text); zeiten.push(performance.now()); tts.reihe.push(v) } tts.opt = o; tts.los() },
     los() { if (tts.uhr) return; const v = tts.reihe.shift(); if (!v) { if (tts.an) { tts.an = false; ts.forEach(f => f({ state: 'idle', reason: 'completed' })) } return } if (!tts.an) { tts.an = true; ts.forEach(f => f({ state: 'speaking' })) } tts.lf?.forEach(f => f({ line: 0, id: v.id })); tts.uhr = setTimeout(() => { tts.uhr = 0; tts.los() }, self.redet ?? Math.min(400, v.text.length * 4)) },
     stop: async r => { clearTimeout(tts.uhr); tts.uhr = 0; tts.reihe = []; if (tts.an) { tts.an = false; ts.forEach(f => f({ state: 'idle', reason: r || 'stopped' })) } },
     onState: f => { ts.push(f) }, onLine: f => { (tts.lf ??= []).push(f) }, onPosition() { }, onSound: f => { ton.push(f) }, languages: () => ['de', 'en', 'es', 'fr', 'it'], voices: () => ['buttery', 'airy', 'glassy', 'rounded'],
@@ -57,7 +57,7 @@ module.exports = opt => {
   /* Gehör: jeder Start nimmt den nächsten Satz aus der Warteschlange. „!not-allowed“ löst einen Fehler aus. */
   self.satz = []; self.ohren = 0;
   if (opt.sr !== false) self.SpeechRecognition = self.webkitSpeechRecognition = class {
-    start() { ohren++; self.ohrLang = this.lang; const s = satz.shift(); this.t = setTimeout(() => { if (!s) return; if (s[0] === '!') { this.onerror?.({ error: s.slice(1) }); this.onend?.(); return } const w = s.split(' '); let i = 0; const teil = () => { i++; const f = i >= w.length; this.onresult?.({ results: [Object.assign([{ transcript: w.slice(0, i).join(' ') }], { isFinal: f })] }); if (!f) this.t = setTimeout(teil, self.wortpause ?? 40) }; teil() }, self.pause ?? 200) }
+    start() { ohren++; self.ohrLang = this.lang; let s = satz.shift(); const los = () => { s ??= satz.shift(); if (!s) { this.t = setTimeout(los, 60); return } if (s[0] === '!') { this.onerror?.({ error: s.slice(1) }); this.onend?.(); return } const w = s.split(' '); let i = 0; const teil = () => { i++; const f = i >= w.length; if (f) self.ohrFertig = performance.now(); this.onresult?.({ results: [Object.assign([{ transcript: w.slice(0, i).join(' ') }], { isFinal: f })] }); if (!f) this.t = setTimeout(teil, self.wortpause ?? 40) }; teil() }; this.t = setTimeout(los, self.pause ?? 200) }
     stop() { clearTimeout(this.t); setTimeout(() => this.onend?.(), 20) } abort() { clearTimeout(this.t) }
   }; else { delete self.SpeechRecognition; delete self.webkitSpeechRecognition; try { Object.defineProperty(self, 'webkitSpeechRecognition', { value: undefined, configurable: true }); Object.defineProperty(self, 'SpeechRecognition', { value: undefined, configurable: true }) } catch { } }
   navigator.getBattery = async () => ({ level: opt.akku ?? .64, charging: false, addEventListener() { } });

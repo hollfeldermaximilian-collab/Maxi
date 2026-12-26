@@ -1,14 +1,14 @@
 /* Bild: eine einzige Form, ein Ring aus federnden Strichen. Zustände ändern nur seine Bewegung. */
 const cv=$('bild'),x=cv.getContext('2d'),T=Math.PI*2,N=84,NAME='ORION';
-let W=0,H=0,amp=0,stoss=0,atem=null,restBogen=1,bogen=1,boot=ruhig?1:0,O={x:0,y:0,r:0},schrift='sans-serif',ink='255,255,255',akz='106,168,255',kopf=0,licht=0;
+let W=0,H=0,amp=0,stoss=0,atem=null,restBogen=1,bogen=1,boot=ruhig?1:0,O={x:0,y:0,r:0},schrift='Inter,-apple-system,system-ui,sans-serif',ink='255,255,255',akz='106,168,255',kopf=0,licht=0;
 const seg=[...Array(N)].map(()=>({h:0,v:0,l:0})),wellen=[];
 const mass=()=>{const d=Math.min(devicePixelRatio||1,2.5),b=$('app');W=b.offsetWidth;H=b.offsetHeight;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0)};
 const farben=()=>{const l=E.ansicht==='hell'||E.ansicht==='auto'&&matchMedia('(prefers-color-scheme:light)').matches;document.documentElement.dataset.a=l?'hell':'';ink=l?'17,17,19':'255,255,255';akz=l?'31,105,214':'106,168,255';document.querySelector('meta[name=theme-color]').content=l?'#f5f5f7':'#000000';zeichne()};
 addEventListener('resize',()=>{mass();zeichne()});
-document.fonts?.load('20px Michroma').then(()=>{schrift='Michroma';zeichne()}).catch(()=>{});
+document.fonts?.load('20px Michroma').then(l=>{if(l.length){schrift='Michroma,sans-serif';zeichne()}}).catch(()=>{});
 const weich=u=>u<0?0:u>1?1:1-(1-u)**4,ab=(a,b)=>{const d=Math.abs(((a-b)%T+T)%T);return Math.min(d,T-d)};
 const welle=a=>{if(!ruhig&&wellen.length<4)wellen.push({a,u:0})};
-function male(t,dt){const z=B.z,b=$('buehne'),r=b.getBoundingClientRect(),q=$('app').getBoundingClientRect(),s=q.width/W||1,ziel=Math.min(b.offsetWidth*.42,b.offsetHeight*.43,230),k=ruhig?1:Math.min(1,dt*8);
+function male(t,dt){const z=B.z,b=$('buehne'),r=b.getBoundingClientRect(),q=$('app').getBoundingClientRect(),s=q.width/W||1,ziel=Math.min(b.offsetWidth*.42,b.offsetHeight*.43,230),k=ruhig?1:Math.min(1,dt*13);
  O.x+=((r.left-q.left)/s+b.offsetWidth/2-O.x)*(O.r?k:1);O.y+=((r.top-q.top)/s+b.offsetHeight/2-O.y)*(O.r?k:1);O.r+=(ziel-O.r)*(O.r?k:1);
  stoss*=Math.exp(-dt*4);amp+=((z==='spricht'?.42+.2*Math.abs(Math.sin(t*6.1)*Math.sin(t*2.3+1))+stoss*.7:z==='hoert'?.16+stoss:0)-amp)*Math.min(1,dt*(z==='spricht'?12:9));bogen+=(restBogen-bogen)*Math.min(1,dt*3);const luftholen=atem?atem(performance.now()):0;boot=Math.min(1,boot+dt/1.7);
  kopf+=dt*(z==='denkt'?4.4:z==='ruhe'?.32:.9);licht+=((z==='denkt'?1:0)-licht)*Math.min(1,dt*5);

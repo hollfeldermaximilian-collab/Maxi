@@ -2,13 +2,16 @@
 const norm=n=>{let d=String(n).replace(/[^\d+]/g,'').replace(/^00/,'+');if(/^0\d/.test(d))d='+49'+d.slice(1);return d};
 const wa=n=>norm(n).replace('+',''),kurz=n=>norm(n).length<7;
 /* zum Vorlesen in Zweiergruppen */
-const sagNummer=n=>{let d=norm(n),v='';if(kurz(n))return d.split('').join(' ');if(d.startsWith('+49')){d='0'+d.slice(3)}else if(d.startsWith('+')){v='plus '+d.slice(1,3)+', ';d=d.slice(3)}const k=/^01[5-7]/.test(d)?4:Math.min(4,d.length>9?4:3);return v+d.slice(0,k).split('').join(' ')+', '+(d.slice(k).match(/\d{1,2}/g)||[]).join(' ')};
+const sagNummer=n=>{let d=norm(n),v='';if(kurz(n))return d.split('').join(' ');if(d.startsWith('+49')){d='0'+d.slice(3)}else if(d.startsWith('+')){v='plus '+d.slice(1,3)+', ';d=d.slice(3)}const k=/^01[5-7]/.test(d)?4:Math.min(4,d.length>9?4:3),g=[d.slice(0,k)];for(let q=d.slice(k);q;){const n=q.length<5?q.length:q.length===8?4:3;g.push(q.slice(0,n));q=q.slice(n)}return v+g.map(x=>x.split('').join(' ')).join(', ')},zeigNummer=n=>sagNummer(n).replace(/^plus (\d\d), /,'+$1  ').replace(/(\d) (?=\d)/g,'$1').replace(/,/g,'').replace(/ {2}/,' ');
 const GLEICH=[['papa','vater','vati','papi','dad','paps'],['mama','mutter','mutti','mami','mum'],['oma','großmutter','omi'],['opa','großvater','opi'],['bruder','bruderherz'],['schwester','schwesterherz'],['chef','chefin','boss']];
 const NOTRUF={polizei:['Polizei','110'],feuerwehr:['Feuerwehr','112'],krankenwagen:['Rettungsdienst','112'],rettungsdienst:['Rettungsdienst','112'],notarzt:['Rettungsdienst','112'],notruf:['Notruf','112'],'ärztlichen bereitschaftsdienst':['Ärztlicher Bereitschaftsdienst','116117'],bereitschaftsdienst:['Ärztlicher Bereitschaftsdienst','116117'],telefonseelsorge:['Telefonseelsorge','08001110111'],sperrnotruf:['Sperr-Notruf','116116']};
+/* bundesweite Nummern, die man unter vielen Namen kennt */
+const NOTRUF2=[[/^(?:(?:kassen)?ärztlich\w*|zahn)?\s*(?:bereitschaftsdienst|notdienst)$/,'Ärztlicher Bereitschaftsdienst','116117'],[/^(?:kinder[- ]?(?:und jugend)?telefon|nummer gegen kummer|sorgentelefon)$/,'Nummer gegen Kummer','116111'],[/^(?:hilfetelefon|hilfetelefon gewalt gegen frauen|frauennotruf)$/,'Hilfetelefon Gewalt gegen Frauen','116016'],[/^(?:weißer? ring\w*|opfertelefon)$/,'Weißer Ring','116006'],[/^(?:karten?sperrung|sperrhotline|kartensperre)$/,'Sperr-Notruf','116116']];
 const ohneArtikel=s=>String(s||'').trim().replace(/^(?:mein|meine|meinen|meiner|meinem|unser|unsere|unseren|den|die|der|das|dem|ein|eine|einen|einem|einer)\s+/i,'');
 /* „onkel klaus“ getippt heißt Onkel Klaus */
 const namen=s=>String(s||'').split(' ').map(w=>/^(?:von|vom|der|die|das|dem|den|und|aus|zu|van|de|bei)$/i.test(w)?w:gross(w)).join(' ');
-function finde(s){const q=ohneArtikel(String(s||'').toLowerCase());if(!q)return[];if(NOTRUF[q])return[{name:NOTRUF[q][0],nummer:NOTRUF[q][1],fest:1}];
+const dativ=s=>s.replace(/\beine (?=Stunde|Minute|Sekunde|Woche)/g,'einer ').replace(/\bein (?=Tag|Monat|Jahr)/g,'einem ').replace(/\b(Tage|Monate|Jahre)\b/g,'$1n');
+function finde(s){const q=ohneArtikel(String(s||'').toLowerCase());if(!q)return[];const fest=NOTRUF[q]||NOTRUF2.find(v=>v[0].test(q))?.slice(1);if(fest)return[{name:fest[0],nummer:fest[1],fest:1}];
  const g=GLEICH.find(a=>a.includes(q))||[q],n=k=>[k.name,...(k.spitz||'').split(',')].map(v=>v.trim().toLowerCase()).filter(Boolean);
  let e=kontakte.items.filter(k=>n(k).some(v=>g.includes(v)));if(e.length)return e;e=kontakte.items.filter(k=>n(k).some(v=>v.split(/[\s-]/).includes(q)||q.length>2&&v.startsWith(q)));if(e.length)return e;
  /* Hörfehler: Lisa, Liza, Lissa */
