@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Setzt Orion aus den Quellen zu einer einzigen Seite zusammen.
+
+python3 bau.py           schreibt ../index.html
+python3 bau.py --pruefe  schreibt zusaetzlich test/seite.html, dort sind die inneren Funktionen fuer die Tests erreichbar
+"""
+import pathlib, sys
+hier = pathlib.Path(__file__).parent
+lies = lambda p: (hier / p).read_text(encoding='utf-8')
+js = '\n'.join(p.read_text(encoding='utf-8').strip() for p in sorted((hier / 'js').glob('*.js')))
+assert '</script' not in js.lower()
+def seite(zusatz=''):
+    return lies('kopf.html').rstrip() + '\n<script>\n{\n' + js + zusatz + '\n}\n</script>' + '\n' + lies('hot.html').strip() + '\n'
+(hier.parent / 'index.html').write_text(seite(), encoding='utf-8')
+if '--pruefe' in sys.argv:
+    innen = ('\nself.__orion={bord,bord1,klar,nachVorn,datumAus,dauerAus,frage,halt,LISTEN,E,B,sichere,hauptsatz,frageSatz,sprechbar,satzEnden,geduld,'
+             'verbinde,REGELN,tick,mitteile,kontakte,aufgaben,fristen,erinnerungen,routinen,buchungen,gedaechtnis,alarme,mundZu,'
+             'get dialog(){return dialog},set dialog(v){dialog=v},get zuletzt(){return zuletzt},set zuletzt(v){zuletzt=v},get thema(){return thema},set thema(v){thema=v},get zuege(){return zuege},'
+             'get rest(){return offenerRest},set rest(v){offenerRest=v},get frei(){return frei},get hoert(){return hoert},get tts(){return tts}};')
+    (hier / 'test' / 'seite.html').write_text(seite(innen), encoding='utf-8')
+print(len((hier.parent / 'index.html').read_bytes()), 'Bytes')

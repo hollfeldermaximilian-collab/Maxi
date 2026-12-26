@@ -3,7 +3,7 @@ const cv=$('bild'),x=cv.getContext('2d'),T=Math.PI*2,N=84,NAME='ORION';
 let W=0,H=0,amp=0,stoss=0,atem=null,restBogen=1,bogen=1,boot=ruhig?1:0,O={x:0,y:0,r:0},schrift='sans-serif',ink='255,255,255',akz='106,168,255',kopf=0,licht=0;
 const seg=[...Array(N)].map(()=>({h:0,v:0,l:0})),wellen=[];
 const mass=()=>{const d=Math.min(devicePixelRatio||1,2.5),b=$('app');W=b.offsetWidth;H=b.offsetHeight;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0)};
-const farben=()=>{const l=E.ansicht==='hell';document.documentElement.dataset.a=l?'hell':'';ink=l?'17,17,19':'255,255,255';akz=l?'31,105,214':'106,168,255';document.querySelector('meta[name=theme-color]').content=l?'#f5f5f7':'#000000';zeichne()};
+const farben=()=>{const l=E.ansicht==='hell'||E.ansicht==='auto'&&matchMedia('(prefers-color-scheme:light)').matches;document.documentElement.dataset.a=l?'hell':'';ink=l?'17,17,19':'255,255,255';akz=l?'31,105,214':'106,168,255';document.querySelector('meta[name=theme-color]').content=l?'#f5f5f7':'#000000';zeichne()};
 addEventListener('resize',()=>{mass();zeichne()});
 document.fonts?.load('20px Michroma').then(()=>{schrift='Michroma';zeichne()}).catch(()=>{});
 const weich=u=>u<0?0:u>1?1:1-(1-u)**4,ab=(a,b)=>{const d=Math.abs(((a-b)%T+T)%T);return Math.min(d,T-d)};

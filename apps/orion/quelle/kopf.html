@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Orion Assistent</title>
+<meta name="claude:search" content="Orion ist ein deutscher Sprachassistent: antippen, reden, Antwort hören. Er versteht rund hundert Arten von Befehlen sofort: Anrufe, WhatsApp, Termine, Wecker, Timer, Listen, Ausgaben, Rechnen, Musik, Server. Er fragt nach, lässt sich korrigieren, dolmetscht, schreibt Gespräche mit und beantwortet alles Übrige mit Claude. Schlicht in Schwarz, Weiß und Grau mit einem Ring, der sich beim Sprechen bewegt. Auch Sprachbot, Voice Assistant, Sekretär oder persönlicher Assistent genannt.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Michroma&display=swap">
+<style>
+:root{--bg:#000;--schein:#1f1f21;--ink:#fff;--matt:#9d9da5;--f1:#1c1c1e;--f2:#2c2c2e;--linie:rgba(255,255,255,.1);--akz:#6aa8ff;--rand:rgba(255,255,255,.17);--k:cubic-bezier(.32,.72,0,1);color-scheme:dark}
+:root[data-a=hell]{--bg:#f5f5f7;--schein:#fff;--ink:#111113;--matt:#65656c;--f1:#fff;--f2:#e9e9ec;--linie:rgba(0,0,0,.1);--akz:#1f69d6;--rand:rgba(0,0,0,.08);color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;letter-spacing:-.011em;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
+a{color:var(--akz)}
+:focus-visible{outline:2px solid var(--akz);outline-offset:3px}
+[hidden]{display:none!important}
+.nur-ohr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.rund{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;transition:transform .35s var(--k),background .3s}
+.rund.f{background:var(--f1);box-shadow:inset 0 0 0 .5px var(--rand)}
+.rund:active,.taste:active,#sprich:active,#neu:active,#insel:active{transform:scale(.94)}
+.rund svg.i{width:21px;height:21px}
+
+/* Bühne */
+#app{position:fixed;inset:0;transition:transform .5s var(--k),opacity .5s var(--k);display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);background:radial-gradient(90% 55% at 50% 0,var(--schein),transparent 72%)}
+#bild{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#app>*{width:100%;max-width:700px;margin-inline:auto}#app>#bild{max-width:none}
+header{position:relative;display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top,0px)) 16px 0;min-height:60px}
+#ton{display:grid;place-items:center;width:46px;height:46px}#ton.eigen>#tonplatz{width:44px;height:44px;display:grid;place-items:center}
+#laut.aus{color:var(--matt)}
+#insel{justify-self:center;display:inline-flex;align-items:center;gap:9px;height:44px;max-width:100%;padding:0 16px 0 13px;border-radius:22px;background:var(--f1);box-shadow:inset 0 0 0 .5px var(--rand);font-size:15px;transition:transform .35s var(--k),background .3s,color .3s;animation:insel .55s var(--k)}
+@keyframes insel{from{opacity:0;transform:scale(.6)}}
+#insel svg.i{width:18px;height:18px;color:var(--matt)}#insel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--matt)}#insel span:empty{display:none}#insel b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#insel.ruft{background:var(--ink);color:var(--bg);animation:ruft 1.1s var(--k) infinite alternate}#insel.ruft svg.i,#insel.ruft span{color:inherit}@keyframes ruft{to{transform:scale(1.05)}}
+#buehne{position:relative;height:min(50vh,520px);transition:height .6s var(--k)}
+body[data-s=gespraech] #buehne{height:min(33vh,330px)}body[data-t] #buehne{height:min(22vh,200px)}
+#kern{position:absolute;left:50%;top:50%;height:86%;max-width:86vw;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%)}
+main{position:relative;overflow:auto;overscroll-behavior:contain;padding:16px 24px 28px;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 18px,#000 calc(100% - 28px),transparent);mask:linear-gradient(transparent,#000 18px,#000 calc(100% - 28px),transparent)}
+main::-webkit-scrollbar,#inhalt::-webkit-scrollbar,#mrolle::-webkit-scrollbar{display:none}
+#ruhe{text-align:center}
+h1{margin:0;font-size:clamp(29px,8.4vw,40px);font-weight:700;letter-spacing:-.028em;line-height:1.1;text-wrap:balance}
+#hinweis{margin:12px auto 0;color:var(--matt);font-size:19px;line-height:1.35;max-width:30ch;min-height:2.7em;text-wrap:balance;transition:opacity .32s,transform .32s var(--k)}#hinweis.weg{opacity:0;transform:translateY(8px)}
+body[data-s=gespraech] #ruhe,body[data-s=zentrale] #log,body[data-z=hoert] #ruhe{display:none}
+#mitschrift{margin:0;text-align:center;font-size:27px;font-weight:600;line-height:1.26;letter-spacing:-.022em;text-wrap:balance}#mitschrift.lang{font-size:21px;line-height:1.36}
+#mitschrift:empty{display:none}#mitschrift.leer{color:var(--matt)}body[data-z=hoert] #mitschrift{padding-bottom:20px}
+#log{display:grid;gap:16px}
+#log>*{animation:auf .5s var(--k) both}@keyframes auf{from{opacity:0;transform:translateY(12px)}}
+body[data-z=hoert] #log>:not(.karte){display:none}
+.ich,.er{margin:0;text-align:center;text-wrap:balance}.ich{color:var(--matt);font-size:17px}.ich img{display:block;max-width:150px;max-height:150px;border-radius:18px;margin:0 auto 10px}
+.er{font-size:27px;font-weight:600;line-height:1.28;letter-spacing:-.022em;overflow-wrap:anywhere}.er.lang{font-size:21px;font-weight:500;line-height:1.42;letter-spacing:-.016em;text-align:left;text-wrap:pretty}.er:empty{display:none}
+.w{opacity:.3;transition:opacity .28s;white-space:pre-wrap}.w.an{opacity:1}
+.quellen{display:flex;flex-wrap:wrap;gap:0 16px;justify-content:center;font-size:15px}.quellen a{padding:10px 0;color:var(--matt)}
+.klein{font-size:15px;color:var(--matt)}
+.karte{display:grid;gap:12px;padding:18px;background:var(--f1);border-radius:26px;box-shadow:inset 0 0 0 .5px var(--rand)}.karte p{margin:0}
+.person{font-size:24px;font-weight:700;letter-spacing:-.024em;line-height:1.15}.person small{display:block;margin-top:4px;font-size:16px;font-weight:400;letter-spacing:-.01em;color:var(--matt)}.klein2{font-size:17px;font-weight:600;color:var(--matt)}
+.code{font:500 20px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.reihe{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center}.reihe:has(>.taste){gap:10px}
+.taste{min-height:50px;padding:0 20px;border-radius:25px;background:var(--f2);display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:600;text-decoration:none;color:var(--ink);transition:transform .35s var(--k)}
+.haupt{background:var(--ink);color:var(--bg)}
+.still{color:var(--akz);text-decoration:none;min-height:44px;display:inline-flex;align-items:center;font-size:16px;flex:none}
+.rest{font-size:64px;font-weight:300;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+
+/* Unten: ein Knopf. Braucht etwas Ihren Fingertipp, gleitet die weiße Pille herein. */
+#fuss{position:relative;padding:4px 16px max(24px,env(safe-area-inset-bottom,0px))}
+#lage{display:block;text-align:center;font-size:15px;color:var(--matt);padding:0 8px 12px}
+#leiste{display:flex;align-items:center;justify-content:center;height:88px}
+#tat{width:0;opacity:0;overflow:hidden;transition:width .5s var(--k),opacity .3s,margin .5s var(--k)}#tat .taste{width:100%;height:64px;border-radius:32px;font-size:18px;white-space:nowrap;overflow:hidden}
+body[data-a] #tat{width:calc(100% - 76px);opacity:1;margin-right:12px}
+#sprich{width:84px;height:84px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;flex:none;transition:transform .35s var(--k),width .5s var(--k),height .5s var(--k),background .3s,color .3s}#sprich svg.i{width:31px;height:31px}
+body[data-a] #sprich{width:64px;height:64px;background:var(--f2);color:var(--ink)}body[data-a] #sprich svg.i{width:25px;height:25px}
+body[data-z=hoert] #sprich{background:var(--akz);color:#fff}
+#befehl{display:none;gap:10px;align-items:center;padding-top:8px}#pille{flex:1;display:flex;align-items:center;border-radius:28px;height:56px;padding:0 6px 0 20px;background:var(--f1);box-shadow:inset 0 0 0 .5px var(--rand)}
+#eingabe{flex:1;border:0;background:none;outline:0;height:50px;font-size:17px;padding:0}::placeholder{color:var(--matt);opacity:1}
+#senden{width:44px;height:44px;background:var(--ink);color:var(--bg)}
+body[data-t] #befehl,body[data-k] #befehl{display:flex}body[data-t] #sprich,body[data-k] #sprich,body[data-k] #mikro{display:none}body[data-t]:not([data-a]) #leiste,body[data-k]:not([data-a]) #leiste{display:none}body[data-t][data-a] #tat,body[data-k][data-a] #tat{width:100%;margin:0}
+
+/* Menü */
+#menue{position:fixed;inset:0 auto 0 0;width:min(86vw,380px);background:linear-gradient(100deg,var(--schein),var(--bg) 72%);transform:translateX(-101%);visibility:hidden;transition:transform .5s var(--k),visibility .5s;display:grid;grid-template-rows:auto minmax(0,1fr)}
+body[data-n] #menue{transform:none;visibility:visible}body[data-n] #app{transform:translateX(min(86vw,380px));opacity:.35}
+#mkopf{display:flex;gap:10px;padding:max(18px,env(safe-area-inset-top,0px)) 24px 6px}
+#mrolle{overflow:auto;overscroll-behavior:contain;padding:12px 24px 120px;scrollbar-width:none;-webkit-mask:linear-gradient(#000 calc(100% - 120px),transparent calc(100% - 20px));mask:linear-gradient(#000 calc(100% - 120px),transparent calc(100% - 20px))}
+.gross{display:flex;align-items:center;gap:18px;width:100%;min-height:54px;font-size:21px;font-weight:600;letter-spacing:-.022em;text-align:left}.gross svg.i{width:26px;height:26px}
+.zahl2{margin-left:auto;font-size:17px;font-weight:500;color:var(--matt);font-variant-numeric:tabular-nums}[data-z=Mitteilungen] .zahl2{min-width:26px;height:26px;padding:0 8px;border-radius:13px;background:var(--akz);color:var(--bg);font-size:15px;font-weight:600;display:grid;place-items:center}
+.mk{display:flex;align-items:center;justify-content:space-between;margin:24px 0 4px}h2{margin:0;font-size:17px;font-weight:600}
+.mk button{min-height:44px;padding:0 4px;color:var(--matt)}
+.chat{display:flex;align-items:center}.chat>button:first-child{flex:1;min-height:48px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chat small{display:block;color:var(--matt);font-size:14px}.chat button:has(small){padding:6px 0}
+#mfuss{position:absolute;left:24px;right:24px;bottom:max(24px,env(safe-area-inset-bottom,0px));display:flex;gap:12px;justify-content:space-between}
+#neu{display:flex;align-items:center;gap:9px;height:52px;padding:0 22px;border-radius:26px;background:var(--ink);color:var(--bg);font-weight:600;transition:transform .35s var(--k)}
+#duo{display:flex;border-radius:26px;padding:3px 6px;background:var(--f2)}#suche{flex:1;height:52px;border-radius:26px;border:0;padding:0 20px;font-size:17px;background:var(--f2);outline-offset:0}
+#menueauf{position:relative}#menueauf.neu::after{content:"";position:absolute;right:1px;top:2px;width:10px;height:10px;border-radius:50%;background:var(--akz);box-shadow:0 0 0 3px var(--bg)}
+
+/* Blatt */
+#decke{position:fixed;inset:0;background:#000;opacity:0;visibility:hidden;transition:opacity .45s,visibility .45s}
+#blatt{position:fixed;left:0;right:0;bottom:0;margin:auto;max-width:640px;max-height:92%;min-height:min(62%,520px);background:var(--bg);background:color-mix(in srgb,var(--f1) 55%,var(--bg));border-radius:38px 38px 0 0;box-shadow:inset 0 .5px 0 var(--rand);display:flex;flex-direction:column;transform:translateY(103%);visibility:hidden;transition:transform .55s var(--k),visibility .55s}
+body[data-b] #decke{opacity:.55;visibility:visible}body[data-b] #blatt{transform:none;visibility:visible}body[data-b]:not([data-n]) #app{transform:scale(.95)}
+#griff{position:relative;display:flex;align-items:center;gap:10px;padding:26px 18px 8px 24px;touch-action:none;cursor:grab}#griff::before{content:"";position:absolute;top:9px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--matt);opacity:.5}
+#btitel{flex:1;font-size:28px;font-weight:700;letter-spacing:-.028em;line-height:1.1;text-wrap:balance}#rueck{margin-left:-8px}#bmikro{background:var(--ink);color:var(--bg)}body[data-z=hoert] #bmikro{background:var(--akz);color:#fff}
+#inhalt{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 20px max(40px,env(safe-area-inset-bottom,0px));scrollbar-width:none}
+#blattzeile{margin:0;padding:16px 24px max(22px,env(safe-area-inset-bottom,0px));font-size:19px;font-weight:600;line-height:1.32;letter-spacing:-.018em;text-align:center;text-wrap:balance;border-top:.5px solid var(--linie);animation:auf .4s var(--k)}
+.tafel{display:none}.tafel.da{display:grid;gap:12px;align-content:start}.tafel h2{margin:16px 4px 0}
+.gruppe{background:var(--f2);border-radius:24px;overflow:hidden;padding-left:18px}:root[data-a=hell] .gruppe,:root[data-a=hell] .tafel .taste:not(.haupt){background:var(--f1)}.gruppe:empty{display:none}
+.gruppe>*{display:flex;align-items:center;gap:12px;min-height:54px;padding:9px 16px 9px 0;width:100%;text-align:left}.gruppe>*+*{border-top:.5px solid var(--linie)}
+.gruppe>*>span:first-of-type{flex:1;overflow-wrap:anywhere;line-height:1.3}.gruppe small{display:block;color:var(--matt);font-size:15px}.gruppe small.dring{color:var(--ink)}
+.gruppe input:not([type=range]):not([type=checkbox]),.gruppe select{flex:1.4;height:42px;border:0;background:none;text-align:right;color:var(--matt);font-size:17px;outline:0;padding:0;border-radius:0}.gruppe input:focus,.gruppe select:focus-visible{color:var(--ink)}.gruppe select{text-align-last:right;cursor:pointer}.gruppe select option{background:var(--f1);color:var(--ink)}
+.gruppe .rund{width:44px;height:44px;margin:-4px -8px -4px 0;color:var(--matt)}.gruppe .rund.ruf{color:var(--ink)}.gruppe .still{padding:0 2px}
+.gruppe .icon2{width:22px;height:22px;color:var(--matt)}.gruppe .wert{color:var(--matt);text-align:right;white-space:nowrap}.gruppe b{font-weight:600;font-variant-numeric:tabular-nums}.gruppe .dring{color:var(--ink);font-weight:600}
+.sagen>button{line-height:1.3}
+input[type=range]{flex:1.4;accent-color:var(--ink);height:34px}
+input[type=checkbox]{appearance:none;width:51px;height:31px;border-radius:16px;background:var(--linie);position:relative;transition:background .3s;flex:none;margin:0;cursor:pointer}input[type=checkbox]::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .35s var(--k)}input[type=checkbox]:checked{background:var(--akz)}input[type=checkbox]:checked::after{transform:translateX(20px)}
+.hak{width:44px;height:44px;margin-left:-10px;display:grid;place-items:center;flex:none}.hak::before{content:"";width:22px;height:22px;border-radius:50%;border:1.7px solid var(--matt);transition:all .3s}.hak:active::before,.hak.an::before{background:var(--akz);border-color:var(--akz)}
+textarea{width:100%;min-height:92px;padding:13px 16px;border:0;border-radius:18px;background:var(--f2);font-size:17px;line-height:1.4;resize:vertical;display:block}.karte input{width:100%;height:50px;padding:0 16px;border:0;border-radius:18px;background:var(--f2);font-size:17px}
+.erkl{margin:0 6px;font-size:15px;color:var(--matt)}form{display:grid;gap:12px}.hand{justify-self:start}
+#tagsatz{margin:0 4px 4px;font-size:20px;font-weight:600;line-height:1.35;letter-spacing:-.018em;text-wrap:balance}
+#l-heute,#l-aufgaben,#l-fristen,#l-finanzen,#t-team,#t-dienste{gap:12px}#l-heute,#l-aufgaben,#l-fristen,#l-finanzen{display:grid}
+.fertig>span:first-of-type{color:var(--matt);text-decoration:line-through}
+.summe{font-size:46px;font-weight:700;letter-spacing:-.035em;line-height:1.05;margin:0 4px;font-variant-numeric:tabular-nums}.summe small{display:block;font-size:16px;font-weight:400;letter-spacing:-.01em;color:var(--matt);margin-top:6px}
+.balken{display:block;height:4px;border-radius:2px;background:var(--linie);margin-top:8px;overflow:hidden}.balken i{display:block;height:100%;border-radius:2px;background:var(--ink)}
+.punkt{width:24px;height:24px;border-radius:50%;border:1.7px solid var(--matt);flex:none;transition:border .25s}.gruppe [aria-checked=true] .punkt{border:7px solid var(--akz)}.gruppe>[aria-disabled]{opacity:.5}.fehlt>span{color:var(--matt)}
+.satz{text-align:left;min-height:44px;width:100%;line-height:1.3}
+#l-finanzen input,#fbetrag{flex:0 0 104px!important}
+#l-mitteilungen{display:grid;gap:22px}.mit{display:grid;gap:3px}.mit small{color:var(--matt);font-size:15px}.mit p{margin:0;font-size:19px;font-weight:600;line-height:1.34;letter-spacing:-.018em;overflow-wrap:anywhere}
+#l-gespraech{display:grid;gap:14px}#l-gespraech p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.gich{justify-self:end;max-width:84%;background:var(--f2);padding:10px 16px;border-radius:20px}:root[data-a=hell] .gich{background:var(--f1)}.ger{max-width:92%;line-height:1.45}
+
+#meldung{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;align-items:center;gap:6px;width:min(calc(100vw - 24px),440px);min-height:56px;padding:8px 8px 8px 20px;border-radius:28px;background:var(--f2);box-shadow:inset 0 0 0 .5px var(--rand),0 12px 40px rgba(0,0,0,.35);animation:runter .45s var(--k)}@keyframes runter{from{opacity:0;transform:translate(-50%,-24px)}}
+#meldung span{flex:1;overflow-wrap:anywhere;line-height:1.3;font-size:16px}#meldung button{color:var(--akz);font-weight:600;min-height:44px;padding:0 12px}#meldung:has(button[hidden]){padding-right:20px}
+@media(min-width:1000px){#menue{width:330px;transform:none;visibility:visible;border-right:.5px solid var(--linie)}#app,#decke{left:330px}body[data-n] #app{transform:none;opacity:1}#menueauf{visibility:hidden}#blatt{left:330px;bottom:24px;border-radius:38px}#mfuss{left:20px;right:20px}#meldung{left:calc(50% + 165px)}#log{max-width:600px;margin-inline:auto}body[data-a] #leiste{max-width:480px;margin-inline:auto}#befehl{max-width:600px;margin-inline:auto}}
+@media(max-height:700px){#buehne{height:44vh}body[data-s=gespraech] #buehne{height:25vh}}
+@media(max-height:560px){#buehne{height:36vh}#sprich{width:64px;height:64px}#leiste{height:68px}.er,#mitschrift{font-size:22px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-z="ruhe" data-s="zentrale">
+<div id="app"><canvas id="bild" aria-hidden="true"></canvas>
+<header><button class="rund f" id="menueauf" aria-label="Menü"></button><button id="insel" hidden></button><span id="ton" style="grid-column:3"><button class="rund f" id="laut" aria-label="Ton ausschalten"></button></span></header>
+<section id="buehne"><button id="kern" aria-label="Mit Orion sprechen"></button></section>
+<main><div id="ruhe"><h1 id="grusstext"></h1><p id="hinweis"></p></div><p id="mitschrift"></p><div id="log"></div><div id="ansage" class="nur-ohr" role="status"></div></main>
+<div id="fuss"><span id="lage" role="status" hidden></span><div id="leiste"><div id="tat"></div><button id="sprich" aria-label="Sprechen"></button></div>
+<form id="befehl"><button type="button" class="rund f" id="mikro" aria-label="Zurück zum Sprechen"></button><div id="pille"><input type="text" id="eingabe" aria-label="Nachricht an Orion" placeholder="Schreiben oder diktieren" autocomplete="off" enterkeyhint="send"><button class="rund" id="senden" aria-label="Senden"></button></div></form></div></div>
+<input type="file" id="datei" accept="image/*" hidden>
+<nav id="menue" aria-label="Menü"><div id="mkopf"><button class="rund f" id="tippen" aria-label="Schreiben statt sprechen"></button><button class="rund f" id="foto" aria-label="Bild zeigen" hidden></button></div><div id="mrolle"><div id="mgross"></div><div class="mk"><h2>Gespräche</h2><button id="bearbeiten">Bearbeiten</button></div><div id="chats"></div></div>
+<div id="mfuss"><button id="neu"></button><input id="suche" type="text" placeholder="Suchen" aria-label="Suchen" autocomplete="off" hidden><div id="duo"><button class="rund" id="suchen" aria-label="Suchen"></button><button class="rund" id="zahn" aria-label="Einstellungen"></button></div></div></nav>
+<div id="decke"></div>
+<section id="blatt" role="dialog" aria-modal="true" aria-labelledby="btitel"><div id="griff"><button class="rund f" id="rueck" aria-label="Zurück" hidden></button><div id="btitel"></div><button class="rund" id="bmikro" aria-label="Sprechen"></button><button class="rund f" id="zu" aria-label="Schließen"></button></div><div id="inhalt">
+<div class="tafel" data-t="Mitteilungen"><div id="l-mitteilungen"></div></div>
+<div class="tafel" data-t="Gespräch"><div id="l-gespraech"></div></div>
+<div class="tafel" data-t="Heute"><p id="tagsatz"></p><div class="reihe"><button class="taste" data-frage="Lagebericht">Briefing</button><button class="taste" data-frage="Abendbriefing">Abend</button><button class="taste" data-frage="Wochenvorschau">Woche</button></div><div id="l-heute"></div><div class="gruppe"><button id="notaus"><span>Alles anhalten</span></button></div></div>
+<div class="tafel" data-t="Aufgaben"><div id="l-aufgaben"></div><p class="erkl">„Setz Milch auf die Einkaufsliste“, „Aufgabe Hausarbeit bis Freitag“, „Milch ist gekauft“</p><button class="still hand" aria-expanded="false">Von Hand eintragen</button><form id="aform" hidden><div class="gruppe"><label><span>Aufgabe</span><input id="atext" autocomplete="off" placeholder="Was ist zu tun?"></label><label><span>Projekt</span><input id="aprojekt" autocomplete="off" placeholder="Einkauf, Schule"></label><label><span>Frist</span><input id="afrist" type="date"></label></div><button class="taste haupt">Hinzufügen</button></form></div>
+<div class="tafel" data-t="Fristen"><div id="l-fristen"></div><p class="erkl">„Termin Zahnarzt Freitag um drei“, „Verschieb den Zahnarzt auf Montag“, „Mama hat am 3. Mai Geburtstag“</p><button class="still hand" aria-expanded="false">Von Hand eintragen</button><form id="fform" hidden><div class="gruppe"><label><span>Art</span><select id="fart"></select></label><label><span>Bezeichnung</span><input id="fname" autocomplete="off" placeholder="Handyvertrag"></label><label><span>Datum</span><input id="fdatum" type="date"></label><label><span>Uhrzeit bei Terminen</span><input id="fzeit" type="time"></label><label><span>Kosten im Monat</span><input id="fbetrag" inputmode="decimal" autocomplete="off" placeholder="0,00 €"></label></div><button class="taste haupt">Sichern</button></form></div>
+<div class="tafel" data-t="Finanzen"><div id="l-finanzen"></div><p class="erkl">„Zwölf Euro fünfzig für Mittagessen“, „Budget 400 Euro“</p><button class="still hand" aria-expanded="false">Von Hand buchen</button><form id="bform" hidden><div class="gruppe"><label><span>Wofür</span><input id="bzweck" autocomplete="off" placeholder="Mittagessen"></label><label><span>Betrag</span><input id="bbetrag" inputmode="decimal" autocomplete="off" placeholder="0,00 €"></label><label><span>Bereich</span><select id="bkat"></select></label></div><button class="taste haupt">Buchen</button></form></div>
+<div class="tafel" data-t="Kontakte"><div class="gruppe" id="l-kontakte"></div><p class="erkl">„Speichere Papa unter 0171 …“, danach genügt „Ruf Papa an“</p><button class="still hand" aria-expanded="false">Von Hand eintragen</button><form id="kform" hidden><div class="gruppe"><label><span>Name</span><input id="kname" autocomplete="off" placeholder="Papa"></label><label><span>Auch genannt</span><input id="kspitz" autocomplete="off" placeholder="Vater"></label><label><span>Nummer</span><input id="knummer" type="tel" autocomplete="off" placeholder="0171 555 0123"></label></div><button class="taste haupt">Sichern</button></form></div>
+<div class="tafel" data-t="Gedächtnis"><div class="gruppe" id="l-gedaechtnis"></div><p class="erkl">„Merk dir, das Auto steht auf Ebene drei“, „Wo steht mein Auto?“ Vermutungen gelten erst, wenn Sie sie bestätigen.</p><button class="still hand" aria-expanded="false">Von Hand notieren</button><form id="mform" hidden><div class="gruppe"><label><input id="mtext" style="text-align:left" autocomplete="off" aria-label="Neue Notiz" placeholder="Orion soll sich merken …"></label></div><button class="taste haupt">Merken</button></form><h2 id="hentsch" hidden>Entscheidungen</h2><div class="gruppe" id="l-entscheidungen"></div></div>
+<div class="tafel" data-t="Dienste" id="t-dienste"><p class="erkl">So, wie Ihnen der Schnabel gewachsen ist. Antippen führt den Satz aus.</p></div>
+<div class="tafel" data-t="Einstellungen"><div class="gruppe"><label><span>Ihr Name</span><input id="e-name" autocomplete="off" placeholder="Name"></label><label><span>Anrede</span><input id="e-anrede" autocomplete="off" placeholder="keine"></label><label><span>Wohnort</span><input id="e-ort" autocomplete="off" placeholder="für das Wetter"></label><label><span>Eigene Nummer</span><input id="e-wa" type="tel" autocomplete="off" placeholder="für WhatsApp an mich"></label></div><div class="gruppe" id="unter"></div><div class="gruppe"><label><span>Erscheinungsbild</span><select id="e-ansicht"><option value="dunkel">Dunkel</option><option value="hell">Hell</option><option value="auto">Automatisch</option></select></label></div></div>
+<div class="tafel" data-t="Stimme" data-u><div class="gruppe"><label><span>Stimme</span><select id="e-stimme"></select></label><label><span>Tempo</span><input id="e-tempo" type="range" min="0.7" max="1.5" step="0.05"></label><label id="tiefefeld"><span>Höhe</span><input id="e-tiefe" type="range" min="0.4" max="1.3" step="0.05"></label><label><span>Signaltöne</span><input id="e-toene" type="checkbox"></label><label id="ruffeld"><span>Auf „Orion“ hören<small>solange die Seite sichtbar ist</small></span><input id="e-rufwort" type="checkbox"></label><button id="probe"><span>Probe hören</span></button></div><h2>Charakter</h2><div class="gruppe"><label><span>Antworten</span><select id="e-laenge"><option value="kurz">Kurz</option><option value="mittel">Mittel</option><option value="lang">Ausführlich</option></select></label><label><span>Humor</span><select id="e-humor"><option value="aus">Aus</option><option value="trocken">Trocken</option><option value="mehr">Reichlich</option></select></label></div></div>
+<div class="tafel" data-t="Quellen" data-u><h2>Quellen</h2><div class="gruppe"><label><span>Fristen und Aufgaben<small>rechtzeitig vor dem Datum</small></span><input type="checkbox" data-m="fristen"></label><label><span>Akku dieses Geräts<small>bei 20 und 10 Prozent, nur in Chrome</small></span><input type="checkbox" data-m="akku"></label><label><span>Vorschläge<small>wenn sich eine Frage wiederholt</small></span><input type="checkbox" data-m="vorschlag"></label><label><span>Server<small>einmal am Tag beim Öffnen</small></span><input type="checkbox" data-m="server"></label><label><span>TikTok<small>einmal am Tag, kostet 5 vidIQ-Credits</small></span><input type="checkbox" data-m="tiktok"></label><label><span>Instagram<small>Konto erst in vidIQ verbinden, 5 Credits</small></span><input type="checkbox" data-m="instagram"></label></div><h2>Kopfhörer</h2><p class="erkl">Deren Akku zeigt kein iPhone einer Webseite. Ab iOS 26 meldet es ihn bei AirPods Pro 2, Pro 3 und AirPods 4 mit Geräuschunterdrückung selbst: Einstellungen, AirPods, Batterie, Lademitteilungen.</p><h2>WhatsApp</h2><p class="erkl">Jede Mitteilung lässt sich mit einem Fingertipp an Ihre eigene Nummer schicken. Von allein sendet WhatsApp nichts aus einer Webseite, dafür wäre ein Versanddienst nötig.</p></div>
+<div class="tafel" data-t="Modus" data-u><div class="gruppe" id="l-modus" role="radiogroup" aria-label="Modus"></div></div>
+<div class="tafel" data-t="Berechtigungen" data-u><div class="gruppe" id="l-stufe" role="radiogroup" aria-label="Berechtigung"></div><p class="erkl">Nachrichten senden Sie in WhatsApp selbst ab, Anrufe bestätigt Ihr Telefon. Server ändern sich nur nach Ihrem Ja. Bezahlen kann Orion nicht.</p></div>
+<div class="tafel" data-t="Routinen" data-u><div class="gruppe" id="l-routinen"></div><p class="erkl">„Jeden Morgen um sieben Lagebericht“, „Weck mich werktags um halb sieben“. Routinen melden sich, solange Orion geöffnet ist.</p><button class="still hand" aria-expanded="false">Von Hand anlegen</button><form id="rform" hidden><div class="gruppe"><label><span>Auftrag</span><input id="rtext" autocomplete="off" placeholder="Lagebericht"></label><label><span>Uhrzeit</span><input id="rzeit" type="time" value="07:00"></label><label><span>Tage</span><select id="rtage"></select></label><label><span>Art</span><select id="rart"><option value="">Orion führt aus</option><option value="erinnerung">Erinnerung</option><option value="wecker">Wecker</option></select></label></div><button class="taste haupt">Anlegen</button></form></div>
+<div class="tafel" data-t="Team" data-u id="t-team"></div>
+<div class="tafel" data-t="Verbindungen" data-u><div class="gruppe" id="l-systeme"></div></div>
+<div class="tafel" data-t="Protokoll" data-u><div class="gruppe" id="l-protokoll"></div></div>
+<div class="tafel" data-t="Daten" data-u><div class="gruppe"><button id="export"><span>Alle Daten sichern</span></button><button id="allesweg"><span>Alle Daten löschen</span></button></div><p class="erkl" id="ortsatz"></p></div>
+</div><p id="blattzeile" hidden></p></section>
+<div id="meldung" role="status" hidden><span></span><button></button></div>

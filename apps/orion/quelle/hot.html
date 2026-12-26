@@ -1,0 +1,4 @@
+
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),F=['eingabe','kname','kspitz','knummer','mtext','atext','aprojekt','fname','bzweck'],was={},t={};F.forEach(i=>was[i]=$(i).value);let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{if(!F.includes(e.target.id))return;t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).map(i=>[i,was[i],$(i).value]),n:n+1}))},true);h?.ready(d=>{if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i);if(e&&was[i]===a&&e.value!==b){e.value=b;e.dispatchEvent(new Event('input',{bubbles:true}))}})})</script>
+</body>
+</html>
