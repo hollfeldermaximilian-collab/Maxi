@@ -10,6 +10,8 @@ Einmal antippen und reden. Orion antwortet laut und hört danach von selbst weit
 
 - „Ruf Papa an und schreib Mama, dass ich später komme“
 - „Weck mich morgen um sieben“, danach „nein, um acht“
+- „Schreib Papa und Mama, dass wir um acht kommen“, danach „und Lena auch“
+- „Termin Zahnarzt Freitag um drei“, danach „erinnere mich eine Stunde vorher“
 - „Dolmetscher Englisch“, „Schreib mit“, „Starte den Gameserver neu“
 - „Was kannst du?“ zeigt weitere Beispiele, jeder Satz dort ist geprüft
 
@@ -18,11 +20,12 @@ Einmal antippen und reden. Orion antwortet laut und hört danach von selbst weit
 | Bereich | Umfang |
 | --- | --- |
 | Sofort, ohne Modell | Anrufe und Nachrichten vorbereiten, Uhrzeit, Rechnen, Umrechnen, Timer, Wecker, Erinnerungen, Termine, Aufgaben, Listen, Ausgaben, Budget, Gedächtnis, Lagebericht, Routinen, Modi, Notfallnummern |
-| Gespräch | Rückfragen, Korrekturen („nein, um acht“), mehrere Bitten in einem Satz, Wiederholen, Rückgängig |
+| Gespräch | Rückfragen, Korrekturen („nein, um acht“, „nein, Papa“, „doch nicht“), Anschluss („und morgen?“, „die erste ist erledigt“), neue Bitten mitten in einer Rückfrage (danach fragt Orion einmal nach dem Offenen), mehrere Bitten in einem Satz, Wiederholen, Rückgängig |
 | Mit Claude | freies Gespräch, Websuche, Fotos ansehen, Dolmetscher, Mitschrift mit Zusammenfassung, Schreiben aufsetzen, Team aus fünfzig Rollen |
-| Mit Fingertipp | Anruf, FaceTime, WhatsApp, SMS, E-Mail, Kalendereintrag, Karten |
+| Mit Fingertipp | Anruf, WhatsApp, SMS, E-Mail, Kalendereintrag, Karten, über 30 weitere Dienste |
 | Über Connectoren | Spotify steuern, Nexthosting-Server ansehen, starten, stoppen und sichern (immer mit Rückfrage), eigene TikTok- und Instagram-Zahlen über vidIQ, Bilder über Canva |
-| Kontrolle | Berechtigungsstufen, Protokoll, „Alles anhalten“, Export, Löschen |
+| Auf jedem Gerät gleich | Name, Anrede, Ort, Stimme, Aussehen und alle Einträge liegen im Claude-Konto. Rufwort und Ton bleiben am Gerät. |
+| Kontrolle | Berechtigungsstufen, Protokoll, „Alles anhalten“, Export, Löschen. Passwörter und PINs behält Orion nie. |
 
 ## Was fehlt und was es bräuchte
 
@@ -31,6 +34,7 @@ Einmal antippen und reden. Orion antwortet laut und hört danach von selbst weit
 | Orion telefoniert selbst | Sprachdienst mit eigener Rufnummer. Orion stellt sich dann zu Beginn als digitaler Assistent vor. |
 | WhatsApp ohne Fingertipp | Versanddienst mit WhatsApp-Anbindung |
 | Klingeln und Meldungen bei geschlossener Seite oder gesperrtem Bildschirm | Kalendereintrag per Knopf oder eine geplante Claude-Aufgabe |
+| FaceTime starten | lässt eine eingebettete Webseite nicht zu. Orion öffnet den Chat, dort genügt das Kamerasymbol. |
 | Mikrofon in den Claude-Apps | dort reicht Claude es nicht durch, die Diktiertaste geht. In Safari und Chrome hört Orion zu. |
 | Kopfhörer-Akku, Bildschirm, Apple Health | für Webseiten nicht lesbar, teils in der iPhone-App |
 | Postfach, Kalender lesen, Smart Home | jeweiliger Connector |
@@ -44,7 +48,7 @@ Orion sagt das auf Nachfrage selbst und behauptet nichts anderes.
 ```sh
 cd quelle
 python3 bau.py --pruefe        # schreibt ../index.html und test/seite.html
-node test/befehle.js           # Satz für Satz: was Orion versteht (auch -f2, -f3, -o)
+node test/befehle.js           # Satz für Satz: was Orion versteht (auch -f2, -f3, -o), Gesprächsfolgen mit -f4
 node test/ablauf.js sprache    # ganze Gespräche im Browser, weitere Teile siehe Dateikopf
 ```
 
@@ -56,6 +60,6 @@ node test/ablauf.js sprache    # ganze Gespräche im Browser, weitere Teile sieh
 
 ## Geprüft
 
-In Chromium mit nachgestelltem Claude, nachgestellten Diensten und nachgestelltem Mikrofon, auf 360, 390, 700 und 1360 Pixeln und im Querformat: rund 640 Sätze, ganze Gespräche, alle Tafeln, helles und dunkles Bild, Betrieb ohne Claude, ohne Stimme und ohne Mikrofon. Die Aufrufe an die Dienste sind mit deren Schnittstellen abgeglichen.
+In Chromium mit nachgestelltem Claude, nachgestellten Diensten und nachgestelltem Mikrofon, auf 360, 390, 700 und 1360 Pixeln und im Querformat: rund 850 Sätze und Gesprächsfolgen, ganze Gespräche im Browser, alle Tafeln, helles und dunkles Bild, Betrieb ohne Claude, ohne Stimme und ohne Mikrofon. Die Aufrufe an die Dienste sind mit deren Schnittstellen abgeglichen. In der Vorschau der Artefakt-Laufzeit, dort mit Platzhaltern: Speicher, Freigabe, Anfrage an Claude mit Werkzeugen, Spotify-Aufruf, Kalenderdatei.
 
-Nicht geprüft: echtes Mikrofon, echte Stimme, ein echtes iPhone, ausgeführte Server- und Canva-Aktionen.
+Nicht geprüft: echte Antworten von Claude im Artefakt, echtes Mikrofon, echte Stimme, ein echtes iPhone, ausgeführte Server- und Canva-Aktionen.

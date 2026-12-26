@@ -31,4 +31,8 @@ module.exports = [
   ['wie sagt man danke auf japanisch', '.'], ['übersetze ich habe hunger auf englisch', '.'], ['was heißt auf wiedersehen auf französisch', '.'], ['dolmetsch mir spanisch', 'Deutsch und Spanisch'], ['stopp', nix], ['schreib mit', '.'], ['mitschrift beenden', nix], ['wie schreibt man rhabarber', 'R, H, A, B, A, R, B, E, R'], ['buchstabiere meier am telefon', 'Martha, Emil'],
   // Notfälle
   ['mein vater atmet nicht', '112'], ['es brennt', '112'], ['ruf die polizei', '110'], ['mein handy wurde geklaut', '.'], ['ich will nicht mehr leben', 'Telefonseelsorge'], ['meine karte ist weg', '116 116'], ['oma ist bewusstlos', '112'],
+  /* „über“ und andere Wörter mit Umlaut am Anfang: \b greift dort in JavaScript nicht */
+  ['ruf mama über whatsapp an', 'WhatsApp-Anrufe.*Chat mit Mama'], ['kannst du papa über whatsapp anrufen', 'Chat mit Papa'], ['ruf papa über facetime an', 'FaceTime.*Chat mit Papa'], ['facetime mit mama', 'FaceTime.*Kamerasymbol'], ['stell einen timer über zehn minuten', '10 Minuten'], ['ich brauche öl', 'Öl steht auf der Einkaufsliste'],
+  ['setz milch und brot auf die liste', 'Milch und Brot stehen auf der Einkaufsliste'], ['setz öl und essig auf die liste', 'Öl und Essig stehen auf der Einkaufsliste'], ['setz hausarbeit auf die liste', 'notiert'],
+  ['du kannst mich chef nennen', 'Wie Sie wünschen, Chef'], ['sag chef zu mir', 'Wie Sie wünschen, Chef'], ['nenn mich bitte sir', 'Wie Sie wünschen, Sir'], ['sag mama ich komme später', 'An Mama']
 ];

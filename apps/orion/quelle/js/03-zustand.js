@@ -31,8 +31,8 @@ function insel(){const i=$('insel'),n=Date.now(),t=laufende()[0];let a=null;
 /* Der weiße Knopf: wenn etwas Ihren Fingertipp braucht */
 let tatVor=null;
 function tat(o){const t=$('tat'),l=$('log').lastElementChild,neueKarte=l?.classList.contains('karte')&&l!==tatVor?.karte?l:null;if(!o){delete B.a;t.replaceChildren();tatVor=null;return}
- if(tatVor?.nr===nr&&tatVor.k.isConnected&&tatVor.name!==o.text){tatVor.k.removeAttribute('id');tatVor.k.classList.replace('haupt','breit');if(tatVor.karte?.isConnected)tatVor.karte.append(tatVor.k);else{const w=el('div',{class:'karte'},tatVor.k);neueKarte?neueKarte.before(w):$('log').append(w)}}
- const k=o.href?link(o.text,o.href,'haupt',o.nach):el('button',{class:'taste haupt',text:o.text,on:{click:o.klick}});k.prepend(icon(o.zeichen||'pfeil'));k.id='tatk';t.replaceChildren(k);tatVor={nr,k,karte:neueKarte,name:o.text};B.a='';setTimeout(zeichne,40);
+ if(tatVor?.nr===nr&&tatVor.k.isConnected&&tatVor.name!==o.text+(o.fuer||'')){tatVor.k.removeAttribute('id');tatVor.k.classList.replace('haupt','breit');if(tatVor.karte?.isConnected)tatVor.karte.append(tatVor.k);else{const w=el('div',{class:'karte'},tatVor.k);neueKarte?neueKarte.before(w):$('log').append(w)}}
+ const k=o.href?link(o.text,o.href,'haupt',o.nach):el('button',{class:'taste haupt',text:o.text,on:{click:o.klick}});k.prepend(icon(o.zeichen||'pfeil'));k.id='tatk';t.replaceChildren(k);tatVor={nr,k,karte:neueKarte,name:o.text+(o.fuer||'')};B.a='';setTimeout(zeichne,40);
  /* Wer eben erst getippt und es ausdrücklich gesagt hat, muss nicht noch einmal tippen */
  let auf=false;if(o.sofort&&o.href&&darfNoch(3)&&navigator.userActivation?.isActive){auf=true;setTimeout(()=>k.click(),60)}return auf}
 const darfNoch=n=>E.stufe>=n;

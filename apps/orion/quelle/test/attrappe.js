@@ -5,6 +5,8 @@ module.exports = opt => {
   const col = p => ({ doc: id => ({ set: async d => { (L[p] ??= {})[id] = d; ruf(p) }, delete: async () => { delete L[p]?.[id]; ruf(p) } }), onSnapshot(f) { (H[p] ??= []).push(f); setTimeout(() => ruf(p), 20) } });
   const z = n => String(n).padStart(2, '0'), tag = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}` };
   const P = 'data/users/u_test/lists/';
+  if (opt.einst) L[P + 'einst'] = { haupt: opt.einst };
+  self.kontostand = () => L[P + 'einst']?.haupt;
   if (!opt.leer) {
     L[P + 'kontakte'] = { k1: { name: 'Papa', spitz: 'Vater', nummer: '+491715550123', zeit: 1 }, k2: { name: 'Mama', spitz: 'Mutter', nummer: '+491715550124', zeit: 2 }, k3: { name: 'Lena Berger', spitz: '', nummer: '+491715550125', zeit: 3 } };
     L[P + 'aufgaben'] = { a1: { text: 'Hausarbeit abgeben', projekt: 'Schule', frist: tag(1), zeit: 1 }, a2: { text: 'Quellen prüfen', projekt: 'Schule', zeit: 2 }, a4: { text: 'Milch', projekt: 'Einkauf', zeit: 4 }, a5: { text: 'Batterien', projekt: 'Einkauf', zeit: 5 } };

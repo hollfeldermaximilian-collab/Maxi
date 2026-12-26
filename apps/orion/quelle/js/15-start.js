@@ -34,6 +34,7 @@ $('e-rufwort').checked=E.rufwort;$('ruffeld').hidden=!srDa||MOBIL;auf('e-rufwort
 for(const c of document.querySelectorAll('[data-m]')){c.checked=!!E.m[c.dataset.m];c.addEventListener('change',()=>{const k=c.dataset.m,an=()=>{E.m[k]=c.checked;leg('einst',E);notiere(`Mitteilungen ${k}: ${c.checked?'ein':'aus'}`);if(c.checked){fristenMelden();akkuMelden();if(STAND[k])standHolen(k,true).then(()=>toast('Eingeschaltet. Erste Meldung liegt bereit.'),e=>toast(e.message))}};if(c.checked&&/tiktok|instagram/.test(k)&&!E.credits){c.checked=false;toast('Jeder Abruf kostet 5 vidIQ-Credits.','Einverstanden',()=>{E.credits=true;c.checked=true;an()})}else an()})}
 /* Einstellungen, die per Stimme geändert wurden, auch in den Feldern zeigen */
 const felderNach=()=>{for(const k of['name','anrede','ort','wa','tempo','tiefe','toene','laenge','humor','ansicht']){const e=$('e-'+k);if(document.activeElement===e)continue;if(e.type==='checkbox')e.checked=E[k];else e.value=E[k]}$('e-rufwort').checked=E.rufwort;for(const c of document.querySelectorAll('[data-m]'))c.checked=!!E.m[c.dataset.m]};
+einstNeu=()=>{farben();zeigLaut();stimmwahl();felderNach();zeigAlles()};
 new MutationObserver(()=>{if('b'in B)felderNach()}).observe(document.body,{attributes:true,attributeFilter:['data-b']});
 
 /* Wischen: vom Rand ins Menü, Blatt nach unten */

@@ -13,7 +13,7 @@ const { chromium } = require('playwright'), attrappe = require('./attrappe.js'),
     for (const f of F) {
       const [s, soll, wirk] = f; if (nur && !s.toLowerCase().includes(nur.toLowerCase())) continue;
       f.ist = ''; for (let satz of s.split(' ⏎ ')) { if (art && satz !== '#neu') satz = (satz.length > 14 ? 'Orion, ' : '') + satz[0].toUpperCase() + satz.slice(1) + (/^(?:was|wie|wo|wer|wann|warum|kannst|soll|bin|ist|hast|gibt)\b/i.test(satz) ? '?' : '.');
-        if (satz === '#neu') { O.dialog = null; O.thema = null; O.rest = ''; O.zuletzt = null; continue }
+        if (satz === '#neu') { O.neuesGespraech(); O.thema = null; O.rest = ''; continue }
         let v; try { v = O.bord(satz); if (v?.then) v = await v } catch (e) { v = 'FEHLER ' + (e?.stack || JSON.stringify(e)).split('\n').slice(0, 3).join(' | ') }
         f.ist = text(v) + (v?.sprache ? ` [${v.sprache}]` : '')
       }

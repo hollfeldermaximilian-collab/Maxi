@@ -56,6 +56,8 @@ const T = {
     a = await rede('neuer termin und ruf papa an', 'zahnarzt freitag um drei'); ok('Rückfrage, dann der Rest', /Worum/.test(a[0]) && /Zahnarzt/i.test(a[1]) && /Papa/.test(a[1]), a.join(' / ')); a = await rede('ruf papa an und schreib mama dass ich später komme'); ok('zwei Knöpfe: keiner geht verloren', await p.evaluate(() => !!document.querySelector('.karte a[href^="tel:"]')) && /wa\.me/.test(await p.getAttribute('#tatk', 'href').catch(() => '')), a[0]); await bild('11-zwei');
     await p.evaluate(() => { antwort = 'Rechnen Sie mit vier Grad und Regen. Ein Schirm genügt.' }); a = await rede('erinnere mich morgen um neun an den müll und erklär mir den unterschied zwischen wetter und klima'); ok('halb Bord, halb Claude', /Müll/.test(a[0]) && /Schirm/.test(a[0]), a[0]); await p.evaluate(() => antwort = null);
     a = await rede('entscheide zwischen pizza und pasta'); ok('Entscheidung', /Pizza|Pasta/i.test(a[0]), a[0]);
+    a = await rede('wie heiße ich', 'termin friseur morgen um vier'); ok('neue Bitte statt Antwort: kein falscher Name', /nennen/.test(a[0]) && /Friseur.*morgen um 16 Uhr/i.test(a[1]) && !await p.evaluate(() => __orion.E.name), a.join(' / '));
+    a = await rede('wie heiße ich', 'du kannst mich alex nennen', 'wie heiße ich'); ok('Name aus ganzem Satz', a[1] === 'Sehr erfreut, Alex.' && /^Alex/.test(a[2]), a.join(' / '));
     a = await rede('streich alle aufgaben', 'nein'); ok('Löschen nur nach Ja', await p.evaluate(() => __orion.LISTEN.aufgaben.items.filter(x => !x.erledigt).length) > 2, a.join(' / '));
     { const vorher = await er(); a = await rede('wie bitte'); ok('Wiederholt sich', a[0] === vorher && vorher.length > 3, a[0]) }
     a = await rede('ich mach die nacht durch'); ok('Der Nachtsatz', /Davon rate ich ab/.test(a[0]), a[0]);
@@ -82,6 +84,14 @@ const T = {
     await neu({ schirm: false }); a = await rede('wie spät ist es'); a = await rede('timer eier auf sechs minuten'); ok('sagt, dass der Bildschirm anbleiben muss', /Bildschirm an/.test(a[0]), a[0]); ok('Kalenderknopf dazu', /Kalender/.test(await p.textContent('#tat').catch(() => '')), await p.textContent('#tat').catch(() => ''));
     a = await rede('erinnere mich morgen um neun an den müll'); ok('auch bei Erinnerungen', /Bildschirm an ist/.test(a[0]), a[0]); await p.evaluate(() => __orion.halt());
   },
+  /* Persönliches liegt im Konto und gilt auf jedem Gerät */
+  async konto() {
+    const im = { name: 'Alex', anrede: 'Chef', ort: 'Hamburg', ansicht: 'hell', humor: 'aus' };
+    await neu({ einst: { ...im, stand: 5 } }); ok('neues Gerät übernimmt Name, Anrede, Ort und Aussehen', await warte(() => __orion.E.name === 'Alex' && __orion.E.ort === 'Hamburg' && document.documentElement.dataset.a === 'hell' && /Chef/.test(document.getElementById('grusstext').textContent)), await p.textContent('#grusstext'));
+    let a = await rede('wie heiße ich'); ok('kennt den Namen', /^Alex/.test(a[0]), a[0]); a = await rede('nenn mich kapitän'); ok('Änderung geht ins Konto', await warte(() => kontostand()?.anrede === 'Kapitän' && kontostand().stand > 1e12), JSON.stringify(await p.evaluate(() => kontostand())));
+    ok('Rufwort und Modus bleiben am Gerät', await p.evaluate(() => !('rufwort' in kontostand()) && !('modus' in kontostand()) && !('credits' in kontostand())));
+    await neu({}, { vorher: () => { if (!localStorage.length) localStorage.setItem('orion.einst', JSON.stringify({ name: 'Kim' })) } }); ok('bisherige Angaben dieses Geräts wandern ins Konto', await warte(() => __orion.E.name === 'Kim' && kontostand()?.name === 'Kim'), JSON.stringify(await p.evaluate(() => [__orion.E.name, kontostand()?.name])))
+  },
   async atem() { await neu(); await rede('atemübung'); ok('Atemübung läuft', await warte(() => /Einatmen|Ausatmen/.test(document.getElementById('lage').textContent), null, 8000), await p.textContent('#lage')); await pause(3600); await bild('10-atmen'); ok('wechselt', await warte(() => /Ausatmen/.test(document.getElementById('lage').textContent), null, 6000)); await p.click('#sprich'); await pause(200); ok('Antippen beendet sie', !/atmen/.test(await p.textContent('#lage')), await p.textContent('#lage')) },
   async werkzeuge() {
     await neu(); await p.evaluate(() => __orion.E.name = 'Alex'); const m = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` };
@@ -104,7 +114,7 @@ const T = {
   /* jeder Satz, den die Seite als Beispiel zeigt, muss auch wirklich etwas tun */
   async sagen() {
     await neu(); const L = await p.evaluate(() => __orion.SAGEN.flatMap(v => v[1])), CLAUDE = /Wärmepumpe|Kündigung|^Schau dir|Gegenmeinung/;
-    for (const s of L) { const r = await p.evaluate(async s => { __orion.dialog = null; let v; try { v = await __orion.bord(s) } catch (e) { return 'FEHLER ' + e.message } __orion.halt(); return v == null ? null : typeof v === 'string' ? v : v.text ?? '' }, s); ok(s, CLAUDE.test(s) ? r === null || !/^FEHLER/.test(r) : r !== null && !/^FEHLER|kenne ich nicht|nicht verstanden/.test(r), r === null ? 'an Claude' : r) }
+    for (const s of L) { const r = await p.evaluate(async s => { __orion.dialog = null; let v; try { v = await __orion.bord(s) } catch (e) { return 'FEHLER ' + e.message } const tot = [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href')).filter(h => !/^(?:https:\/\/|tel:|sms:|mailto:)/.test(h)); if (tot.length) return 'FEHLER toter Knopf ' + tot; __orion.halt(); return v == null ? null : typeof v === 'string' ? v : v.text ?? '' }, s); ok(s, CLAUDE.test(s) ? r === null || !/^FEHLER/.test(r) : r !== null && !/^FEHLER|kenne ich nicht|nicht verstanden/.test(r), r === null ? 'an Claude' : r) }
   },
   async ansicht() {
     const pruef = () => p.evaluate(() => {

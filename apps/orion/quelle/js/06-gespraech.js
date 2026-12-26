@@ -15,34 +15,49 @@ const neben=(t,h,f)=>h?el('a',{class:'still',href:h,target:/^https/.test(h)?'_bl
 const kachel=(t,z,h,f)=>{const e=neben(t,h,f);e.className='kachel';e.prepend(icon(z));return e},kacheln=(...k)=>el('div',{class:'kacheln'},...k);
 const person=(n,t)=>el('div',{class:'person'},n,el('small',{text:t}));
 
-/* Anrufe */
-function rufKarte(k,weg){letztePerson=k;const n=norm(k.nummer),v=k.fest?null:vorgang('Anruf bei '+k.name),u=()=>v?uebergib(v):notiere('Anruf übergeben: '+k.name),not=/^11[02]$/.test(n);
- karte('',person(k.name,not?'Notruf':zeigNummer(k.nummer)),kurz(n)?null:kacheln(kachel('WhatsApp','rede','https://wa.me/'+wa(n),u),kachel('FaceTime','film','facetime:'+n,u),kachel('Kopieren','liste',null,()=>kopiere(n))));
- const w=weg==='facetime'?{text:'FaceTime mit '+k.name,zeichen:'film',href:'facetime:'+n}:weg==='whatsapp'?{text:k.name+' in WhatsApp öffnen',zeichen:'rede',href:'https://wa.me/'+wa(n)}:{text:(not?n+' ':k.name+' ')+'anrufen',zeichen:'ruf',href:'tel:'+n};const auf=tat({...w,nach:u,sofort:1});
+/* Anrufe. Aus dem Rahmen eines Artefakts führen nur https, tel, sms und mailto hinaus (nachgemessen).
+   FaceTime gehört nicht dazu, der Weg geht deshalb über den Chat. */
+const NACHR=IOS||/Macintosh/.test(UA);
+function rufKarte(k,weg,warten){letztePerson=k;letzterRuf={weg,zeit:Date.now()};thema={zeit:Date.now(),f:r=>{const n=r.replace(/\s+auch$/i,'');return finde(n).length?mitPerson({name:n},x=>rufKarte(x,weg)):undefined}};const n=norm(k.nummer),v=k.fest?null:vorgang('Anruf bei '+k.name),u=()=>v?uebergib(v):notiere('Anruf übergeben: '+k.name),not=/^11[02]$/.test(n);
+ karte('',person(k.name,not?'Notruf':zeigNummer(k.nummer)),kurz(n)?null:kacheln(kachel('WhatsApp','rede','https://wa.me/'+wa(n),u),kachel('SMS','sms','sms:'+n,u),kachel('Kopieren','kopie',null,()=>kopiere(n))));
+ const w=weg==='facetime'?{text:NACHR?'Nachrichten öffnen':'WhatsApp öffnen',zeichen:'video',href:NACHR?'sms:'+n:'https://wa.me/'+wa(n)}:weg==='whatsapp'?{text:k.name+' in WhatsApp öffnen',zeichen:'rede',href:'https://wa.me/'+wa(n)}:{text:(not?n+' ':k.name+' ')+'anrufen',zeichen:'ruf',href:'tel:'+n};const auf=tat({...w,nach:u,sofort:!warten});
  if(not)return`${n} liegt bereit, bitte jetzt tippen. Sagen Sie, wo Sie sind, was passiert ist und wie viele Menschen betroffen sind. Legen Sie nicht zuerst auf.`;
+ if(weg==='facetime')return NACHR?`FaceTime darf eine Webseite nicht selbst starten. Im Chat mit ${k.name} genügt oben das Kamerasymbol.`:`FaceTime gibt es auf diesem Gerät nicht. Im WhatsApp-Chat mit ${k.name} genügt oben das Kamerasymbol.`;
  if(weg==='whatsapp')return`WhatsApp-Anrufe lassen sich von außen nicht starten. Ich öffne den Chat mit ${k.name}, dort genügt ein Tipp auf den Hörer.`;
  return auf?`${k.name}. Ich öffne das Telefon, sonst genügt der Knopf unten.`:`${k.name} liegt bereit. Ein Fingertipp genügt.`}
 /* findet die Person, fragt nach oder notiert die fehlende Nummer */
-function mitPerson(e,dann,ohne){darf(2);if(e.nummer&&norm(e.nummer).length>2)return dann({name:e.name||sagNummer(e.nummer),nummer:e.nummer});if(/^(?:ihm|ihr|ihn|sie|er|ihnen|denen)$/i.test(e.name||'')&&letztePerson)return dann(letztePerson);const name=namen(ohneArtikel(e.name||''));if(!name)return fragText('An wen?',t=>mitPerson({name:t.replace(/^an\s+/i,'')},dann,ohne));
+function mitPerson(e,dann,ohne){darf(2);if(e.nummer&&norm(e.nummer).length>2)return dann({name:e.name||sagNummer(e.nummer),nummer:e.nummer});if(/^(?:ihm|ihr|ihn|sie|er|ihnen|denen)$/i.test(e.name||'')&&letztePerson)return dann(letztePerson);const name=namen(ohneArtikel(e.name||''));if(!name)return fragText('An wen?',t=>mitPerson({name:t.replace(/^an\s+/i,'')},dann,ohne),1);
  const k=finde(name);if(k.length===1)return dann(k[0]);if(k.length>1)return fragWahl(`Bei ${name} finde ich ${k.length===2?'zwei':k.length} Einträge: ${aufzaehl(k.map(v=>v.name))}. Wen meinen Sie?`,k.map(v=>[v.name,v]),dann);
  return ohne?ohne(name):fragNummer(name,dann)}
+/* „sag ihm, ich komme später“ auf die Frage nach dem Wortlaut */
+const nurText=t=>t.trim().replace(/^(?:(?:bitte|dann|also|ja|einfach|na)[,\s]+)*(?:(?:sage?|schreibe?|richte?|teile?|schicke?|sende)(?:\s+(?:ihm|ihr|ihnen))?(?:\s+(?:bitte|mal|einfach|doch|aus|mit|nur|noch|auch|folgendes))*)[,:]?\s+(?=\S+\s*\S)/i,'');
+const wortlaut=(t,n)=>{const f=t.trim().match(/^(?:(?:bitte|dann|ja|also)[,\s]+)*frage?\s+(?:(?:ihn|sie|ihm|ihr|mal|bitte|doch)\s+)*(.+)$/i);return f&&frageSatz(f[1],n)||botschaft(nurText(t),n)};
 /* Orion meldet sich im Auftrag, offen als Assistent */
 const eroeffnung=a=>`Guten Tag, hier ist Orion, der digitale Assistent von ${E.name||'[Ihr Name]'}. ${E.name||'[Ihr Name]'} kann gerade nicht sprechen und hat mich gebeten, mich bei Ihnen zu melden. ${a}`;
-function auftragKarte(k,a,zitat){if(!E.name)return fragText('In wessen Namen soll ich mich melden?',t=>{E.name=gross(t.replace(/^(?:ich (?:heiße|bin)|mein name ist|in|im namen von|von)\s+/i,''));sichere();return auftragKarte(k,a,zitat)});
- if(!a)return fragText(`Was soll ich ${k.name} ausrichten?`,t=>auftragKarte(k,botschaft(t,k.name),1));postKarte(k,eroeffnung(zitat?`Ich soll ausrichten: „${a}“`:a),'whatsapp');return`Selbst telefonieren kann ich noch nicht, dafür fehlt mir eine eigene Rufnummer. Angerufen habe ich ${k.name} also nicht. Ich stelle mich stattdessen schriftlich vor und richte es aus: „${a}“ Ein Fingertipp sendet es über WhatsApp.`}
+function auftragKarte(k,a,zitat){if(!E.name)return fragText('In wessen Namen soll ich mich melden?',t=>{E.name=nameAus(t);sichere();return auftragKarte(k,a,zitat)},1);
+ if(!a)return fragText(`Was soll ich ${k.name} ausrichten?`,t=>auftragKarte(k,wortlaut(t,k.name),1));postKarte(k,eroeffnung(zitat?`Ich soll ausrichten: „${a}“`:a),'whatsapp');return`Selbst telefonieren kann ich noch nicht, dafür fehlt mir eine eigene Rufnummer. Angerufen habe ich ${k.name} also nicht. Ich stelle mich stattdessen schriftlich vor und richte es aus: „${a}“ Ein Fingertipp sendet es über WhatsApp.`}
 
 /* Nachrichten und Schreiben: sprechen, hören, ändern, übergeben */
+const kurzName=k=>k.name.length>15?k.name.split(' ')[0]:k.name,WEG={sms:'SMS',whatsapp:'WhatsApp'};
 function postKarte(k,text,weg,v){letztePerson=k;v??=vorgang('Nachricht an '+k.name);weg=weg==='sms'?'sms':'whatsapp';const i=el('textarea',{'aria-label':'Nachricht'});i.value=text;const n=k.nummer?norm(k.nummer):'',u=()=>uebergib(v),
- h=w=>{const q=encodeURIComponent(i.value);return w==='sms'?`sms:${n}?&body=${q}`:`https://wa.me/${n?wa(n):''}?text=${q}`},andere=weg==='sms'?'whatsapp':'sms',N={sms:'SMS',whatsapp:'WhatsApp'},a=kachel('Lieber '+N[andere],andere==='sms'?'brief':'rede',h(andere),u);
- karte('',person(k.name,N[weg]),i,kacheln(a,kachel('Kopieren','liste',null,()=>kopiere(i.value))));tat({text:'In '+N[weg]+' senden',zeichen:'senden',href:h(weg),nach:u});const K=$('tatk');
+ h=w=>{const q=encodeURIComponent(i.value);return w==='sms'?`sms:${n}?&body=${q}`:`https://wa.me/${n?wa(n):''}?text=${q}`},andere=weg==='sms'?'whatsapp':'sms',N={sms:'SMS',whatsapp:'WhatsApp'},a=kachel('Lieber '+N[andere],andere==='sms'?'sms':'rede',h(andere),u);
+ karte('',person(k.name,N[weg]),i,kacheln(a,kachel('Kopieren','kopie',null,()=>kopiere(i.value))));tat({text:n?`An ${kurzName(k)} senden`:'In '+N[weg]+' senden',zeichen:'senden',href:h(weg),nach:u,fuer:k.name});const K=$('tatk');
  i.addEventListener('input',()=>{K.href=h(weg);a.href=h(andere);if(dialog?.art==='entwurf')dialog.text=i.value});
- entwurf=dialog={art:'entwurf',an:k.name,text,weg,auf:h,knopf:K,neu:(t,w,p)=>postKarte(p||k,t,w||weg,v),zeit:Date.now()};
- return`An ${k.name}: „${text}“ ${k.nummer?'':'Die Person wählen Sie in WhatsApp aus. '}Ein Fingertipp, dann senden Sie es dort ab.`}
-const nachrichtAn=(name,text,weg)=>mitPerson(typeof name==='string'?{name}:name,k=>text?postKarte(k,text,weg):fragText(`Was soll ich ${k.name} schreiben?`,t=>postKarte(k,botschaft(t,k.name),weg)),n=>{const k={name:n};return text?postKarte(k,text,'whatsapp'):fragText(`Was soll ich ${n} schreiben?`,t=>postKarte(k,botschaft(t,n),'whatsapp'))});
+ entwurf=dialog={art:'entwurf',v,k,an:k.name,text,weg,auf:h,knopf:K,neu:(t,w,p)=>postKarte(p||k,t,w||weg,v),zeit:Date.now()};
+ return`An ${k.name}: „${text}“ ${k.nummer?'':`Die Person wählen Sie in ${weg==='sms'?'Nachrichten':'WhatsApp'} aus. `}Ein Fingertipp, dann senden Sie es dort ab.`}
+/* derselbe Text an mehrere: ein Entwurf, der Knopf rückt nach jedem Senden zur nächsten Person weiter */
+function sammelKarte(l,text,weg,alt=[]){weg=weg==='sms'?'sms':'whatsapp';const off=l.map(k=>({k,v:alt.find(o=>o.k.name===k.name)?.v||vorgang('Nachricht an '+k.name)})),an=aufzaehl(l.map(k=>k.name)),i=el('textarea',{'aria-label':'Nachricht'}),stand=el('small'),P=el('div',{class:'person'},an,stand);i.value=text;letztePerson=l.at(-1);
+ const h=k=>{const q=encodeURIComponent(i.value),n=norm(k.nummer);return weg==='sms'?`sms:${n}?&body=${q}`:`https://wa.me/${wa(n)}?text=${q}`},offen=()=>off.filter(o=>!o.weg);
+ const zeig=()=>{const o=offen()[0],da=off.filter(o=>o.weg).map(o=>o.k.name);stand.textContent=WEG[weg]+(da.length?` · ${aufzaehl(da)} übergeben`:'');tat();if(!o){if(dialog?.gruppe===off)dialog=null;return}tat({text:`An ${kurzName(o.k)} senden`,zeichen:'senden',href:h(o.k),fuer:o.k.name,nach:()=>{uebergib(o.v);o.weg=true;setTimeout(()=>{if(P.isConnected)zeig()},700)}})};
+ karte('',P,i,kacheln(kachel('Lieber '+WEG[weg==='sms'?'whatsapp':'sms'],weg==='sms'?'rede':'sms',null,()=>frage(weg==='sms'?'Per WhatsApp':'Per SMS')),kachel('Kopieren','kopie',null,()=>kopiere(i.value))));zeig();
+ i.addEventListener('input',()=>{const K=$('tatk'),o=offen()[0];if(K&&o)K.href=h(o.k);if(dialog?.gruppe===off)dialog.text=i.value});
+ entwurf=dialog={art:'entwurf',v:off[0].v,gruppe:off,an,text,weg,neu:(t,w)=>sammelKarte(offen().length?offen().map(o=>o.k):l,t,w||weg,off),zeit:Date.now()};
+ return`An ${an}: „${text}“ Je ein Fingertipp, zuerst ${off[0].k.name}.`}
+const nachrichtAn=(name,text,weg)=>mitPerson(typeof name==='string'?{name}:name,k=>text?postKarte(k,text,weg):fragText(`Was soll ich ${k.name} schreiben?`,t=>postKarte(k,wortlaut(t,k.name),weg)),n=>{const k={name:n};return text?postKarte(k,text,'whatsapp'):fragText(`Was soll ich ${n} schreiben?`,t=>postKarte(k,wortlaut(t,n),'whatsapp'))});
 function schriftKarte(titel,text,an,mail,v){darf(2);v??=vorgang(titel);const u=()=>uebergib(v),q=encodeURIComponent,i=el('textarea',{'aria-label':titel,style:'min-height:240px'});i.value=text;
  const g=()=>`https://mail.google.com/mail/?view=cm&to=${q(an||'')}&su=${q(titel)}&body=${q(i.value)}`,m=()=>`mailto:${q(an||'')}?subject=${q(titel)}&body=${q(i.value)}`,G=kachel('Gmail','brief',g(),u),M=kachel('Mail-App','senden',m(),u);
  karte('',person(titel,mail?(an||'E-Mail, Empfänger fehlt noch'):'Entwurf'),i,kacheln(G,M,ablage?kachel('Als Datei','akte',null,()=>sichereDatei(dateiname(titel)+'.txt',i.value)):null));
- if(mail)tat({text:'In Gmail öffnen',zeichen:'brief',href:g(),nach:u});else tat({text:'Text kopieren',zeichen:'liste',klick:()=>{kopiere(i.value);u()}});
+ if(mail)tat({text:'In Gmail öffnen',zeichen:'brief',href:g(),nach:u});else tat({text:'Text kopieren',zeichen:'kopie',klick:()=>{kopiere(i.value);u()}});
  const K=$('tatk');i.addEventListener('input',()=>{G.href=g();M.href=m();if(mail)K.href=g();if(dialog?.art==='entwurf')dialog.text=i.value});entwurf=dialog={art:'entwurf',an:'',titel,text,knopf:K,neu:t=>schriftKarte(titel,t,an,mail,v),zeit:Date.now()};
  return`„${titel}“ liegt als Entwurf bereit, abgeschickt ist nichts. Auf Wunsch lese ich ihn vor oder ändere ihn.`}
 function selbstKarte(t){if(!E.wa)return fragNummer('Ihnen selbst',k=>{E.wa=norm(k.nummer);sichere();return selbstKarte(t)},1);karte('',person('An mich','WhatsApp'),el('p',{class:'klein',style:'white-space:pre-wrap',text:t}));tat({text:'An mein WhatsApp',zeichen:'rede',href:anMich(t),nach:()=>notiere('An WhatsApp übergeben: '+t.slice(0,60)),sofort:1});return'Liegt bereit. Ein Fingertipp, dann steht es in Ihrem WhatsApp.'}
