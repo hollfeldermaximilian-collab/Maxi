@@ -1,0 +1,36 @@
+/* Töne */
+let ac;const klang=(...n)=>{if(!E.toene||E.modus==='schlaf'&&!laut)return;try{ac??=new(self.AudioContext||self.webkitAudioContext)();ac.resume();let t=ac.currentTime+.01;for(const[a,b,d,p]of n){if(a){const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+d);g.gain.setValueAtTime(.0005,t);g.gain.exponentialRampToValueAtTime(p||.045,t+.014);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}t+=d*.7}}catch{}};
+let laut=false;
+const TON={an:[[587,587,.1],[880,880,.17]],aus:[[784,784,.1],[523,523,.18]],fertig:[[988,988,.15]],alarm:[[880,880,.16,.12],[1109,1109,.16,.12],[1319,1319,.34,.12],[0,0,.3],[880,880,.16,.12],[1109,1109,.16,.12],[1319,1319,.4,.12]]};
+
+/* Zustand: ruhe, hoert, denkt, spricht */
+let live='';
+const LAGE={ruhe:'',hoert:'',denkt:'Einen Moment',spricht:''},TASTE={stopp:'Unterbrechen',hoch:'Fertig gesprochen',mikro:'Sprechen'};
+function knopf(){const s=B.z==='hoert'?(live.trim()?'hoch':'stopp'):/denkt|spricht/.test(B.z)?'stopp':'mikro';if(s===knopf.s)return;knopf.s=s;for(const i of['sprich','bmikro']){$(i).replaceChildren(icon(s));$(i).setAttribute('aria-label',TASTE[s])}}
+function melde(t){const l=$('lage');l.textContent=t||'';l.hidden=!t}
+function setz(z,text){if(z!==B.z&&z==='hoert')welle(T/2);B.z=z;melde(text||LAGE[z]);if(z!=='hoert')$('mitschrift').textContent='';if('b'in B)blattZeile();knopf();zeichne()}
+function geh(s){if(B.s!==s){B.s=s;setTimeout(zeichne,40)}}
+let uhrMeldung=0;function toast(t,knopf,f){const m=$('meldung'),b=m.lastElementChild;m.firstElementChild.textContent=t;b.textContent=knopf||'';b.hidden=!knopf;b.onclick=()=>{m.hidden=true;f?.()};m.hidden=true;void m.offsetWidth;m.hidden=false;clearTimeout(uhrMeldung);uhrMeldung=setTimeout(()=>m.hidden=true,knopf?7000:4500)}
+
+/* Die Insel oben zeigt, was gerade läuft. Antippen beendet oder öffnet es. */
+const kurzZeit=ms=>{const s=Math.max(0,Math.ceil(ms/1e3)),h=Math.floor(s/3600);return(h?h+':'+String(Math.floor(s/60)%60).padStart(2,'0'):Math.floor(s/60))+':'+String(s%60).padStart(2,'0')};
+let inselTun=null;
+function insel(){const i=$('insel'),n=Date.now(),t=laufende()[0];let a=null;
+ if(alarme.size)a=['glocke',[...alarme.values()][0].text,'Stopp',alarmAus,1];
+ else if(E.pause)a=['pause','Angehalten','Weiter',()=>{weitermachen();toast('Es geht weiter.')}];
+ else if(dolmetsch)a=['sprache',`Deutsch, ${SPRACHEN[dolmetsch.b][0]}`,'Ende',()=>dolmetschAus()];
+ else if(mitschrift)a=['notiz','Mitschrift läuft','Fertig',()=>mitschriftAus()];
+ else if(t)a=['uhr',t.text==='Timer'?'':t.text,t.pausiert?'Pause':kurzZeit(t.faellig-n),()=>uhrKarte()];
+ else if(stoppuhr.an||stoppuhr.summe)a=['uhr','Stoppuhr',kurzZeit(stoppuhr.summe+(stoppuhr.an?n-stoppuhr.an:0)-999),()=>antworte(stoppuhrTun('stand'))];
+ else if(wach)a=['ohr','Hört auf „Orion“','Aus',()=>{rufwortAus();toast('Rufwort ausgeschaltet')}];
+ else if(E.modus!=='normal')a=['kern',MODI[E.modus][0],'Beenden',()=>{setzModus();toast('Wie gewohnt.')}];
+ restBogen=t&&t.dauer?Math.max(0,Math.min(1,(t.pausiert||t.faellig-n)/t.dauer)):1;
+ inselTun=a?.[3]||null;if(!a){if(!i.hidden)i.hidden=true;return}
+ const k=a[0]+a[1];if(i.dataset.k!==k){i.dataset.k=k;i.replaceChildren(icon(a[0]),el('span',{text:a[1]}),el('b'))}i.classList.toggle('ruft',!!a[4]);if(i.lastChild.textContent!==a[2])i.lastChild.textContent=a[2];if(i.hidden)i.hidden=false}
+
+/* Der weiße Knopf: wenn etwas Ihren Fingertipp braucht */
+function tat(o){const t=$('tat');if(!o){delete B.a;t.replaceChildren();return}
+ const k=o.href?link(o.text,o.href,'haupt',o.nach):el('button',{class:'taste haupt',text:o.text,on:{click:o.klick}});k.prepend(icon(o.zeichen||'pfeil'));k.id='tatk';t.replaceChildren(k);B.a='';setTimeout(zeichne,40);
+ /* Wer eben erst getippt und es ausdrücklich gesagt hat, muss nicht noch einmal tippen */
+ let auf=false;if(o.sofort&&o.href&&darfNoch(3)&&navigator.userActivation?.isActive){auf=true;setTimeout(()=>k.click(),60)}return auf}
+const darfNoch=n=>E.stufe>=n;
