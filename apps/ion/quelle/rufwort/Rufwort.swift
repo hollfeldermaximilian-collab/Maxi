@@ -69,7 +69,7 @@ final class Rufwort: @unchecked Sendable {
     struct Ruf: Sendable { let wert: Float; let sicher: Bool }
     enum Ab: Sendable { case rufwort, danach, jetzt }
 
-    /// „Hey Ion“ gehört. `sicher == false` kommt nur mit eingeschalteter zweiter Stufe: erst handeln, wenn bestaetigt(_:) am erkannten Text ja sagt.
+    /// „Hey Ion“ gehört. `sicher == false` kommt nur mit eingeschalteter zweiter Stufe: erst handeln, wenn bestaetigt(_:sicher:) am erkannten Text ja sagt.
     var beiRuf: (@Sendable (Ruf) -> Void)?
     /// Lautstärke 0…1, etwa zwölfmal je Sekunde, für die Anzeige.
     var beiPegel: (@Sendable (Float) -> Void)?
@@ -132,13 +132,18 @@ final class Rufwort: @unchecked Sendable {
     }
     func folgeEnde() { schlange.async { self.weiter = nil } }
 
-    /// Zweite Stufe: Steht das Rufwort auch im Text, den die Spracherkennung auf dem Gerät daraus gemacht hat?
-    static func bestaetigt(_ text: String) -> Bool { text.range(of: muster, options: [.regularExpression, .caseInsensitive]) != nil }
-    /// „Hey Ion“ am Anfang entfernen.
+    /// Gegenprobe: Steht das Rufwort auch im Text, den die Spracherkennung auf dem Gerät daraus gemacht hat? Sie kennt den Namen nicht und schreibt oft
+    /// „Hey Ian“ oder „Hey und“; das zweite zählt nur nach einem sicheren Ruf. Es hilft, ihr contextualStrings = ["Hey Ion", "Ion"] mitzugeben.
+    static func bestaetigt(_ text: String, sicher: Bool) -> Bool { passt(text, eng) || sicher && passt(text, weit) }
+    /// „Hey Ion“ am Anfang entfernen, auch verhört.
     static func ohneRuf(_ text: String) -> String {
-        text.replacingOccurrences(of: muster, with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespacesAndNewlines)
+        for m in [eng, weit] where passt(text, m) { return text.replacingOccurrences(of: m, with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespacesAndNewlines) }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
-    private static let muster = #"^\s*(?:hey|hei|hej|hay|he|hi|hallo|ok(?:ay)?)[,.!]?\s*(?:ion|i[- ]on|iion|eon|aion|ayon|ijon|jon|orion)(?![\wäöüß])[,.!?:\s]*"#
+    private static func passt(_ text: String, _ m: String) -> Bool { text.range(of: m, options: [.regularExpression, .caseInsensitive]) != nil }
+    private static let gruss = #"^\s*(?:hey+|hei|hej|hay|hai|he|hi|ey|herr|geh|hallo|ok(?:ay)?)[,.!]?\s*"#, ende = #"(?![\wäöüß])[,.!?:\s]*"#
+    private static let eng = gruss + #"(?:ion|i[- ]?on|iion|e+on|a[iy]on|eion|ijon|[jy]o+n|orion|e?ian|iona|jön|[jy]un|yoon|yeon|young|eond|iwan|ivan|i own)"# + ende
+    private static let weit = #"^\s*(?:"# + gruss.dropFirst(4) + #"(?:ja und|i and|i und|on|an|ann|un|und|in|ein|ain|eean|eyen|i|yan|y[aei]n|ions)|(?:hey?|hei|hay|ha|ge|ke|ki|fe)-?[ijy]?[aou]n)"# + ende
 }
 
 #if canImport(AVFoundation)

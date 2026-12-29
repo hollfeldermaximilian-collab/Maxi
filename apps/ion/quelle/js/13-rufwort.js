@@ -6,7 +6,8 @@
    Der Kern schlägt nur vor. Erst wenn auch im Text „Hey Ion“ steht, darf Ion etwas zeigen oder sagen:
    rufOhr.start(r)  Spracherkennung r starten, der Ton läuft ab dem Rufwort mit; liefert, ob das ging. Wenn nicht (ältere Browser), hört r erst ab jetzt, dann gibt es keine Gegenprobe
    rufOhr.spur()    dasselbe für eigene Wege: die Tonspur ab der Pause vor „Hey Ion“, einmal nach jedem Ruf, sonst null
-   rufOhr.lueckenlos()  geht das?                  rufOhr.ohneRuf(t)  „Hey Ion“ am Satzanfang entfernen
+   rufOhr.lueckenlos()  geht das?                  rufOhr.ohneRuf(t)  „Hey Ion“ am Satzanfang entfernen, auch verhört
+   rufOhr.bestaetigt(t,sicher)  steht das Rufwort im Text? Spracherkennungen kennen den Namen nicht und schreiben oft „Hey Ian“ oder „Hey und“: das zweite zählt nur nach einem sicheren Ruf
    rufOhr.zweiteStufe(an)  auch undeutliche Rufe vorschlagen (sicher:false). Nur einschalten, wenn die Spracherkennung auf dem Gerät rechnet (processLocally): sonst ginge bei jedem Fehlgriff Ton an den Anbieter des Browsers
    rufOhr.stand()   aus, startet, tippen (wartet auf die erste Berührung), bereit, nein */
 const rufOhr=(()=>{
@@ -46,6 +47,8 @@ const rufOhr=(()=>{
  const spurGeht=()=>+(/(?:Chrome|Chromium)\/(\d+)/.exec(navigator.userAgent)?.[1]||0)>=135&&!MOBIL,lueckenlos=()=>spurGeht()&&z==='bereit';
  function spur(){const t=frei&&lueckenlos()?ziel?.stream.getAudioTracks()[0]:null;frei=0;if(t?.readyState!=='live')return null;knoten.port.postMessage({nach:(performance.now()-letzter)/1000});return t}
  function start(r){const t=spur();if(t)try{r.start(t);return true}catch(e){knoten?.port.postMessage({zu:true});if(e?.name==='InvalidStateError'&&!/track|audio/i.test(e.message||''))throw e}r.start();return false}
- const ohneRuf=t=>String(t||'').replace(/^\s*(?:(?:hey|hei|hej|he|hi|hallo|ok(?:ay)?)[,.!]?\s*)?(?:ion|i[- ]on|iion|eon|aion|ayon|ijon|jon|orion)(?![\wäöüß])[,.!?:\s]*/i,'').trim();
+ /* So schreibt eine Spracherkennung „Hey Ion“, wenn sie den Namen nicht kennt: eng meist, weit nur zusammen mit einem sicheren Ruf */
+ const ENG=/^\s*(?:hey+|hei|hej|hay|hai|he|hi|ey|herr|geh|hallo|ok(?:ay)?)[,.!]?\s*(?:ion|i[- ]?on|iion|e+on|a[iy]on|eion|ijon|[jy]o+n|orion|e?ian|iona|jön|[jy]un|yoon|yeon|young|eond|iwan|ivan|i own)(?![\wäöüß])[,.!?:\s]*/i,WEIT=/^\s*(?:(?:hey+|hei|hej|hay|hai|he|hi|ey|herr|geh|hallo|ok(?:ay)?)[,.!]?\s*(?:ja und|i and|i und|on|an|ann|un|und|in|ein|ain|eean|eyen|i|yan|y[aei]n|ions)|(?:hey?|hei|hay|ha|ge|ke|ki|fe)-?[ijy]?[aou]n)(?![\wäöüß])[,.!?:\s]*/i,NUR=/^\s*(?:ion|orion)(?![\wäöüß])[,.!?:\s]*/i;
+ const bestaetigt=(t,sicher)=>ENG.test(t||'')||!!sicher&&WEIT.test(t||''),ohneRuf=t=>{t=String(t||'');for(const m of[ENG,WEIT,NUR])if(m.test(t))return t.replace(m,'').trim();return t.trim()};
  setTimeout(lesen);
- return{da,auf,zu,recht:lesen,pause,zweiteStufe,spur,start,lueckenlos,ohneRuf,stand:()=>z,grund:()=>grund,pegel:()=>pegel,gezaehlt:()=>nr}})();
+ return{da,auf,zu,recht:lesen,pause,zweiteStufe,spur,start,lueckenlos,bestaetigt,ohneRuf,stand:()=>z,grund:()=>grund,pegel:()=>pegel,gezaehlt:()=>nr}})();
