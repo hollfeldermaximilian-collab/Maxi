@@ -13,7 +13,7 @@ Ion ist eigener Code. Für die eigene Stimme wird Fremdes verwendet und verände
 Die Dateien in `stimme/` sind **nicht** das Original von Supertone. `quelle/stimme/bau.py` baut sie um:
 
 1. Der Schätzer rechnet je Aufruf genau einen Durchgang, mit oder ohne Vorgabe. Im Original sind beide fest verbunden.
-2. Die Gewichte liegen je Zeile mit acht Bit vor.
+2. Die Gewichte liegen je Zeile mit acht Bit vor, und der Schätzer rechnet auch damit.
 3. Die drei Stimmen („Ion“, „Ion, tiefer“, „Ion, wärmer“) sind Mischungen aus mitgelieferten künstlichen Sprechern
    des Modells, dazu leicht verschobene Tonlage und Klangfarbe. Keine ist einer echten Person oder einer Filmfigur nachgebildet.
 4. Ion rechnet mit weniger Schritten und einer eigenen Schrittfolge. Alles ist gepackt, in Teile geschnitten und als
