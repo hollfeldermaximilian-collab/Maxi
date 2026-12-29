@@ -86,7 +86,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
  function lade(){for(const p of punkte.l.slice(0,4)){gl.bindBuffer(gl.ARRAY_BUFFER,p.v);gl.bufferSubData(gl.ARRAY_BUFFER,0,p.D)}}
  try{gl=ohneGL()?null:cv.getContext('webgl',{alpha:true,antialias:false,depth:false,premultipliedAlpha:true,powerPreference:'default'});if(gl)gib()}catch(e){console.warn('Kern ohne WebGL: '+e.message);gl=null}
  function ohneGL(){try{return localStorage.getItem('ion.ohnegl')==='1'}catch{return false}}
- if(!gl){if(!(x2=cv.getContext('2d'))){const n=el('canvas',{id:'bild','aria-hidden':'true'});cv.replaceWith(n);x2=n.getContext('2d')}K.n=Math.min(N,2300)}else{cv.addEventListener('webglcontextlost',e=>{e.preventDefault();K.weg=true});cv.addEventListener('webglcontextrestored',()=>{gib();K.weg=false})}
+ if(!gl){if(!(x2=cv.getContext('2d'))){const n=el('canvas',{id:'bild','aria-hidden':'true'});cv.replaceWith(n);x2=n.getContext('2d')}}else{cv.addEventListener('webglcontextlost',e=>{e.preventDefault();K.weg=true});cv.addEventListener('webglcontextrestored',()=>{gib();K.weg=false})}
  K.gl=!!gl;const flaeche=()=>$('bild');
 
  /* ---- Ausweichform ---- */
@@ -135,7 +135,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   flaeche().style.transform=`translate(${K.x-K.W/2}px,${K.y-K.H/2}px)`;const p=K.pegel*(K.spricht.w+.6*K.hoert.w),a=K.luft||0;schein.style.transform=`translate(${K.x}px,${K.y}px) scale(${K.r/100*(1+p*.22+a*.3)})`;if(K.form)kegel.style.transform=`translate(${K.x}px,${K.y}px) scale(${K.r/100})`;schein.style.opacity=klemm((.62+p*.5+K.denkt.w*.12+K.holo.w*.05)*(1-K.stumm.w*.72)*klemm(K.boot*1.4))};
  const STUFEN=[[1,2],[.72,1.75],[.52,1.5],[.38,1.25],[.26,1]];
  K.masse=()=>{const W=$('app').offsetWidth,H=$('app').offsetHeight,k=B.form==='klein',R=k?Math.min(W,H)*.32:Math.min(W*.42,H*.24,W<1800?250:340);K.D=Math.min(devicePixelRatio||1,STUFEN[K.mess.stufe][1]);K.W=k?Math.min(W,H)*1.1:Math.ceil(Math.min(W+60,Math.max(R*4.7,420)));K.H=k?Math.min(W,H)*1.1:Math.ceil(Math.min(H+60,Math.max(R*3.9,460)));
-  const f=flaeche();f.width=Math.round(K.W*K.D);f.height=Math.round(K.H*K.D);f.style.width=K.W+'px';f.style.height=K.H+'px';K.n=Math.round((x2?1500:N)*(k?.45:1)*STUFEN[K.mess.stufe][0])};
+  const f=flaeche();f.width=Math.round(K.W*K.D);f.height=Math.round(K.H*K.D);f.style.width=K.W+'px';f.style.height=K.H+'px';K.n=Math.round((x2?2300:N)*(k?.45:1)*STUFEN[K.mess.stufe][0])};
  /* Dauert ein Bild zu lange, werden Punkte und Auflösung stufenweise weniger. Hilft das nicht, drosselt das Gerät selbst
     (Stromsparen): dann zurück zum schönen Bild und eine Weile Ruhe geben. */
  let lang=0,zahl=0,summe=0,davor=0,pause=0;K.miss=(js,takt)=>{const m=K.mess;m.js+=(js-m.js)*.08;m.takt+=(takt-m.takt)*.08;m.bilder++;if(m.bilder<20)return;zahl++;summe+=takt;if(js>12||takt>24)lang++;if(zahl<45)return;
