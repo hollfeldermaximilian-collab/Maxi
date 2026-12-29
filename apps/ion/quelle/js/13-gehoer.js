@@ -181,7 +181,8 @@ const lautung=t=>alsZiffern(String(t).toLowerCase().replace(/(\d)\.(?=\d{3}(?!\d
 /* andere Stimme, anderer Lautsprecher: neu prüfen, ob er sich selbst hört */
 navigator.mediaDevices?.addEventListener?.('devicechange',()=>echoNein=0);
 function merkEigen(){const n=Date.now(),m=rede?.weg;if(m&&m!==echoMund){echoMund=m;echoNein=0}if(B.z==='spricht'&&!hoert){if(n-redeZeit>1500)redeAb=n;else if(ohr?.an)echoNein+=Math.min(150,n-redeZeit);redeZeit=n}const s=gesprochen().satz,e=eigen.at(-1);if(s)e?.t===s?e.bis=n:eigen.push({t:s,bis:n});while(eigen.length&&n-eigen[0].bis>6500)eigen.shift()}
-const eigenText=()=>{const l=gesprochen().letzte;return[...eigen.map(e=>e.t).filter(t=>!l.includes(t)),l].join(' ')};
+/* Echo kann nur sein, was beim Hören noch klang. Sagt der Nutzer etwas nach, das länger her ist („Dolmetscher aus beendet es.“ „Dolmetscher aus“), gehört es ihm. */
+const eigenText=ab=>{const l=gesprochen().letzte;return[...eigen.filter(e=>!l.some(v=>v[1]===e.t)).map(e=>[e.bis,e.t]),...l.map(([z,t])=>[Math.max(z+800,eigen.findLast(e=>e.t===t)?.bis||0),t])].filter(v=>v[0]>=ab).map(v=>v[1]).join(' ')};
 /* wie gut passt ein gehörtes Wort zu einem gesagten? Das letzte kann noch unfertig sein. */
 const passtWort=(h,g,letztes)=>{if(h===g)return FUNK.has(h)?1.2:3;if(letztes&&h.length>2&&g.startsWith(h))return 1.6;if(h.length<4||g.length<4||FUNK.has(h)||FUNK.has(g))return 0;if((h.startsWith(g)||g.startsWith(h))&&Math.abs(h.length-g.length)<4)return 2.2;return aehnlich(h,g)<=(Math.min(h.length,g.length)>6?2:1)?2.2:0};
 /* beste Zuordnung in gleicher Reihenfolge, Zusammenhängendes zählt mehr. Liefert je Wort die Stelle im Gesagten oder -1. */
@@ -195,7 +196,7 @@ function nurNutzer(a){const art=a.map(()=>'f'),aus=()=>{const w=i=>a[i].w,F=[...
  /* Bis hierher kann noch sein Nachhall kommen. War von diesem Satz bisher nichts zu hören, kommt auch der Rest nicht mehr: Dann greift der Nutzer seine Worte auf („Heute oder morgen?“ „Morgen“). */
  let bis=0,weit;const hallt=echoDa>=redeAb,nachhall=redeZeit+(!hallt&&redeZeit-redeAb>1200?500:900);while(bis<a.length&&a[bis].zeit<=nachhall)bis++;
  /* Eine langsame Erkennung liefert das Ende seines Satzes noch später. Als Echo gilt es dann nur, wenn es nahtlos an Echo anschließt. */
- weit=bis;if(hallt)while(weit<a.length&&a[weit].zeit<=redeZeit+2500)weit++;const G0=weit?lautung(eigenText()):[];if(!G0.length)return aus();
+ weit=bis;if(hallt)while(weit<a.length&&a[weit].zeit<=redeZeit+2500)weit++;const G0=weit?lautung(eigenText(a[0].zeit-2600)):[];if(!G0.length)return aus();
  const vorn=Date.now()-echoRestZeit<3000?echoRest:[],H=[...vorn],wo=vorn.map(()=>-1);for(let i=0;i<weit;i++)for(const s of lautung(a[i].w)){H.push(s);wo.push(i)}if(H.length===vorn.length)return aus();
  /* zusammen oder getrennt geschrieben ist dasselbe */
  const inH=new Set(H),inG=new Set(G0),paar=new Map(H.slice(1).map((h,i)=>[H[i]+h,[H[i],h]]));let G=G0.flatMap(g=>!inH.has(g)&&paar.get(g)||[g]);G=G.flatMap((g,i)=>{const z=g+(G[i+1]||'');return inH.has(z)&&!inG.has(z)?[z]:[g]});

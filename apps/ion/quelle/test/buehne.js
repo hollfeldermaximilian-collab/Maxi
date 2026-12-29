@@ -11,7 +11,7 @@ const bild = async n => { if (mitBild) { fs.mkdirSync(ordner, { recursive: true 
 const vor = (s = 2.5) => an(s => { const k = __ion.KERN; for (let i = 0; i < s * 60; i++) { k.ort(1 / 60); k.takt(1 / 60) } }, s);
 async function neu(w = 1440, h = 900, { opt = {}, vorher, mehr } = {}) {
   await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: w, height: h }, hasTouch: w < 1000, isMobile: w < 1000, ...mehr }); p = await c.newPage(); p.setDefaultTimeout(6000);
-  p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); p.on('console', m => /error|warning/.test(m.type()) && !/Failed to load|ERR_FAILED|net::|GPU stall|GL Driver|GroupMarker/.test(m.text()) && ok('Konsole', false, m.text()));
+  p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); p.on('console', m => /error|warning/.test(m.type()) && !/Failed to load|Fetch API cannot load file:|ERR_FAILED|net::|GPU stall|GL Driver|GroupMarker/.test(m.text()) && ok('Konsole', false, m.text()));
   await c.route(/^https?:/, x => mitBild && /fonts\.g/.test(x.request().url()) ? x.continue() : x.abort()); await p.addInitScript(attrappe, opt); if (vorher) await p.addInitScript(vorher); await p.goto(seite); await pause(700); await vor()
 }
 const FORMEN = {

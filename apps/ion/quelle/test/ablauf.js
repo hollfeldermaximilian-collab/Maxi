@@ -1,7 +1,7 @@
 /* Abläufe im echten Browser mit nachgestelltem Mikrofon, Stimme, Claude und Diensten. Kein echter Dienst wird berührt.
    node ablauf.js <sprache|freigabe|dialoge|dienste|atem|werkzeuge|ohne|ansicht:schmal|:handy|:mittel|:breit|:quer> [Bildordner] [-v]   Teile unabhängig, am besten gleichzeitig starten */
 const { chromium, devices } = require('playwright'), attrappe = require('./attrappe.js'), fs = require('fs');
-const [, , ruf = 'sprache', ordner = ''] = process.argv, [teil, breite] = ruf.split(':'), seite = 'file://' + __dirname + '/seite.html', iphone = { ...devices['iPhone 14'], viewport: { width: 390, height: 844 } };
+const [, , ruf = 'sprache', ordner = ''] = process.argv, [teil, breite] = ruf.split(':'), /* als Webadresse, nicht als Datei: Bei file:// verwirft der Prüfbrowser den Speicher der Seite beim Neuladen gelegentlich */ seite = 'https://ion.test/', iphone = { ...devices['iPhone 14'], viewport: { width: 390, height: 844 } };
 let gut = 0, schlecht = 0, b, p, c; const gespraech = process.argv.includes('-v');
 const ok = (n, w, info = '') => { w ? gut++ : schlecht++; if (!w || gespraech) console.log(`${w ? 'ok' : 'XX'} ${n}${info ? '\n      ' + String(info).slice(0, 420) : ''}`) };
 const warte = (f, a, ms = 7000) => p.waitForFunction(f, a, { timeout: ms, polling: 30 }).then(() => true, () => false), pause = ms => new Promise(r => setTimeout(r, ms));
@@ -9,7 +9,7 @@ const er = () => p.evaluate(() => document.querySelector('.er')?.textContent || 
 async function neu(opt = {}, art = {}) {
   await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', ...(art.breit ? { viewport: art.breit, deviceScaleFactor: 2 } : iphone), ...art.mehr }); p = await c.newPage();
   p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); p.on('console', m => m.type() === 'error' && !/Failed to load|ERR_FAILED|net::/.test(m.text()) && ok('Konsole', false, m.text()));
-  await c.route(/^https?:/, x => ordner && /fonts\.g/.test(x.request().url()) ? x.continue() : x.abort()); if (art.uhr) await p.clock.install({ time: new Date(art.uhr) });
+  await c.route(/^https?:/, x => x.request().url() === seite ? x.fulfill({ path: __dirname + '/seite.html', contentType: 'text/html; charset=utf-8' }) : ordner && /fonts\.g/.test(x.request().url()) ? x.continue() : x.abort()); if (art.uhr) await p.clock.install({ time: new Date(art.uhr) });
   await p.addInitScript(attrappe, opt); if (art.vorher) await p.addInitScript(art.vorher); await p.goto(seite); if (art.uhr) await p.clock.runFor(1500); else await pause(art.ruhe ?? 900)
 }
 /* Sätze nacheinander sprechen: der erste per Fingertipp, danach hört Ion von selbst zu */
