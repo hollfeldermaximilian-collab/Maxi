@@ -75,7 +75,7 @@ function verstoss(d,dauer=60,R=wuensche()){const h=hVon(d),e=h+dauer/60,s=[];for
 const belegt=(von,bis,ohne)=>eintraege(plusTage(von,-1),bis).filter(e=>e.zeit&&e.art==='Termin'&&e.v.id!==ohne).map(e=>({name:e.text,d:e.d,ende:e.ende||new Date(+e.d+(e.v.dauer||60)*6e4),e})).filter(b=>b.ende>von&&b.d<bis);
 const geht=(d,dauer,ohne)=>{const p=pufferMin()*6e4;return+d>Date.now()&&!verstoss(d,dauer).length&&!belegt(new Date(+d-p),new Date(+d+dauer*6e4+p),ohne).length};
 /* der nächstliegende freie Zeitpunkt: erst derselbe Tag, dann dieselbe Uhrzeit an den nächsten Tagen */
-function besserFuer(d,dauer,ohne){if(+d<Date.now())return;for(let i=1;i<=22;i++)for(const s of[1,-1]){const x=new Date(+d+s*i*18e5),h=hVon(x);if(inTagen(x)===inTagen(d)&&h>=7&&h+dauer/60<=21&&geht(x,dauer,ohne))return x}for(let i=1;i<15;i++){const x=plusTage(d,i);if((d.getDay()%6===0||x.getDay()%6)&&geht(x,dauer,ohne))return x}}
+function besserFuer(d,dauer,ohne){if(+d<Date.now())return;for(let i=1;i<=22;i++)for(const s of[1,-1]){const x=new Date(+d+s*i*18e5),h=hVon(x);if(inTagen(x)===inTagen(d)&&h>=7&&h+dauer/60<=21&&geht(x,dauer,ohne))return x}for(let i=1;i<15;i++){const x=plusTage(d,i);if((d.getDay()%6===0||x.getDay()%6)&&(!feiertagAm(x)||feiertagAm(d))&&geht(x,dauer,ohne))return x}}
 const VERWANDT=/(?<![\wäöüß])(?:familie|eltern|papa|mama|vater|mutter|oma|opa|bruder|schwester|geschwister|kind(?:er)?|sohn|tochter|tante|onkel|cousine?|geburtstag)(?![\wäöüß])/i,hatVorrang=(wer,n)=>/familie/i.test(wer)?VERWANDT.test(n):n.toLowerCase().includes(wer.toLowerCase());
 /* Überschneidung, zu wenig Puffer, Vorlieben: was dagegen spricht und was besser ginge */
 function einwand(name,d,dauer=60,ohne){const p=pufferMin(),ende=new Date(+d+dauer*6e4),nah=belegt(new Date(+d-p*6e4),new Date(+ende+p*6e4),ohne),eng=nah.filter(x=>x.d<ende&&x.ende>d),x=nah.find(x=>!eng.includes(x)),s=[];let vor=false;
@@ -85,16 +85,18 @@ function einwand(name,d,dauer=60,ohne){const p=pufferMin(),ende=new Date(+d+daue
  s.push(...new Set(verstoss(d,dauer)));return s.length?{text:' '+s.join(' '),besser:vor?null:besserFuer(d,dauer,ohne)}:null}
 /* Vergangenes: gestern, vor neun Tagen, am 3. Dezember. Kommendes mit Wochentag, damit man es wiedererkennt. */
 const tagHer=d=>{const n=-inTagen(d);return n<1?sagTag(d):n===1?'gestern':n===2?'vorgestern':n<15?`vor ${n} Tagen`:'am '+datumLang(d)},tagNah=d=>inTagen(d)<7?amTag(d):`am ${d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}`;
+/* ein Termin auf einem bundesweiten Feiertag: gesagt wird es, eingetragen trotzdem */
+const feierSatz=d=>{const f=feiertagAm(d);return f?` Darf ich anmerken: ${inTagen(d)<7?gross(sagTag(d)):'An dem Tag'} ist ${FNAME(f)}.`:''};
 /* freie Blöcke eines Tages */
 function luecken(tag,ab=9,bis=18,min=30){const p=pufferMin()*6e4;let L=[[+um(tag,ab),+um(tag,bis)]];const weg=(a,b)=>{L=L.flatMap(([x,y])=>b<=x||a>=y?[[x,y]]:[[x,a],[b,y]]).filter(([x,y])=>y-x>=min*6e4)};weg(0,Math.ceil(Date.now()/9e5)*9e5);
  for(const b of belegt(tagNull(tag),plusTage(tagNull(tag),1)))weg(+b.d-p,+b.ende+p);for(const r of wuensche())if(amWunsch(r,tag)){if(r.art==='nichtVor')weg(0,+um(tag,r.h));if(r.art==='nichtNach')weg(+um(tag,r.h),1e15);if(r.art==='frei')weg(+um(tag,r.von),+um(tag,r.bis))}return L.map(([a,b])=>[new Date(a),new Date(b)])}
-const tageAb=(von,n,we)=>[...Array(n)].map((_,i)=>plusTage(tagNull(von),i)).filter(d=>d>=tagNull()&&(we||d.getDay()%6));
+const tageAb=(von,n,we)=>[...Array(n)].map((_,i)=>plusTage(tagNull(von),i)).filter(d=>d>=tagNull()&&(we||d.getDay()%6&&!feiertagAm(d)));
 function freieZeiten(von,tage,dauer=60,anzahl=3,{ab=9,bis=18,we=false}={}){const L=[];for(const t of tageAb(von,tage,we)){let n=0;for(const[a,b]of luecken(t,ab,bis,dauer)){if(n++>1)break;L.push(a)}if(L.length>=anzahl)break}return L.slice(0,anzahl)}
 /* „Wann habe ich Zeit?“ */
 function wannZeit(s){const z=zeitraum(s),d=datumAus(s),du=dauerAus(' '+s),dauer=du&&du.ms>=9e5&&du.ms<=432e5?Math.round(du.ms/6e4):30,T=TTEIL.find(v=>s.toLowerCase().includes(v[0]))||(/abends/i.test(s)?TTEIL[3]:null),ab=T?Math.max(T[1],8):9,bis=T?Math.min(T[2],22):18;
  const tage=z?tageAb(z[0],z[1],z[1]===2):d.d&&!/^\s*(?:für )?\d/.test(s)?[tagNull(d.d)]:tageAb(tagNull(),7),L=[],GANZ=T?`den ganzen ${gross(T[0])}`:'den ganzen Tag';for(const t of tage){const l=luecken(t,ab,bis,dauer);if(!l.length)continue;const w=l.map(([a,b])=>{const x=hVon(a)<=ab,y=hVon(b)>=bis||hVon(b)===0;return x&&y?GANZ:y?'ab '+uhrS(a):x?'bis '+uhrS(b):`von ${uhrS(a).replace(' Uhr','')} bis ${uhrS(b)}`});L.push([tagNah(t),aufzaehl(w)]);if(L.length>3)break}
  thema={zeit:Date.now(),f:r=>wannZeit(r)};const eng=wuensche().length?' Ihre Vorlieben sind berücksichtigt.':'';if(!L.length)return`Da ist nichts frei${dauer>30?`, jedenfalls keine ${sagDauer(dauer*6e4)}`:''}.${eng}`;
- return L.length===1?`${gross(L[0][0])} haben Sie ${L[0][1]} Zeit.${eng}`:L.every(v=>v[1]===GANZ)?`${gross(GANZ)} frei sind Sie ${aufzaehl(L.map(v=>v[0]))}.${eng}`:`Zeit haben Sie ${aufzaehl(L.map(v=>v.join(' ')))}.${eng}`}
+ return L.length===1?`${gross(L[0][0])} haben Sie ${L[0][1]} Zeit.${eng}${tage.length===1?feierSatz(tage[0]):''}`:L.every(v=>v[1]===GANZ)?`${gross(GANZ)} frei sind Sie ${aufzaehl(L.map(v=>v[0]))}.${eng}`:`Zeit haben Sie ${aufzaehl(L.map(v=>v.join(' ')))}.${eng}`}
 /* Vorliebe festhalten, Widersprüche ansprechen */
 function vorliebeDazu(text,regeln){const W=wuensche(),satzV=satz(gross(text)),gleich=(a,b)=>a.art===b.art&&JSON.stringify([a.h,a.min,a.wer,a.tage,a.von,a.bis])===JSON.stringify([b.h,b.min,b.wer,b.tage,b.von,b.bis]);
  if(regeln?.length&&regeln.every(r=>W.some(w=>gleich(w,r))))return'Das gilt bereits.';

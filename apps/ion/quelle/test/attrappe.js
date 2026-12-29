@@ -28,7 +28,7 @@ module.exports = opt => {
     if (self.sampleFehler) throw self.sampleFehler;
     const f = typeof i === 'string' ? i : i.at(-1).content, w = n => o.tools?.find(t => t.name === n);
     let t = self.antwort || 'Davon rate ich ab, Sir. Falls Sie darauf bestehen: das schwierigste Thema zuerst, solange Sie noch ansprechbar sind.';
-    if (o.webSearch) t = 'Heute 4 bis 7 Grad, ab dem Nachmittag Regen. Ein Schirm wäre kein Zeichen von Schwäche.';
+    if (o.webSearch) t = 'Heute 4 bis 7 Grad, ab dem Nachmittag Regen. Ein Schirm wäre kein Zeichen von Schwäche.', self.netzAntwort && (t = self.netzAntwort);
     if (self.werkzeug && o.tools) { const [n, e] = self.werkzeug; self.werkzeug = null; try { self.werkErgebnis = await w(n).execute(e, { signal: o.signal }) } catch (q) { self.werkErgebnis = 'Fehler an Claude: ' + q.message } if (typeof self.werkErgebnis === 'string' && self.antwort == null) t = self.werkErgebnis }
     if (/Übersetz|übersetz/.test(f) && self.uebersetzung) t = self.uebersetzung;
     let v = '';
@@ -111,7 +111,7 @@ module.exports = opt => {
   }; else { delete self.SpeechRecognition; delete self.webkitSpeechRecognition; try { Object.defineProperty(self, 'webkitSpeechRecognition', { value: undefined, configurable: true }); Object.defineProperty(self, 'SpeechRecognition', { value: undefined, configurable: true }) } catch { } }
   navigator.getBattery = async () => ({ level: opt.akku ?? .64, charging: false, addEventListener() { } });
   const da = { sample, mcp, tts, downloads: { save: async x => { (self.gesichert ??= []).push(x.filename) } }, db: { collection: col }, user: { id: async () => 'u_test' }, permissions: { state: async n => /^mcp:/.test(n) ? opt.verbunden?.includes(n.slice(4)) ? 'granted' : 'prompt' : opt.erlaubnis || 'prompt', request: async () => 'granted' } };
-  for (const k of opt.ohne || []) delete da[k];
+  for (const k of [...(opt.ohne || []), ...(opt.huelle && !opt.konto ? ['mcp'] : [])]) delete da[k];
   self.claude = opt.ohneClaude ? undefined : { use: async n => { if (da[n]) return da[n]; return null } };
   /* ---- Die eigene App, nachgebaut: opt.huelle 'mac' oder 'iphone'. Aufrufe stehen in huelleRufe, huelleFehler[name]='code|Satz' lässt sie scheitern. */
   if (!opt.huelle) return;

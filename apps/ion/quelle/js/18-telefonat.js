@@ -59,9 +59,12 @@ async function telGehoert(text){const T=telefonat,t=String(text||'').trim();if(!
  if(n!==nr||telefonat!==T)return;telPruefen(T,r,t)}
 /* 5. Prüfen, bevor etwas gesagt wird */
 function telPruefen(T,r,t){let s=sauber(r.sagen).replace(/\s+/g,' ').trim().slice(0,420),d=r.vorschlag?new Date(r.vorschlag):null,ende=!!r.ende,stand='erledigt';if(d&&isNaN(d))d=null;if(r.ergebnis)T.ergebnis=sauber(r.ergebnis).slice(0,300);
+ /* Geld geht vor: Mit Kosten verbunden wird nichts zugesagt, auch kein passender Termin */
+ const kosten=TELWORT.geld.test(t)&&!/(?:kostenlos|kostenfrei|umsonst|kein\w* (?:kosten|gebühr\w*|anzahlung)|ohne (?:kosten|gebühr|anzahlung)|kostet (?:sie )?nichts)/i.test(t);
+ if(kosten&&d&&T.g&&imRahmen(T.g,d,T.dauer)&&!T.termin){T.ergebnis=`Angeboten wurde ${telZeit(d)}, verbunden mit Kosten. Zugesagt ist deshalb nichts.`;return telEnde('erledigt',`${gross(telZeit(d))} würde passen. Zu Kosten darf ich allerdings nichts zusagen, das klärt ${E.name} selbst und meldet sich bei Ihnen. Vielen Dank, auf Wiederhören.`)}
+ if(!d&&TELWORT.zusagen.test(s)&&(kosten||TELWORT.geld.test(s))){s=`Zu Kosten oder Verträgen darf ich nichts zusagen, das klärt ${E.name} selbst.`;ende=false}
  /* sagt das Modell zu, ohne den Zeitpunkt zu melden, liest der Code ihn selbst aus dem Satz */
- if(!d&&T.g&&TELWORT.zusagen.test(s)&&!T.termin){const q=datumAus(s,{ab:7}),h=datumAus(t,{ab:7});d=q.zeit?q.d:h.zeit?h.d:null;if(!d){s='Nennen Sie mir bitte noch einmal Tag und Uhrzeit?';ende=false}}
- if(TELWORT.geld.test(s+' '+t)&&TELWORT.zusagen.test(s)&&!d){s=`Zu Kosten oder Verträgen darf ich nichts zusagen, das klärt ${E.name} selbst.`;ende=false}
+ else if(!d&&T.g&&TELWORT.zusagen.test(s)&&!T.termin){const q=datumAus(s,{ab:7}),h=datumAus(t,{ab:7});d=q.zeit?q.d:h.zeit?h.d:null;if(!d){s='Nennen Sie mir bitte noch einmal Tag und Uhrzeit?';ende=false}}
  if(d&&!T.g){s=`${gross(telZeit(d))}, das richte ich ${E.name} aus. Zusagen darf ich nichts.`;T.ergebnis=`Angeboten wurde ${telZeit(d)}.`;ende=false}
  else if(d&&+d!==+T.termin){if(stufe('zusage')==='nie'){T.ergebnis=`Angeboten wurde ${telZeit(d)}. Zugesagt ist nichts.`;return telEnde('erledigt',`${gross(telZeit(d))}, das richte ich aus. ${E.name} meldet sich dazu selbst. Vielen Dank, auf Wiederhören.`)}
   if(imRahmen(T.g,d,T.dauer)){T.termin=d;ende=false;s=`${gross(telZeit(d))}, das passt. Bitte tragen Sie ${T.tisch?'die Reservierung':'den Termin'} auf den Namen ${E.name} ein.`}
