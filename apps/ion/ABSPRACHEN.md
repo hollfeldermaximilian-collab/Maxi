@@ -2,7 +2,12 @@
 
 Eine Oberfläche, drei Träger: die Seite auf claude.ai, die Mac-App und die iPhone-App. Alle drei zeigen dieselbe `index.html`. Was nur ein Träger kann, liegt hinter `huelle`.
 
-Grundsatz: Nichts geschieht eigenständig. Ein Befehl des Nutzers ist die Voraussetzung für alles, was nach außen geht. Geld gibt Ion nie aus. Was nicht geht, wird so gesagt.
+Grundsätze:
+
+- Nichts geschieht eigenständig. Ein Befehl des Nutzers ist die Voraussetzung für alles, was nach außen geht. Von selbst melden darf sich Ion, handeln nicht. Geld gibt er nie aus.
+- Unabhängig: Bei „Was ist das Beste für …?“ zählt, was unabhängige, aktuelle Vergleiche zeigen, mit Zahl, Quelle und Stand, bezogen auf den Zweck. Ion lobt weder sich noch das Modell, mit dem er arbeitet, und sagt dazu, welches das ist, wenn es im Vergleich vorkommt. Angaben eines Herstellers über sich selbst heißen auch so. Gibt es keine belastbaren Zahlen, sagt er das.
+- Erledigt heißt geprüft: Nach dem Schreiben wird zurückgelesen, wo es geht. Sonst heißt es „übergeben, nicht bestätigt“.
+- Was nicht geht, wird so gesagt.
 
 ## Module (`quelle/js`, in dieser Reihenfolge zu einem Block verbunden)
 
@@ -61,6 +66,8 @@ Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Star
 | liste | `{punkte:[…], fertig?}` |
 | zahl | `{text}` |
 | herz | `{schritte?, ziel?}` |
+| rang | `{titel, einheit, stand, plaetze:[{name, wert}]}`, höchstens fünf, Längen im wahren Verhältnis |
+| haus | `{raum?, geraet?, an?}` |
 | server, bild, schild, haken | `{text?}` |
 
 Nur wirkliche Werte. Fehlt einer, fehlt er auch im Bild.
@@ -72,6 +79,7 @@ Nur wirkliche Werte. Fehlt einer, fehlt er auch im Bild.
 - `protokollListe()`: `[{zeit, text, art, stand}]`.
 - `freigabeListe()`: `[{id, name, text, stufe:'befehl'|'fragen'|'nie', stufen:[…], setze(stufe)}]`.
 - `vorliebenListe()`: `[{id, text, weg()}]`.
+- `rangKarte({titel, einheit, stand, plaetze:[{name,wert}], quellen})`: kleiner Vergleich mit wahren Längen, Quelle und Stand.
 - Mitteilungen tragen `fach`: `''` oder `'Finanzen'` (nur offene Rechnungen).
 
 ## Freigaben
@@ -107,11 +115,17 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | mitteilung.planen, .loeschen | `{id,titel,text,zeit}` | `{id}` |
 | kurzbefehl.starten | `{name,eingabe?}` | `{stand,ausgabe?}` |
 | kurzbefehl.einrichten | | `{stand}` |
+| haus.lesen | | `[{id,name,raum,art,stand,wert?}]`, nur iPhone (HomeKit) |
+| haus.tu | `{id,tun:'an'\|'aus'\|'auf'\|'zu'\|'stelle',wert?}` | `{stand}` nach dem Zurücklesen |
+| haus.szene | `{name}` | `{stand}` |
+| abgleich.stand | | `{gekoppelt, geraet?, zuletzt?}` |
 | fenster.form | `{form,breite?,hoehe?}` | `{form}` |
 | stimme.sprich, .stopp, .leise, .halt, .weiter | `{id,text,tempo,sprecher}` | |
 | ohr.auf, ohr.zu | `{sprache}` | |
 
-Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}`, `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `taste.sprich`, `system.wach`, `system.akku {akku,kopfhoerer}`, `musik.neu`.
+Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}`, `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `taste.sprich`, `system.wach`, `system.akku {akku,kopfhoerer}`, `musik.neu`, `ablage.neu {liste}` (Änderung vom gekoppelten Gerät).
+
+Einträge aller Listen tragen `id` und `geaendert` (Millisekunden); Gelöschtes bleibt 90 Tage als `{id, weg:true, geaendert}` stehen, damit Mac und iPhone dasselbe wissen.
 
 In der App stellt `00-huelle` außerdem `self.claude.use(name)` für `sample`, `db`, `user`, `downloads`, `permissions` bereit, mit denselben Formen wie auf claude.ai. `mcp`, `tts`, `dictation` sind dort `null`.
 
