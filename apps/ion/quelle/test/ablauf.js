@@ -122,6 +122,8 @@ const T = {
   },
   async ansicht() {
     const pruef = () => p.evaluate(() => {
+      /* gemessen wird im Ruhezustand, nicht mitten im Aufklappen */
+      document.getAnimations().forEach(a => { try { a.finish() } catch { } });
       const aus = [], W = innerWidth, bl = 'b' in document.body.dataset || 'w' in document.body.dataset ? document.getElementById('blatt') : 'n' in document.body.dataset ? document.getElementById('menue') : document.getElementById('app');
       if (document.documentElement.scrollWidth > W) aus.push('Seite breiter als ' + W); for (const e of bl.querySelectorAll('*')) { if (!e.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) || e.closest('svg,.nur-ohr,#schein,#kegel,#hkarten')) continue; const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue; if (e.id !== 'bild' && (r.right > W + 1 || r.left < -1) && !e.classList.contains('nur-ohr')) aus.push(`über den Rand: ${e.tagName}#${e.id}.${e.className} ${Math.round(r.left)}-${Math.round(r.right)}`);
         if (/^(BUTTON|A|SELECT|TEXTAREA)$/.test(e.tagName) || e.tagName === 'INPUT' && !/checkbox|range/.test(e.type)) { if (e.tagName === 'INPUT' || e.tagName === 'SELECT' ? r.height < 40 : r.height < 43.5 || r.width < 43.5) aus.push(`klein: ${e.tagName}#${e.id} „${(e.textContent || e.getAttribute('aria-label') || '').slice(0, 24)}“ ${Math.round(r.width)}x${Math.round(r.height)}`); if (!(e.textContent || '').trim() && !e.getAttribute('aria-label') && !e.closest('label') && !e.labels?.length) aus.push('ohne Namen: ' + e.id) }
