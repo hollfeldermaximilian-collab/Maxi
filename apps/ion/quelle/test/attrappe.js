@@ -24,15 +24,15 @@ module.exports = opt => {
   }
   self.anfragen = []; self.zeiten = []; self.sampleEnde = 0; self.mcpRufe = []; self.gesagt = []; self.speicher = L; self.fehler = {};
   const sample = async (i, o = {}) => {
-    anfragen.push({ i, o: Object.keys(o), stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name) });
+    anfragen.push({ i, o: Object.keys(o), stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name), zeit: performance.now() });
     if (self.sampleFehler) throw self.sampleFehler;
     const f = typeof i === 'string' ? i : i.at(-1).content, w = n => o.tools?.find(t => t.name === n);
     let t = self.antwort || 'Davon rate ich ab, Sir. Falls Sie darauf bestehen: das schwierigste Thema zuerst, solange Sie noch ansprechbar sind.';
     if (o.webSearch) t = self.netzAntwort || self.suchantwort || 'Heute 4 bis 7 Grad, ab dem Nachmittag Regen. Ein Schirm wäre kein Zeichen von Schwäche.';
     if (self.werkzeug && o.tools) { const [n, e] = self.werkzeug; self.werkzeug = null; try { self.werkErgebnis = await w(n).execute(e, { signal: o.signal }) } catch (q) { self.werkErgebnis = 'Fehler an Claude: ' + q.message } if (typeof self.werkErgebnis === 'string' && self.antwort == null) t = self.werkErgebnis }
     if (/Übersetz|übersetz/.test(f) && self.uebersetzung) t = self.uebersetzung;
-    let v = '';
-    for (const s of t.split(/(?<= )/)) { if (o.signal?.aborted) throw { code: 'cancelled' }; v += s; o.onText?.({ text: v, delta: s }); await new Promise(r => setTimeout(r, self.langsam ?? 6)) }
+    if (o.webSearch && self.suchantwort) t = self.suchantwort; if (self.denkzeit) await new Promise(r => setTimeout(r, self.denkzeit)); let v = '';
+    for (const s of self.inZeichen ? t.match(/[\s\S]{1,3}/g) : t.split(/(?<= )/)) { if (o.signal?.aborted) throw { code: 'cancelled' }; v += s; o.onText?.({ text: v, delta: s }); await new Promise(r => setTimeout(r, self.langsam ?? 6)) }
     self.sampleEnde = performance.now(); return { text: t, sources: o.webSearch ? [{ url: 'https://www.dwd.de/', title: 'DWD' }] : [] };
   };
   sample.json = async (i, o) => { const r = await sample(i, o); return JSON.parse(r.text) };
@@ -107,7 +107,7 @@ module.exports = opt => {
      satz: ein höflicher Nutzer wartet, bis Ion zuhört; „!not-allowed“ löst einen Fehler aus. raum(text): jemand spricht einfach, auch dazwischen.
      echo(wort): so hört das Mikrofon Ions eigene Stimme. artig: 'safari' endet nach jeder Pause, 'android' liefert wachsende Mehrfachtexte. */
   self.satz = []; self.ohren = 0; self.doppel = 0; self.verloren = []; self.gehoertes = []; let ohr = null;
-  self.raum = async (t, wort = 90) => { for (const w of t.split(' ')) { if (ohr?.offen) ohr.wort(w); else verloren.push(w); self.wortZuletzt = performance.now(); await new Promise(r => setTimeout(r, wort)) } };
+  self.raum = async (t, wort = 90) => { for (const w of t.split(' ')) { self.wortZuletzt = performance.now(); if (ohr?.offen) ohr.wort(w); else verloren.push(w); await new Promise(r => setTimeout(r, wort)) } };
   tts.hall = (text, d) => { if (!self.echo) return; const w = text.split(' '); w.forEach((x, i) => setTimeout(() => { if ((tts.an || performance.now() - self.stoppZeit < 60) && ohr?.offen) { const h = self.echo(x, i); if (h) ohr.wort(h) } }, d / w.length * i + 60)) };
   class Ohr {
     start(spur) { if (this.an) throw new DOMException('läuft schon', 'InvalidStateError'); if (ohr) doppel++; ohren++; self.ohrLang = this.lang; self.ohrSpur = spur || null; this.an = true; this.zu = true; this.l = []; ohr = this; setTimeout(() => { if (this.an) { this.offen = true; this.onstart?.() } }, 10); this.t = setTimeout(() => this.hoeflich(), self.pause ?? 200) }
@@ -121,6 +121,8 @@ module.exports = opt => {
     aus() { if (!this.an) return; this.an = this.offen = false; clearTimeout(this.t); clearTimeout(this.s); if (ohr === this) ohr = null; this.onend?.() }
     stop() { setTimeout(() => this.aus(), 20) } abort() { clearTimeout(this.t); this.offen = false; setTimeout(() => this.aus(), 8) }
   }
+  /* ein Dienst, der sich Zeit lässt */
+  const gleich = mcp.callTool; mcp.callTool = async (...a) => { const r = await gleich(...a); if (self.mcpLangsam) await new Promise(ja => setTimeout(ja, self.mcpLangsam)); return r };
   self.ohrJetzt = () => !!ohr?.offen; self.ohrKappen = f => { if (f) ohr?.onerror?.({ error: f }); ohr?.aus() };
   if (opt.sr !== false) self.SpeechRecognition = self.webkitSpeechRecognition = Ohr; else { delete self.SpeechRecognition; delete self.webkitSpeechRecognition; try { Object.defineProperty(self, 'webkitSpeechRecognition', { value: undefined, configurable: true }); Object.defineProperty(self, 'SpeechRecognition', { value: undefined, configurable: true }) } catch { } }
   navigator.getBattery = async () => ({ level: opt.akku ?? .64, charging: false, addEventListener() { } });

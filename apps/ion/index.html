@@ -1984,8 +1984,8 @@ let funde=[],grenzen={},ctl=null,nr=0,bildDatei=null,letzte=null,fuell=0,strom=n
    letzteUnterbrechung: was beim Dazwischenreden schon zu hören war und was noch fehlt. */
 let telefonat=null,laufend=null,stau=null,letzteUnterbrechung=null;
 /* Die letzte Zeile einer Bestenliste ist für die Anzeige bestimmt. Auch ein angefangenes Stück davon wird nie gezeigt oder gesprochen. */
-const ohneRang=t=>t.replace(/\s*(?:```\w*\s*|\*{2})?(?:\bRANG\s*:|\{\s*"(?:titel|einheit|plaetze)")[\s\S]*$/,'').replace(/((?:^|[\n.!?…“”")])\s*)(?:```\w*\s*|\*{2})?(?:RANG|RAN|RA|R|\{\s*"?\w*)$/,'$1');
-const signal=()=>(ctl??=new AbortController()).signal,sauber=t=>ohneRang(String(t??'')).replace(/\*\*|__|`|^#+\s*|^[-*•]\s+/gm,'').replace(/\[([^\]]+)\]\(https?:[^)]+\)/g,'$1').replace(/\n{2,}/g,'\n'),LESBAR=/[\p{L}\p{N}]/u;
+const rangWeg=t=>t.replace(/\s*(?:```\w*\s*|\*{2})?(?:\bRANG\s*[:|]|\{\s*"(?:titel|einheit|plaetze)")[\s\S]*$/,'').replace(/((?:^|[\n.!?…“”")])\s*)(?:```\w*\s*|\*{2})?(?:RANG|RAN|RA|R|\{\s*"?\w*)$/,'$1');
+const signal=()=>(ctl??=new AbortController()).signal,sauber=t=>rangWeg(String(t??'')).replace(/\*\*|__|`|^#+\s*|^[-*•]\s+/gm,'').replace(/\[([^\]]+)\]\(https?:[^)]+\)/g,'$1').replace(/\n{2,}/g,'\n'),LESBAR=/[\p{L}\p{N}]/u;
 const stufeDa=s=>{const m=grenzen.modelTiers;return Array.isArray(m)?m.some(x=>x===s||x?.id===s||x?.name===s||x?.tier===s):!!m?.[s]};
 function quellen(q){const l=[...new Map((q||[]).filter(v=>/^https:\/\//.test(v.url)).map(v=>[v.url,v])).values()].slice(0,3);if(l.length)$('log').append(el('div',{class:'quellen'},...l.map(v=>{let h=v.title;try{h=new URL(v.url).hostname.replace(/^www\./,'')}catch{}return el('a',{href:v.url,target:'_blank',rel:'noopener',text:h})})))}
 const FEHLER={not_granted:'Claude ist für diese Seite nicht freigegeben. Feste Befehle wie „Ruf Papa an“ führe ich dennoch aus.',sampling_disabled:'Claude steht in diesem Konto nicht zur Verfügung.',rate_limited:'Das Kontingent ist vorerst erschöpft. Ich empfehle eine kurze Pause. Feste Befehle gehen weiterhin.',session_expired:'Ihre Anmeldung ist abgelaufen. Bitte melden Sie sich bei Claude neu an.',refused:'Dabei kann ich nicht behilflich sein.',image_rejected:'Dieses Bild kann ich nicht lesen. Bitte ein anderes.',empty_completion:'Dazu fiel mir nichts ein. Vielleicht anders formuliert.'};
@@ -1993,8 +1993,9 @@ const fehlerSatz=e=>FEHLER[e?.code]||(navigator.onLine===false?'Es besteht keine
 const AKTUELL=/\b(wetter|regnet|regen|temperatur|nachrichten|news|schlagzeilen|kurs (von|der)|aktienkurs|börse|öffnungszeiten|hat .+ (auf|offen|geöffnet)|spielt heute|bundesliga|champions league|ergebnis(se)? (von|der)|tabelle|stau|verkehrslage|was kostet|aktuell(e|er|en)?|bitcoin|gewonnen|wer ist (?:der|die) (?:aktuelle|neue|jetzige)\w*|neueste\w*|heute abend im|kinoprogramm|spielplan|wann (?:kommt|erscheint|startet|spielt))\b/i,TUT=/\b(erinner|schreib|trag|leg|plan|organisier|vergleich|ruf|setz|buch|kündig|merk|notier)/i,
  KNAPP=/^(?:trag|leg|setz|stell|lösch|streich|verschieb|änder|merk|notier|hak|buch|öffne|spiel|schalt|start|stopp|zeig|erinner|weck|pack|füg|nimm|mach|dreh)\w*\s/i;
 /* „Was ist das beste …?“, „X oder Y?“, „Bist du besser als …?“: nie aus dem Kopf und nie in eigener Sache, sondern mit frischer Suche */
-const GUT='(?:aller)?(?:beste|schnellste|stärkste|günstigste|billigste|sicherste|leiseste|klügste|schlau(?:e)?ste|intelligenteste|beliebteste|zuverlässigste|leistungs(?:stärk|fähig)ste|genaueste|sparsamste|führende)[nrsm]?',GANZ=(...l)=>new RegExp(l.map(r=>`(?:${r})`).join('|'),'i'),
- BESTEN=GANZ(`^(?:was|wer|welche[rsnm]?|wo|wie)(?![\\wäöüß]).*(?<![\\wäöüß])${GUT}(?![\\wäöüß])`,`^(?:(?:die|der|das|den) )?${GUT} \\S+.* (?:für|unter|bis|zum|zur|im test|aktuell|gerade|20\\d\\d)(?![\\wäöüß])`,'^welche[rsnm]? .*(?<![\\wäöüß])am (?:besten|schnellsten|sichersten|günstigsten)(?![\\wäöüß])','^(?:was|wer|welche[rsnm]?) .*(?<![\\wäöüß])(?:besser|schlauer|klüger|schneller|stärker|günstiger|sicherer|zuverlässiger)(?![\\wäöüß])','^(?:bist du|ist|sind|kann|können|kannst du) .*(?:besser|schlauer|klüger|schneller|stärker|intelligenter|günstiger|sicherer)(?![\\wäöüß]).* als \\S','(?<![\\wäöüß])(?:testsieger\\w*|bestenliste\\w*|rangliste\\w*)','^(?:vergleiche?|der vergleich|vergleich von) (?:(?:bitte|mal|mir|doch) )*\\S.* (?:mit|und|gegen|oder) \\S','^lohnt (?:es )?sich .+(?: oder |kauf|umstieg|upgrade|aufpreis| abo)','^(?:soll|sollte) ich (?:mir )?.+ oder .+ (?:kaufen|holen|zulegen)$','^welche[rsnm]? .+ (?:soll|sollte|würdest) (?:ich|du) (?:mir )?.*(?:kaufen|zulegen|empfehlen)$'),
+const GUT='(?:aller)?(?:beste|schnellste|stärkste|günstigste|billigste|sicherste|leiseste|klügste|schlau(?:e)?ste|intelligenteste|beliebteste|zuverlässigste|leistungs(?:stärk|fähig)ste|genaueste|sparsamste|führende)[nrsm]?',GANZ=(...l)=>new RegExp(l.map(r=>`(?:${r})`).join('|'),'i'),KIART='(?:kis?|k\\. ?i\\.|künstlichen? intelligenz\\w*|sprachmodelle?n?|chatbots?|sprachassistent\\w*|chat ?gpt|gpt\\S*|gemini|claude|copilot|llama|mistral|grok|perplexity|deepseek|siri|alexa)',
+ BESTEN=GANZ(`^(?:was|wer|welche[rsnm]?|wo|wie)(?![\\wäöüß]).*(?<![\\wäöüß])${GUT}(?![\\wäöüß])`,`^(?:(?:die|der|das|den) )?${GUT} \\S+.* (?:für|unter|bis|zum|zur|im test|aktuell|gerade|20\\d\\d)(?![\\wäöüß])`,'^welche[rsnm]? .*(?<![\\wäöüß])am (?:besten|schnellsten|sichersten|günstigsten)(?![\\wäöüß])','^(?:was|wer|welche[rsnm]?) .*(?<![\\wäöüß])(?:besser|schlauer|klüger|schneller|stärker|günstiger|sicherer|zuverlässiger)(?![\\wäöüß])','^(?:bist du|ist|sind|kann|können|kannst du) .*(?:besser|schlauer|klüger|schneller|stärker|intelligenter|günstiger|sicherer)(?![\\wäöüß]).* als \\S','(?<![\\wäöüß])(?:testsieger\\w*|bestenliste\\w*|rangliste\\w*)','^(?:vergleiche?|der vergleich|vergleich von) (?:(?:bitte|mal|mir|doch) )*\\S.* (?:mit|und|gegen|oder) \\S','^lohnt (?:es )?sich .+(?: oder |kauf|umstieg|upgrade|aufpreis| abo)','^(?:soll|sollte) ich (?:mir )?.+ oder .+ (?:kaufen|holen|zulegen)$','^welche[rsnm]? .+ (?:soll|sollte|würdest) (?:ich|du) (?:mir )?.*(?:kaufen|zulegen|empfehlen)$',
+  `^(?=.*(?<![\\wäöüß])${KIART}(?![\\wäöüß])).*(?<![\\wäöüß])(?:beste[rnsm]?|besser\\w*|empf[ei]hl\\w*|empfiehl\\w*|vergleich\\w*|unterschied\\w*|führend\\w*|taugt|lohnt|stärker|schwächer|schlechter|schlauer|klüger|überlegen|wie gut)(?![\\wäöüß])`,`^welche[rsnm]? ${KIART} .*(?<![\\wäöüß])(?:soll|sollte|nimmt|nutzt|eignet)(?![\\wäöüß])`,`^(?:bist du|sind sie) .*(?<![\\wäöüß])${GUT}(?![\\wäöüß])`,'^(?:was|wie ?viel) taug(?:t|en) \\S','^welche[rsnm]? .*(?<![\\wäöüß])(?:empfiehlst du|empfehlen sie|(?:ist|sind|gilt als) (?:derzeit |gerade |aktuell )?(?:führend|empfehlenswert))(?![\\wäöüß])'),
  KEINBESTEN=GANZ('^(?!welche).*(?<![\\wäöüß])(?:ich|wir|man)(?![\\wäöüß]).* am \\S+sten(?![\\wäöüß])','^(?:wie|wann|wo) .* am \\S+sten(?![\\wäöüß])','(?<![\\wäöüß])(?:ich|wir|man)(?![\\wäöüß]).* besser(?![\\wäöüß])',`(?<![\\wäöüß])${GUT} (?:grüße|gruß|wünsche|dank|freund|kumpel|weg|route|strecke|verbindung|zeit|zeitpunkt|moment|idee|witz|laune|genesung|besserung|absicht)`,'(?<![\\wäöüß])das beste (?:an |aus |daran|daraus|draus|für (?:dich|mich|euch|uns|sie|ihn)(?![\\wäöüß])|was (?:ich|du|wir|man))',`(?<![\\wäöüß])(?:mein|unser|dein)\\w* ${GUT}`,'^vergleich\\w* (?:(?:bitte|mal|mir) )*(?:mein|unser)','^(?:vergleich\\w*|welche[rsnm]?) (?:(?:die|der|meiner|meine) )?(?:aufgaben?|termine?|fristen?|ausgaben?|buchungen|notizen?|erinnerungen)(?![\\wäöüß])','als (?:vorher|gestern|sonst|nichts|früher|erwartet|gedacht|letzte\\w*)$','^wer ist (?:der|die) beste$'),
  AUFTRAG=/^(?:schreib|schick|send|sag|richte|frag|erinner|merk|notier|trag|setz|ruf|spiel|stell|pack|lösch|streich|öffne|übersetz|buch|plan|leg|füg|mach|start|stopp|weck|kauf|bestell|nimm|lies|zeig|timer|termin|wecker)\w*(?![\wäöüß])/i;
 /* Ergänzt aus den Prüfsätzen der Dienste: dieselbe Frage in anderen Worten. KEINBESTEN2 nimmt aus, was trotz „am besten“ den eigenen Tag, den Geschmack oder Ion selbst meint. */
@@ -2110,12 +2111,13 @@ function einwurfFragen(t,e){const L=laufend,s=stau,offen=wasLaeuft(),nichts=!LES
  if(offen&&(L.bord&&!L.liest||L.offen)){L.zu=true;L.danach.push(t);einwurfWeg();return setz('denkt','Das bringe ich noch zu Ende')}
  /* Getan ist es, gehört hat er es noch nicht: erst den Satz sagen, dann weiter. Außer er nimmt es gerade zurück. */
  if(!offen&&nichts&&(L?.vomBord||L?.getan.length)&&(s?.ende!=null||e.hielt)&&!/^(?:nein|nee|nö|ne|falsch|quatsch|doch|lieber|vergiss|stattdessen|sondern|ich mein|halt|stopp?)(?![\wäöüß])/i.test(t)){danach(L,[...(L.wartet||[]),t].join(', '));return nachDenken()}
- if(offen&&nichts&&!L.getan.length&&!L.vomBord){const x=t.replace(/^(?:(?:und|ach|ja|also|ok|okay|außerdem|dann|übrigens|noch was|ach so|bitte|gut)[,\s]+)+/i,''),neu=x.match(/^(?:nein|nee|nö|vergiss (?:es|das)|doch nicht|stattdessen|quatsch|falsch|lieber)[,\s]+(?:(?:stattdessen|lieber|sondern|doch)[,\s]+)*(.+)$/i)?.[1];
-  if(neu&&NEUEBITTE.test(neu))return frage(neu);
+ if(nichts&&L&&!L.getan.length&&!L.vomBord){const x=t.replace(/^(?:(?:und|ach|ja|also|ok|okay|außerdem|dann|übrigens|noch was|ach so|bitte|gut)[,\s]+)+/i,''),neu=x.match(/^(?:nein|nee|nö|vergiss (?:es|das)|doch nicht|stattdessen|quatsch|falsch|lieber)[,\s]+(?:(?:stattdessen|lieber|sondern|doch)[,\s]+)*(.+)$/i)?.[1].replace(/(?<![\wäöüß])(?:doch )?(?:lieber|stattdessen)\s+/i,'');
+  if(neu&&NEUEBITTE.test(neu)){if(!offen){unterbrich();letzteUnterbrechung=null}return frage(neu)}
+  if(offen){
   /* etwas Eigenes nebenher: sofort tun und sagen, die erste Bitte läuft weiter */
   if(!neu&&NEUEBITTE.test(x)&&L.sagt){if(SPAETER.test(x)){L.danach.push(x);return nachDenken()}const r=bord1(klar(x),x);if(r!=null){L.zusatz=x;nachDenken();return void Promise.resolve(r).then(v=>{const w=typeof v==='string'?v:v?.text;if(w&&L.nr===nr&&!L.fertig)L.sagt(satz(w));else if(w)toast(w)},q=>toast(fehlerSatz(q)))}}
   /* sonst gehört es zur ersten Bitte: zusammen neu fragen */
-  const halb=OFFEN.test(L.text);return frage(L.text+(halb||/^(?:und|oder|aber|mit|ohne|für|bis|ab|um|am|im|in|an|auf|bei|nach|vor|zum|zur|von|statt)\s/i.test(t)?' ':', ')+t,{direkt:!halb})}
+  const halb=OFFEN.test(L.text);return frage(L.text+(halb||/^(?:und|oder|aber|mit|ohne|für|bis|ab|um|am|im|in|an|auf|bei|nach|vor|zum|zur|von|statt)\s/i.test(t)?' ':', ')+t,{direkt:!halb})}}
  const u=unterbrich(),f=[...(L?.danach||[]),...(nachher&&L?.wartet||[]),t].join(', ');frage(f,{einwurf:u,direkt:!!u?.unvollstaendig&&u.getan.length>0&&!dialog})}
 
 
@@ -2404,12 +2406,14 @@ const SCHLUSS=/^(?:stopp?|ende|das war(?:'?s| es| alles)(?: für heute)?|danke[,
 const TRENNV=/^(?:(?:or)?ion[, ]+)?(?:bitte )?(?:ruf|hör|mach|schalt|stell|leg|trag|sag|lies|hak|nimm|füg|schreib|halt|häng|bring|setz|gib|spiel|brich|schau|sieh|teil|richt)\w*\s.+\s(?:an|auf|ab|aus|ein|vor|mit|zu|um|hinzu|dazu|zurück|weiter|weg|nach|bei|los|durch)$/i;
 const OFFEN=/(?:^|\s)(?:und|oder|aber|sondern|dass|weil|wenn|ob|als|wie|der|die|das|den|dem|des|ein|eine|einen|einem|einer|mein|meine|meinen|meinem|meiner|dein|deine|mit|ohne|für|auf|an|in|im|am|um|zu|zum|zur|von|vom|bei|beim|nach|vor|über|unter|bis|ab|per|noch|also|äh+m*|hm+|nämlich|ist|sind|hat|kann|soll|möchte|will|erinnere|erinner|schreib|schreibe|sag|frag|ruf|rufe|stell|stelle|setz|setze|spiel|spiele|öffne|übersetze|timer|wecker|termin)$/i;
 const RUND=/^(?:ja|nein|nö|jep|genau|richtig|stopp?|halt|danke|weiter|lauter|leiser|pause|lagebericht|abendbriefing|wochenvorschau|hilfe|musik aus|nächstes lied|was läuft|wie bitte|noch ?mal|rückgängig|vorlesen|alle|beide|alles|wie spät ist es|wie ?viel uhr ist es|welcher tag ist heute|guten morgen|gute nacht|hallo|senden|abbrechen|erledigt)$|(?:^|\s)(?:minuten?|stunden?|sekunden?|uhr|prozent|euro|heute|morgen|übermorgen|bitte|erledigt|gekauft|einkaufsliste|aufgabenliste|spotify|whatsapp|server|wetter|geburtstag|bescheid|englisch\w*|spanisch\w*|französisch\w*|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)$/i;
+/* „Sag mir, wie spät es ist“: Das Verb am Ende des Nebensatzes schließt ihn ab */
+const NEBENSATZ=/^(?!(?:wie|was|wer|wo|wann|warum|wieso|welche\w*)(?![\wäöüß])).*(?<![\wäöüß])(?:ob|dass|wie|was|wer|wo|wann|warum|wieso|welche\w*)\s+(?:\S+\s+)+(?:ist|sind|hat|kann|soll|will)$/i;
 /* „Erinnere mich morgen um acht“ und „Timer auf zehn“: Da fehlt noch etwas */
 const HALB=/^(?:(?:bitte|dann|und|(?:or)?ion)[,\s]+)*erinner\w* mich(?!.*(?<![\wäöüß])(?:an|dass|daran|ans)(?![\wäöüß]))|(?<![\wäöüß])timer .*(?<![\wäöüß])(?:auf|für|mit|über|von) (?!.*(?:minuten?|stunden?|sekunden?)$)\S+$/i;
 /* Wer dazwischen weiterspricht, geht nicht mehr verloren. Darum darf es schneller gehen, wo das Ohr offen bleibt. */
 const geduld=(t,fertig)=>{t=t.trim().replace(/[.,!?]+$/,'');const n=t.split(/\s+/).length;if(mitschrift)return 2600;
  if(einwurf){/* still ist er längst, hier geht es nur darum, ob noch etwas folgt */if(STOPP.test(t)||WARTE.test(t))return fertig?300:800;if(FALSCH.test(t))return 900;if(ZUSTIMMUNG.test(t))return fertig?300:600}
- if(dialog?.art==='nummer')return 1500;if(dolmetsch)return fertig?900:1300;if(TRENNV.test(t))return fertig?380:620;if(OFFEN.test(t))return 2300;if(HALB.test(t))return 1500;if(RUND.test(t))return fertig?380:650;if(/^(?:schreib|sag|richte|merk|notier|erzähl)/i.test(t))return fertig?1100:1500;
+ if(dialog?.art==='nummer')return 1500;if(dolmetsch)return fertig?900:1300;if(TRENNV.test(t))return fertig?380:620;if(OFFEN.test(t)&&!NEBENSATZ.test(t))return 2300;if(HALB.test(t))return 1500;if(RUND.test(t))return fertig?380:650;if(/^(?:schreib|sag|richte|merk|notier|erzähl)/i.test(t))return fertig?1100:1500;
  return duplex()?fertig?(n>12?750:480):(n>12?1100:820):fertig?(n>12?900:650):(n>12?1300:1050)};
 const teil=t=>{live=t;if(mitschrift){melde('Ich höre');if(mitschrift.teile.length||t)zeigMit(t);if(t)stoss=Math.min(.7,stoss+.25);return knopf()}const m=$('mitschrift'),steht=B.s==='gespraech'&&!!$('log').children.length;if(t)B.l='';else delete B.l;melde(steht&&!t?'Ich höre':'');m.textContent=t?gross(t):steht?'':'Ich höre';m.classList.toggle('leer',!t);m.classList.toggle('lang',t.length>120);if(t)stoss=Math.min(.7,stoss+.25);if('b'in B)blattZeile();knopf()};
 const still=ms=>{clearTimeout(uhrStill);uhrStill=setTimeout(ohrStopp,Math.max(60,ms))};
@@ -2484,7 +2488,10 @@ function hoerWorte(a,o){if(!a.length)return;if(hoert)return zuhoeren(a,o);const 
  if(p==='ruhe'){if(!duplex())return;if(frei||mitschrift||telefonat)return hoere(true);if(!fremdAb)return rueckfrage()?undefined:suchRuf(a,o)}
  dazwischen(a,o)}
 /* Der Nutzer ist dran: Text zeigen und auf das Satzende warten */
-function zuhoeren(a,o){const r=nurNutzer(a),w=r.text||(einwurf?'':r.schwach),t=(vorspann?verbinde([vorspann,w]):w).trim();if(!t||einwurf?.wartet&&!zaehltBeimWarten(t))return;
+function zuhoeren(a,o){if(einwurf?.wartet){let s=a.length-1;while(s>0&&a[s].k&&a[s].zeit-a[s-1].zeit<450)s--;if(s){verbrauche(a.slice(0,s),o);a=a.slice(s)}if(!zaehltBeimWarten(a.map(x=>x.w).join(' '))){if(o.fertig)verbrauche(a,o);if(live){teil('');melde('Ich warte');still(9e4-(Date.now()-einwurf.wartet))}return}}
+ const r=nurNutzer(a),w=r.text||(einwurf?'':r.schwach),t=(vorspann?verbinde([vorspann,w]):w).trim();
+ /* es war doch nur sein eigenes Echo */
+ if(!t){if(o.fertig&&!r.schwach)echoWeg(a,o);if(live){teil('');einwurf?still(700):langStill()}return}
  if(t!==live){letztesWort=Date.now();teil(t)}still(geduld(t,o.fertig)-(Date.now()-letztesWort))}
 function ohrStopp(){clearTimeout(uhrStill);if(!hoert)return;if(!duplex()&&ohr?.r){ohr.genug=true;try{ohr.r.stop()}catch{}clearTimeout(uhrEnde);uhrEnde=setTimeout(ohrZu,280)}else if(!duplex()&&diktat)Promise.resolve(diktat.stop?.()).catch(()=>{}).then(()=>setTimeout(ohrZu,60));else ohrZu()}
 function ohrWeg(){hoert=false;live=vorspann='';clearTimeout(uhrStill);clearTimeout(uhrEnde);if(ohr)duplex()?verbrauche(offeneWorte(ohr)):ohrZumachen();else if(!duplex())diktat?.stop?.()?.catch?.(()=>{})}
@@ -2501,7 +2508,8 @@ function hoere(auto){if(hoert)return;
  else{halt();stillen=0;if(ohrStumm)stummSchalten(false,1);clearTimeout(ohrNach);ohrNach=ohrKurz=0;if(ohr)verbrauche(offeneWorte(ohr))}
  if(erkennung()){dranSein(auto);ohrPflege();return nochmalHoeren()}
  if(diktat&&!auto)return ohrDiktat();if(diktat){melde('Antippen, dann höre ich weiter');return setzFrei(false)}ohneOhr()}
-function dranSein(auto){hoert=true;live=vorspann='';setz('hoert');teil('');if(!auto)klang(...TON.an);still(mitschrift?2e4:!duplex()?auto?dialog?9000:6500:9000:frei||telefonat?ohrDran||telefonat?12e4:16e3:9000)}
+const langStill=auto=>still(mitschrift?2e4:!duplex()?auto?dialog?9000:6500:9000:frei||telefonat?ohrDran||telefonat?12e4:16e3:9000);
+function dranSein(auto){hoert=true;live=vorspann='';setz('hoert');teil('');if(!auto)klang(...TON.an);langStill(auto)}
 
 /* Claude-Diktat: nur nach Antippen, ein Satz je Lauf */
 let diktatFest='';
@@ -2549,10 +2557,12 @@ function gerufen({rest='',imLauf=false}={}){if(ohrStumm)return;if(!hoert&&phase(
  ohrPflege();if(imLauf)nochmalHoeren();const n=nr;setTimeout(()=>{if(hoert&&!live&&n===nr)klang(...TON.an)},650)}
 
 /* ---- Eigenes Echo ---- Was Ion sagt, kommt über den Lautsprecher zurück und darf nie als Rede des Nutzers gelten. */
-const eigen=[];let echoDa=0,redeAb=0,echoRest=[],echoRestZeit=0;
+const eigen=[];let echoDa=0,echoNein=0,echoMund='',redeAb=0,echoRest=[],echoRestZeit=0;
 const FUNK=new Set('der die das den dem des ein eine einen einem einer eines und oder aber ist sind war ich du er sie es wir ihr mich dich sich mir dir ihm ihn uns euch zu zum zur in im an am auf aus bei mit von vom fuer um ab nach vor ueber unter bis dass wenn weil ob als wie was da dann so ja nein doch mal noch schon auch nur sehr hier dort nicht kein keine hat habe haben wird werden kann aeh aehm hm also na'.split(' '));
 const lautung=t=>alsZiffern(String(t).toLowerCase().replace(/(\d)\.(?=\d{3}(?!\d))/g,'$1').replace(/(\d)[:.,](?=\d)/g,'$1 ').replace(/%/g,' prozent ').replace(/€/g,' euro ').replace(/°/g,' grad ')).replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^\w\s]|_/g,' ').split(/\s+/).filter(Boolean);
-function merkEigen(){const n=Date.now();if(B.z==='spricht'&&!hoert){if(n-redeZeit>1500)redeAb=n;redeZeit=n}const s=gesprochen().satz,e=eigen.at(-1);if(s)e?.t===s?e.bis=n:eigen.push({t:s,bis:n});while(eigen.length&&n-eigen[0].bis>6500)eigen.shift()}
+/* andere Stimme, anderer Lautsprecher: neu prüfen, ob er sich selbst hört */
+navigator.mediaDevices?.addEventListener?.('devicechange',()=>echoNein=0);
+function merkEigen(){const n=Date.now(),m=rede?.weg;if(m&&m!==echoMund){echoMund=m;echoNein=0}if(B.z==='spricht'&&!hoert){if(n-redeZeit>1500)redeAb=n;else if(ohr?.an)echoNein+=Math.min(150,n-redeZeit);redeZeit=n}const s=gesprochen().satz,e=eigen.at(-1);if(s)e?.t===s?e.bis=n:eigen.push({t:s,bis:n});while(eigen.length&&n-eigen[0].bis>6500)eigen.shift()}
 const eigenText=()=>{const l=gesprochen().letzte;return[...eigen.map(e=>e.t).filter(t=>!l.includes(t)),l].join(' ')};
 /* wie gut passt ein gehörtes Wort zu einem gesagten? Das letzte kann noch unfertig sein. */
 const passtWort=(h,g,letztes)=>{if(h===g)return FUNK.has(h)?1.2:3;if(letztes&&h.length>2&&g.startsWith(h))return 1.6;if(h.length<4||g.length<4||FUNK.has(h)||FUNK.has(g))return 0;if((h.startsWith(g)||g.startsWith(h))&&Math.abs(h.length-g.length)<4)return 2.2;return aehnlich(h,g)<=(Math.min(h.length,g.length)>6?2:1)?2.2:0};
@@ -2564,33 +2574,37 @@ function echoStellen(H,G){const n=H.length,m=G.length,F=[],M=[];for(let i=0;i<=n
 function nurNutzer(a){const art=a.map(()=>'f'),aus=()=>{const w=i=>a[i].w,F=[...a.keys()].filter(i=>art[i]==='f'||art[i]==='r'),schwach=a.filter((_,i)=>art[i]==='s').map(x=>x.w).join(' ');if(!F.length)return{text:'',kurz:'',schwach,n:0,inhalt:0,stopp:false,art};
   const kurz=F.map(w).join(' '),l=[];let i=F[0];while(i&&art[i-1]==='s'&&F[0]-i<2)i--;for(;i<a.length;i++){if(art[i]!=='e'){l.push(w(i));continue}let j=i;while(art[j+1]==='e')j++;if(j-i<3&&(j+1<a.length||l.length>1))for(let k=i;k<=j;k++)l.push(w(k));i=j}
   const k=kurz.replace(/[.,!?]+$/,''),steuer=[STOPP,WARTE,WEITER,ZUSTIMMUNG,FALSCH].some(r=>r.test(k));return{text:steuer?kurz:l.join(' '),kurz,schwach,n:F.length,inhalt:F.filter(i=>art[i]==='f'&&lautung(w(i)).some(s=>!FUNK.has(s))).length,stopp:STOPPWORT.test(kurz),art}};
- let bis=0;while(bis<a.length&&a[bis].zeit<=redeZeit+900)bis++;const G0=bis?lautung(eigenText()):[];if(!G0.length)return aus();
- const vorn=Date.now()-echoRestZeit<3000?echoRest:[],H=[...vorn],wo=vorn.map(()=>-1);for(let i=0;i<bis;i++)for(const s of lautung(a[i].w)){H.push(s);wo.push(i)}if(H.length===vorn.length)return aus();
+ /* Bis hierher kann noch sein Nachhall kommen. War von diesem Satz bisher nichts zu hören, kommt auch der Rest nicht mehr: Dann greift der Nutzer seine Worte auf („Heute oder morgen?“ „Morgen“). */
+ let bis=0,weit;const hallt=echoDa>=redeAb,nachhall=redeZeit+(!hallt&&redeZeit-redeAb>1200?500:900);while(bis<a.length&&a[bis].zeit<=nachhall)bis++;
+ /* Eine langsame Erkennung liefert das Ende seines Satzes noch später. Als Echo gilt es dann nur, wenn es nahtlos an Echo anschließt. */
+ weit=bis;if(hallt)while(weit<a.length&&a[weit].zeit<=redeZeit+2500)weit++;const G0=weit?lautung(eigenText()):[];if(!G0.length)return aus();
+ const vorn=Date.now()-echoRestZeit<3000?echoRest:[],H=[...vorn],wo=vorn.map(()=>-1);for(let i=0;i<weit;i++)for(const s of lautung(a[i].w)){H.push(s);wo.push(i)}if(H.length===vorn.length)return aus();
  /* zusammen oder getrennt geschrieben ist dasselbe */
  const inH=new Set(H),inG=new Set(G0),paar=new Map(H.slice(1).map((h,i)=>[H[i]+h,[H[i],h]]));let G=G0.flatMap(g=>!inH.has(g)&&paar.get(g)||[g]);G=G.flatMap((g,i)=>{const z=g+(G[i+1]||'');return inH.has(z)&&!inG.has(z)?[z]:[g]});
  const st=echoStellen(H,G),L=[];let l=null;st.forEach((j,g)=>{if(j<0)return;if(l&&g-l.g<3&&j-l.j<4){l.w.push(g);l.g=g;l.j=j}else L.push(l={w:[g],g,j,ab:j})});
  /* war bisher gar nichts von ihm zu hören (Kopfhörer), gilt nur ein ganzer nachgesprochener Satz als Echo */
- const taub=Date.now()-echoDa>2e4&&redeZeit-redeAb>2500,echt=L.filter(l=>taub?l.w.length>3&&l.w.length>=H.length*.8:l.w.length>2||l.w.length===2&&l.w.some(g=>!FUNK.has(H[g]))),punkte=a.map(()=>[0,0]);
- if(echt.length&&!taub)echoDa=Date.now();
+ const taub=echoNein>2500,echt=L.filter(l=>wo[l.w[0]]<bis&&(taub?l.w.length>2&&l.w.length>=H.length*.8:l.w.length>2||l.w.length===2&&l.w.some(g=>!FUNK.has(H[g])))),punkte=a.map(()=>[0,0]);
+ if(echt.length){echoDa=Date.now();echoNein=0}
  for(const l of L){const e=echt.includes(l);for(let g=l.w[0];g<=l.g;g++)if(wo[g]>=0&&(l.w.includes(g)||e))punkte[wo[g]][e?0:1]++}
- for(let i=0;i<bis;i++){const g=lautung(a[i].w).length;if(!g){art[i]=i?art[i-1]:'e';continue}const[e,s]=punkte[i];art[i]=e*2>=g?'e':(e+s)*2>=g?'s':'f'}
+ for(let i=0;i<weit;i++){const g=lautung(a[i].w).length;if(!g){art[i]=i?art[i-1]:'e';continue}const[e,s]=punkte[i];art[i]=e*2>=g?'e':i<bis&&(e+s)*2>=g?'s':'f'}
  /* ein einzelnes Wort am Rand des Echos ist meist ein Hörfehler: erst abwarten, was folgt */
- const vorE=vorn.length&&echt.some(l=>wo[l.w[0]]<0);for(let i=0;i<bis;i++){if(art[i]!=='f'||art[i-1]==='f'||art[i+1]==='f'||STOPPWORT.test(a[i].w))continue;const v=i?art[i-1]==='e':vorE,h=art[i+1]==='e';if(v&&h||h&&!i&&echt[0]?.ab>0)art[i]='e';else if(v&&(i===a.length-1||h))art[i]='r'}
+ const vorE=vorn.length&&echt.some(l=>wo[l.w[0]]<0);for(let i=0;i<weit;i++){if(art[i]!=='f'||art[i-1]==='f'||art[i+1]==='f'||STOPPWORT.test(a[i].w))continue;const v=i?art[i-1]==='e':vorE,h=art[i+1]==='e';if(v&&h||h&&!i&&echt[0]?.ab>0)art[i]='e';else if(v&&(i===a.length-1||h))art[i]='r'}
  return aus()}
 const echoWeg=(a,o)=>{echoRest=a.slice(-5).flatMap(x=>lautung(x.w));echoRestZeit=Date.now();verbrauche(a,o)};
 
 /* ---- Dazwischenreden ---- */
-let leise=false,fremdAb=0,uhrLeise=0,uhrNach=0;
-const leiseAus=()=>{clearTimeout(uhrLeise);clearTimeout(uhrNach);fremdAb=0;if(leise){leise=false;mundLeise(false)}};
+let leise=false,fremdAb=0,fremdWort='',uhrLeise=0,uhrNach=0;
+const leiseAus=()=>{clearTimeout(uhrLeise);clearTimeout(uhrNach);fremdAb=0;fremdWort='';if(leise){leise=false;mundLeise(false)}};
 /* Steht eine Frage von Ion offen, die der Nutzer schon gehört hat? Ein „ja“ davor ist nur ein Nicken. */
 function rueckfrage(){const t=gesprochen().ganz.trimEnd(),da=gehoertBis()>=([0,...satzEnden(t+' ')].filter(i=>i<t.length).at(-1)||0);return da&&(dialog&&dialog.art!=='entwurf'?Date.now()-dialog.zeit<18e4:!getippt&&/\?["“”]?$/.test(t))}
 /* Während Ion eine getippte Bitte beantwortet oder etwas ansagt, zählt nur ein klares Halt */
-function zuruf(a,o){const r=nurNutzer(a);if(!r.n||!/^(?:(?:hey |okay )?(?:or)?ion[,\s]+)?(?:stopp?(?: alles)?|halt|ruhe|still|psst+|pscht|sei (?:still|ruhig|leise)|leise|höre? auf|genug)[.!]?$/i.test(r.kurz))return false;verbrauche(a,o);halt();return true}
+const KLARHALT=/^(?:(?:hey |okay )?(?:or)?ion[,\s]+)?(?:stopp?(?: alles)?|halt|ruhe|still|psst+|pscht|sei (?:still|ruhig|leise)|leise|höre? auf|genug|abbrechen|schluss)[.!]?$/i;
+function zuruf(a,o){const r=nurNutzer(a);if(!r.n||!KLARHALT.test(r.kurz))return false;verbrauche(a,o);halt();return true}
 /* Ion spricht oder denkt, und jemand sagt etwas. Beim ersten fremden Wort leiser, bei einem Einwurf still. */
 function dazwischen(a,o){const r=nurNutzer(a),n=Date.now();if(!r.n){if(!leise)fremdAb=0;if(o.fertig&&!r.schwach||a.length>24)echoWeg(a,o);return}
- if(!fremdAb)fremdAb=n;letztesWort=n;if(B.z==='spricht'&&!leise){leise=true;mundLeise(true)}
- clearTimeout(uhrLeise);uhrLeise=setTimeout(nichtsWeiter,800);const k=r.kurz.replace(/[.,!?]+$/,'');
- if(!r.stopp){const zusage=ZUSTIMMUNG.test(k)&&!rueckfrage(),denkt=phase()!=='spricht';if(zusage||!(r.inhalt>1||r.n>2&&r.inhalt||r.n>3||(denkt||rueckfrage())&&(r.inhalt||r.n>1)||JA.test(k)&&rueckfrage()))return;
+ if(!fremdAb)fremdAb=n;if(B.z==='spricht'&&!leise){leise=true;mundLeise(true)}
+ const k=r.kurz.replace(/[.,!?]+$/,'');if(k!==fremdWort){fremdWort=k;letztesWort=n;clearTimeout(uhrLeise);uhrLeise=setTimeout(nichtsWeiter,800)}
+ if(!r.stopp){const zusage=ZUSTIMMUNG.test(k)&&!rueckfrage(),denkt=phase()!=='spricht';if(zusage&&o.fertig){leiseAus();return echoWeg(a,o)}if(zusage||!(r.inhalt>1||r.n>2&&r.inhalt||r.n>3||(denkt||rueckfrage())&&(r.inhalt||r.n>1)||JA.test(k)&&rueckfrage()))return;
   /* sein Echo ist zu hören: kurz prüfen, ob das Wort Bestand hat */
   if(Date.now()-echoDa<2e4&&!denkt&&n-fremdAb<180){clearTimeout(uhrNach);uhrNach=setTimeout(nochmalHoeren,190-(n-fremdAb));return}}
  insWort()}
@@ -2600,10 +2614,10 @@ function nichtsWeiter(){if(!ohr||hoert)return leiseAus();const a=offeneWorte(ohr
 function insWort(rest=''){const z=phase(),hielt=mundHalt();redeZeit=Date.now();leiseAus();einwurf={nr,z,hielt,seit:Date.now()};clearTimeout(fuell);hoert=true;live=vorspann='';stillen=0;setz('hoert');teil('');still(7000);if(rest){vorspann=rest.trim();letztesWort=Date.now();teil(vorspann);still(geduld(vorspann,false))}ohrPflege();nochmalHoeren()}
 function einwurfWeg(){einwurf=stau=null;leiseAus()}
 /* „Moment“: Bis zu 90 Sekunden warten. Bis dahin zählen nur Weiter, Stopp oder „Ion“; was sonst gesprochen wird, geht Ion nichts an. */
-const wiederDa=t=>WEITER.test(t)||ZUSTIMMUNG.test(t)||/^(?:(?:so|ja|okay|ok|gut)[,\s]+)*(?:da|zurück|bereit|fertig|jetzt)(?: wieder| bin ich)*$/i.test(t),zaehltBeimWarten=t=>{const k=t.replace(/[.,!?]+$/,'');return wiederDa(k)||STOPP.test(k)||WARTE.test(k)||ohneRuf(k)!==k};
+const wiederDa=t=>WEITER.test(t)||/^(?:(?:so|ja|okay|ok|gut|alles klar)[,\s]+)*(?:so|okay|ok|gut|alles klar|da|zurück|bereit|fertig|jetzt)(?: wieder| bin ich| jetzt)*$/i.test(t),zaehltBeimWarten=t=>{const k=t.replace(/[.,!?]+$/,'');return wiederDa(k)||KLARHALT.test(k)||WARTE.test(k)||ohneRuf(k)!==k};
 function dranBleiben(e,ms){einwurf=e;hoert=true;live=vorspann='';if(B.z!=='hoert')setz('hoert');teil('');if(e.wartet)melde('Ich warte');still(ms);ohrPflege()}
 function einordnen(t,e){const k=ohneRuf(t).replace(/[\s.,!?…]+$/,''),gerufenDa=ohneRuf(t)!==t.trim();
- if(e.wartet){const ab=9e4-(Date.now()-e.wartet);if(!t&&ab>200)return dranBleiben(e,ab);if(!t){unterbrich();setzFrei(false);return halt()}if(wiederDa(k))return weiterReden(e);if(!gerufenDa&&!STOPP.test(k)&&!WARTE.test(k))return dranBleiben(e,ab);e.wartet=0}
+ if(e.wartet){const ab=9e4-(Date.now()-e.wartet);if(!t&&ab>200)return dranBleiben(e,ab);if(!t){unterbrich();setzFrei(false);return halt()}if(wiederDa(k))return weiterReden(e);if(!gerufenDa&&!KLARHALT.test(k)&&!WARTE.test(k))return dranBleiben(e,ab);e.wartet=0}
  if(!k&&gerufenDa&&!e.gerufen){e.gerufen=true;klang(...TON.an);return dranBleiben(e,7000)}
  if(!k){if(e.gerufen)return stoppen();return weiterReden(e)}
  if(WARTE.test(k)){e.wartet=Date.now();return dranBleiben(e,9e4)}
@@ -2645,7 +2659,8 @@ REGELN.unshift([/^(?:bleibe?(?: bitte| mal| kurz| noch)* (?:dran|in der leitung|
    Der Kern schlägt nur vor. Erst wenn auch im Text „Hey Ion“ steht, darf Ion etwas zeigen oder sagen:
    rufOhr.start(r)  Spracherkennung r starten, der Ton läuft ab dem Rufwort mit; liefert, ob das ging. Wenn nicht (ältere Browser), hört r erst ab jetzt, dann gibt es keine Gegenprobe
    rufOhr.spur()    dasselbe für eigene Wege: die Tonspur ab der Pause vor „Hey Ion“, einmal nach jedem Ruf, sonst null
-   rufOhr.lueckenlos()  geht das?                  rufOhr.ohneRuf(t)  „Hey Ion“ am Satzanfang entfernen
+   rufOhr.lueckenlos()  geht das?                  rufOhr.ohneRuf(t)  „Hey Ion“ am Satzanfang entfernen, auch verhört
+   rufOhr.bestaetigt(t,sicher)  steht das Rufwort im Text? Spracherkennungen kennen den Namen nicht und schreiben oft „Hey Ian“ oder „Hey und“: das zweite zählt nur nach einem sicheren Ruf
    rufOhr.zweiteStufe(an)  auch undeutliche Rufe vorschlagen (sicher:false). Nur einschalten, wenn die Spracherkennung auf dem Gerät rechnet (processLocally): sonst ginge bei jedem Fehlgriff Ton an den Anbieter des Browsers
    rufOhr.stand()   aus, startet, tippen (wartet auf die erste Berührung), bereit, nein */
 const rufOhr=(()=>{
@@ -2685,9 +2700,11 @@ const rufOhr=(()=>{
  const spurGeht=()=>+(/(?:Chrome|Chromium)\/(\d+)/.exec(navigator.userAgent)?.[1]||0)>=135&&!MOBIL,lueckenlos=()=>spurGeht()&&z==='bereit';
  function spur(){const t=frei&&lueckenlos()?ziel?.stream.getAudioTracks()[0]:null;frei=0;if(t?.readyState!=='live')return null;knoten.port.postMessage({nach:(performance.now()-letzter)/1000});return t}
  function start(r){const t=spur();if(t)try{r.start(t);return true}catch(e){knoten?.port.postMessage({zu:true});if(e?.name==='InvalidStateError'&&!/track|audio/i.test(e.message||''))throw e}r.start();return false}
- const ohneRuf=t=>String(t||'').replace(/^\s*(?:(?:hey|hei|hej|he|hi|hallo|ok(?:ay)?)[,.!]?\s*)?(?:ion|i[- ]on|iion|eon|aion|ayon|ijon|jon|orion)(?![\wäöüß])[,.!?:\s]*/i,'').trim();
+ /* So schreibt eine Spracherkennung „Hey Ion“, wenn sie den Namen nicht kennt: eng meist, weit nur zusammen mit einem sicheren Ruf */
+ const ENG=/^\s*(?:hey+|hei|hej|hay|hai|he|hi|ey|herr|geh|hallo|ok(?:ay)?)[,.!]?\s*(?:ion|i[- ]?on|iion|e+on|a[iy]on|eion|ijon|[jy]o+n|orion|e?ian|iona|jön|[jy]un|yoon|yeon|young|eond|iwan|ivan|i own)(?![\wäöüß])[,.!?:\s]*/i,WEIT=/^\s*(?:(?:hey+|hei|hej|hay|hai|he|hi|ey|herr|geh|hallo|ok(?:ay)?)[,.!]?\s*(?:ja und|i and|i und|on|an|ann|un|und|in|ein|ain|eean|eyen|i|yan|y[aei]n|ions)|(?:hey?|hei|hay|ha|ge|ke|ki|fe)-?[ijy]?[aou]n)(?![\wäöüß])[,.!?:\s]*/i,NUR=/^\s*(?:ion|orion)(?![\wäöüß])[,.!?:\s]*/i;
+ const bestaetigt=(t,sicher)=>ENG.test(t||'')||!!sicher&&WEIT.test(t||''),ohneRuf=t=>{t=String(t||'');for(const m of[ENG,WEIT,NUR])if(m.test(t))return t.replace(m,'').trim();return t.trim()};
  setTimeout(lesen);
- return{da,auf,zu,recht:lesen,pause,zweiteStufe,spur,start,lueckenlos,ohneRuf,stand:()=>z,grund:()=>grund,pegel:()=>pegel,gezaehlt:()=>nr}})();
+ return{da,auf,zu,recht:lesen,pause,zweiteStufe,spur,start,lueckenlos,bestaetigt,ohneRuf,stand:()=>z,grund:()=>grund,pegel:()=>pegel,gezaehlt:()=>nr}})();
 /* Team: fünfzig Rollen, eine Stimme */
 const TEAM=[['Führung',[['Strategie','Ziele, Reihenfolge, Zeithorizont'],['Projektleitung','Schritte, Abhängigkeiten, Termine'],['Sekretariat','Termine, Unterlagen, Wiedervorlage'],['Entscheidungsanalyse','Alternativen, Kosten, Folgen'],['Risiko','Was schiefgehen kann'],['Qualitätskontrolle','Prüft die Arbeit der anderen'],['Verhandlung','Ziele, Argumente, Grenzen'],['Krisenplanung','Sofortmaßnahmen und Ersatzwege']]],
 ['Kommunikation',[['Texte','Briefe, Reden, Berichte'],['Lektorat','Stil, Rechtschreibung, Ton'],['Übersetzung','Sprachen und Umgangsformen'],['Soziale Medien','Beiträge, Zeitpunkte, Wirkung'],['Marketing','Zielgruppe, Botschaft, Kampagne'],['Kundendienst','Reklamation und Kulanz'],['Moderation','Gespräche und Konflikte'],['Präsentation','Aufbau und Vortrag']]],
