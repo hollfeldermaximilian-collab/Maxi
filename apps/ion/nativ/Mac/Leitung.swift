@@ -29,6 +29,9 @@ final class Leitung: NSObject, NSApplicationDelegate {
         fenster = Fenster(h)
         kuerzel = Kuerzel()
         dienste = [Bildschirm(h, ion.freigaben), Programmdienst(h), Postdienst(h), Musikdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h)]
+        #if PRUEFUNG
+        Selbsttest.sperre(h)
+        #endif
 
         let seite = ion.oeffneSeite(zusatz: Fenster.zusatz + Self.pruefzusatz)
         seite.oeffne = { NSWorkspace.shared.open($0) }

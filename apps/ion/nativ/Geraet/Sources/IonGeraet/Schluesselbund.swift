@@ -4,7 +4,7 @@ import Security
 
 /// Geheimnisse liegen im Schlüsselbund dieses Geräts, nie in Dateien, nie in der Seite, nie in einer Datensicherung.
 public enum Schluesselbund {
-    private static let dienst = "app.ion"
+    private static let dienst = pruefung ? "app.ion.pruefung" : "app.ion"
 
     private static func frage(_ name: String) -> [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: dienst, kSecAttrAccount: name]

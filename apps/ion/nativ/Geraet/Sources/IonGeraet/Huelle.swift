@@ -59,10 +59,13 @@ public extension Wert {
     func zeit(_ name: String) -> Date? { Zeit.lies(self[name]) }
 }
 
+/// Die Prüffassung hält sich von den Daten der richtigen App fern.
+let pruefung = Bundle.main.bundleIdentifier?.contains(".pruefung") ?? false
+
 public enum Dateien {
     /// Eigener Ordner in Application Support, nur für diesen Benutzer lesbar.
     public static let eigene: URL = {
-        let u = URL.applicationSupportDirectory.appending(path: "Ion", directoryHint: .isDirectory)
+        let u = URL.applicationSupportDirectory.appending(path: pruefung ? "Ion-Pruefung" : "Ion", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         return u
     }()

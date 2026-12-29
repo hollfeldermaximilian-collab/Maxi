@@ -101,11 +101,34 @@ iphone() {
   schritt "iPhone-App: Gerät, ohne Signatur" xciphone -configuration Release -destination 'generic/platform=iOS' ION_KENNUNG=$kennung CODE_SIGNING_ALLOWED=NO
 }
 
+# Startet die Prüffassung zweimal: wie frisch installiert und danach mit dem, was sie sich gemerkt hat. Sie ist eine eigene App mit eigenen Daten.
+selbsttest() {
+  bausteine || return
+  schritt "Prüffassung der Mac-App" xcmac -configuration Debug ION_KENNUNG=app.ion.pruefung 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG PRUEFUNG' || return
+  local app=$bau/xcode/Build/Products/Debug/Ion.app ort=$bau/selbsttest n z
+  rm -rf -- $ort
+  mkdir -p $ort
+  if [[ -n ${ION_FOTOS:-} ]]; then $ION_FOTOS $ort & fi
+  for n in 1 2; do
+    open -n -W --stdout $ort/lauf$n.txt --stderr $ort/fehler$n.txt $app --args --selbsttest $ort ${ION_FOTOS:+--fotos}
+    { print "===== Selbsttest, Lauf $n"; cat $ort/lauf$n.txt $ort/fehler$n.txt } >> $voll
+    kurz < $ort/lauf$n.txt
+    if [[ ! -s $ort/ergebnis$n.json ]] || grep -q '^FEHL' $ort/lauf$n.txt; then
+      schlecht=1
+      print "FEHLER  Selbsttest, Lauf $n"
+      [[ -s $ort/ergebnis$n.json ]] || tail -15 $ort/fehler$n.txt | kurz
+    else print "gut     Selbsttest, Lauf $n"; fi
+  done
+  print -r -- "        Bilder und Stimme: apps/ion/nativ/bau/selbsttest"
+}
+
 case ${1:-} in
   kern) umgebung; kern ;;
   geraet) umgebung; geraet ;;
   mac) umgebung; mac ;;
   iphone) umgebung; iphone ;;
+  selbsttest) umgebung; selbsttest ;;
+  alles) umgebung; kern; geraet; mac; iphone; selbsttest ;;
   *) sed -n '2,15p' $0 | cut -c3-; exit 2 ;;
 esac
 (( schlecht )) && print "Volles Protokoll: apps/ion/nativ/bau/protokoll.txt"

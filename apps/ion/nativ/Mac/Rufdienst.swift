@@ -69,6 +69,8 @@ final class Rufdienst {
         return false
     }
 
+    static let skripte = [("Nachrichten", nachrichten, anGespraech)]
+
     // MARK: Schreiben
 
     private static func sende(_ a: Wert) async throws -> Wert {
@@ -130,7 +132,7 @@ final class Rufdienst {
     }
 
     /// Schreibt in ein Gespräch, das es schon gibt. Dort steht fest, ob iMessage oder SMS.
-    private static let anGespraech = """
+    static let anGespraech = """
     on run argv
         set {k, inhalt} to argv
         tell application "Messages"

@@ -50,6 +50,8 @@ final class Postdienst {
         return t
     }
 
+    static let skripte = [("Eingang", mail, eingang), ("Inhalte", mail, inhalte), ("Senden", mail, senden), ("Gesendet", mail, gesendet)]
+
     /// Kopfzeilen der neuesten Mails in einem Zug; einzeln gefragt dauerte es Sekunden.
     static let eingang = """
     on run argv

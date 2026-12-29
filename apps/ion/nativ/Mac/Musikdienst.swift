@@ -51,7 +51,13 @@ final class Musikdienst {
         guard let s = await wer(), s.laeuft else { return Self.nichts }
         // Von selbst fragt Ion nicht um Erlaubnis. Bis zum ersten Musikbefehl genügt, was der Spieler von sich aus meldet.
         guard Skript.darf(s.rawValue) else { return letztes }
-        let t = """
+        let f = ((try? await Skript.lauf(Self.lage(s), fuer: s.name, frist: 8)) ?? "").split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init)
+        guard f.count >= 4 else { return letztes }
+        return .aus(["titel": .text(f[2]), "von": .text(f[3]), "laeuft": .ja(f[0] == "playing"), "lautstaerke": Double(f[1]).map { .zahl($0) }, "wo": .text(s.name)])
+    }
+    static let skripte = Spieler.allCases.map { ("Lage " + $0.name, $0.rawValue, lage($0)) } + [("Mediathek", Spieler.musik.rawValue, mediathek)]
+    private static func lage(_ s: Spieler) -> String {
+        """
         tell application id "\(s.rawValue)"
             set z to player state as text
             set l to sound volume as text
@@ -63,9 +69,6 @@ final class Musikdienst {
             return z & f & l & f & f
         end tell
         """
-        let f = ((try? await Skript.lauf(t, fuer: s.name, frist: 8)) ?? "").split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init)
-        guard f.count >= 4 else { return letztes }
-        return .aus(["titel": .text(f[2]), "von": .text(f[3]), "laeuft": .ja(f[0] == "playing"), "lautstaerke": Double(f[1]).map { .zahl($0) }, "wo": .text(s.name)])
     }
 
     private func tu(_ aktion: String, _ suche: String?, _ wert: Double?) async throws {
@@ -107,24 +110,25 @@ final class Musikdienst {
         Merker.setze("musik", s.rawValue)
     }
 
+    private static let mediathek = """
+    on run argv
+        set w to item 1 of argv
+        tell application id "com.apple.Music"
+            try
+                play (first playlist whose name is w)
+                return "ja"
+            end try
+            set l to (search library playlist 1 for w)
+            if l is {} then return "nein"
+            play item 1 of l
+            return "ja"
+        end tell
+    end run
+    """
     private func spiele(_ was: String, _ s: Spieler) async throws {
         if s == .musik {
             // Erst Playlists, dann Titel, dann Künstler und Alben aus der eigenen Mediathek.
-            let r = try await Skript.lauf("""
-            on run argv
-                set w to item 1 of argv
-                tell application id "com.apple.Music"
-                    try
-                        play (first playlist whose name is w)
-                        return "ja"
-                    end try
-                    set l to (search library playlist 1 for w)
-                    if l is {} then return "nein"
-                    play item 1 of l
-                    return "ja"
-                end tell
-            end run
-            """, [was], fuer: "Musik", frist: 20)
+            let r = try await Skript.lauf(Self.mediathek, [was], fuer: "Musik", frist: 20)
             if r == "ja" { return }
             throw IonFehler.nichtDa("„\(was)“ ist nicht in Ihrer Mediathek.")
         }

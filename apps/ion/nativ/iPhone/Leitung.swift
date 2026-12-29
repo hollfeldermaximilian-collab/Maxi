@@ -19,7 +19,12 @@ final class Leitung {
         self.ion = ion
         kurzbefehl = Kurzbefehldienst(h)
         dienste = [Oeffner(h), Rufdienst(h, kurzbefehl), Postdienst(h), Gesundheit(h, ion.freigaben), Haus(h, ion.freigaben)]
+        #if DEBUG
+        // Für Bilder aus dem Simulator: die Einrichtung überspringen.
+        seite = ion.oeffneSeite(zusatz: CommandLine.arguments.contains("--eingerichtet") ? "localStorage.setItem('ion.eingerichtet','1');" : "")
+        #else
         seite = ion.oeffneSeite()
+        #endif
         seite.oeffne = { UIApplication.shared.open($0) }
         ion.mitteiler.sichtbar = { [weak self] in self?.vorn ?? false }
     }
