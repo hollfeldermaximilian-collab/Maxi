@@ -111,12 +111,14 @@ enum Selbsttest {
             punkt("Last in Ruhe", true, last)
 
             // Stimme
-            ereignisse = []
-            let los = Date()
-            _ = try? await l.ion.huelle.tu("stimme.sprich", ["id": "p1", "text": "Guten Morgen. Das ist eine Probe."])
-            let beginn = await warte(20) { ereignisse.contains { $0.0 == "stimme.beginnt" } }
-            punkt("Stimme beginnt", beginn, String(format: "%.2f s", -los.timeIntervalSinceNow))
-            punkt("Stimme endet von selbst", await warte(12) { ereignisse.contains { $0.0 == "stimme.ende" } })
+            if await Stimme.tonGehtAuf(12) {
+                ereignisse = []
+                let los = Date()
+                _ = try? await l.ion.huelle.tu("stimme.sprich", ["id": "p1", "text": "Guten Morgen. Das ist eine Probe."])
+                let beginn = await warte(20) { ereignisse.contains { $0.0 == "stimme.beginnt" } }
+                punkt("Stimme beginnt", beginn, String(format: "%.2f s", -los.timeIntervalSinceNow))
+                punkt("Stimme endet von selbst", await warte(12) { ereignisse.contains { $0.0 == "stimme.ende" } })
+            } else { punkt("Abspielen nicht geprüft", true, "Dieser Rechner hat keinen Lautsprecher, der antwortet.") }
             let art = (try? await l.ion.huelle.tu("stimme.liste"))?["art"].alsText
             punkt("Eigene Stimme, nicht die des Systems", art == "ion", art)
             if let p = await l.ion.stimme.probe("Guten Morgen. Heute wird es in Köln sonnig, bei höchstens achtzehn Grad. Um zehn Uhr haben Sie einen Termin.") {

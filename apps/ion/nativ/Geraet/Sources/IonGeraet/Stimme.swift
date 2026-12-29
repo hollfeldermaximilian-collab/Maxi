@@ -1,5 +1,7 @@
 import AVFoundation
+import IonFang
 import IonKern
+import os
 
 /// Ion spricht. Aufträge hängen sich hintereinander, das erste Stück klingt, während das zweite noch gerechnet wird.
 @MainActor
@@ -9,7 +11,7 @@ public final class Stimme {
     private let rechner = DispatchQueue(label: "ion.stimme", qos: .userInteractive)
     private let apfel = Apfelstimme()
     private var sprecher: Sprecher?
-    private var laden: Task<Sprecher?, Never>?
+    private var laden: Task<Sprecher?, Never>?, laedt = false
 
     private struct Auftrag { let id: String, stimme: Wert, tempo: Double, hoehe: Double, sprache: String; var stuecke: [Saetze.Stueck] }
     private struct Spur { let id: String, stueck: Saetze.Stueck, ton: Range<Int>, letztes: Bool }
@@ -45,6 +47,7 @@ public final class Stimme {
     }
 
     private func lade(_ ordner: URL) {
+        laedt = true
         laden = Task { [weak self, rechner] in
             let s: Sprecher? = await withCheckedContinuation { f in
                 rechner.async {
@@ -60,6 +63,7 @@ public final class Stimme {
                 }
             }
             self?.sprecher = s
+            self?.laedt = false
             return s
         }
     }
@@ -70,6 +74,19 @@ public final class Stimme {
         let von = Date()
         let ton: [Float] = await withCheckedContinuation { f in rechner.async { f.resume(returning: Saetze.teile(text).flatMap { s.rede($0.text, stimme: 0, tempo: 1, hoehe: 1, sprache: "de") + [Float](repeating: 0, count: Int($0.pause * Band.rate)) }) } }
         return (ton, Band.rate, -von.timeIntervalSinceNow)
+    }
+
+    /// Für den Selbsttest: Geht der Ton hier überhaupt auf? Auf Rechnern ohne Tongerät bleibt der Start stehen, darum eigener Faden und Frist.
+    public nonisolated static func tonGehtAuf(_ sekunden: Double) async -> Bool {
+        let f = OSAllocatedUnfairLock(initialState: Bool?.none)
+        Thread.detachNewThread {
+            let m = AVAudioEngine()
+            var gut = false
+            _ = IonFange { _ = m.mainMixerNode; m.prepare(); gut = (try? m.start()) != nil; m.stop() }
+            f.withLock { $0 = gut }
+        }
+        for _ in 0..<Int(sekunden * 20) { if let g = f.withLock({ $0 }) { return g }; try? await Task.sleep(for: .milliseconds(50)) }
+        return false
     }
 
     // MARK: Befehle
@@ -140,18 +157,10 @@ public final class Stimme {
 
     private func ton(_ s: Saetze.Stueck, _ a: Auftrag) async -> [Float] {
         // Beim Start höchstens vier Sekunden auf das Modell warten.
-        if sprecher == nil, let laden { _ = await Self.hoechstens(4) { await laden.value } }
+        for _ in 0..<80 where laedt { try? await Task.sleep(for: .milliseconds(50)) }
         guard let sprecher else { return await apfel.rede(s.text, tempo: a.tempo, hoehe: a.hoehe, sprache: a.sprache) }
         let nr = sprecher.wahl.nummer(a.stimme)
         return await withCheckedContinuation { f in rechner.async { f.resume(returning: sprecher.rede(s.text, stimme: nr, tempo: a.tempo, hoehe: a.hoehe, sprache: a.sprache)) } }
-    }
-    private static func hoechstens<T: Sendable>(_ sekunden: Double, _ f: @escaping @Sendable () async -> T) async -> T? {
-        await withTaskGroup(of: T?.self) { g in
-            g.addTask { await f() }
-            g.addTask { try? await Task.sleep(for: .seconds(sekunden)); return nil }
-            defer { g.cancelAll() }
-            return await g.next() ?? nil
-        }
     }
 
     // MARK: Melden

@@ -91,7 +91,7 @@ final class Fenster: NSObject, NSWindowDelegate {
             gross.makeKeyAndOrderFront(nil)
             gross.makeFirstResponder(a)
             // Erst nach dem Wechsel der Rolle nimmt das System die Bitte an, nach vorn zu kommen.
-            DispatchQueue.main.async { NSApp.activate() }
+            DispatchQueue.main.async { [gross] in NSApp.activate(); gross.rueckeKnoepfe() }
         } else if gross.styleMask.contains(.fullScreen) {
             danachKlein = true
             gross.toggleFullScreen(nil)
@@ -144,6 +144,8 @@ final class Fenster: NSObject, NSWindowDelegate {
     func windowShouldClose(_ w: NSWindow) -> Bool { zeige(.klein); return false }
     func windowDidResize(_ n: Notification) { if n.object as? NSWindow === gross { gross.rueckeKnoepfe() } }
     func windowDidBecomeKey(_ n: Notification) { if n.object as? NSWindow === gross { gross.rueckeKnoepfe() } }
+    func windowDidResignKey(_ n: Notification) { if n.object as? NSWindow === gross { gross.rueckeKnoepfe() } }
+    func windowDidChangeOcclusionState(_ n: Notification) { if n.object as? NSWindow === gross { gross.rueckeKnoepfe() } }
     func windowDidExitFullScreen(_ n: Notification) {
         gross.rueckeKnoepfe()
         if danachKlein { danachKlein = false; if form == .klein { wechsle() } }

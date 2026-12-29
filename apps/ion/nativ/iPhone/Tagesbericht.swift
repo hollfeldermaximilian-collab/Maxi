@@ -31,16 +31,10 @@ enum Tagesbericht {
         try? ion.ablage.ablage.setze("mitteilungen", id, ["text": .text(t), "quelle": "Tagesbericht", "rang": 2, "neu": false, "fach": "", "zeit": .zahl(Zeit.ms())])
         ion.ablage.ablage.sichere()
         guard await ion.tag.grund() == nil else { return zeige(ion, t) }
-        await withCheckedContinuation { (f: CheckedContinuation<Void, Never>) in
-            var fertig = false, nummer = 0
-            func ende() { guard !fertig else { return }; fertig = true; ion.huelle.hoereNicht(nummer); f.resume() }
-            nummer = ion.huelle.hoere { n, d in if n == "stimme.ende", d["id"].alsText == id { ende() } }
-            Task { @MainActor in
-                do { _ = try await ion.huelle.tu("stimme.sprich", ["id": .text(id), "text": .text(t)]) } catch { zeige(ion, t); ende() }
-                try? await Task.sleep(for: .seconds(90))
-                ende()
-            }
-        }
+        let ende = Merkmal(), nummer = ion.huelle.hoere { n, d in if n == "stimme.ende", d["id"].alsText == id { ende.da = true } }
+        do { _ = try await ion.huelle.tu("stimme.sprich", ["id": .text(id), "text": .text(t)]) } catch { zeige(ion, t); ende.da = true }
+        for _ in 0..<900 where !ende.da { try? await Task.sleep(for: .milliseconds(100)) }
+        ion.huelle.hoereNicht(nummer)
     }
 
     private static func text(_ ion: Ion) async -> String {
@@ -51,13 +45,13 @@ enum Tagesbericht {
         let (wetter, termine) = await (w, t)
         return Bericht.text(wetter: wetter ?? .nichts, termine: termine?.elemente) { ion.ablage.ablage.lies($0) }
     }
+    private final class Merkmal { var da = false, wert: Wert? }
     private static func hoechstens(_ s: Double, _ f: @escaping @MainActor () async throws -> Wert) async -> Wert? {
-        await withTaskGroup(of: Wert?.self) { g in
-            g.addTask { try? await f() }
-            g.addTask { try? await Task.sleep(for: .seconds(s)); return nil }
-            defer { g.cancelAll() }
-            return await g.next() ?? nil
-        }
+        // Keine Gruppe: Die wartete am Ende doch auf den, der trödelt.
+        let da = Merkmal()
+        Task { da.wert = try? await f(); da.da = true }
+        for _ in 0..<Int(s * 20) where !da.da { try? await Task.sleep(for: .milliseconds(50)) }
+        return da.wert
     }
     /// Passt Reden gerade nicht, steht der Bericht nur da.
     private static func zeige(_ ion: Ion, _ t: String) { Task { try? await ion.mitteiler.plane("tagesbericht", "Tagesbericht", t, nil) } }
