@@ -17,5 +17,5 @@ if [[ -n ${AUSZUEGE:-} ]]; then
   auszug AppIntents 'IntentModes|protocol (AudioPlaybackIntent|AudioRecordingIntent|ForegroundContinuableIntent|LiveActivityIntent|SystemIntent)|supportedModes|continueInForeground|openAppWhenRun' iphoneos ios 60
 fi
 
-skripte/bauen.sh ${TEILE:-geraet} || schlecht=1
+for t in ${=TEILE:-mac iphone}; do skripte/bauen.sh $t || schlecht=1; done
 exit $schlecht
