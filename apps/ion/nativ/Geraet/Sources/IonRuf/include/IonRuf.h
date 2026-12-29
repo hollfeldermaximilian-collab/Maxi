@@ -4,11 +4,10 @@
 #define ION_RUF_BRUECKE_H
 #include <stdint.h>
 int32_t ion_ruf_da(void);
-/* Ab diesem Wert ist ein Ruf sicher; darunter wird er am erkannten Text gegengeprüft. */
-float ion_ruf_sicher(void);
 int32_t ruf_platz(void);
 int32_t ruf_laden(void *_Nonnull platz, const uint8_t *_Nonnull gewichte, int32_t laenge);
 void ruf_leeren(void *_Nonnull platz);
+/* 1: „Hey Ion“ sicher gehört. 2: undeutlich, am erkannten Text gegenprüfen; nur mit eingeschalteter zweiter Stufe. */
 int32_t ruf_ton(void *_Nonnull platz, const float *_Nonnull ton, int32_t anzahl);
-float ruf_wert(const void *_Nonnull platz);
+void ruf_zweite_stufe(void *_Nonnull platz, int32_t an);
 #endif

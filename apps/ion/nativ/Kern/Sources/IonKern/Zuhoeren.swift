@@ -20,7 +20,9 @@ public enum Rufwort {
         for i in z.indices.dropLast() where ".!?…".contains(z[i]) && z[i + 1].isWhitespace { if let r = rest(String(z[(i + 1)...])) { return r } }
         return nil
     }
-    private static let irgendwo = try! NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}])\(anrede)[\\s,.!]+\(name)(?![\\p{L}\\p{N}])[\\s,.!?:–-]*", options: [.caseInsensitive])
+    /// Was sie noch daraus macht. Gilt nur, wenn der Baustein den Ruf schon gehört hat: „Hey Iwan“ allein ist kein Ruf.
+    private static let verhoert = #"(?:\#(name)|iion|e+on|a[iy]on|j[oö]n|[jy]un|yon|yoon|young|iwan|ivan|i own|iona)"#
+    private static let irgendwo = try! NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}])\(anrede)[\\s,.!]+\(verhoert)(?![\\p{L}\\p{N}])[\\s,.!?:–-]*", options: [.caseInsensitive])
     /// So schreibt die Erkennung den Ruf, wenn sie ihn für ein einziges oder ein anderes Wort hält: „Heion, wie …“, „Hey, ihr …“.
     private static let verklebt = try! NSRegularExpression(pattern: "^\\W*(?:(?:hey|hei|hej|hay|ha|he|hi)?-?(?:ion|ihon|ijon|jon|yon|eon|aion)|(?:hey|hei|hej|hay)(?:[\\s,.!]+(?:ihr|ihn|in|on|an|ja|du|john))?)(?![\\p{L}\\p{N}])[\\s,.!?:–-]*", options: [.caseInsensitive])
 

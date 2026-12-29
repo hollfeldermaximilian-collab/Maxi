@@ -135,6 +135,8 @@ final class ZuhoerenTests: XCTestCase {
         XCTAssertEqual(Rufwort.rest("Hallo I-on ruf Papa an"), "ruf Papa an")
         for t in ["Die Ionen sind geladen", "Hey Ionas, komm mal", "Ich sagte hey Ion", "Ion ist ein Teilchen", "Hey Leute", ""] { XCTAssertNil(Rufwort.rest(t), t) }
         XCTAssertTrue(Rufwort.enthalten("und dann hey Ion wie spät")); XCTAssertFalse(Rufwort.enthalten("Die Aktion läuft, hey Leute")); XCTAssertFalse(Rufwort.enthalten("Hey Ionen"))
+        // Verhört zählt nur, wenn der Baustein den Ruf schon gehört hat.
+        XCTAssertTrue(Rufwort.enthalten("Hey Iwan, wie spät ist es")); XCTAssertNil(Rufwort.imText("Hey Iwan, wie spät ist es")); XCTAssertEqual(Rufwort.ohne("Hey Iwan, wie spät ist es"), "wie spät ist es")
     }
     func testSprechpause() {
         var s = Sprechpause(beginn: 0.06, ende: 0.5)

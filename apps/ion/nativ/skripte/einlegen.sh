@@ -21,5 +21,5 @@ stimmen=$hier/stimme.json
 cp $stimmen $ziel/Stimme/stimme.json
 cp $hier/schrift/OFL.txt $ziel/Seite/Schrift-Lizenz.txt
 
-if [[ -f $ion/quelle/rufwort/ruf.bin ]]; then cp $ion/quelle/rufwort/ruf.bin $ziel/ruf.bin; else rm -f -- $ziel/ruf.bin; fi
+if [[ -f $hier/bau/bausteine/ruf/ruf.bin ]]; then cp $hier/bau/bausteine/ruf/ruf.bin $ziel/ruf.bin; else rm -f -- $ziel/ruf.bin; fi
 if [[ $PLATFORM_NAME != macosx && -f $hier/bau/kurzbefehl/Ion.shortcut ]]; then cp $hier/bau/kurzbefehl/Ion.shortcut $ziel/Ion.shortcut; fi

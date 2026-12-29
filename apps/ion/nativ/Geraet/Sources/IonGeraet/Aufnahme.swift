@@ -27,11 +27,17 @@ final class Rufkern: Rufwache {
         guard ion_ruf_da() == 1, let d = try? Data(contentsOf: gewichte), !d.isEmpty else { return nil }
         platz = .allocate(byteCount: Int(ruf_platz()), alignment: 16)
         guard d.withUnsafeBytes({ ruf_laden(platz, $0.bindMemory(to: UInt8.self).baseAddress!, Int32($0.count)) }) == 1 else { return nil }
+        // Beim Warten auf den Ruf erkennt nur das Gerät selbst. Darum darf der Baustein auch undeutliche Rufe vorschlagen.
+        ruf_zweite_stufe(platz, 1)
     }
     deinit { platz.deallocate() }
     func nimm(_ ton: [Float]) -> Bool? {
-        guard !ton.isEmpty, ton.withUnsafeBufferPointer({ ruf_ton(platz, $0.baseAddress!, Int32($0.count)) }) == 1 else { return nil }
-        return ruf_wert(platz) >= ion_ruf_sicher()
+        guard !ton.isEmpty else { return nil }
+        switch ton.withUnsafeBufferPointer({ ruf_ton(platz, $0.baseAddress!, Int32($0.count)) }) {
+        case 1: return true
+        case 2: return false
+        default: return nil
+        }
     }
     func leere() { ruf_leeren(platz) }
 }

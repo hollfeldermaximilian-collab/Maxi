@@ -4,6 +4,7 @@
 #   bauen.sh kern         Logik übersetzen und prüfen
 #   bauen.sh geraet       gemeinsamen Teil für Mac, Simulator und iPhone übersetzen
 #   bauen.sh mac          Ion für den Mac bauen, Ergebnis: fertig/Ion.app
+#   bauen.sh kurzbefehl   Kurzbefehl „Ion“ fürs iPhone erzeugen und von Apple unterschreiben lassen; braucht ein angemeldetes Apple-Konto
 #   bauen.sh iphone       Ion für Simulator und iPhone bauen, ohne Signatur
 #   bauen.sh selbsttest   eigene Prüffassung der Mac-App bauen und starten; sie fragt nichts, sendet nichts und beendet sich selbst
 #   bauen.sh alles        kern, geraet, mac, iphone, selbsttest
@@ -94,6 +95,14 @@ mac() {
   print -r -- "        fertig/Ion.app ($(du -sh $fertig/Ion.app | cut -f1 | tr -d ' '))"
 }
 
+# Der Kurzbefehl enthält nichts Persönliches. Zum Unterschreiben schickt ihn „shortcuts“ an Apple.
+kurzbefehl() {
+  local wo=$bau/kurzbefehl
+  mkdir -p $wo
+  schritt "Kurzbefehl: erzeugen" /usr/bin/python3 -I kurzbefehl/erzeugen.py $wo/roh.shortcut || return
+  schritt "Kurzbefehl: Unterschrift" shortcuts sign --mode anyone --input $wo/roh.shortcut --output $wo/Ion.shortcut
+}
+
 xciphone() { xc -project Ion.xcodeproj -scheme Ion-iPhone "$@" build }
 iphone() {
   bausteine || return
@@ -126,10 +135,11 @@ case ${1:-} in
   kern) umgebung; kern ;;
   geraet) umgebung; geraet ;;
   mac) umgebung; mac ;;
+  kurzbefehl) kurzbefehl ;;
   iphone) umgebung; iphone ;;
   selbsttest) umgebung; selbsttest ;;
   alles) umgebung; kern; geraet; mac; iphone; selbsttest ;;
-  *) sed -n '2,15p' $0 | cut -c3-; exit 2 ;;
+  *) sed -n '2,16p' $0 | cut -c3-; exit 2 ;;
 esac
 (( schlecht )) && print "Volles Protokoll: apps/ion/nativ/bau/protokoll.txt"
 exit $schlecht
