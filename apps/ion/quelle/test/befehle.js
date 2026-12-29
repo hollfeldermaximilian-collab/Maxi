@@ -18,7 +18,7 @@ const { chromium } = require('playwright'), attrappe = require('./attrappe.js'),
         f.ist = text(v) + (v?.sprache ? ` [${v.sprache}]` : ''); if (mitNach && v?.nach) { const n = await Promise.race([Promise.resolve(v.nach()).catch(e => 'FEHLER ' + e.message), new Promise(r => setTimeout(r, 6000, 'HAENGT'))]); if (n) f.ist += ' ' + text(n) }
       }
       let w = true, wt = ''; if (wirk) try { w = !!(0, eval)(`(O=>${wirk})`)(O) } catch (e) { w = false; wt = e.message }
-      if (f[3]) (0, eval)('schluckt=false'); const ok = new RegExp(soll, 'i').test(f.ist) && w && (f.ist !== 'null' || /null/.test(soll)); aus.push([ok, s, f.ist, soll, w, wt]); if (!wirk?.includes('/*bleib*/')) { O.dialog = null }
+      if (f[3]) (0, eval)('schluckt=false'); const ok = new RegExp(soll, 'is').test(f.ist) && w && (f.ist !== 'null' || /null/.test(soll)); aus.push([ok, s, f.ist, soll, w, wt]); if (!wirk?.includes('/*bleib*/')) { O.dialog = null }
     }
     return aus
   }, { F: [...F], nur, art, mitNach: !!F.opt });
