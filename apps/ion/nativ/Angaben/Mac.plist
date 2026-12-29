@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>de</string>
+	<key>CFBundleDisplayName</key>
+	<string>Ion</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>de</string>
+	</array>
+	<key>CFBundleName</key>
+	<string>Ion</string>
+	<key>CFBundlePackageType</key>
+	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Auf Ihr Wort liest und schreibt Ion Mails, schickt Nachrichten und steuert die Musik.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_ion-verbund._tcp</string>
+	</array>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Ion nennt Ihre Termine und trägt auf Ihr Wort neue ein.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Damit „Ruf Mama an“ die richtige Nummer findet. An das Sprachmodell gehen nur Treffer zu Ihrer Frage.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Damit Ihr iPhone im selben WLAN Listen und Gedächtnis mit diesem Mac teilt. Verschlüsselt und nur nach Kopplung.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Nur für das Wetter und auf etwa einen Kilometer gerundet.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Nur für das Wetter und auf etwa einen Kilometer gerundet.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Ion hört auf „Hey Ion“. Was sonst gesagt wird, bleibt auf diesem Gerät und wird sofort verworfen.</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Ion nennt Ihre Erinnerungen und legt auf Ihr Wort neue an.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Ihre Worte werden in Text verwandelt, wenn möglich direkt auf dem Gerät.</string>
+</dict>
+</plist>

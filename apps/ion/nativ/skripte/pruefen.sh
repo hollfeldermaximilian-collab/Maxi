@@ -17,5 +17,43 @@ if [[ -n ${AUSZUEGE:-} ]]; then
   auszug AppIntents 'IntentModes|protocol (AudioPlaybackIntent|AudioRecordingIntent|ForegroundContinuableIntent|LiveActivityIntent|SystemIntent)|supportedModes|continueInForeground|openAppWhenRun' iphoneos ios 60
 fi
 
-skripte/bauen.sh ${TEILE:-geraet} || schlecht=1
+aus=${AUS:-$PWD/bau/bilder}
+mkdir -p $aus
+# Verkleinert ins Protokoll, damit man die Bilder auch ohne Herunterladen ansehen kann.
+bild() { # Datei, Name
+  [[ -s $1 ]] || { print "Kein Bild $2"; return }
+  cp $1 $aus/$2.${1:e}
+  sips -Z 900 -s format jpeg -s formatOptions 55 $1 --out $aus/klein-$2.jpg > /dev/null 2>&1 && print "BILD $2 $(base64 -i $aus/klein-$2.jpg | tr -d '\n')"
+}
+
+for t in ${=TEILE:-mac iphone}; do skripte/bauen.sh $t || schlecht=1; done
+
+# Mac: Prüffassung laufen lassen und dabei den ganzen Schirm fotografieren.
+ION_FOTOS=$PWD/skripte/fotos.sh skripte/bauen.sh selbsttest || schlecht=1
+for f in bau/selbsttest/*.png(N); do bild $f mac-${f:t:r}; done
+[[ -s bau/selbsttest/stimme.wav ]] && cp bau/selbsttest/stimme.wav $aus/
+
+# iPhone: im Simulator starten, einmal frisch, einmal eingerichtet.
+app=bau/xcode/Build/Products/Debug-iphonesimulator/Ion.app
+if [[ -d $app ]]; then
+  geraet=$(xcrun simctl list devices available -j | python3 -c '
+import json,sys,re
+l=[(tuple(map(int,re.findall(r"\d+",k.split("iOS")[-1]))),("Pro" in d["name"] and "Max" not in d["name"]),d["udid"]) for k,v in json.load(sys.stdin)["devices"].items() if "iOS" in k for d in v if d["name"].startswith("iPhone")]
+print(max(l)[2] if l else "")')
+  if [[ -n $geraet ]]; then
+    xcrun simctl bootstatus $geraet -b > /dev/null 2>&1
+    xcrun simctl status_bar $geraet override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 2>/dev/null
+    xcrun simctl install $geraet $app || schlecht=1
+    for wie in frisch eingerichtet; do
+      zusatz=(); [[ $wie == eingerichtet ]] && zusatz=(--eingerichtet)
+      xcrun simctl launch --terminate-running-process $geraet app.ion.iphone $zusatz > bau/start.txt 2>&1 || { schlecht=1; print "FEHLER  iPhone-App startet nicht ($wie)"; tail -3 bau/start.txt }
+      sleep 14
+      pid=$(sed -nE 's/^app\.ion\.iphone: ([0-9]+)$/\1/p' bau/start.txt)
+      if [[ -n $pid ]] && kill -0 $pid 2>/dev/null; then print "gut     iPhone-App läuft nach 14 s ($wie)"; else schlecht=1; print "FEHLER  iPhone-App ist nicht mehr da ($wie)"; fi
+      xcrun simctl io $geraet screenshot bau/iphone-$wie.png > /dev/null 2>&1
+      bild bau/iphone-$wie.png iphone-$wie
+    done
+    for f in ~/Library/Logs/DiagnosticReports/Ion*.ips(N); do print "== Absturz"; head -c 6000 $f | grep -vE '"(crashReporterKey|deviceIdentifierForVendor|bootSessionUUID|sleepWakeUUID)"' | cut -c1-200 | head -60; done
+  else print "Kein iPhone-Simulator auf diesem Mac"; fi
+fi
 exit $schlecht

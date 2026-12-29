@@ -69,7 +69,7 @@ public final class Seite: NSObject {
         var s = "(()=>{const b=webkit.messageHandlers.ion;self.__ionHuelle={art:'\(huelle.art)',kann:\(kann),tu:async(n,a)=>{const r=JSON.parse(await b.postMessage(JSON.stringify([n,a??{}])));if(r[0])throw Error(r[1]);return r[1]??undefined}};"
         #if os(macOS)
         // Ziehen am Rand oder an der kleinen Form bewegt das Fenster; ein Tippen bleibt ein Tippen.
-        s += "let d=null;addEventListener('mousedown',e=>{const t=e.target;d=e.button||!t.closest||t.closest('button,a,input,textarea,select,[contenteditable=true]')&&document.body.dataset.form!=='klein'||!(document.body.dataset.form==='klein'||t.closest('.zieh'))?null:[e.screenX,e.screenY]},true);addEventListener('mousemove',e=>{if(d&&e.buttons===1&&Math.hypot(e.screenX-d[0],e.screenY-d[1])>4){d=null;b.postMessage('[\"fenster.zieh\",{}]')}},true);addEventListener('mouseup',()=>{d=null},true);"
+        s += "let d=null;addEventListener('mousedown',e=>{const t=e.target;d=e.button||!t.closest||t.closest('button,a,input,textarea,select,[contenteditable=true]')&&document.body.dataset.form!=='klein'||!(document.body.dataset.form==='klein'||t.closest('.zieh'))?null:[e.screenX,e.screenY]},true);addEventListener('mousemove',e=>{if(d&&e.buttons===1&&Math.hypot(e.screenX-d[0],e.screenY-d[1])>4){d=null;b.postMessage('[\"fenster.zieh\",{}]')}},true);addEventListener('mouseup',()=>{d=null},true);addEventListener('dblclick',e=>{if(document.body.dataset.form!=='klein'&&e.target.closest?.('.zieh')&&!e.target.closest('button,a,input'))b.postMessage('[\"fenster.zieh\",{\"zwei\":true}]')},true);"
         #endif
         return s + "})();\n"
     }

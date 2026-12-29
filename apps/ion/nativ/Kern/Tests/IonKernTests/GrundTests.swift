@@ -263,11 +263,12 @@ final class KlangTests: XCTestCase {
     }
     func testSchliff() {
         let still = [Float](repeating: 0, count: 22_050)
-        for staerke in [0.05, 0.2, 0.9] {
+        // Verstärkt wird höchstens dreifach, gesenkt höchstens auf sechs Zehntel: Leise und laut rücken zusammen, ohne dass Rauschen hochkommt.
+        for (staerke, soll) in [(0.05, 0.106), (0.2, 0.176), (0.9, 0.382)] {
             let t = Klang.schliff(still + welle(200, 44_100, staerke) + still, rate: 44_100)
             XCTAssertEqual(Double(t.count), 44_100, accuracy: 5000, "Stille am Rand ist weg")
             XCTAssertLessThan(t.map(abs).max()!, 0.95)
-            XCTAssertEqual(pegel(t[4000..<40_000]), 0.19, accuracy: 0.08, "leise wie laut landen in der Nähe derselben Lautstärke")
+            XCTAssertEqual(pegel(t[4000..<40_000]), soll, accuracy: 0.01)
             XCTAssertEqual(t.first!, 0); XCTAssertEqual(t.last!, 0)
         }
         XCTAssertEqual(Klang.schliff(still, rate: 44_100), [])

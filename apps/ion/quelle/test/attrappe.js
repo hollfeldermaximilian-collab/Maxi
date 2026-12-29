@@ -28,7 +28,7 @@ module.exports = opt => {
     if (self.sampleFehler) throw self.sampleFehler;
     const f = typeof i === 'string' ? i : i.at(-1).content, w = n => o.tools?.find(t => t.name === n);
     let t = self.antwort || 'Davon rate ich ab, Sir. Falls Sie darauf bestehen: das schwierigste Thema zuerst, solange Sie noch ansprechbar sind.';
-    if (o.webSearch) t = self.suchantwort || 'Heute 4 bis 7 Grad, ab dem Nachmittag Regen. Ein Schirm wäre kein Zeichen von Schwäche.';
+    if (o.webSearch) t = self.netzAntwort || self.suchantwort || 'Heute 4 bis 7 Grad, ab dem Nachmittag Regen. Ein Schirm wäre kein Zeichen von Schwäche.';
     if (self.werkzeug && o.tools) { const [n, e] = self.werkzeug; self.werkzeug = null; try { self.werkErgebnis = await w(n).execute(e, { signal: o.signal }) } catch (q) { self.werkErgebnis = 'Fehler an Claude: ' + q.message } if (typeof self.werkErgebnis === 'string' && self.antwort == null) t = self.werkErgebnis }
     if (/Übersetz|übersetz/.test(f) && self.uebersetzung) t = self.uebersetzung;
     let v = '';

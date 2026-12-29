@@ -64,6 +64,14 @@ public final class Stimme {
         }
     }
 
+    /// Für den Selbsttest: rechnet einen Satz mit der eigenen Stimme, ohne ihn abzuspielen.
+    public func probe(_ text: String) async -> (ton: [Float], rate: Double, dauer: Double)? {
+        guard let s = await laden?.value else { return nil }
+        let von = Date()
+        let ton: [Float] = await withCheckedContinuation { f in rechner.async { f.resume(returning: Saetze.teile(text).flatMap { s.rede($0.text, stimme: 0, tempo: 1, hoehe: 1, sprache: "de") + [Float](repeating: 0, count: Int($0.pause * Band.rate)) }) } }
+        return (ton, Band.rate, -von.timeIntervalSinceNow)
+    }
+
     // MARK: Befehle
 
     func sprich(_ id: String, _ text: String, tempo: Double = 1, hoehe: Double = 1, stimme: Wert = .nichts, sprache: String = "de") throws {
