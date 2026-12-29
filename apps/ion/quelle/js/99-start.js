@@ -1,14 +1,17 @@
 /* Bedienung */
-for(const[i,n]of Object.entries({menueauf:'menue',tippen:'tastatur',foto:'kamera',senden:'hoch',suchen:'suche',zahn:'zahn',zu:'weg2',mikro:'mikro'}))$(i).append(icon(n));
-$('rueck').append(icon('heim'));$('neu').append(icon('stift'),'Neu');
+for(const[i,n]of Object.entries({menueauf:'menue',tippen:'tastatur',foto:'kamera',senden:'hoch',csenden:'hoch',csuchen:'suche',zu:'weg2',mikro:'mikro',rueck:'heim',kstumm:'stumm',kgross:'weit'}))$(i).append(icon(n));
+$('stumm').append(icon('stumm'),'Stumm');
 const auf=(i,f,e='click')=>$(i).addEventListener(e,f);
 auf('menueauf',()=>menue(true));$('app').addEventListener('click',e=>{if('n'in B&&innerWidth<1000){e.preventDefault();e.stopPropagation();menue(false)}},true);
-auf('neu',()=>{neuesGespraech();menue(false)});auf('sprich',taste);auf('bmikro',taste);auf('mikro',()=>{tippe(false);taste()});auf('insel',()=>inselTun?.());
-auf('kern',e=>{const r=$('kern').getBoundingClientRect();if(e.detail)welle(Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)+T/4);taste()});
+/* Stumm ist nur da, wenn das Gehör es wirklich kann */
+for(const i of['stumm','kstumm']){$(i).hidden=typeof stummSchalten!=='function';auf(i,()=>{stummSchalten(!istStumm());ohrZeile()})}if($('stumm').hidden)$('rechts').append($('tippen'));auf('kgross',()=>formSetzen('gross',1));
+auf('sprich',taste);auf('bmikro',taste);auf('mikro',()=>{tippe(false);taste()});auf('insel',()=>inselTun?.());
+auf('kern',e=>{if(HOLO.gezogen)return;if(e.detail)welle();taste()});
 auf('laut',()=>{if(ttsNein){ttsNein=false;E.vorlesen=true}else E.vorlesen=!E.vorlesen;leg('einst',E);if(!E.vorlesen){const r=rede;mundZu();if(B.z==='spricht'){setz('ruhe');r&&nachRede(nr)}}zeigLaut();toast(E.vorlesen?'Ich spreche.':'Ich antworte schriftlich.')});
 auf('tippen',()=>tippe(true));auf('foto',()=>{menue(false);$('datei').click()});auf('datei',e=>{bildDatei=e.target.files[0]||null;e.target.value='';if(!bildDatei)return;tat();if(ohrDa()&&!('k'in B)){getippt=false;setzFrei(true);frage('')}else{tippe(true);toast('Bild beigefügt. Ihre Frage dazu?')}},'change');
-auf('zu',()=>blatt());auf('decke',()=>blatt());auf('rueck',()=>blatt('Einstellungen'));auf('zahn',()=>blatt('Einstellungen'));auf('bearbeiten',()=>{bearb=!bearb;zeigChats()});
-auf('suchen',()=>{$('neu').hidden=$('duo').hidden=true;$('suche').hidden=false;$('mgross').hidden=true;$('suche').focus()});auf('suche',()=>zeigChats(),'input');auf('suche',()=>{if(!$('suche').value.trim())setTimeout(sucheAus,120)},'blur');
+auf('zu',fensterZu);auf('decke',fensterZu);auf('rueck',()=>blatt('Einstellungen'));
+auf('cform',e=>{e.preventDefault();const t=$('ctext').value.trim();$('ctext').value='';if(!t)return;if(CHAT.suche){$('csuche').value='';sucheZeig()}getippt=true;setzFrei(false);frage(t);setTimeout(()=>{chatLebt();ansEnde()},30)},'submit');
+auf('csuchen',()=>{const an=$('csuchfeld').classList.toggle('an');$('csuchen').setAttribute('aria-expanded',String(an));if(an)$('csuche').focus();else if(CHAT.suche){$('csuche').value='';sucheZeig()}});auf('csuche',sucheZeig,'input');
 /* Schreiben ist der Ersatzweg. Diktiertes geht nach kurzer Pause von selbst ab. */
 let zuletztTaste=0,tasten=0,diktiert=false,uhrDiktiert=0;
 const absenden=()=>{clearTimeout(uhrDiktiert);diktiert=false;tasten=0;const e=$('eingabe'),t=e.value.trim();e.value='';if(!t&&!bildDatei)return;getippt=true;setzFrei(false);if(MOBIL&&!('k'in B)||innerWidth<1000&&!('k'in B)){e.blur();delete B.t}frage(t)};
@@ -20,12 +23,11 @@ auf('notaus',()=>{if(E.pause){weitermachen();toast('Es geht weiter.')}else{notau
 const form=(i,f)=>auf(i,e=>{e.preventDefault();try{if(f()!==false){e.target.reset();klang(...TON.fertig);document.activeElement?.blur?.()}}catch(q){toast(q.message)}},'submit'),nötig=(i,ok=v=>v.trim())=>{const e=$(i);if(ok(e.value))return true;e.focus();toast('Diese Angabe fehlt noch.');return false};
 form('aform',()=>{if(!nötig('atext'))return false;neueAufgabe($('atext').value.trim(),$('aprojekt').value.trim(),$('afrist').value)});
 form('fform',()=>{if(!nötig('fname')||!nötig('fdatum'))return false;const b=zahl($('fbetrag').value),z=$('fzeit').value,a=$('fart').value;fristen.setze({art:a,name:$('fname').value.trim(),datum:$('fdatum').value+(z&&a==='Termin'?'T'+z:''),...(b?{betrag:b}:{})})});
-form('bform',()=>{if(!nötig('bzweck')||!nötig('bbetrag',v=>zahl(v)>0))return false;toast(buche(zahl($('bbetrag').value),$('bzweck').value.trim(),$('bkat').value))});
 form('kform',()=>{if(!nötig('kname')||!nötig('knummer',v=>norm(v).length>2))return false;kontakte.setze({name:$('kname').value.trim(),spitz:$('kspitz').value.trim(),nummer:norm($('knummer').value)})});
 form('mform',()=>{if(!nötig('mtext'))return false;const id=$('mform').dataset.id,g=gedaechtnis.items.find(v=>v.id===id);gedaechtnis.setze({...(g||{}),text:$('mtext').value.trim(),sicher:true});delete $('mform').dataset.id});
 form('rform',()=>{if(!nötig('rtext'))return false;const a=$('rart').value;routinen.setze({text:$('rtext').value.trim(),zeit:$('rzeit').value||'07:00',tage:$('rtage').value,...(a?{art:a}:{})})});
-$('fart').append(...Object.keys(ARTEN).map(a=>el('option',{text:a})));$('rtage').append(...Object.entries(RTAGE).map(([v,t])=>el('option',{value:v,text:t})));$('bkat').append(el('option',{value:'',text:'Selbst erkennen'}),...KAT.map(a=>el('option',{text:a})));
-auf('export',exportiere);auf('allesweg',()=>toast('Alles unwiderruflich löschen?','Löschen',()=>{allesWeg();neuesGespraech();toast('Gelöscht')}));
+$('fart').append(...Object.keys(ARTEN).map(a=>el('option',{text:a})));$('rtage').append(...Object.entries(RTAGE).map(([v,t])=>el('option',{value:v,text:t})));
+auf('export',exportiere);auf('chatweg',()=>toast('Den ganzen Chat unwiderruflich leeren?','Leeren',()=>{if(typeof chatLeeren==='function')chatLeeren();else{for(const v of[...verlauf.items])verlauf.loesche(v.id);zuege=[];gid=null}$('log').replaceChildren();zug=null;geh('zentrale');toast('Der Chat ist leer')}));auf('allesweg',()=>toast('Alles unwiderruflich löschen?','Löschen',()=>{allesWeg();neuesGespraech();toast('Gelöscht')}));
 const probe=()=>antworte(`${gruss()}${anrede()}. Ich habe mir erlaubt, die Lage zu prüfen. Sie ist besser als Ihr Schlafrhythmus.`);auf('probe',probe);
 function stimmwahl(){const g=stimmen().map(v=>['g:'+v.name,v.name]),o=tts?[...CL.map((v,i)=>[v,'Ion '+(i+1)]),...g]:[['rounded','Beste Gerätestimme'],...g];if(!o.some(v=>v[0]===E.stimme))o.unshift([E.stimme,'Ion']);$('e-stimme').replaceChildren(...o.map(([v,t])=>el('option',{value:v,text:t})));$('e-stimme').value=E.stimme;tiefeZeig()}
 const tiefeZeig=()=>{$('tiefefeld').hidden=!!tts&&(!ttsTon||ttsTon.on)&&!E.stimme.startsWith('g:')};
@@ -35,14 +37,16 @@ for(const c of document.querySelectorAll('[data-m]')){c.checked=!!E.m[c.dataset.
 /* Einstellungen, die per Stimme geändert wurden, auch in den Feldern zeigen */
 const felderNach=()=>{for(const k of['name','anrede','ort','wa','tempo','tiefe','toene','laenge','humor','ansicht']){const e=$('e-'+k);if(document.activeElement===e)continue;if(e.type==='checkbox')e.checked=E[k];else e.value=E[k]}$('e-rufwort').checked=E.rufwort;for(const c of document.querySelectorAll('[data-m]'))c.checked=!!E.m[c.dataset.m]};
 einstNeu=()=>{farben();zeigLaut();stimmwahl();felderNach();zeigAlles()};
-new MutationObserver(()=>{if('b'in B)felderNach()}).observe(document.body,{attributes:true,attributeFilter:['data-b']});
+new MutationObserver(()=>{if(offenT())felderNach()}).observe(document.body,{attributes:true,attributeFilter:['data-b','data-w']});
 
-/* Wischen: vom Rand ins Menü, Blatt nach unten */
+/* Wischen: vom Rand ins Menü, Blatt nach unten. Am Rechner lässt sich das Fenster am Kopf verschieben. */
 let w0=null;addEventListener('touchstart',e=>{const p=e.touches[0];w0=e.touches.length===1&&!e.target.closest?.('textarea,input')?[p.clientX,p.clientY]:null},{passive:true});
-addEventListener('touchend',e=>{if(!w0||'b'in B)return;const p=e.changedTouches[0],dx=p.clientX-w0[0],dy=p.clientY-w0[1];if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))dx>0?w0[0]<innerWidth*.4&&menue(true):menue(false);w0=null},{passive:true});
-{const g=$('griff'),b=$('blatt');let y=null;g.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;y=e.clientY;g.setPointerCapture(e.pointerId);b.style.transition='none'});g.addEventListener('pointermove',e=>{if(y!=null)b.style.transform=`translateY(${Math.max(0,e.clientY-y)}px)`});const los=e=>{if(y==null)return;b.style.transition=b.style.transform='';if(e.clientY-y>110)blatt();y=null};g.addEventListener('pointerup',los);g.addEventListener('pointercancel',los)}
-addEventListener('keydown',e=>{if(e.key==='Escape'){if('b'in B){e.preventDefault();blatt()}else if('n'in B&&innerWidth<1000){e.preventDefault();menue(false)}else if(B.z!=='ruhe'){setzFrei(false);halt()}else if('t'in B)tippe(false)}
+addEventListener('touchend',e=>{if(!w0||offenT()||innerWidth>=1000||HOLO.gezogen)return;const p=e.changedTouches[0],dx=p.clientX-w0[0],dy=p.clientY-w0[1];if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))dx>0?w0[0]<innerWidth*.4&&menue(true):menue(false);w0=null},{passive:true});
+{const g=$('griff'),b=$('blatt');let y=null,x=0,fx=0,fy=0;g.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;y=e.clientY;x=e.clientX;fx=FORT.x;fy=FORT.y;g.setPointerCapture(e.pointerId);if(!breit())b.style.transition='none'});g.addEventListener('pointermove',e=>{if(y==null)return;if(breit()){FORT.x=fx+e.clientX-x;FORT.y=fy+e.clientY-y;fensterRand()}else b.style.transform=`translateY(${Math.max(0,e.clientY-y)}px)`});const los=e=>{if(y==null)return;b.style.transition=b.style.transform='';if(!breit()&&e.clientY-y>110)fensterZu();y=null};g.addEventListener('pointerup',los);g.addEventListener('pointercancel',los)}
+addEventListener('keydown',e=>{if(e.key==='Escape'){if('b'in B||$('app').inert||offenT()&&$('blatt').contains(document.activeElement)){e.preventDefault();fensterZu()}else if('n'in B&&innerWidth<1000){e.preventDefault();menue(false)}else if(B.z!=='ruhe'){setzFrei(false);halt()}else if('t'in B)tippe(false);else if(HOLO.jetzt)holoWeg();else if(offenT())fensterZu()}
  else if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&!/INPUT|TEXTAREA|SELECT|BUTTON|^A$/.test(e.target.tagName)&&!('b'in B)){if(e.code==='Space'){e.preventDefault();if(!e.repeat)taste()}else if(e.key.length===1)tippe(true)}});
+/* rückt die Bühne, gleiten die Worte hinterher statt zu springen */
+if(!ruhig&&self.ResizeObserver){const m=document.querySelector('main');let o=0,b=0;new ResizeObserver(()=>{const n=m.offsetTop,d=o-n;if(o&&b===innerWidth&&Math.abs(d)>3&&Math.abs(d)<600)m.animate([{translate:`0 ${d}px`},{translate:'0 0'}],{duration:520,easing:'cubic-bezier(.32,.72,0,1)'});o=n;b=innerWidth}).observe(m)}
 addEventListener('online',zeigSysteme);addEventListener('offline',zeigSysteme);self.speechSynthesis?.addEventListener?.('voiceschanged',stimmwahl);matchMedia('(prefers-color-scheme:light)').addEventListener?.('change',()=>E.ansicht==='auto'&&farben());
 
 /* Start */

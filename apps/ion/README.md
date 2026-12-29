@@ -1,12 +1,12 @@
 # Ion
 
-*Intelligent Operations Node.* Persönlicher Sprachassistent als einzelne Webseite für ein Claude-Artefakt. Deutsch, Schwarz, Weiß und Grau, Blau nur als Akzent.
+*Intelligent Operations Node.* Persönlicher Sprachassistent als einzelne Webseite für ein Claude-Artefakt. Deutsch, Nachtblau mit hellem Erscheinungsbild zur Wahl. In der Mitte ein Kern aus Lichtpunkten, der zuhört, denkt, spricht und zu Hologrammen wird: Weltkugel mit den gefundenen Quellen, Wetter, Kalenderblatt, Uhr. Sie zeigen nur wirkliche Werte.
 
 `index.html` enthält alles, keine Abhängigkeiten außer zwei Schriften. Der lesbare Quelltext liegt in [`quelle`](quelle), die native iPhone-App in [`../jarvis`](../jarvis).
 
 ## Bedienung
 
-Einmal antippen und reden. Ion antwortet laut und hört danach von selbst weiter, bis „Danke“, „Stopp“ oder Stille. Ein Fingertipp unterbricht ihn. Alles geht mit der Stimme, auch Tafeln öffnen, Einstellungen, Rückgängig. Schreiben geht über das Tastatursymbol im Menü.
+Einmal antippen und reden. Ion antwortet laut und hört danach von selbst weiter, bis „Danke“, „Stopp“ oder Stille. Ein Fingertipp unterbricht ihn. Alles geht mit der Stimme, auch Tafeln öffnen, Einstellungen, Rückgängig. Schreiben geht über das Tastatursymbol neben dem Mikrofon. Am Rechner öffnen sich Mitteilungen, Heute, Aufgaben, Termine, Kontakte, Gedächtnis und Chat als Fenster neben dem Kern, das Gespräch läuft dabei weiter.
 
 - „Ruf Papa an und schreib Mama, dass ich später komme“
 - „Weck mich morgen um sieben“, danach „nein, um acht“
