@@ -1,8 +1,8 @@
 /* Dialog: Ion darf nachfragen, und Sie dürfen sich korrigieren */
-let dialog=null,zuletzt=null,entwurf=null;
+let dialog=null,zuletzt=null,entwurf=null,letzterVermerk=null;
 const nameVon=v=>v.text||v.name||'Eintrag';
 /* was eben angelegt, geändert oder gestrichen wurde: fürs Zurücknehmen und fürs Protokoll */
-const FACH={timer:'Timer',wecker:'Wecker',erinnerung:'Erinnerung',termin:'Kalender',aufgabe:'Aufgabe',routine:'Routine',kontakt:'Kontakt',notiz:'Gedächtnis'},fachVon=l=>l===erinnerungen?'Erinnerung':l===fristen?'Kalender':l===aufgaben?'Aufgabe':l===kontakte?'Kontakt':l===routinen?'Routine':l===gedaechtnis?'Gedächtnis':'',vermerk=(liste,v,s,art)=>notiere(liste===gedaechtnis?'Eine Notiz':nameVon(v),FACH[art]||fachVon(liste),s,v.id);
+const FACH={timer:'Timer',wecker:'Wecker',erinnerung:'Erinnerung',termin:'Kalender',aufgabe:'Aufgabe',routine:'Routine',kontakt:'Kontakt',notiz:'Gedächtnis'},fachVon=l=>l===erinnerungen?'Erinnerung':l===fristen?'Kalender':l===aufgaben?'Aufgabe':l===kontakte?'Kontakt':l===routinen?'Routine':l===gedaechtnis?'Gedächtnis':'',vermerk=(liste,v,s,art)=>{letzterVermerk={id:v.id,s,k:`${v.id}~${neueId()}`};notiere(liste===gedaechtnis?'Eine Notiz':nameVon(v),FACH[art]||fachVon(liste),s,letzterVermerk.k)};
 const merkZuletzt=(art,liste,v)=>{vermerk(liste,v,'eingetragen',art);zuletzt={art,liste,v,zeit:Date.now(),rueck:()=>{const w=liste.items.find(x=>x.id===v.id)||v;liste.loesche(v.id);vermerk(liste,v,'zurückgenommen',art);return kalRaus(w,`„${nameVon(v)}“ ist wieder gestrichen.`)}}};
 const merkGeloescht=(liste,v)=>{vermerk(liste,v,'gestrichen');zuletzt={art:'weg',liste,v,zeit:Date.now(),rueck:()=>{const{extern:x,...w}=v,s=`„${nameVon(v)}“ ist wieder da.`;liste.setze(x?w:v);vermerk(liste,v,'wiederhergestellt');return x&&kalDazu(w,s)||s}}};
 const merkVorher=(liste,alt,v)=>{vermerk(liste,v,'geändert');zuletzt={art:v.art==='wecker'?'wecker':liste===erinnerungen?'erinnerung':liste===fristen?'termin':'aufgabe',liste,v,zeit:Date.now(),rueck:()=>{const x=liste.items.find(q=>q.id===alt.id)?.extern,w=x?{...alt,extern:x}:alt;liste.setze(w);vermerk(liste,alt,'zurückgenommen');return kalNach(w,'Wieder wie zuvor.')}}};

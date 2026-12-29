@@ -16,7 +16,9 @@ if '--pruefe' in sys.argv:
     innen = ('\nself.__ion={bord,bord1,klar,nachVorn,datumAus,dauerAus,frage,halt,LISTEN,E,B,sichere,hauptsatz,frageSatz,botschaft,sprechbar,satzEnden,geduld,'
              'verbinde,REGELN,tick,mitteile,kontakte,aufgaben,fristen,erinnerungen,routinen,vorgaenge,mitteilungen,gedaechtnis,entscheidungen,chat,protokoll,chatZeilen,chatSuche,chatLeeren,protokollListe,freigabeListe,freigabe,setzStufe,stufe,datenSicherung,altLesen,alarme,mundZu,verbindungsListe,vorliebenListe,rangKarte,tagBeginnt,wachGruss,regeln,get telefonat(){return telefonat},'
              'get dialog(){return dialog},set dialog(v){dialog=v},get zuletzt(){return zuletzt},set zuletzt(v){zuletzt=v},get thema(){return thema},set thema(v){thema=v},get zuege(){return zuege},'
-             'blatt,farben,neuesGespraech,SAGEN,get seitZ(){return seitZ},set seitZ(v){seitZ=v},get rest(){return offenerRest},set rest(v){offenerRest=v},mundHalt,mundWeiter,mundLeise,gesprochen,stimmPegel,get frei(){return frei},get hoert(){return hoert},get tts(){return tts}};')
+             'blatt,farben,neuesGespraech,SAGEN,get seitZ(){return seitZ},set seitZ(v){seitZ=v},get rest(){return offenerRest},set rest(v){offenerRest=v},mundHalt,mundWeiter,mundLeise,gesprochen,stimmPegel,get frei(){return frei},get hoert(){return hoert},get tts(){return tts},'
+             'hoere,taste,ohrPegel,stummSchalten,istStumm,bleibDran,gerufen,nurNutzer,bestenfrage,rangAus,sauber,merkEigen,get einmal(){return einmal},get einwurf(){return einwurf},get wach(){return wach},set wach(v){wach=v},'
+             'get letzteUnterbrechung(){return letzteUnterbrechung},get telefonat(){return telefonat},set telefonat(v){telefonat=v},get live(){return live}};')
     # Oberflaeche (test/buehne.js)
     innen += '\nObject.assign(self.__ion,{fensterZu,menue,holo,holoWeg,holoQuellen,HOLO,KERN,formSetzen,tagAnsicht,mitteilungen,toast,setz,geh,karte});'
     (hier / 'test' / 'seite.html').write_text(seite(innen), encoding='utf-8')
