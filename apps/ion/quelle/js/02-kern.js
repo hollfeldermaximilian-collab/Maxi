@@ -7,7 +7,7 @@ const klemm=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 /* Feder ohne Überschwingen: jeder Übergang darf jederzeit unterbrochen werden */
 const feder=(w=0,k=60)=>({w,v:0,k,auf(z,dt){this.v+=((z-this.w)*this.k-this.v*2*Math.sqrt(this.k))*dt;this.w+=this.v*dt;return this.w}});
 const KERN=(()=>{
- const N=MOBIL?3400:5400,BAND=14,TEILE=88,cv=$('bild'),glatt=u=>u*u*(3-2*u);
+ const N=MOBIL?4600:5400,BAND=14,TEILE=88,cv=$('bild'),glatt=u=>u*u*(3-2*u);
  /* eigener Zufall: Die Wolke sieht bei jedem Start gleich aus */
  let z0=7;const zuf=()=>(z0=z0*16807%2147483647)/2147483647;
  /* je Punkt Anfang (a) und Ziel (b): Ort und Helligkeit, dazu Farbe, Art der Bewegung, Anteil Kern (c, d) */
@@ -68,8 +68,8 @@ if(Z.y>.001&&r>.5){float l=floor(mod(s.y*37.,4.)),v=s.x*6.2832+Q.y*(.7+.5*s.z)*(
 p=mix(p,o,A.z);}return p;}
 void main(){float e=clamp(M.x*1.5-s.x*.5,0.,1.),h,i,f;e=e*e*(3.-2.*e);vec3 p=lebt(a,c,h),r=lebt(b,d,i);p=mix(p,r,e);h=mix(h,i,e);
 float u=sin(3.14159*e);p+=(s.yzw-.5)*vec3(1.5,1.2,1.5)*u*M.z;p.xz=dr(p.xz,u*.8*M.z);p=lage(p);gl_Position=bild(p,f);
-float kern=mix(c.z,d.z,e);h*=mix(.2,1.,smoothstep(-1.05,.95,p.z));h*=1.+.35*u+kern*(Z.x*.25+Z.z*Q.z*.7+Z.y*.35);h*=1.-Z.w*.42;h*=M.w*(O.z>.5?1.:1.22);
-gl_PointSize=max(1.6,V.w*(2.8+4.4*s.w*s.w)*f*clamp(V.z/185.,.55,1.5)*(1.+.25*Z.z*Q.z*kern));w=vec4(ton(mix(c.x,d.x,e)+kern*Z.z*Q.z*.35,s.z),h);}`;
+float kern=mix(c.z,d.z,e);h*=mix(.2,1.,smoothstep(-1.05,.95,p.z));h*=1.+.35*u+kern*(.16+Z.x*.25+Z.z*Q.z*.7+Z.y*.35);h*=1.-Z.w*.42;h*=M.w*(O.z>.5?1.:1.22);
+gl_PointSize=max(1.6,V.w*(2.8+4.4*s.w*s.w)*f*clamp(V.z/V.w/185.,.46,1.5)*(1.+kern*(.3+.3*Z.z*Q.z)));float k=mix(c.x,d.x,e);w=vec4(ton(max(k,min(1.,k+kern*Z.z*Q.z*.35)),s.z),h);}`;
  const PF=`precision mediump float;uniform mediump vec4 O;varying vec4 w;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p),h=exp(-r*4.6)*w.a*(O.z>.5?1.25:1.);if(r>1.||h<.004)discard;h=min(h,1.);gl_FragColor=vec4(w.rgb*h,h);}`;
  /* Bänder: Lichtbögen, Suchstrahl, Fäden zu den Karten */
  const BV=KOPF+`attribute vec3 b;uniform vec4 A[${BAND}],B[${BAND}],C[${BAND}];varying vec4 w;varying float q;
@@ -86,18 +86,18 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
  function lade(){for(const p of punkte.l.slice(0,4)){gl.bindBuffer(gl.ARRAY_BUFFER,p.v);gl.bufferSubData(gl.ARRAY_BUFFER,0,p.D)}}
  try{gl=ohneGL()?null:cv.getContext('webgl',{alpha:true,antialias:false,depth:false,premultipliedAlpha:true,powerPreference:'default'});if(gl)gib()}catch(e){console.warn('Kern ohne WebGL: '+e.message);gl=null}
  function ohneGL(){try{return localStorage.getItem('ion.ohnegl')==='1'}catch{return false}}
- if(!gl){if(!(x2=cv.getContext('2d'))){const n=el('canvas',{id:'bild','aria-hidden':'true'});cv.replaceWith(n);x2=n.getContext('2d')}K.n=Math.min(N,1500)}else{cv.addEventListener('webglcontextlost',e=>{e.preventDefault();K.weg=true});cv.addEventListener('webglcontextrestored',()=>{gib();K.weg=false})}
+ if(!gl){if(!(x2=cv.getContext('2d'))){const n=el('canvas',{id:'bild','aria-hidden':'true'});cv.replaceWith(n);x2=n.getContext('2d')}K.n=Math.min(N,2300)}else{cv.addEventListener('webglcontextlost',e=>{e.preventDefault();K.weg=true});cv.addEventListener('webglcontextrestored',()=>{gib();K.weg=false})}
  K.gl=!!gl;const flaeche=()=>$('bild');
 
  /* ---- Ausweichform ---- */
- const stern=f=>{const k=el('canvas',{width:24,height:24}),x=k.getContext('2d'),g=x.createRadialGradient(12,12,0,12,12,12);g.addColorStop(0,`rgba(${f},1)`);g.addColorStop(.3,`rgba(${f},.55)`);g.addColorStop(1,`rgba(${f},0)`);x.fillStyle=g;x.fillRect(0,0,24,24);return k};
+ const stern=f=>{const k=el('canvas',{width:24,height:24}),x=k.getContext('2d'),g=x.createRadialGradient(12,12,0,12,12,12);g.addColorStop(0,`rgba(${f},1)`);g.addColorStop(.34,`rgba(${f},.8)`);g.addColorStop(.62,`rgba(${f},.2)`);g.addColorStop(1,`rgba(${f},0)`);x.fillStyle=g;x.fillRect(0,0,24,24);return k};
  function male2(w){const D=K.D,R=K.r*D,X=K.W*D/2,Y=K.H*D/2,l=K.hell;leucht??={};const F=leucht[l+'|'+(K.stumm.w>.5)]??=(K.stumm.w>.5?['122,134,150','150,162,178','150,162,178']:l?['12,82,196','4,42,130','214,120,20']:['72,160,255','206,238,255','255,180,92']).map(stern);
-  x2.setTransform(1,0,0,1,0,0);x2.clearRect(0,0,K.W*D,K.H*D);x2.globalCompositeOperation=l?'source-over':'lighter';const g=[Math.cos(w[0]),Math.sin(w[0]),Math.cos(w[1]),Math.sin(w[1])];
+  x2.setTransform(1,0,0,1,0,0);x2.clearRect(0,0,K.W*D,K.H*D);x2.globalCompositeOperation=l?'source-over':'screen';const g=[Math.cos(w[0]),Math.sin(w[0]),Math.cos(w[1]),Math.sin(w[1])];
   const lage=(p,x,y,z)=>{const u=g[0]*x-g[1]*z,o=g[1]*x+g[0]*z,v=g[2]*y-g[3]*o,t=g[3]*y+g[2]*o,f=3.6/(3.6-t);p[0]=X+u*R*f;p[1]=Y-v*R*f;p[2]=t;p[3]=f;return p},P=[0,0,0,0];
   for(let i=0;i<K.n;i++){const e=anteil(i),j=i*4,k=i*3;bewege(a,c,i,1);const x=q[0],y=q[1],z=q[2],h=q[3];if(e>0){bewege(b,d,i,1)}else{q[0]=x;q[1]=y;q[2]=z;q[3]=h}
    const u=Math.sin(Math.PI*e)*.55,H=(h+(q[3]-h)*e)*w[2];lage(P,x+(q[0]-x)*e+(s[j+1]-.5)*1.5*u,y+(q[1]-y)*e+(s[j+2]-.5)*1.2*u,z+(q[2]-z)*e+(s[j+3]-.5)*1.5*u);const al=klemm(H*(.24+.76*klemm((P[2]+1.05)/2))*(K.stumm.w>.5?.6:1));if(al<.02)continue;
-   const m=D*(2.6+4.6*s[j+3]*s[j+3])*P[3]*klemm(K.r/185,.55,1.4)*1.5,fa=c[k]+(d[k]-c[k])*e;x2.globalAlpha=al;x2.drawImage(F[fa>1.5?2:fa>.5?1:0],P[0]-m/2,P[1]-m/2,m,m)}
-  x2.lineCap='round';for(const v of K.band){if(!v||v.hell<.01)continue;const n=v.faden?18:46;let alt=null;for(let i=0;i<=n;i++){const t=i/n;let o;if(v.faden){o=[X+(v.von[0]+(v.bis[0]-v.von[0])*t)*R,Y-(v.von[1]+(v.bis[1]-v.von[1])*t+v.bug*Math.sin(Math.PI*t))*R]}
+   const m=Math.max(2.4,D*(2.8+4.4*s[j+3]*s[j+3])*P[3]*klemm(K.r/185,.46,1.5)*1.18),fa=c[k]+(d[k]-c[k])*e;x2.globalAlpha=al;x2.drawImage(F[fa>1.5?2:fa>.5?1:0],P[0]-m/2,P[1]-m/2,m,m)}
+  x2.lineCap='butt';for(const v of K.band){if(!v||v.hell<.01)continue;const n=v.faden?18:46;let alt=null;for(let i=0;i<=n;i++){const t=i/n;let o;if(v.faden){o=[X+(v.von[0]+(v.bis[0]-v.von[0])*t)*R,Y-(v.von[1]+(v.bis[1]-v.von[1])*t+v.bug*Math.sin(Math.PI*t))*R]}
     else{const w=v.phase+t*v.laenge;q[0]=Math.cos(w)*v.radius;q[1]=Math.sin(w)*v.radius;q[2]=0;dr(1,2,v.nx||0);dr(0,1,v.nz||0);dr(0,2,v.ny||0);lage(P,q[0],q[1]+(v.y||0),q[2]);o=[P[0],P[1],P[2]]}
     if(alt){x2.globalAlpha=klemm(v.hell*(v.voll||v.faden?.8:t*t*(1.02-t>.03?1:0))*(o[2]===undefined?1:.3+.7*klemm((o[2]+1.2)/2.1))*w[2]);x2.strokeStyle=`rgb(${K.stumm.w>.5?'140,154,172':l?'16,90,205':v.farbe?'206,238,255':'92,200,255'})`;x2.lineWidth=D*(v.breite||5)*.32;x2.beginPath();x2.moveTo(alt[0],alt[1]);x2.lineTo(o[0],o[1]);x2.stroke()}alt=o}}x2.globalAlpha=1}
 
@@ -122,18 +122,19 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   for(let i=0;i<2;i++){const u=wellen[i];L[5+i]=u===undefined?null:{radius:1+u*.95,nx:0,nz:0,phase:0,laenge:T,breite:5,hell:.55*(1-u)*(1-u)*Math.min(1,u*8),voll:1,farbe:.6}}
   const w=[K.px.w,K.py.w,b0,K.m<1?.55:0];if(x2)return male2(w);
   const[A,B1,C]=roh;for(let i=0;i<BAND;i++){const v=L[i],j=i*4;if(!v){B1[j+2]=0;continue}if(v.faden){A.set([...v.von,v.bug],j);B1.set([v.puls||0,v.breite||5,v.hell,2],j);C.set([...v.bis,0],j)}else{A.set([v.radius,v.nx||0,v.nz||0,v.phase],j);B1.set([v.laenge,v.breite,v.hell,v.voll?1:0],j);C.set([v.ny||0,v.y||0,0,v.farbe||0],j)}}
-  const g=gl,D=K.D,Wp=K.W*D,Hp=K.H*D;if(K.neu){lade();K.neu=false}g.viewport(0,0,Wp,Hp);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.BLEND);if(K.hell)g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);else g.blendFuncSeparate(g.ONE,g.ONE,g.ONE,g.ONE_MINUS_SRC_ALPHA);
+  const g=gl,D=K.D,Wp=K.W*D,Hp=K.H*D;if(K.neu){lade();K.neu=false}g.viewport(0,0,Wp,Hp);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.BLEND);/* im Dunkeln wie Licht auf Glas: Überlagertes wird heller, behält aber sein Blau */
+  if(K.hell)g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);else g.blendFuncSeparate(g.ONE,g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA);
   const gem=u=>{g.uniform4f(u.Z,klemm(K.hoert.w),klemm(K.denkt.w),klemm(K.spricht.w),klemm(K.stumm.w));g.uniform4f(u.Q,K.t,K.bahn,K.pegel,stoss);g.uniform4f(u.M,K.m,at,w[3],b0);g.uniform4f(u.V,Wp/2,Hp/2,R*D,D);g.uniform4f(u.F,Wp,Hp,w[0],w[1]);g.uniform4f(u.G,K.dreh,K.neig,klemm(K.suche.w),K.strahl);g.uniform4f(u.O,klemm(K.spielt.w),K.schlag(),K.hell?1:0,0)};
   g.useProgram(baender.p);gem(baender.u);g.uniform4fv(baender.u.A,A);g.uniform4fv(baender.u.B,B1);g.uniform4fv(baender.u.C,C);g.bindBuffer(g.ARRAY_BUFFER,baender.v);g.enableVertexAttribArray(baender.a);g.vertexAttribPointer(baender.a,3,g.FLOAT,false,0,0);g.drawArrays(g.TRIANGLES,0,BAND*TEILE*6);
   g.useProgram(punkte.p);gem(punkte.u);for(const v of punkte.l){g.bindBuffer(g.ARRAY_BUFFER,v.v);g.enableVertexAttribArray(v.o);g.vertexAttribPointer(v.o,v.w,g.FLOAT,false,0,0)}g.drawArrays(g.POINTS,0,K.n)};
 
  /* Ort und Größe folgen gefedert der Bühne, die Leinwand wandert als Ganzes mit */
  const fx=feder(0,48),fy=feder(0,48),fr=feder(0,48),schein=$('schein'),kegel=$('kegel');
- K.ort=dt=>{const b=$('buehne'),k=B.form==='klein',X=b.offsetLeft+b.offsetWidth/2+(k?0:K.schub),Y=b.offsetTop+b.offsetHeight*(K.form&&!k?.445:.5),R=k?Math.min(b.offsetWidth,b.offsetHeight)*.3:Math.min(b.offsetWidth*.36,b.offsetHeight*(K.form?.325:.345),innerWidth<1000?168:innerWidth<1800?250:310);
+ K.ort=dt=>{const b=$('buehne'),k=B.form==='klein',X=b.offsetLeft+b.offsetWidth/2+(k?0:K.schub),Y=b.offsetTop+b.offsetHeight*(K.form&&!k?.445:.5),R=k?Math.min(b.offsetWidth,b.offsetHeight)*.3:Math.min(b.offsetWidth*.36,b.offsetHeight*(K.form?.325:.345),innerWidth<1000?210:innerWidth<1800?250:340);
   if(!fr.w||ruhig){fx.w=X;fy.w=Y;fr.w=R}else{fx.auf(X,dt);fy.auf(Y,dt);fr.auf(R,dt)}K.x=fx.w;K.y=fy.w;K.r=Math.max(0,fr.w);K.gleitet=Math.abs(X-fx.w)+Math.abs(Y-fy.w)+Math.abs(R-fr.w)>.6;
   flaeche().style.transform=`translate(${K.x-K.W/2}px,${K.y-K.H/2}px)`;const p=K.pegel*(K.spricht.w+.6*K.hoert.w),a=K.luft||0;schein.style.transform=`translate(${K.x}px,${K.y}px) scale(${K.r/100*(1+p*.22+a*.3)})`;if(K.form)kegel.style.transform=`translate(${K.x}px,${K.y}px) scale(${K.r/100})`;schein.style.opacity=klemm((.62+p*.5+K.denkt.w*.12+K.holo.w*.05)*(1-K.stumm.w*.72)*klemm(K.boot*1.4))};
  const STUFEN=[[1,2],[.72,1.75],[.52,1.5],[.38,1.25],[.26,1]];
- K.masse=()=>{const W=$('app').offsetWidth,H=$('app').offsetHeight,k=B.form==='klein',R=k?Math.min(W,H)*.32:Math.min(W*.42,H*.24,W<1800?250:310);K.D=Math.min(devicePixelRatio||1,STUFEN[K.mess.stufe][1]);K.W=k?Math.min(W,H)*1.1:Math.ceil(Math.min(W+60,Math.max(R*4.7,420)));K.H=k?Math.min(W,H)*1.1:Math.ceil(Math.min(H+60,Math.max(R*3.9,460)));
+ K.masse=()=>{const W=$('app').offsetWidth,H=$('app').offsetHeight,k=B.form==='klein',R=k?Math.min(W,H)*.32:Math.min(W*.42,H*.24,W<1800?250:340);K.D=Math.min(devicePixelRatio||1,STUFEN[K.mess.stufe][1]);K.W=k?Math.min(W,H)*1.1:Math.ceil(Math.min(W+60,Math.max(R*4.7,420)));K.H=k?Math.min(W,H)*1.1:Math.ceil(Math.min(H+60,Math.max(R*3.9,460)));
   const f=flaeche();f.width=Math.round(K.W*K.D);f.height=Math.round(K.H*K.D);f.style.width=K.W+'px';f.style.height=K.H+'px';K.n=Math.round((x2?1500:N)*(k?.45:1)*STUFEN[K.mess.stufe][0])};
  /* Dauert ein Bild zu lange, werden Punkte und Auflösung stufenweise weniger. Hilft das nicht, drosselt das Gerät selbst
     (Stromsparen): dann zurück zum schönen Bild und eine Weile Ruhe geben. */
