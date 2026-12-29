@@ -23,7 +23,7 @@ RECHENWERK = dict(url='https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-
 SOLL = {'wasm': '4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d',
         'dauer': 'fa812b6c09d5feff3bd9f14f5c87c1849f9662ba613fe6b277f9ba2c81d98437',
         'text': 'd052f989f823e6afba8e7b0e0bf21590ad07eb69738eced7109383e2f700ad7e',
-        'bild': '1a87a7e34fe38c2abfb5eb2aeb2fee6837063a8239ade54d71d38bbb70cb0b38',
+        'bild': '61de87697142fb988f0e988611a6a435f132318d265bf02eeb688e65d28e2dbb',
         'ton': 'e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152',
         'zeichen': '8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30',
         'leer': 'f82fe6e723c2c3c7d2932186c91fc8c69ce041ebd17beda4a2bd0d171d540731'}
