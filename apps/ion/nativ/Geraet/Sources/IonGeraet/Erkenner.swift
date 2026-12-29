@@ -5,17 +5,21 @@ import Speech
 
 /// Wählt die beste Erkennung auf diesem Gerät.
 enum Erkennung {
-    typealias Melder = @Sendable (_ text: String, _ fertig: Bool) -> Void
+    /// Zu jedem begonnenen Satz kommt genau einmal `fertig`, außer er wurde verworfen.
+    typealias Melder = @Sendable (_ satz: Int, _ text: String, _ fertig: Bool) -> Void
 
     /// Wörter, die sonst gern verhört werden.
     static let woerter = ["Hey Ion", "Ion", "Tagesbericht", "Lagebericht", "WhatsApp", "FaceTime", "Spotify", "Outlook", "Gmail", "TikTok", "Instagram"]
 
-    static var erlaubt: Bool { SFSpeechRecognizer.authorizationStatus() == .authorized }
+    static var stand: SFSpeechRecognizerAuthorizationStatus { SFSpeechRecognizer.authorizationStatus() }
+    static var erlaubt: Bool { stand == .authorized }
     static func frage() async -> Bool { await withCheckedContinuation { f in SFSpeechRecognizer.requestAuthorization { f.resume(returning: $0 == .authorized) } } }
 
-    /// - Parameter nurHier: nichts darf das Gerät verlassen; geht das nicht, gibt es keine Erkennung.
-    static func waehle(_ sprache: String, nurHier: Bool, _ melde: @escaping Melder) async -> (any Erkenner)? {
-        if #available(macOS 26, iOS 26, *), let e = await Satzerkenner.baue(sprache, melde) { return e }
+    /// - Parameters:
+    ///   - nurHier: nichts darf das Gerät verlassen; geht das nicht, gibt es keine Erkennung.
+    ///   - besser: Das Sprachpaket der neuen Erkennung ist da, ein zweiter Aufruf liefert sie. Bis dahin arbeitet die ältere.
+    static func waehle(_ sprache: String, nurHier: Bool, besser: @escaping @Sendable () -> Void, _ melde: @escaping Melder) async -> (any Erkenner)? {
+        if #available(macOS 26, iOS 26, *), let e = await Satzerkenner.baue(sprache, besser: besser, melde) { return e }
         return Alterkenner(sprache, nurHier: nurHier, melde)
     }
 }
@@ -26,7 +30,7 @@ final class Alterkenner: Erkenner, @unchecked Sendable {
     private let melde: Erkennung.Melder
     private let bote = DispatchQueue(label: "ion.erkenner", qos: .userInitiated)
     private var anfrage: SFSpeechAudioBufferRecognitionRequest?, aufgabe: SFSpeechRecognitionTask?
-    private var lauf = 0, text = ""
+    private var satz = 0, text = ""
 
     init?(_ sprache: String, nurHier: Bool, _ m: @escaping Erkennung.Melder) {
         guard let r = SFSpeechRecognizer(locale: Locale(identifier: sprache)), r.supportsOnDeviceRecognition || !nurHier && r.isAvailable else { return nil }
@@ -34,10 +38,12 @@ final class Alterkenner: Erkenner, @unchecked Sendable {
         melde = m
     }
 
-    func beginne(_ v: [Float]) {
+    func beginne(_ n: Int, _ v: [Float]) {
         bote.async { [self] in
+            nimm(satz, nil, true)
             weg()
-            let r = SFSpeechAudioBufferRecognitionRequest(), n = lauf
+            satz = n
+            let r = SFSpeechAudioBufferRecognitionRequest()
             r.shouldReportPartialResults = true
             r.requiresOnDeviceRecognition = e.supportsOnDeviceRecognition
             r.addsPunctuation = true
@@ -56,20 +62,20 @@ final class Alterkenner: Erkenner, @unchecked Sendable {
         bote.async { [self] in
             guard let anfrage else { return }
             anfrage.endAudio()
-            let n = lauf
+            let n = satz
             // Manchmal bleibt das letzte Ergebnis aus. Dann zählt, was da ist.
             bote.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.nimm(n, nil, true) }
         }
     }
     func verwirf() { bote.async { [self] in weg() } }
 
-    private func weg() { lauf += 1; text = ""; aufgabe?.cancel(); aufgabe = nil; anfrage = nil }
+    private func weg() { let a = aufgabe; text = ""; aufgabe = nil; anfrage = nil; a?.cancel() }
     private func nimm(_ n: Int, _ t: String?, _ fertig: Bool) {
-        guard n == lauf, anfrage != nil else { return }
+        guard n == satz, anfrage != nil else { return }
         if let t, !t.isEmpty { text = t }
         let was = text
-        if fertig { lauf += 1; anfrage = nil; aufgabe = nil; text = "" }
-        if fertig || t != nil { melde(was, fertig) }
+        if fertig { weg() }
+        if fertig || t != nil { melde(n, was, fertig) }
     }
 }
 
@@ -81,17 +87,21 @@ final class Satzerkenner: Erkenner, @unchecked Sendable {
     }
     private let sprache: Locale, form: AVAudioFormat, melde: Erkennung.Melder
     private let sperre = NSLock()
-    private var jetzt: (nr: Int, lauf: Lauf?, wartet: [[Float]], zu: Bool)?
+    private var jetzt: (nr: Int, lauf: Lauf?, wartet: [[Float]], zu: Bool, text: String)?
     private var vorrat: Task<Lauf, Error>?
-    private var nr = 0
 
-    /// nil, wenn dieses Gerät oder diese Sprache nicht unterstützt wird.
-    static func baue(_ sprache: String, _ melde: @escaping Erkennung.Melder) async -> Satzerkenner? {
+    /// nil, wenn dieses Gerät oder diese Sprache nicht unterstützt wird oder das Sprachpaket erst geladen werden muss.
+    static func baue(_ sprache: String, besser: @escaping @Sendable () -> Void, _ melde: @escaping Erkennung.Melder) async -> Satzerkenner? {
         guard SpeechTranscriber.isAvailable, let l = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: sprache)) else { return nil }
         let t = schreiber(l)
         do {
             // Das Sprachpaket kommt einmal von Apple und bleibt dann auf dem Gerät.
-            if let r = try await AssetInventory.assetInstallationRequest(supporting: [t]) { try await r.downloadAndInstall() }
+            if let r = try await AssetInventory.assetInstallationRequest(supporting: [t]) {
+                Task.detached(priority: .utility) {
+                    do { try await r.downloadAndInstall(); besser() } catch { protokoll.error("Sprachpaket: \(error.localizedDescription, privacy: .public)") }
+                }
+                return nil
+            }
         } catch {
             protokoll.error("Sprachpaket: \(error.localizedDescription, privacy: .public)")
             return nil
@@ -118,15 +128,14 @@ final class Satzerkenner: Erkenner, @unchecked Sendable {
     }
     private func fuelleVorrat() { let (l, f) = (sprache, form); sperre.withLock { if vorrat == nil { vorrat = Task { try await Self.neu(l, f) } } } }
 
-    func beginne(_ v: [Float]) {
-        let (n, alt, t): (Int, Lauf?, Task<Lauf, Error>?) = sperre.withLock {
-            let a = jetzt?.lauf
-            nr += 1
-            jetzt = (nr, nil, v.isEmpty ? [] : [v], false)
+    func beginne(_ n: Int, _ v: [Float]) {
+        let (alt, t) = sperre.withLock {
+            let a = jetzt
+            jetzt = (n, nil, v.isEmpty ? [] : [v], false, "")
             defer { vorrat = nil }
-            return (nr, a, vorrat)
+            return (a, vorrat)
         }
-        if let alt { Self.brichAb(alt) }
+        if let alt { if let l = alt.lauf { Self.brichAb(l) }; melde(alt.nr, alt.text, true) }
         let (l, f) = (sprache, form)
         Task {
             do {
@@ -146,7 +155,7 @@ final class Satzerkenner: Erkenner, @unchecked Sendable {
                 try await lies(n, lauf)
             } catch {
                 protokoll.error("Erkennung: \(error.localizedDescription, privacy: .public)")
-                fertig(n, "")
+                fertig(n, sperre.withLock { jetzt?.nr == n ? jetzt?.text : nil } ?? "")
             }
         }
     }
@@ -156,15 +165,15 @@ final class Satzerkenner: Erkenner, @unchecked Sendable {
         for try await r in lauf.schreiber.results {
             let t = String(r.text.characters)
             if r.isFinal { fest += t; lose = "" } else { lose = t }
-            guard sperre.withLock({ jetzt?.nr == n }) else { return }
             let ganz = (fest + lose).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !ganz.isEmpty { melde(ganz, false) }
+            guard sperre.withLock({ () -> Bool in guard jetzt?.nr == n else { return false }; jetzt?.text = ganz; return true }) else { return }
+            if !ganz.isEmpty { melde(n, ganz, false) }
         }
         fertig(n, (fest + lose).trimmingCharacters(in: .whitespacesAndNewlines))
     }
     private func fertig(_ n: Int, _ t: String) {
         guard sperre.withLock({ () -> Bool in guard jetzt?.nr == n else { return false }; jetzt = nil; return true }) else { return }
-        melde(t, true)
+        melde(n, t, true)
     }
 
     func nimm(_ t: [Float]) { sperre.withLock { if let l = jetzt?.lauf { gib(l, t) } else { jetzt?.wartet.append(t) } } }

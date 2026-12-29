@@ -13,10 +13,26 @@ public enum Rufwort {
         guard let t = muster.firstMatch(in: text, range: NSRange(location: 0, length: n.length)) else { return nil }
         return n.substring(from: t.range.upperBound).trimmingCharacters(in: .whitespacesAndNewlines)
     }
-    /// Könnte aus dem Anfang noch ein Ruf werden? Dann noch nicht verwerfen.
-    public static func moeglich(_ text: String) -> Bool {
-        let t = text.lowercased().trimmingCharacters(in: CharacterSet.letters.inverted)
-        return t.count < 14 && ["hey", "hei", "hej", "hi", "hay", "ey", "he", "hallo", "okay", "ok"].contains { t == $0 || t.hasPrefix($0 + " ") || $0.hasPrefix(t) }
+    /// Wie `rest`, aber an jedem Satzanfang: „Moment. Hey Ion, wie spät ist es?“
+    public static func imText(_ text: String) -> String? {
+        if let r = rest(text) { return r }
+        let z = Array(text)
+        for i in z.indices.dropLast() where ".!?…".contains(z[i]) && z[i + 1].isWhitespace { if let r = rest(String(z[(i + 1)...])) { return r } }
+        return nil
+    }
+    private static let irgendwo = try! NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}])\(anrede)[\\s,.!]+\(name)(?![\\p{L}\\p{N}])[\\s,.!?:–-]*", options: [.caseInsensitive])
+    /// So schreibt die Erkennung den Ruf, wenn sie ihn für ein einziges oder ein anderes Wort hält: „Heion, wie …“, „Hey, ihr …“.
+    private static let verklebt = try! NSRegularExpression(pattern: "^\\W*(?:(?:hey|hei|hej|hay|ha|he|hi)?-?(?:ion|ihon|ijon|jon|yon|eon|aion)|(?:hey|hei|hej|hay)(?:[\\s,.!]+(?:ihr|ihn|in|on|an|ja|du|john))?)(?![\\p{L}\\p{N}])[\\s,.!?:–-]*", options: [.caseInsensitive])
+
+    /// Steht der Ruf irgendwo im Text? Nur fragen, wenn schon feststeht, dass er gefallen ist oder sein könnte.
+    public static func enthalten(_ text: String) -> Bool { irgendwo.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)) != nil }
+
+    /// Was nach dem Rufwort kam, wenn schon feststeht, dass es gefallen ist, gleich wie die Erkennung es geschrieben hat.
+    public static func ohne(_ text: String) -> String {
+        if let r = imText(text) { return r }
+        let n = text as NSString, ganz = NSRange(location: 0, length: n.length)
+        guard let t = irgendwo.firstMatch(in: text, range: ganz) ?? verklebt.firstMatch(in: text, range: ganz) else { return text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return n.substring(from: t.range.upperBound).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
@@ -30,6 +46,8 @@ public struct Sprechpause: Sendable {
     public private(set) var grund: Double = -55
     public private(set) var spricht = false
     private var ueber = 0.0, unter = 0.0
+    /// Die leisesten Augenblicke der letzten zwei Sekunden. Rede hat immer Lücken, ein Lüfter nicht.
+    private var tiefen: [Double] = [], tief = 0.0, fenster = 0.0
     private let beginn: Double
     /// So lange Stille beendet den Satz. Darf sich ändern, während jemand spricht (siehe `Geduld`).
     public var ende: Double
@@ -39,6 +57,11 @@ public struct Sprechpause: Sendable {
     ///   - ende: So lange Stille beendet den Satz.
     public init(beginn: Double = 0.06, ende: Double = 0.9) { self.beginn = beginn; self.ende = ende }
 
+    /// Jemand spricht sicher schon, etwa weil das Rufwort eben erkannt wurde.
+    public mutating func sprichtNun() { spricht = true; unter = 0 }
+    /// Der nächste Satz zählt neu; das Grundrauschen bleibt bekannt.
+    public mutating func vonVorn(ende: Double) { spricht = false; ueber = 0; unter = 0; self.ende = ende }
+
     public static func pegel(_ p: UnsafeBufferPointer<Float>) -> Double {
         guard !p.isEmpty else { return -120 }
         var s: Float = 0
@@ -47,6 +70,15 @@ public struct Sprechpause: Sendable {
     }
 
     public mutating func nimm(_ db: Double, dauer: Double) -> Meldung? {
+        tief = min(tief, db)
+        fenster += dauer
+        if fenster >= 0.4 {
+            tiefen.append(tief)
+            if tiefen.count > 5 { tiefen.removeFirst() }
+            tief = 0
+            fenster = 0
+            if tiefen.count == 5, let t = tiefen.min(), t > grund { grund = min(t, -25) }
+        }
         let laut = db > max(grund + 9, -52)
         if !laut || !spricht { grund += (db - grund) * min(1, dauer * (db < grund ? 4 : 0.25)); grund = min(max(grund, -75), -25) }
         if laut { ueber += dauer; unter = 0 } else { unter += dauer; if unter > 0.1 { ueber = 0 } }
@@ -66,6 +98,8 @@ public struct Ringpuffer: Sendable {
     }
     /// Inhalt in zeitlicher Folge.
     public var inhalt: [Float] { voll ? Array(werte[stelle...] + werte[..<stelle]) : Array(werte[..<stelle]) }
+    /// Vergisst alles bis auf die letzten `anzahl` Werte.
+    public mutating func behalte(_ anzahl: Int) { let rest = Array(inhalt.suffix(anzahl)); leere(); rest.withUnsafeBufferPointer { nimm($0) } }
     /// Überschreibt auch, was darin stand.
     public mutating func leere() { for i in werte.indices { werte[i] = 0 }; stelle = 0; voll = false }
 }

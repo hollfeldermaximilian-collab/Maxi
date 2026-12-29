@@ -127,4 +127,15 @@ final class VerbundTests: XCTestCase {
         var zuGross = Data([0x7F, 0, 0, 0])
         XCTAssertThrowsError(try Verbund.entnimm(&zuGross))
     }
+
+    func testStandWirdErgaenzt() throws {
+        let a = Ablage(ordner: nil, jetzt: { 1000 }), b = Ablage(ordner: nil, jetzt: { 2000 })
+        try a.setze("aufgaben", "1", ["text": "Brot"])
+        try b.setze("aufgaben", "2", ["text": "Milch"])
+        let zuB = a.neuerAls(b.stand())
+        b.mische(zuB)
+        let stand = Ablage.ergaenze(b.stand(), um: zuB)
+        XCTAssertEqual(a.neuerAls(stand), [:], "Schon Übertragenes geht nicht noch einmal hinaus")
+        XCTAssertEqual(Ablage.ergaenze(.nichts, um: zuB)["aufgaben"]["1"], 1000)
+    }
 }

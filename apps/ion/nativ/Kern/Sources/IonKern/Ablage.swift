@@ -94,6 +94,13 @@ public final class Ablage: @unchecked Sendable {
         }
     }
 
+    /// Trägt übertragene Einträge in einen Stand ein, damit dasselbe nicht zweimal über die Leitung geht.
+    public static func ergaenze(_ stand: Wert, um daten: Wert) -> Wert {
+        var aus = stand.felder
+        for (l, e) in daten.felder { aus[l] = .objekt((aus[l]?.felder ?? [:]).merging(e.felder.mapValues { $0["geaendert"] }) { a, b in (a.alsZahl ?? 0) > (b.alsZahl ?? 0) ? a : b }) }
+        return .objekt(aus)
+    }
+
     /// Mischt fremde Einträge ein: Je Eintrag gilt die jüngere Fassung, bei gleicher Zeit entscheidet der Inhalt, damit beide Seiten gleich wählen.
     /// Was dabei eine eigene, noch nicht abgeglichene Fassung verdrängt, bleibt in `verdraengt` erhalten.
     @discardableResult

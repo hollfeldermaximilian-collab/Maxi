@@ -10,8 +10,6 @@ public final class Mitteiler: NSObject {
     /// Ist die Seite gerade zu sehen, meldet sie sich selbst; ein Banner käme doppelt.
     public var sichtbar: () -> Bool = { false }
     public var beiTippen: (String) -> Void = { _ in }
-    /// Mitteilungen, die Ion aus der Ablage selbst plant (Fristen, Änderungen vom anderen Gerät).
-    static let eigene = "ion.plan."
 
     public init(_ h: Huelle) {
         huelle = h

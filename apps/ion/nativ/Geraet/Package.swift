@@ -17,8 +17,9 @@ let package = Package(
         .binaryTarget(name: "SherpaIPhone", url: sherpa + "ios-shared-onnxruntime-static.xcframework.zip",
                       checksum: "0b32e79eb69e2bca443ec173a84045e91415293eb772abc64822097f0d5d5c15"),
         .target(name: "IonFang"),
+        .target(name: "IonRuf"),
         .target(name: "IonGeraet", dependencies: [
-            "IonFang",
+            "IonFang", "IonRuf",
             .product(name: "IonKern", package: "Kern"),
             .target(name: "SherpaMac", condition: .when(platforms: [.macOS])),
             .target(name: "SherpaIPhone", condition: .when(platforms: [.iOS]))

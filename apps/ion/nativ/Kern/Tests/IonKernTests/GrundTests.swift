@@ -134,7 +134,7 @@ final class ZuhoerenTests: XCTestCase {
         XCTAssertEqual(Rufwort.rest("hey jon"), "")
         XCTAssertEqual(Rufwort.rest("Hallo I-on ruf Papa an"), "ruf Papa an")
         for t in ["Die Ionen sind geladen", "Hey Ionas, komm mal", "Ich sagte hey Ion", "Ion ist ein Teilchen", "Hey Leute", ""] { XCTAssertNil(Rufwort.rest(t), t) }
-        XCTAssertTrue(Rufwort.moeglich("He")); XCTAssertTrue(Rufwort.moeglich("Hey I")); XCTAssertFalse(Rufwort.moeglich("Guten Morgen"))
+        XCTAssertTrue(Rufwort.enthalten("und dann hey Ion wie spät")); XCTAssertFalse(Rufwort.enthalten("Die Aktion läuft, hey Leute")); XCTAssertFalse(Rufwort.enthalten("Hey Ionen"))
     }
     func testSprechpause() {
         var s = Sprechpause(beginn: 0.06, ende: 0.5)
@@ -267,5 +267,53 @@ final class GespraechTests: XCTestCase {
         for _ in 0..<50 { XCTAssertNil(p.nimm(-60, dauer: 0.02)) }
         p.ende = 0.5
         XCTAssertEqual(p.nimm(-60, dauer: 0.02), .endet)
+    }
+}
+
+final class KopfhoererTests: XCTestCase {
+    func testSchwaechereSeiteZaehlt() throws {
+        let w = try Wert(json: #"{"SPBluetoothDataType":[{"device_connected":[{"Ohrstöpsel":{"device_batteryLevelCase":"3 %","device_batteryLevelLeft":"82%","device_batteryLevelRight":"15 %","device_minorType":"Headphones"}},{"Maus":{"device_batteryLevelMain":"50 %","device_minorType":"Mouse"}},{"Alt":{"device_minorType":"Headset"}}],"device_not_connected":[{"Weg":{"device_minorType":"Headphones"}}]}]}"#)
+        XCTAssertEqual(Kopfhoerer.lies(w), [.init(name: "Alt", akku: nil), .init(name: "Ohrstöpsel", akku: 15)])
+        XCTAssertEqual(Kopfhoerer.lies(.nichts), [])
+    }
+}
+final class RingTests: XCTestCase {
+    func testBehaeltDasEnde() {
+        var r = Ringpuffer(anzahl: 5)
+        [1, 2, 3, 4, 5, 6, 7].withUnsafeBufferPointer { r.nimm($0) }
+        XCTAssertEqual(r.inhalt, [3, 4, 5, 6, 7])
+        r.behalte(2); XCTAssertEqual(r.inhalt, [6, 7])
+        [8].withUnsafeBufferPointer { r.nimm($0) }; XCTAssertEqual(r.inhalt, [6, 7, 8])
+        r.behalte(9); XCTAssertEqual(r.inhalt, [6, 7, 8])
+        r.leere(); XCTAssertEqual(r.inhalt, [])
+    }
+    func testVonVornKenntDasRauschen() {
+        var p = Sprechpause(ende: 0.5)
+        for _ in 0..<400 { _ = p.nimm(-44, dauer: 0.02) }
+        XCTAssertFalse(p.spricht); XCTAssertEqual(p.grund, -44, accuracy: 1)
+        XCTAssertNil(p.nimm(-20, dauer: 0.02)); XCTAssertNil(p.nimm(-20, dauer: 0.02)); XCTAssertEqual(p.nimm(-20, dauer: 0.02), .beginnt)
+        p.vonVorn(ende: 0.5)
+        XCTAssertFalse(p.spricht); XCTAssertEqual(p.grund, -44, accuracy: 1)
+        for _ in 0..<50 { XCTAssertNil(p.nimm(-44, dauer: 0.02)) }
+    }
+}
+
+final class RufImTextTests: XCTestCase {
+    func testNurAmSatzanfang() {
+        XCTAssertEqual(Rufwort.imText("Moment. Hey Ion, wie spät ist es?"), "wie spät ist es?")
+        XCTAssertEqual(Rufwort.imText("Ja! Hey, Jon"), "")
+        XCTAssertNil(Rufwort.imText("Dann sage ich hey Ion und er antwortet."))
+        XCTAssertNil(Rufwort.imText("Das ist gut. Er heißt Ion."))
+        XCTAssertNil(Rufwort.imText(""))
+    }
+    /// Wenn der sparsame Baustein den Ruf gehört hat, zählt nur noch, was danach kam.
+    func testOhneRuf() {
+        XCTAssertEqual(Rufwort.ohne("Hey Ion, wie ist das Wetter?"), "wie ist das Wetter?")
+        XCTAssertEqual(Rufwort.ohne("und so weiter hey Ion stell einen Timer"), "stell einen Timer")
+        XCTAssertEqual(Rufwort.ohne("Heion, ruf Papa an"), "ruf Papa an")
+        XCTAssertEqual(Rufwort.ohne("Hey, ihr, was steht heute an?"), "was steht heute an?")
+        XCTAssertEqual(Rufwort.ohne("Hey"), "")
+        XCTAssertEqual(Rufwort.ohne("Wie spät ist es?"), "Wie spät ist es?")
+        XCTAssertEqual(Rufwort.ohne("Ihr Termin um neun"), "Ihr Termin um neun")
     }
 }

@@ -188,10 +188,17 @@ public final class ClaudeCodeQuelle: Verstandsquelle, @unchecked Sendable {
         v.prozess.standardInput = v.ein
         v.prozess.standardOutput = v.aus
         v.prozess.standardError = FileHandle.nullDevice
-        v.aus.fileHandleForReading.readabilityHandler = { [weak self, weak v] h in
-            let d = h.availableData
-            if d.isEmpty { h.readabilityHandler = nil }
-            self?.werk.async { [weak self, weak v] in if let v, !d.isEmpty { self?.lies(v, d) } }
+        // Ein eigener Faden liest, bis der Vorgang schließt. Mit `readabilityHandler` kann die Quelle ihren Dateigriff überleben, und das stürzt ab.
+        let griff = v.aus.fileHandleForReading
+        Thread.detachNewThread { [weak self, weak v] in
+            var b = [UInt8](repeating: 0, count: 1 << 16)
+            while true {
+                let n = read(griff.fileDescriptor, &b, b.count)
+                if n < 0, errno == EINTR { continue }
+                guard n > 0 else { return }
+                let d = Data(b[0..<n])
+                self?.werk.async { [weak self, weak v] in if let v { self?.lies(v, d) } }
+            }
         }
         v.prozess.terminationHandler = { [weak self, weak v] _ in
             self?.werk.asyncAfter(deadline: .now() + 0.05) { [weak self, weak v] in if let v { self?.beende(v) } }
@@ -211,7 +218,6 @@ public final class ClaudeCodeQuelle: Verstandsquelle, @unchecked Sendable {
         v.tot = true
         if gespraech === v { gespraech = nil }
         if reserve === v { reserve = nil }
-        v.aus.fileHandleForReading.readabilityHandler = nil
         try? v.ein.fileHandleForWriting.close()
         if v.prozess.isRunning { v.prozess.terminate() }
         schluss(v, v.halten ? .abgebrochen : Lauffehler("dienst", "Claude Code hat sich beendet."))
