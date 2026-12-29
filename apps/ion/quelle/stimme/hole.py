@@ -9,9 +9,10 @@ Die fertigen Dateien (zusammen rund 88 MB) gehören nicht ins Repo, sondern nebe
 """
 import hashlib, pathlib, sys, tarfile, tempfile, urllib.request
 
+HIER = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HIER))
 import bau
 
-HIER = pathlib.Path(__file__).resolve().parent
 MODELL = dict(url='https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2',
               bytes=128_774_318, sha256='82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427',
               nur=['duration_predictor.int8.onnx', 'text_encoder.int8.onnx', 'vector_estimator.int8.onnx', 'vocoder.int8.onnx', 'voice.bin', 'unicode_indexer.bin'])
