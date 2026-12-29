@@ -33,7 +33,25 @@ Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Star
 
 ## Zustand am `body`
 
-`data-z`: ruhe, hoert, denkt, spricht. `data-o`: Das Mikrofon ist wirklich offen, auch während Ion spricht. `data-form`: gross oder klein (kleine Schwebeform, nur Kern und eine Zeile). `data-huelle`: mac, iphone oder leer.
+`data-z`: ruhe, hoert, denkt, spricht. `data-o`: Das Mikrofon ist wirklich offen, auch während Ion spricht. `data-ohr`: stumm, bereit, offen (siehe Zuhören). `data-form`: gross oder klein (kleine Schwebeform, nur Kern und eine Zeile). `data-huelle`: mac, iphone oder leer.
+
+## Zuhören
+
+| data-ohr | Mikrofon | Ion reagiert |
+|---|---|---|
+| stumm | wirklich aus und freigegeben | auf nichts. Ende nur über Knopf, Tastenkürzel oder Menüleiste. Gilt auch nach einem Neustart. |
+| bereit | offen | nur auf „Hey Ion …“ am Satzanfang. Alles andere wird sofort verworfen: nicht gezeigt, nicht gespeichert, nicht gesendet, nicht beantwortet. |
+| offen | offen | auf alles, wie am Telefon. Beginnt mit einem Tipp aufs Mikrofon oder „Hey Ion, bleib dran“, endet mit „Das war's“, einem Tipp oder längerer Stille. |
+
+Nach „Hey Ion, wie ist das Wetter?“ kommt genau diese Antwort. Ohne neues „Hey Ion“ zählt danach nur, was der Nutzer sagt, während Ion spricht oder denkt, und die Antwort auf eine Rückfrage von Ion. Dann gilt wieder `bereit`. Wer mit seinem Lehrer spricht, bekommt also nie ungefragt eine Antwort.
+
+Vorgabe in den Apps ist `bereit`, auf der Webseite erst nach einmaligem Einschalten mit dem Hinweis, wohin der Browser den Ton gibt. Bei `offen` gilt zusätzlich: Ist ein Satz erkennbar an jemand anderen gerichtet, schweigt Ion.
+
+`stummSchalten(an)`, `istStumm()`, `bleibDran(an)` (13). Das Rufwort erkennt, wenn vorhanden, ein Baustein auf dem Gerät: `rufOhr.auf()`, `rufOhr.zu()`, `rufOhr.da()`, Meldung an `gerufen({rest})`. Reihenfolge: eigene App (`ohr.ruf`), `13-rufwort.js` im Browser, sonst die Browser-Erkennung.
+
+## Tagesbericht
+
+`tagesbericht({laut})` (08): Begrüßung, Wetter, Pläne für heute, Offenes. Höchstens fünf Sätze, nur Wirkliches. Kommt von selbst, wenn der Mac oder das iPhone zum ersten Mal am Tag angeht, genau einmal am Tag und über beide Geräte zusammen. Gesprochen wird er nicht, wenn Fokus oder „Nicht stören“ an ist, der Ton aus ist, das Mikrofon gerade von einem anderen Programm benutzt wird oder laut Kalender ein Termin läuft: dann steht er nur da. Einstellbar: vorlesen, nur zeigen, aus.
 
 ## Stimme (12) bietet
 
@@ -122,8 +140,12 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | fenster.form | `{form,breite?,hoehe?}` | `{form}` |
 | stimme.sprich, .stopp, .leise, .halt, .weiter | `{id,text,tempo,sprecher}` | |
 | ohr.auf, ohr.zu | `{sprache}` | |
+| ohr.modus | `{modus:'stumm'\|'bereit'\|'offen'}` | `{modus}` |
+| wetter.lesen | `{ort?}` | `{ort, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}` |
+| anmeldung.start | `{an?}` | `{an}`, Start mit dem Mac, Vorgabe an |
+| tag.gemeldet | `{tag}` | `{ok}`, Tagesbericht für heute erledigt, auch für das gekoppelte Gerät |
 
-Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}`, `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `taste.sprich`, `system.wach`, `system.akku {akku,kopfhoerer}`, `musik.neu`, `ablage.neu {liste}` (Änderung vom gekoppelten Gerät).
+Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}`, `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `ohr.ruf {rest?}` („Hey Ion“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `musik.neu`, `ablage.neu {liste}` (Änderung vom gekoppelten Gerät).
 
 Einträge aller Listen tragen `id` und `geaendert` (Millisekunden); Gelöschtes bleibt 90 Tage als `{id, weg:true, geaendert}` stehen, damit Mac und iPhone dasselbe wissen.
 
