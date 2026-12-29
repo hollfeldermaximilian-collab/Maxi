@@ -44,6 +44,7 @@ struct IonAktionen: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: MitIonSprechen(), phrases: ["Mit \(.applicationName) sprechen", "Sprich mit \(.applicationName)"], shortTitle: "Sprechen", systemImageName: "waveform")
         AppShortcut(intent: IonAnrufen(), phrases: ["Mit \(.applicationName) anrufen", "\(.applicationName), rufe jemanden an"], shortTitle: "Anrufen", systemImageName: "phone")
+        AppShortcut(intent: TagesberichtAktion(), phrases: ["\(.applicationName) Tagesbericht", "Tagesbericht von \(.applicationName)"], shortTitle: "Tagesbericht", systemImageName: "sun.horizon")
         AppShortcut(intent: IonFragen(), phrases: ["\(.applicationName) fragen", "Frag \(.applicationName)"], shortTitle: "Fragen", systemImageName: "text.bubble")
     }
 }

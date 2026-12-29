@@ -63,7 +63,8 @@ enum Selbsttest {
             guard zweiter else {
                 try? await Task.sleep(for: .seconds(3))
                 await bild(l, s, "einrichtung")
-                punkt("Erster Start zeigt die Einrichtung im großen Fenster", l.fenster.form == .gross && (await js("return document.body.innerText")) is String)
+                let text = await js("return document.body.innerText") as? String
+                punkt("Erster Start zeigt die Einrichtung im großen Fenster", l.fenster.form == .gross && text?.isEmpty == false)
                 _ = await js("localStorage.setItem('ion.eingerichtet','1');localStorage.setItem('ion.probe','7')")
                 await fehler(js)
                 try? await Task.sleep(for: .seconds(1.5))

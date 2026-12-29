@@ -13,7 +13,7 @@ public final class Tagdienst {
     private var waechter = Tagwaechter()
     private var zuletzt = Date.distantPast
     /// Der Bericht für diesen Tag ist erledigt, hier oder auf dem anderen Gerät.
-    var beiErledigt: (String) -> Void = { _ in }
+    public var beiErledigt: (String) -> Void = { _ in }
 
     init(_ h: Huelle, _ a: Ablage, _ k: Kalenderdienst) {
         huelle = h

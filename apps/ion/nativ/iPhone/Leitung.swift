@@ -27,6 +27,7 @@ final class Leitung {
         #endif
         seite.oeffne = { UIApplication.shared.open($0) }
         ion.mitteiler.sichtbar = { [weak self] in self?.vorn ?? false }
+        ion.tag.beiErledigt = { _ in Task { @MainActor in await Tagesbericht.planeMorgen(ion) } }
     }
 
     func kommtNachVorn() {
@@ -44,6 +45,8 @@ final class Leitung {
         ion.ohr.imHintergrund = true
         ion.verbund.ruhe()
         Auffrischen.plane()
+        let halt = UIApplication.shared.beginBackgroundTask()
+        Task { await Tagesbericht.planeMorgen(ion); UIApplication.shared.endBackgroundTask(halt) }
     }
 
     /// Als hätte der Nutzer „Hey Ion, …“ gesagt.
@@ -125,6 +128,7 @@ enum Auffrischen {
                 let a = Task { @MainActor in
                     let ion = Leitung.eine.ion
                     await ion.mitteiler.planeAus(ion.ablage.ablage)
+                    await Tagesbericht.planeMorgen(ion)
                     t.setTaskCompleted(success: !Task.isCancelled)
                 }
                 t.expirationHandler = { a.cancel() }
