@@ -18,7 +18,7 @@ if '--pruefe' in sys.argv:
              'get dialog(){return dialog},set dialog(v){dialog=v},get zuletzt(){return zuletzt},set zuletzt(v){zuletzt=v},get thema(){return thema},set thema(v){thema=v},get zuege(){return zuege},'
              'blatt,farben,neuesGespraech,SAGEN,get seitZ(){return seitZ},set seitZ(v){seitZ=v},get rest(){return offenerRest},set rest(v){offenerRest=v},mundHalt,mundWeiter,mundLeise,gesprochen,stimmPegel,get frei(){return frei},get hoert(){return hoert},get tts(){return tts},'
              'hoere,taste,ohrPegel,stummSchalten,istStumm,bleibDran,gerufen,nurNutzer,bestenfrage,rangAus,sauber,merkEigen,get einmal(){return einmal},get einwurf(){return einwurf},get wach(){return wach},set wach(v){wach=v},'
-             'get letzteUnterbrechung(){return letzteUnterbrechung},get telefonat(){return telefonat},set telefonat(v){telefonat=v},get live(){return live}};')
+             'get letzteUnterbrechung(){return letzteUnterbrechung},gesundMelden,get telefonat(){return telefonat},set telefonat(v){telefonat=v},get live(){return live}};')
     # Oberflaeche (test/buehne.js)
     innen += '\nObject.assign(self.__ion,{fensterZu,menue,holo,holoWeg,holoQuellen,HOLO,KERN,formSetzen,tagAnsicht,mitteilungen,toast,setz,geh,karte});'
     (hier / 'test' / 'seite.html').write_text(seite(innen), encoding='utf-8')
