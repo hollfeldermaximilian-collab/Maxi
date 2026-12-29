@@ -19,7 +19,7 @@ const plusTage=(d,n)=>{d=new Date(d);d.setDate(d.getDate()+n);return d};
 const iso=d=>{const z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`};
 const tagAus=s=>{const m=String(s||'').match(/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/);if(!m)return null;const d=new Date(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0));return isNaN(d)?null:d};
 const inTagen=d=>Math.round((tagNull(d)-tagNull())/864e5);
-const datumLang=(d,wt)=>d.toLocaleDateString('de-DE',{...(wt?{weekday:'long'}:{}),day:'numeric',month:'long',...(d.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})});
+const datumLang=(d,wt)=>d.toLocaleDateString('de-DE',{...(wt?{weekday:'long'}:{}),day:'numeric',month:'long',...(d.getFullYear()!==new Date().getFullYear()&&Math.abs(inTagen(d))>200?{year:'numeric'}:{})});
 const sagTag=d=>{const n=inTagen(d);return n===0?'heute':n===1?'morgen':n===2?'übermorgen':n===-1?'gestern':n<0?`seit ${-n} Tagen überfällig`:n<7?d.toLocaleDateString('de-DE',{weekday:'long'}):datumLang(d)};
 const amTag=d=>{const n=inTagen(d);return n<3?sagTag(d):'am '+sagTag(d)};
 const euro=n=>(+n||0).toLocaleString('de-DE',{style:'currency',currency:'EUR'});

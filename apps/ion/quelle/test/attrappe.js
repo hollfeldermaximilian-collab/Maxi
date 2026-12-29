@@ -29,7 +29,7 @@ module.exports = opt => {
     const f = typeof i === 'string' ? i : i.at(-1).content, w = n => o.tools?.find(t => t.name === n);
     let t = self.antwort || 'Davon rate ich ab, Sir. Falls Sie darauf bestehen: das schwierigste Thema zuerst, solange Sie noch ansprechbar sind.';
     if (o.webSearch) t = 'Heute 4 bis 7 Grad, ab dem Nachmittag Regen. Ein Schirm wäre kein Zeichen von Schwäche.';
-    if (self.werkzeug && o.tools) { const [n, e] = self.werkzeug; self.werkzeug = null; self.werkErgebnis = await w(n).execute(e, { signal: o.signal }); if (typeof self.werkErgebnis === 'string' && self.antwort == null) t = self.werkErgebnis }
+    if (self.werkzeug && o.tools) { const [n, e] = self.werkzeug; self.werkzeug = null; try { self.werkErgebnis = await w(n).execute(e, { signal: o.signal }) } catch (q) { self.werkErgebnis = 'Fehler an Claude: ' + q.message } if (typeof self.werkErgebnis === 'string' && self.antwort == null) t = self.werkErgebnis }
     if (/Übersetz|übersetz/.test(f) && self.uebersetzung) t = self.uebersetzung;
     let v = '';
     for (const s of t.split(/(?<= )/)) { if (o.signal?.aborted) throw { code: 'cancelled' }; v += s; o.onText?.({ text: v, delta: s }); await new Promise(r => setTimeout(r, self.langsam ?? 6)) }
