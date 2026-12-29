@@ -30,7 +30,9 @@ public struct Sprechpause: Sendable {
     public private(set) var grund: Double = -55
     public private(set) var spricht = false
     private var ueber = 0.0, unter = 0.0
-    private let beginn: Double, ende: Double
+    private let beginn: Double
+    /// So lange Stille beendet den Satz. Darf sich ändern, während jemand spricht (siehe `Geduld`).
+    public var ende: Double
 
     /// - Parameters:
     ///   - beginn: So viele Sekunden muss es laut sein.
@@ -64,5 +66,55 @@ public struct Ringpuffer: Sendable {
     }
     /// Inhalt in zeitlicher Folge.
     public var inhalt: [Float] { voll ? Array(werte[stelle...] + werte[..<stelle]) : Array(werte[..<stelle]) }
+    /// Überschreibt auch, was darin stand.
     public mutating func leere() { for i in werte.indices { werte[i] = 0 }; stelle = 0; voll = false }
+}
+
+/// Wie lange nach dem letzten Wort noch gewartet wird. Vollständige kurze Befehle gelten sofort, offene Enden bekommen Zeit.
+public enum Geduld {
+    private static func muster(_ m: String) -> NSRegularExpression { try! NSRegularExpression(pattern: m, options: [.caseInsensitive]) }
+    private static func passt(_ m: NSRegularExpression, _ t: String) -> Bool { m.firstMatch(in: t, range: NSRange(location: 0, length: (t as NSString).length)) != nil }
+    /// „mach das Licht an“: Das abgetrennte Wort am Ende schließt den Satz.
+    private static let getrennt = muster(#"^(?:bitte )?(?:ruf|hör|mach|schalt|stell|leg|trag|sag|lies|hak|nimm|füg|schreib|halt|häng|bring|setz|gib|spiel|brich|schau|sieh|teil|richt)\w*\s.+\s(?:an|auf|ab|aus|ein|vor|mit|zu|um|hinzu|dazu|zurück|weiter|weg|nach|bei|los|durch)$"#)
+    private static let offen = muster(#"(?:^|\s)(?:und|oder|aber|sondern|dass|weil|wenn|ob|als|wie|der|die|das|den|dem|des|ein|eine|einen|einem|einer|mein|meine|meinen|meinem|meiner|dein|deine|mit|ohne|für|auf|an|in|im|am|um|zu|zum|zur|von|vom|bei|beim|nach|vor|über|unter|bis|ab|per|noch|also|äh+m*|hm+|nämlich|ist|sind|hat|kann|soll|möchte|will|erinnere|erinner|schreib|schreibe|sag|frag|ruf|rufe|stell|stelle|setz|setze|spiel|spiele|öffne|übersetze|timer|wecker|termin)$"#)
+    private static let rund = muster(#"^(?:ja|nein|nö|jep|genau|richtig|stopp?|halt|danke|weiter|lauter|leiser|pause|lagebericht|hilfe|wie bitte|noch ?mal|alle|beide|alles|wie spät ist es|wie ?viel uhr ist es|guten morgen|gute nacht|hallo|senden|abbrechen|erledigt|das war'?s)$|(?:^|\s)(?:minuten?|stunden?|sekunden?|uhr|prozent|euro|grad|heute|morgen|übermorgen|bitte|erledigt|einkaufsliste|aufgabenliste|spotify|whatsapp|wetter|geburtstag|bescheid|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)$"#)
+
+    /// Sekunden Stille, bis der Satz als beendet gilt.
+    public static func sekunden(_ text: String) -> Double {
+        let ohne = Rufwort.rest(text) ?? text
+        let t = ohne.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
+        // Nur „Hey Ion“: kurz abwarten, ob noch etwas kommt.
+        if t.isEmpty { return 0.7 }
+        if passt(getrennt, t) { return 0.45 }
+        if passt(offen, t) { return 1.6 }
+        if passt(rund, t) { return 0.45 }
+        return t.split(separator: " ").count > 12 ? 0.9 : 0.7
+    }
+}
+
+/// Unterscheidet den Nutzer von Ions eigener Stimme, die trotz Echounterdrückung im Mikrofon landen kann.
+public enum Echo {
+    private static func worte(_ t: String) -> [String] { t.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty } }
+
+    /// Ist das Gehörte nur, was Ion gerade selbst gesagt hat? Kurze Einwürfe wie „stopp“ zählen nie als Echo, außer Ion sagt genau das.
+    public static func istEigenes(_ gehoert: String, _ gesagt: String) -> Bool {
+        let g = worte(gehoert), s = worte(gesagt)
+        guard !g.isEmpty, !s.isEmpty else { return false }
+        // Längste gemeinsame Folge: Reihenfolge zählt, einzelne Hörfehler nicht.
+        var z = [Int](repeating: 0, count: s.count + 1)
+        for a in g {
+            var diagonal = 0
+            for (i, b) in s.enumerated() {
+                let oben = z[i + 1]
+                z[i + 1] = aehnlich(a, b) ? diagonal + 1 : max(oben, z[i])
+                diagonal = oben
+            }
+        }
+        return Double(z[s.count]) / Double(g.count) >= (g.count < 3 ? 1 : 0.7)
+    }
+    private static func aehnlich(_ a: String, _ b: String) -> Bool {
+        if a == b { return true }
+        guard a.count > 4, b.count > 4 else { return false }
+        return a.prefix(4) == b.prefix(4) && abs(a.count - b.count) < 4
+    }
 }

@@ -1,0 +1,195 @@
+import IonKern
+import WebKit
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
+
+/// Die Oberfläche: `index.html` in einer WebView. Sie hat keinen Zugriff auf das Netz außer https, führt nur eigene Skripte aus
+/// und spricht mit dem Gerät allein über `Huelle`.
+@MainActor
+public final class Seite: NSObject {
+    public let ansicht: IonWebView
+    private let huelle: Huelle
+    private let lader: Lader
+    /// Vor dem ersten Lebenszeichen der Seite gehen Ereignisse verloren. Bis dahin warten sie hier.
+    private var lebt = false
+    private var wartend: [(String, Wert)] = []
+    /// Öffnet eine Adresse außerhalb der App.
+    public var oeffne: (URL) -> Void = { _ in }
+    public var beiLeben: () -> Void = {}
+
+    static let start = URL(string: "ion://localhost/index.html")!
+
+    /// - Parameters:
+    ///   - ordner: enthält `index.html`
+    ///   - zusatz: weiteres Skript vor der Seite, für den Selbsttest
+    public init(_ huelle: Huelle, ordner: URL, zusatz: String = "") {
+        self.huelle = huelle
+        lader = Lader(ordner)
+        let k = WKWebViewConfiguration()
+        k.setURLSchemeHandler(lader, forURLScheme: "ion")
+        k.mediaTypesRequiringUserActionForPlayback = []
+        k.preferences.inactiveSchedulingPolicy = .none
+        k.suppressesIncrementalRendering = true
+        #if os(iOS)
+        k.allowsInlineMediaPlayback = true
+        k.dataDetectorTypes = []
+        #endif
+        ansicht = IonWebView(frame: CGRect(x: 0, y: 0, width: 420, height: 760), configuration: k)
+        super.init()
+        k.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "ion")
+        k.userContentController.addUserScript(WKUserScript(source: bruecke() + zusatz, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        ansicht.navigationDelegate = self
+        ansicht.uiDelegate = self
+        ansicht.allowsBackForwardNavigationGestures = false
+        ansicht.allowsLinkPreview = false
+        #if os(macOS)
+        ansicht.setValue(false, forKey: "drawsBackground")
+        ansicht.allowsMagnification = false
+        #else
+        ansicht.isOpaque = false
+        ansicht.backgroundColor = .clear
+        ansicht.scrollView.backgroundColor = .clear
+        ansicht.scrollView.contentInsetAdjustmentBehavior = .never
+        ansicht.scrollView.bounces = false
+        #endif
+        #if DEBUG
+        ansicht.isInspectable = true
+        #endif
+        huelle.hoere { [weak self] n, d in self?.schicke(n, d) }
+    }
+
+    public func lade() { lebt = false; ansicht.load(URLRequest(url: Self.start)) }
+
+    /// Steht vor der Seite. Fehler kommen als `code|Satz`, die Seite macht daraus ihren Fehler.
+    private func bruecke() -> String {
+        let kann = Wert.liste(huelle.kann.map { .text($0) }).json()
+        var s = "(()=>{const b=webkit.messageHandlers.ion;self.__ionHuelle={art:'\(huelle.art)',kann:\(kann),tu:async(n,a)=>{const r=JSON.parse(await b.postMessage(JSON.stringify([n,a??{}])));if(r[0])throw Error(r[1]);return r[1]??undefined}};"
+        #if os(macOS)
+        // Ziehen am Rand oder an der kleinen Form bewegt das Fenster; ein Tippen bleibt ein Tippen.
+        s += "let d=null;addEventListener('mousedown',e=>{const t=e.target;d=e.button||!t.closest||t.closest('button,a,input,textarea,select,[contenteditable=true]')&&document.body.dataset.form!=='klein'||!(document.body.dataset.form==='klein'||t.closest('.zieh'))?null:[e.screenX,e.screenY]},true);addEventListener('mousemove',e=>{if(d&&e.buttons===1&&Math.hypot(e.screenX-d[0],e.screenY-d[1])>4){d=null;b.postMessage('[\"fenster.zieh\",{}]')}},true);addEventListener('mouseup',()=>{d=null},true);"
+        #endif
+        return s + "})();\n"
+    }
+
+    private func schicke(_ name: String, _ daten: Wert) {
+        guard lebt else {
+            if name.hasSuffix(".pegel") || name.hasPrefix("verstand.strom") { return }
+            wartend.append((name, daten))
+            if wartend.count > 60 { wartend.removeFirst() }
+            return
+        }
+        ansicht.evaluateJavaScript("self.__ionEreignis?.(\(Wert.text(name).json()),\(daten.json()))", completionHandler: nil)
+    }
+
+    private func nunLebt() {
+        guard !lebt else { return }
+        lebt = true
+        let w = wartend
+        wartend = []
+        // Einen Takt später: Der erste Aufruf kommt aus demselben Skript, das die Zuhörer erst noch anmeldet.
+        Task { @MainActor in for (n, d) in w { schicke(n, d) } }
+        beiLeben()
+    }
+
+    /// Führt JavaScript in der Seite aus (Selbsttest).
+    public func fuehreAus(_ js: String) async throws -> Any? {
+        try await ansicht.callAsyncJavaScript(js, arguments: [:], in: nil, contentWorld: .page)
+    }
+}
+
+extension Seite: WKScriptMessageHandlerWithReply {
+    public func userContentController(_ c: WKUserContentController, didReceive n: WKScriptMessage, replyHandler: @escaping @MainActor (Any?, String?) -> Void) {
+        guard n.frameInfo.isMainFrame, n.frameInfo.securityOrigin.protocol == "ion", let roh = n.body as? String, let w = try? Wert(json: roh), let name = w[0].alsText else {
+            replyHandler("[1,\"fehler|Unlesbar.\"]", nil)
+            return
+        }
+        nunLebt()
+        Task { @MainActor in
+            do {
+                let r = try await huelle.tu(name, w[1])
+                replyHandler("[0,\(r.json())]", nil)
+            } catch {
+                let f = IonFehler.aus(error)
+                protokoll.info("\(name, privacy: .public): \(f.code, privacy: .public)")
+                replyHandler("[1,\(Wert.text(f.meldung).json())]", nil)
+            }
+        }
+    }
+}
+
+extension Seite: WKNavigationDelegate, WKUIDelegate {
+    public func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+        guard let u = a.request.url else { return decisionHandler(.cancel) }
+        if u.scheme == "ion" && u.host == "localhost" || u.scheme == "about" || u.scheme == "blob" && a.targetFrame?.isMainFrame == false { return decisionHandler(.allow) }
+        decisionHandler(.cancel)
+        // Nur ein Tippen des Nutzers öffnet etwas, nie ein Skript von selbst.
+        if a.navigationType == .linkActivated { oeffneFremd(u) }
+    }
+
+    public func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let u = a.request.url { oeffneFremd(u) }
+        return nil
+    }
+
+    private func oeffneFremd(_ u: URL) { if let gut = try? Adressen.oeffenbar(u.absoluteString) { oeffne(gut) } }
+
+    public func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
+        protokoll.error("Die Seite wurde beendet und lädt neu.")
+        lade()
+    }
+
+    /// Mikrofon und Kamera laufen nativ, die Seite braucht sie nicht selbst.
+    public func webView(_ w: WKWebView, requestMediaCapturePermissionFor o: WKSecurityOrigin, initiatedByFrame f: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
+
+    #if os(macOS)
+    public func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping @MainActor ([URL]?) -> Void) {
+        let t = NSOpenPanel()
+        t.allowsMultipleSelection = p.allowsMultipleSelection
+        t.canChooseDirectories = p.allowsDirectories
+        t.begin { completionHandler($0 == .OK ? t.urls : nil) }
+    }
+    #endif
+}
+
+/// Liefert die Seite und nichts sonst. Eigene Skripte tragen eine Einmalzahl, eingeschleuste laufen deshalb nicht.
+private final class Lader: NSObject, WKURLSchemeHandler {
+    private let ordner: URL
+    init(_ o: URL) { ordner = o }
+
+    func webView(_ w: WKWebView, start a: any WKURLSchemeTask) {
+        guard let u = a.request.url, u.host == "localhost", ["/", "/index.html"].contains(u.path()),
+              var seite = try? String(contentsOf: ordner.appending(path: "index.html"), encoding: .utf8) else {
+            a.didReceive(HTTPURLResponse(url: a.request.url ?? Seite.start, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!)
+            a.didFinish()
+            return
+        }
+        let zahl = (0..<4).map { _ in String(UInt32.random(in: .min ... .max), radix: 36) }.joined()
+        let regeln = "default-src 'none'; script-src 'nonce-\(zahl)' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob: https:; media-src data: blob:; font-src data:; connect-src https: data: blob:; base-uri 'none'; form-action 'none'"
+        seite = seite.replacingOccurrences(of: "<script>", with: "<script nonce=\"\(zahl)\">").replacingOccurrences(of: "<script type=\"module\">", with: "<script type=\"module\" nonce=\"\(zahl)\">")
+        let d = Data(seite.utf8)
+        a.didReceive(HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [
+            "Content-Type": "text/html; charset=utf-8", "Content-Length": String(d.count), "Content-Security-Policy": regeln, "Cache-Control": "no-store"])!)
+        a.didReceive(d)
+        a.didFinish()
+    }
+    func webView(_ w: WKWebView, stop a: any WKURLSchemeTask) {}
+}
+
+/// WebView, die den letzten Mausdruck kennt (zum Verschieben des Fensters) und auch ohne vorherigen Klick reagiert.
+public final class IonWebView: WKWebView {
+    #if os(macOS)
+    private(set) var druck: NSEvent?
+    public override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+    public override func mouseDown(with e: NSEvent) { druck = e; super.mouseDown(with: e) }
+    /// Verschiebt das Fenster. Der Seite wird danach das Loslassen gemeldet, sonst hielte sie die Taste für gedrückt.
+    public func ziehe() {
+        guard let e = druck, let f = window, NSEvent.pressedMouseButtons & 1 == 1 else { return }
+        f.performDrag(with: e)
+        if let los = NSEvent.mouseEvent(with: .leftMouseUp, location: NSPoint(x: -50, y: -50), modifierFlags: [], timestamp: e.timestamp + 1, windowNumber: f.windowNumber, context: nil, eventNumber: e.eventNumber, clickCount: 0, pressure: 0) { super.mouseUp(with: los) }
+        druck = nil
+    }
+    #endif
+}

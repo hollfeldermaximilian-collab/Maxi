@@ -189,7 +189,7 @@ final class TagTests: XCTestCase {
         try a.setze("fristen", "f2", ["art": "Geburtstag", "name": "Oma", "datum": "1950-01-02"])
         try a.setze("fristen", "f3", ["art": "Termin", "name": "Zahnarzt", "datum": "2026-12-30T09:30"])
         let p = Planung.aus(a, ab: jetzt, kalender: k)
-        XCTAssertEqual(p.map(\.id), ["erinnerungen-e1", "fristen-f3", "fristen-f2", "fristen-f1"])
+        XCTAssertEqual(p.map(\.id), ["ee1", "fristen-f3", "fristen-f2", "fristen-f1"])
         XCTAssertEqual(p[1].zeit, d("2026-12-30T08:30")); XCTAssertEqual(p[1].text, "Zahnarzt um 09:30 Uhr")
         XCTAssertEqual(p[2].zeit, d("2027-01-02T09:00"))
         XCTAssertEqual(p[3].zeit, d("2027-01-06T09:00")); XCTAssertEqual(p[3].text, "Handyvertrag, Frist am 20.1.")
@@ -204,5 +204,68 @@ final class WetterTests: XCTestCase {
         XCTAssertEqual(w["stand"], "2026-12-29T09:15:00+01:00")
         XCTAssertEqual(w["tage"][0], ["tag": "2026-12-29", "min": 4, "max": 7, "lage": "leichter Regen", "regen": 80])
         XCTAssertEqual(w["tage"][1], ["tag": "2026-12-30", "min": 2, "max": 8], "was fehlt, fehlt")
+    }
+}
+
+final class StimmwahlTests: XCTestCase {
+    /// Drei Sprecher, Tabellen 2×2 und 1×2, Werte zum Nachrechnen.
+    private func datei() -> Data {
+        var d = Data()
+        for v in [3, 2, 2, 3, 1, 2] { withUnsafeBytes(of: Int64(v).littleEndian) { d.append(contentsOf: $0) } }
+        let z: [Float] = [1, 2, 3, 4, 10, 20, 30, 40, 100, 200, 300, 400, 5, 6, 50, 60, 500, 600]
+        for v in z { withUnsafeBytes(of: v.bitPattern.littleEndian) { d.append(contentsOf: $0) } }
+        return d
+    }
+    private func zahlen(_ d: Data) -> [Float] { let b = Data(d.dropFirst(48)); return (0..<b.count / 4).map { i in b.withUnsafeBytes { Float(bitPattern: UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: i * 4, as: UInt32.self))) } } }
+
+    func testMischen() throws {
+        let w = try Stimmwahl(try Wert(json: #"{"stimmen":[{"name":"Ion","klang":{"0":0.5,"2":0.5}},{"name":"Tiefer","klang":{"1":1}}],"rechnen":{"app":{"schritte":6}}}"#))
+        XCTAssertEqual(w.schritte, 6)
+        XCTAssertEqual(w.tempo, 1)
+        let neu = try w.datei(datei())
+        XCTAssertEqual(neu.prefix(8), Data([2, 0, 0, 0, 0, 0, 0, 0]))
+        XCTAssertEqual(zahlen(neu), [50.5, 101, 151.5, 202, 10, 20, 30, 40, 252.5, 303, 50, 60])
+        XCTAssertEqual(w.nummer("tiefer"), 1)
+        XCTAssertEqual(w.nummer(7), 0)
+        XCTAssertEqual(w.nummer(.nichts), 0)
+    }
+    func testKaputteDateienWerdenAbgelehnt() throws {
+        let w = try Stimmwahl(["stimmen": [["name": "Ion", "klang": ["9": 1]]]])
+        XCTAssertThrowsError(try w.datei(datei()), "Sprecher 9 gibt es nicht")
+        let gut = try Stimmwahl(["stimmen": [["klang": ["0": 1]]]])
+        XCTAssertThrowsError(try gut.datei(datei().dropLast()))
+        XCTAssertThrowsError(try gut.datei(Data(repeating: 255, count: 400)))
+        XCTAssertThrowsError(try Stimmwahl(["stimmen": []]))
+    }
+}
+
+final class GespraechTests: XCTestCase {
+    func testGeduld() {
+        for t in ["Stopp", "Hey Ion, mach das Licht an", "Wie wird das Wetter morgen?", "Stell einen Timer auf zehn Minuten", "Ja."] { XCTAssertLessThan(Geduld.sekunden(t), 0.6, t) }
+        for t in ["Erinnere mich daran, dass", "Ruf mal bitte die", "Schreib Mama, ich komme später und", "Hey Ion, stell"] { XCTAssertGreaterThan(Geduld.sekunden(t), 1.2, t) }
+        XCTAssertEqual(Geduld.sekunden("Hey Ion"), 0.7)
+        XCTAssertEqual(Geduld.sekunden("Was hältst du von der Idee"), 0.7)
+    }
+    func testEcho() {
+        let gesagt = "Morgen wird es in München sonnig, bei höchstens zweiundzwanzig Grad. Abends ziehen Wolken auf."
+        XCTAssertTrue(Echo.istEigenes("wird es in München sonnig bei höchstens", gesagt))
+        XCTAssertTrue(Echo.istEigenes("Es in München sonnig bei höchsten zweiundzwanzig gerade", gesagt), "Hörfehler zählen nicht")
+        XCTAssertFalse(Echo.istEigenes("Stopp", gesagt))
+        XCTAssertFalse(Echo.istEigenes("Nein, ich meinte Hamburg", gesagt))
+        XCTAssertFalse(Echo.istEigenes("Und in Berlin?", gesagt))
+        XCTAssertFalse(Echo.istEigenes("Wie wird es denn morgen in Hamburg", gesagt))
+        XCTAssertFalse(Echo.istEigenes("", gesagt))
+        XCTAssertFalse(Echo.istEigenes("Hallo", ""))
+    }
+    func testPauseLaesstSichVerlaengern() {
+        var p = Sprechpause(ende: 0.5)
+        for _ in 0..<30 { _ = p.nimm(-60, dauer: 0.02) }
+        var beginn = false
+        for _ in 0..<30 { if p.nimm(-20, dauer: 0.02) == .beginnt { beginn = true } }
+        XCTAssertTrue(beginn)
+        p.ende = 1.5
+        for _ in 0..<50 { XCTAssertNil(p.nimm(-60, dauer: 0.02)) }
+        p.ende = 0.5
+        XCTAssertEqual(p.nimm(-60, dauer: 0.02), .endet)
     }
 }

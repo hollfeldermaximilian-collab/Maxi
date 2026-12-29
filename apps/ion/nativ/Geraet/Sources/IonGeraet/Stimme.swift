@@ -1,0 +1,179 @@
+import AVFoundation
+import IonKern
+
+/// Ion spricht. Aufträge hängen sich hintereinander, das erste Stück klingt, während das zweite noch gerechnet wird.
+@MainActor
+public final class Stimme {
+    private let huelle: Huelle, werk: Tonwerk
+    let band = Band()
+    private let rechner = DispatchQueue(label: "ion.stimme", qos: .userInteractive)
+    private let apfel = Apfelstimme()
+    private var sprecher: Sprecher?
+    private var laden: Task<Sprecher?, Never>?
+
+    private struct Auftrag { let id: String, stimme: Wert, tempo: Double, sprache: String; var stuecke: [Saetze.Stueck] }
+    private struct Spur { let id: String, stueck: Saetze.Stueck, ton: Range<Int>, letztes: Bool }
+    private var offen: [Auftrag] = []
+    private var spuren: [Spur] = []
+    private var lauf = 0
+    private var rechnet = false, begonnen: Set<String> = [], gemeldet = -1
+    private var takt: Task<Void, Never>?
+    private var gesagt: [(zeit: Date, text: String)] = []
+    private var haelt = false
+
+    /// Ion beginnt oder hört auf zu sprechen. Das Ohr richtet sich danach.
+    var beiWechsel: (Bool) -> Void = { _ in }
+    public private(set) var spricht = false { didSet { if spricht != oldValue { beiWechsel(spricht) } } }
+
+    init(_ h: Huelle, _ w: Tonwerk, modell: URL?) {
+        huelle = h
+        werk = w
+        w.knoten = { [band] in band.knoten() }
+        if let modell { lade(modell) }
+        h.biete("stimme.sprich") { [self] a in
+            try sprich(a.feld("id") ?? "", a["text"].alsText ?? "", tempo: a["tempo"].alsZahl ?? 1, stimme: a["sprecher"], sprache: String((a.feld("sprache") ?? "de").prefix(2)))
+            return ["id": a["id"]]
+        }
+        h.biete("stimme.stopp") { [self] _ in stopp(); return [:] }
+        h.biete("stimme.leise") { [self] a in leise(a["an"].alsJa ?? true); return [:] }
+        h.biete("stimme.halt") { [self] _ in halt(); return [:] }
+        h.biete("stimme.weiter") { [self] _ in weiter(); return [:] }
+        h.biete("stimme.liste") { [self] _ in
+            let s = await laden?.value
+            return .aus(["stimmen": .liste(s?.wahl.stimmen.map { .text($0.name) } ?? []), "art": s == nil ? "geraet" : "ion"])
+        }
+    }
+
+    private func lade(_ ordner: URL) {
+        laden = Task { [weak self, rechner] in
+            let s: Sprecher? = await withCheckedContinuation { f in
+                rechner.async {
+                    do {
+                        let s = try Sprecher(ordner)
+                        // Einmal leer rechnen, dann ist beim ersten Satz alles warm.
+                        _ = s.rede("Ja.", stimme: 0, tempo: 1, sprache: "de", schritte: 2)
+                        f.resume(returning: s)
+                    } catch {
+                        protokoll.error("Sprachmodell: \(error.localizedDescription, privacy: .public)")
+                        f.resume(returning: nil)
+                    }
+                }
+            }
+            self?.sprecher = s
+            return s
+        }
+    }
+
+    // MARK: Befehle
+
+    func sprich(_ id: String, _ text: String, tempo: Double = 1, stimme: Wert = .nichts, sprache: String = "de") throws {
+        // Das allererste Stück kurz halten: Dann klingt es, bevor der Rest gerechnet ist.
+        let erst = offen.isEmpty && spuren.isEmpty
+        var s = Saetze.teile(text)
+        if erst, let k = s.first, k.text.utf16.count > 110 { s = Saetze.teile(text, hoechstens: 110) }
+        guard !s.isEmpty else { huelle.melde("stimme.beginnt", ["id": .text(id)]); huelle.melde("stimme.ende", ["id": .text(id)]); return }
+        offen.append(Auftrag(id: id, stimme: stimme, tempo: min(1.6, max(0.6, tempo)), sprache: sprache, stuecke: s))
+        spricht = true
+        guard werk.laeuft else { stopp(); throw IonFehler.nichtDa("Der Ton lässt sich gerade nicht öffnen.") }
+        rechne()
+        ticke()
+    }
+
+    func stopp() {
+        lauf += 1
+        offen = []
+        spuren = []
+        begonnen = []
+        gemeldet = -1
+        haelt = false
+        rechnet = false
+        band.verwirf()
+        band.stelleStaerke(1)
+        takt?.cancel()
+        takt = nil
+        spricht = false
+    }
+    func leise(_ an: Bool) { band.stelleStaerke(an ? 0.22 : 1) }
+    func halt() { guard spricht else { return }; haelt = true; band.halte(true) }
+    func weiter() {
+        guard haelt else { return }
+        haelt = false
+        if let s = spuren.first(where: { $0.ton.upperBound > band.stelle }) { band.holeAus(nichtVor: s.ton.lowerBound) }
+        band.halte(false)
+        band.stelleStaerke(1)
+    }
+
+    /// Was in den letzten fünfzehn Sekunden zu hören war, für den Vergleich mit dem Mikrofon.
+    var zuletztGesagt: String { let g = Date().addingTimeInterval(-15); return gesagt.filter { $0.zeit > g }.map(\.text).joined(separator: " ") }
+
+    // MARK: Rechnen
+
+    /// Rechnet Stück für Stück voraus, höchstens eine halbe Minute.
+    private func rechne() {
+        guard !rechnet, !offen.isEmpty else { return }
+        rechnet = true
+        let n = lauf
+        Task { [weak self] in
+            while let self, n == self.lauf, var a = self.offen.first {
+                if self.band.vorrat > 30 { try? await Task.sleep(for: .milliseconds(300)); continue }
+                let s = a.stuecke.removeFirst()
+                let ton = await self.ton(s, a)
+                guard n == self.lauf else { return }
+                if a.stuecke.isEmpty { self.offen.removeFirst() } else { self.offen[0] = a }
+                let pause = [Float](repeating: 0, count: Int(s.pause * Band.rate))
+                while n == self.lauf {
+                    if let r = self.band.schreibe(ton + pause) { self.spuren.append(Spur(id: a.id, stueck: s, ton: r.lowerBound..<r.upperBound - pause.count, letztes: a.stuecke.isEmpty)); break }
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+            }
+            if let self, n == self.lauf { self.rechnet = false; if !self.offen.isEmpty { self.rechne() } }
+        }
+    }
+
+    private func ton(_ s: Saetze.Stueck, _ a: Auftrag) async -> [Float] {
+        // Beim Start höchstens vier Sekunden auf das Modell warten.
+        if sprecher == nil, let laden { _ = await Self.hoechstens(4) { await laden.value } }
+        guard let sprecher else { return await apfel.rede(s.text, tempo: a.tempo, sprache: a.sprache) }
+        let nr = sprecher.wahl.nummer(a.stimme)
+        return await withCheckedContinuation { f in rechner.async { f.resume(returning: sprecher.rede(s.text, stimme: nr, tempo: a.tempo, sprache: a.sprache)) } }
+    }
+    private static func hoechstens<T: Sendable>(_ sekunden: Double, _ f: @escaping @Sendable () async -> T) async -> T? {
+        await withTaskGroup(of: T?.self) { g in
+            g.addTask { await f() }
+            g.addTask { try? await Task.sleep(for: .seconds(sekunden)); return nil }
+            defer { g.cancelAll() }
+            return await g.next() ?? nil
+        }
+    }
+
+    // MARK: Melden
+
+    /// Zwanzigmal in der Sekunde: Stelle im Text, Pegel, Anfang und Ende.
+    private func ticke() {
+        guard takt == nil else { return }
+        let n = lauf
+        takt = Task { [weak self] in
+            var stille = false, tot = 0
+            while let self, n == self.lauf, !Task.isCancelled {
+                // Bleibt der Motor drei Sekunden weg, wartet niemand vergeblich auf das Ende.
+                tot = self.werk.laeuft ? 0 : tot + 1
+                if tot > 60 { let ids = Set(self.spuren.map(\.id) + self.offen.map(\.id)); self.stopp(); ids.forEach { self.huelle.melde("stimme.ende", ["id": .text($0)]) }; return }
+                let p = self.band.stelle
+                while let s = self.spuren.first, p >= s.ton.lowerBound {
+                    if self.begonnen.insert(s.id).inserted { self.gemeldet = -1; self.huelle.melde("stimme.beginnt", ["id": .text(s.id)]) }
+                    if self.gesagt.last?.text != s.stueck.text { self.gesagt.append((Date(), s.stueck.text)); if self.gesagt.count > 40 { self.gesagt.removeFirst(20) } } else { self.gesagt[self.gesagt.count - 1].zeit = Date() }
+                    let anteil = s.ton.isEmpty ? 1 : Double(p - s.ton.lowerBound) / Double(s.ton.count)
+                    let z = Saetze.stelle(s.stueck, anteil: anteil)
+                    if z != self.gemeldet { self.gemeldet = z; self.huelle.melde("stimme.stelle", ["id": .text(s.id), "zeichen": .zahl(Double(z))]) }
+                    guard anteil >= 1 else { break }
+                    self.spuren.removeFirst()
+                    if s.letztes { self.begonnen.remove(s.id); self.huelle.melde("stimme.ende", ["id": .text(s.id)]) }
+                }
+                let l = self.haelt ? 0 : self.band.pegel
+                if l > 0.01 || !stille { self.huelle.melde("stimme.pegel", ["wert": .zahl(Double((l * 100).rounded() / 100))]); stille = l <= 0.01 }
+                if self.spuren.isEmpty, self.offen.isEmpty, !self.rechnet { self.takt = nil; self.spricht = false; return }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+}

@@ -44,7 +44,8 @@ public enum Planung {
         for e in ablage.lies("erinnerungen") {
             guard e["pausiert"].istNichts || e["pausiert"].alsJa == false, let d = Zeit.lies(e["faellig"]), d > jetzt, let id = e["id"].alsText else { continue }
             let art = e["art"].alsText ?? "erinnerung"
-            l.append(.init(id: "erinnerungen-\(id)", titel: art == "timer" ? "Timer" : art == "wecker" ? "Wecker" : "Erinnerung", text: e["text"].wort ?? "Es ist so weit.", zeit: d))
+            // Dieselbe Kennung wie in der Seite, damit nichts doppelt kommt.
+            l.append(.init(id: "e\(id)", titel: art == "timer" ? "Timer" : art == "wecker" ? "Wecker" : "Erinnerung", text: e["text"].wort ?? "Es ist so weit.", zeit: d))
         }
         for e in ablage.lies("fristen") {
             guard let id = e["id"].alsText, let roh = e["datum"].wort, let name = e["name"].wort, let art = e["art"].alsText else { continue }

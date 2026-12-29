@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ion-${{ github.ref }}
@@ -30,27 +31,37 @@ jobs:
       - name: Prüfungen
         run: cd apps/ion/nativ/Kern && swift test
 
-  typen:
-    name: Schnittstellen nachsehen
+  # GitHub hat nicht immer einen Mac frei. Deshalb fragen vier Sorten zugleich an, und nur der erste baut.
+  apps:
+    name: Apps bauen
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-26, macos-26-intel]
+        mac: [macos-26-intel, macos-15-intel, macos-26, macos-15]
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 12
+    timeout-minutes: 75
     steps:
+      - name: Bin ich der erste?
+        id: ich
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 3
+          erster=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '[.jobs[]|select((.name|startswith("Apps bauen")) and .runner_name!=null and .runner_name!="" and .conclusion!="cancelled")]|sort_by(.started_at,.id)|.[0].runner_name')
+          echo "Erster: $erster, ich: $RUNNER_NAME"
+          if [ -z "$erster" ] || [ "$erster" = "$RUNNER_NAME" ]; then echo "baue=ja" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.ich.outputs.baue
       - uses: maxim-lobanov/setup-xcode@v1
+        if: steps.ich.outputs.baue
         with:
           xcode-version: latest-stable
-      - name: Auszüge
-        run: |
-          xcodebuild -version; sw_vers; uname -m; swift --version
-          S=$(xcrun --sdk macosx --show-sdk-path); I=$(xcrun --sdk iphoneos --show-sdk-path); echo "$S $I"
-          f() { ls "$1"/System/Library/Frameworks/$2.framework/Modules/$2.swiftmodule/*apple-macos.swiftinterface 2>/dev/null | head -1; }
-          echo "== Speech"; grep -vE '^ *(@available|#|//)|_ *: *Swift.Sendable|^$' "$(f $S Speech)" | cut -c1-230 | head -420
-          echo "== FoundationModels"; grep -nE 'class LanguageModelSession|func streamResponse|func respond|func prewarm|enum GenerationError|case (exceeded|guardrail|unsupported|refusal|rateLimited|concurrent|assets|decoding)|struct Snapshot|contextSize|enum Availability|enum UnavailableReason|class SystemLanguageModel|LanguageModelError' "$(f $S FoundationModels)" | cut -c1-260 | head -60
-          echo "== Stimmen und Geraete"; say -v '?' | grep de_ ; system_profiler SPAudioDataType | head -30
-          echo "== Kurzbefehle"; shortcuts help sign 2>&1 | head -20
-          echo "== Ducking"; grep -nA14 'AVAudioVoiceProcessingOtherAudioDucking' $S/System/Library/Frameworks/AVFAudio.framework/Headers/AVAudioIONode.h | grep -vE '\*' | head -60
-          echo "== iOS Audio"; grep -nE 'AVAudioSessionCategoryOption[A-Za-z]+ ' $I/System/Library/Frameworks/AVFAudio.framework/Headers/AVAudioSessionTypes.h | cut -c1-200
-          echo "== WebKit"; grep -nE 'inactiveSchedulingPolicy|WKInactiveSchedulingPolicy' $S/System/Library/Frameworks/WebKit.framework/Headers/WKPreferences.h
+      - name: Bauen und prüfen
+        if: steps.ich.outputs.baue
+        run: AUSZUEGE=1 AUS="$RUNNER_TEMP/bilder" apps/ion/nativ/skripte/pruefen.sh
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.ich.outputs.baue
+        with:
+          name: ion-bilder
+          path: ${{ runner.temp }}/bilder
+          if-no-files-found: ignore
