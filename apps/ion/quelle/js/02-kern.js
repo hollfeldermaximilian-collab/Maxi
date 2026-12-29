@@ -27,7 +27,7 @@ const KERN=(()=>{
  const q=[0,0,0,0];const dr=(i,j,w)=>{const c=Math.cos(w),e=Math.sin(w),u=q[i],v=q[j];q[i]=c*u-e*v;q[j]=e*u+c*v};
  function bewege(P,A,i,kern){const j=i*4,k=i*3,art=A[k+1],t=K.t,s0=s[j],s1=s[j+1],s2=s[j+2],s3=s[j+3];q[0]=P[j];q[1]=P[j+1];q[2]=P[j+2];q[3]=P[j+3];
   if(art===1){dr(0,2,K.dreh);dr(1,2,K.neig);if(K.suche.w>.01){const v=((Math.atan2(q[0],q[2])-K.strahl)%T+T*1.5)%T-T/2;q[3]*=1+K.suche.w*1.7*Math.exp(-v*v*7)}}
-  else if(art===2||art===3){const o=-.1,h=.88,v=art===2?1.05+.5*s0:.2+.12*s0;q[1]=o-(((o-q[1]+t*v)%h)+h)%h;if(art===3)q[0]+=.05*Math.sin(t*1.3+s1*T);q[3]*=klemm((q[1]+.98)*5)}
+  else if(art===2||art===3){const o=.04,h=1.02,v=art===2?1.05+.5*s0:.17;q[1]=o-(((o-q[1]+t*v)%h)+h)%h;if(art===3)q[0]+=.045*Math.sin(q[1]*5+t*.9);q[3]*=klemm((q[1]+.98)*5)}
   else if(art===4)q[1]*=.1+.9*K.spielt.w*Math.abs(Math.sin(q[0]*4.6+t*2.3)*Math.sin(q[0]*2.7-t*1.4)*.8+.2*Math.sin(q[0]*11+t*5));
   else if(art===5){const g=1+.075*K.schlag();q[0]*=g;q[1]*=g;q[2]*=g}
   else if(art===6)dr(0,1,t*.14);
@@ -35,8 +35,8 @@ const KERN=(()=>{
   else if(art===8)q[0]+=.13*Math.sin(t*.42+q[1]*5);
   else if(art===9){const u=(t*.42+Math.floor(s2*3)/3)%1,g=1+u*.75;q[0]*=g;q[1]*=g;q[3]*=(1-u)*Math.min(1,u*6)}
   else if(art===10)dr(0,2,t*.5);
-  if(kern&&A[k+2]>.001){const e=A[k+2],r=Math.hypot(q[0],q[1],q[2])+1e-4,x=q[0]/r,y=q[1]/r,z=q[2]/r,f=Math.sin(x*2.6+t*.7)*Math.sin(y*3.1-t*.5+1)*Math.sin(z*2.8+t*.6),g=Math.sin(x*6.5+t*2.3+s0)*Math.sin(y*7-t*1.9)*Math.sin(z*6+t*2.6),H=K.hoert.w,S=K.spricht.w,p=K.pegel;
-   const v=r*(1+.022*Math.sin(t*.9)+(.018+.05*(H+S)*p)*f+K.luft*.32-.13*H+H*p*(.15+.5*g)+S*(p*(.07+.62*g)+stoss*.05)),alt=[q[0],q[1],q[2]];q[0]=x*v;q[1]=y*v;q[2]=z*v;dr(0,2,t*.14);
+  if(kern&&A[k+2]>.001){const e=A[k+2],r=Math.hypot(q[0],q[1],q[2])+1e-4,x=q[0]/r,y=q[1]/r,z=q[2]/r,f=Math.sin(x*2.6+t*.7)*Math.sin(y*3.1-t*.5+1)*Math.sin(z*2.8+t*.6),g=Math.sin(x*3.4+t*2.3)*.5+Math.sin(y*3.9-t*1.9)*.3+Math.sin(z*3.6+t*2.6)*.2,H=K.hoert.w,S=K.spricht.w,p=K.pegel,alt=[q[0],q[1],q[2]];
+   q[0]=x;q[1]=y;q[2]=z;dr(0,2,t*.14);const l=Math.sin(Math.acos(klemm(q[2],-1,1))*6.5-t*6*(S-H)),v=r*(1+.022*Math.sin(t*.9)+(.018+.05*(H+S)*p)*f+K.luft*.32-.13*H+H*p*(.13+.1*g+.05*l)+S*(p*(.1+.14*g+.06*l)+stoss*.05));if(r>.5)q[3]*=1+(H+S)*p*1.1*l;q[0]*=v;q[1]*=v;q[2]*=v;
    if(K.denkt.w>.001&&r>.5){const l=Math.floor(s1*37%4),w=s0*T+K.bahn*(.7+.5*s2)*(l%2*2-1),R=.66+.19*l+(s3-.5)*.05,B=[Math.cos(w)*R,(s2-.5)*.04,Math.sin(w)*R],h=[q[0],q[1],q[2]],m=glatt(klemm(K.denkt.w*1.35-s3*.35));q[0]=B[0];q[1]=B[1];q[2]=B[2];dr(1,2,.45+l*.78);dr(0,1,l*1.25+K.bahn*.07);for(let i=0;i<3;i++)q[i]=h[i]+(q[i]-h[i])*m}
    for(let i=0;i<3;i++)q[i]=alt[i]+(q[i]-alt[i])*e}
   return q}
@@ -54,15 +54,16 @@ vec3 ton(float k,float z){vec3 c=O.z>.5?mix(vec3(.02,.2,.66),vec3(.03,.36,.86),z
  const PV=KOPF+`attribute vec4 a,b,s;attribute vec3 c,d;varying vec4 w;
 vec3 lebt(vec4 P,vec3 A,inout float h){vec3 p=P.xyz;h=P.w;float t=Q.x,k=floor(A.y+.5);
 if(k==1.){p.xz=dr(p.xz,G.x);p.yz=dr(p.yz,G.y);float v=mod(atan(p.x,p.z)-G.w+9.42478,6.28319)-3.14159;h*=1.+G.z*1.7*exp(-v*v*7.);}
-else if(k==2.||k==3.){float v=k==2.?1.05+.5*s.x:.2+.12*s.x;p.y=-.1-mod(-.1-p.y+t*v,.88);if(k==3.)p.x+=.05*sin(t*1.3+s.y*6.2832);h*=clamp((p.y+.98)*5.,0.,1.);}
+else if(k==2.||k==3.){float v=k==2.?1.05+.5*s.x:.17;p.y=.04-mod(.04-p.y+t*v,1.02);if(k==3.)p.x+=.045*sin(p.y*5.+t*.9);h*=clamp((p.y+.98)*5.,0.,1.);}
 else if(k==4.)p.y*=.1+.9*O.x*abs(sin(p.x*4.6+t*2.3)*sin(p.x*2.7-t*1.4)*.8+.2*sin(p.x*11.+t*5.));
 else if(k==5.)p*=1.+.075*O.y;else if(k==6.)p.xy=dr(p.xy,t*.14);
 else if(k==7.){float u=mod(t,2.7);h*=u<.09||(u>.17&&u<.32)?1.5:.1;}
 else if(k==8.)p.x+=.13*sin(t*.42+p.y*5.);
 else if(k==9.){float u=fract(t*.42+floor(s.z*3.)/3.);p.xy*=1.+u*.75;h*=(1.-u)*min(1.,u*6.);}
 else if(k==10.)p.xz=dr(p.xz,t*.5);
-if(A.z>.001){float r=length(p)+1e-4;vec3 n=p/r;float f=sin(n.x*2.6+t*.7)*sin(n.y*3.1-t*.5+1.)*sin(n.z*2.8+t*.6),g=sin(n.x*6.5+t*2.3+s.x)*sin(n.y*7.-t*1.9)*sin(n.z*6.+t*2.6);
-vec3 o=n*r*(1.+.022*sin(t*.9)+(.018+.05*(Z.x+Z.z)*Q.z)*f+M.y*.32-.13*Z.x+Z.x*Q.z*(.15+.5*g)+Z.z*(Q.z*(.07+.62*g)+Q.w*.05));o.xz=dr(o.xz,t*.14);
+if(A.z>.001){float r=length(p)+1e-4;vec3 n=p/r;float f=sin(n.x*2.6+t*.7)*sin(n.y*3.1-t*.5+1.)*sin(n.z*2.8+t*.6),g=sin(n.x*3.4+t*2.3)*.5+sin(n.y*3.9-t*1.9)*.3+sin(n.z*3.6+t*2.6)*.2;
+vec3 m=n;m.xz=dr(m.xz,t*.14);float y=sin(acos(clamp(m.z,-1.,1.))*6.5-t*6.*(Z.z-Z.x));h*=1.+(Z.x+Z.z)*Q.z*1.1*y*step(.5,r);
+vec3 o=m*r*(1.+.022*sin(t*.9)+(.018+.05*(Z.x+Z.z)*Q.z)*f+M.y*.32-.13*Z.x+Z.x*Q.z*(.13+.1*g+.05*y)+Z.z*(Q.z*(.1+.14*g+.06*y)+Q.w*.05));
 if(Z.y>.001&&r>.5){float l=floor(mod(s.y*37.,4.)),v=s.x*6.2832+Q.y*(.7+.5*s.z)*(mod(l,2.)*2.-1.),R=.66+.19*l+(s.w-.5)*.05;vec3 B=vec3(cos(v)*R,(s.z-.5)*.04,sin(v)*R);B.yz=dr(B.yz,.45+l*.78);B.xy=dr(B.xy,l*1.25+Q.y*.07);o=mix(o,B,smoothstep(0.,1.,Z.y*1.35-s.w*.35));}
 p=mix(p,o,A.z);}return p;}
 void main(){float e=clamp(M.x*1.5-s.x*.5,0.,1.),h,i,f;e=e*e*(3.-2.*e);vec3 p=lebt(a,c,h),r=lebt(b,d,i);p=mix(p,r,e);h=mix(h,i,e);
