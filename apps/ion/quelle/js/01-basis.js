@@ -8,10 +8,10 @@ const ruhig=matchMedia('(prefers-reduced-motion:reduce)').matches,UA=navigator.u
 const MOBIL=/Mobi|Android|iPhone|iPad/i.test(UA)||(navigator.maxTouchPoints>1&&/Macintosh/.test(UA)),ANDROID=/Android/i.test(UA),IOS=MOBIL&&!ANDROID;
 const lies=(k,v)=>{try{return JSON.parse(localStorage.getItem('ion.'+k)??localStorage.getItem('orion.'+k)??localStorage.getItem('jarvis.'+k))??v}catch{return v}},leg=(k,v)=>{try{localStorage.setItem('ion.'+k,JSON.stringify(v))}catch{}};
 try{for(const k of['ion','orion','jarvis'])localStorage.removeItem(k+'.sraus')}catch{}
-const E={name:'',anrede:'Sir',ort:'',wa:'',stimme:'rounded',tempo:1,tiefe:.75,vorlesen:true,toene:true,laenge:'kurz',humor:'trocken',stufe:4,modus:'normal',pause:false,ansicht:'dunkel',budget:0,rufwort:false,...lies('einst',lies('einstellungen2',{}))};
-E.m={fristen:true,akku:true,vorschlag:true,server:false,tiktok:false,instagram:false,...E.m};
+const E={name:'',anrede:'Sir',ort:'',wa:'',stimme:'rounded',tempo:1,tiefe:.75,vorlesen:true,toene:true,laenge:'kurz',humor:'trocken',modus:'normal',pause:false,ansicht:'dunkel',rufwort:false,tagesbericht:'vorlesen',...lies('einst',lies('einstellungen2',{}))};
+E.m={fristen:true,rechnungen:true,konflikte:true,gesundheit:true,begruessung:true,akku:true,vorschlag:true,server:false,tiktok:false,instagram:false,...E.m};
 /* Was zur Person gehört, liegt im Konto und gilt auf jedem Gerät. Ton, Rufwort, Modus und Abrufe, die etwas kosten, bleiben am Gerät. */
-const KONTOFELDER=['name','anrede','ort','wa','stimme','tempo','tiefe','toene','laenge','humor','stufe','ansicht','budget'];let einstNeu=()=>{};
+const KONTOFELDER=['name','anrede','ort','wa','stimme','tempo','tiefe','toene','laenge','humor','ansicht','freigaben','umzug','tagesbericht'];let einstNeu=()=>{};
 const sichere=()=>{const stand=Date.now();leg('einst',E);leg('einststand',stand);einst.setze({id:'haupt',stand,...Object.fromEntries(KONTOFELDER.map(k=>[k,E[k]]))});zeigAlles()};
 const jetzt=()=>new Date(),uhr=d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}),lang=d=>d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+', '+uhr(d)+' Uhr';
 const gross=s=>String(s).replace(/^\s*./,c=>c.toUpperCase()),wahl=(...a)=>a[Math.floor(Math.random()*a.length)],aufzaehl=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' und '+l.at(-1),teile=s=>s.split(/\s*[,;]\s*(?:und\s+)?|\s+und\s+(?:noch\s+)?/).map(v=>v.trim()).filter(Boolean);
@@ -21,34 +21,88 @@ const claudeDa=self.claude?.use?n=>Promise.race([claude.use(n).catch(()=>null),n
 let frei=false,sample=null,mcp=null,ablage=null,bereit=false;
 const setzFrei=v=>{frei=!!v;if(frei)B.f='';else delete B.f;wachBleiben()};
 
-/* Speicher: privat im eigenen Konto, sonst auf diesem Gerät */
+/* Speicher: privat im eigenen Konto, sonst auf diesem Gerät. Gelöschtes bleibt 90 Tage als Marke stehen, damit ein zweites Gerät es nicht zurückbringt. */
 const neueId=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 let ortSpeicher='…';
 const konto=(async()=>{const[db,u]=await Promise.all([claudeDa('db'),claudeDa('user')]);const id=u?await u.id():null;ortSpeicher=db&&id?'Ihr Claude-Konto':'nur dieses Gerät';return db&&id?n=>db.collection(`data/users/${id}/lists/${n}`):null})().catch(()=>null);
-const LISTEN={};
-function liste(name,neu=zeigAlles){
- const l={name,items:[]},wart=new Map(),weg=new Set();let snap=lies('l.'+name,[]),col=null,kette=Promise.resolve();
- const zeig=()=>{const m=new Map(snap.map(v=>[v.id,v]));wart.forEach((v,k)=>m.set(k,v));weg.forEach(k=>m.delete(k));l.items=[...m.values()].sort((a,b)=>(a.zeit||0)-(b.zeit||0));neu(l.items)};
- const lokal=()=>{snap=l.items;wart.clear();weg.clear();leg('l.'+name,snap)};
- const tu=f=>{kette=kette.then(()=>konto).then(async()=>{if(col)await f();else lokal()}).catch(()=>{leg('l.'+name,l.items)})};
- l.setze=v=>{v={zeit:Date.now(),...v,id:v.id||neueId()};wart.set(v.id,v);weg.delete(v.id);zeig();tu(async()=>{const{id,...k}=v;await col.doc(id).set(JSON.parse(JSON.stringify(k)));if(wart.get(id)===v){snap=[...snap.filter(s=>s.id!==id),v];wart.delete(id)}});return v};
- l.loesche=id=>{weg.add(id);wart.delete(id);zeig();tu(()=>col.doc(id).delete())};
+const LISTEN={},MARKE=90*864e5,stand=v=>v?.geaendert||v?.zeit||0,ausDoc=d=>({...d.data(),id:d.id});
+function liste(name,neu=zeigAlles,nur=c=>c){
+ const l={name,items:[],alle:[],da:false},wart=new Map();let snap=lies('l.'+name,[]),col=null,kette=Promise.resolve(),ab=null,melde;l.fertig=new Promise(r=>melde=r);
+ const zeig=()=>{const m=new Map(snap.map(v=>[v.id,v]));wart.forEach((v,k)=>m.set(k,v));l.alle=[...m.values()];l.items=l.alle.filter(v=>!v.weg).sort((a,b)=>(a.zeit||0)-(b.zeit||0));neu(l.items)};
+ const lokal=()=>{snap=l.alle.filter(v=>!v.weg||Date.now()-v.geaendert<MARKE);wart.clear();leg('l.'+name,snap)};
+ const schreib=v=>{wart.set(v.id,v);zeig();kette=kette.then(()=>konto).then(async()=>{if(!col)return lokal();if(wart.get(v.id)!==v)return;const{id,...k}=v;await col.doc(id).set(JSON.parse(JSON.stringify(k)));if(wart.get(id)===v){snap=[...snap.filter(s=>s.id!==id),v];wart.delete(id)}}).catch(()=>leg('l.'+name,l.alle))};
+ l.setze=v=>{const{weg,...k}=v;v={zeit:Date.now(),...k,id:v.id||neueId(),geaendert:Date.now()};schreib(v);return v};
+ l.loesche=(id,mehr)=>schreib({id,...mehr,weg:true,geaendert:Date.now()});
  l.weg=v=>{l.loesche(v.id);toast('Gelöscht','Rückgängig',()=>l.setze(v))};
- konto.then(k=>{if(!k)return;col=k(name);const alt=snap;let erst=true;col.onSnapshot(s=>{snap=s.docs.map(d=>({...d.data(),id:d.id}));if(erst&&!s.metadata.fromCache){erst=false;for(const v of alt)if(!snap.some(q=>q.id===v.id))l.setze(v);leg('l.'+name,[]);zeig();l.bereit?.()}else zeig()},()=>{})});
- l.start=zeig;LISTEN[name]=l;return l}
+ /* nachladen, was nicht im Abo steht */
+ l.hole=async f=>{const k=await konto;return k&&k(name).get?(await f(k(name)).get()).docs.map(ausDoc):null};
+ const da=()=>{l.da=true;zeig();melde()};
+ l.neuLaden=()=>konto.then(k=>{if(!k)return da();col=k(name);const alt=l.da?[]:snap;let erst=true;if(typeof ab==='function')ab();
+  ab=nur(col).onSnapshot(s=>{snap=s.docs.map(ausDoc);if(!erst||s.metadata.fromCache)return zeig();erst=false;const m=new Map(snap.map(v=>[v.id,v]));for(const v of alt)if(!m.has(v.id)||stand(v)>stand(m.get(v.id)))schreib(v);leg('l.'+name,[]);
+   for(const v of snap)if(v.weg&&Date.now()-v.geaendert>MARKE)col.doc(v.id).delete().catch(()=>{});da()},()=>{})});
+ l.neuLaden();l.start=zeig;LISTEN[name]=l;return l}
+/* Chat und Protokoll: je Tag und Gerät ein Blatt. So werden sie beliebig lang, und zwei Geräte überschreiben einander nichts. */
+const geraetId=lies('geraet','')||neueId().slice(-6),BOGEN=17e4;leg('geraet',geraetId);
+function tagebuch(name,neu){
+ let ab,flach=null,ende=false,holt=null;const fern=new Map(),puffer=lies('p.'+name,[]),grenze=()=>ab??=iso(plusTage(tagNull(),-21)),l=liste(name,()=>{flach=null;neu()},c=>c.where?c.where('tag','>=',grenze()):c);
+ l.zeilen=()=>flach??=[...fern.values(),...l.items].flatMap(b=>b.z||[]).concat(puffer).sort((a,b)=>a.t-b.t);
+ const lege=z=>{const tag=iso(new Date(z.t)),n=`${tag}~${geraetId}`;let i=1,b,id;while((b=l.alle.find(v=>v.id===(id=i>1?`${n}~${i}`:n)))&&(b.weg||JSON.stringify(b).length>BOGEN))i++;l.setze({...(b||{tag,geraet:geraetId,zeit:z.t}),id,z:[...(b?.z||[]).filter(q=>!z.k||q.k!==z.k),z]})};
+ /* erst schreiben, wenn feststeht, was heute schon da ist */
+ l.merke=z=>{if(l.da)return lege(z);puffer.push(z);leg('p.'+name,puffer);flach=null;neu()};
+ l.fertig.then(()=>{const p=puffer.splice(0);leg('p.'+name,[]);p.forEach(lege)});
+ l.mehr=()=>holt??=(async()=>{if(ende)return false;const v=[...fern.values()].map(b=>b.tag).sort()[0]||grenze(),d=await l.hole(c=>c.where('tag','<',v).orderBy('tag','desc').limit(40)).catch(()=>null);if(!d?.length)ende=true;else{d.filter(b=>!b.weg).forEach(b=>fern.set(b.id,b));flach=null;neu()}return!ende})().finally(()=>holt=null);
+ l.alles=async()=>{while(await l.mehr());return l.zeilen()};
+ /* fremde Zeilen ordentlich auf ihre Tage legen */
+ l.einsortieren=(zeilen,marke)=>{const T={};for(const z of zeilen){const t=iso(new Date(z.t)),l=T[t]??=[[]];if(JSON.stringify(l.at(-1)).length>BOGEN)l.push([]);l.at(-1).push(z)}for(const[tag,l2]of Object.entries(T))l2.forEach((z,i)=>l.setze({id:`${tag}~${marke}${i?'~'+i:''}`,tag,geraet:marke,zeit:z[0].t,z}))};
+ l.leere=async()=>{await l.alles();const a=[...fern.values(),...l.items];puffer.length=0;leg('p.'+name,[]);fern.clear();a.forEach(b=>l.loesche(b.id,{tag:b.tag}));flach=null;neu();return a.length};
+ return l}
 let malt=0;function zeigAlles(){if(!malt)malt=requestAnimationFrame(()=>{malt=0;zeigListen();insel()})}
-const kontakte=liste('kontakte'),gedaechtnis=liste('gedaechtnis'),erinnerungen=liste('erinnerungen'),aufgaben=liste('aufgaben'),fristen=liste('fristen'),buchungen=liste('buchungen'),routinen=liste('routinen'),vorgaenge=liste('vorgaenge'),entscheidungen=liste('entscheidungen'),mitteilungen=liste('mitteilungen');
-const einst=liste('einst',l=>{const v=l.find(q=>q.id==='haupt');if(!(v?.stand>lies('einststand',0)))return;for(const k of KONTOFELDER)if(v[k]!==undefined)E[k]=v[k];leg('einst',E);leg('einststand',v.stand);einstNeu()});
-einst.bereit=()=>{if(!einst.items.length&&lies('einst',null))sichere()};
-let zuege=[],gid=null;
-const verlauf=liste('verlauf',()=>{zeigChats();zeigAlles()});
-const merkZug=(ich,er)=>{zuege.push({role:'user',content:ich},{role:'assistant',content:er||'(leer)'});zuege=zuege.slice(-60);gid??=neueId();const alt=verlauf.items.find(v=>v.id===gid);verlauf.setze({id:gid,titel:alt?.titel||gross(ich).slice(0,60),zuege,zeit:Date.now()})};
-function neuesGespraech(){setzFrei(false);halt();dialog=null;zuletzt=null;entwurf=null;offeneFrage=null;letzterRuf=null;erwaehnt=null;geb=null;gelesen=null;letztePerson=null;spaeter=null;zuege=[];gid=null;tat();$('log').replaceChildren();tippe(false);geh('zentrale')}
-const protokoll=lies('protokoll',[]),notiere=t=>{protokoll.unshift([Date.now(),t]);protokoll.length=Math.min(protokoll.length,80);leg('protokoll',protokoll);zeigAlles()};
+const kontakte=liste('kontakte'),gedaechtnis=liste('gedaechtnis'),erinnerungen=liste('erinnerungen'),aufgaben=liste('aufgaben'),fristen=liste('fristen'),routinen=liste('routinen'),vorgaenge=liste('vorgaenge'),entscheidungen=liste('entscheidungen'),mitteilungen=liste('mitteilungen');
+const einst=liste('einst',l=>{const v=l.find(q=>q.id==='haupt');if(!(v?.stand>lies('einststand',0)))return;for(const k of KONTOFELDER)if(v[k]!==undefined)E[k]=v[k];if(!v.freigaben&&v.stufe<3)E.freigaben=ausStufe(v.stufe);leg('einst',E);leg('einststand',v.stand);einstNeu()});
+einst.fertig.then(()=>{if(!einst.items.length&&lies('einst',null))sichere()});
+mitteilungen.fertig.then(()=>mitteilungen.items.filter(m=>Date.now()-m.zeit>60*864e5).forEach(m=>mitteilungen.loesche(m.id)));
 
-/* Berechtigung und Modus */
-const STUFEN=[['Beobachten','Liest und erklärt, ändert nichts'],['Beraten','Empfiehlt und öffnet Dienste'],['Vorbereiten','Setzt Nachrichten, Termine und Aufgaben auf'],['Ausführen','Steuert verbundene Dienste auf Ihr Wort'],['Begrenzt selbstständig','Startet zusätzlich Ihre Routinen'],['Erweitert','Braucht einen Dienst, der auch ohne geöffnete App läuft']];
-const darf=n=>{if(E.stufe<n)throw Error(`Dafür fehlt mir die Berechtigung. Nötig wäre Stufe ${n}, ${STUFEN[n][0]}.`)};
+/* Ein einziger Chat. zuege ist nur das Kurzzeitgedächtnis des laufenden Gesprächs. */
+let zuege=[];
+const chat=tagebuch('chat',()=>{zeigChats();zeigAlles()}),protokoll=tagebuch('protokoll',()=>zeigAlles());
+const merkZug=(ich,er)=>{zuege.push({role:'user',content:ich},{role:'assistant',content:er||'(leer)'});zuege=zuege.slice(-60);chat.merke({t:Date.now(),i:ich,e:er||''})};
+const chatZeilen=(vor,anzahl=40)=>{const a=chat.zeilen().filter(z=>!vor||z.t<vor);if(a.length<anzahl)chat.mehr();return a.slice(-anzahl).map(z=>({zeit:z.t,ich:z.i,er:z.e}))};
+async function chatSuche(q,{von,bis,anzahl=12}={}){const w=worte(q||''),in_=z=>(!von||z.t>=+von)&&(!bis||z.t<+bis);if(!von||von<tagAus(iso(plusTage(tagNull(),-21))))await chat.alles();
+ const a=chat.zeilen().filter(in_).map(z=>{const x=(z.i+' '+z.e).toLowerCase();return[z,w.length?w.filter(v=>x.includes(v)).length/w.length:1]}).filter(v=>v[1]>.5);const b=Math.max(0,...a.map(v=>v[1]));return a.filter(v=>v[1]===b).slice(-anzahl).map(([z])=>({zeit:z.t,ich:z.i,er:z.e}))}
+/* Löschen ist endgültig und nimmt die alten einzelnen Gespräche mit. */
+const chatLeerenFrage=()=>fragJa('Den ganzen Chat leeren, auch die früheren Gespräche? Das lässt sich nicht zurückholen. Gedächtnis, Termine und Aufgaben bleiben.',async()=>{zuege=[];zug=null;await Promise.all([chat.leere(),altWeg('verlauf')]);$('log').replaceChildren();notiere('Chat geleert','Löschen','erledigt');return{text:'Der Chat ist leer.',geheim:true}},'Dann bleibt alles.'),chatLeeren=()=>frage2('Chat leeren',chatLeerenFrage);
+/* Altbestand: frühere Gespräche und Buchungen liegen weiter im Konto, gelesen werden sie nur hier. */
+const altLesen=async n=>{const k=await konto;if(!k)return lies('l.'+n,[]);const c=k(n);if(!c.get)return[];return(await c.get()).docs.map(ausDoc).filter(v=>!v.weg)},altWeg=async n=>{leg('l.'+n,[]);const k=await konto;for(const v of k?await altLesen(n).catch(()=>[]):[])await k(n).doc(v.id).delete().catch(()=>{})};
+Promise.all([einst.fertig,chat.fertig,protokoll.fertig]).then(async()=>{const p=lies('protokoll',[]);if(p.length){protokoll.einsortieren(p.map(([t,x])=>({t,x})),'alt-'+geraetId);leg('protokoll',[])}
+ if(!E.umzug){const z=(await altLesen('verlauf')).flatMap(v=>{const p=v.zuege||[],t=v.zeit||0,L=[];for(let i=0;i+1<p.length;i+=2)L.push({t:t-(p.length-i)*1e3,i:String(p[i].content),e:String(p[i+1].content)});return L}).sort((a,b)=>a.t-b.t);if(z.length)chat.einsortieren(z,'alt');E.umzug=1;sichere()}
+ /* an Jüngstes anknüpfen */
+ if(zuege.length<3)zuege=[...chat.items.filter(b=>b.geraet!=='alt').flatMap(b=>b.z).filter(z=>Date.now()-z.t<3*864e5).sort((a,b)=>a.t-b.t).slice(-6-zuege.length/2,zuege.length?-zuege.length/2:undefined).flatMap(z=>{const d=new Date(z.t);return[{role:'user',content:(inTagen(d)?`(${sagTag(d)}, ${uhr(d)}) `:'')+z.i},{role:'assistant',content:z.e||'(leer)'}]}),...zuege]}).catch(()=>{});
+/* alles auf einmal, für die Datei zum Mitnehmen */
+const datenSicherung=async()=>{await Promise.all([chat.alles(),protokoll.alles()]);const o={};for(const k in LISTEN)o[k]=LISTEN[k].items;o.chat=chat.zeilen();o.protokoll=protokoll.zeilen();for(const k of['verlauf','buchungen'])o[k]=await altLesen(k).catch(()=>[]);return o};
+const speicherLeeren=async()=>{for(const k in LISTEN)if(!/^(?:chat|protokoll|einst)$/.test(k))for(const v of[...LISTEN[k].items])LISTEN[k].loesche(v.id);await Promise.all([chat.leere(),protokoll.leere(),altWeg('verlauf'),altWeg('buchungen')])};
+/* setzt nur den Gesprächsfaden zurück, der Chat bleibt */
+function neuesGespraech(){setzFrei(false);halt();dialog=null;zuletzt=null;entwurf=null;offeneFrage=null;letzterRuf=null;erwaehnt=null;geb=null;gelesen=null;letztePerson=null;spaeter=null;zuege=[];tat();$('log').replaceChildren();tippe(false);geh('zentrale')}
+
+/* Protokoll: Zeit, was, Art, Ergebnis. Ein Schlüssel k hält mehrere Stände derselben Sache auf einer Zeile. */
+const notiere=(x,a='',s='',k)=>protokoll.merke({t:Date.now(),x,...(a?{a}:{}),...(s?{s}:{}),...(k?{k}:{})});
+const protokollListe=(anzahl=80)=>{const a=protokoll.zeilen();if(a.length<anzahl)protokoll.mehr();return a.slice(-anzahl).reverse().map(z=>({zeit:z.t,text:z.x,art:z.a||'',stand:z.s||''}))};
+
+/* Freigaben: Der Befehl des Nutzers ist immer Voraussetzung. „befehl“ führt ihn sofort aus, „fragen“ wartet auf ein Ja, „nie“ lässt es. */
+const ALLE3=['befehl','fragen','nie'],FREIGABEN={anruf:['Anrufe','Telefon, FaceTime, WhatsApp','befehl',ALLE3],nachricht:['Nachrichten','WhatsApp und SMS in Ihrem Namen','fragen',ALLE3],mail:['E-Mails','Senden und beantworten','fragen',ALLE3],zusage:['Zusagen am Telefon','Termine, wenn Ion für Sie spricht','fragen',ALLE3],kalender:['Kalender','Eintragen, verschieben, absagen','befehl',ALLE3],musik:['Musik','Abspielen und steuern','befehl',ALLE3],programme:['Programme','Öffnen, Dateien, Kurzbefehle, Bildschirm','befehl',ALLE3],haus:['Licht und Geräte','Lampen, Heizung, Szenen','befehl',ALLE3],schloss:['Türen und Alarm','Schlösser, Tore, Alarmanlage','fragen',['fragen','nie']],server:['Server','Starten, stoppen, sichern','fragen',['fragen','nie']],loeschen:['Endgültig löschen','Ganze Listen, Chat, fremde Kalender','fragen',['fragen','nie']],geld:['Geld','Zahlungen, Käufe, Verträge','nie',['nie']]};
+const ausStufe=n=>n<2?Object.fromEntries(Object.keys(FREIGABEN).map(k=>[k,'nie'])):n<3?Object.fromEntries(Object.keys(FREIGABEN).filter(k=>FREIGABEN[k][2]==='befehl').map(k=>[k,'fragen'])):{};
+E.freigaben??=ausStufe(E.stufe??4);E.stufe=4;
+const stufe=art=>FREIGABEN[art][3].includes(E.freigaben[art])?E.freigaben[art]:FREIGABEN[art][2],STUFENTEXT={befehl:'auf Ihr Wort sofort',fragen:'erst nach Ihrem Ja',nie:'gar nicht'};
+const setzStufe=(art,s)=>{if(!FREIGABEN[art][3].includes(s))return false;const{[art]:_,...rest}=E.freigaben;E.freigaben=s===FREIGABEN[art][2]?rest:{...rest,[art]:s};notiere(`Freigabe ${FREIGABEN[art][0]}: ${STUFENTEXT[s]}`,'Freigabe','erledigt');sichere();return true};
+const freigabeListe=()=>Object.entries(FREIGABEN).map(([id,[name,text,,stufen]])=>({id,name,text,stufe:stufe(id),stufen,setze:s=>setzStufe(id,s)}));
+/* Der Anstoß muss vom Nutzer kommen. Ruft Claude ein Werkzeug und war eben Fremdes im Spiel (Mail, Netz, Kalendertext), genügt „befehl“ nur, wenn der Satz des Nutzers die Handlung selbst nennt. */
+let satzJetzt='',werkzeugLauf=0,fremdZeit=0;const fremdGelesen=()=>{fremdZeit=Date.now()},wortIn=l=>new RegExp(`(?<![\\wäöüß])(?:${l})[\\wäöüß]*`,'i');
+const NENNT={anruf:wortIn('ruf|anruf|klingel|telefon|verbind|wähl|facetime|sprich mit|sprechen'),nachricht:wortIn('schreib|schick|send|whatsapp|sms|nachricht|sag|frag|richte|antwort|teil|bescheid|gratulier'),mail:wortIn('mail|e-?mail|schreib|schick|send|antwort'),kalender:wortIn('termin|kalender|eintrag|trag|verschieb|verleg|sag|streich|absag|lösch|plan|leg|blockier|reservier|merk'),musik:wortIn('spiel|musik|lied|song|playlist|laut|leise|pause|stopp|weiter|hör|nächst|spotify'),programme:wortIn('öffne|start|zeig|schau|sieh|find|such|datei|kurzbefehl|laut|leise|bildschirm|programm'),haus:wortIn('licht|lampe|heizung|steckdose|rollo|roll|jalousie|szene|mach|schalt|stell|dimm|warm|kalt|hell|dunkel|grad')};
+/* läuft gerade ein Werkzeug von Claude? Ein neuer Satz des Nutzers beendet das sofort. */
+const imWerkzeug=()=>!!werkzeugLauf&&werkzeugLauf===nr,ausBefehl=art=>!imWerkzeug()||Date.now()-fremdZeit>6e5&&!fremdT.length||!!NENNT[art]?.test(satzJetzt);
+const NEIN_STUFE=art=>art==='geld'?'Geld gebe ich nie aus. Das bleibt in jedem Fall bei Ihnen.':`${FREIGABEN[art][0]} haben Sie mir untersagt. Ändern lässt sich das mit „${{anruf:'Ruf ab jetzt auf mein Wort an',nachricht:'Frag vor Nachrichten nach',mail:'Frag vor E-Mails nach'}[art]||'Frag vorher nach: '+FREIGABEN[art][0]}“.`;
+function freigabe(art,{satz,tun,nein}){const s=stufe(art);if(s==='nie'){notiere(String(satz).split(/(?<=[.!?“])\s/)[0].slice(0,120),FREIGABEN[art][0],'abgelehnt');return NEIN_STUFE(art)}return s==='befehl'&&ausBefehl(art)?tun():fragJa(satz,tun,nein||'Gut, dann nicht.')}
+
+/* Modus */
 const MODI={normal:['Normal','Alles wie gewohnt',''],arbeit:['Arbeit','Projekte, Fristen, Besprechungen zuerst','Geschäftliches zuerst, knapp und sachlich.'],fokus:['Fokus','Nur Dringendes, sehr kurze Antworten','Der Nutzer will konzentriert bleiben: höchstens zwei Sätze, nichts Nebensächliches.'],lernen:['Lernen','Erklärt, fragt ab, wiederholt','Fördere Verständnis: erst Hinweis, dann Lösung, auf Wunsch abfragen.'],training:['Training','Sport, Erholung, Ernährung','Schwerpunkt Training, Schlaf, Ernährung. Keine Diagnosen.'],reise:['Reise','Verbindungen, Unterlagen, Wetter','Schwerpunkt Reise: Zeiten, Puffer, Unterlagen, Alternativen.'],besprechung:['Besprechung','Notizen, Beschlüsse, Aufgaben','Halte Beschlüsse und Aufgaben fest, sonst knapp.'],privat:['Privat','Berufliches tritt zurück','Berufliches nur, wenn dringend.'],urlaub:['Urlaub','Nur Kritisches','Nur wirklich Kritisches ansprechen, sonst Erholung schützen.'],schlaf:['Schlaf','Still, bis auf Ihre Wecker','Sehr leise und kurz, nichts Anregendes.'],notfall:['Notfall','Kritisches zuerst, kein Humor','Notfall: klare nummerierte Schritte in Sätzen, zuerst 112 anbieten, kein Humor.'],einsatz:['Einsatz','Höchstens drei Sätze','Höchstens drei Sätze.'],klartext:['Klartext','Ohne Butlerton','Ohne Butlerton, direkt.'],gegenmeinung:['Gegenmeinung','Die stärksten Einwände','Nenne die stärksten Argumente gegen die Idee des Nutzers.'],simulation:['Simulation','Rollenspiel, alle Werte erfunden','Rollenspiel mit Anzug und Sensoren. Nur hier darfst du Werte erfinden.'],rolle_aus:['Rolle aus','Sachlicher Assistent','Sprich als gewöhnlicher sachlicher Assistent.']};
 function setzModus(m){m=MODI[m]?m:'normal';if(E.modus===m)return;E.modus=m;notiere('Modus: '+MODI[m][0]);sichere()}
 function weitermachen(){E.pause=false;notiere('Fortgesetzt');sichere()}

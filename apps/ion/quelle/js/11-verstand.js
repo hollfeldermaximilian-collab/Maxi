@@ -11,7 +11,7 @@ async function nachsehen(q,label){setz('denkt',label);strom?.zwischen(label+'.')
 const wetterSatz=async sig=>{if(!sample||!grenzen.webSearch||!E.ort||E.stufe<1)return'';const r=await sample(`Heute ist ${lang(jetzt())}. Wetter heute in ${E.ort}: ein kurzer gesprochener Satz mit Höchsttemperatur und Regen, ohne Einleitung, ohne Quellen.`,{webSearch:true,cache:false,effort:'low',signal:sig});funde.push(...r.sources||[]);return sauber(r.text).trim()};
 
 /* Ein Wortwechsel: erst das Bordwissen, dann Claude */
-async function frage(text,o={}){text=String(text||'').trim();const bild=bildDatei;if(!text&&!bild)return;if(dolmetsch&&!bild&&!o.f)return uebertrage(text);
+async function frage(text,o={}){text=String(text||'').trim();const bild=bildDatei;if(!text&&!bild)return;if(telefonat&&!bild&&!o.f)return telefonat.gehoert(text);if(dolmetsch&&!bild&&!o.f)return uebertrage(text);
  halt();const n=nr;bildDatei=null;$('foto').classList.remove('an');text=text||'Was ist auf diesem Bild zu sehen?';
  const d0=dialog,k0=[...$('log').querySelectorAll('.karte')],t0=$('tat').firstChild;uhrAnzeige=null;neuerZug(text,bild&&URL.createObjectURL(bild));funde=[];offenerRest='';
  const M=strom=mund(n,zug.u),da=()=>n===nr,aufraeumen=()=>{const bleibt=dialog&&dialog===d0;if($('tat').firstChild===t0&&t0){if(bleibt){if(!$('log').querySelector('.karte'))$('log').append(...k0)}else tat()}};
@@ -34,11 +34,11 @@ async function denke(n,text,M,bild,vorher,ganz){const da=()=>n===nr;
  if(vorher)M.setz(fest);
  dazu=t=>{if(!da())return;werk++;const r=rest().trim();fest+=(r?r+' ':'')+t.trim()+' ';ab=alt.length;zeig()};
  clearTimeout(fuell);if(!getippt&&!vorher)fuell=setTimeout(()=>{if(da()&&!kam)M.zwischen(reihum('fuell',['Einen Moment.','Ich denke nach.','Augenblick.','Moment, bitte.','Dazu gleich.']))},1300);
- const netz=!bild&&grenzen.webSearch&&AKTUELL.test(text)&&!TUT.test(text),o={cache:false,effort:'low',signal:c.signal,onText:({text:t})=>{if(!da())return;if(t.length<alt.length||!t.startsWith(alt)){const r=rest().trim();if(r)fest+=r+' ';ab=0}alt=t;zeig()}};
+ const rang=!bild&&grenzen.webSearch&&istVergleich(text),netz=rang||!bild&&grenzen.webSearch&&AKTUELL.test(text)&&!TUT.test(text),o={cache:false,effort:'low',signal:c.signal,onText:({text:t})=>{if(!da())return;if(rang)t=ohneRang(t);if(t.length<alt.length||!t.startsWith(alt)){const r=rest().trim();if(r)fest+=r+' ';ab=0}alt=t;zeig()}};
  if(netz){setz('denkt','Ich sehe nach');o.webSearch=true}else if(grenzen.tools){o.tools=werkzeuge().slice(0,grenzen.tools.maxCount||32);if(!bild&&KNAPP.test(text)&&text.split(' ').length<26&&stufeDa('quick')){o.modelTier='quick';delete o.effort}}else if(grenzen.webSearch&&!bild)o.webSearch=true;if(bild)o.images=[bild];
- const fragen=[{role:'user',content:regeln()},...zuege.slice(-16),{role:'user',content:vorher?`${ganz}\n\n(Schon erledigt und gesagt: „${vorher}“ Offen ist nur noch: ${text})`:text}];
+ const fragen=[{role:'user',content:regeln()},...zuege.slice(-16),{role:'user',content:vorher?`${ganz}\n\n(Schon erledigt und gesagt: „${vorher}“ Offen ist nur noch: ${text})`:rang?`${text}\n\n(${RANGBITTE})`:text}];
  try{let r;for(let i=0;;i++){try{r=await sample(fragen,o);break}catch(e){if(i>1||!da()||kam||/^(?:cancelled|not_granted|sampling_disabled|rate_limited|session_expired|refused|image_rejected)$/.test(e.code))throw e;if(o.modelTier)delete o.modelTier;else if(o.tools&&/tool/.test(e.code||''))delete o.tools;else if(o.webSearch){delete o.webSearch;if(grenzen.tools)o.tools=werkzeuge().slice(0,grenzen.tools.maxCount||32)}else if(i>0)throw e}}
-  if(!da())return;letzte=(performance.now()-t0)/1e3;funde.push(...r.sources||[]);await liefere(n,ganz,sauber(stand()).trim()||(LESBAR.test(r.text||'')?sauber(r.text).trim():werk?'Erledigt.':FEHLER.empty_completion),M);zeigSysteme()}
+  if(!da())return;letzte=(performance.now()-t0)/1e3;funde.push(...r.sources||[]);if(rang)r.text=rangZeile(r.text,r.sources);await liefere(n,ganz,sauber(stand()).trim()||(LESBAR.test(r.text||'')?sauber(r.text).trim():werk?'Erledigt.':FEHLER.empty_completion),M);zeigSysteme()}
  catch(e){if(!da()||e.code==='cancelled')return;if(/not_granted|sampling_disabled/.test(e.code)){sample=null;zeigSysteme()}if(/rate_limited|not_granted|session/.test(e.code||''))setzFrei(false);await liefere(n,ganz,(stand().trim()?stand().trim()+' ':e.text?sauber(e.text)+' ':'')+fehlerSatz(e),M)}
  finally{if(da())dazu=null}}
 function halt(){nr++;ctl?.abort();ctl=null;dazu=null;atem=null;nachher=null;clearTimeout(fuell);if(hoert)ohrWeg();mundZu();setz('ruhe')}
