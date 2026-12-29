@@ -22,7 +22,7 @@ const Q = [
 (async () => {
   const b = await chromium.launch(), c = await b.newContext({ locale: 'de-DE' }), p = await c.newPage(); await c.route(/^https?:/, x => x.abort()); await p.addInitScript(attrappe, {});
   await p.goto('file://' + __dirname + '/seite.html'); await p.waitForTimeout(400);
-  const r = await p.evaluate(({ B, Q }) => { const O = self.__orion, t = f => { try { return f() } catch (e) { return 'FEHLER ' + e.message } }; return [...B.map(([a, s, w]) => [t(() => O.botschaft(s, a)), w, s]), ...Q.map(([a, s, w]) => [t(() => O.frageSatz(s, a)), w, s])] }, { B, Q });
+  const r = await p.evaluate(({ B, Q }) => { const O = self.__ion, t = f => { try { return f() } catch (e) { return 'FEHLER ' + e.message } }; return [...B.map(([a, s, w]) => [t(() => O.botschaft(s, a)), w, s]), ...Q.map(([a, s, w]) => [t(() => O.frageSatz(s, a)), w, s])] }, { B, Q });
   let f = 0; for (const [ist, soll, s] of r) if (ist !== soll) { f++; console.log(`XX ${s}\n   ist:  ${ist}\n   soll: ${soll}`) }
   console.log(`Satzbau: ${r.length - f} richtig, ${f} falsch`); await b.close(); process.exit(f ? 1 : 0)
 })();

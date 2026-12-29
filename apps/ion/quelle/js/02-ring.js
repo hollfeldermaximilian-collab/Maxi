@@ -1,5 +1,5 @@
 /* Bild: eine einzige Form, ein Ring aus federnden Strichen. Zustände ändern nur seine Bewegung. */
-const cv=$('bild'),x=cv.getContext('2d'),T=Math.PI*2,N=84,NAME='ORION';
+const cv=$('bild'),x=cv.getContext('2d'),T=Math.PI*2,N=84,NAME='ION';
 let W=0,H=0,amp=0,stoss=0,atem=null,restBogen=1,bogen=1,boot=ruhig?1:0,O={x:0,y:0,r:0},schrift='Inter,-apple-system,system-ui,sans-serif',ink='255,255,255',akz='106,168,255',kopf=0,licht=0;
 const seg=[...Array(N)].map(()=>({h:0,v:0,l:0})),wellen=[];
 const mass=()=>{const d=Math.min(devicePixelRatio||1,2.5),b=$('app');W=b.offsetWidth;H=b.offsetHeight;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0)};

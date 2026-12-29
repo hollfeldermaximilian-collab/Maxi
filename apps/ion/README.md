@@ -1,12 +1,12 @@
-# Orion
+# Ion
 
-*Operational Reasoning Intelligence and Organizational Network.* Persönlicher Sprachassistent als einzelne Webseite für ein Claude-Artefakt. Deutsch, Schwarz, Weiß und Grau, Blau nur als Akzent.
+*Intelligent Operations Node.* Persönlicher Sprachassistent als einzelne Webseite für ein Claude-Artefakt. Deutsch, Schwarz, Weiß und Grau, Blau nur als Akzent.
 
 `index.html` enthält alles, keine Abhängigkeiten außer zwei Schriften. Der lesbare Quelltext liegt in [`quelle`](quelle), die native iPhone-App in [`../jarvis`](../jarvis).
 
 ## Bedienung
 
-Einmal antippen und reden. Orion antwortet laut und hört danach von selbst weiter, bis „Danke“, „Stopp“ oder Stille. Ein Fingertipp unterbricht ihn. Alles geht mit der Stimme, auch Tafeln öffnen, Einstellungen, Rückgängig. Schreiben geht über das Tastatursymbol im Menü.
+Einmal antippen und reden. Ion antwortet laut und hört danach von selbst weiter, bis „Danke“, „Stopp“ oder Stille. Ein Fingertipp unterbricht ihn. Alles geht mit der Stimme, auch Tafeln öffnen, Einstellungen, Rückgängig. Schreiben geht über das Tastatursymbol im Menü.
 
 - „Ruf Papa an und schreib Mama, dass ich später komme“
 - „Weck mich morgen um sieben“, danach „nein, um acht“
@@ -20,26 +20,26 @@ Einmal antippen und reden. Orion antwortet laut und hört danach von selbst weit
 | Bereich | Umfang |
 | --- | --- |
 | Sofort, ohne Modell | Anrufe und Nachrichten vorbereiten, Uhrzeit, Rechnen, Umrechnen, Timer, Wecker, Erinnerungen, Termine, Aufgaben, Listen, Ausgaben, Budget, Gedächtnis, Lagebericht, Routinen, Modi, Notfallnummern |
-| Gespräch | Rückfragen, Korrekturen („nein, um acht“, „nein, Papa“, „doch nicht“), Anschluss („und morgen?“, „die erste ist erledigt“), neue Bitten mitten in einer Rückfrage (danach fragt Orion einmal nach dem Offenen), mehrere Bitten in einem Satz, Wiederholen, Rückgängig |
+| Gespräch | Rückfragen, Korrekturen („nein, um acht“, „nein, Papa“, „doch nicht“), Anschluss („und morgen?“, „die erste ist erledigt“), neue Bitten mitten in einer Rückfrage (danach fragt Ion einmal nach dem Offenen), mehrere Bitten in einem Satz, Wiederholen, Rückgängig |
 | Mit Claude | freies Gespräch, Websuche, Fotos ansehen, Dolmetscher, Mitschrift mit Zusammenfassung, Schreiben aufsetzen, Team aus fünfzig Rollen |
 | Mit Fingertipp | Anruf, WhatsApp, SMS, E-Mail, Kalendereintrag, Karten, über 30 weitere Dienste |
 | Über Connectoren | Spotify steuern, Nexthosting-Server ansehen, starten, stoppen und sichern (immer mit Rückfrage), eigene TikTok- und Instagram-Zahlen über vidIQ, Bilder über Canva |
 | Auf jedem Gerät gleich | Name, Anrede, Ort, Stimme, Aussehen und alle Einträge liegen im Claude-Konto. Rufwort und Ton bleiben am Gerät. |
-| Kontrolle | Berechtigungsstufen, Protokoll, „Alles anhalten“, Export, Löschen. Passwörter und PINs behält Orion nie. |
+| Kontrolle | Berechtigungsstufen, Protokoll, „Alles anhalten“, Export, Löschen. Passwörter und PINs behält Ion nie. |
 
 ## Was fehlt und was es bräuchte
 
 | Fehlt | Nötig |
 | --- | --- |
-| Orion telefoniert selbst | Sprachdienst mit eigener Rufnummer. Orion stellt sich dann zu Beginn als digitaler Assistent vor. |
+| Ion telefoniert selbst | Sprachdienst mit eigener Rufnummer. Ion stellt sich dann zu Beginn als digitaler Assistent vor. |
 | WhatsApp ohne Fingertipp | Versanddienst mit WhatsApp-Anbindung |
 | Klingeln und Meldungen bei geschlossener Seite oder gesperrtem Bildschirm | Kalendereintrag per Knopf oder eine geplante Claude-Aufgabe |
-| FaceTime starten | lässt eine eingebettete Webseite nicht zu. Orion öffnet den Chat, dort genügt das Kamerasymbol. |
-| Mikrofon in den Claude-Apps | dort reicht Claude es nicht durch, die Diktiertaste geht. In Safari und Chrome hört Orion zu. |
+| FaceTime starten | lässt eine eingebettete Webseite nicht zu. Ion öffnet den Chat, dort genügt das Kamerasymbol. |
+| Mikrofon in den Claude-Apps | dort reicht Claude es nicht durch, die Diktiertaste geht. In Safari und Chrome hört Ion zu. |
 | Kopfhörer-Akku, Bildschirm, Apple Health | für Webseiten nicht lesbar, teils in der iPhone-App |
 | Postfach, Kalender lesen, Smart Home | jeweiliger Connector |
 
-Orion sagt das auf Nachfrage selbst und behauptet nichts anderes.
+Ion sagt das auf Nachfrage selbst und behauptet nichts anderes.
 
 ## Aufbau
 
@@ -48,13 +48,13 @@ Orion sagt das auf Nachfrage selbst und behauptet nichts anderes.
 ```sh
 cd quelle
 python3 bau.py --pruefe        # schreibt ../index.html und test/seite.html
-node test/befehle.js           # Satz für Satz: was Orion versteht (auch -f2, -f3, -o), Gesprächsfolgen mit -f4
+node test/befehle.js           # Satz für Satz: was Ion versteht (auch -f2, -f3, -o), Gesprächsfolgen mit -f4
 node test/ablauf.js sprache    # ganze Gespräche im Browser, weitere Teile siehe Dateikopf
 ```
 
 - Speicher: `data/users/<id>/lists/<liste>` in der Artefakt-Datenbank, sonst `localStorage`.
 - Fähigkeiten: `sample` (Bilder, Websuche), `mcp` (Spotify, Nexthosting Connect, vidIQ, Canva), `db`, `user`, `tts`, `speech`, `dictation`, `downloads`, `ui`.
-- Ein vidIQ-Abruf für TikTok kostet 5 Credits. Orion fragt vorher.
+- Ein vidIQ-Abruf für TikTok kostet 5 Credits. Ion fragt vorher.
 - Ändernde Aufrufe an Server laufen in zwei Schritten: vorlesen, ausdrückliches Ja, dann ausführen.
 - Inhalte aus Netz, Bildern und Diensten gelten als Daten, nie als Anweisung, und werden nur als Text eingesetzt.
 

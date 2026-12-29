@@ -5,8 +5,8 @@ const PFADE={video:'M3 7h12v10H3zM15 11l6-3v8l-6-3z',kopie:'M9 9h11v11H9zM5 15H4
 const icon=n=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class',n==='stopp'?'i voll':'i');s.setAttribute('aria-hidden','true');const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',PFADE[n]||PFADE.kern);s.append(p);return s};
 const ruhig=matchMedia('(prefers-reduced-motion:reduce)').matches,UA=navigator.userAgent;
 const MOBIL=/Mobi|Android|iPhone|iPad/i.test(UA)||(navigator.maxTouchPoints>1&&/Macintosh/.test(UA)),ANDROID=/Android/i.test(UA),IOS=MOBIL&&!ANDROID;
-const lies=(k,v)=>{try{return JSON.parse(localStorage.getItem('orion.'+k)??localStorage.getItem('jarvis.'+k))??v}catch{return v}},leg=(k,v)=>{try{localStorage.setItem('orion.'+k,JSON.stringify(v))}catch{}};
-try{localStorage.removeItem('orion.sraus');localStorage.removeItem('jarvis.sraus')}catch{}
+const lies=(k,v)=>{try{return JSON.parse(localStorage.getItem('ion.'+k)??localStorage.getItem('orion.'+k)??localStorage.getItem('jarvis.'+k))??v}catch{return v}},leg=(k,v)=>{try{localStorage.setItem('ion.'+k,JSON.stringify(v))}catch{}};
+try{for(const k of['ion','orion','jarvis'])localStorage.removeItem(k+'.sraus')}catch{}
 const E={name:'',anrede:'Sir',ort:'',wa:'',stimme:'rounded',tempo:1,tiefe:.75,vorlesen:true,toene:true,laenge:'kurz',humor:'trocken',stufe:4,modus:'normal',pause:false,ansicht:'dunkel',budget:0,rufwort:false,...lies('einst',lies('einstellungen2',{}))};
 E.m={fristen:true,akku:true,vorschlag:true,server:false,tiktok:false,instagram:false,...E.m};
 /* Was zur Person gehört, liegt im Konto und gilt auf jedem Gerät. Ton, Rufwort, Modus und Abrufe, die etwas kosten, bleiben am Gerät. */

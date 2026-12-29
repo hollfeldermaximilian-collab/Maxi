@@ -67,7 +67,7 @@ async function instaStand(){const r=await dienst(VQ,'vidiq_instagram_my_account_
 const STAND={server:['Server',()=>serverLage().then(serverSatz)],tiktok:['TikTok',tiktokStand],instagram:['Instagram',instaStand]};
 const kontoStand=k=>E.credits?standHolen(k,true):fragJa(`Der Blick auf ${STAND[k][0]} läuft über vidIQ und kostet dort jedes Mal 5 Credits. Einverstanden?`,()=>{E.credits=true;sichere();return standHolen(k,true)},'Dann lasse ich es.');
 
-/* Bilder entwirft Canva, das dauert; Orion meldet sich */
+/* Bilder entwirft Canva, das dauert; Ion meldet sich */
 async function bildEntwurf(p){darf(3);const r=await dienst('Canva','generate-image',{prompt:p,user_intent:'Bild nach Wunsch erzeugen'},1),id=feld(r.p,/^job_?id$/i)||r.t.match(/job_?id\W+([\w-]{6,})/i)?.[1];if(!id)throw Error('Canva hat keinen Auftrag bestätigt.');notiere('Canva: '+p.slice(0,60));
  (async()=>{for(let i=0;i<50;i++){await schlafe(4e3);const s=await dienst('Canva','get-generate-image-job',{jobId:String(id)},1).catch(()=>null);if(!s)continue;const st=String(feld(s.p,/^status$/i)||s.t),u=s.t.match(/https:\/\/(?:www\.)?canva\.(?:com|link)\/[^\s")\]]+/)?.[0];if(/FAIL/i.test(st)&&!/SUCCESS/i.test(st))return ansage('Canva konnte das Bild nicht erzeugen.');if(/SUCCESS/i.test(st)&&u)return ansage('Ihr Bild ist fertig.',()=>tat({text:'Bild ansehen',zeichen:'bild',href:u}))}ansage('Canva braucht ungewöhnlich lange. Das Bild finden Sie später dort.')})();
  return'Canva entwirft es. Ich melde mich, sobald es fertig ist.'}

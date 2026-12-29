@@ -1,9 +1,9 @@
-/* Gehör: antippen, sprechen, fertig. Danach hört Orion nach jeder Antwort von selbst wieder zu. */
+/* Gehör: antippen, sprechen, fertig. Danach hört Ion nach jeder Antwort von selbst wieder zu. */
 const SR=self.SpeechRecognition||self.webkitSpeechRecognition,srDa=!!SR;let diktat=null,rec=null,hoert=false,stillen=0,srOk=false,srSperr=false,srNein=0,spracheAus=false,uhrStill=0,uhrEnde=0;
 const ohrDa=()=>srDa&&!srSperr||!!diktat;
-const SCHLUSS=/^(?:stopp?|ende|das war(?:'?s| es| alles)(?: für heute)?|danke[, ]*(?:orion|das war(?:'?s| es| alles))?|auf wiederhören|tschüss?(?: orion)?|genug|nichts(?: mehr)?|schon gut)$/i;
+const SCHLUSS=/^(?:stopp?|ende|das war(?:'?s| es| alles)(?: für heute)?|danke[, ]*(?:(?:or)?ion|das war(?:'?s| es| alles))?|auf wiederhören|tschüss?(?: (?:or)?ion)?|genug|nichts(?: mehr)?|schon gut)$/i;
 /* Wann ist ein Satz zu Ende? Kurze, vollständige Befehle sofort, offene Enden mit Geduld. */
-const TRENNV=/^(?:orion[, ]+)?(?:bitte )?(?:ruf|hör|mach|schalt|stell|leg|trag|sag|lies|hak|nimm|füg|schreib|halt|häng|bring|setz|gib|spiel|brich|schau|sieh|teil|richt)\w*\s.+\s(?:an|auf|ab|aus|ein|vor|mit|zu|um|hinzu|dazu|zurück|weiter|weg|nach|bei|los|durch)$/i;
+const TRENNV=/^(?:(?:or)?ion[, ]+)?(?:bitte )?(?:ruf|hör|mach|schalt|stell|leg|trag|sag|lies|hak|nimm|füg|schreib|halt|häng|bring|setz|gib|spiel|brich|schau|sieh|teil|richt)\w*\s.+\s(?:an|auf|ab|aus|ein|vor|mit|zu|um|hinzu|dazu|zurück|weiter|weg|nach|bei|los|durch)$/i;
 const OFFEN=/(?:^|\s)(?:und|oder|aber|sondern|dass|weil|wenn|ob|als|wie|der|die|das|den|dem|des|ein|eine|einen|einem|einer|mein|meine|meinen|meinem|meiner|dein|deine|mit|ohne|für|auf|an|in|im|am|um|zu|zum|zur|von|vom|bei|beim|nach|vor|über|unter|bis|ab|per|noch|also|äh+m*|hm+|nämlich|ist|sind|hat|kann|soll|möchte|will|erinnere|erinner|schreib|schreibe|sag|frag|ruf|rufe|stell|stelle|setz|setze|spiel|spiele|öffne|übersetze|timer|wecker|termin)$/i;
 const RUND=/^(?:ja|nein|nö|jep|genau|richtig|stopp?|halt|danke|weiter|lauter|leiser|pause|lagebericht|abendbriefing|wochenvorschau|hilfe|musik aus|nächstes lied|was läuft|wie bitte|noch ?mal|rückgängig|vorlesen|alle|beide|alles|wie spät ist es|wie ?viel uhr ist es|welcher tag ist heute|guten morgen|gute nacht|hallo|senden|abbrechen|erledigt)$|(?:^|\s)(?:minuten?|stunden?|sekunden?|uhr|prozent|euro|heute|morgen|übermorgen|bitte|erledigt|gekauft|einkaufsliste|aufgabenliste|spotify|whatsapp|server|wetter|geburtstag|bescheid|englisch\w*|spanisch\w*|französisch\w*|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)$/i;
 const geduld=(t,fertig)=>{t=t.trim().replace(/[.,!?]+$/,'');const n=t.split(/\s+/).length;if(mitschrift)return 2600;if(dialog?.art==='nummer')return 1500;if(dolmetsch)return fertig?900:1300;if(TRENNV.test(t))return fertig?380:620;if(OFFEN.test(t))return 2300;if(RUND.test(t))return fertig?380:650;if(/^(?:schreib|sag|richte|merk|notier|erzähl)/i.test(t))return fertig?1100:1500;return fertig?(n>12?900:650):(n>12?1300:1050)};
@@ -43,13 +43,13 @@ function taste(){if(!ohrDa()&&bereit&&!srDa){ohneOhr();return}if(alarme.size&&!h
  getippt=false;tippe(false);setzFrei(true);hoere()}
 
 /* Rufwort: nur mit Zustimmung, nur am Rechner, nur solange die Seite sichtbar ist */
-let wach=false,wr=null,wrMal=0;const RUF=/(?:^|\s)(?:hey |hallo |ok(?:ay)? |he )?(?:orion|o'?ryan|oreon|orient|o-rion)\b[,.!?\s]*(.*)$/i;
+let wach=false,wr=null,wrMal=0;const RUF=/(?:^|\s)(?:hey |hallo |ok(?:ay)? |he )?(?:ion|i[- ]on|iion|eon|aion|ayon|ijon|jon|orion)\b[,.!?\s]*(.*)$/i;
 function rufwortAn(){if(!srDa||srSperr)return'Dafür brauche ich das Mikrofon, und das ist in dieser Ansicht nicht frei.';if(MOBIL)return'Auf dem Telefon lässt der Browser dauerndes Zuhören nicht zuverlässig zu. Ein Fingertipp auf den Ring genügt.';return fragJa('Dann bleibt das Mikrofon offen, solange diese Seite sichtbar ist, und der Browser schickt das Gehörte zur Erkennung an seinen Anbieter. Einverstanden?',()=>{E.rufwort=true;sichere();wach=true;setTimeout(wachOhr,400);return'Ab jetzt genügt mein Name.'},'Dann nur auf Antippen.')}
 function rufwortAus(){E.rufwort=false;wach=false;wachOhrAus();leg('einst',E);zeigAlles();insel()}
 const wachOhrAus=()=>{if(wr){const r=wr;wr=null;r.onend=r.onresult=r.onerror=null;try{r.abort()}catch{}}};
 function wachOhr(){if(!wach||wr||hoert||rec||document.hidden||srSperr)return;let r;try{r=wr=new SR();r.lang='de-DE';r.continuous=true;r.interimResults=true}catch{return}let zeit=0;
  r.onresult=e=>{if(wr!==r)return;wrMal=0;const q=e.results[e.results.length-1],t=q[0].transcript.trim(),m=t.match(RUF);
-  if(B.z==='spricht'){const eigen=(rede?.dran?.text||'').toLowerCase();if((m&&!/orion/.test(eigen))||/^(?:stopp?|halt|warte|moment|ruhe)\b/i.test(t)&&!/stopp|halt|warte|moment|ruhe/.test(eigen)){wachOhrAus();halt();setzFrei(true);hoere(true)}return}
+  if(B.z==='spricht'){const eigen=(rede?.dran?.text||'').toLowerCase();if((m&&!/(?<![a-zäöüß])(?:or)?ion(?![a-zäöüß])/.test(eigen))||/^(?:stopp?|halt|warte|moment|ruhe)\b/i.test(t)&&!/stopp|halt|warte|moment|ruhe/.test(eigen)){wachOhrAus();halt();setzFrei(true);hoere(true)}return}
   if(!m)return;clearTimeout(zeit);const rest=m[1].trim(),los=()=>{if(wr!==r)return;wachOhrAus();blattWennNoetig();setzFrei(true);getippt=false;welle(0);if(rest)frage(rest);else{halt();klang(...TON.an);hoere(true)}};if(!rest)zeit=setTimeout(los,650);else zeit=setTimeout(los,q.isFinal?250:geduld(rest,false))};
  r.onerror=e=>{if(/not-allowed|service|audio-capture/.test(e.error)){wach=false;wr=null;insel()}};r.onend=()=>{if(wr===r){wr=null;setTimeout(wachOhr,Math.min(8000,300*++wrMal))}};try{r.start()}catch{wr=null}}
 const blattWennNoetig=()=>{if('b'in B&&!['Aufgaben','Fristen','Finanzen','Heute'].includes(B.b))blatt()};

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Setzt Orion aus den Quellen zu einer einzigen Seite zusammen.
+"""Setzt Ion aus den Quellen zu einer einzigen Seite zusammen.
 
 python3 bau.py           schreibt ../index.html
 python3 bau.py --pruefe  schreibt zusaetzlich test/seite.html, dort sind die inneren Funktionen fuer die Tests erreichbar
@@ -13,7 +13,7 @@ def seite(zusatz=''):
     return lies('kopf.html').rstrip() + '\n<script>\n{\n' + js + zusatz + '\n}\n</script>' + '\n' + lies('hot.html').strip() + '\n'
 (hier.parent / 'index.html').write_text(seite(), encoding='utf-8')
 if '--pruefe' in sys.argv:
-    innen = ('\nself.__orion={bord,bord1,klar,nachVorn,datumAus,dauerAus,frage,halt,LISTEN,E,B,sichere,hauptsatz,frageSatz,botschaft,sprechbar,satzEnden,geduld,'
+    innen = ('\nself.__ion={bord,bord1,klar,nachVorn,datumAus,dauerAus,frage,halt,LISTEN,E,B,sichere,hauptsatz,frageSatz,botschaft,sprechbar,satzEnden,geduld,'
              'verbinde,REGELN,tick,mitteile,kontakte,aufgaben,fristen,erinnerungen,routinen,buchungen,gedaechtnis,alarme,mundZu,'
              'get dialog(){return dialog},set dialog(v){dialog=v},get zuletzt(){return zuletzt},set zuletzt(v){zuletzt=v},get thema(){return thema},set thema(v){thema=v},get zuege(){return zuege},'
              'blatt,farben,neuesGespraech,SAGEN,get seitZ(){return seitZ},set seitZ(v){seitZ=v},get rest(){return offenerRest},set rest(v){offenerRest=v},get frei(){return frei},get hoert(){return hoert},get tts(){return tts}};')

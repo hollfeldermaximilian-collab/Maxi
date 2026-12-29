@@ -1,7 +1,7 @@
 /* Gesprächsfolgen: mehrere Sätze nacheinander, geprüft wird die letzte Antwort. Feste Uhr: Mittwoch, 30.12.2026, 14:00. */
 const nix = 'null';
 module.exports = [
-  // eine neue Bitte geht vor, danach kommt Orion einmal auf das Offene zurück
+  // eine neue Bitte geht vor, danach kommt Ion einmal auf das Offene zurück
   ['#neu ⏎ erinnere mich an die steuer ⏎ spiel back in black', 'Back In Black.*Offen ist noch die Erinnerung „Steuer“\\. Wann darf ich erinnern'], ['#neu ⏎ erinnere mich an die steuer ⏎ spiel back in black ⏎ morgen um acht', 'Steuer.*morgen um 8 Uhr'],
   ['#neu ⏎ erinnere mich an die steuer ⏎ wie spät ist es ⏎ danke ⏎ morgen um acht', 'Steuer.*morgen um 8 Uhr'], ['#neu ⏎ erinnere mich an die steuer ⏎ was hältst du von norwegen ⏎ morgen um acht', 'Steuer.*morgen um 8 Uhr'], ['#neu ⏎ erinnere mich an die steuer ⏎ stell sie auf morgen um acht', 'Steuer.*morgen um 8 Uhr'],
   ['#neu ⏎ erinnere mich an die steuer ⏎ kannst du mich morgen um acht erinnern', 'Steuer.*morgen um 8 Uhr'], ['#neu ⏎ erinnere mich an die steuer ⏎ nein', 'dann nicht'], ['#neu ⏎ erinnere mich an die steuer ⏎ keine ahnung', 'Zeitpunkt habe ich nicht verstanden'], ['#neu ⏎ erinnere mich um acht ⏎ papa anrufen', 'Papa anrufen.*20 Uhr'],
