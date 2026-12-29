@@ -15,18 +15,20 @@ Grundsätze:
 |---|---|
 | 00-huelle | Brücke zur eigenen App (`huelle`, `kannHuelle`) |
 | 01-basis | Helfer, Einstellungen, Speicher, `beimStart(f)` |
-| 02-ring | der Kern: eine Form, lebendig, reagiert auf Zustand und Stimme |
+| 02-kern | der Kern: eine Form, lebendig, reagiert auf Zustand und Stimme |
 | 03-zustand | Zustand, Insel, Knopf, Kurzmeldung |
 | 04 bis 10 | Zeit, Lage, Karten, Dienste, Uhren, Dialog, Bordwissen |
 | 11-regeln | Anweisung und Werkzeuge für Claude |
 | 11-verstand | `frage`, `denke`, `halt`, Dolmetscher, Mitschrift |
-| 12-stimme | sprechen |
+| 12-stimme | sprechen, auch mit der eigenen Stimme (`quelle/stimme`) |
 | 13-gehoer | zuhören, Dazwischenreden |
+| 13-rufwort | „Hey Ion“ im Browser auf dem Gerät erkennen (`quelle/rufwort`) |
 | 14-inhalte | Team, Beispielsätze |
 | 15-blaetter | Fenster und Menü |
 | 16-holo | Hologramme |
 | 17-verbindungen | was verbunden ist und wie man es verbindet |
 | 18-telefonat | Ion spricht mit jemand anderem |
+| 19-befehle | Sofortbefehle für Verbindungen, Protokoll, Vorlieben, Entscheidungen |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
@@ -65,7 +67,7 @@ Vorgabe in den Apps ist `bereit`, auf der Webseite erst nach einmaligem Einschal
 
 - `hoere(auto)`, `taste()`, `halt()`, `frage(text,o)`, `ohrPegel()` (0 bis 1 oder `null`).
 - `letzteUnterbrechung`: was zuletzt nicht mehr gesagt wurde.
-- Läuft `telefonat`, geht Gehörtes an `telefonat.gehoert(text)` statt an `frage`.
+- Läuft `telefonat`, geht Gehörtes an `telefonat.gehoert(text,unterbrechung)` statt an `frage`. `unterbrechung` ist `{gehoert, rest}`, wenn die Gegenseite Ion ins Wort fiel.
 
 ## Hologramme (16) bieten
 
@@ -98,6 +100,7 @@ Nur wirkliche Werte. Fehlt einer, fehlt er auch im Bild.
 - `freigabeListe()`: `[{id, name, text, stufe:'befehl'|'fragen'|'nie', stufen:[…], setze(stufe)}]`.
 - `vorliebenListe()`: `[{id, text, weg()}]`.
 - `rangKarte({titel, einheit, stand, plaetze:[{name,wert}], quellen})`: kleiner Vergleich mit wahren Längen, Quelle und Stand.
+- `rechnungAb(f)`: Rechnung als bezahlt vermerken; Eintrag und zugehörige Mitteilungen verschwinden zusammen.
 - Mitteilungen tragen `fach`: `''` oder `'Finanzen'` (nur offene Rechnungen).
 
 ## Freigaben
@@ -114,6 +117,17 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 |---|---|---|
 | verstand.stand | | `{art:'claude-code'\|'schluessel'\|'mac'\|'geraet'\|'', name, bereit, hinweis}` |
 | verstand.einrichten | `{art, schluessel?}` | `{bereit}` |
+| verstand.vorwaermen | | Verbindung vorab öffnen, damit die Antwort sofort kommt |
+| verstand.senden | `{lauf, anfrage}` | `{schleife?:'dort'}`; der Text kommt als Ereignis |
+| verstand.halt | `{lauf}` | Antwort abbrechen |
+| verstand.antwort | `{lauf, id, …}` | Ergebnis eines Werkzeugs zurückgeben |
+| freigabe.stand | | je Recht `erlaubt`, `offen`, `abgelehnt` oder `fehlt` |
+| freigabe.frage, freigabe.oeffne | `{art}` | Recht erfragen, Systemeinstellung öffnen |
+| kopplung.beginne, kopplung.bestaetige | `{ja}` | Mac und iPhone über eine Zahl verbinden |
+| ablage.alles, ablage.lies | `{liste?}` | Listen des Geräts |
+| ablage.setze, ablage.loesche | `{liste, id, daten?}` | Eintrag schreiben, Eintrag löschen |
+| ablage.uebernimm | `{daten}` | gesicherte Daten der Webseite übernehmen |
+| datei.sichern | `{name, text}` | Datei über den Sichern-Dialog ablegen |
 | kalender.lesen | `{von,bis}` | `[{id,titel,beginn,ende,ganztaegig,ort,kalender,notiz}]` |
 | kalender.eintragen | `{titel,beginn,ende,ganztaegig?,ort?,notiz?}` | `{id}` |
 | kalender.aendern, kalender.loeschen | `{id,…}` | `{id}` |
@@ -147,7 +161,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 
 Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}`, `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `ohr.ruf {rest?}` („Hey Ion“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `musik.neu`, `ablage.neu {liste}` (Änderung vom gekoppelten Gerät).
 
-Einträge aller Listen tragen `id` und `geaendert` (Millisekunden); Gelöschtes bleibt 90 Tage als `{id, weg:true, geaendert}` stehen, damit Mac und iPhone dasselbe wissen.
+Einträge aller Listen tragen `id` und `geaendert` (Millisekunden); Gelöschtes bleibt 90 Tage als `{id, weg:true, geaendert}` stehen, damit Mac und iPhone dasselbe wissen. Die Ablage der App schreibt `weg` nur über `ablage.loesche`; `00-huelle` übersetzt ein `set` mit `weg:true` dorthin.
 
 In der App stellt `00-huelle` außerdem `self.claude.use(name)` für `sample`, `db`, `user`, `downloads`, `permissions` bereit, mit denselben Formen wie auf claude.ai. `mcp`, `tts`, `dictation` sind dort `null`.
 

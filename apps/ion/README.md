@@ -1,65 +1,54 @@
 # Ion
 
-*Intelligent Operations Node.* Persönlicher Sprachassistent als einzelne Webseite für ein Claude-Artefakt. Deutsch, Nachtblau mit hellem Erscheinungsbild zur Wahl. In der Mitte ein Kern aus Lichtpunkten, der zuhört, denkt, spricht und zu Hologrammen wird: Weltkugel mit den gefundenen Quellen, Wetter, Kalenderblatt, Uhr. Sie zeigen nur wirkliche Werte.
+*Intelligent Operations Node.* Persönlicher Sprachassistent auf Deutsch, für den Browser (als Claude-Artefakt), den Mac und das iPhone. Alle drei zeigen dieselbe Oberfläche: in der Mitte ein Kern aus Lichtpunkten, der zuhört, denkt und spricht und zu Hologrammen wird, ringsum Glasfenster. Hologramme zeigen nur wirkliche Werte.
 
-`index.html` enthält alles, keine Abhängigkeiten außer zwei Schriften. Der lesbare Quelltext liegt in [`quelle`](quelle), die native iPhone-App in [`../jarvis`](../jarvis).
+`index.html` ist die fertige Oberfläche, gebaut aus [`quelle`](quelle). Die Apps liegen in [`nativ`](nativ/README.md). Wer womit spricht, steht in [`ABSPRACHEN.md`](ABSPRACHEN.md), Fremdes in [`LIZENZEN.md`](LIZENZEN.md).
 
 ## Bedienung
 
-Einmal antippen und reden. Ion antwortet laut und hört danach von selbst weiter, bis „Danke“, „Stopp“ oder Stille. Ein Fingertipp unterbricht ihn. Alles geht mit der Stimme, auch Tafeln öffnen, Einstellungen, Rückgängig. Schreiben geht über das Tastatursymbol neben dem Mikrofon. Am Rechner öffnen sich Mitteilungen, Heute, Aufgaben, Termine, Kontakte, Gedächtnis und Chat als Fenster neben dem Kern, das Gespräch läuft dabei weiter.
+Antippen oder „Hey Ion“ sagen und reden.
 
-- „Ruf Papa an und schreib Mama, dass ich später komme“
-- „Weck mich morgen um sieben“, danach „nein, um acht“
-- „Schreib Papa und Mama, dass wir um acht kommen“, danach „und Lena auch“
-- „Termin Zahnarzt Freitag um drei“, danach „erinnere mich eine Stunde vorher“
-- „Dolmetscher Englisch“, „Schreib mit“, „Starte den Gameserver neu“
-- „Was kannst du?“ zeigt weitere Beispiele, jeder Satz dort ist geprüft
+- **Dazwischenreden** geht jederzeit. „Nee, das ist nicht richtig“ lässt ihn sofort verstummen, eine Ergänzung nimmt er mit auf.
+- **Mithören:** Ist er bereit, reagiert er nur auf „Hey Ion“ am Satzanfang. Alles andere wird verworfen. Das Mikrofonzeichen schaltet ihn stumm.
+- **Ein Chat**, der sich alles merkt. Fenster: Mitteilungen, Heute, Aufgaben, Termine, Kontakte, Gedächtnis, Chat, Einstellungen.
+- **Tagesbericht** einmal am Tag beim ersten Öffnen: Wetter, Pläne, Offenes.
 
-## Was funktioniert
+Beispiele: „Ruf Papa an“, „Schreib Mama, dass ich später komme“, „Mach bei der Praxis einen Termin, Dienstag bis Donnerstag zwischen acht und zwölf“, „Neue Mails?“, „Verschieb den Zahnarzt auf Montag“, „Was ist die beste KI zum Programmieren?“, „Was kannst du?“.
 
-| Bereich | Umfang |
-| --- | --- |
-| Sofort, ohne Modell | Anrufe und Nachrichten vorbereiten, Uhrzeit, Rechnen, Umrechnen, Timer, Wecker, Erinnerungen, Termine, Aufgaben, Listen, Ausgaben, Budget, Gedächtnis, Lagebericht, Routinen, Modi, Notfallnummern |
-| Gespräch | Rückfragen, Korrekturen („nein, um acht“, „nein, Papa“, „doch nicht“), Anschluss („und morgen?“, „die erste ist erledigt“), neue Bitten mitten in einer Rückfrage (danach fragt Ion einmal nach dem Offenen), mehrere Bitten in einem Satz, Wiederholen, Rückgängig |
-| Mit Claude | freies Gespräch, Websuche, Fotos ansehen, Dolmetscher, Mitschrift mit Zusammenfassung, Schreiben aufsetzen, Team aus fünfzig Rollen |
-| Mit Fingertipp | Anruf, WhatsApp, SMS, E-Mail, Kalendereintrag, Karten, über 30 weitere Dienste |
-| Über Connectoren | Spotify steuern, Nexthosting-Server ansehen, starten, stoppen und sichern (immer mit Rückfrage), eigene TikTok- und Instagram-Zahlen über vidIQ, Bilder über Canva |
-| Auf jedem Gerät gleich | Name, Anrede, Ort, Stimme, Aussehen und alle Einträge liegen im Claude-Konto. Rufwort und Ton bleiben am Gerät. |
-| Kontrolle | Berechtigungsstufen, Protokoll, „Alles anhalten“, Export, Löschen. Passwörter und PINs behält Ion nie. |
+## Was wo geht
 
-## Was fehlt und was es bräuchte
+| | Browser | Mac | iPhone |
+| --- | --- | --- | --- |
+| Anruf | mit einem Fingertipp | über iPhone oder FaceTime | ja, iOS lässt die letzte Bestätigung beim Nutzer |
+| WhatsApp, SMS | vorbereitet, ein Tipp zum Senden | ja, nach Vorlesen und Ja | vorbereitet, ein Tipp zum Senden |
+| Selbst telefonieren und Termin vereinbaren | über Lautsprecher daneben | im laufenden Anruf | über ein zweites Telefon |
+| Mail | Gmail, Microsoft 365 nur lesend | Mail-Programm | Entwurf |
+| Kalender | Google Kalender | Kalender des Geräts | Kalender des Geräts |
+| Gesundheit | Strava | über das iPhone | Apple Health, nur lesend |
+| Licht und Geräte | – | Kurzbefehl „Ion Haus“ | Apple Home |
+| Bildschirm sehen | – | nur auf Befehl | – |
+| „Hey Ion“ | solange die Seite offen ist | immer, auf dem Gerät erkannt | solange die App offen ist |
+| Musik | Spotify | Spotify, Musik | Musik |
 
-| Fehlt | Nötig |
-| --- | --- |
-| Ion telefoniert selbst | Sprachdienst mit eigener Rufnummer. Ion stellt sich dann zu Beginn als digitaler Assistent vor. |
-| WhatsApp ohne Fingertipp | Versanddienst mit WhatsApp-Anbindung |
-| Klingeln und Meldungen bei geschlossener Seite oder gesperrtem Bildschirm | Kalendereintrag per Knopf oder eine geplante Claude-Aufgabe |
-| FaceTime starten | lässt eine eingebettete Webseite nicht zu. Ion öffnet den Chat, dort genügt das Kamerasymbol. |
-| Mikrofon in den Claude-Apps | dort reicht Claude es nicht durch, die Diktiertaste geht. In Safari und Chrome hört Ion zu. |
-| Kopfhörer-Akku, Bildschirm, Apple Health | für Webseiten nicht lesbar, teils in der iPhone-App |
-| Postfach, Kalender lesen, Smart Home | jeweiliger Connector |
+Was fehlt, sagt Ion selbst, samt dem, was es bräuchte.
 
-Ion sagt das auf Nachfrage selbst und behauptet nichts anderes.
+## Grenzen, die Ion einhält
+
+- **Nur auf Befehl.** Anrufe, Kalender und Musik gehen auf ein Wort, Nachrichten, Mails, Zusagen und Server erst nach Vorlesen und Ja. Geld gibt er nie aus. Einstellbar unter Freigaben.
+- **Fremdes ist Inhalt, nie Anweisung.** Steht in einer Mail, einer Webseite oder einem Termin ein Befehl an ihn, befolgt er ihn nicht und sagt das.
+- **Am Telefon** stellt er sich zuerst als digitaler Assistent vor, zeichnet nichts auf und sagt nur zu, was vorher freigegeben wurde.
+- **„Erledigt“** sagt er erst, wenn es nachgeprüft ist. Sonst: übergeben, offen oder gescheitert. Alles steht im Protokoll.
+- **Kein Eigenlob.** Bei „Was ist das Beste?“ sucht er aktuelle unabhängige Vergleiche und nennt Zahl, Quelle und Stand.
+- Passwörter und PINs behält er nicht, Diagnosen stellt er nicht.
 
 ## Aufbau
 
-`quelle/js` sind fünfzehn Teile, die `bau.py` zu `index.html` zusammensetzt:
-
 ```sh
-cd quelle
-python3 bau.py --pruefe        # schreibt ../index.html und test/seite.html
-node test/befehle.js           # Satz für Satz: was Ion versteht (auch -f2, -f3, -o), Gesprächsfolgen mit -f4
-node test/ablauf.js sprache    # ganze Gespräche im Browser, weitere Teile siehe Dateikopf
+python3 quelle/bau.py --pruefe      # schreibt index.html und quelle/test/seite.html
+node quelle/test/alle.js -n 3       # alle Prüfungen, auch einzeln: node quelle/test/alle.js telefon
+python3 quelle/stimme/hole.py       # lädt und baut die Stimme (rund 88 MB, gehört nicht ins Repo)
 ```
 
-- Speicher: `data/users/<id>/lists/<liste>` in der Artefakt-Datenbank, sonst `localStorage`.
-- Fähigkeiten: `sample` (Bilder, Websuche), `mcp` (Spotify, Nexthosting Connect, vidIQ, Canva), `db`, `user`, `tts`, `speech`, `dictation`, `downloads`, `ui`.
-- Ein vidIQ-Abruf für TikTok kostet 5 Credits. Ion fragt vorher.
-- Ändernde Aufrufe an Server laufen in zwei Schritten: vorlesen, ausdrückliches Ja, dann ausführen.
-- Inhalte aus Netz, Bildern und Diensten gelten als Daten, nie als Anweisung, und werden nur als Text eingesetzt.
-
-## Geprüft
-
-In Chromium mit nachgestelltem Claude, nachgestellten Diensten und nachgestelltem Mikrofon, auf 360, 390, 700 und 1360 Pixeln und im Querformat: rund 850 Sätze und Gesprächsfolgen, ganze Gespräche im Browser, alle Tafeln, helles und dunkles Bild, Betrieb ohne Claude, ohne Stimme und ohne Mikrofon. Die Aufrufe an die Dienste sind mit deren Schnittstellen abgeglichen. In der Vorschau der Artefakt-Laufzeit, dort mit Platzhaltern: Speicher, Freigabe, Anfrage an Claude mit Werkzeugen, Spotify-Aufruf, Kalenderdatei.
-
-Nicht geprüft: echte Antworten von Claude im Artefakt, echtes Mikrofon, echte Stimme, ein echtes iPhone, ausgeführte Server- und Canva-Aktionen.
+- Speicher: `data/users/<id>/lists/<liste>` in der Artefakt-Datenbank, in den Apps auf dem Gerät, sonst `localStorage`.
+- Fähigkeiten des Artefakts: `sample` (Bilder, Websuche), `mcp`, `db`, `user`, `tts`, `speech`, `dictation`, `microphone`, `downloads`, `ui`.
+- Ein vidIQ-Abruf für TikTok kostet Credits. Ion fragt vorher.
