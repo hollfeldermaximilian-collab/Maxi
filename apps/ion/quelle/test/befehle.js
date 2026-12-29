@@ -5,7 +5,7 @@ const { chromium } = require('playwright'), attrappe = require('./attrappe.js'),
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'de-DE', timezoneId: 'Europe/Berlin' }), p = await c.newPage(), nur = process.argv.slice(2).filter(a => a[0] !== '-')[0], alle = process.argv.includes('-a'), art = process.argv.includes('-o');
   p.on('pageerror', e => console.log('SEITENFEHLER', e.stack.split('\n').slice(0, 3).join(' | ')));
   await p.clock.install({ time: new Date('2026-12-30T14:00:00+01:00') });
-  await c.route(/^https?:/, x => x.abort()); await p.addInitScript(attrappe, {});
+  await c.route(/^https?:/, x => x.abort()); await p.addInitScript(attrappe, F.opt || {});
   await p.goto('file://' + __dirname + '/seite.html'); await p.clock.runFor(1500);
   const r = await p.evaluate(async ({ F, nur, art }) => {
     const O = self.__ion, aus = [], warte = v => Promise.race([v, new Promise((_, n) => self.echtUhr ? 0 : 0)]);

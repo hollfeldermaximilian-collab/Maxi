@@ -13,21 +13,23 @@ const namen=s=>String(s||'').split(' ').map(w=>/^(?:von|vom|der|die|das|dem|den|
 const dativ=s=>s.replace(/\beine (?=Stunde|Minute|Sekunde|Woche)/g,'einer ').replace(/\bein (?=Tag|Monat|Jahr)/g,'einem ').replace(/\b(Tage|Monate|Jahre)\b/g,'$1n');
 function finde(s){const q=ohneArtikel(String(s||'').toLowerCase());if(!q)return[];const fest=NOTRUF[q]||NOTRUF2.find(v=>v[0].test(q))?.slice(1);if(fest)return[{name:fest[0],nummer:fest[1],fest:1}];
  const g=GLEICH.find(a=>a.includes(q))||[q],n=k=>[k.name,...(k.spitz||'').split(',')].map(v=>v.trim().toLowerCase()).filter(Boolean);
- let e=kontakte.items.filter(k=>n(k).some(v=>g.includes(v)));if(e.length)return e;e=kontakte.items.filter(k=>n(k).some(v=>v.split(/[\s-]/).includes(q)||q.length>2&&v.startsWith(q)));if(e.length)return e;
+ let e=alleKontakte().filter(k=>n(k).some(v=>g.includes(v)));if(e.length)return e;e=alleKontakte().filter(k=>n(k).some(v=>v.split(/[\s-]/).includes(q)||q.length>2&&v.startsWith(q)));if(e.length)return e;
  /* Hörfehler: Lisa, Liza, Lissa */
- return q.length>3?kontakte.items.filter(k=>n(k).some(v=>v.split(/[\s-]/).some(w=>w.length>3&&aehnlich(w,q)<=(q.length>6?2:1)))):[]}
+ return q.length>3?alleKontakte().filter(k=>n(k).some(v=>v.split(/[\s-]/).some(w=>w.length>3&&aehnlich(w,q)<=(q.length>6?2:1)))):[]}
 function aehnlich(a,b){if(Math.abs(a.length-b.length)>2)return 9;let v=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const n=[i];for(let j=1;j<=b.length;j++)n[j]=Math.min(v[j]+1,n[j-1]+1,v[j-1]+(a[i-1]===b[j-1]?0:1));v=n}return v[b.length]}
 
 /* Fristen: ein Verzeichnis für alles mit Datum */
 const ARTEN={Termin:1,Vertrag:30,Rechnung:5,Versicherung:45,Fahrzeug:30,Ausweis:60,Garantie:14,Rückgabe:4,Mitgliedschaft:30,Geburtstag:7,Abgabe:7,Wartung:14,Sonstiges:7};
 const faellig=f=>{let d=tagAus(f.datum);if(d&&f.art==='Geburtstag'){const h=tagNull();d=new Date(h.getFullYear(),d.getMonth(),d.getDate());if(d<h)d.setFullYear(d.getFullYear()+1)}return d};
 const fName=f=>f.art==='Geburtstag'&&!/geburtstag/i.test(f.name)?'Geburtstag von '+f.name:f.name;
+const offeneRechnungen=()=>fristen.items.filter(f=>f.art==='Rechnung'&&tagAus(f.datum)).sort((a,b)=>a.datum<b.datum?-1:1);
 const offene=p=>aufgaben.items.filter(a=>!a.erledigt&&(p==null||a.projekt===p));
 /* alles mit Datum an einem Stück, von .. bis */
-function eintraege(von,bis){const L=[];for(const f of fristen.items){const d=faellig(f);if(d&&d>=von&&d<bis)L.push({d,zeit:/T/.test(f.datum),text:fName(f),art:f.art,liste:fristen,v:f})}
+function eintraege(von,bis){const L=[];for(const f of fristen.items){const d=faellig(f);if(d&&d>=von&&d<bis)L.push({d,zeit:/T/.test(f.datum),text:fName(f),art:f.art,liste:fristen,v:f,...(f.dauer?{ende:new Date(+d+f.dauer*6e4)}:{})})}
  for(const a of offene()){const d=tagAus(a.frist);if(d&&d>=von&&d<bis)L.push({d,text:a.text,art:'Aufgabe',liste:aufgaben,v:a})}
- for(const r of erinnerungen.items){if(r.art==='timer'||r.pausiert)continue;const d=new Date(r.faellig);if(d>=von&&d<bis)L.push({d,zeit:true,text:r.text,art:r.art==='wecker'?'Wecker':'Erinnerung',liste:erinnerungen,v:r})}return L.sort((a,b)=>a.d-b.d)}
+ for(const r of erinnerungen.items){if(r.art==='timer'||r.pausiert)continue;const d=new Date(r.faellig);if(d>=von&&d<bis)L.push({d,zeit:true,text:r.text,art:r.art==='wecker'?'Wecker':'Erinnerung',liste:erinnerungen,v:r})}L.push(...fremdIn(von,bis));return L.sort((a,b)=>a.d-b.d)}
 function lage(){const L=[],n=new Date();
+ for(const e of fremdIn(tagNull(),plusTage(tagNull(),2))){const t=inTagen(e.d);if(!e.zeit||+e.d>=+n-36e5)L.push({...e,t,rang:t===0&&e.zeit?0:1})}
  for(const f of fristen.items){const d=faellig(f);if(!d||f.art==='Termin'&&+d<+n-36e5)continue;const t=inTagen(d),v=ARTEN[f.art]??7;if(t<=v&&(t>=0||!/Termin|Geburtstag/.test(f.art)))L.push({d,t,zeit:/T/.test(f.datum),text:fName(f),art:f.art,rang:t<0||f.art==='Termin'&&t===0?0:t<=2?1:2,liste:fristen,v:f})}
  for(const a of offene()){const d=tagAus(a.frist);if(!d)continue;const t=inTagen(d);if(t<=3)L.push({d,t,text:a.text,art:a.projekt||'Aufgabe',rang:t<0?0:t<=1?1:2,liste:aufgaben,v:a})}
  for(const r of erinnerungen.items)if(r.art!=='timer'&&r.faellig>+n&&inTagen(new Date(r.faellig))<=1)L.push({d:new Date(r.faellig),t:inTagen(new Date(r.faellig)),zeit:true,text:r.text,art:r.art==='wecker'?'Wecker':'Erinnerung',rang:1,liste:erinnerungen,v:r});
@@ -49,12 +51,54 @@ const wichtigstes=()=>{const L=lage(),n=mitteilungen.items.filter(m=>m.neu).leng
 const anrede=()=>E.anrede&&!/klartext|rolle_aus/.test(E.modus)?`, ${E.anrede}`:'';
 const gruss=()=>{const h=jetzt().getHours();return h<5?'Zu später Stunde':h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend'};
 
-/* Finanzen */
-const KAT=['Essen','Wohnen','Mobilität','Freizeit','Einkauf','Gesundheit','Bildung','Technik','Reise','Sonstiges','Einnahme'],KATW={Essen:/essen|restaurant|lebensmittel|supermarkt|kaffee|pizza|döner|burger|eis\b|bäcker|mittag|frühstück|rewe|edeka|aldi|lidl|netto|penny/i,Mobilität:/tank|benzin|diesel|bahn|bus\b|taxi|parken|ticket|auto|fahrrad|roller/i,Wohnen:/miete|strom|gas\b|heizung|internet|möbel/i,Freizeit:/kino|konzert|spiel|\bbar\b|sport|fitness|netflix|spotify|party/i,Gesundheit:/arzt|apotheke|zahn|medikament/i,Technik:/server|software|handy|laptop|domain|hosting|computer/i,Bildung:/schule|buch|kurs|uni\b/i,Reise:/hotel|flug|reise|urlaub/i,Einkauf:/kleidung|schuhe|amazon|geschenk/i,Einnahme:/gehalt|lohn|einnahme|taschengeld|bekommen|verdient|verkauft/i};
-const katVon=t=>Object.keys(KATW).find(k=>KATW[k].test(t))||'Sonstiges';
-const monat=()=>{const p=iso(jetzt()).slice(0,7),b=buchungen.items.filter(v=>v.datum?.startsWith(p));return{b,aus:b.filter(v=>v.kat!=='Einnahme').reduce((a,v)=>a+v.betrag,0),ein:b.filter(v=>v.kat==='Einnahme').reduce((a,v)=>a+v.betrag,0),fix:fristen.items.reduce((a,f)=>a+(+f.betrag||0),0)}};
-const budgetSatz=m=>E.budget?m.aus>E.budget?` Das Budget ist um ${euro(m.aus-E.budget)} überschritten.`:` Vom Budget bleiben ${euro(E.budget-m.aus)}.`:'';
-const finanzSatz=()=>{const m=monat(),n=jetzt().toLocaleDateString('de-DE',{month:'long'});return`Im ${n} sind ${euro(m.aus)} Ausgaben gebucht${m.ein?` und ${euro(m.ein)} Einnahmen`:''}.${m.fix?` Dazu laufen Verträge für ${euro(m.fix)} im Monat.`:''}${budgetSatz(m)}`};
+
+/* Vorlieben: gelten beim Eintragen, Vorschlagen und Telefonieren. Nur ausdrücklich Gesagtes wirkt, Vermutetes nicht. */
+const um=(d,h)=>{const x=tagNull(d);x.setMinutes(Math.round(h*60));return x},sagH=h=>uhrS(um(jetzt(),h)),hVon=d=>d.getHours()+d.getMinutes()/60,TTEIL=[['vormittag',6,12],['nachmittag',12,18],['mittag',12,14],['abend',18,24],['nacht',0,6],['früh',5,9]],TERMW=/(?<![\wäöüß])(?:termine?n?|treffen|besprechung\w*|meetings?|verabredung\w*)(?![\wäöüß])/;
+const stundeAus=(s,spaet)=>{const t=alsZiffern(` ${s} `),m=t.match(/(halb )?\b(\d{1,2})(?:[:.](\d\d))?/);if(!m||+m[2]>24)return null;const h=+m[2]+(m[3]||0)/60-(m[1]?.5:0);return h<12&&(spaet||/abend|nachmittag/.test(t))?h+12:h};
+/* „Keine Termine vor neun“, „Freitagnachmittag bleibt frei“, „15 Minuten Puffer“, „Familie hat Vorrang“ */
+function wunschAus(roh){const t=roh.toLowerCase().replace(/[.!„“"]+/g,'').replace(/\s+/g,' ').trim(),nie=/(?<![\wäöüß])(?:kein\w*|nie|niemals|nicht|nichts)(?![\wäöüß])/.test(t),T=TERMW.test(t),U='((?:halb |viertel (?:vor|nach) )?\\S+)(?: uhr)?',L=[];let m,h;
+ if(/^(?:was|wie|wann|wer|wo|warum|wieso|habe?|hab|hast|gibt|ist|sind|kann|darf|soll|ich habe?|ich hab|erinner\w*|streiche?|lösche?|sag|sage)\b|\b(?:diese[nrsm]?|nächste[nrsm]?|heute|gestern)\b|übermorgen|(?<!am )\bmorgen\b/.test(t))return null;
+ if(m=t.match(/^(?:die |meine |mein |der )?(.+?) (?:hat|haben|geht|gehen|kommt|kommen|steht)(?: (?:bei mir|für mich|immer|stets|grundsätzlich))* (?:vorrang|vor|zuerst|an erster stelle|(?:oberste |höchste )?priorität)$/))return m[1].split(' ').length>3?null:[{art:'vorrang',wer:m[1]}];
+ if(/puffer/.test(t)||T&&/\b(?:luft|abstand|pause)\b/.test(t)){const d=dauerAus(' '+t);if(d&&d.ms<=72e5)return[{art:'puffer',min:Math.round(d.ms/6e4)}]}
+ const tage=[...t.matchAll(/(?:sonn|mon|diens|mittwoch|donners|frei|sams)(?:tag)?/g)].map(m=>TAGE.indexOf(m[0])).filter(i=>i>=0);if(/wochenende/.test(t))tage.push(6,0);if(/werktag|unter der woche/.test(t))tage.push(1,2,3,4,5);
+ const teil=TTEIL.find(v=>t.includes(v[0])),halten=/\b(?:bleib\w*|halt\w*|lass\w*|immer|grundsätzlich|stets|soll\w*)\b.*\bfrei\b|\bfrei(?:halten|lassen|gehalten)\b/.test(t),sperre=nie&&T,nenn=(v,b)=>{const g=tage.length===2&&tage[0]===6?'Das Wochenende':tage.length===1?`Der ${gross(TAGE[tage[0]])}${teil?teil[0]:''}`:teil?`Der ${gross(teil[0])}`:'';return v==null?g||'Diese Zeit':`${g?g.replace(teil?.[0]||'\n','')+' ':'Die Zeit '}${b>=24?'ab '+sagH(v):`von ${sagH(v).replace(' Uhr','')} bis ${sagH(b)}`}`};
+ if((sperre||halten||/mittagspause/.test(t))&&(m=t.match(new RegExp(`(?:zwischen|von) ${U} (?:und|bis) ${U}`)))){const a=stundeAus(m[1]),b=stundeAus(m[2]);if(a!=null&&b!=null){const e=b<=a?b+12:b;return[{art:'frei',tage,von:a,bis:e,name:nenn(a,e)}]}}
+ if((sperre&&(m=t.match(new RegExp(`(?<![\\wäöüß])vor ${U}`)))||T&&(m=t.match(new RegExp(`(?:erst|frühestens|nur)(?: wieder)? (?:ab|nach) ${U}`))))&&(h=stundeAus(m[1]))!=null)L.push({art:'nichtVor',h,...(tage.length?{tage}:{})});
+ if((sperre&&(m=t.match(new RegExp(`(?<![\\wäöüß])nach ${U}`)))||T&&(m=t.match(new RegExp(`(?:höchstens|spätestens|nur) bis ${U}`))))&&(h=stundeAus(m[1],1))!=null)L.push({art:'nichtNach',h,...(tage.length?{tage}:{})});
+ if(L.length)return L;
+ if(halten&&(m=t.match(new RegExp(`(?:ab|nach) ${U}`)))&&(h=stundeAus(m[1]))!=null)return[{art:'frei',tage,von:h,bis:24,name:nenn(h,24)}];
+ if((halten||sperre&&/s\b|\bam\b/.test(t))&&(tage.length||teil))return[{art:'frei',tage,von:teil?.[1]??0,bis:teil?.[2]??24,name:nenn()}];return null}
+const wuensche=()=>gedaechtnis.items.filter(v=>v.regeln&&v.sicher!==false).flatMap(v=>v.regeln.map(r=>({...r,id:v.id,text:v.text}))),amWunsch=(r,d)=>!r.tage?.length||r.tage.includes(d.getDay()),pufferMin=()=>Math.max(0,...wuensche().filter(r=>r.art==='puffer').map(r=>r.min));
+/* was gegen eine Vorliebe verstößt, als Sätze */
+function verstoss(d,dauer=60,R=wuensche()){const h=hVon(d),e=h+dauer/60,s=[];for(const r of R){if(!amWunsch(r,d))continue;if(r.art==='nichtVor'&&h<r.h)s.push(`Vor ${sagH(r.h)} wollten Sie keine Termine.`);else if(r.art==='nichtNach'&&e>r.h)s.push(`Nach ${sagH(r.h)} wollten Sie keine Termine.`);else if(r.art==='frei'&&h<r.bis&&e>r.von)s.push(`${r.name} sollte frei bleiben.`)}return s}
+/* Termine mit Uhrzeit, eigene und die aus dem Kalender */
+const belegt=(von,bis,ohne)=>eintraege(plusTage(von,-1),bis).filter(e=>e.zeit&&e.art==='Termin'&&e.v.id!==ohne).map(e=>({name:e.text,d:e.d,ende:e.ende||new Date(+e.d+(e.v.dauer||60)*6e4),e})).filter(b=>b.ende>von&&b.d<bis);
+const geht=(d,dauer,ohne)=>{const p=pufferMin()*6e4;return+d>Date.now()&&!verstoss(d,dauer).length&&!belegt(new Date(+d-p),new Date(+d+dauer*6e4+p),ohne).length};
+/* der nächstliegende freie Zeitpunkt: erst derselbe Tag, dann dieselbe Uhrzeit an den nächsten Tagen */
+function besserFuer(d,dauer,ohne){if(+d<Date.now())return;for(let i=1;i<=22;i++)for(const s of[1,-1]){const x=new Date(+d+s*i*18e5),h=hVon(x);if(inTagen(x)===inTagen(d)&&h>=7&&h+dauer/60<=21&&geht(x,dauer,ohne))return x}for(let i=1;i<15;i++){const x=plusTage(d,i);if((d.getDay()%6===0||x.getDay()%6)&&geht(x,dauer,ohne))return x}}
+const VERWANDT=/(?<![\wäöüß])(?:familie|eltern|papa|mama|vater|mutter|oma|opa|bruder|schwester|geschwister|kind(?:er)?|sohn|tochter|tante|onkel|cousine?|geburtstag)(?![\wäöüß])/i,hatVorrang=(wer,n)=>/familie/i.test(wer)?VERWANDT.test(n):n.toLowerCase().includes(wer.toLowerCase());
+/* Überschneidung, zu wenig Puffer, Vorlieben: was dagegen spricht und was besser ginge */
+function einwand(name,d,dauer=60,ohne){const p=pufferMin(),ende=new Date(+d+dauer*6e4),nah=belegt(new Date(+d-p*6e4),new Date(+ende+p*6e4),ohne),eng=nah.filter(x=>x.d<ende&&x.ende>d),x=nah.find(x=>!eng.includes(x)),s=[];let vor=false;
+ if(eng.length)s.push(`Zur gleichen Zeit liegt dort bereits ${aufzaehl(eng.slice(0,3).map(x=>x.name))}.`);
+ for(const r of eng.length?wuensche().filter(r=>r.art==='vorrang'):[]){const ich=hatVorrang(r.wer,name),er=eng.find(x=>hatVorrang(r.wer,x.name));if(ich&&!er){vor=true;s.push(`${gross(r.wer)} hat bei Ihnen Vorrang, also müsste ${eng[0].name} weichen.`)}else if(er&&!ich)s.push(`${gross(r.wer)} hat bei Ihnen Vorrang.`)}
+ if(x&&!eng.length){const m=Math.round((x.d>=ende?x.d-ende:d-x.ende)/6e4);s.push(`${x.d>=ende?'Bis':'Nach'} ${x.name} ${m===1?'bliebe nur eine Minute':m?`blieben nur ${m} Minuten`:'bliebe keine Luft'}, gewünscht sind ${p} Minuten Puffer.`)}
+ s.push(...new Set(verstoss(d,dauer)));return s.length?{text:' '+s.join(' '),besser:vor?null:besserFuer(d,dauer,ohne)}:null}
+/* freie Blöcke eines Tages */
+function luecken(tag,ab=9,bis=18,min=30){const p=pufferMin()*6e4;let L=[[+um(tag,ab),+um(tag,bis)]];const weg=(a,b)=>{L=L.flatMap(([x,y])=>b<=x||a>=y?[[x,y]]:[[x,a],[b,y]]).filter(([x,y])=>y-x>=min*6e4)};weg(0,Math.ceil(Date.now()/9e5)*9e5);
+ for(const b of belegt(tagNull(tag),plusTage(tagNull(tag),1)))weg(+b.d-p,+b.ende+p);for(const r of wuensche())if(amWunsch(r,tag)){if(r.art==='nichtVor')weg(0,+um(tag,r.h));if(r.art==='nichtNach')weg(+um(tag,r.h),1e15);if(r.art==='frei')weg(+um(tag,r.von),+um(tag,r.bis))}return L.map(([a,b])=>[new Date(a),new Date(b)])}
+const tageAb=(von,n,we)=>[...Array(n)].map((_,i)=>plusTage(tagNull(von),i)).filter(d=>d>=tagNull()&&(we||d.getDay()%6));
+function freieZeiten(von,tage,dauer=60,anzahl=3,{ab=9,bis=18,we=false}={}){const L=[];for(const t of tageAb(von,tage,we)){let n=0;for(const[a,b]of luecken(t,ab,bis,dauer)){if(n++>1)break;L.push(a)}if(L.length>=anzahl)break}return L.slice(0,anzahl)}
+/* „Wann habe ich Zeit?“ */
+function wannZeit(s){const z=zeitraum(s),d=datumAus(s),du=dauerAus(' '+s),dauer=du&&du.ms>=9e5&&du.ms<=432e5?Math.round(du.ms/6e4):30,T=TTEIL.find(v=>s.toLowerCase().includes(v[0]))||(/abends/i.test(s)?TTEIL[3]:null),ab=T?Math.max(T[1],8):9,bis=T?Math.min(T[2],22):18;
+ const tage=z?tageAb(z[0],z[1],z[1]===2):d.d&&!/^\s*(?:für )?\d/.test(s)?[tagNull(d.d)]:tageAb(tagNull(),7),L=[];for(const t of tage){const l=luecken(t,ab,bis,dauer);if(!l.length)continue;const w=l.map(([a,b])=>{const x=hVon(a)<=ab,y=hVon(b)>=bis||hVon(b)===0;return x&&y?T?`den ganzen ${gross(T[0])}`:'den ganzen Tag':y?'ab '+uhrS(a):x?'bis '+uhrS(b):`von ${uhrS(a).replace(' Uhr','')} bis ${uhrS(b)}`});L.push(`${amTag(t).replace(/^am /,'')} ${aufzaehl(w)}`);if(L.length>3)break}
+ thema={zeit:Date.now(),f:r=>wannZeit(r)};const eng=wuensche().length?' Ihre Vorlieben sind berücksichtigt.':'';if(!L.length)return`Da ist nichts frei${dauer>30?`, jedenfalls keine ${sagDauer(dauer*6e4)}`:''}.${eng}`;return`Frei sind ${aufzaehl(L)}.${eng}`}
+/* Vorliebe festhalten, Widersprüche ansprechen */
+function vorliebeDazu(text,regeln){const W=wuensche(),satzV=satz(gross(text)),gleich=(a,b)=>a.art===b.art&&JSON.stringify([a.h,a.min,a.wer,a.tage,a.von,a.bis])===JSON.stringify([b.h,b.min,b.wer,b.tage,b.von,b.bis]);
+ if(regeln?.length&&regeln.every(r=>W.some(w=>gleich(w,r))))return'Das gilt bereits.';
+ const alt=[...new Set(W.filter(w=>regeln?.some(r=>r.art===w.art&&/^nicht|puffer/.test(r.art)&&String(r.tage||'')===String(w.tage||''))).map(w=>w.id))].map(id=>gedaechtnis.items.find(v=>v.id===id)),tu=()=>{alt.forEach(v=>gedaechtnis.loesche(v.id));const v=gedaechtnis.setze({text:satzV.slice(0,300),vorliebe:true,sicher:true,...(regeln?.length?{regeln}:{})});merkZuletzt('notiz',gedaechtnis,v);
+  const schon=regeln?.length?belegt(jetzt(),plusTage(jetzt(),30)).filter(b=>verstoss(b.d,(b.ende-b.d)/6e4,regeln).length):[];return`Gilt ab jetzt.${schon.length?` Mit einer Einschränkung: ${aufzaehl(schon.slice(0,2).map(b=>`${b.name} ${wannSatz(b.d)}`))} ${schon.length===1?'passt':'passen'} nicht mehr dazu.`:''}`};
+ return alt.length?fragJa(`Bisher gilt: „${alt[0].text.replace(/\.$/,'')}“. Soll das Neue an seine Stelle treten?`,tu,'Dann bleibt es beim Alten.'):tu()}
+const vorliebenListe=()=>gedaechtnis.items.filter(v=>v.vorliebe||v.regeln).map(v=>({id:v.id,text:v.text,weg:()=>{merkGeloescht(gedaechtnis,v);gedaechtnis.loesche(v.id)}}));
 
 /* Rechner ohne eval */
 function rechne(s){s=alsZiffern(' '+s.toLowerCase()+' ').replace(/(\d)\.(?=\d{3}\b)/g,'$1').replace(/(\d),(?=\d)/g,'$1.');let m;
@@ -87,7 +131,9 @@ function rechneUm(t){const g=halbe(' '+t+' ').trim();let m=g.match(new RegExp(`^
 const WELT={'new york':'America/New_York',washington:'America/New_York',boston:'America/New_York',miami:'America/New_York',toronto:'America/Toronto',montreal:'America/Toronto',chicago:'America/Chicago',houston:'America/Chicago',dallas:'America/Chicago',denver:'America/Denver','los angeles':'America/Los_Angeles','san francisco':'America/Los_Angeles',seattle:'America/Los_Angeles','las vegas':'America/Los_Angeles',kalifornien:'America/Los_Angeles',vancouver:'America/Vancouver',hawaii:'Pacific/Honolulu',alaska:'America/Anchorage','mexiko-stadt':'America/Mexico_City',mexiko:'America/Mexico_City','são paulo':'America/Sao_Paulo','sao paulo':'America/Sao_Paulo','rio de janeiro':'America/Sao_Paulo',brasilien:'America/Sao_Paulo','buenos aires':'America/Argentina/Buenos_Aires',argentinien:'America/Argentina/Buenos_Aires',lima:'America/Lima',bogota:'America/Bogota',santiago:'America/Santiago',london:'Europe/London',england:'Europe/London',dublin:'Europe/Dublin',irland:'Europe/Dublin',lissabon:'Europe/Lisbon',portugal:'Europe/Lisbon',madrid:'Europe/Madrid',spanien:'Europe/Madrid',mallorca:'Europe/Madrid',teneriffa:'Atlantic/Canary','gran canaria':'Atlantic/Canary',paris:'Europe/Paris',frankreich:'Europe/Paris',rom:'Europe/Rome',italien:'Europe/Rome',wien:'Europe/Vienna',zürich:'Europe/Zurich',amsterdam:'Europe/Amsterdam',athen:'Europe/Athens',griechenland:'Europe/Athens',istanbul:'Europe/Istanbul',türkei:'Europe/Istanbul',antalya:'Europe/Istanbul',kiew:'Europe/Kyiv',moskau:'Europe/Moscow',russland:'Europe/Moscow',helsinki:'Europe/Helsinki',stockholm:'Europe/Stockholm',kairo:'Africa/Cairo',ägypten:'Africa/Cairo',kapstadt:'Africa/Johannesburg',südafrika:'Africa/Johannesburg',nairobi:'Africa/Nairobi',lagos:'Africa/Lagos',marokko:'Africa/Casablanca',dubai:'Asia/Dubai',teheran:'Asia/Tehran',iran:'Asia/Tehran',israel:'Asia/Jerusalem','tel aviv':'Asia/Jerusalem',mumbai:'Asia/Kolkata',delhi:'Asia/Kolkata',indien:'Asia/Kolkata',bangkok:'Asia/Bangkok',thailand:'Asia/Bangkok',vietnam:'Asia/Ho_Chi_Minh',singapur:'Asia/Singapore',bali:'Asia/Makassar',jakarta:'Asia/Jakarta','hongkong':'Asia/Hong_Kong',peking:'Asia/Shanghai',shanghai:'Asia/Shanghai',china:'Asia/Shanghai',seoul:'Asia/Seoul',südkorea:'Asia/Seoul',tokio:'Asia/Tokyo',tokyo:'Asia/Tokyo',japan:'Asia/Tokyo',sydney:'Australia/Sydney',melbourne:'Australia/Melbourne',australien:'Australia/Sydney',perth:'Australia/Perth',auckland:'Pacific/Auckland',neuseeland:'Pacific/Auckland',berlin:'Europe/Berlin',deutschland:'Europe/Berlin'};
 function weltzeit(o){const z=WELT[o.toLowerCase().replace(/^der\s+/,'')];if(!z)return null;const J=jetzt(),t=J.toLocaleString('de-DE',{timeZone:z,weekday:'long',hour:'numeric',minute:'2-digit',hour12:false}).replace(/\s*Uhr/,''),[w,u]=t.split(/,?\s+(?:um\s+)?/),s=u.replace(/^0/,'').replace(/:00$/,''),h=J.toLocaleDateString('de-DE',{weekday:'long'});return`In ${namen(o)} ist es ${s} Uhr${w!==h?`, dort ist ${w}`:''}.`}
 
-/* Vorgänge: alles, was nach außen geht, mit ehrlichem Stand */
-const VSTAND={wartet:'Wartet auf Sie',uebergeben:'Übergeben, Ergebnis offen',bestaetigt:'Von Ihnen bestätigt'};
-const vorgang=t=>vorgaenge.setze({text:t,status:'wartet'});
-const uebergib=v=>{const a=vorgaenge.items.find(q=>q.id===v.id)||v;if(a.status!=='bestaetigt'){vorgaenge.setze({...a,status:'uebergeben',wann:Date.now()});notiere('Übergeben: '+a.text)}};
+/* Vorgänge: was nach außen geht und noch offen ist. Ist es abgeschlossen, steht es nur noch im Protokoll. */
+const VSTAND={wartet:'Wartet auf Sie',uebergeben:'Übergeben, nicht bestätigt',bestaetigt:'Von Ihnen bestätigt'};
+const vorgang=(text,art='')=>{const v=vorgaenge.setze({text,art,status:'wartet'});notiere(text,art,'liegt bereit',v.id);return v};
+const uebergib=v=>{const a=vorgaenge.items.find(q=>q.id===v.id)||v;if(a.status!=='bestaetigt'){vorgaenge.setze({...a,status:'uebergeben',wann:Date.now()});notiere(a.text,a.art||'','übergeben, nicht bestätigt',a.id)}};
+/* gesendet, erledigt, abgebrochen, gescheitert */
+const schliesse=(v,s)=>{vorgaenge.loesche(v.id);notiere(v.text,v.art||'',s,v.id)};

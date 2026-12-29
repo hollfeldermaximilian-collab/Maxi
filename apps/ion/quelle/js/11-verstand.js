@@ -11,7 +11,7 @@ async function nachsehen(q,label){setz('denkt',label);strom?.zwischen(label+'.')
 const wetterSatz=async sig=>{if(!sample||!grenzen.webSearch||!E.ort||E.stufe<1)return'';const r=await sample(`Heute ist ${lang(jetzt())}. Wetter heute in ${E.ort}: ein kurzer gesprochener Satz mit Höchsttemperatur und Regen, ohne Einleitung, ohne Quellen.`,{webSearch:true,cache:false,effort:'low',signal:sig});funde.push(...r.sources||[]);return sauber(r.text).trim()};
 
 /* Ein Wortwechsel: erst das Bordwissen, dann Claude */
-async function frage(text,o={}){text=String(text||'').trim();const bild=bildDatei;if(!text&&!bild)return;if(dolmetsch&&!bild&&!o.f)return uebertrage(text);
+async function frage(text,o={}){text=String(text||'').trim();const bild=bildDatei;if(!text&&!bild)return;if(telefonat&&!bild&&!o.f)return telefonat.gehoert(text);if(dolmetsch&&!bild&&!o.f)return uebertrage(text);
  halt();const n=nr;bildDatei=null;$('foto').classList.remove('an');text=text||'Was ist auf diesem Bild zu sehen?';
  const d0=dialog,k0=[...$('log').querySelectorAll('.karte')],t0=$('tat').firstChild;uhrAnzeige=null;neuerZug(text,bild&&URL.createObjectURL(bild));funde=[];offenerRest='';
  const M=strom=mund(n,zug.u),da=()=>n===nr,aufraeumen=()=>{const bleibt=dialog&&dialog===d0;if($('tat').firstChild===t0&&t0){if(bleibt){if(!$('log').querySelector('.karte'))$('log').append(...k0)}else tat()}};
