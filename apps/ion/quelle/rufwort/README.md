@@ -1,0 +1,52 @@
+# „Hey Ion“ auf dem Gerät
+
+Erkennt das Rufwort, ohne dass vorher ein Ton das Gerät verlässt. Eine Rechnung für alle: `ruf.c` läuft im Browser als WebAssembly und in den Apps direkt. Keine fremde Bibliothek, kein Dienst, nichts wird abgelegt.
+
+Das Modell schlägt nur vor. Erst wenn auch der Text der Spracherkennung mit „Hey Ion“ beginnt, darf Ion etwas zeigen oder sagen. So bleibt ein falscher Vorschlag ohne Folgen im Raum.
+
+## Dateien
+
+| Datei | Zweck |
+| --- | --- |
+| `ruf.c`, `ruf.h` | Rechenkern: Ton hinein, Ruf heraus |
+| `ruf.wasm` | derselbe Kern für den Browser, gebaut mit `bauen.sh` |
+| `ruf-arbeiter.js` | Tonfaden und Arbeiter für den Browser, Baustein dazu: `../js/13-rufwort.js` |
+| `Rufwort.swift` | Baustein für Mac und iPhone |
+| `kopf.json` | die selbst gelernten Gewichte und die beiden Schwellen |
+| `holen.py` | lädt Googles Merkmalsnetz, prüft es und legt alles zum Ausliefern bereit |
+| `lernen.py` und die übrigen `.py` | Lernen und Messen, nur nötig, wenn das Modell neu entstehen soll |
+
+## Bereitstellen
+
+```sh
+python3 -I holen.py          # schreibt nach aus/, braucht nur Python 3.8
+```
+
+- **Webseite:** `aus/rufwort/ruf.wasm` und `aus/rufwort/ruf-arbeiter.js` als `rufwort/…` neben `index.html` ausliefern. Die Gewichte stecken in `ruf.wasm`, weil der Seitendienst die Endung `.bin` ablehnt. Die Seite braucht die Fähigkeiten `microphone` und `speech`.
+- **Apps:** `aus/ruf.bin` ins Bündel, `ruf.c`, `ruf.h` und `Rufwort.swift` übersetzen. Aufruf und Beispiel stehen im Kopf der Swift-Datei.
+
+`holen.py` nennt die Prüfsummen und vergleicht `ruf.bin` mit dem Eintrag in `kopf.json`.
+
+## Messwerte
+
+**Zwischenstand.** Das Lernen läuft noch, die Messung an unberührten Stimmen und Aufnahmen steht aus. Am Einstellteil (925 Rufe, 2,5 Stunden echte Sprache, 1531 Verwechslungen) erkennt dieser Kopf 91 % der Rufe in klarer Umgebung und 62 % über alle Umgebungen; bei 7 bis 9 % der absichtlich ähnlichen Rufe („Hey Leon“) schlägt er falsch an. Deshalb gilt die Gegenprobe am Text.
+
+## Herkunft und Lizenzen
+
+- **Merkmalsnetz:** `speech_embedding` von Google, Apache-2.0 ([Beschreibung](https://arxiv.org/abs/2002.01322)). Geladen wird die ONNX-Fassung aus openWakeWord v0.5.1, erkannt an SHA-256 `70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f`. Die fertigen Rufwortmodelle von openWakeWord stehen unter CC BY-NC-SA und werden nicht verwendet.
+- **Eigene Gewichte** (`kopf.json`): mit `lernen.py` entstanden, frei nutzbar unter Apache-2.0.
+- **Gelernt an künstlichen Stimmen**, niemand wird nachgeahmt: Piper mit den Stimmen libritts_r und vctk (CC BY 4.0), kerstin, thorsten und thorsten_emotional (CC0), eva_k (M-AILABS, frei), Supertonic 3 (Beispielcode MIT, Modell OpenRAIL-M) und Kokoro (Apache-2.0). Nur zum Prüfen dienten karlsson und ramona (M-AILABS) sowie miro und dii (CC BY-NC-SA, nicht im Modell).
+- **Gelernt an echter Sprache:** FLEURS (Google) und Multilingual Spoken Words Corpus (MLCommons), Geräusche aus Speech Commands v0.02 (Google), alle CC BY 4.0. Keine dieser Aufnahmen liegt im Repo.
+
+## Neu lernen
+
+1. `sammeln.py`: freie Sprachsammlungen holen und zurechtlegen
+2. `erzeugen.py`: künstliche Stimmen sprechen „Hey Ion“ und alles, was so ähnlich klingt (`saetze.py`, `lautschrift.py`)
+3. `fuegen.py`: echte Einzelwörter zu „Hey Ion“ und zu Verwechslungen zusammensetzen
+4. `reihen.py`: alles in Räume, Geräusch, Stimmengewirr und Musik stellen (`mischen.py`) und in Merkmale verwandeln (`merkmale.py`)
+5. `lernen.py`: lernen, an „wahl“ einstellen, `kopf.json` ausgeben
+6. `pruefen.py`: den fertigen Kern mit Stimmen und Aufnahmen messen, die beim Lernen nicht vorkamen; `vergleich.py` prüft ihn gegen die Vorlage
+
+## Grenzen
+
+Mit einem echten Mikrofon und einem echten Menschen ist nichts davon erprobt.
