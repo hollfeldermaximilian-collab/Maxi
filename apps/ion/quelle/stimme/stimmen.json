@@ -1,0 +1,13 @@
+{
+ "stimmen": [
+  {"name": "Ion", "klang": {"9": 0.5, "8": 0.5}},
+  {"name": "Ion, tiefer", "klang": {"9": 0.7, "8": 0.3}, "hoehe": 0.95},
+  {"name": "Ion, wärmer", "klang": {"6": 0.5, "8": 0.5}, "hoehe": 0.97, "waerme": [2.5, -2]}
+ ],
+ "rechnen": {
+  "gut": {"schritte": 5, "kurve": 0.5, "kraft": 3, "fuehrung": [0, 1, 2]},
+  "schnell": {"schritte": 4, "kurve": 0.5, "kraft": 3, "fuehrung": [0, 1, 2]},
+  "eilig": {"schritte": 4, "kurve": 0.5, "kraft": 3, "fuehrung": [0, 1]},
+  "app": {"schritte": 8, "tempo": 1}
+ }
+}
