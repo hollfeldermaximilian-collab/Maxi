@@ -34,6 +34,11 @@ workflows:
           key="$HOME/strivon-keys/AuthKey_${ASC_KEY_ID}.p8"
           umask 077
           printf '%s\n' "$ASC_KEY_P8" > "$key"
+          # Als Datei hochgeladen oder base64 eingefügt: entschlüsseln
+          if ! grep -q "PRIVATE KEY" "$key"; then
+            dec=$(tr -d ' \r\n\t' < "$key" | base64 --decode 2>/dev/null || true)
+            case "$dec" in *"PRIVATE KEY"*) printf '%s\n' "$dec" > "$key";; esac
+          fi
           if ! grep -qx -- "-----BEGIN PRIVATE KEY-----" "$key"; then
             body=$(tr -d ' \r\n\t' < "$key" | sed -e 's/-----BEGINPRIVATEKEY-----//' -e 's/-----ENDPRIVATEKEY-----//')
             { echo "-----BEGIN PRIVATE KEY-----"; echo "$body" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$key"
