@@ -11,7 +11,7 @@ const bild = async n => { if (mitBild) { fs.mkdirSync(ordner, { recursive: true 
 const vor = (s = 2.5) => an(s => { const k = __ion.KERN; for (let i = 0; i < s * 60; i++) { k.ort(1 / 60); k.takt(1 / 60) } }, s);
 async function neu(w = 1440, h = 900, { opt = {}, vorher, mehr } = {}) {
   await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: w, height: h }, hasTouch: w < 1000, isMobile: w < 1000, ...mehr }); p = await c.newPage(); p.setDefaultTimeout(6000);
-  p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); p.on('console', m => /error|warning/.test(m.type()) && !/Failed to load|ERR_FAILED|net::|GPU stall|GL Driver|GroupMarker|willReadFrequently/.test(m.text()) && ok('Konsole', false, m.text()));
+  p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); p.on('console', m => /error|warning/.test(m.type()) && !/Failed to load|ERR_FAILED|net::|GPU stall|GL Driver|GroupMarker/.test(m.text()) && ok('Konsole', false, m.text()));
   await c.route(/^https?:/, x => mitBild && /fonts\.g/.test(x.request().url()) ? x.continue() : x.abort()); await p.addInitScript(attrappe, opt); if (vorher) await p.addInitScript(vorher); await p.goto(seite); await pause(700); await vor()
 }
 const FORMEN = {
@@ -150,8 +150,8 @@ const T = {
   },
   /* ohne WebGL zeichnet eine 2D-Leinwand dieselbe Wolke */
   async ausweich() {
-    await neu(1440, 900, { vorher: () => { try { localStorage.setItem('ion.ohnegl', '1') } catch { } } }); const zaehl = () => an(() => { const k = __ion.KERN; k.male(); const c = document.getElementById('bild'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4)if (d[i] > 40) n++; return n / (d.length / 4) }); ok('kein WebGL, trotzdem ein Kern', await an(() => __ion.KERN.gl === false) && await zaehl() > .005, await zaehl()); await bild('ohnegl-ruhe');
-    for (const f of ['suche', 'wetter', 'kalender', 'person', 'zahl', 'rang']) { await an(([f, d]) => __ion.holo(f, d), [f, FORMEN[f]]); await vor(1.6); ok(`2D ${f}`, await an(() => document.body.dataset.h) === f && await zaehl() > .004, await zaehl()); await bild('ohnegl-' + f) } await an(() => __ion.holoWeg()); await vor(1.6); ok('2D zurück zum Kern', await zaehl() > .005)
+    await neu(1440, 900, { vorher: () => { try { localStorage.setItem('ion.ohnegl', '1') } catch { } } }); const zaehl = () => an(() => { const k = __ion.KERN; k.male(); const c = document.getElementById('bild'), l = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); l.canvas.width = c.width; l.canvas.height = c.height; l.drawImage(c, 0, 0); const d = l.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4)if (d[i] > 40) n++; return n / (d.length / 4) }); ok('kein WebGL, trotzdem ein Kern', await an(() => __ion.KERN.gl === false) && await zaehl() > .01, await zaehl()); await bild('ohnegl-ruhe');
+    for (const f of ['suche', 'wetter', 'kalender', 'person', 'zahl', 'rang']) { await an(([f, d]) => __ion.holo(f, d), [f, FORMEN[f]]); await vor(1.6); ok(`2D ${f}`, await an(() => document.body.dataset.h) === f && await zaehl() > .004, await zaehl()); await bild('ohnegl-' + f) } await an(() => __ion.holoWeg()); await vor(1.6); ok('2D zurück zum Kern', await zaehl() > .01)
   },
   /* wer keine Bewegung will, bekommt ruhige Bilder und kann alles bedienen */
   async ruhig() {
