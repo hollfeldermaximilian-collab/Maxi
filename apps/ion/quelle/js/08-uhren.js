@@ -78,17 +78,19 @@ async function tagesText(sofort){const offen=sofort&&!kannHuelle('wetter.lesen')
  if(faell.length)s.push(`Fällig ${faell.length===1?'ist':'sind'} ${aufzaehl(faell.slice(0,4).map(e=>e.text+(e.t<0?`, ${sagTag(e.d)}`:'')))}.`);
  if(geb.length)s.push(`${aufzaehl(geb.slice(0,3).map(g=>g[0]))} ${geb.length===1?'hat':'haben'} ${geb.every(g=>!g[1])?'heute':geb.every(g=>g[1])?'morgen':'heute und morgen'} Geburtstag.`);
  else{const m=eintraege(plusTage(T,1),plusTage(T,2)).find(e=>e.art==='Termin'),n=mitteilungen.items.filter(v=>v.neu&&!/^tagesbericht/.test(v.id)).length;if(!heute.length&&m)s.push(`Morgen beginnt es mit ${mitZeit(m)}.`);else if(n)s.push(n===1?'Eine Mitteilung ist neu.':`${n} Mitteilungen sind neu.`)}
- return{text:s.slice(0,5).join(' '),heute,offen:offen&&!!E.ort}}
+ return{text:s.slice(0,5).join(' '),wetter:w&&wetterBild,offen:offen&&!!E.ort}}
+/* dazu das Bild: Wetter, Plan und Offenes nebeneinander */
+const tagBild=w=>tagAnsicht({wetter:w?{lage:wetterForm(w[0])||w[0],...(w[1]!=null&&w[1]!==''&&isFinite(w[1])?{grad:+w[1]}:{}),ort:w[2]}:null});
 /* wer ihn auch auslöst: für heute ist er damit erledigt */
 function berichtFertig(t,neu){const id='tagesbericht-'+tagHeute();mitteilungen.items.filter(m=>/^tagesbericht-/.test(m.id)&&m.id!==id).slice(0,-2).forEach(m=>mitteilungen.loesche(m.id));if(!mitteilungen.alle.some(m=>m.id===id))mitteilungen.setze({id,text:t,quelle:'Tagesbericht',rang:2,neu:!!neu,fach:''});leg('bericht',tagHeute());if(kannHuelle('tag.gemeldet'))huelle.tu('tag.gemeldet',{tag:tagHeute()}).catch(()=>{})}
 /* Text zeigen, ohne zu sprechen */
 function zeige(t){halt();neuerZug('');tat();letzteAntwort=t;$('ansage').textContent=t;zug.u.setz(t);zug.u.alles();setz('ruhe')}
 const ortFrage=()=>{if(E.ort||kannHuelle('wetter.lesen')||lies('ortfrage',0)||!grenzen.webSearch)return'';leg('ortfrage',1);return'Für das Wetter fehlt mir noch Ihr Ort. Welcher ist es?'},ortAntwort=()=>fragText('Welcher Ort?',x=>{if(/^(?:guten|hallo|hi|hey|moin|danke|ja|gut|okay?|später|egal|weiß|keine|tagesbericht|lagebericht|\w*briefing|überblick|was|wie|wer|wann|wo|warum|ruf|schreib|stell|setz|timer|erinner\w*|spiel|mach|zeig|öffne|lies|sag|stopp|halt)\b/i.test(x)||x.split(' ').length>5)return bord1(klar(x),x)??'Gut, das hat Zeit.';E.ort=gross(x.replace(/^(?:ich (?:bin|wohne|lebe) )?(?:in|aus|für)\s+/i,'').replace(/[.!]$/,''));sichere();return wetter('wetter heute')},1);
-async function tagesbericht({laut=true}={}){const{text,heute}=await tagesText();let t=text;const frei1=B.z==='ruhe'&&!dialog&&!frei&&!('b'in B),o=laut?ortFrage():'';if(o)t+=' '+o;berichtFertig(text,!frei1);chat.merke({t:Date.now(),i:'',e:text});if(heute[0])holo('kalender',{datum:heute[0].d,titel:heute[0].text});
- if(!laut){if(frei1)zeige(t);else toast('Ihr Tagesbericht liegt bereit.','Ansehen',()=>blatt('Mitteilungen'));return t}
+async function tagesbericht({laut=true}={}){const{text,wetter:w}=await tagesText();let t=text;const frei1=B.z==='ruhe'&&!dialog&&!frei&&!('b'in B),o=laut?ortFrage():'';if(o)t+=' '+o;berichtFertig(text,!frei1);chat.merke({t:Date.now(),i:'',e:text});const bild=()=>{if(frei1)tagBild(w)};
+ if(!laut){if(frei1){zeige(t);bild()}else toast('Ihr Tagesbericht liegt bereit.','Ansehen',()=>blatt('Mitteilungen'));return t}
  /* im Browser gibt es vor dem ersten Tipp keinen Ton: zeigen und beim ersten Tipp vorlesen */
- if(!huelle&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){if(!frei1)return t;zeige(t);const n=nr,g=e=>{const k=e.target.closest?.('button,a,input,textarea,select');if(k&&!/^(?:sprich|mikro|knopf|kern)$/.test(k.id))return weg();weg();if(nr!==n)return;e.preventDefault();e.stopPropagation();antworte(t,!!k);if(o)ortAntwort()},weg=()=>{document.removeEventListener('click',g,true);clearTimeout(u)},u=setTimeout(weg,18e5);document.addEventListener('click',g,true);return t}
- ansage(t,o?ortAntwort:null,true);return t}
+ if(!huelle&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){if(!frei1)return t;zeige(t);bild();const n=nr,g=e=>{const k=e.target.closest?.('button,a,input,textarea,select');if(k&&!/^(?:sprich|mikro|knopf|kern)$/.test(k.id))return weg();weg();if(nr!==n)return;e.preventDefault();e.stopPropagation();antworte(t,!!k);bild();if(o)ortAntwort()},weg=()=>{document.removeEventListener('click',g,true);clearTimeout(u)},u=setTimeout(weg,18e5);document.addEventListener('click',g,true);return t}
+ ansage(t,o?ortAntwort:null,true);bild();return t}
 let berichtLauf=null;
 function tagBeginnt({leise}={}){if(E.tagesbericht==='aus'||E.pause)return Promise.resolve();return berichtLauf??=Promise.all([mitteilungen,fristen,aufgaben,erinnerungen].map(l=>l.fertig)).then(()=>binnen(kalLauf,3e3)).then(()=>{if(berichtDa())return;
  const still=leise||E.tagesbericht!=='vorlesen'||!E.vorlesen||E.modus==='schlaf'||typeof istStumm==='function'&&istStumm()||belegt(jetzt(),new Date(Date.now()+6e4)).length>0;return tagesbericht({laut:!still})}).finally(()=>berichtLauf=null)}
