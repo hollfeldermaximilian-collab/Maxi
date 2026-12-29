@@ -20,7 +20,7 @@ module.exports = opt => {
     if (self.sampleFehler) throw self.sampleFehler;
     const f = typeof i === 'string' ? i : i.at(-1).content, w = n => o.tools?.find(t => t.name === n);
     let t = self.antwort || 'Davon rate ich ab, Sir. Falls Sie darauf bestehen: das schwierigste Thema zuerst, solange Sie noch ansprechbar sind.';
-    if (o.webSearch) t = 'Heute 4 bis 7 Grad, ab dem Nachmittag Regen. Ein Schirm wäre kein Zeichen von Schwäche.';
+    if (o.webSearch) t = self.suchantwort || 'Heute 4 bis 7 Grad, ab dem Nachmittag Regen. Ein Schirm wäre kein Zeichen von Schwäche.';
     if (self.werkzeug && o.tools) { const [n, e] = self.werkzeug; self.werkzeug = null; self.werkErgebnis = await w(n).execute(e, { signal: o.signal }); if (typeof self.werkErgebnis === 'string' && self.antwort == null) t = self.werkErgebnis }
     if (/Übersetz|übersetz/.test(f) && self.uebersetzung) t = self.uebersetzung;
     let v = '';
@@ -41,7 +41,7 @@ module.exports = opt => {
     list_incidents: { days: 30, incidents: [] }
   };
   const mcp = { callTool: async (s, w, e) => {
-    mcpRufe.push([s, w, e]);
+    mcpRufe.push([s, w, e]); if (self.mcpLangsam) await new Promise(r => setTimeout(r, self.mcpLangsam));
     if (fehler[w]) throw fehler[w];
     /* wie in echt: ein Künstlername liefert zuerst den Künstler, dann seine Titel */
     if (w === 'search' && /^nirvana$/i.test(e.prompt)) return { payload: { entities: [{ name: 'Nirvana', uri: 'spotify:artist:n', entity_type: 'PERSON', playback: { status: 'PLAYABLE', play_uri: 'spotify:nl:kuenstler' } }, { name: 'Lithium', uri: 'spotify:track:l', entity_type: 'MUSIC', creators: [{ name: 'Nirvana' }], playback: { status: 'PLAYABLE', play_uri: 'spotify:nl:titel' } }] } };
@@ -52,20 +52,34 @@ module.exports = opt => {
   /* Die Stimme spricht Zeile für Zeile, wie die echte */
   const tts = {
     reihe: [], add: async (l, o) => { if (self.ttsFehler) throw self.ttsFehler; for (const v of l) { gesagt.push(v.text); zeiten.push(performance.now()); tts.reihe.push(v) } tts.opt = o; tts.los() },
-    los() { if (tts.uhr) return; const v = tts.reihe.shift(); if (!v) { if (tts.an) { tts.an = false; ts.forEach(f => f({ state: 'idle', reason: 'completed' })) } return } if (!tts.an) { tts.an = true; ts.forEach(f => f({ state: 'speaking' })) } tts.lf?.forEach(f => f({ line: 0, id: v.id })); tts.uhr = setTimeout(() => { tts.uhr = 0; tts.los() }, self.redet ?? Math.min(400, v.text.length * 4)) },
-    stop: async r => { clearTimeout(tts.uhr); tts.uhr = 0; tts.reihe = []; if (tts.an) { tts.an = false; ts.forEach(f => f({ state: 'idle', reason: r || 'stopped' })) } },
+    los() { if (tts.uhr) return; const v = tts.reihe.shift(); if (!v) { if (tts.an) { tts.an = false; ts.forEach(f => f({ state: 'idle', reason: 'completed' })) } return } if (!tts.an) { tts.an = true; ts.forEach(f => f({ state: 'speaking' })) } tts.lf?.forEach(f => f({ line: 0, id: v.id })); const d = self.jeZeichen ? v.text.length * self.jeZeichen : self.redet ?? Math.min(400, v.text.length * 4); tts.hall?.(v.text, d); tts.uhr = setTimeout(() => { tts.uhr = 0; tts.los() }, d) },
+    stop: async r => { if (tts.uhr) self.stoppZeit = performance.now(); clearTimeout(tts.uhr); tts.uhr = 0; tts.reihe = []; if (tts.an) { tts.an = false; ts.forEach(f => f({ state: 'idle', reason: r || 'stopped' })) } },
     onState: f => { ts.push(f) }, onLine: f => { (tts.lf ??= []).push(f) }, onPosition() { }, onSound: f => { ton.push(f) }, languages: () => ['de', 'en', 'es', 'fr', 'it'], voices: () => ['buttery', 'airy', 'glassy', 'rounded'],
     soundButton: async p => { if (!opt.tonknopf) return false; const b = document.createElement('button'); b.textContent = 'Ton'; b.id = 'claudeton'; b.style.cssText = 'width:44px;height:44px'; b.onclick = () => { tts.offen = !tts.offen; ton.forEach(f => f({ drawn: true, on: tts.offen })) }; p.append(b); ton.forEach(f => f({ drawn: true, on: false })); return true }
   };
   self.ttsAttrappe = tts;
   /* Bildschirm wach halten: im echten Betrachter verboten */
   Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { if (opt.schirm === false) throw new DOMException('Verboten', 'NotAllowedError'); return { addEventListener() { }, release: async () => { } } } } });
-  /* Gehör: jeder Start nimmt den nächsten Satz aus der Warteschlange. „!not-allowed“ löst einen Fehler aus. */
-  self.satz = []; self.ohren = 0;
-  if (opt.sr !== false) self.SpeechRecognition = self.webkitSpeechRecognition = class {
-    start() { ohren++; self.ohrLang = this.lang; let s = satz.shift(); const los = () => { s ??= satz.shift(); if (!s) { this.t = setTimeout(los, 60); return } if (s[0] === '!') { this.onerror?.({ error: s.slice(1) }); this.onend?.(); return } const w = s.split(' '); let i = 0; const teil = () => { i++; const f = i >= w.length; if (f) self.ohrFertig = performance.now(); this.onresult?.({ results: [Object.assign([{ transcript: w.slice(0, i).join(' ') }], { isFinal: f })] }); if (!f) this.t = setTimeout(teil, self.wortpause ?? 40) }; teil() }; this.t = setTimeout(los, self.pause ?? 200) }
-    stop() { clearTimeout(this.t); setTimeout(() => this.onend?.(), 20) } abort() { clearTimeout(this.t) }
-  }; else { delete self.SpeechRecognition; delete self.webkitSpeechRecognition; try { Object.defineProperty(self, 'webkitSpeechRecognition', { value: undefined, configurable: true }); Object.defineProperty(self, 'SpeechRecognition', { value: undefined, configurable: true }) } catch { } }
+  /* Gehör: ein Lauf mit wachsender Ergebnisliste wie im Browser. Was ohne offenes Mikrofon gesagt wird, ist verloren.
+     satz: ein höflicher Nutzer wartet, bis Ion zuhört; „!not-allowed“ löst einen Fehler aus. raum(text): jemand spricht einfach, auch dazwischen.
+     echo(wort): so hört das Mikrofon Ions eigene Stimme. artig: 'safari' endet nach jeder Pause, 'android' liefert wachsende Mehrfachtexte. */
+  self.satz = []; self.ohren = 0; self.doppel = 0; self.verloren = []; self.gehoertes = []; let ohr = null;
+  self.raum = async (t, wort = 90) => { for (const w of t.split(' ')) { if (ohr?.offen) ohr.wort(w); else verloren.push(w); self.wortZuletzt = performance.now(); await new Promise(r => setTimeout(r, wort)) } };
+  tts.hall = (text, d) => { if (!self.echo) return; const w = text.split(' '); w.forEach((x, i) => setTimeout(() => { if ((tts.an || performance.now() - self.stoppZeit < 60) && ohr?.offen) { const h = self.echo(x, i); if (h) ohr.wort(h) } }, d / w.length * i + 60)) };
+  class Ohr {
+    start(spur) { if (this.an) throw new DOMException('läuft schon', 'InvalidStateError'); if (ohr) doppel++; ohren++; self.ohrLang = this.lang; self.ohrSpur = spur || null; this.an = true; this.zu = true; this.l = []; ohr = this; setTimeout(() => { if (this.an) { this.offen = true; this.onstart?.() } }, 10); this.t = setTimeout(() => this.hoeflich(), self.pause ?? 200) }
+    hoeflich() {
+      const b = document.body.dataset, dran = b.z === 'hoert' || b.z === 'ruhe' && b.ohr === 'bereit', s = satz[0]?.[0] === '!' || satz.length && dran ? satz.shift() : null;
+      if (!s) return void (this.t = setTimeout(() => this.hoeflich(), 60)); if (s[0] === '!') { this.onerror?.({ error: s.slice(1) }); return this.aus() }
+      const w = s.split(' '); let i = 0; const teil = () => { const f = ++i >= w.length; if (f) self.ohrFertig = performance.now(); this.wort(w[i - 1], f); if (this.an) this.t = setTimeout(f ? () => this.hoeflich() : teil, f ? self.pause ?? 200 : self.wortpause ?? 40) }; teil()
+    }
+    wort(w, f) { clearTimeout(this.s); if (this.zu) { this.l.push([]); this.zu = false } this.l.at(-1).push(w); gehoertes.push(w); if (f) this.zu = true; else this.s = setTimeout(() => { this.zu = true; this.melde(); if (self.artig === 'safari') this.aus() }, self.nachklang ?? 350); this.melde() }
+    melde() { const g = (t, f) => Object.assign([{ transcript: t }], { isFinal: f }), l = this.l; this.onresult?.({ results: self.artig === 'android' ? l.flatMap(w => w.map((_, i) => g(w.slice(0, i + 1).join(' '), true))) : l.map((w, i) => g(w.join(' '), i < l.length - 1 || this.zu)) }) }
+    aus() { if (!this.an) return; this.an = this.offen = false; clearTimeout(this.t); clearTimeout(this.s); if (ohr === this) ohr = null; this.onend?.() }
+    stop() { setTimeout(() => this.aus(), 20) } abort() { clearTimeout(this.t); this.offen = false; setTimeout(() => this.aus(), 8) }
+  }
+  self.ohrJetzt = () => !!ohr?.offen; self.ohrKappen = f => { if (f) ohr?.onerror?.({ error: f }); ohr?.aus() };
+  if (opt.sr !== false) self.SpeechRecognition = self.webkitSpeechRecognition = Ohr; else { delete self.SpeechRecognition; delete self.webkitSpeechRecognition; try { Object.defineProperty(self, 'webkitSpeechRecognition', { value: undefined, configurable: true }); Object.defineProperty(self, 'SpeechRecognition', { value: undefined, configurable: true }) } catch { } }
   navigator.getBattery = async () => ({ level: opt.akku ?? .64, charging: false, addEventListener() { } });
   const da = { sample, mcp, tts, downloads: { save: async x => { (self.gesichert ??= []).push(x.filename) } }, db: { collection: col }, user: { id: async () => 'u_test' }, permissions: { state: async () => opt.erlaubnis || 'prompt' } };
   for (const k of opt.ohne || []) delete da[k];
