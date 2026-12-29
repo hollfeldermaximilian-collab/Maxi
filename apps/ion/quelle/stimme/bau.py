@@ -6,7 +6,8 @@ Was geändert wird (die Lizenz des Modells verlangt den Hinweis, siehe apps/ion/
 1. Der Schätzer rechnet nicht mehr fest beide Durchgänge (mit und ohne Vorgabe), sondern genau den verlangten.
    So lässt sich die Führung steuern und auf zwei Rechenkerne verteilen.
 2. Die großen Matrizen rechnen mit acht Bit statt mit Fließkomma: Gewichte je Spalte fest, Eingänge bei jeder Rechnung neu
-   skaliert. Faltungen der Breite 1 sind solche Matrizen. Im Browser gemessen rund anderthalbmal so schnell.
+   skaliert. Faltungen der Breite 1 sind solche Matrizen. Im Browser gemessen rund anderthalbmal so schnell. Dafür fällt im
+   Tonteil die feste Rundung der Zwischenwerte weg.
 3. Die Sprecher sind Mischungen aus den mitgelieferten Stilen: keine Vorgabestimme, keine echte Person.
 4. Alles ist gepackt und in Teile geschnitten. Jeder Teil ist ein gültiges, leeres WebAssembly-Modul
    mit den Daten in einem eigenen Abschnitt, weil claude.ai nur bekannte Dateiarten ausliefert.
@@ -60,18 +61,44 @@ def rohwert(name, vorrat, knoten):
     return (a - z) * s
 
 
-def rechne_acht_bit(m, ab=60_000):
-    """Faltungen der Breite 1 und große Matrizen als DynamicQuantizeLinear, MatMulInteger, Cast, Mul. Das Rechenwerk fasst das zusammen."""
+def ohne_zwischenrundung(m):
+    """Der Tonteil kommt mit fest auf acht Bit gerundeten Zwischenwerten. Ohne sie klingt er messbar natürlicher."""
+    aus = {o: n for n in m.graph.node for o in n.output}
+    ersatz = {n.output[0]: aus[n.input[0]].input[0] for n in m.graph.node
+              if n.op_type == 'DequantizeLinear' and n.input[0] in aus and aus[n.input[0]].op_type == 'QuantizeLinear'}
+    for n in m.graph.node:
+        for i, q in enumerate(n.input):
+            while q in ersatz: q = ersatz[q]
+            n.input[i] = q
+    return m
+
+
+def spitzen():
+    """Größter Betrag je Kanal am Eingang der Faltungen des Tonteils, gemessen an acht gesprochenen Sätzen mit allen drei Stimmen.
+    Ein Zeichen je Kanal, „P“ ist 1, vier Zeichen weiter ist das Doppelte."""
+    zeilen = (z.split(' ') for z in (HIER / 'spitzen.txt').read_text('ascii').splitlines())
+    return {n: 2 ** ((np.frombuffer(z.encode(), np.uint8).astype(np.float32) - 80) / 4) for n, z in zeilen}
+
+
+def rechne_acht_bit(m, laut={}, ab=60_000):
+    """Große Matrizen und Faltungen der Breite 1 als DynamicQuantizeLinear, MatMulInteger, Cast, Mul. Das Rechenwerk fasst das zusammen.
+    Der Eingang bekommt dabei eine einzige Teilung für alle Kanäle. Wo wenige laute Kanäle alles andere in der Rundung verschwinden ließen
+    (im Tonteil hört man das als Rauschen in den Pausen), gleicht „laut“ sie vorher an und die Gewichte nehmen es zurück."""
     g = m.graph
     vorrat, knoten = {i.name: i for i in g.initializer}, {o: n for n in g.node for o in n.output}
     neu, da = [], {}
+    lege = lambda name, werte: g.initializer.append(numpy_helper.from_array(werte, name))
     def matrix(ein, name, w, raus):
         """raus = ein @ w; w hat die Form (Eingang, Ausgang)"""
+        k = raus + '_'; q = next((q for n, q in laut.items() if f'.{n}.weight' in name), None)
+        if q is not None:
+            gewicht = np.maximum(np.abs(w).max(axis=1), 1e-6); s = q ** .65 / gewicht ** .35; s = (s / np.exp(np.log(s).mean())).astype(np.float32)
+            lege(k + 'l', 1 / s); neu.append(helper.make_node('Mul', [ein, k + 'l'], [k + 'e'])); ein = k + 'e'; w = w * s[:, None]
         if name not in da:
             weite = np.abs(w).max(axis=0); weite[weite == 0] = 1; weite = (weite / 127).astype(np.float32)
             da[name] = name + '_a', name + '_s'
-            g.initializer.extend([numpy_helper.from_array(np.clip(np.round(w / weite), -127, 127).astype(np.int8), da[name][0]), numpy_helper.from_array(weite, da[name][1])])
-        a, s = da[name]; k = raus + '_'
+            lege(da[name][0], np.clip(np.round(w / weite), -127, 127).astype(np.int8)); lege(da[name][1], weite)
+        a, s = da[name]
         neu.extend([helper.make_node('DynamicQuantizeLinear', [ein], [k + 'q', k + 'qs', k + 'qz']),
                     helper.make_node('MatMulInteger', [k + 'q', a, k + 'qz'], [k + 'i']), helper.make_node('Cast', [k + 'i'], [k + 'f'], to=TensorProto.FLOAT),
                     helper.make_node('Mul', [k + 'qs', s], [k + 'ss']), helper.make_node('Mul', [k + 'f', k + 'ss'], [raus])])
@@ -90,7 +117,7 @@ def rechne_acht_bit(m, ab=60_000):
                 neu.append(helper.make_node('Transpose', [n.input[0]], [k + '_t'], perm=[0, 2, 1]))
                 matrix(k + '_t', n.input[1], w[:, :, 0].T, k + '_m')
                 if b is not None:
-                    if n.input[2] + '_b' not in da: da[n.input[2] + '_b'] = 1; g.initializer.append(numpy_helper.from_array(b.reshape(-1), n.input[2] + '_b'))
+                    if n.input[2] + '_b' not in da: da[n.input[2] + '_b'] = 1; lege(n.input[2] + '_b', b.reshape(-1))
                     neu.append(helper.make_node('Add', [k + '_m', n.input[2] + '_b'], [k + '_p']))
                 neu.append(helper.make_node('Transpose', [k + ('_p' if b is not None else '_m')], [k], perm=[0, 2, 1])); continue
         neu.append(n)
@@ -178,10 +205,10 @@ def baue(modell, ort, ziel):
     text = lambda m: m.SerializeToString(deterministic=True)
     stuecke = {
         'wasm': (ort / 'ort-wasm-simd-threaded.wasm').read_bytes(),
-        'dauer': text(acht_bit(lade('duration_predictor'))),
-        'text': text(acht_bit(lade('text_encoder'))),
-        'bild': text(acht_bit(schaetzer)),
-        'ton': text(lade('vocoder')),
+        'dauer': text(acht_bit(rechne_acht_bit(lade('duration_predictor')))),
+        'text': text(acht_bit(rechne_acht_bit(lade('text_encoder')))),
+        'bild': text(acht_bit(rechne_acht_bit(schaetzer))),
+        'ton': text(acht_bit(rechne_acht_bit(ohne_zwischenrundung(lade('vocoder')), spitzen()))),
         'zeichen': (modell / 'unicode_indexer.bin').read_bytes(),
         'leer': b''.join(leer[k].astype(np.float32).tobytes() for k in ('schl', 'schl0', 'wert0', 'text0')),
         'stile': b''.join(k.tobytes() + t.tobytes() for k, t in misch),
