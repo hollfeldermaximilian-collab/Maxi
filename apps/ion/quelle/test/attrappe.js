@@ -115,6 +115,8 @@ module.exports = opt => {
   self.claude = opt.ohneClaude ? undefined : { use: async n => { if (da[n]) return da[n]; return null } };
   /* ---- Die eigene App, nachgebaut: opt.huelle 'mac' oder 'iphone'. Aufrufe stehen in huelleRufe, huelleFehler[name]='code|Satz' lässt sie scheitern. */
   if (!opt.huelle) return;
+  /* 00-huelle.js setzt in der App ein eigenes self.claude. Hier bleibt das nachgestellte, die Brücke selbst prüft nativ.js. */
+  { const k = self.claude; Object.defineProperty(self, 'claude', { get: () => k, set() { } }) }
   const mac = opt.huelle === 'mac'; self.huelleRufe = []; self.huelleFehler = {}; self.huelleStand = {}; self.laut = 40;
   self.haus = [{ id: 'h1', name: 'Deckenlampe', raum: 'Wohnzimmer', art: 'licht', stand: 'an' }, { id: 'h2', name: 'Stehlampe', raum: 'Wohnzimmer', art: 'licht', stand: 'an' }, { id: 'h3', name: 'Heizung', raum: 'Bad', art: 'thermostat', stand: 'an', wert: 19 }, { id: 'h4', name: 'Haustür', raum: 'Flur', art: 'schloss', stand: 'zu' }];
   const LEUTE = [{ name: 'Papa', nummern: [{ art: 'mobil', nummer: '+49 171 5550123' }], mails: [] }, { name: 'Praxis Nord', nummern: [{ art: 'arbeit', nummer: '+49 30 5550112' }], mails: ['praxis@beispiel.test'] }, { name: 'Erika Muster', nummern: [{ art: 'privat', nummer: '+49 30 5550113' }, { art: 'mobil', nummer: '+49 171 5550114' }], mails: ['erika@beispiel.test'], geburtstag: '1961-' + tag(0).slice(5) }];

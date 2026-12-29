@@ -99,7 +99,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
  /* Ablage auf dem Gerät, angesprochen wie db auf claude.ai */
  let alles=null;const hoerer={},abbild=l=>({docs:l.map(v=>({id:v.id,data:()=>v})),metadata:{fromCache:false}});
  const db={collection:pfad=>{const liste=pfad.split('/').pop();return{
-  doc:id=>({id,set:daten=>tu('ablage.setze',{liste,id,daten}),delete:()=>tu('ablage.loesche',{liste,id})}),
+  doc:id=>({id,/* Die Seite löscht mit einer Marke, die Ablage führt ihre eigene */set:daten=>daten?.weg?tu('ablage.loesche',{liste,id}):tu('ablage.setze',{liste,id,daten}),delete:()=>tu('ablage.loesche',{liste,id})}),
   onSnapshot(f,nein=still){(hoerer[liste]??=[]).push(f);(alles??=tu('ablage.alles')).then(r=>f(abbild(r.listen?.[liste]||[])),nein);return()=>{hoerer[liste]=hoerer[liste].filter(g=>g!==f)}}}}};
  huelle.an('ablage.neu',async({liste})=>{if(!hoerer[liste])return;const l=await tu('ablage.lies',{liste}).catch(()=>null);if(l)hoerer[liste].forEach(f=>f(abbild(l)))});
 
