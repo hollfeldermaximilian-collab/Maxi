@@ -176,6 +176,8 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
 
  const SCHRITTE={verstand:()=>denken(),mikrofon:()=>freigeben('mikrofon'),mitteilungen:()=>freigeben('mitteilungen'),kalender:()=>freigeben('kalender'),kontakte:()=>freigeben('kontakte'),...(mac?{}:{kurzbefehl,gesundheit:()=>freigeben('gesundheit')}),daten:uebernehmen};
  const einrichten=nur=>laeuft??=(async()=>{try{versuch(()=>halt());
+   /* Karten brauchen Platz: Der Mac startet sonst in der kleinen Form */
+   if(mac)versuch(()=>typeof formSetzen==='function'?formSetzen('gross',true):tu('fenster.form',{form:'gross'}).catch(still));
    if(nur){punkte=[0,1];return await(nur==='kopplung'?koppeln():nur==='verstand'?denken(true):SCHRITTE[nur]?SCHRITTE[nur]():FREI[nur]?freigeben(nur):null)}
    const S=Object.values(SCHRITTE);punkte=[0,S.length+1];await willkommen();for(const s of S){punkte[0]++;await s()}
    leg('eingerichtet',1);const hoert=(await tu('freigabe.stand').catch(()=>({}))).mikrofon==='erlaubt';versuch(()=>antworte(hoert?'Ich bin bereit. Sagen Sie „Hey Ion“, wenn Sie mich brauchen.':'Ich bin bereit. Tippen Sie mich an, wenn Sie mich brauchen.'))}
