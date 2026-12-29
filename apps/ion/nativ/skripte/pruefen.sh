@@ -1,27 +1,21 @@
-#!/usr/bin/env bash
-# Prüft beide Apps auf einem Mac von GitHub: Paket, Mac-App, iPhone-App. Bilder nach $AUS, verkleinert auch ins Protokoll.
+#!/bin/zsh
+# Prüft auf einem Mac von GitHub, was hier entsteht: derselbe Bau wie auf dem eigenen Mac (bauen.sh), dazu Bilder nach $AUS und verkleinert ins Protokoll.
 # Das Protokoll ist öffentlich: hier steht nichts Persönliches.
-set -uo pipefail
-cd "$(dirname "$0")/.."
-TMP="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ion"; AUS="${AUS:-$TMP/bilder}"; mkdir -p "$TMP" "$AUS"
-schlecht=0
-fehler() { grep -E "error:|warning: (var|init|unre)|BUILD FAILED|Undefined symbol|ld: |BUILD SUCCEEDED|Build complete|Compiling|fatal" "$1" | grep -vE "^Compiling|Compiling \[|SwiftCompile" | sed "s#$PWD/##g" | sort -u | head -"${2:-90}"; }
+emulate -R zsh
+setopt no_unset pipe_fail
+cd -- "${0:A:h:h}" || exit 1
+integer schlecht=0
 
-echo "::group::Umgebung"
-xcodebuild -version; sw_vers; uname -m; swift --version 2>&1 | head -2
-S=$(xcrun --sdk macosx --show-sdk-path)
-echo "::endgroup::"
-
-if [ -n "${AUSZUEGE:-}" ]; then
-  echo "== Speech"; grep -vE '^ *(#|//)|_ *: *Swift.Sendable|^$' "$(ls "$S"/System/Library/Frameworks/Speech.framework/Modules/Speech.swiftmodule/*apple-macos.swiftinterface | head -1)" | cut -c1-230 | head -420
-  echo "== Stimmen"; say -v '?' | grep de_; system_profiler SPAudioDataType | head -30; shortcuts help sign 2>&1 | head -12
+# Schnittstellen nachsehen, die sich nur auf einem Mac nachlesen lassen: Rahmenwerk, Suchwort.
+auszug() {
+  local w=$(xcrun --sdk ${3:-macosx} --show-sdk-path)/System/Library/Frameworks/$1.framework/Modules/$1.swiftmodule
+  print "== $1 ($2)"
+  local d; for d in $w/*-apple-${4:-macos}.swiftinterface; do grep -vE '^ *(#|//)|_ *: *Swift.Sendable|^$|func hash|hashValue|static func ==' $d | grep -E -- $2 | cut -c1-260 | awk '!da[$0]++' | head -${5:-60}; break; done
+}
+if [[ -n ${AUSZUEGE:-} ]]; then
+  auszug FoundationModels 'supportsLocale|enum (Availability|UnavailableReason)|case (device|apple|model|unavail|avail)|class LanguageModelSession|init\(model|streamResponse|struct (Snapshot|ResponseStream)|var content|GenerationError|case [a-zA-Z]+\(Foundation' macosx macos 60
+  auszug AppIntents 'IntentModes|protocol (AudioPlaybackIntent|AudioRecordingIntent|ForegroundContinuableIntent|LiveActivityIntent|SystemIntent)|supportedModes|continueInForeground|openAppWhenRun' iphoneos ios 60
 fi
 
-echo "== Paket für den Mac"
-(cd Geraet && swift build --scratch-path "$TMP/paket" > "$TMP/paket-mac.log" 2>&1) || schlecht=1
-fehler "$TMP/paket-mac.log"
-
-echo "== Paket für das iPhone"
-(cd Geraet && xcodebuild -scheme IonGeraet -destination 'generic/platform=iOS Simulator' -derivedDataPath "$TMP/dd" ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO build > "$TMP/paket-iphone.log" 2>&1) || schlecht=1
-fehler "$TMP/paket-iphone.log"
+skripte/bauen.sh ${TEILE:-geraet} || schlecht=1
 exit $schlecht

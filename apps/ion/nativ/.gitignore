@@ -1,0 +1,6 @@
+# Erzeugtes der Bauskripte
+bau/
+fertig/
+.build/
+.swiftpm/
+xcuserdata/

@@ -30,7 +30,7 @@ public final class Kontaktdienst {
     }
     public func frage() async -> String { _ = try? await lager.requestAccess(for: .contacts); alle = nil; return Self.stand() }
 
-    private static func glatt(_ t: String) -> String {
+    nonisolated private static func glatt(_ t: String) -> String {
         t.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "de_DE")).replacingOccurrences(of: "ß", with: "ss")
             .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: " ")
     }
@@ -59,7 +59,7 @@ public final class Kontaktdienst {
                 let mails = c.emailAddresses.map { Wert.text($0.value as String) }
                 var g: Wert = .nichts
                 if let b = c.birthday, let m = b.month, let t = b.day { g = .text(String(format: "%@-%02d-%02d", b.year.map { String(format: "%04d", $0) } ?? "-", m, t)) }
-                l.append(Eintrag(name: name, suche: [glatt(name), glatt(c.nickname), glatt(c.organizationName)].filter { !$0.isEmpty },
+                l.append(Eintrag(name: name, suche: [name, c.nickname, c.organizationName].map(Self.glatt).filter { !$0.isEmpty },
                                  wert: .aus(["name": .text(name), "spitz": c.nickname.isEmpty ? .nichts : .text(c.nickname), "nummern": .liste(nummern), "mails": .liste(mails), "geburtstag": g])))
             }
             return l.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }

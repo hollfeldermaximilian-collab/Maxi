@@ -58,7 +58,7 @@ jobs:
           xcode-version: latest-stable
       - name: Bauen und prüfen
         if: steps.ich.outputs.baue
-        run: AUSZUEGE=1 AUS="$RUNNER_TEMP/bilder" apps/ion/nativ/skripte/pruefen.sh
+        run: AUSZUEGE=1 ION_ZEILEN=250 AUS="$RUNNER_TEMP/bilder" apps/ion/nativ/skripte/pruefen.sh
       - uses: actions/upload-artifact@v4
         if: always() && steps.ich.outputs.baue
         with:
