@@ -1421,16 +1421,16 @@ const wegFuer=sp=>tts&&!E.stimme.startsWith('g:')&&Date.now()>ttsPause&&(!ttsTon
 let tempoC=lies('takt',{claude:14.5,geraet:15});
 
 /* „mund“ nimmt wachsenden Text entgegen und spricht fertige Sätze sofort */
-function mund(n,u,sp='de'){let voll='',da=0;const r=rede={nr:n,u,sp,zeilen:[],offen:0,zu:false,weg:null,leer:true};
+function mund(n,u,sp='de'){let voll='',da=0;const r=rede=vorige={nr:n,u,sp,zeilen:[],offen:0,zu:false,weg:null,leer:true,voll:'',bis:0};angehalten=null;
  const los=(...enden)=>{const l=[];for(const b of enden){const t=voll.slice(da,b);if(LESBAR.test(t))l.push([t,da]);da=b}if(l.length)sprich(r,l)};
- return{sprache(c){r.sp=c;u.e.lang=c},setz(t){voll=sauber(t);u.setz(voll);if(stumm()){u.alles();return}const e=satzEnden(voll.slice(da)).map(i=>i+da),l=e.at(-1);if(l&&(r.leer||wegFuer(r.sp)!=='claude'||l-da>220))los(r.leer&&!da?e[0]:l)},
+ return{sprache(c){r.sp=c;u.e.lang=c},setz(t){r.voll=voll=sauber(t);u.setz(voll);if(stumm()){u.alles();return}const e=satzEnden(voll.slice(da)).map(i=>i+da),l=e.at(-1);if(l&&(r.leer||wegFuer(r.sp)!=='claude'||l-da>220))los(r.leer&&!da?e[0]:l)},
   zwischen(t){if(!stumm()&&r.leer)sprich(r,[[t,-1]])},
-  ende(t){voll=sauber(t);u.setz(voll);r.zu=true;if(stumm()){u.alles();redeAus(r,Math.min(1500,300+voll.length*6));return}const l=[];for(let a=da;a<voll.length;){const e=satzEnden(voll.slice(a)).map(i=>i+a).filter(i=>i-a<=420);l.push(a=voll.length-a<=420||!e.length?Math.min(voll.length,a+1900):e.at(-1))}los(...l);if(r.offen<=0)redeAus(r)}}}
-function sprich(r,l){if(r.nr!==nr)return;const zs=l.map(([t,von])=>({id:'z'+(++zeilNr),text:sprechbar(t),von,len:t.length,r})).filter(z=>z.text);if(!zs.length)return;r.zeilen.push(...zs);r.offen+=zs.length;r.leer=false;r.weg??=wegFuer(r.sp);if(r.weg==='claude')claudeSagt(r,zs);else if(r.weg==='geraet')zs.forEach(geraetSagt);else verstummt(r)}
-function zeileAus(z){if(z.aus)return;z.aus=true;const r=z.r;r.offen--;if(z.von>=0)r.u.bis(z.von+z.len-1);if(z.start&&z.len>25){const d=(performance.now()-z.start)/1e3,c=z.text.length/d/E.tempo;if(c>8&&c<26){tempoC[r.weg]=tempoC[r.weg]*.7+c*.3;leg('takt',tempoC)}}if(r.dran===z)r.dran=null;if(r.offen<=0&&r.nr===nr){r.leer=true;if(r.zu)redeAus(r);else if(B.z==='spricht')setz('denkt')}}
+  ende(t){r.voll=voll=sauber(t);u.setz(voll);r.zu=true;if(stumm()){u.alles();redeAus(r,Math.min(1500,300+voll.length*6));return}const l=[];for(let a=da;a<voll.length;){const e=satzEnden(voll.slice(a)).map(i=>i+a).filter(i=>i-a<=420);l.push(a=voll.length-a<=420||!e.length?Math.min(voll.length,a+1900):e.at(-1))}los(...l);if(r.offen<=0)redeAus(r)}}}
+function sprich(r,l){if(r.nr!==nr)return;const zs=l.map(([t,von])=>({id:'z'+(++zeilNr),text:sprechbar(t),von,len:t.length,r})).filter(z=>z.text);if(!zs.length)return;r.zeilen.push(...zs);r.offen+=zs.length;r.leer=false;if(angehalten?.r===r){angehalten.l.push(...zs);return}r.weg??=wegFuer(r.sp);if(r.weg==='claude')claudeSagt(r,zs);else if(r.weg==='geraet')zs.forEach(geraetSagt);else verstummt(r)}
+function zeileAus(z){if(z.aus)return;z.aus=true;const r=z.r;r.offen--;if(z.von>=0)hoerbar(r,z.von+z.len-1);if(z.start&&z.len>25){const d=(performance.now()-z.start)/1e3,c=z.text.length/d/E.tempo;if(c>8&&c<26){tempoC[r.weg]=tempoC[r.weg]*.7+c*.3;leg('takt',tempoC)}}if(r.dran===z)r.dran=null;if(r.offen<=0&&r.nr===nr){r.leer=true;if(r.zu)redeAus(r);else if(B.z==='spricht')setz('denkt')}}
 /* der Untertitel läuft mit: nach Meldung der Stimme, sonst nach gelerntem Sprechtempo */
-let taktUhr=0;function takt(){const r=rede,z=r?.dran;if(!z||!r.weg){clearInterval(taktUhr);taktUhr=0;return}if(z.genau)return;const u=(performance.now()-z.start)/1e3*tempoC[r.weg]*E.tempo/z.text.length;if(z.von>=0)r.u.bis(z.von+Math.min(.97,u)*z.len);if(u>1.12&&r.weg==='claude'&&!r.meldet){const w=r.zeilen[r.zeilen.indexOf(z)+1];if(w)beginnt(w)}}
-const beginnt=z=>{const r=z.r;if(r.nr!==nr||z.start)return;for(const v of r.zeilen){if(v===z)break;zeileAus(v)}z.start=performance.now();r.dran=z;taktUhr||=setInterval(takt,60);if(B.z!=='spricht')setz('spricht')};
+let taktUhr=0;function takt(){const r=rede,z=r?.dran;if(!z||!r.weg){clearInterval(taktUhr);taktUhr=0;return}if(z.genau)return;const u=(performance.now()-z.start)/1e3*tempoC[r.weg]*E.tempo/z.text.length;if(z.von>=0)hoerbar(r,z.von+Math.min(.97,u)*z.len);if(u>1.12&&r.weg==='claude'&&!r.meldet){const w=r.zeilen[r.zeilen.indexOf(z)+1];if(w)beginnt(w)}}
+const beginnt=z=>{const r=z.r;if(r.nr!==nr||z.start)return;for(const v of r.zeilen){if(v===z)break;zeileAus(v)}z.start=performance.now();r.dran=z;gesagtes.push([Date.now(),z.text]);if(gesagtes.length>12)gesagtes.shift();taktUhr||=setInterval(takt,60);if(B.z!=='spricht')setz('spricht')};
 function redeAus(r,warte=0){if(r.nr!==nr||r.fertig)return;r.fertig=true;r.u.fertig();setTimeout(()=>{if(r.nr===nr){setz('ruhe');nachRede(r.nr)}},warte)}
 
 function claudeSagt(r,l){clearTimeout(r.wacht);const v=CL.includes(E.stimme)?E.stimme:'rounded';r.zuletzt=performance.now();
@@ -1442,9 +1442,16 @@ function verstummt(r){clearTimeout(r.wacht);r.weg=null;for(const z of r.zeilen){
 function ausweichen(r){clearTimeout(r.wacht);const l=r.zeilen.filter(z=>!z.aus);tts?.stop?.()?.catch?.(()=>{});if(!self.speechSynthesis||r.sp!=='de'&&!gStimmen(r.sp).length)return verstummt(r);r.weg='geraet';for(const z of l){z.start=0;geraetSagt(z)}}
 const haelt=new Set();
 function geraetSagt(z){const r=z.r,u=new SpeechSynthesisUtterance(z.text),v=r.sp==='de'?beste():gStimmen(r.sp)[0];if(v)u.voice=v;u.lang=v?.lang||LOKAL[r.sp]||'de-DE';u.rate=E.tempo;u.pitch=r.sp==='de'?E.tiefe:1;haelt.add(u);
- const aus=()=>{haelt.delete(u);clearTimeout(z.wacht);if(r.weg==='geraet')zeileAus(z)};u.onstart=()=>beginnt(z);u.onboundary=e=>{if(r.nr!==nr||z.von<0)return;z.genau=true;stoss=Math.max(stoss,.35);r.u.bis(z.von+(e.charIndex+1)/z.text.length*z.len)};u.onend=u.onerror=aus;
+ const aus=()=>{haelt.delete(u);clearTimeout(z.wacht);if(r.weg==='geraet')zeileAus(z)};u.onstart=()=>beginnt(z);u.onboundary=e=>{if(r.nr!==nr||z.von<0)return;z.genau=true;stoss=Math.max(stoss,.35);hoerbar(r,z.von+(e.charIndex+1)/z.text.length*z.len)};u.onend=u.onerror=aus;
  speechSynthesis.speak(u);const warte=()=>{z.wacht=setTimeout(()=>{if(z.aus||r.nr!==nr)return;if(!z.start&&r.zeilen.find(q=>!q.aus)===z){speechSynthesis.cancel();verstummt(r)}else if(z.start&&performance.now()-z.start>z.text.length/6*1e3+4e3)aus();else warte()},4500)};warte()}
-function mundZu(){const r=rede;rede=null;if(r){clearTimeout(r.wacht);for(const z of r.zeilen){z.aus=true;clearTimeout(z.wacht)}r.fertig=true;r.u.alles()}if(tts&&r?.weg==='claude')tts.stop?.()?.catch?.(()=>{});if(self.speechSynthesis&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()}
+/* Für das Dazwischenreden: absenken, anhalten, an der Stelle weiterreden, und was war schon zu hören */
+let vorige=null,angehalten=null;const gesagtes=[],hoerbar=(r,k)=>{r.bis=Math.max(r.bis,Math.min(r.voll.length,Math.ceil(k)+1));r.u.bis(k)};
+const mundLeise=an=>{},stimmPegel=()=>B.z==='spricht'?.35+stoss*.6:0;
+const gesprochen=()=>({ganz:vorige?.voll||'',bis:vorige?.bis||0,satz:rede?.dran?.text||'',letzte:gesagtes.filter(([z])=>Date.now()-z<12e3).map(v=>v[1]).join(' ')});
+const verstumme=weg=>{if(tts&&weg==='claude')tts.stop?.()?.catch?.(()=>{});if(self.speechSynthesis&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()};
+function mundHalt(){const r=rede;if(!r||r.fertig||angehalten||!r.zeilen.some(z=>!z.aus))return false;const weg=r.weg;angehalten={r,l:r.zeilen.filter(z=>!z.aus)};clearTimeout(r.wacht);r.weg=null;r.dran=null;for(const z of angehalten.l){z.start=0;clearTimeout(z.wacht)}verstumme(weg);return true}
+function mundWeiter(){const a=angehalten;angehalten=null;if(!a||a.r!==rede||a.r.nr!==nr)return false;const r=a.r;r.weg=wegFuer(r.sp);if(r.weg==='claude')claudeSagt(r,a.l);else if(r.weg==='geraet')a.l.forEach(geraetSagt);else verstummt(r);return true}
+function mundZu(){const r=rede;rede=null;angehalten=null;if(r){clearTimeout(r.wacht);for(const z of r.zeilen){z.aus=true;clearTimeout(z.wacht)}r.fertig=true;r.u.alles()}verstumme(r?.weg)}
 /* danach: Übung, oder das Mikrofon geht wieder auf */
 function nachRede(n){if(n!==nr)return;if(nachher){const f=nachher;nachher=null;return f()}ansagen();if(n!==nr)return;if((frei||dialog&&dialog.art!=='alarm'&&srOk&&!getippt)&&!hoert)setTimeout(()=>{if(n===nr&&!hoert)hoere(true)},160)}
 
