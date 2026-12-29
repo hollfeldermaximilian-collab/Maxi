@@ -4,6 +4,7 @@ import Foundation
 public enum Kopfhoerer {
     public struct Eintrag: Equatable, Sendable {
         public let name: String, akku: Int?
+        public init(name: String, akku: Int?) { self.name = name; self.akku = akku }
         public var wert: Wert { .aus(["name": .text(name), "akku": akku.map { .zahl(Double($0)) }]) }
     }
 

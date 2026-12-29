@@ -239,6 +239,46 @@ final class StimmwahlTests: XCTestCase {
     }
 }
 
+final class KlangTests: XCTestCase {
+    func testHoeherUndKuerzer() {
+        let rate = 44_100.0, t = (0..<44_100).map { Float(sin(2 * Double.pi * 200 * Double($0) / rate)) }
+        for h in [0.88, 1.16] {
+            let k = Klang.hoeher(t, h)
+            XCTAssertEqual(Double(k.count), 44_100 / h, accuracy: 2)
+            let nullen = zip(k, k.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count
+            XCTAssertEqual(Double(nullen) / (Double(k.count) / rate), 200 * h, accuracy: 1.5, "Ton um den Faktor höher")
+            XCTAssertEqual(k.map(abs).max()!, 1, accuracy: 0.01)
+        }
+        XCTAssertEqual(Klang.hoeher(t, 1), t)
+    }
+    private func welle(_ f: Double, _ n: Int = 44_100, _ staerke: Double = 0.2) -> [Float] { (0..<n).map { Float(staerke * sin(2 * Double.pi * f * Double($0) / 44_100)) } }
+    private func pegel(_ x: ArraySlice<Float>) -> Double { let q = x.reduce(0.0) { $0 + Double($1 * $1) }; return (q / Double(x.count)).squareRoot() }
+    func testRegler() {
+        for (f, hoch, db, soll) in [(60.0, false, 3.0, 3.0), (6000.0, false, 3.0, 0.0), (12_000.0, true, -4.0, -4.0), (300.0, true, -4.0, 0.0)] {
+            var x = welle(f)
+            let vor = pegel(x[8000...])
+            Klang.regler(&x, 44_100, hoch ? 4500 : 250, db, hoch: hoch)
+            XCTAssertEqual(20 * log10(pegel(x[8000...]) / vor), soll, accuracy: 0.35, "\(f) Hz")
+        }
+    }
+    func testSchliff() {
+        let still = [Float](repeating: 0, count: 22_050)
+        for staerke in [0.05, 0.2, 0.9] {
+            let t = Klang.schliff(still + welle(200, 44_100, staerke) + still, rate: 44_100)
+            XCTAssertEqual(Double(t.count), 44_100, accuracy: 5000, "Stille am Rand ist weg")
+            XCTAssertLessThan(t.map(abs).max()!, 0.95)
+            XCTAssertEqual(pegel(t[4000..<40_000]), 0.19, accuracy: 0.08, "leise wie laut landen in der Nähe derselben Lautstärke")
+            XCTAssertEqual(t.first!, 0); XCTAssertEqual(t.last!, 0)
+        }
+        XCTAssertEqual(Klang.schliff(still, rate: 44_100), [])
+        XCTAssertEqual(Klang.schliff([], rate: 44_100), [])
+        XCTAssertEqual(Double(Klang.schliff(welle(200), rate: 44_100, hoehe: 0.9, waerme: [2.5, -2]).count), 49_000, accuracy: 300)
+    }
+    func testZuKurz() {
+        XCTAssertEqual(Klang.hoeher([1, 2], 1.1), [1, 2])
+    }
+}
+
 final class GespraechTests: XCTestCase {
     func testGeduld() {
         for t in ["Stopp", "Hey Ion, mach das Licht an", "Wie wird das Wetter morgen?", "Stell einen Timer auf zehn Minuten", "Ja."] { XCTAssertLessThan(Geduld.sekunden(t), 0.6, t) }

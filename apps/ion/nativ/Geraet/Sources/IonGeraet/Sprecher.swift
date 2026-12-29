@@ -44,32 +44,23 @@ final class Sprecher: @unchecked Sendable {
     deinit { SherpaOnnxDestroyOfflineTts(werk) }
 
     /// Rechnet ein Stück. Nur von einem Faden zugleich rufen.
-    func rede(_ text: String, stimme: Int, tempo: Double, sprache: String, schritte: Int? = nil) -> [Float] {
+    func rede(_ text: String, stimme: Int, tempo: Double, hoehe: Double, sprache: String, schritte: Int? = nil) -> [Float] {
+        let art = wahl.stimmen[stimme], ton = hoehe * art.hoehe
+        // Kurze Sätze bekommen etwas mehr Raum: So klingen sie deutlicher und natürlicher.
+        let dauer = max(0.5, Double(text.count) / 15), mehr = 0.25 * min(1, max(0, 2.4 - dauer))
         let zusatz = Wert.objekt(["lang": .text(sprache)]).json()
         return zusatz.withCString { z in
             var g = SherpaOnnxGenerationConfig()
             g.silence_scale = 1
-            g.speed = Float(wahl.tempo * tempo)
+            g.speed = Float(wahl.tempo * tempo / ton * dauer / (dauer + mehr))
             g.sid = Int32(stimme)
             g.num_steps = Int32(schritte ?? wahl.schritte)
             g.extra = z
             guard let a = SherpaOnnxOfflineTtsGenerateWithConfig(werk, text, &g, nil, nil) else { return [] }
             defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(a) }
             guard a.pointee.n > 0, let s = a.pointee.samples else { return [] }
-            return Self.zugeschnitten(Array(UnsafeBufferPointer(start: s, count: Int(a.pointee.n))), rate)
+            return Klang.schliff(Array(UnsafeBufferPointer(start: s, count: Int(a.pointee.n))), rate: Double(rate), hoehe: ton, waerme: art.waerme)
         }
-    }
-
-    /// Stille am Anfang und Ende gehört nicht zum Satz. Die Pausen bestimmt `Saetze`.
-    static func zugeschnitten(_ t: [Float], _ rate: Int) -> [Float] {
-        let schwelle: Float = 0.006
-        guard let a = t.firstIndex(where: { abs($0) > schwelle }), let e = t.lastIndex(where: { abs($0) > schwelle }) else { return [] }
-        let von = max(0, a - rate / 50), bis = min(t.count, e + rate / 14)
-        var s = Array(t[von..<bis])
-        // Weich beginnen und enden
-        let n = min(s.count / 2, rate / 200)
-        for i in 0..<n { let k = Float(i) / Float(n); s[i] *= k; s[s.count - 1 - i] *= k }
-        return s
     }
 }
 
@@ -86,14 +77,15 @@ final class Apfelstimme {
         } ?? AVSpeechSynthesisVoice(language: sprache)
     }
 
-    func rede(_ text: String, tempo: Double, sprache: String) async -> [Float] {
+    func rede(_ text: String, tempo: Double, hoehe: Double, sprache: String) async -> [Float] {
         let u = AVSpeechUtterance(string: text)
         u.voice = Self.wahl(sprache)
         u.rate = AVSpeechUtteranceDefaultSpeechRate * Float(tempo)
+        u.pitchMultiplier = Float(hoehe)
         let t = Sammler()
         return await withCheckedContinuation { f in
             Self.schreibe(s, u) { p in
-                if let p, p.frameLength > 0 { t.nimm(p) } else if let fertig = t.schliesse() { f.resume(returning: Sprecher.zugeschnitten(fertig, Int(Band.rate))) }
+                if let p, p.frameLength > 0 { t.nimm(p) } else if let fertig = t.schliesse() { f.resume(returning: Klang.schliff(fertig, rate: Band.rate)) }
             }
         }
     }

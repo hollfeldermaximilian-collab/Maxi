@@ -11,7 +11,7 @@ public final class Stimme {
     private var sprecher: Sprecher?
     private var laden: Task<Sprecher?, Never>?
 
-    private struct Auftrag { let id: String, stimme: Wert, tempo: Double, sprache: String; var stuecke: [Saetze.Stueck] }
+    private struct Auftrag { let id: String, stimme: Wert, tempo: Double, hoehe: Double, sprache: String; var stuecke: [Saetze.Stueck] }
     private struct Spur { let id: String, stueck: Saetze.Stueck, ton: Range<Int>, letztes: Bool }
     private var offen: [Auftrag] = []
     private var spuren: [Spur] = []
@@ -31,7 +31,7 @@ public final class Stimme {
         w.knoten = { [band] in band.knoten() }
         if let modell { lade(modell) }
         h.biete("stimme.sprich") { [self] a in
-            try sprich(a.feld("id") ?? "", a["text"].alsText ?? "", tempo: a["tempo"].alsZahl ?? 1, stimme: a["sprecher"], sprache: String((a.feld("sprache") ?? "de").prefix(2)))
+            try sprich(a.feld("id") ?? "", a["text"].alsText ?? "", tempo: a["tempo"].alsZahl ?? 1, hoehe: a["hoehe"].alsZahl ?? 1, stimme: a["sprecher"], sprache: String((a.feld("sprache") ?? "de").prefix(2)))
             return ["id": a["id"]]
         }
         h.biete("stimme.stopp") { [self] _ in stopp(); return [:] }
@@ -51,7 +51,7 @@ public final class Stimme {
                     do {
                         let s = try Sprecher(ordner)
                         // Einmal leer rechnen, dann ist beim ersten Satz alles warm.
-                        _ = s.rede("Ja.", stimme: 0, tempo: 1, sprache: "de", schritte: 2)
+                        _ = s.rede("Ja.", stimme: 0, tempo: 1, hoehe: 1, sprache: "de", schritte: 2)
                         f.resume(returning: s)
                     } catch {
                         protokoll.error("Sprachmodell: \(error.localizedDescription, privacy: .public)")
@@ -66,13 +66,13 @@ public final class Stimme {
 
     // MARK: Befehle
 
-    func sprich(_ id: String, _ text: String, tempo: Double = 1, stimme: Wert = .nichts, sprache: String = "de") throws {
+    func sprich(_ id: String, _ text: String, tempo: Double = 1, hoehe: Double = 1, stimme: Wert = .nichts, sprache: String = "de") throws {
         // Das allererste Stück kurz halten: Dann klingt es, bevor der Rest gerechnet ist.
         let erst = offen.isEmpty && spuren.isEmpty
         var s = Saetze.teile(text)
         if erst, let k = s.first, k.text.utf16.count > 110 { s = Saetze.teile(text, hoechstens: 110) }
         guard !s.isEmpty else { huelle.melde("stimme.beginnt", ["id": .text(id)]); huelle.melde("stimme.ende", ["id": .text(id)]); return }
-        offen.append(Auftrag(id: id, stimme: stimme, tempo: min(1.6, max(0.6, tempo)), sprache: sprache, stuecke: s))
+        offen.append(Auftrag(id: id, stimme: stimme, tempo: min(1.6, max(0.6, tempo)), hoehe: min(1.25, max(0.8, hoehe)), sprache: sprache, stuecke: s))
         spricht = true
         guard werk.laeuft else { stopp(); throw IonFehler.nichtDa("Der Ton lässt sich gerade nicht öffnen.") }
         rechne()
@@ -133,9 +133,9 @@ public final class Stimme {
     private func ton(_ s: Saetze.Stueck, _ a: Auftrag) async -> [Float] {
         // Beim Start höchstens vier Sekunden auf das Modell warten.
         if sprecher == nil, let laden { _ = await Self.hoechstens(4) { await laden.value } }
-        guard let sprecher else { return await apfel.rede(s.text, tempo: a.tempo, sprache: a.sprache) }
+        guard let sprecher else { return await apfel.rede(s.text, tempo: a.tempo, hoehe: a.hoehe, sprache: a.sprache) }
         let nr = sprecher.wahl.nummer(a.stimme)
-        return await withCheckedContinuation { f in rechner.async { f.resume(returning: sprecher.rede(s.text, stimme: nr, tempo: a.tempo, sprache: a.sprache)) } }
+        return await withCheckedContinuation { f in rechner.async { f.resume(returning: sprecher.rede(s.text, stimme: nr, tempo: a.tempo, hoehe: a.hoehe, sprache: a.sprache)) } }
     }
     private static func hoechstens<T: Sendable>(_ sekunden: Double, _ f: @escaping @Sendable () async -> T) async -> T? {
         await withTaskGroup(of: T?.self) { g in
