@@ -59,3 +59,5 @@ claudeDa('tts').then(async v=>{if(v){const p=el('span',{id:'tonplatz'});$('ton')
 claudeDa('dictation').then(v=>{diktatDa(v);zeigSysteme()});
 claudeDa('permissions').then(async v=>{const s=await v?.state?.('speech');const z=typeof s==='string'?s:s?.state;if(z==='unavailable'||z==='denied'){srSperr=true;zeigSysteme();setTimeout(()=>{if(!ohrDa()){B.k='';zeigListen();if(z==='denied')melde('Das Mikrofon ist für diese Seite abgelehnt')}},1500)}else if(z==='granted'&&E.rufwort&&!MOBIL)wach=true}).catch(()=>{});
 navigator.getBattery?.().then(b=>{akku=b;zeigSysteme();akkuMelden();b.addEventListener('levelchange',()=>{zeigSysteme();akkuMelden()})}).catch(()=>{});
+/* was die Module selbst beim Start brauchen */
+for(const f of START)try{f()}catch(e){console.error(e)}
