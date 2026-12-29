@@ -46,7 +46,7 @@ const geraetId=lies('geraet','')||neueId().slice(-6),BOGEN=17e4;leg('geraet',ger
 function tagebuch(name,neu){
  let ab,flach=null,ende=false,holt=null;const fern=new Map(),puffer=lies('p.'+name,[]),grenze=()=>ab??=iso(plusTage(tagNull(),-21)),l=liste(name,()=>{flach=null;neu()},c=>c.where?c.where('tag','>=',grenze()):c);
  l.zeilen=()=>flach??=[...fern.values(),...l.items].flatMap(b=>b.z||[]).concat(puffer).sort((a,b)=>a.t-b.t);
- const lege=z=>{const tag=iso(new Date(z.t)),n=`${tag}~${geraetId}`;let i=1,b,id;while((b=l.alle.find(v=>v.id===(id=i>1?`${n}~${i}`:n)))&&(b.weg||JSON.stringify(b).length>BOGEN))i++;l.setze({...(b||{tag,geraet:geraetId,zeit:z.t}),id,z:[...(b?.z||[]).filter(q=>!z.k||q.k!==z.k),z]})};
+ const lege=z=>{if(z.k&&l.items.some(b=>b.z?.some(q=>q.k===z.k&&q.t>z.t)))return;const tag=iso(new Date(z.t)),n=`${tag}~${geraetId}`;let i=1,b,id=n;while((b=l.alle.find(v=>v.id===id))&&(b.weg||JSON.stringify(b).length>BOGEN))id=`${n}~${++i}`;l.setze({...(b||{tag,geraet:geraetId,zeit:z.t}),id,z:[...(b?.z||[]).filter(q=>!z.k||q.k!==z.k),z]})};
  /* erst schreiben, wenn feststeht, was heute schon da ist */
  l.merke=z=>{if(l.da)return lege(z);puffer.push(z);leg('p.'+name,puffer);flach=null;neu()};
  l.fertig.then(()=>{const p=puffer.splice(0);leg('p.'+name,[]);p.forEach(lege)});

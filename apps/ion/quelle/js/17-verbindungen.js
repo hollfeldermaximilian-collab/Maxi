@@ -77,7 +77,7 @@ async function kalLoeschen(t){const w=t.weg;
  if(w==='app')await huelle.tu('kalender.loeschen',{id:t.id});else if(w==='google')await ruf(GK,'delete_event',{id:t.id,kalender:await kalId()},['id']);else throw Error(`${gross(KALWO[w])} darf ich nur lesen. Löschen müssten Sie dort selbst.`);
  const r=await gegenprobe(w,t.d||jetzt(),x=>x.id===t.id),weg=r.gelesen&&!r.t;if(weg)kalMerk(t.id);else kalLaden(true);return weg}
 /* Satz und Protokoll zu einem Schreiben im fremden Kalender. was: „eingetragen“, „verschoben“, „gelöscht“ */
-async function kalTat(f,was,lauf,wo){const name=f.name,k='kal'+neueId(),lv=letzterVermerk?.id===f.id?letzterVermerk:null;try{const da=await lauf();if(da)notiere(`${name} ${wo}`,'Kalender',/^(?:zurück|wieder)/.test(lv?.s||'')?lv.s:was,lv?.k||k);else notiere(`${name} ${wo}`,'Kalender','übergeben, nicht bestätigt',k);return da?`${gross(wo)} ${was}.`:`Übergeben, aber ${wo} noch nicht bestätigt. Bitte dort einmal nachsehen.`}
+async function kalTat(f,was,lauf,wo){const name=f.name||f,k='kal'+neueId(),lv=f.id&&letzterVermerk?.id===f.id?letzterVermerk:null;try{const da=await lauf();if(da)notiere(`${name} ${wo}`,'Kalender',/^(?:zurück|wieder)/.test(lv?.s||'')?lv.s:was,lv?.k||k);else notiere(`${name} ${wo}`,'Kalender','übergeben, nicht bestätigt',k);return da?`${gross(wo)} ${was}.`:`Übergeben, aber ${wo} noch nicht bestätigt. Bitte dort einmal nachsehen.`}
  catch(e){notiere(`${name} ${wo}`,'Kalender',e.offen?'übergeben, nicht bestätigt':'gescheitert',k);return e.offen?`Ob es ${wo} ankam, ist offen. Bitte dort nachsehen, bevor wir es wiederholen.`:`${gross(wo)} ging es nicht: ${e.message}`}}
 /* ein verschobener eigener Termin zieht im Kalender mit um */
 const kalWoher=async v=>v.extern||(await kalLaeuft.get(v.id))?.x||null;

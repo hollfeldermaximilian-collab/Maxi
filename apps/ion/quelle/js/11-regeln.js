@@ -24,7 +24,7 @@ STAND: ${lang(jetzt())}, ${Intl.DateTimeFormat().resolvedOptions().timeZone}.${E
 ${entwurf&&Date.now()-entwurf.zeit<9e5?`OFFENER ENTWURF, noch nicht abgeschickt, ${entwurf.an?'an '+entwurf.an:'„'+entwurf.titel+'“'}: „${String(entwurf.text).slice(0,4000)}“ Änderungswünsche dazu führst du aus, indem du ${entwurf.an?'nachricht_schreiben':'schreiben_aufsetzen'} mit dem vollständigen neuen Text aufrufst.\n`:''}KONTAKTE: ${kontakte.items.map(k=>k.name+(k.spitz?` (${k.spitz})`:'')).join(', ')||'keine'}${geraetK.length?` und ${geraetK.length} im Gerät, nach Namen auffindbar`:''}
 VORLIEBEN: ${nenn(V,v=>v.text)}
 GEDÄCHTNIS: ${nenn(wissenL(),g=>g.text+(g.sicher===false?' (nur vermutet)':''))}
-ENTSCHEIDUNGEN: ${nenn(entscheidL(),d=>`${iso(new Date(d.zeit||d.geaendert||Date.now()))} ${d.text}${d.grund?', weil '+d.grund:''}`)}
+ENTSCHEIDUNGEN: ${nenn(entscheidL(),d=>`${iso(new Date(d.zeit||d.geaendert||Date.now()))} ${d.text}${d.grund?(GRUNDW.test(d.grund)?', ':', Grund: ')+d.grund:''}`)}
 AUFGABEN: ${nenn(offenL(),v=>v.text+(v.projekt?` [${v.projekt}]`:'')+(v.frist?` bis ${v.frist}`:''))}
 TERMINE: ${nenn(termineL(),e=>`${iso(e.d)}${e.zeit?' '+uhr(e.d):''} ${e.art==='Termin'?'':e.art+' '}${String(e.text).slice(0,80)}`)}
 ERINNERUNGEN: ${nenn(erinnerungen.items,g=>`${g.art==='erinnerung'?'':gross(g.art||'')+' '}${g.text} (${new Date(g.faellig).toLocaleString('de-DE')})`)}
