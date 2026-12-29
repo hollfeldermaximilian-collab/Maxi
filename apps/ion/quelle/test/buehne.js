@@ -1,6 +1,7 @@
 /* Bühne: Kern, Hologramme, Fenster, Leiste, Karten, Chat, kleine Form. Alles nachgestellt, kein echter Dienst wird berührt.
    node buehne.js <Teil[:breite]> [Bildordner] [-v]   vorher: python3 ../bau.py --pruefe */
 /* Teile: formen quellen anlass fenster tasten chat karten ohr klein kontrast masse:handy masse:tablett masse:notebook masse:schirm masse:quer ausweich ruhig */
+process.env.TZ = 'Europe/Berlin'; /* wie die Seite, sonst stimmt nach Mitternacht der Tag nicht */
 const { chromium } = require('playwright'), attrappe = require('./attrappe.js'), fs = require('fs');
 const [, , ruf = 'formen', ordner = ''] = process.argv, [teil, wahl] = ruf.split(':'), seite = 'file://' + __dirname + '/seite.html', laut = process.argv.includes('-v'), mitBild = ordner && ordner[0] !== '-';
 let gut = 0, schlecht = 0, b, p, c;

@@ -1,5 +1,6 @@
 /* Bordbefehle im echten Browser: Satz hinein, Antwort und Wirkung prüfen. Feste Uhr: Mittwoch, 30.12.2026, 14:00.
    node befehle.js [-f2 … -f7] [-o] [Suchwort]  zeigt mit „-a“ alle Antworten */
+process.env.TZ = 'Europe/Berlin'; /* wie die Seite, sonst stimmt nach Mitternacht der Tag nicht */
 const { chromium } = require('playwright'), attrappe = require('./attrappe.js'), datei = process.argv.slice(2).find(a => /^-[f]/.test(a)), F = require(datei ? './faelle' + datei.slice(2) + '.js' : './faelle.js');
 (async () => {
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'de-DE', timezoneId: 'Europe/Berlin' }), p = await c.newPage(), nur = process.argv.slice(2).filter(a => a[0] !== '-')[0], alle = process.argv.includes('-a'), art = process.argv.includes('-o');

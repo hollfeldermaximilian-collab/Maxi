@@ -155,6 +155,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | stimme.sprich, .stopp, .leise, .halt, .weiter | `{id,text,tempo,sprecher}` | |
 | ohr.auf, ohr.zu | `{sprache}` | |
 | ohr.modus | `{modus:'stumm'\|'bereit'\|'offen'}` | `{modus}` |
+| ohr.immer (nur iPhone) | `{an?}` auch im Hintergrund auf „Hey Ion“ hören; ohne `an` nur lesen | `{an}` |
 | wetter.lesen | `{ort?}` | `{ort, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}` |
 | anmeldung.start | `{an?}` | `{an}`, Start mit dem Mac, Vorgabe an |
 | tag.gemeldet | `{tag}` | `{ok}`, Tagesbericht für heute erledigt, auch für das gekoppelte Gerät |

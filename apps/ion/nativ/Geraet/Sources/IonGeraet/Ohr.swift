@@ -26,8 +26,14 @@ public final class Ohr {
     private var pegeltakt: Task<Void, Never>?, spaeter: Task<Void, Never>?
     private var gemeldet: Wert = .nichts
     private var grund: String?
-    /// iPhone: Im Hintergrund hört Ion nur weiter, solange ein Gespräch läuft.
+    /// iPhone: Im Hintergrund und bei gesperrtem Gerät hört Ion weiter auf „Hey Ion“, wenn `immer` gilt. Sonst nur, solange ein Gespräch läuft.
     public var imHintergrund = false { didSet { if imHintergrund != oldValue { richte() } } }
+    public private(set) var immer = Merker.ja("immer", sonst: true)
+    /// Wann zuletzt jemand „Hey Ion“ gesagt hat.
+    public private(set) var zuletztGerufen = Date.distantPast
+    /// Im Hintergrund ist das Mikrofon zugegangen, obwohl Ion zuhören soll. `nil`: Es ist alles, wie es sein soll.
+    public private(set) var taub: String?
+    public var beiTaub: (String?) -> Void = { _ in }
     /// Jemand hat den Modus geändert, etwa über die Menüleiste.
     public var beiModus: (Ohrmodus) -> Void = { _ in }
 
@@ -69,6 +75,12 @@ public final class Ohr {
             holeNach()
             return ["offen": true]
         }
+        #if os(iOS)
+        h.biete("ohr.immer") { [self] a in
+            if let an = a["an"].alsJa, an != immer { immer = an; Merker.setze("immer", an); richte() }
+            return ["an": .ja(immer)]
+        }
+        #endif
         h.biete("ohr.zu") { [self] _ in
             auf = false
             sprache = "de-DE"
@@ -90,6 +102,8 @@ public final class Ohr {
         if AVAudioApplication.shared.recordPermission == .undetermined { _ = await AVAudioApplication.requestRecordPermission() }
         if Tonwerk.mikrofonErlaubt, Erkennung.stand == .notDetermined { _ = await Erkennung.frage() }
     }
+    /// Ohne den sparsamen Baustein müsste die Spracherkennung den ganzen Tag laufen, das hält kein Akku aus.
+    private var lauschtImmer: Bool { immer && werk.aufnahme.hatWache }
     /// Bekommt die Seite gerade alles zu hören?
     private var alles: Bool { modus == .offen || modus == .bereit && auf }
 
@@ -119,7 +133,8 @@ public final class Ohr {
     /// Stellt Motor und Erkennung auf das ein, was gerade gelten soll.
     public func richte() {
         spaeter?.cancel()
-        let hoert = modus != .stumm && erlaubt && !(imHintergrund && !alles)
+        let hoert = modus != .stumm && erlaubt && (!imHintergrund || alles || lauschtImmer)
+        werk.amStueck = imHintergrund && hoert
         var soll: Tonwerk.Lage = stimme.spricht ? (hoert ? .gespraech : .stimme) : !hoert ? .aus : alles ? .gespraech : .lauschen
         var warte: Double?
         if werk.laeuft, !stimme.spricht {
@@ -225,6 +240,7 @@ public final class Ohr {
     private func rufe(_ n: Int) {
         guard saetze[n]?.gerufen != true else { return }
         saetze[n, default: Satz()].gerufen = true
+        zuletztGerufen = Date()
         lageBis = Date().addingTimeInterval(20)
         huelle.melde("ohr.ruf", [:])
         zeigePegel()
@@ -253,6 +269,8 @@ public final class Ohr {
 
     private func meldeStand() {
         let offen = werk.mikrofonOffen
+        let zu = imHintergrund && lauschtImmer && modus != .stumm && erlaubt && !offen ? grund ?? "technik" : nil
+        if zu != taub { taub = zu; beiTaub(zu) }
         let g: Wert = offen ? .nichts : modus == .stumm ? "stumm" : !erlaubt ? "nicht_erlaubt" : grund.map { .text($0) } ?? .nichts
         let neu = Wert.aus(["offen": .ja(offen), "modus": .text(modus.rawValue), "alles": .ja(offen && alles), "grund": g])
         guard neu != gemeldet else { return }

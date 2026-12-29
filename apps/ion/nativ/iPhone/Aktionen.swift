@@ -9,8 +9,20 @@ struct MitIonSprechen: AppIntent {
     static let supportedModes: IntentModes = .foreground(.immediate)
 
     @MainActor func perform() async throws -> some IntentResult {
-        Leitung.eine.ion.huelle.melde("taste.sprich")
+        // Hat Ion den Ruf schon selbst gehört, läuft das Gespräch bereits.
+        if Leitung.eine.ion.ohr.zuletztGerufen.timeIntervalSinceNow < -4 { Leitung.eine.ion.huelle.melde("taste.sprich") }
         return .result()
+    }
+}
+
+struct IonStumm: AppIntent {
+    static let title: LocalizedStringResource = "Ion stumm schalten"
+    static let description = IntentDescription("Schließt das Mikrofon. Zum Aufheben Ion öffnen.")
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        let o = Leitung.eine.ion.ohr
+        if o.modus != .stumm { o.schalteStumm() }
+        return .result(dialog: "Ion hört nicht mehr zu.")
     }
 }
 
@@ -44,6 +56,7 @@ struct IonAktionen: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: MitIonSprechen(), phrases: ["Mit \(.applicationName) sprechen", "Sprich mit \(.applicationName)"], shortTitle: "Sprechen", systemImageName: "waveform")
         AppShortcut(intent: IonAnrufen(), phrases: ["Mit \(.applicationName) anrufen", "\(.applicationName), rufe jemanden an"], shortTitle: "Anrufen", systemImageName: "phone")
+        AppShortcut(intent: IonStumm(), phrases: ["\(.applicationName) stumm schalten", "\(.applicationName) stumm"], shortTitle: "Stumm", systemImageName: "mic.slash")
         AppShortcut(intent: TagesberichtAktion(), phrases: ["\(.applicationName) Tagesbericht", "Tagesbericht von \(.applicationName)"], shortTitle: "Tagesbericht", systemImageName: "sun.horizon")
         AppShortcut(intent: IonFragen(), phrases: ["\(.applicationName) fragen", "Frag \(.applicationName)"], shortTitle: "Fragen", systemImageName: "text.bubble")
     }

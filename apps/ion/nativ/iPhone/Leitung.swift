@@ -3,6 +3,24 @@ import BackgroundTasks
 import IonGeraet
 import IonKern
 import UIKit
+import UserNotifications
+
+/// Anrufen, Nachrichten und Kurzbefehle erlaubt iOS nur einer App, die zu sehen ist. Kam der Befehl aus dem Hintergrund,
+/// bittet Ion mit einer Mitteilung ums Antippen und macht danach weiter. Ohne Antippen geschieht nichts.
+@MainActor
+enum Vorn {
+    static func hole(_ satz: String) async throws {
+        let app = UIApplication.shared, m = Leitung.eine.ion.mitteiler, k = "vorn-noetig"
+        guard app.applicationState != .active else { return }
+        try? await m.plane(k, "Ion", satz, nil)
+        defer { m.loesche([k]) }
+        for _ in 0..<180 {
+            try? await Task.sleep(for: .milliseconds(250))
+            if app.applicationState == .active { return }
+        }
+        throw IonFehler.nichtErlaubt("Dafür muss Ion geöffnet sein. Tippen Sie auf die Mitteilung, dann mache ich weiter.")
+    }
+}
 
 /// Setzt die iPhone-App zusammen. Es gibt sie genau einmal, auch wenn Siri die App im Hintergrund ohne Fenster startet.
 @MainActor
@@ -13,6 +31,8 @@ final class Leitung {
     let kurzbefehl: Kurzbefehldienst
     private let dienste: [AnyObject]
     private(set) var vorn = false
+    private var ruhig: Task<Void, Never>?
+    private static let zu = "ohr-zu"
 
     private init() {
         let ion = Ion(art: "iphone"), h = ion.huelle
@@ -27,26 +47,68 @@ final class Leitung {
         #endif
         seite.oeffne = { UIApplication.shared.open($0) }
         ion.mitteiler.sichtbar = { [weak self] in self?.vorn ?? false }
+        ion.ohr.beiTaub = { [weak self] g in self?.taub(g) }
+        h.hoere { [weak self] name, _ in if name == "ohr.ruf" { self?.gerufen() } }
         ion.tag.beiErledigt = { _ in Task { @MainActor in await Tagesbericht.planeMorgen(ion) } }
     }
 
     func kommtNachVorn() {
         guard !vorn else { return }
         vorn = true
+        ruhig?.cancel()
+        seite.imHintergrund = false
         ion.ohr.imHintergrund = false
+        // Auch die Mitteilung vom Beenden, von der ein neuer Start nichts weiß.
+        ion.mitteiler.loesche([Self.zu])
         ion.starte()
         ion.tag.angegangen()
         kurzbefehl.wiederDa()
     }
-    /// Im Hintergrund läuft nur ein Gespräch weiter, das schon begonnen hat. Danach lässt iOS die App schlafen.
+    /// Solange das Mikrofon offen ist, lässt iOS die App im Hintergrund laufen, und „Hey Ion“ wirkt auch bei gesperrtem iPhone.
+    /// Ist das abgeschaltet oder Ion stumm, läuft nur ein begonnenes Gespräch zu Ende; danach schläft die App.
     func gehtInDenHintergrund() {
         vorn = false
         ion.ablage.ablage.sichere()
+        seite.imHintergrund = true
         ion.ohr.imHintergrund = true
         ion.verbund.ruhe()
         Auffrischen.plane()
         let halt = UIApplication.shared.beginBackgroundTask()
         Task { await Tagesbericht.planeMorgen(ion); UIApplication.shared.endBackgroundTask(halt) }
+    }
+
+    /// Im Hintergrund gerufen: Für die Dauer des Gesprächs darf der Mac wieder mitdenken.
+    private func gerufen() {
+        guard !vorn else { return }
+        ion.verbund.starte()
+        ruhig?.cancel()
+        ruhig = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(180))
+            if let self, !Task.isCancelled, !self.vorn { self.ion.verbund.ruhe() }
+        }
+    }
+
+    /// Ein Telefonat oder eine andere App hat das Mikrofon genommen. Danach geht es meist von selbst weiter; wenn nicht, sagt Ion leise Bescheid.
+    private func taub(_ grund: String?) {
+        ion.mitteiler.loesche([Self.zu])
+        guard let grund else { return }
+        Task {
+            try? await ion.mitteiler.plane(Self.zu, "Ich höre gerade nicht zu", "Einmal öffnen, dann wirkt „Hey Ion“ wieder.", grund == "unterbrochen" ? Date().addingTimeInterval(300) : nil, leise: true)
+            if ion.ohr.taub == nil { ion.mitteiler.loesche([Self.zu]) }
+        }
+    }
+
+    /// Die App wird weggewischt. Von selbst darf sie nicht wiederkommen, also wenigstens nicht wortlos verschwinden.
+    func beende() {
+        if !vorn, ion.ohr.immer, ion.ohr.erlaubt, ion.ohr.modus != .stumm {
+            let i = UNMutableNotificationContent(), s = DispatchSemaphore(value: 0)
+            i.title = "Ion ist zu"
+            i.body = "Einmal öffnen, dann wirkt „Hey Ion“ wieder."
+            i.interruptionLevel = .passive
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.zu, content: i, trigger: nil)) { _ in s.signal() }
+            _ = s.wait(timeout: .now() + 1)
+        }
+        ion.beende()
     }
 
     /// Als hätte der Nutzer „Hey Ion, …“ gesagt.
@@ -65,7 +127,7 @@ final class IonApp: UIResponder, UIApplicationDelegate {
         k.delegateClass = Szene.self
         return k
     }
-    func applicationWillTerminate(_ a: UIApplication) { Leitung.eine.ion.beende() }
+    func applicationWillTerminate(_ a: UIApplication) { Leitung.eine.beende() }
 }
 
 final class Szene: UIResponder, UIWindowSceneDelegate {

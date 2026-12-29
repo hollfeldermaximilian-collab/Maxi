@@ -27,7 +27,7 @@ Beispiele: „Ruf Papa an“, „Schreib Mama, dass ich später komme“, „Mac
 | Gesundheit | Strava | über das iPhone | Apple Health, nur lesend |
 | Licht und Geräte | – | Kurzbefehl „Ion Haus“ | Apple Home |
 | Bildschirm sehen | – | nur auf Befehl | – |
-| „Hey Ion“ | solange die Seite offen ist | immer, auf dem Gerät erkannt | solange die App offen ist |
+| „Hey Ion“ | solange die Seite offen ist, auch in einem anderen Tab | immer, ab der Anmeldung | immer, auch gesperrt; nach einem Neustart einmal öffnen |
 | Musik | Spotify | Spotify, Musik | Musik |
 
 Was fehlt, sagt Ion selbst, samt dem, was es bräuchte.
@@ -47,6 +47,7 @@ Was fehlt, sagt Ion selbst, samt dem, was es bräuchte.
 python3 quelle/bau.py --pruefe      # schreibt index.html und quelle/test/seite.html
 node quelle/test/alle.js -n 3       # alle Prüfungen, auch einzeln: node quelle/test/alle.js telefon
 python3 quelle/stimme/hole.py       # lädt und baut die Stimme (rund 88 MB, gehört nicht ins Repo)
+python3 quelle/gehoer/hole.py       # lädt und packt das deutsche Gehör (rund 60 MB, gehört nicht ins Repo)
 ```
 
 - Speicher: `data/users/<id>/lists/<liste>` in der Artefakt-Datenbank, in den Apps auf dem Gerät, sonst `localStorage`.

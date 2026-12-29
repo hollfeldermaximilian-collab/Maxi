@@ -19,6 +19,9 @@ public final class Seite: NSObject {
     /// Öffnet eine Adresse außerhalb der App.
     public var oeffne: (URL) -> Void = { _ in }
     public var beiLeben: () -> Void = {}
+    /// iPhone: Ohne sichtbares Fenster legt das System den Prozess der Seite schlafen, auch wenn die App weiterläuft.
+    public var imHintergrund = false
+    private var wachBis = Date.distantPast, wacht = false
 
     static let start = URL(string: "ion://localhost/index.html")!
 
@@ -81,7 +84,23 @@ public final class Seite: NSObject {
             if wartend.count > 60 { wartend.removeFirst() }
             return
         }
+        if imHintergrund, ["ohr.ruf", "ohr.text", "ohr.pegel", "stimme.", "verstand.strom", "taste."].contains(where: name.hasPrefix) { bleibWach(25) }
         ansicht.evaluateJavaScript("self.__ionEreignis?.(\(Wert.text(name).json()),\(daten.json()))", completionHandler: nil)
+    }
+
+    /// Solange ein Aufruf an die Seite offen ist, darf ihr Prozess rechnen. Darum wartet während eines Gesprächs immer einer.
+    private func bleibWach(_ sekunden: Double) {
+        wachBis = max(wachBis, Date().addingTimeInterval(sekunden))
+        guard !wacht else { return }
+        wacht = true
+        Task { @MainActor in
+            while imHintergrund, wachBis > Date() {
+                let von = Date()
+                _ = try? await ansicht.callAsyncJavaScript("await new Promise(f=>setTimeout(f,4000))", arguments: [:], in: nil, contentWorld: .defaultClient)
+                if von.timeIntervalSinceNow > -0.5 { try? await Task.sleep(for: .milliseconds(500)) }
+            }
+            wacht = false
+        }
     }
 
     private func nunLebt() {
@@ -107,6 +126,7 @@ extension Seite: WKScriptMessageHandlerWithReply {
             return
         }
         nunLebt()
+        if imHintergrund, ["stimme.sprich", "verstand.", "ohr.auf"].contains(where: name.hasPrefix) { bleibWach(25) }
         Task { @MainActor in
             do {
                 let r = try await huelle.tu(name, w[1])

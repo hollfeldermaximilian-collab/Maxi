@@ -37,7 +37,13 @@ Beim ersten Mal lädt das Skript das Sprachmodell (rund 100 MB) und die Gewichte
 - **Offen:** Im Gespräch hört Ion durchgehend zu, auch während er spricht.
 - **Stumm:** Das Mikrofon ist zu.
 
-Auf dem iPhone geht das nur, solange Ion geöffnet ist.
+**iPhone:** Solange das Mikrofon offen ist, läuft Ion im Hintergrund weiter und hört auch bei gesperrtem Gerät auf seinen Namen; iOS zeigt dabei den orangen Punkt. Abschalten: Einstellungen, „Immer auf ‚Hey Ion‘ hören“, oder sagen „Hör nicht mehr im Hintergrund zu“. Grenzen, die iOS setzt:
+
+- Nach einem Neustart des iPhones oder nach dem Wegwischen muss Ion einmal geöffnet werden. Eine App startet sich dort nicht selbst.
+- Ein Telefonat nimmt Ion das Mikrofon weg. Kommt es danach nicht von selbst zurück, liegt eine stille Mitteilung bereit.
+- Anrufen, Nachrichten und Kurzbefehle gehen nur aus einer sichtbaren App. Kommt der Befehl aus dem Hintergrund, bittet Ion mit einer Mitteilung ums Antippen und macht dann weiter.
+
+Als zweiter Weg, der auch bei geschlossener App wirken soll: iOS-Einstellungen, Bedienungshilfen, Stimmkurzbefehle, dort „Hey Ion“ auf die Aktion „Mit Ion sprechen“ legen.
 
 ## Nur auf Befehl
 
@@ -53,4 +59,4 @@ Aufträge nimmt Ion nur aus der App, von Siri und aus den eigenen Kurzbefehlen a
 | `kurzbefehl` | erzeugt den Kurzbefehl „Ion“ |
 | `skripte` | bauen, prüfen, Bausteine laden |
 
-Prüfungen bei jedem Push: Logik unter Linux, beide Apps auf einem Mac von GitHub, dort auch gestartet und fotografiert. **Noch nicht geprüft** sind echte Anrufe und Nachrichten, der Kurzbefehl auf einem iPhone und das Mikrofon im Raum.
+Prüfungen bei jedem Push: Logik unter Linux, beide Apps auf einem Mac von GitHub, dort auch gestartet und fotografiert. **Noch nicht geprüft** sind das Zuhören im Hintergrund auf einem echten iPhone, der Weg über Stimmkurzbefehle, echte Anrufe und Nachrichten, der Kurzbefehl auf einem iPhone und das Mikrofon im Raum.

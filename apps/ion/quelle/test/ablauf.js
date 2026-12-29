@@ -1,5 +1,6 @@
 /* Abläufe im echten Browser mit nachgestelltem Mikrofon, Stimme, Claude und Diensten. Kein echter Dienst wird berührt.
    node ablauf.js <sprache|freigabe|dialoge|dienste|atem|werkzeuge|ohne|ansicht:schmal|:handy|:mittel|:breit|:quer> [Bildordner] [-v]   Teile unabhängig, am besten gleichzeitig starten */
+process.env.TZ = 'Europe/Berlin'; /* wie die Seite, sonst stimmt nach Mitternacht der Tag nicht */
 const { chromium, devices } = require('playwright'), attrappe = require('./attrappe.js'), fs = require('fs');
 const [, , ruf = 'sprache', ordner = ''] = process.argv, [teil, breite] = ruf.split(':'), /* als Webadresse, nicht als Datei: Bei file:// verwirft der Prüfbrowser den Speicher der Seite beim Neuladen gelegentlich */ seite = 'https://ion.test/', iphone = { ...devices['iPhone 14'], viewport: { width: 390, height: 844 } };
 let gut = 0, schlecht = 0, b, p, c; const gespraech = process.argv.includes('-v');
@@ -46,7 +47,7 @@ const T = {
   },
   async dialoge() {
     await neu(); let a;
-    a = await rede('neuer termin', 'zahnarzt', 'freitag um drei'); ok('Termin in drei Schritten', /Zahnarzt.*Freitag um (?:15|drei|3)/i.test(a[2]), a.join(' / ')); await pause(300); await bild('5-termin');
+    a = await rede('neuer termin', 'zahnarzt', 'freitag um drei'); ok('Termin in drei Schritten', /Zahnarzt.*(?:Freitag|morgen|heute) um (?:15|drei|3)/i.test(a[2]), a.join(' / ')); await pause(300); await bild('5-termin');
     a = await rede('schreib papa', 'ich komme heute später', 'häng noch an dass ich brot mitbringe', 'senden'); ok('Nachricht im Gespräch', /Was soll ich Papa/.test(a[0]) && /Ich komme heute später/.test(a[1]) && /Ich bringe brot mit/i.test(a[2]) && !/gesendet|abgeschickt$/.test(a[3]), a.join(' / ')); ok('WhatsApp-Knopf mit Text', /wa\.me\/49171.*sp%C3%A4ter.*mit/i.test(await p.getAttribute('#tatk', 'href').catch(() => '')), await p.getAttribute('#tatk', 'href').catch(() => '')); await bild('6-nachricht');
     a = await rede('ruf max an', '0171 5550188'); ok('fehlende Nummer wird erfragt', /Nummer/.test(a[0]) && /5 5 5, 0 1 8 8/.test(a[1]), a.join(' / '));
     { a = await rede('ja'); ok('Nummer bestätigt', /Max/.test(a[0]), a[0]) }

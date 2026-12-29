@@ -127,7 +127,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
  const schalter=(text,an,f)=>{const e=el('input',{type:'checkbox',role:'switch',checked:an});e.addEventListener('change',()=>f(e.checked));return el('label',{},text,e)};
  const zuKarte=()=>{const f=feld;feld=null;if(!f)return;f.classList.add('zu');setTimeout(()=>f.remove(),340)};
 
- const FREI={mikrofon:['mikro','Zuhören','Damit Sie mit mir sprechen können. Ich reagiere nur auf „Hey Ion“. Was sonst gesagt wird, bleibt auf dem Gerät und wird sofort verworfen.'],
+ const FREI={mikrofon:['mikro','Zuhören','Damit Sie mit mir sprechen können. Ich reagiere nur auf „Hey Ion“. Was sonst gesagt wird, bleibt auf dem Gerät und wird sofort verworfen.'+(kannHuelle('ohr.immer')?' Auf Wunsch auch, wenn Sie gerade etwas anderes tun oder das iPhone gesperrt ist; oben leuchtet dann der orange Punkt.':'')],
   mitteilungen:['glocke','Mitteilungen','Für Wecker, Timer und Fristen, auch wenn ich gerade nicht zu sehen bin.'],
   kalender:['kalender','Kalender und Erinnerungen','Damit ich Ihre Termine kenne und auf Ihr Wort neue eintrage.'],
   kontakte:['akte','Kontakte','Damit „Ruf Mama an“ die richtige Nummer findet.'],
@@ -138,7 +138,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
   standort:['weg','Standort','Nur für das Wetter und auf einen Kilometer gerundet. Ohne ihn nehme ich den Ort aus den Einstellungen.']};
  async function freigeben(art){const[zeichen,titel,text]=FREI[art],spaeter=['Später',false];
   const s=(await tu('freigabe.stand').catch(()=>({})))[art];if(!s||s==='erlaubt'||s==='fehlt')return s==='erlaubt';
-  const r=s==='abgelehnt'?'abgelehnt':await karte({zeichen,titel,text,tasten:[['Erlauben','',async()=>(await tu('freigabe.frage',{art})).stand],spaeter]});
+  const r=s==='abgelehnt'?'abgelehnt':await karte({zeichen,titel,text,mitte:art==='mikrofon'&&kannHuelle('ohr.immer')?schalter('Immer zuhören',(await tu('ohr.immer').catch(()=>({an:true}))).an,an=>tu('ohr.immer',{an}).catch(still)):null,tasten:[['Erlauben','',async()=>(await tu('freigabe.frage',{art})).stand],spaeter]});
   if(r!=='abgelehnt')return r==='erlaubt';
   return await karte({zeichen,titel,text:'Das ist in den Einstellungen des Geräts abgelehnt. Dort können Sie es erlauben, dann geht es weiter.',tasten:[['Einstellungen öffnen',true,()=>tu('freigabe.oeffne',{art}).then(()=>true)],spaeter]})&&karte({zeichen,titel,text:'Sobald es erlaubt ist, bin ich so weit.',tasten:[['Weiter',true]]})}
 

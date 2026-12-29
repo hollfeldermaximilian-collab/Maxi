@@ -15,6 +15,10 @@ final class Tonwerk {
     private(set) var lage: Lage = .aus
     /// Rechnet gerade Apples Sprachverarbeitung das Echo heraus?
     private(set) var bereinigt = false
+    /// iPhone im Hintergrund: Ein geschlossenes Mikrofon lässt iOS dort nicht wieder öffnen. Darum bleibt der Motor stehen, wie er ist;
+    /// auf dem iPhone kann er in jeder Lage hören und sprechen.
+    var amStueck = false
+    private var gedaempft = true
     private var motor: AVAudioEngine?
     private var umbau: Task<Void, Never>?
     private var beobachter: [NSObjectProtocol] = []
@@ -44,11 +48,17 @@ final class Tonwerk {
 
     /// Baut den Motor für die neue Lage. Bleibt bei derselben Lage untätig.
     func stelle(_ neu: Lage) throws {
+        if amStueck, mikrofonOffen, neu == .lauschen || neu == .gespraech {
+            // Nach dem Gespräch soll die Musik wieder laut werden, ohne dass das Mikrofon dafür zugeht.
+            if lage == .gespraech, gedaempft != (neu == .gespraech) { gedaempft.toggle(); Tonsitzung.daempfe(gedaempft) }
+            return
+        }
         if neu == lage, neu == .aus || motor?.isRunning == true { return }
         umbau?.cancel()
         let warOffen = mikrofonOffen
         baueAb()
         lage = neu
+        gedaempft = true
         guard neu != .aus else {
             Tonsitzung.ruhe()
             if warOffen { beiMikrofon(false, nil) }
@@ -75,7 +85,7 @@ final class Tonwerk {
     }
 
     private func baue(_ neu: Lage, bereinigt: Bool) throws {
-        let m = AVAudioEngine(), s = neu == .lauschen ? nil : knoten(), mitOhr = neu != .stimme, aufnahme = aufnahme
+        let m = AVAudioEngine(), s = neu == .lauschen && !Tonsitzung.immerMitStimme ? nil : knoten(), mitOhr = neu != .stimme, aufnahme = aufnahme
         var fehler: Error?
         aufnahme.leere()
         let grund = IonFange {
@@ -142,14 +152,29 @@ final class Tonwerk {
 
 /// Die Tonsitzung des iPhones. Auf dem Mac gibt es keine.
 enum Tonsitzung {
+    #if os(iOS)
+    static let immerMitStimme = true
+    private static let imGespraech: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP, .bluetoothHighQualityRecording]
+    #else
+    static let immerMitStimme = false
+    #endif
+    /// Musik leiser stellen oder nur mitlaufen lassen, bei laufendem Mikrofon.
+    static func daempfe(_ an: Bool) {
+        #if os(iOS)
+        try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: imGespraech.union(an ? .duckOthers : .mixWithOthers))
+        #endif
+    }
     static func stelle(_ l: Tonwerk.Lage) throws {
         #if os(iOS)
         let s = AVAudioSession.sharedInstance()
         switch l {
         case .aus: break
         // Beim Mithören laufen Musik und Videos weiter, und Kopfhörer behalten ihren guten Klang.
-        case .lauschen: try s.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
-        case .gespraech: try s.setCategory(.playAndRecord, mode: .voiceChat, options: [.duckOthers, .defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP, .bluetoothHighQualityRecording])
+        case .lauschen:
+            try s.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+            // Im Hintergrund spricht Ion mit genau diesem Motor. Wo das iPhone es kann, rechnet es seine Stimme schon hier heraus.
+            if s.isEchoCancelledInputAvailable { try? s.setPrefersEchoCancelledInput(true) }
+        case .gespraech: try s.setCategory(.playAndRecord, mode: .voiceChat, options: imGespraech.union(.duckOthers))
         case .stimme: try s.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         }
         try s.setActive(true)

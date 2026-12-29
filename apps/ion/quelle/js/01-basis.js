@@ -8,7 +8,7 @@ const ruhig=matchMedia('(prefers-reduced-motion:reduce)').matches,UA=navigator.u
 const MOBIL=/Mobi|Android|iPhone|iPad/i.test(UA)||(navigator.maxTouchPoints>1&&/Macintosh/.test(UA)),ANDROID=/Android/i.test(UA),IOS=MOBIL&&!ANDROID;
 const lies=(k,v)=>{try{return JSON.parse(localStorage.getItem('ion.'+k)??localStorage.getItem('orion.'+k)??localStorage.getItem('jarvis.'+k))??v}catch{return v}},leg=(k,v)=>{try{localStorage.setItem('ion.'+k,JSON.stringify(v))}catch{}};
 try{for(const k of['ion','orion','jarvis'])localStorage.removeItem(k+'.sraus')}catch{}
-const E={name:'',anrede:'Sir',ort:'',wa:'',stimme:'rounded',tempo:1,tiefe:.75,vorlesen:true,toene:true,laenge:'kurz',humor:'trocken',modus:'normal',pause:false,ansicht:'dunkel',rufwort:false,tagesbericht:'vorlesen',...lies('einst',lies('einstellungen2',{}))};
+const E={name:'',anrede:'Sir',ort:'',wa:'',stimme:'rounded',tempo:1,tiefe:.75,vorlesen:true,toene:true,laenge:'kurz',humor:'trocken',modus:'normal',pause:false,ansicht:'dunkel',rufwort:false,gehoer:'',tagesbericht:'vorlesen',...lies('einst',lies('einstellungen2',{}))};
 E.m={fristen:true,rechnungen:true,konflikte:true,gesundheit:true,begruessung:true,akku:true,vorschlag:true,server:false,tiktok:false,instagram:false,...E.m};
 /* Was zur Person gehört, liegt im Konto und gilt auf jedem Gerät. Ton, Rufwort, Modus und Abrufe, die etwas kosten, bleiben am Gerät. */
 const KONTOFELDER=['name','anrede','ort','wa','stimme','tempo','tiefe','toene','laenge','humor','ansicht','freigaben','umzug','tagesbericht'];let einstNeu=()=>{};

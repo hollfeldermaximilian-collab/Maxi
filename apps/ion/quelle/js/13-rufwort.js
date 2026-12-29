@@ -44,11 +44,11 @@ const rufOhr=(()=>{
  const zweiteStufe=an=>{stufe=!!an;arb?.postMessage({stufe})};
  function pause(an){arb?.postMessage({pause:!!an});if(!an){frei=0;knoten?.port.postMessage({zu:true})}}
  /* Desktop-Chrome und Edge ab 135 nehmen eine Tonspur an. Andere überhören den Zusatz und öffnen ihr eigenes Mikrofon. */
- const spurGeht=()=>+(/(?:Chrome|Chromium)\/(\d+)/.exec(navigator.userAgent)?.[1]||0)>=135&&!MOBIL,lueckenlos=()=>spurGeht()&&z==='bereit';
+ const spurGeht=()=>eigenes()||+(/(?:Chrome|Chromium)\/(\d+)/.exec(navigator.userAgent)?.[1]||0)>=135&&!MOBIL,lueckenlos=()=>spurGeht()&&z==='bereit';
  function spur(){const t=frei&&lueckenlos()?ziel?.stream.getAudioTracks()[0]:null;frei=0;if(t?.readyState!=='live')return null;knoten.port.postMessage({nach:(performance.now()-letzter)/1000});return t}
  function start(r){const t=spur();if(t)try{r.start(t);return true}catch(e){knoten?.port.postMessage({zu:true});if(e?.name==='InvalidStateError'&&!/track|audio/i.test(e.message||''))throw e}r.start();return false}
  /* So schreibt eine Spracherkennung „Hey Ion“, wenn sie den Namen nicht kennt: eng meist, weit nur zusammen mit einem sicheren Ruf */
- const ENG=/^\s*(?:hey+|hei|hej|hay|hai|he|hi|ey|herr|geh|hallo|ok(?:ay)?)[,.!]?\s*(?:ion|i[- ]?on|iion|e+on|a[iy]on|eion|ijon|[jy]o+n|orion|e?ian|iona|jön|[jy]un|yoon|yeon|young|eond|iwan|ivan|i own)(?![\wäöüß])[,.!?:\s]*/i,WEIT=/^\s*(?:(?:hey+|hei|hej|hay|hai|he|hi|ey|herr|geh|hallo|ok(?:ay)?)[,.!]?\s*(?:ja und|i and|i und|on|an|ann|un|und|in|ein|ain|eean|eyen|i|yan|y[aei]n|ions)|(?:hey?|hei|hay|ha|ge|ke|ki|fe)-?[ijy]?[aou]n)(?![\wäöüß])[,.!?:\s]*/i,NUR=/^\s*(?:ion|orion)(?![\wäöüß])[,.!?:\s]*/i;
+ const ENG=/^\s*(?:hey+|hei|hej|hay|hai|high|kai|he|hi|ey|herr|geh|hallo|ok(?:ay)?)[,.!]?\s*(?:ion|i[- ]?on|iion|e+on|a[iy]on|eion|ijon|[jy]o+n|orion|e?ian|iona|jön|[jy]un|yoon|yeon|young|eond|iwan|ivan|i own)(?![\wäöüß])[,.!?:\s]*/i,WEIT=/^\s*(?:(?:hey+|hei|hej|hay|hai|he|hi|ey|herr|geh|hallo|ok(?:ay)?)[,.!]?\s*(?:ja und|i and|i und|on|an|ann|un|und|in|ein|ain|eean|eyen|i|yan|y[aei]n|ions|john|jung)|(?:hey?|hei|hay|ha|ge|ke|ki|fe)-?[ijy]?[aou]n)(?![\wäöüß])[,.!?:\s]*/i,NUR=/^\s*(?:ion|orion)(?![\wäöüß])[,.!?:\s]*/i;
  const bestaetigt=(t,sicher)=>ENG.test(t||'')||!!sicher&&WEIT.test(t||''),ohneRuf=t=>{t=String(t||'');for(const m of[ENG,WEIT,NUR])if(m.test(t))return t.replace(m,'').trim();return t.trim()};
  setTimeout(lesen);
- return{da,auf,zu,recht:lesen,pause,zweiteStufe,spur,start,lueckenlos,bestaetigt,ohneRuf,stand:()=>z,grund:()=>grund,pegel:()=>pegel,gezaehlt:()=>nr}})();
+ return{da,auf,zu,recht:lesen,pause,zweiteStufe,spur,start,lueckenlos,bestaetigt,ohneRuf,stand:()=>z,grund:()=>grund,pegel:()=>pegel,frisch:()=>!!frei&&lueckenlos(),gezaehlt:()=>nr}})();

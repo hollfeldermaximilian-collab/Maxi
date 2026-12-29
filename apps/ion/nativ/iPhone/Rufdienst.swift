@@ -69,6 +69,7 @@ final class Rufdienst: NSObject {
             } catch let f as IonFehler where f.code == "nicht_da" {}
         }
         guard MFMessageComposeViewController.canSendText() else { throw IonFehler.nichtDa("Dieses Gerät kann keine Nachrichten senden.") }
+        try await Vorn.hole("Antippen, dann liegt die Nachricht bereit.")
         guard fertig == nil, let oben = Oben.ansicht() else { throw IonFehler.nichtErlaubt("Dafür muss Ion geöffnet sein.") }
         let v = MFMessageComposeViewController()
         v.recipients = [n.waehlbar]
@@ -82,7 +83,7 @@ final class Rufdienst: NSObject {
     }
 
     private func oeffne(_ u: URL, sonst: String) async throws {
-        guard UIApplication.shared.applicationState == .active else { throw IonFehler.nichtErlaubt("Dafür muss Ion geöffnet sein.") }
+        try await Vorn.hole("Antippen, dann geht es weiter.")
         guard await UIApplication.shared.open(u) else { throw IonFehler.nichtDa(sonst) }
     }
 }
@@ -108,6 +109,7 @@ final class Postdienst: NSObject, MFMailComposeViewControllerDelegate {
     }
     private func schreibe(_ a: Wert) async throws -> Wert {
         let (an, betreff, text) = (a.feld("an") ?? "", a.feld("betreff") ?? "", a.feld("text") ?? "")
+        try await Vorn.hole("Antippen, dann liegt die Mail bereit.")
         guard MFMailComposeViewController.canSendMail() else {
             // Kein Konto in Mail: das Mailprogramm nehmen, das der Nutzer sonst benutzt.
             var c = URLComponents()

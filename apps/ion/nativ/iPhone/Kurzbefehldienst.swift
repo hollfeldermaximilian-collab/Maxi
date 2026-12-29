@@ -28,7 +28,7 @@ final class Kurzbefehldienst {
 
     /// Führt einen Kurzbefehl aus und liefert seine Ausgabe.
     func starte(_ name: String, _ eingabe: String?) async throws -> String {
-        guard UIApplication.shared.applicationState == .active else { throw IonFehler.nichtErlaubt("Dafür muss Ion geöffnet sein.") }
+        try await Vorn.hole("Antippen, dann führe ich es aus.")
         let lauf = UUID().uuidString
         guard await UIApplication.shared.open(Adressen.kurzbefehl(name, eingabe: eingabe, schema: "ion", kennung: lauf)) else { throw IonFehler.nichtDa("Die App Kurzbefehle fehlt auf diesem iPhone.") }
         let r = await withCheckedContinuation { f in wartet[lauf] = f }
@@ -78,6 +78,7 @@ final class Kurzbefehldienst {
 
     private func bieteAn() async throws {
         guard let d = Self.datei else { throw IonFehler.nichtDa("Dieser Fassung liegt der Kurzbefehl nicht bei.") }
+        try await Vorn.hole("Antippen, dann richten wir es ein.")
         guard let oben = Oben.ansicht() else { throw IonFehler.nichtErlaubt("Dafür muss Ion geöffnet sein.") }
         let v = UIActivityViewController(activityItems: [d], applicationActivities: nil)
         v.popoverPresentationController?.sourceView = oben.view

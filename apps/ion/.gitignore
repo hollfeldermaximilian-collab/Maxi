@@ -1,2 +1,3 @@
-# Modelldateien der Stimme: baut quelle/stimme/hole.py, gehören neben index.html auf den Server, nicht ins Repo
+# Modelldateien von Stimme und Gehör: bauen quelle/stimme/hole.py und quelle/gehoer/hole.py, gehören neben index.html auf den Server, nicht ins Repo
 /stimme/
+/gehoer/

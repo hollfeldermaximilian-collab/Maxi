@@ -1,6 +1,7 @@
 /* Die Seite in der eigenen App: nachgestellte native Seite, kein echter Dienst, keine Freigabe des Geräts.
    node nativ.js <Teil> [Bildordner] [-v]   vorher: python3 ../bau.py --pruefe */
-/* Teile: gespraech schleife quellen ablage einrichtung koppeln ohne */
+/* Teile: gespraech schleife quellen ablage einrichtung immer koppeln ohne */
+process.env.TZ = 'Europe/Berlin'; /* wie die Seite, sonst stimmt nach Mitternacht der Tag nicht */
 const { chromium, devices } = require('playwright'), fs = require('fs');
 const [, , teil = 'gespraech', ordner = ''] = process.argv.filter(a => a !== '-v'), laut = process.argv.includes('-v'), seite = 'file://' + __dirname + '/seite.html';
 let gut = 0, schlecht = 0, b, c, p;
@@ -46,6 +47,7 @@ const app = opt => {
     'anmeldung.start': ({ an }) => { if (an != null) self.startAn = an; return { an: self.startAn ??= true } }, 'kurzbefehl.einrichten': () => ({ stand: 'geoeffnet' }), 'adresse.oeffnen': () => ({}),
     'datei.sichern': ({ name }) => self.sichernNein ? nein('abgebrochen', 'Nicht gesichert.') : { pfad: name },
     'kopplung.beginne': () => { setTimeout(() => ereignis('kopplung.neu', { stand: 'sucht' }), 10); return {} }, 'kopplung.bestaetige': ({ ja }) => { if (ja) setTimeout(() => ereignis('kopplung.neu', { stand: 'gekoppelt', name: 'Testgerät' }), 60) },
+    ...(art === 'iphone' ? { 'ohr.immer': ({ an }) => { if (an != null) self.ohrImmer = an; return { an: self.ohrImmer ??= true } } } : {}),
     ...opt.mehr
   };
   self.__ionHuelle = { art, kann: [...Object.keys(T), ...(opt.kann || [])], tu: async (name, args) => { rufe.push([name, kopie(args)]); await ruhe(1); if (!T[name]) nein('nicht_da', `${name} fehlt`); return kopie(await T[name](kopie(args))) } };
@@ -131,6 +133,18 @@ const T = {
     await neu({ art: 'iphone', neu: true, verstand: { art: 'geraet', name: 'Apple', bereit: true, hinweis: '' }, frei: { mikrofon: 'erlaubt' } }); await warte(() => document.querySelector('#einr h2')); await pause(600); await bild('einrichtung-iphone-1'); const wege = [await titel()]; await weiter('Los geht'); wege.push(await titel()); await pause(400); await bild('einrichtung-iphone-2'); for (let i = 0; i < 7; i++) { await weiter(i === 6 ? 'Nein, danke' : 'Später'); if (await p.$('#einr h2')) wege.push(await titel()); if (i === 3) { await pause(400); await bild('einrichtung-iphone-3') } }
     gleich('Reihenfolge auf dem iPhone, Erlaubtes fehlt', wege, ['Ich bin Ion', 'Mit Claude verbinden', 'Mitteilungen', 'Kalender und Erinnerungen', 'Kontakte', 'Wirklich anrufen und schreiben', 'Gesundheit', 'Daten mitnehmen']); ok('kein Knopf ragt hinaus', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await p.reload(); await pause(900); ok('kommt nicht noch einmal', !await p.$('#einr'));
+  },
+  /* iPhone: „Hey Ion“ auch im Hintergrund, erklärt, abschaltbar und mit der Stimme zu ändern */
+  async immer() {
+    const titel = () => p.textContent('#einr h2');
+    await neu({ art: 'iphone', neu: true, verstand: { art: 'schluessel', name: 'Claude', bereit: true, hinweis: '' } }); await warte(() => document.querySelector('#einr h2')); await pause(500);
+    for (let i = 0; i < 4 && await titel() !== 'Zuhören'; i++) { await p.click('#einr button:last-of-type'); await pause(350) }
+    ok('Einrichtung erklärt das Zuhören im Hintergrund', /gesperrt.*orange Punkt/.test(await p.textContent('#einr p')), await p.textContent('#einr p')); ok('mit Schalter, eingeschaltet', await p.isChecked('#einr input')); await bild('immer-iphone-1');
+    await p.uncheck('#einr input'); ok('abwählen wirkt sofort', await warte(() => self.ohrImmer === false)); await p.check('#einr input'); ok('wieder an', await warte(() => self.ohrImmer === true));
+    await neu({ art: 'iphone' }); await pause(400); const sagt = async t => { await p.evaluate(t => __ion.frage(t), t); await pause(500) };
+    await sagt('Hör nicht mehr im Hintergrund zu'); ok('mit der Stimme aus', await p.evaluate(() => self.ohrImmer === false && !document.getElementById('e-immer').checked)); await sagt('Hör immer zu'); ok('und wieder an', await p.evaluate(() => self.ohrImmer === true && document.getElementById('e-immer').checked));
+    ok('Schalter steht in den Einstellungen', await p.evaluate(() => !document.getElementById('immerfeld').hidden && document.getElementById('ruffeld').hidden));
+    await neu({}); await pause(300); ok('am Mac gibt es ihn nicht', await p.evaluate(() => document.getElementById('immerfeld').hidden));
   },
   async koppeln() {
     await neu({ art: 'iphone', verstand: { art: '', name: '', bereit: false, hinweis: '' } }); await p.evaluate(() => { ereignis('kopplung.neu', { stand: 'sucht' }) }); ok('öffnet sich, wenn das Gerät danach fragt', await warte(() => /Mit dem Mac verbinden/.test(document.querySelector('#einr h2')?.textContent))); await pause(300);

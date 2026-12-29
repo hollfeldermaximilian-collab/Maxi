@@ -1,6 +1,7 @@
 /* Handeln im Namen des Nutzers: Senden, Anruf, Telefonat, Post, Kalender, Tagesbericht, Meldungen, Chat. Alles nachgestellt, kein echter Dienst wird berührt.
    node dienste2.js <Teil> [-v]   vorher: python3 ../bau.py --pruefe */
 /* Teile: senden anruf telefonat mail konflikt dienst bericht rang meldungen haus chat */
+process.env.TZ = 'Europe/Berlin'; /* wie die Seite, sonst stimmt nach Mitternacht der Tag nicht */
 const { chromium, devices } = require('playwright'), attrappe = require('./attrappe.js');
 const teil = process.argv[2] || 'senden', seite = 'file://' + __dirname + '/seite.html', zeigen = process.argv.includes('-v'); let b, c, p, gut = 0, schlecht = 0;
 const ok = (n, w, info = '') => { w ? gut++ : schlecht++; if (!w || zeigen) console.log(`${w ? 'ok' : 'XX'} ${n}${info ? '\n      ' + String(info).slice(0, 700) : ''}`) };
