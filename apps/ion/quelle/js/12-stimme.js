@@ -196,7 +196,7 @@ function mundHalt(){const r=rede;if(!r||r.fertig||angehalten||!r.zeilen.some(z=>
 function mundWeiter(){const a=angehalten;angehalten=null;if(!a||a.r!==rede||a.r.nr!==nr)return false;const r=a.r;if(a.l){r.weg=wegFuer(r.sp);sagt(r,a.l);return true}if(r.weg==='eigen')kehleWeiter(r);else huelle.tu('stimme.weiter').catch(()=>ausweichen(r));if(r.dran&&B.z!=='spricht')setz('spricht');return true}
 function mundZu(){const r=rede;rede=null;angehalten=null;if(r){clearTimeout(r.wacht);for(const z of r.zeilen){z.aus=true;clearTimeout(z.wacht)}r.fertig=true;r.u.alles();tonart(false)}verstumme(r?.weg,r)}
 /* danach: Übung, oder das Mikrofon geht wieder auf */
-function nachRede(n){if(n!==nr)return;if(nachher){const f=nachher;nachher=null;return f()}ansagen();if(n!==nr)return;if((frei||dialog&&dialog.art!=='alarm'&&srOk&&!getippt)&&!hoert)setTimeout(()=>{if(n===nr&&!hoert)hoere(true)},160)}
+function nachRede(n){if(n!==nr)return;rufAngebot();if(nachher){const f=nachher;nachher=null;return f()}ansagen();if(n!==nr)return;if((frei||dialog&&dialog.art!=='alarm'&&srOk&&!getippt)&&!hoert)setTimeout(()=>{if(n===nr&&!hoert)hoere(true)},160)}
 
 function ttsDa(v){tts=v;if(!v)return;try{ttsSpr=v.languages?.()||null;if(ttsSpr?.then)ttsSpr.then(l=>ttsSpr=l?.map?.(x=>String(x.code||x).slice(0,2)),()=>ttsSpr=null),ttsSpr=null;else ttsSpr=ttsSpr?.map?.(x=>String(x.code||x).slice(0,2))||null}catch{ttsSpr=null}
  const find=id=>rede?.zeilen.find(z=>z.id===id);

@@ -30,6 +30,8 @@ Beispiele: „Ruf Papa an“, „Schreib Mama, dass ich später komme“, „Mac
 | „Hey Ion“ | solange die Seite offen ist, auch in einem anderen Tab | immer, ab der Anmeldung | immer, auch gesperrt; nach einem Neustart einmal öffnen |
 | Musik | Spotify | Spotify, Musik | Musik |
 
+Am PC gibt es Ion auch als eigenes Programm: in der Claude-App für Windows, Mac oder Linux öffnen, „Als App installieren“ wählen. Dann hat er ein eigenes Fenster, ein Zeichen in der Leiste, `Alt+Umschalt+I` von überall und eine kleine Form, die im Vordergrund bleibt („Mach dich klein“). Dieses Fenster ist bisher nur nachgestellt geprüft (`quelle/test/fenster.js`), nicht auf einem echten Windows-Rechner.
+
 Was fehlt, sagt Ion selbst, samt dem, was es bräuchte.
 
 ## Grenzen, die Ion einhält
