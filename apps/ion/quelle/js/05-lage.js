@@ -22,6 +22,8 @@ function aehnlich(a,b){if(Math.abs(a.length-b.length)>2)return 9;let v=[...Array
 const ARTEN={Termin:1,Vertrag:30,Rechnung:5,Versicherung:45,Fahrzeug:30,Ausweis:60,Garantie:14,Rückgabe:4,Mitgliedschaft:30,Geburtstag:7,Abgabe:7,Wartung:14,Sonstiges:7};
 const faellig=f=>{let d=tagAus(f.datum);if(d&&f.art==='Geburtstag'){const h=tagNull();d=new Date(h.getFullYear(),d.getMonth(),d.getDate());if(d<h)d.setFullYear(d.getFullYear()+1)}return d};
 const fName=f=>f.art==='Geburtstag'&&!/geburtstag/i.test(f.name)?'Geburtstag von '+f.name:f.name;
+/* bezahlt hat der Nutzer, Ion hakt nur ab. Die Meldungen dazu gehen mit. */
+const rechnungAb=f=>{const k=f.id.replace(/[^\w-]/g,'-');merkGeloescht(fristen,f);fristen.loesche(f.id);mitteilungen.items.filter(v=>v.id.includes(k)).forEach(v=>mitteilungen.loesche(v.id));notiere(f.name,'Rechnung','als bezahlt vermerkt')};
 const offeneRechnungen=()=>fristen.items.filter(f=>f.art==='Rechnung'&&tagAus(f.datum)).sort((a,b)=>a.datum<b.datum?-1:1);
 const offene=p=>aufgaben.items.filter(a=>!a.erledigt&&(p==null||a.projekt===p));
 /* alles mit Datum an einem Stück, von .. bis */
