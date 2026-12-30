@@ -28,7 +28,7 @@ function alarmAus(){clearInterval(alarmUhr);for(const r of alarme.values())erinn
 const schlange=[];const ansage=(t,nach,wichtig)=>{schlange.push([t,nach,wichtig]);ansagen()};
 function ansagen(){if(!schlange.length||B.z!=='ruhe'||hoert||E.modus==='schlaf'&&!schlange[0][2])return;const[t,nach]=schlange.shift();blatt();const f=frei;antworte(t,f||srOk&&alarme.size>0);nach?.()}
 function tick(){const n=Date.now();if(uhrAnzeige)for(const[id,z]of uhrAnzeige){const r=erinnerungen.items.find(q=>q.id===id);if(r&&z.isConnected)z.textContent=kurzZeit(restVon(r))}
- for(const r of erinnerungen.items)if(!r.pausiert&&r.faellig<=n&&!gemeldet.has(r.id)){gemeldet.add(r.id);laeuten(r)}
+ for(const r of erinnerungen.items)if(!r.pausiert&&r.faellig<=n&&!gemeldet.has(r.id)){gemeldet.add(r.id);laeuten(r);if(r.takt){const{id,...k}=r;erinnerungen.setze({...k,faellig:taktNach(n,r.takt)})}}
  insel();ansagen();if(B.z==='ruhe'&&B.s==='gespraech'&&!frei&&!dialog&&!atem&&!alarme.size&&!('b'in B)&&!uhrAnzeige&&n-seitZ>('a'in B||$('log').querySelector('.karte')?6e5:5e4)){tat();geh('zentrale')}if(n-(tick.r||0)>2e4){tick.r=n;routinenPruefen()}}
 
 /* Routinen: Festes sofort, alles andere wartet als Mitteilung auf den Start */

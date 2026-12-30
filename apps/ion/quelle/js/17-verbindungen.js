@@ -210,6 +210,8 @@ const verbSatz=()=>{const l=verbindungsListe(),da=l.filter(v=>/app|bereit/.test(
 /* ---- Erinnerungen und Wecker auch bei geschlossener App ---- */
 function planeGeraet(){if(!kannHuelle('mitteilung.planen'))return;const n=Date.now(),alt=lies('geplant',{}),neu={},T=[];
  for(const r of erinnerungen.items)if(!r.pausiert&&r.faellig>n+5e3)T.push(['erinnerungen-'+r.id,r.art==='wecker'?'Wecker':r.art==='timer'?'Timer':'Erinnerung',r.text,r.faellig]);
+ /* im Takt: die nächsten sechs, auch wenn die App zu bleibt */
+ for(const r of erinnerungen.items)if(r.takt&&r.faellig>n+5e3)for(let i=0,z=r.faellig;i<6;i++){z=taktNach(z,r.takt);T.push([`takt-${r.id}-${i}`,'Erinnerung',r.text,z])}
  for(const r of routinen.items)if(!r.aus&&r.art)for(let i=0,k=0;i<8&&k<3;i++){const d=tagAus(iso(plusTage(tagNull(),i))+'T'+r.zeit);if(+d>n+5e3&&passtTag(r.tage,d)){k++;T.push([`routinen-${r.id}-${iso(d)}`,r.art==='wecker'?'Wecker':'Erinnerung',r.text,+d])}}
  T.sort((a,b)=>a[3]-b[3]);for(const[id,titel,text,zeit]of T.slice(0,50)){neu[id]=`${zeit}|${text}`;if(alt[id]!==neu[id])huelle.tu('mitteilung.planen',{id,titel,text,zeit:isoZ(new Date(zeit))}).catch(()=>{})}
  for(const id in alt)if(!neu[id])huelle.tu('mitteilung.loeschen',{id}).catch(()=>{});leg('geplant',neu)}

@@ -126,11 +126,11 @@ const EIN={};for(const[g,l]of Object.entries({länge:[['mm|millimeter',.001,'Mil
  tempo:[['km/h|kmh|kilometer pro stunde|stundenkilometer|kilometer in der stunde',1/3.6,'Kilometer pro Stunde'],['m/s|meter pro sekunde',1,'Meter pro Sekunde'],['mph|meilen pro stunde',.44704,'Meilen pro Stunde'],['knoten',.514444,'Knoten']],
  daten:[['byte|bytes',1,'Byte'],['kb|kilobyte',1e3,'Kilobyte'],['mb|megabyte',1e6,'Megabyte'],['gb|gigabyte',1e9,'Gigabyte'],['tb|terabyte',1e12,'Terabyte']],
  energie:[['kj|kilojoule',1,'Kilojoule'],['kcal|kilokalorien|kalorien',4.184,'Kilokalorien'],['kwh|kilowattstunde|kilowattstunden',3600,'Kilowattstunde','Kilowattstunden']],
- temperatur:[['celsius|grad celsius|°c',1,'Grad Celsius'],['fahrenheit|grad fahrenheit|°f',2,'Grad Fahrenheit'],['kelvin|grad kelvin',3,'Kelvin']]}))for(const[w,f,a,b]of l)for(const k of w.split('|'))EIN[k]=[g,f,a,b||a];
+ temperatur:[['grad|celsius|grad celsius|°c',1,'Grad Celsius'],['fahrenheit|grad fahrenheit|°f',2,'Grad Fahrenheit'],['kelvin|grad kelvin',3,'Kelvin']]}))for(const[w,f,a,b]of l)for(const k of w.split('|')){EIN[k]=[g,f,a,b||a];if(/(?:er|en?l)$/.test(k)&&k.length>4&&!/ /.test(k))EIN[k+'n']??=EIN[k]}/* „in Kilometern“ */
 const EREG='('+Object.keys(EIN).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[/²]/g,'\\$&')).join('|')+')';
 function rechneUm(t){const g=halbe(' '+t+' ').trim();let m=g.match(new RegExp(`^(?:(?:wie ?viele?|was) (?:sind|ist|macht)|rechne|wandle)?\\s*(${NUM})\\s?${EREG}\\s+(?:in|nach|zu)\\s+${EREG}(?:\\s+um)?$`,'i')),z,a,b;if(m)[z,a,b]=[m[1],m[2],m[3]];
  else if(m=g.match(new RegExp(`^wie ?viele?\\s+${EREG}\\s+(?:sind|hat|haben|ist|entsprechen|ergeben|passen in|hat ein|sind in)\\s+(${NUM})\\s?${EREG}$`,'i')))[b,z,a]=[m[1],m[2],m[3]];else return null;
- const x=EIN[a.toLowerCase()],y=EIN[b.toLowerCase()],n=wortzahl(z);if(!x||!y||!isFinite(n))return null;if(x[0]!==y[0])return`${x[3]} und ${y[3]} messen Verschiedenes, das lässt sich nicht umrechnen.`;
+ const x=EIN[a.toLowerCase()],y=EIN[b.toLowerCase()],n=wortzahl(z);if(!x||!y||!isFinite(n)||/^grad$/i.test(b)||/^grad$/i.test(a)&&!/fahrenheit|°f|kelvin/i.test(b))return null;if(x[0]!==y[0])return`${x[3]} und ${y[3]} messen Verschiedenes, das lässt sich nicht umrechnen.`;
  let v;if(x[0]==='temperatur'){const c=x[1]===1?n:x[1]===2?(n-32)/1.8:n-273.15;v=y[1]===1?c:y[1]===2?c*1.8+32:c+273.15;v=Math.round(v*10)/10}else v=n*x[1]/y[1];
  const r=Math.abs(v)>=100?Math.round(v*10)/10:+v.toPrecision(4);return`${sagZahl(n)} ${n===1?x[2]:x[3]} sind ${Math.abs(r-v)/Math.max(1e-12,Math.abs(v))>1e-6?'rund ':''}${sagZahl(r)} ${r===1?y[2]:y[3]}.`}
 
