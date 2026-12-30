@@ -4,7 +4,7 @@
 E.auftakt??=true;KONTOFELDER.push('auftakt');
 document.head.append(el('style',{id:'auftaktstil',text:`
 #auftakt{position:fixed;inset:0;z-index:900;overflow:hidden;cursor:pointer;color:#eff6ff;outline:0;user-select:none;-webkit-user-select:none;-webkit-app-region:no-drag;transition:opacity .4s}
-#auftakt>*{position:absolute;pointer-events:none}#auftakt>.grund{inset:0;background:radial-gradient(90% 70% at 50% 34%,#081430,#050b1a 55%,transparent),#03060d;transition:opacity 1.05s cubic-bezier(.4,0,.3,1)}#auftakt>canvas{left:0;top:0;width:100%;height:100%}
+#auftakt>*{position:absolute;pointer-events:none}#auftakt>.grund{inset:0;background:radial-gradient(90% 70% at 50% 34%,#081430,#050b1a 55%,transparent),#03060d;transition:opacity 1.05s cubic-bezier(.4,0,.3,1)}:root[data-a=schwarz] #auftakt>.grund{background:radial-gradient(90% 70% at 50% 34%,#17181b,#0c0c0e 55%,transparent),#050506}#auftakt>canvas{left:0;top:0;width:100%;height:100%}
 #auftakt.offen{pointer-events:none}#auftakt.offen>.grund{opacity:0}#auftakt.weg{opacity:0;pointer-events:none}
 #auftakt>i{left:50%;top:50%;width:18vw;min-width:120px;height:2px;margin:-1px 0 0;border-radius:2px;background:linear-gradient(90deg,transparent,#8fd4ff 30%,#fff 50%,#8fd4ff 70%,transparent);transform:translateX(-50%) scaleX(.55);opacity:.85;animation:auftaktruht 3.2s ease-in-out infinite alternate}@keyframes auftaktruht{to{transform:translateX(-50%) scaleX(1);opacity:.5}}
 #auftakt>p{left:0;right:0;bottom:max(9vh,calc(env(safe-area-inset-bottom,0px) + 40px));margin:0;text-align:center;font-size:15px;color:#9bafcc}#auftakt:not(.wartet)>i{display:none}#auftakt>p{transition:opacity .4s}#auftakt:not(.wartet)>p{opacity:0}#auftakt.hinweis:not(.offen)>p{opacity:.7}

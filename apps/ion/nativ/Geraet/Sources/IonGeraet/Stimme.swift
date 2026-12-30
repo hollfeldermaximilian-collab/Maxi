@@ -15,7 +15,13 @@ public final class Stimme {
 
     private struct Auftrag { let id: String, stimme: Wert, tempo: Double, hoehe: Double, sprache: String; var stuecke: [Saetze.Stueck] }
     private struct Spur { let id: String, stueck: Saetze.Stueck, ton: Range<Int>, letztes: Bool }
+    private struct Fertig { let id: String, stueck: Saetze.Stueck, ton: [Float], pause: Double, letztes: Bool }
     private var offen: [Auftrag] = []
+    /// Gerechnet, aber noch nicht auf dem Band: Rechnet das Gerät knapp, sammelt sich hier der Vorrat für einen Anfang ohne Haken.
+    private var bereit: [Fertig] = []
+    /// Rechenzeit je Sekunde Ton, gemessen; Beginn der laufenden Rechnung; Pause des letzten Stücks auf dem Band; seit wann der Ton auf Vorrat wartet.
+    private var je = 0.0, seit = Date(), letztePause: Double?, wartet: Date?
+    private var gleich: Task<Void, Never>?
     private var spuren: [Spur] = []
     private var lauf = 0
     private var rechnet = false, begonnen: Set<String> = [], gemeldet = -1
@@ -73,7 +79,7 @@ public final class Stimme {
     public func probe(_ text: String) async -> (ton: [Float], rate: Double, dauer: Double)? {
         guard let s = await laden?.value else { return nil }
         let von = Date()
-        let ton: [Float] = await withCheckedContinuation { f in rechner.async { f.resume(returning: Saetze.teile(text).flatMap { s.rede($0.text, stimme: 0, tempo: 1, hoehe: 1, sprache: "de") + [Float](repeating: 0, count: Int($0.pause * Band.rate)) }) } }
+        let ton: [Float] = await withCheckedContinuation { f in rechner.async { f.resume(returning: Saetze.teile(text).flatMap { Klang.naht(s.rede($0.text, stimme: 0, tempo: 1, hoehe: 1, sprache: "de"), pause: $0.pause, rate: Band.rate).ton }) } }
         return (ton, Band.rate, -von.timeIntervalSinceNow)
     }
 
@@ -97,9 +103,7 @@ public final class Stimme {
         let selbst = Sprachen.eigene.contains(sprache) && (sprecher != nil || laedt)
         guard selbst || sprache == "de" || Apfelstimme.wahl(sprache) != nil else { throw IonFehler.nichtDa("Für diese Sprache hat dieses Gerät keine Stimme.") }
         // Das allererste Stück kurz halten: Dann klingt es, bevor der Rest gerechnet ist.
-        let erst = offen.isEmpty && spuren.isEmpty
-        var s = Saetze.teile(text)
-        if erst, let k = s.first, k.text.utf16.count > 110 { s = Saetze.teile(text, hoechstens: 110) }
+        let s = Saetze.teile(text, zuerst: offen.isEmpty && bereit.isEmpty && spuren.isEmpty ? 110 : nil)
         guard !s.isEmpty else { huelle.melde("stimme.beginnt", ["id": .text(id)]); huelle.melde("stimme.ende", ["id": .text(id)]); return }
         offen.append(Auftrag(id: id, stimme: stimme, tempo: min(1.6, max(0.6, tempo)), hoehe: min(1.25, max(0.8, hoehe)), sprache: sprache, stuecke: s))
         spricht = true
@@ -111,7 +115,12 @@ public final class Stimme {
     func stopp() {
         lauf += 1
         offen = []
+        bereit = []
         spuren = []
+        letztePause = nil
+        wartet = nil
+        gleich?.cancel()
+        gleich = nil
         begonnen = []
         gemeldet = -1
         haelt = false
@@ -146,16 +155,49 @@ public final class Stimme {
             while let self, n == self.lauf, var a = self.offen.first {
                 if self.band.vorrat > 30 { try? await Task.sleep(for: .milliseconds(300)); continue }
                 let s = a.stuecke.removeFirst()
+                self.seit = Date()
                 let ton = await self.ton(s, a)
                 guard n == self.lauf else { return }
                 if a.stuecke.isEmpty { self.offen.removeFirst() } else { self.offen[0] = a }
-                let pause = [Float](repeating: 0, count: Int(s.pause * Band.rate))
-                while n == self.lauf {
-                    if let r = self.band.schreibe(ton + pause) { self.spuren.append(Spur(id: a.id, stueck: s, ton: r.lowerBound..<r.upperBound - pause.count, letztes: a.stuecke.isEmpty)); break }
-                    try? await Task.sleep(for: .milliseconds(200))
-                }
+                self.seit = Date()
+                self.bereit.append(Fertig(id: a.id, stueck: s, ton: ton, pause: s.pause / a.tempo, letztes: a.stuecke.isEmpty))
+                self.gibFrei()
             }
             if let self, n == self.lauf { self.rechnet = false; if !self.offen.isEmpty { self.rechne() } }
+        }
+    }
+
+    /// Bringt Gerechnetes auf das Band. Käme das Gerät sonst nicht nach, werden erst die Pausen zwischen den Sätzen etwas länger, dann beginnt die Rede später: lieber einmal warten als mittendrin abreißen.
+    private func gibFrei() {
+        gleich?.cancel()
+        gleich = nil
+        while let b = bereit.first {
+            let vorrat = band.vorrat, steht = vorrat < 0.03, satz = letztePause.map { Fluss.satz($0) } ?? true
+            var atem = 0.0
+            if satz {
+                let l = bereit.map { Fluss.Stueck(dauer: Double($0.ton.count) / Band.rate, pause: $0.pause, fertig: true) }
+                    + offen.flatMap { a in a.stuecke.map { Fluss.Stueck(dauer: Fluss.dauer($0.text, tempo: a.tempo), pause: $0.pause / a.tempo, fertig: false) } }
+                let p = Fluss.plan(l, je: je * 1.15, gerechnet: -seit.timeIntervalSinceNow, ab: steht ? 0 : vorrat, nachSatz: !steht && letztePause != nil)
+                if steht {
+                    let von = wartet ?? Date()
+                    wartet = von
+                    if p.warte > 0.04, -von.timeIntervalSinceNow < Fluss.warten { return spaeter(min(0.12, p.warte)) }
+                } else { atem = p.atem }
+            }
+            let t = Klang.naht(b.ton, pause: b.pause, rate: Band.rate), davor = Int(atem * Band.rate)
+            guard let r = band.schreibe([Float](repeating: 0, count: davor) + t.ton) else { return spaeter(0.2) }
+            spuren.append(Spur(id: b.id, stueck: b.stueck, ton: r.lowerBound + davor..<r.upperBound - t.pause, letztes: b.letztes))
+            bereit.removeFirst()
+            letztePause = b.pause
+            wartet = nil
+        }
+    }
+    private func spaeter(_ s: Double) {
+        let n = lauf
+        gleich = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(s))
+            guard let self, !Task.isCancelled, n == self.lauf else { return }
+            self.gibFrei()
         }
     }
 
@@ -165,7 +207,17 @@ public final class Stimme {
         // Was das eigene Modell nicht kann, etwa Chinesisch, Norwegisch oder Thai, spricht eine Stimme von Apple.
         guard let sprecher, Sprachen.eigene.contains(a.sprache) else { return await apfel.rede(s.text, tempo: a.tempo, hoehe: a.hoehe, sprache: a.sprache) }
         let nr = sprecher.wahl.nummer(a.stimme)
-        return await withCheckedContinuation { f in rechner.async { f.resume(returning: sprecher.rede(s.text, stimme: nr, tempo: a.tempo, hoehe: a.hoehe, sprache: a.sprache)) } }
+        // Liegt genug auf dem Band, um notfalls zweimal zu rechnen, bekommt jedes Stück dasselbe Tempo.
+        let laenge = Fluss.dauer(s.text, tempo: a.tempo) + Fluss.rand, ruhe = je > 0 && band.vorrat > 0.5 + 2.5 * je * laenge
+        let (ton, zeit): ([Float], Double) = await withCheckedContinuation { f in
+            rechner.async {
+                let von = Date(), t = sprecher.rede(s.text, stimme: nr, tempo: a.tempo, hoehe: a.hoehe, sprache: a.sprache, angleichen: ruhe)
+                f.resume(returning: (t, -von.timeIntervalSinceNow))
+            }
+        }
+        // Ein langsames Stück zählt sofort, danach klingt die Vorsicht langsam ab. Doppelt Gerechnetes misst nichts Neues.
+        if !ruhe, !ton.isEmpty { je = max(zeit / (Double(ton.count) / Band.rate + Fluss.rand), je * 0.9) }
+        return ton
     }
 
     // MARK: Melden
@@ -193,7 +245,7 @@ public final class Stimme {
                 }
                 let l = self.haelt ? 0 : self.band.pegel
                 if l > 0.01 || !stille { self.huelle.melde("stimme.pegel", ["wert": .zahl(Double((l * 100).rounded() / 100))]); stille = l <= 0.01 }
-                if self.spuren.isEmpty, self.offen.isEmpty, !self.rechnet { self.takt = nil; self.spricht = false; return }
+                if self.spuren.isEmpty, self.bereit.isEmpty, self.offen.isEmpty, !self.rechnet { self.takt = nil; self.spricht = false; return }
                 try? await Task.sleep(for: .milliseconds(50))
             }
         }

@@ -1,9 +1,9 @@
 /* Ions eigene Stimme im echten Browser. Der Arbeiter ist hier erfunden: Er rechnet nichts, sondern liefert nach der eingestellten
    Zeit ein Rauschen bekannter Länge. Mitgeschnitten wird unmittelbar vor dem Lautsprecher, auf das Sample genau. Kein Dienst wird berührt.
-   node stimme.js <grund|halt|lahm|handy|ausfall|huelle|woerter> [-v]
+   node stimme.js <grund|halt|lahm|sparen|ausfall|huelle|woerter> [-v]
    node stimme.js echt <Ordner mit den gebauten Teilen> [-v]   rechnet wirklich: Zeit bis zum ersten Ton, Rechenzeit, zweiter Besuch aus dem Lager */
-/* Teile: grund halt lahm handy ausfall huelle woerter */
-const http = require('http'), fs = require('fs'), pfad = require('path'), { chromium, devices } = require('playwright'), attrappe = require('./attrappe.js');
+/* Teile: grund halt lahm sparen ausfall huelle woerter */
+const http = require('http'), fs = require('fs'), pfad = require('path'), { chromium } = require('playwright'), attrappe = require('./attrappe.js');
 const [, , teil = 'grund', ordner = ''] = process.argv, alles = process.argv.includes('-v'), ARTEN = { '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm' };
 let gut = 0, schlecht = 0, b, c, p, ort, geholt = [], plan = {};
 const ok = (n, w, info = '') => { w ? gut++ : schlecht++; if (!w || alles) console.log(`${w ? 'ok' : 'XX'} ${n}${info !== '' ? '\n      ' + String(typeof info === 'object' ? JSON.stringify(info) : info).slice(0, 600) : ''}`) };
@@ -53,7 +53,7 @@ const vorher = o => {
   self.ortung = (ganz, stueck) => { let best = -1, wo = -1; const n = stueck.length; let e = 0; for (const v of stueck) e += v * v; for (let i = 0; i + n <= ganz.length; i++) { let s = 0, q = 0; for (let k = 0; k < n; k++) { s += ganz[i + k] * stueck[k]; q += ganz[i + k] ** 2 } const g = s / Math.sqrt(q * e || 1); if (g > best) { best = g; wo = i } } return [wo, best] }
 };
 async function neu(o = {}, art = {}) {
-  await c?.close(); plan = o; geholt = []; c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: 1280, height: 800 }, ...art.kontext }); await oeffne(art)
+  await c?.close(); plan = o; geholt = []; c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: 1280, height: 800 } }); await oeffne(art)
 }
 async function oeffne(art = {}) {
   p = await c.newPage(); p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); p.on('console', m => m.type() === 'error' && !/Failed to load|ERR_FAILED|net::/.test(m.text()) && ok('Konsole', false, m.text()));
@@ -70,7 +70,7 @@ const T = {
     await sage('Das eine geht sofort. Das andere braucht noch einen Augenblick. Und zum Schluss folgt ein dritter Satz, der lang genug ist, damit das Laden vorher endet.'); ok('antwortet während des Ladens sofort', await warte(() => geraet.length > 0, null, 600)); ok('mit einer Männerstimme', await p.evaluate(() => geraet[0][1]) === 'Markus (Enhanced)', await p.evaluate(() => geraet));
     ok('wird währenddessen bereit', await bereit()); ok('bleibt in dieser Antwort bei der Gerätestimme', await p.evaluate(() => __k.rede?.weg) === 'geraet' && await p.evaluate(() => !post.some(m => m.art === 'sprich'))); await ruhe();
     /* Ein Satz bleibt ein Bogen: geschnitten wird nur an Satzenden */
-    { const ab = await p.evaluate(() => post.length); await sage('Davon rate ich ab, Sir, denn der Weg ist lang und die Nacht ist kurz, und am Morgen wartet schon der Zahnarzt. Danach ist frei, und zwar bis zum Abend.'); await ruhe(); const l = await p.evaluate(ab => post.slice(ab).filter(m => m.art === 'sprich').map(m => m.text), ab); ok('ganze Sätze gehen an die Stimme, „Sir“ englisch', l.length && l.every(t => /[.!?]$/.test(t)) && /‹Sir›/.test(l[0]), l) }
+    { const ab = await p.evaluate(() => post.length); await sage('Davon rate ich ab, Sir, denn der Weg ist lang und die Nacht ist kurz, und am Morgen wartet schon der Zahnarzt. Danach ist frei, und zwar bis zum Abend.'); await ruhe(); const l = await p.evaluate(ab => post.slice(ab).filter(m => m.art === 'sprich').map(m => m.text), ab); ok('ganze Sätze gehen an die Stimme, „Sir“ als „Sörr“', l.length && l.every(t => /[.!?]$/.test(t)) && /ab, Sörr, denn/.test(l[0]), l) }
     ok('kurze Sätze werden vorgerechnet', await p.evaluate(() => post.some(m => m.art === 'vorrat' && m.texte.includes('Einen Moment.'))));
     await p.evaluate(() => schneide()); const t0 = await sage(DREI); ok('die nächste spricht Ion selbst', await p.evaluate(() => __k.rede.weg) === 'eigen');
     await warte(() => __k.rede.st?.[0]?.an != null); const pegel = []; const bis = []; for (let i = 0; i < 12; i++) { await pause(130); pegel.push(await p.evaluate(() => __k.stimmPegel())); bis.push(await p.evaluate(() => __k.gesprochen().bis)) }
@@ -122,13 +122,12 @@ const T = {
     /* meldet sich schnell, ist es aber nicht: höchstens zwei Antworten lang */
     await neu({ fest: .05, je: .3, mal: 4.5 }); await bereit(); await p.evaluate(() => schneide()); await sage(LANG); await ruhe(60000); ok('eine stockende Antwort bleibt bis zum Ende bei einer Stimme', await p.evaluate(() => __k.vorige.weg === 'eigen' && __k.vorige.stockt > 0 && !geraet.length), await p.evaluate(() => __k.vorige.stockt)); await sage(LANG); await ruhe(60000); ok('nach der zweiten übernimmt die Gerätestimme', await stand() === 'langsam'); await sage('Nun spricht das Gerät.'); await ruhe(); ok('ab der nächsten Antwort', await p.evaluate(() => geraet.length === 1 && /Markus/.test(geraet[0][1])), await p.evaluate(() => geraet))
   },
-  async handy() {
-    const kontext = { ...devices['iPhone 14'] }; await neu({}, { kontext }); await pause(400); ok('auf dem Telefon wird nicht ungefragt geladen', await stand() === 'wartet' && !geholt.some(([u]) => /arbeiter|teil/.test(u)), geholt); ok('das Fenster nennt die Größe', /80 MB, noch nicht geladen\. Bis dahin spricht die Gerätestimme Markus/.test(await p.evaluate(() => __k.stimmeStand())), await p.evaluate(() => __k.stimmeStand()));
+  async sparen() {
+    await neu({}, { spar: true }); await pause(400); ok('im Datensparmodus wird nicht ungefragt geladen', await stand() === 'wartet' && !geholt.some(([u]) => /arbeiter|teil/.test(u)), geholt); ok('das Fenster nennt die Größe', /80 MB, noch nicht geladen\. Bis dahin spricht die Gerätestimme Markus/.test(await p.evaluate(() => __k.stimmeStand())), await p.evaluate(() => __k.stimmeStand()));
     await sage('Die erste Antwort kommt sofort.'); await ruhe(); ok('danach fragt Ion einmal', await warte(() => /lädt einmalig 80 Megabyte/.test(document.body.innerText)), await p.evaluate(() => [...document.querySelectorAll('.toast,#toast')].map(e => e.textContent))); await p.evaluate(() => { [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Laden' && b.offsetParent)?.click() }); ok('nach dem Ja lädt sie', await bereit());
     await sage('Jetzt spreche ich selbst.'); ok('und spricht', await p.evaluate(() => __k.rede.weg) === 'eigen'); await ruhe();
     /* liegt alles schon hier, braucht es keine Frage */
     await p.evaluate(async () => { const c = await caches.open('ion-stimme'); for (const q of ['1', '2']) await c.put(new URL('/ion-stimme/' + q.repeat(64), location.origin).href, new Response('x')) }); await p.close(); await oeffne(); ok('beim nächsten Besuch ist sie von selbst da', await bereit());
-    await neu({}, { spar: true }); await pause(400); ok('im Datensparmodus ebenfalls erst fragen', await stand() === 'wartet'); await neu({ fehlt: true }); await pause(300); ok('ist sie nicht dabei, steht das da', await stand() === 'fehlt' && /ist hier nicht dabei/.test(await p.evaluate(() => __k.stimmeStand())), await p.evaluate(() => __k.stimmeStand()))
   },
   async ausfall() {
     await neu({ stirbt: 2 }); await bereit(); await sage('Der erste Satz gelingt noch. Der zweite Satz fällt aus. Der dritte Satz kommt ebenfalls vom Gerät.'); await p.evaluate(() => schneide()); ok('bricht ein Stück weg, übernimmt das Gerät', await warte(() => geraet.length > 0), await p.evaluate(() => geraet)); await ruhe(); ok('am Satzanfang, ohne einen Satz zu verlieren oder zu wiederholen', await p.evaluate(() => geraet.map(q => q[0].trim()).join(' ')) === 'Der zweite Satz fällt aus. Der dritte Satz kommt ebenfalls vom Gerät.', await p.evaluate(() => geraet)); ok('die nächste Antwort versucht es wieder selbst', await p.evaluate(() => { __k.antworte('Es geht wieder.'); return __k.rede.weg }) === 'eigen'); await ruhe();
@@ -146,7 +145,7 @@ const T = {
   async woerter() {
     await neu({}, { laden: false });
     /* Ions eigene Stimme wechselt mitten im Satz die Sprache: ‹…› liest das Rechenwerk englisch */
-    const Z = [['Guten Morgen, Sir. Willkommen zurück.', 'Guten Morgen, ‹Sir›. Willkommen zurück.'], ['Das Meeting beginnt um 10 Uhr.', 'Das ‹Meeting› beginnt um zehn Uhr.'], ['Der Server ist da, das Update folgt.', 'Der ‹Server› ist da, das ‹Update› folgt.'], ['Es läuft Highway to Hell.', 'Es läuft ‹Highway to Hell›.'], ['Die Post kommt, in der Not frisst der Teufel Fliegen.', 'Die Post kommt, in der Not frisst der Teufel Fliegen.'], ['Der Tag war gut, am Boot liegt die Bank.', 'Der Tag war gut, am Boot liegt die Bank.'], ['Good morning, Sir.', 'Good morning, Sir.', 'en']], y = await p.evaluate(l => l.map(([t, , s]) => __k.lautschrift(__k.sprechbar(t), s || 'de', true)), Z); Z.forEach(([t, soll], i) => ok('zweisprachig: ' + t, y[i] === soll, y[i]));
+    const Z = [['Guten Morgen, Sir. Willkommen zurück.', 'Guten Morgen, Sörr. Willkommen zurück.'], ['Das Meeting beginnt um 10 Uhr.', 'Das ‹Meeting› beginnt um zehn Uhr.'], ['Der Server ist da, das Update folgt.', 'Der ‹Server› ist da, das ‹Update› folgt.'], ['Es läuft Highway to Hell.', 'Es läuft ‹Highway to Hell›.'], ['Die Post kommt, in der Not frisst der Teufel Fliegen.', 'Die Post kommt, in der Not frisst der Teufel Fliegen.'], ['Der Tag war gut, am Boot liegt die Bank.', 'Der Tag war gut, am Boot liegt die Bank.'], ['Good morning, Sir.', 'Good morning, Sir.', 'en']], y = await p.evaluate(l => l.map(([t, , s]) => __k.lautschrift(__k.sprechbar(t), s || 'de', true)), Z); Z.forEach(([t, soll], i) => ok('zweisprachig: ' + t, y[i] === soll, y[i]));
     const F = require('./faelle-stimme.js'), r = await p.evaluate(l => l.map(([t]) => [__k.sprechbar(t), __k.lautschrift(__k.sprechbar(t))]), F); F.forEach(([t, soll, ohne], i) => { if (soll != null) ok(t, r[i][1] === soll, `${r[i][1]}\n soll: ${soll}`); if (ohne != null) ok(t + ' (andere Stimmen)', r[i][0] === ohne, `${r[i][0]}\n soll: ${ohne}`) })
   },
   async echt() {

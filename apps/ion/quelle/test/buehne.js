@@ -126,14 +126,14 @@ const T = {
   },
   /* Schrift muss sich vom Grund abheben, in beiden Erscheinungsbildern */
   async kontrast() {
-    for (const hell of [false, true]) {
-      await neu(); await an(h => { __ion.E.ansicht = h ? 'hell' : 'dunkel'; __ion.farben() }, hell); const L = await an(() => {
+    for (const art of ['blau', 'schwarz', 'hell']) {
+      await neu(); await an(h => { __ion.E.ansicht = h; __ion.farben() }, art); const L = await an(() => {
         const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d', { willReadFrequently: true }), farbe = (f, g) => { x.globalCompositeOperation = 'source-over'; x.fillStyle = `rgb(${g})`; x.fillRect(0, 0, 1, 1); x.fillStyle = f; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3) }, S = getComputedStyle(document.documentElement), v = n => S.getPropertyValue(n).trim();
         const hellk = f => { const [r, g, b] = f.map(k => (k /= 255) <= .03928 ? k / 12.92 : ((k + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }, kon = (a, b) => { const x = hellk(a), y = hellk(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05) }, stufen = t => t.match(/rgba?\([^)]+\)|#[0-9a-f]{3,8}/gi) || [];
         const bg = farbe(v('--bg'), '0,0,0'), schein = farbe(v('--licht'), bg), aus = []; const G = { Raum: [bg, schein], Fenster: stufen(v('--fenster')).map(f => farbe(f, bg)), Karte: stufen(v('--karte')).flatMap(f => [farbe(f, bg), farbe(f, schein)]) }; G.Gruppe = G.Fenster.map(g => farbe(v('--f2'), g)); G.Knopf = G.Fenster.map(g => farbe(v('--f3'), g)); G.Glas = stufen(v('--glas')).map(f => farbe(f, bg));
         for (const [n, gl] of Object.entries(G)) for (const t of ['--ink', '--matt', '--akz', '--warn']) { if (n === 'Raum' && t !== '--ink' && t !== '--matt') continue; const k = Math.min(...(n === 'Raum' && t === '--matt' ? [gl[0]] : gl).map(g => kon(farbe(v(t), g), g))); aus.push([`${n} ${t}`, k]) } for (const f of ['--blau1', '--blau2']) aus.push([`Weiß auf ${f}`, kon([255, 255, 255], farbe(v(f), bg))]); return aus
       });
-      for (const [n, k] of L) ok(`${hell ? 'hell' : 'dunkel'} ${n}: ${k.toFixed(1)}`, k >= (/Weiß auf --blau1/.test(n) ? 3.9 : 4.5))
+      for (const [n, k] of L) ok(`${art} ${n}: ${k.toFixed(1)}`, k >= (/Weiß auf --blau1/.test(n) ? 3.9 : 4.5))
     }
   },
   /* nichts läuft über, alles groß genug, in jedem Zustand */

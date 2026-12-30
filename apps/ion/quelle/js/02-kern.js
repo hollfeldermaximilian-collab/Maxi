@@ -61,7 +61,7 @@ const KERN=(()=>{
  const KOPF=`precision highp float;uniform vec4 Z,Q,M,V,F,G,X;uniform mediump vec4 O;vec2 dr(vec2 p,float w){float c=cos(w),e=sin(w);return vec2(c*p.x-e*p.y,e*p.x+c*p.y);}
 vec3 lage(vec3 p){p.xz=dr(p.xz,F.z);p.yz=dr(p.yz,F.w);return p;}
 vec4 bild(vec3 p,out float f){f=3.6/(3.6-p.z);return vec4((V.xy+p.xy*vec2(1.,-1.)*V.z*f)/F.xy*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);}
-vec3 ton(float k,float z){vec3 c=O.z>.5?mix(vec3(.02,.2,.66),vec3(.03,.36,.86),z):mix(vec3(.16,.44,1.),vec3(.34,.77,1.),z);c=mix(c,O.z>.5?vec3(.0,.13,.46):vec3(.82,.95,1.),clamp(k,0.,1.));c=mix(c,vec3(1.,.70,.36),clamp(k-1.,0.,1.));return mix(c,O.z>.5?vec3(.42,.47,.55):vec3(.58,.66,.77),Z.w*.92);}`;
+vec3 ton(float k,float z){vec3 c=O.z>.5?mix(vec3(.02,.2,.66),vec3(.03,.36,.86),z):mix(vec3(.16,.44,1.),vec3(.34,.77,1.),z);c=mix(c,O.z>.5?vec3(.0,.13,.46):vec3(.82,.95,1.),clamp(k,0.,1.));c=mix(c,vec3(1.,.70,.36),clamp(k-1.,0.,1.));return mix(c,O.z>.5?vec3(.36,.5,.74):vec3(.24,.44,.74),Z.w*.8);}`;
  const PV=KOPF+`attribute vec4 a,b,s;attribute vec3 c,d;varying vec4 w;
 float sicht(float n,float eigen){float m=-n-1.,j=step(131071.5,m);m-=j*131072.;float k=step(65535.5,m);m-=k*65536.;float o=floor(m/256.+.0001),v=(m-o*256.)/256.*6.28319;o*=.01231998;vec3 r=vec3(sin(o)*sin(v),cos(o),sin(o)*cos(v));r.xz=dr(r.xz,eigen+G.x);r.yz=dr(r.yz,G.y);r=lage(r);float a=1.-abs(r.z);if(j>.5)return mix(.03,1.,smoothstep(-.08,.25,r.z));if(k>.5)return mix(.26,1.,smoothstep(-.4,.1,r.z));return r.z<0.?.1+.3*a*a*a:.46+.95*a*a;}
 vec3 lebt(vec4 P,vec3 A,inout float h){vec3 p=P.xyz;h=P.w;float t=Q.x,k=floor(A.y+.5),b=A.y-k;
@@ -110,7 +110,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
 
  /* ---- Ausweichform ---- */
  const stern=f=>{const k=el('canvas',{width:24,height:24}),x=k.getContext('2d'),g=x.createRadialGradient(12,12,0,12,12,12);g.addColorStop(0,`rgba(${f},1)`);g.addColorStop(.34,`rgba(${f},.8)`);g.addColorStop(.62,`rgba(${f},.2)`);g.addColorStop(1,`rgba(${f},0)`);x.fillStyle=g;x.fillRect(0,0,24,24);return k};
- function male2(w){const D=K.D,R=K.r*D,X=K.W*D/2,Y=K.H*D/2,l=K.hell;leucht??={};const F=leucht[l+'|'+(K.stumm.w>.5)]??=(K.stumm.w>.5?['122,134,150','150,162,178','150,162,178']:l?['12,82,196','4,42,130','214,120,20']:['72,160,255','206,238,255','255,180,92']).map(stern);
+ function male2(w){const D=K.D,R=K.r*D,X=K.W*D/2,Y=K.H*D/2,l=K.hell;leucht??={};const F=leucht[l+'|'+(K.stumm.w>.5)]??=(K.stumm.w>.5?['62,112,190','112,160,224','112,160,224']:l?['12,82,196','4,42,130','214,120,20']:['72,160,255','206,238,255','255,180,92']).map(stern);
   x2.setTransform(1,0,0,1,0,0);x2.clearRect(0,0,K.W*D,K.H*D);x2.globalCompositeOperation=l?'source-over':'screen';const g=[Math.cos(w[0]),Math.sin(w[0]),Math.cos(w[1]),Math.sin(w[1])];
   const lage=(p,x,y,z)=>{const u=g[0]*x-g[1]*z,o=g[1]*x+g[0]*z,v=g[2]*y-g[3]*o,t=g[3]*y+g[2]*o,f=3.6/(3.6-t);p[0]=X+u*R*f;p[1]=Y-v*R*f;p[2]=t;p[3]=f;return p},P=[0,0,0,0];
   for(let i=0;i<K.n;i++){const e=anteil(i),j=i*4,k=i*3;bewege(a,c,i,1);const x=q[0],y=q[1],z=q[2],h=q[3];if(e>0){bewege(b,d,i,1)}else{q[0]=x;q[1]=y;q[2]=z;q[3]=h}
@@ -118,7 +118,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
    const m=Math.max(2.4,D*(2.8+4.4*s[j+3]*s[j+3])*P[3]*klemm(K.r/185,.46,1.5)*1.18*(1-.2*K.fein)),fa=c[k]+(d[k]-c[k])*e;x2.globalAlpha=al;x2.drawImage(F[fa>1.5?2:fa>.5?1:0],P[0]-m/2,P[1]-m/2,m,m)}
   x2.lineCap='butt';for(const v of K.band){if(!v||v.hell<.01)continue;const n=v.faden?18:46;let alt=null;for(let i=0;i<=n;i++){const t=i/n;let o;if(v.faden){o=[X+(v.von[0]+(v.bis[0]-v.von[0])*t)*R,Y-(v.von[1]+(v.bis[1]-v.von[1])*t+v.bug*Math.sin(Math.PI*t))*R]}
     else{const w=v.phase+t*v.laenge;q[0]=Math.cos(w)*v.radius;q[1]=Math.sin(w)*v.radius;q[2]=0;dr(1,2,v.nx||0);dr(0,1,v.nz||0);dr(0,2,v.ny||0);lage(P,q[0],q[1]+(v.y||0),q[2]);o=[P[0],P[1],P[2]]}
-    if(alt){x2.globalAlpha=klemm(v.hell*(v.voll||v.faden?.8:t*t*(1.02-t>.03?1:0))*(o[2]===undefined?1:.3+.7*klemm((o[2]+1.2)/2.1))*w[2]);x2.strokeStyle=`rgb(${K.stumm.w>.5?'140,154,172':l?'16,90,205':v.farbe?'206,238,255':'92,200,255'})`;x2.lineWidth=D*(v.breite||5)*.32;x2.beginPath();x2.moveTo(alt[0],alt[1]);x2.lineTo(o[0],o[1]);x2.stroke()}alt=o}}x2.globalAlpha=1}
+    if(alt){x2.globalAlpha=klemm(v.hell*(v.voll||v.faden?.8:t*t*(1.02-t>.03?1:0))*(o[2]===undefined?1:.3+.7*klemm((o[2]+1.2)/2.1))*w[2]);x2.strokeStyle=`rgb(${K.stumm.w>.5?'86,138,210':l?'16,90,205':v.farbe?'206,238,255':'92,200,255'})`;x2.lineWidth=D*(v.breite||5)*.32;x2.beginPath();x2.moveTo(alt[0],alt[1]);x2.lineTo(o[0],o[1]);x2.stroke()}alt=o}}x2.globalAlpha=1}
 
  /* ---- ein Bild ---- */
  K.welle=()=>{if(!ruhig)stoss=Math.max(stoss,1)};
@@ -163,7 +163,9 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
  K.start=()=>{fuelle(huelleP);for(let i=0;i<N;i++){const j=i*4;a[j]=b[j]*(1.9+1.6*s[j]);a[j+1]=b[j+1]*(1.9+1.6*s[j+1]);a[j+2]=b[j+2]*(1.6+s[j+2]);a[j+3]=0;c[i*3]=d[i*3];c[i*3+1]=0;c[i*3+2]=1}K.m=ruhig?1:0;K.tempo=1/1.9;K.neu=true};K.start();
  K.zuf=zuf;return K})();
 const welle=()=>KERN.welle(),mass=()=>KERN.masse();
-const farben=()=>{const l=E.ansicht==='hell'||E.ansicht==='auto'&&matchMedia('(prefers-color-scheme:light)').matches;document.documentElement.dataset.a=l?'hell':'';KERN.hell=l;document.querySelector('meta[name=theme-color]').content=l?'#e9f0f9':'#03060c';zeichne()};
+/* drei Ansichten: schwarz („Dunkel“), hell („Weiß“) und blau; auto richtet sich nach dem Rechner. „dunkel“ hieß früher das Blau. */
+const ANSICHT={blau:'#03060c',schwarz:'#050506',hell:'#f4f5f7'},ansichtJetzt=()=>E.ansicht==='auto'?matchMedia('(prefers-color-scheme:light)').matches?'hell':'schwarz':ANSICHT[E.ansicht]?E.ansicht:'blau';
+const farben=()=>{const a=ansichtJetzt();document.documentElement.dataset.a=a==='blau'?'':a;KERN.hell=a==='hell';document.querySelector('meta[name=theme-color]').content=ANSICHT[a];zeichne()};
 addEventListener('resize',()=>{mass();zeichne()});
 /* Zeiger für die Tiefe, nur mit Maus: Finger verdecken das Bild ohnehin */
 addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&KERN.r)KERN.zeiger=[klemm((e.clientX-KERN.x)/(innerWidth*.5),-1,1),klemm((e.clientY-KERN.y)/(innerHeight*.5),-1,1)]},{passive:true});document.documentElement.addEventListener('pointerleave',()=>KERN.zeiger=[0,0]);

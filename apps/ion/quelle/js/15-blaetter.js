@@ -60,7 +60,7 @@ function zeigSysteme(){zeigZustand();if(offenT()!=='Verbindungen')return;
  $('l-systeme').replaceChildren(...[['Bereit',VL.filter(da)],['Verbinden',VL.filter(v=>!da(v)&&v.knopf)],[huelle?'Hier nicht möglich':'Nur in der App',VL.filter(v=>!da(v)&&!v.knopf)]].filter(g=>g[1].length).flatMap(([n,l])=>[h2(n),gr(...l.map(zV))]))}
 const exportiere=async()=>sichereDatei(`ion-daten-${iso(jetzt())}.json`,JSON.stringify({ion:await datenSicherung(),einstellungen:E},null,1));
 function allesWeg(){speicherLeeren();Object.assign(E,{name:'',ort:'',wa:'',freigaben:{}});sichere();leg('mgesehen',[]);zuege=[];zuletzt=null;zug=null;letzteAntwort='';zeigAlles()}
-const ansicht=()=>{farben();$('e-ansicht').value=E.ansicht};
+const ansicht=()=>{farben();document.querySelector(`#e-ansicht [value=${E.ansicht==='auto'?'auto':ansichtJetzt()}]`).checked=true};
 
 /* Kleine Schwebeform der eigenen App: Kern, zwei Knöpfe, bei Bedarf eine Sprechblase. Die Fenstergröße bestimmt die Hülle. */
 let blaseWeg=0;
