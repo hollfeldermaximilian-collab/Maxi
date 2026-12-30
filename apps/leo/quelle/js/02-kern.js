@@ -49,7 +49,7 @@ const KERN=(()=>{
  /* Wie sich der Schwarm verwandelt. 0 ist der Schwarm selbst. FLOTT: wie schnell die Uhr der Verwandlung läuft (bei 2,4 steht die Form) */
  const STIL={schwarm:0,sandsturm:1,implosion:2,helix:3,tinte:4,regen:5,schwerkraft:6,magnet:7,portal:8,staub:9},FLOTT=[1,.8,.95,.8,.72,.8,.72,.85,.72,1];K.STIL=STIL;
  /* DIE zentrale Stelle: nur die Zielpunkte tauschen. g ist eine Gestalt oder eine Formel, ohne beides kehrt der Schwarm in seine Ruheform zurück. */
- K.setze=(name,g,{dauer=1.6,sofort,stil,um}={})=>{if(!g&&!K.form&&K.form===name)return;stil=STIL[stil??K.stilFuer?.(name,g)]||0;K.vorher?.(name,g);K.roh=typeof g==='function'?null:g;K.eis=0;K.um=um||null;if(um&&K.roh)g=um(g);if(x2)friere();else if(!sofort&&!ruhig)umzug();const f=typeof g==='function'?g:null;if(g)fuelle(g,f);else fuelle(null,huelleP);K.form=name;K.farbig=!!g&&!f&&(g.ton??.08)<.9;K.m=ruhig||sofort?1:0;K.tempo=1/dauer;K.morph=ruhig||sofort?9:0;K.jetzt=ruhig||sofort?1:0;K.stil=ruhig||sofort||!gl?0:stil;K.flott=FLOTT[K.stil]||1;if(gl)ziele(f?null:g,f);if(ruhig)zeichne()};
+ K.setze=(name,g,{dauer=1.6,sofort,stil,um,weiter}={})=>{if(!g&&!K.form&&K.form===name)return;stil=STIL[stil??K.stilFuer?.(name,g)]||0;K.vorher?.(name,g);/* kommt die Sache durch das schon offene Portal, geht es nicht noch einmal auf */weiter=stil?weiter??(stil===8&&K.stil===8&&K.form==='wirbel'):false;K.weiter=weiter?1:0;/* solange noch gesucht wird, bleibt das Portal offen */K.haltBei=stil===8&&name==='wirbel'?.48:0;K.roh=typeof g==='function'?null:g;K.eis=0;K.um=um||null;if(um&&K.roh)g=um(g);if(x2)friere();else if(!sofort&&!ruhig)umzug();const f=typeof g==='function'?g:null;if(g)fuelle(g,f);else fuelle(null,huelleP);K.form=name;K.farbig=!!g&&!f&&(g.ton??.08)<.9;K.gewandelt=um&&K.roh?g:null;K.m=ruhig||sofort?1:0;K.tempo=1/dauer;K.morph=ruhig||sofort?9:weiter?.5:0;K.jetzt=ruhig||sofort?1:0;K.stil=ruhig||sofort||!gl?0:stil;K.flott=FLOTT[K.stil]||1;if(gl)ziele(f?null:g,f);if(ruhig)zeichne()};
 
  /* ---- WebGL 2: vier Speicherbilder je Zustand, gerechnet in einem Durchgang ---- */
  /* der Kern in Ruhe: so atmet, hört, denkt und spricht er. p Platz, s fester Zufall des Platzes, l Welle für die Helligkeit */
@@ -99,7 +99,7 @@ if(S==8){p=zurueck(p,G.xy);v=zurueck(v,G.xy);z=zurueck(z,G.xy);}return z;}
 void main(){ivec2 k=ivec2(gl_FragCoord.xy);vec2 uv=gl_FragCoord.xy/vec2(textureSize(P,0));vec4 p4=texelFetch(P,k,0),v4=texelFetch(V,k,0),c4=texelFetch(C,k,0),n4=texelFetch(N,k,0),g4=texelFetch(zP,k,0),f4=texelFetch(zC,k,0),r4=texelFetch(zN,k,0);
 vec3 p=p4.xyz,v=v4.xyz,g=g4.xyz,n=r4.xyz;float a=zahl(uv),r=zahl(uv+7.);
 /* Umzug: was zu sehen ist, wird zum Ort. Danach darf sich Drehung und Karte beliebig ändern, ohne dass ein Punkt springt. */
-if(bringe==1){float h=n4.w,A=r4.w;vec3 w=dreht(p,G.xy);if(A>10.5&&A<18.){float j=h;vec3 k=karte(w,A,vec2(a,fract(a*91.7)),j);w=mix(w,k,c4.a);h=mix(h,j,c4.a);}oP=vec4(w,p4.w);oV=vec4(dreht(v,G.xy),0.);oC=c4;oN=vec4(dreht(n4.xyz,G.xy),h);return;}
+if(bringe==1){float h=n4.w,A=r4.w;vec3 w=dreht(p,G.xy);if(A>10.5&&A<18.){float j=h;vec3 k=karte(w,A,vec2(a,fract(a*91.7)),j);w=mix(w,k,c4.a);h=mix(h,j,c4.a);}oP=vec4(w,p4.w);oV=vec4(dreht(v,G.xy),St.y>.5?v4.w:0.);oC=c4;oN=vec4(dreht(n4.xyz,G.xy),h);return;}
 if(bringe==2){p=zurueck(p,G.xy);v=zurueck(v,G.xy);n4.xyz=zurueck(n4.xyz,G.xy);}
 if(ruhe>.5){float l;vec4 s=texelFetch(saat,k,0);s.xy=mod(s.xy,2.);g=zurueck(lebt(g,s,l),G.xy);}
 float d=.25+(g.y+1.)*.35+a*.35,s=max(sofort,smoothstep(d,d+.7,m)*(1.-chaos));
@@ -176,7 +176,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   const l=[];for(let n=0;n<BAND;n++)for(let i=0;i<TEILE;i++)for(const[t,q]of[[i,-1],[i,1],[i+1,-1],[i+1,-1],[i,1],[i+1,1]])l.push(t/TEILE,q,n);K.bandfeld=g.createVertexArray();g.bindVertexArray(K.bandfeld);const v=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,v);g.bufferData(g.ARRAY_BUFFER,new Float32Array(l),g.STATIC_DRAW);const o=baender.o('b');g.enableVertexAttribArray(o);g.vertexAttribPointer(o,3,g.FLOAT,false,0,0);g.bindVertexArray(null);g.bindFramebuffer(g.FRAMEBUFFER,null)}
  /* Zielpunkte auf den Grafikchip legen. Die Belichtung richtet sich nach der Fläche: Kleine, dichte Formen brennen sonst weiß aus. */
  /* dieselbe Form mit neuen Zielpunkten: Der Schwarm folgt, ohne dass der Aufbau von vorn beginnt */
- K.nach=g=>{if(!K.form||K.weg)return;K.roh=g;if(K.um)g=K.um(g);fuelle(g);if(gl)ziele(g);if(ruhig)zeichne()};
+ K.nach=g=>{if(!K.form||K.weg)return;K.roh=g;if(K.um)g=K.um(g);K.gewandelt=g;fuelle(g);if(gl)ziele(g);if(ruhig)zeichne()};
  /* dieselbe Form in neuen Farben: Eine Welle aus Licht läuft von unten nach oben, erst wo sie war, gilt die neue Farbe */
  K.faerbe=g=>{K.farbig=(g.ton??.08)<.9;K.nach(g);K.farbe=ruhig?[1.4,1,8,1]:[-.18,1,8,1]};
  const L=[0,1,2].map(()=>null);function ziele(G,f){const g=gl,S=K.seite,n=S*S;L.forEach((v,i)=>L[i]??=new Float32Array(n*4));const[A,B,C]=L;let karte=false;
@@ -212,35 +212,38 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
  const RUHIG={roentgen:0,schnitt:0,licht:0,lupe:0,ton:0,tonS:0,wahl:0,wahlS:0},weich={...RUHIG,ebene:[1,0,0,1.2],stelle:[0,0,1,.4]};K.wirk={...RUHIG,ebene:[1,0,0,1.2],stelle:[0,0,1,.4]};K.weich=weich;K.eis=0;K.um=null;K.roh=null;K.stil=0;K.flott=1;
  function wirke(dt){const W=K.wirk,w=weich,e=ruhig?1:1-Math.exp(-dt*5.5);for(const k of['roentgen','schnitt','licht','lupe','tonS','wahlS']){w[k]+=(W[k]-w[k])*e;if(Math.abs(W[k]-w[k])<.002)w[k]=W[k]}if(w.tonS<.02)w.ton=W.ton;else w.ton+=(W.ton-w.ton)*e;if(W.wahl)w.wahl=W.wahl;
   const E=ruhig||w.schnitt<.02?1:1-Math.exp(-dt*9),S=ruhig||w.licht+w.lupe<.02?1:1-Math.exp(-dt*(W.eil||3.4));for(let i=0;i<4;i++){w.ebene[i]+=(W.ebene[i]-w.ebene[i])*E;w.stelle[i]+=(W.stelle[i]-w.stelle[i])*S}}
+ K.wirke=wirke;
  K.takt=dt=>{const st=B.z,ohr=B.ohr,o=B.o!==undefined||ohr==='offen',hz=st==='hoert'?1:st==='ruhe'&&ohr==='offen'?.6:0,st1=ohr==='stumm'&&st==='ruhe'?1:0;
   K.hoert.auf(hz,dt);K.denkt.auf(st==='denkt'?1:0,dt);K.spricht.auf(st==='spricht'?1:0,dt);K.stumm.auf(st1,dt);K.holo.auf(K.form?1:0,dt);
   let p=0;if(st==='spricht')p=stimmPegel()||0;else if(hz){const e=typeof ohrPegel==='function'&&o?ohrPegel():null;p=e??klemm(.1+.05*Math.sin(K.t*2.1)+stoss*.8)}
   K.pegel+=(p-K.pegel)*Math.min(1,dt*(p>K.pegel?22:9));stoss*=Math.exp(-dt*4);
   /* eingefroren: Zeit und Verwandlung stehen, drehen und betrachten geht weiter */wirke(dt);const dreht=dt;if(K.eis)dt=0;
   const flott=(1+K.spricht.w*.7+K.hoert.w*.25)*(1-K.stumm.w*.86);K.t+=dt*flott;K.bahn+=dt*(.35+2.3*K.denkt.w);K.luft=atem?atem(performance.now()):0;
-  K.boot=Math.min(1,K.boot+dt/1.5);if(K.m<1){K.m+=dt*K.tempo;if(K.m>.9999)K.m=1}K.morph=(K.morph??9)+dt*(K.morph<2.4?K.flott:1);if(K.stil&&K.morph>(K.form?3.1:3.4))K.stil=0;K.dt=(K.dt||0)+(K.eis&&K.morph>2.4&&!K.stil?dreht:dt);
+  K.boot=Math.min(1,K.boot+dt/1.5);if(K.m<1){K.m+=dt*K.tempo;if(K.m>.9999)K.m=1}K.morph=(K.morph??9)+dt*(K.morph<2.4?K.flott:1);if(K.haltBei&&K.morph>K.haltBei)K.morph=K.haltBei;if(K.stil&&K.morph>(K.form?3.1:3.4))K.stil=0;K.dt=(K.dt||0)+(K.eis&&K.morph>2.4&&!K.stil?dreht:dt);
   {/* Farbe kommt erst, wenn die Form steht. Formt er um, verblasst sie vorher, nichts springt. */const w=K.farbe;w[3]=klemm(w[3]+(K.farbig?dt:-dt)/.3);if(!K.farbig||K.morph<2.2)w[1]=Math.max(0,w[1]-dt/.35);else if(w[1]<1){w[0]=-.18;w[1]=1;w[2]=Math.random()*4|0}if(w[1]===1&&w[0]<1.4)w[0]=ruhig?1.4:w[0]+dt*(1.35-.45*Math.sin(klemm(w[0])*Math.PI))}
   dt=dreht;K.nachForm?.(dt);
   /* Zeiger gibt Tiefe, ohne ihn schwebt das Bild von selbst ein wenig */
   const z=K.form?1.35:1;K.px.auf(K.zeiger[0]*.3*z+.16*Math.sin(K.t*.31)*(K.form?1.3:.5),dt);K.py.auf(K.zeiger[1]*.2*z+.05*Math.sin(K.t*.23+1),dt)};
+ /* der Blick durch eine Stelle des Bildschirms (in Radien ab der Mitte) in den Raum der Form: Anfang und Richtung */
+ K.strahlen=f=>{const l=Math.hypot(f[0],f[1],3.6),zurueck=v=>{q[0]=v[0];q[1]=v[1];q[2]=v[2];dr(1,2,-K.py.w);dr(0,2,-K.px.w);dr(1,2,-K.neig);dr(0,2,-K.dreh);return[q[0],q[1],q[2]]};return[zurueck([0,0,3.6]),zurueck([f[0]/l,f[1]/l,-3.6/l])]};
  const roh=[new Float32Array(BAND*4),new Float32Array(BAND*4),new Float32Array(BAND*4)];
  const chaos=feder(0,40),stups=feder(0,60),licht=feder(.4,16),pegelS=feder(0,90);
  const leben=(u,at)=>{const g=gl;g.uniform4f(u.Q,K.t,K.bahn,K.pegel,stoss);g.uniform4f(u.Z,klemm(K.hoert.w),klemm(K.denkt.w),klemm(K.spricht.w),klemm(K.stumm.w));g.uniform1f(u.W,at||0);g.uniform4f(u.G,K.dreh,K.neig,klemm(K.suche.w),K.strahl);g.uniform4f(u.X,...K.karte)};
  const bind=(P,L)=>L.forEach(([n,t],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(P.u[n],i)});
  const rechnen=(A,B)=>{const g=gl,S=K.seite;g.bindVertexArray(K.leer);g.disable(g.BLEND);g.bindFramebuffer(g.FRAMEBUFFER,B.f);g.viewport(0,0,S,S);g.useProgram(rechne.p);bind(rechne,[['P',A.B[0]],['V',A.B[1]],['C',A.B[2]],['N',A.B[3]],['zP',ziel[0]],['zC',ziel[1]],['zN',ziel[2]],['saat',saat]])};
  /* vor jedem neuen Ziel: den sichtbaren Stand (Drehung, Karte) in die Orte übernehmen */
- function umzug(){if(K.weg||K.welt||!K.gemalt)return;const u=rechne.u,g=gl;rechnen(Z[wer],Z[wer^=1]);leben(u,K.luft);const[d,n,x]=K.gemalt;g.uniform4f(u.G,d,n,0,0);g.uniform4f(u.X,...x);g.uniform1i(u.bringe,1);g.drawArrays(g.TRIANGLES,0,3);g.bindFramebuffer(g.FRAMEBUFFER,null);K.welt=true}
+ function umzug(){if(K.weg||K.welt||!K.gemalt)return;const u=rechne.u,g=gl;rechnen(Z[wer],Z[wer^=1]);leben(u,K.luft);const[d,n,x]=K.gemalt;g.uniform4f(u.G,d,n,0,0);g.uniform4f(u.X,...x);g.uniform1i(u.bringe,1);g.uniform4f(u.St,0,K.weiter||0,0,0);g.drawArrays(g.TRIANGLES,0,3);g.bindFramebuffer(g.FRAMEBUFFER,null);K.welt=true}
  K.male=()=>{const R=K.r;if(R<8||K.weg||K.verdeckt)return;const L=K.band,b0=glatt(klemm(K.boot*1.6-.5)),at=K.luft||0;
   /* Um das Hologramm liegen keine Striche. Bögen zeigt nur eine Form, die daraus besteht (Umlaufbahn, ablaufende Zeit). */
   L.fill(null,0,7);
   if(K.bahnen&&K.form)for(let i=0;i<3;i++)L[i]=K.bahnen[i]||null;
-  L[4]=K.uhrBogen||null;
+  L[4]=K.uhrBogen||null;if(K.faeden)for(let i=0;i<2;i++)L[5+i]=K.faeden[i]||null;
   const w=[K.px.w,K.py.w,b0,K.m<1?.55:0];if(x2)return male2(w);
   const[A,B1,C]=roh;for(let i=0;i<BAND;i++){const v=L[i],j=i*4;if(!v){B1[j+2]=0;continue}if(v.faden){A.set([...v.von,v.bug],j);B1.set([v.puls||0,v.breite||5,v.hell,2],j);C.set([...v.bis,0],j)}else{A.set([v.radius,v.nx||0,v.nz||0,v.phase],j);B1.set([v.laenge,v.breite,v.hell,v.voll?1:0],j);C.set([v.ny||0,v.y||0,0,v.farbe||0],j)}}
   const g=gl,D=K.D,Wp=K.W*D,Hp=K.H*D,S=K.seite,dt=Math.min(1/30,K.dt||0),neu=K.dt>0||K.jetzt;K.dt=0;
   g.bindVertexArray(K.leer);
   if(neu){/* rechnen */const A=Z[wer],B=Z[wer^=1],u=rechne.u,ruht=!K.form&&!K.nebel;chaos.auf(K.nebel||K.form==='wirbel'?1:0,dt);pegelS.auf(klemm(K.pegel*(K.spricht.w+K.hoert.w)*.25,0,.25),dt);if(!(K.stil&&K.morph<.5))licht.auf(K.licht??.4,dt);
-   const f=K.finger,m=!K.form||K.karte[0]>1.01;stups.auf(f&&!m&&!ruhig?1:0,dt);let o=[0,0,3.6],r=[0,0,-1];if(f){const l=Math.hypot(f[0],f[1],3.6);r=[f[0]/l,f[1]/l,-3.6/l];const zurueck=v=>{q[0]=v[0];q[1]=v[1];q[2]=v[2];dr(1,2,-K.py.w);dr(0,2,-K.px.w);dr(1,2,-K.neig);dr(0,2,-K.dreh);return[q[0],q[1],q[2]]};K.strahlO=zurueck(o);K.strahlR=zurueck(r)}
+   const f=K.finger,m=!K.form||K.karte[0]>1.01;stups.auf(f&&!m&&!ruhig?1:0,dt);const o=[0,0,3.6],r=[0,0,-1];if(f)[K.strahlO,K.strahlR]=K.strahlen(f);
    rechnen(A,B);
    g.uniform1f(u.ruhe,ruht?1:0);g.uniform1i(u.bringe,K.welt?2:0);K.welt=false;leben(u,at);g.uniform1f(u.t,K.t);g.uniform1f(u.dt,dt);g.uniform1f(u.m,K.morph);g.uniform1f(u.pegel,pegelS.w);g.uniform1f(u.chaos,klemm(chaos.w));g.uniform1f(u.stoss,klemm(stups.w));g.uniform1f(u.sofort,K.jetzt||0);g.uniform4f(u.St,K.stil,0,0,0);g.uniform4f(u.Fw,K.farbe[0],K.farbe[2]>7&&K.farbe[0]<1.38?1:0,0,0);g.uniform3f(u.ro,...(K.strahlO||o));g.uniform3f(u.rd,...(K.strahlR||r));g.drawArrays(g.TRIANGLES,0,3);g.bindFramebuffer(g.FRAMEBUFFER,null);if(K.jetzt){licht.w=K.licht??.4;K.jetzt=0}}
   g.viewport(0,0,Wp,Hp);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.BLEND);
@@ -279,4 +282,4 @@ addEventListener('pointermove',e=>{const k=KERN;if(e.pointerType==='mouse'&&k.r)
 let vor=0;const lauf=ms=>{requestAnimationFrame(lauf);if(document.hidden)return;const t=ms/1e3,k=KERN,still=B.z==='ruhe'&&k.boot===1&&k.m===1&&!atem&&!k.gleitet&&!k.form&&k.hoert.w<.02&&k.spricht.w<.02&&k.denkt.w<.02;if(t-vor<(still?.029:.0145))return;
  const takt=(t-vor)*1e3,dt=Math.min(.05,Math.max(.001,t-vor)),t0=performance.now();vor=t;k.ort(dt);k.takt(dt);k.male();if(!still&&takt<200)k.miss(performance.now()-t0,takt)};
 /* Standbild: für ruhige Bewegung und kurz nach jeder Änderung */
-function zeichne(){if(!ruhig||!KERN.W)return;const k=KERN;for(const[f,z]of[[k.hoert,B.z==='hoert'?1:0],[k.denkt,B.z==='denkt'?.75:0],[k.spricht,B.z==='spricht'?1:0],[k.stumm,B.ohr==='stumm'&&B.z==='ruhe'?1:0],[k.holo,k.form?1:0]]){f.w=z;f.v=0}k.pegel=B.z==='spricht'?.45:B.z==='hoert'?.3:0;k.luft=0;k.boot=1;k.m=1;k.ort(.02);k.male()}
+function zeichne(){if(!ruhig||!KERN.W)return;const k=KERN;for(const[f,z]of[[k.hoert,B.z==='hoert'?1:0],[k.denkt,B.z==='denkt'?.75:0],[k.spricht,B.z==='spricht'?1:0],[k.stumm,B.ohr==='stumm'&&B.z==='ruhe'?1:0],[k.holo,k.form?1:0]]){f.w=z;f.v=0}k.pegel=B.z==='spricht'?.45:B.z==='hoert'?.3:0;k.luft=0;k.boot=1;k.m=1;k.wirke(.02);k.ort(.02);k.male()}
