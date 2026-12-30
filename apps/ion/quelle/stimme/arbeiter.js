@@ -3,6 +3,7 @@
 
    herein   laden {wo,port?}                       Dateien holen, prüfen, behalten, Modelle öffnen
             sprich {id,text,lang,stil,tempo,hoehe,hz}   der Reihe nach rechnen, je knapper die Zeit, desto weniger Schritte
+                                                       ‹Wörter› in diesen Klammern werden englisch gesprochen, auch mitten im deutschen Satz
             vorrat {texte,lang,stil,tempo,hoehe,hz}     kurze Sätze in Ruhe vorrechnen
             weg                                    alles Offene vergessen
             miss                                   das eigene Tempo noch einmal messen
@@ -109,8 +110,11 @@ const saatVon = t => { let h = 2166136261; for (let i = 0; i < t.length; i++)h =
 const TAUSCH = { '–': '-', '‑': '-', '—': '-', '_': ' ', '“': '"', '”': '"', '„': '"', '‘': "'", '’': "'", '´': "'", '`': "'", '[': ' ', ']': ' ', '|': ' ', '/': ' ', '#': ' ', '→': ' ', '←': ' ' };
 function zeichen(t, lang) {
   t = t.normalize('NFKD').replace(/[–‑—_“”„‘’´`[\]|/#→←]/g, c => TAUSCH[c]).replace(/[\u2600-\u27bf♥☆♡©\\]|[\ud800-\udfff]/g, '').replace(/ ([,.!?;:'])/g, '$1').replace(/\s+/g, ' ').trim();
-  if (!/[.!?;:,'")\]}…]$/.test(t)) t += '.';
-  t = `<${lang}>${t}</${lang}>`; return BigInt64Array.from({ length: t.length }, (_, i) => BigInt(tafel[t.charCodeAt(i)] || 0));
+  if (!/[.!?;:,'")\]}…]›?$/.test(t)) t += '.';
+  /* fremd: welche Zeichen englisch klingen sollen. Beide Fassungen sind gleich lang, nur das Sprachkürzel ist ein anderes. */
+  const fremd = []; let z = '', an = false; for (const c of t) { if (c === '‹') an = lang !== 'en'; else if (c === '›') an = false; else { if (an) fremd.push(z.length + lang.length + 2); z += c } }
+  const ids = l => { const u = `<${l}>${z}</${l}>`; return BigInt64Array.from({ length: u.length }, (_, i) => BigInt(tafel[u.charCodeAt(i)] || 0)) };
+  return { ids: ids(lang), fremd, englisch: fremd.length && lang.length === 2 ? ids('en') : null };
 }
 /* eine Richtung des Schätzers; ohne Text und Klang ist es die Rechnung ohne Vorgabe */
 async function richtung(x, t, text, klang, z) {
@@ -124,15 +128,19 @@ const plan = n => inhalt.rechnen[n], gang = (n, s) => uhr[n][0] + uhr[n][1] * s;
 const kosten = (p, s) => last * (uhr.text + p.fuehrung.length * gang('voll', s) + (p.schritte - p.fuehrung.length) * gang('halb', s) + gang('ton', s));
 const zeiten = () => { const p = plan('schnell'), fest = kosten(p, 0) / 1e3; return { fest, je: kosten(p, 1) / 1e3 - fest } };
 
-/* „bis“: So lange reicht der Ton, der schon unterwegs ist. Bleibt genug Zeit, wird feiner gerechnet. */
+/* „bis“: So lange reicht der Ton, der schon unterwegs ist. Bleibt genug Zeit, wird feiner gerechnet.
+   Zu Beginn darf das Feine 150 ms kosten; grob wird es nur, wenn sonst mitten in der Antwort länger als eine halbe Sekunde Stille wäre. */
 let runde = 0, bis = 0; const abbruch = Symbol('weg');
 async function rechne(j) {
   const r = runde, v0 = inhalt.stimmen[j.stil] || inhalt.stimmen[0], st = stile[j.stil] || stile[0], hoehe = j.hoehe * (v0.hoehe || 1), start = performance.now(), z1 = { voll: 0, halb: 0, ton: 0, text: 0 }, noch = () => { if (!j.probe && (r !== runde || j.vor && schlange.length)) throw abbruch };
-  const ids = zeichen(j.text, j.lang), z = ids.length, it = new ort.Tensor('int64', ids, [1, z]), tm = T(eins(z), [1, 1, z]);
+  const { ids, fremd, englisch } = zeichen(j.text, j.lang), z = ids.length, it = new ort.Tensor('int64', ids, [1, z]), tm = T(eins(z), [1, 1, z]);
   /* kurze Sätze bekommen bis zu einer Viertelsekunde mehr Raum: gemessen deutlicher und natürlicher */
   const d = (await dauer.run({ text_ids: it, style_dp: T(st.takt, [1, 8, 16]), text_mask: tm })).duration.data[0], s = Math.max(.1, (d + .25 * Math.max(0, Math.min(1, 2.4 - d))) / j.tempo * hoehe);
-  const text = (await textwerk.run({ text_ids: it, style_ttl: T(st.klang, [1, 50, 256]), text_mask: tm })).text_emb.data; z1.text = performance.now() - start;
-  const n = Math.floor(s * HZ), l = Math.ceil(n / BLOCK), frei = bis - performance.now(), p = plan(j.plan || (j.probe ? 'schnell' : j.vor || kosten(plan('gut'), s) < frei * .8 ? 'gut' : bis && kosten(plan('schnell'), s) > frei ? 'eilig' : 'schnell')), g = new Set(p.fuehrung);
+  const lies = async t => (await textwerk.run({ text_ids: t, style_ttl: T(st.klang, [1, 50, 256]), text_mask: tm })).text_emb.data, text = await lies(it);
+  /* englische Wörter: derselbe Satz noch einmal englisch gelesen, übernommen werden nur ihre Stellen. So bleibt die Satzmelodie deutsch und ungeteilt. */
+  if (englisch) { const e = await lies(new ort.Tensor('int64', englisch, [1, z])); for (let c = 0; c < 256; c++) for (const i of fremd) text[c * z + i] = e[c * z + i] }
+  z1.text = performance.now() - start;
+  const n = Math.floor(s * HZ), l = Math.ceil(n / BLOCK), frei = bis - performance.now(), p = plan(j.plan || (j.probe ? 'schnell' : j.vor || kosten(plan('gut'), s) < Math.max(frei * .8, kosten(plan('schnell'), s) + 150) ? 'gut' : frei > -200 && kosten(plan('schnell'), s) > frei + 500 ? 'eilig' : 'schnell')), g = new Set(p.fuehrung);
   const x = Float32Array.from(rauschen(TIEF * l, j.saat ?? inhalt.saaten?.[j.text] ?? saatVon(j.text))), punkt = i => { const u = i / p.schritte; return u + p.kurve * (Math.cos(Math.PI / 2 * u) - 1 + u) };
   for (let i = 0; i < p.schritte; i++) {
     await luft(); noch(); const u = performance.now(), t = punkt(i), h = punkt(i + 1) - t, mit = g.has(i); let a, b = null;

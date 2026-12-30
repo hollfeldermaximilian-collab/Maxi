@@ -42,12 +42,15 @@ const BUCHSTABE={A:'Ah',B:'Beh',C:'Zeh',D:'Deh',E:'Eh',F:'Eff',G:'Geh',H:'Hah',I
 const BUCHSTABIERT=/^(?:AOK|LED|LTE|ARD|FAQ|USB|AGB|UPS|CEO|GPU|CPU|SUV|HDMI|ETF|ADAC|URL|API|UKW|ICE|ABS|EKG|CDU|CSU|IHK|UHD|AMD|EDV|DAK|SAP|DSGVO|EZB|UVP|AG|OHG|UG|IP|UV|ISBN|EAN|DAB)$/;
 const wort=(w,s)=>[new RegExp(`(?<!\\p{L})(?:${w})(?!\\p{L})`,'gu'),s];
 /* Schreibweisen, die im Vergleich eindeutig besser verstanden wurden als die richtige */
-const NAMEN=[wort('Sir','Sörr'),wort('OK|Ok|ok','Okay'),wort('[Mm]ac ?OS','Mack OS'),wort('Xcode','Iks-Kohd'),wort('Chrome','Krohm'),wort('Gmail','G-Mail'),wort('Wi-?Fi','Wai-Fai'),wort('Headset','Hedset'),wort('Router','Ruhter'),wort('Wen','Wehn'),wort('KI','K.I.'),wort('ID','Ei-Di'),wort('RAM','Ramm'),wort('TÜV','Tüff'),wort('GmbH','GMBH'),[/(?<!\p{L})(?:Kfz|Lkw|Pkw)(?!\p{Ll})/gu,a=>a.toUpperCase()],
+const NAMEN=[wort('OK|Ok|ok','Okay'),wort('[Mm]ac ?OS','Mack OS'),wort('Router','Ruhter'),[/(?<!\p{L})((?:Süd|Nord|Ost|West|Zentral|Mittel|Vorder)(?:ost|west)?)(asien|amerika|afrika|europa)(?!\p{L})/gu,(_,x,y)=>x+' '+y[0].toUpperCase()+y.slice(1)],[/(?<!\p{L})(?:Neu-)?Delhi(?!\p{L})/gu,w=>w[0]==='N'?'Neu Dehli':'Dehli'],wort('Wen','Wehn'),wort('KI','K.I.'),wort('ID','Ei-Di'),wort('RAM','Ramm'),wort('TÜV','Tüff'),wort('GmbH','GMBH'),[/(?<!\p{L})(?:Kfz|Lkw|Pkw)(?!\p{Ll})/gu,a=>a.toUpperCase()],
  [/(?<!\p{L})([A-Z]{2,5})(s?)(?!\p{L})/gu,(a,w,s)=>/[AEIOU]/.test(w)&&!BUCHSTABIERT.test(w)?a:[...w].map(c=>BUCHSTABE[c]).join('-')+s]];
+/* Englische Wörter, deutsch umschrieben: nur für Stimmen, die nicht mitten im Satz die Sprache wechseln können. Ions eigene kann es, siehe zweisprachig(). */
+const UMSCHRIFT=[wort('Sir','Sörr'),wort('Xcode','Iks-Kohd'),wort('Chrome','Krohm'),wort('Gmail','G-Mail'),wort('Wi-?Fi','Wai-Fai'),wort('Headset','Hedset')],umschrift=(t,sp)=>sp==='de'?t.replace(/(?<!\p{L})Sir(?!\p{L})/gu,'Sör'):t;
 const ZIFFERN=/(?<![\w,.])(?:\+\d{1,3}|0)(?:[\s/()-]*\d){6,}(?!\w)/g,zifferweise=s=>s.split('').map(c=>EINER[c]).join(' ');
 /* „Heinrich VIII.“ ist der Achte, „Teil III“ die Drei */
 const ROEM={I:1,V:5,X:10},roemisch=s=>[...s].reduce((a,c,i,l)=>a+(ROEM[c]<ROEM[l[i+1]]?-1:1)*ROEM[c],0),HERRSCHER=/^(?:Heinrich|Friedrich|Wilhelm|Ludwig|Karl|Otto|Philipp|Georg|Charles|Elisabeth|Katharina|Paul|Benedikt|Leo|Pius|Franz|Alexander|Peter|Ramses|Napoleon)$/;
-function lautschrift(t,sp='de'){if(sp!=='de')return t;
+/* wechselt: Diese Stimme liest ‹…› englisch */
+function lautschrift(t,sp='de',wechselt=false){if(sp!=='de')return t;
  t=t.replace(/(?<!\p{L})(\p{Lu}\p{Ll}+) (X{0,2}(?:IX|IV|VI{1,3}|I{2,3})|X{1,2}[VI])(?!\p{L})(\.(?= \p{Ll}))?/gu,(a,v,z,p)=>{const n=roemisch(z);if(!p&&!HERRSCHER.test(v))return v+' '+n;const o=ordnung(n,'e');return`${v} ${/(?:a|e|th)$/.test(v)?'die':'der'} ${o[0].toUpperCase()+o.slice(1)}`})
   .replace(ZIFFERN,m=>sagNummer(m).replace(/\d+/g,zifferweise)).replace(/(?<=(?:Code|PIN|TAN|PLZ|Postleitzahl|Kennung|Durchwahl|Nummer|Kennwort)(?: ist| lautet| war)?:? )\d{4,}(?![\d,.]*\d)/g,zifferweise)
   .replace(/(?<=(?:Version|Fassung|OS|Android|Kapitel|Abschnitt|Punkt|Python|Windows) )\d+(?:\.\d+)+/g,m=>m.split('.').map(n=>zahlwort(+n)).join(' Punkt '))
@@ -63,7 +66,7 @@ function lautschrift(t,sp='de'){if(sp!=='de')return t;
   .replace(/(?<!\d)([13])\/4(?!\d)/g,(a,b)=>(b==='1'?'ein':'drei')+' Viertel').replace(/(?<!\d)([12])\/3(?!\d)/g,(a,b)=>(b==='1'?'ein':'zwei')+' Drittel').replace(/¼/g,'ein Viertel').replace(/¾/g,'drei Viertel')
   .replace(/(\d+),(\d+)/g,(a,b,c)=>zahlwort(+b)+' Komma '+zifferweise(c)).replace(/(\p{Lu})(?=\d)/gu,'$1 ').replace(/(\d)(?=\p{Lu}(?!\p{Ll}))/gu,'$1 ')
   .replace(/(?<!\d)0\d+/g,zifferweise).replace(/(\d+)(?:(\s+)(\p{L}+))?/gu,(a,z,l,w,i,s)=>(z.length>12?zifferweise(z):+z===1&&w?einsVor(s.slice(0,i),w):zahlwort(+z,w&&/^(?:Uhr|Euro|Cent|Grad|Dollar|Prozent)$/.test(w)?'ein':'eins'))+(l||'')+(w||''));
- return NAMEN.reduce((a,[r,f])=>a.replace(r,f),t)}
+ t=(wechselt?NAMEN:[...UMSCHRIFT,...NAMEN]).reduce((a,[r,f])=>a.replace(r,f),t);return wechselt?zweisprachig(t):t}
 /* Ende Aussprache */
 
 const ABK=/(?:^|[\s(.])(?:z|B|d|h|u|a|o|s|i|R|ca|bzw|usw|etc|Dr|Prof|Nr|St|Str|S|Abs|Kap|Art|Abb|vs|v|Tel|inkl|evtl|ggf|max|min|mind|Min|Std|Sek|Mio|Mrd|Tsd|vgl|Hr|Fr|\d{1,2}|[IVX]{2,5})$/;
@@ -80,10 +83,10 @@ let ionNr=lies('ionstimme',1);const ionStimme=()=>{const m=/^ion:([123])$/.exec(
 const stimmhoehe=()=>Math.round(Math.max(.88,Math.min(1.16,1+(E.tiefe-.75)*.3))*1e3)/1e3;
 let tempoC=lies('takt',{claude:14.5,geraet:15});
 
-/* „mund“ nimmt wachsenden Text entgegen und spricht fertige Sätze sofort, die eigene Stimme schon den ersten Teilsatz */
+/* „mund“ nimmt wachsenden Text entgegen und spricht fertige Sätze sofort, rechnet das Gerät langsam, die eigene Stimme schon den ersten Teilsatz */
 function mund(n,u,sp='de'){let voll='',da=0;const r=rede=vorige={nr:n,u,sp,zeilen:[],offen:0,zu:false,weg:null,leer:true,voll:'',bis:0};angehalten=null;mundLeise(false);
  const los=(...enden)=>{const l=[];for(const b of enden){const t=voll.slice(da,b);if(LESBAR.test(t))l.push([t,da]);da=b}if(l.length)sprich(r,l)};
- return{sprache(c){r.sp=c;u.e.lang=c},setz(t){r.voll=voll=sauber(t);u.setz(voll);if(stumm()){u.alles();return}const w=r.weg||wegFuer(r.sp),e=satzEnden(voll.slice(da)).map(i=>i+da),l=e.at(-1);if(l&&(r.leer||w!=='claude'||l-da>220))los(r.leer&&!da?e[0]:l);else if(!l&&!da&&r.leer&&SELBST.test(w)){const m=/^[^]{14,90}?[,;](?=\s+\S)/.exec(voll);if(m)los(m[0].length)}},
+ return{sprache(c){r.sp=c;u.e.lang=c},setz(t){r.voll=voll=sauber(t);u.setz(voll);if(stumm()){u.alles();return}const w=r.weg||wegFuer(r.sp),e=satzEnden(voll.slice(da)).map(i=>i+da),l=e.at(-1);if(l&&(r.leer||w!=='claude'||l-da>220))los(r.leer&&!da?e[0]:l);else if(!l&&!da&&r.leer&&w==='eigen'&&last2()>.35){const m=/^[^]{14,90}?[,;](?=\s+\S)/.exec(voll);if(m)los(m[0].length)}},
   zwischen(t){if(!stumm()&&r.leer)sprich(r,[[t,-1]])},
   ende(t){r.voll=voll=sauber(t);u.setz(voll);r.zu=true;if(stumm()){u.alles();redeAus(r,Math.min(1500,300+voll.length*6));return}const l=[];for(let a=da;a<voll.length;){const e=satzEnden(voll.slice(a)).map(i=>i+a).filter(i=>i-a<=420);l.push(a=voll.length-a<=420||!e.length?Math.min(voll.length,a+1900):e.at(-1))}los(...l);if(r.offen<=0)redeAus(r)}}}
 const sagt=(r,l)=>{if(r.weg==='eigen')kehleSagt(r,l);else if(r.weg==='huelle')huelleSagt(r,l);else if(r.weg==='claude')claudeSagt(r,l);else if(r.weg==='geraet')l.forEach(geraetSagt);else verstummt(r)};
@@ -122,7 +125,7 @@ const KEHLRUF={stand(d){kehle.da=d.da;kehle.ganz=d.ganz;kehleZeig()},ton:d=>kehl
 /* kurze Sätze, die oft fallen, liegen fertig bereit */
 const OFT=['Einen Moment.','Ich denke nach.','Augenblick.','Moment, bitte.','Dazu gleich.','Ich sehe nach.','Ich höre.','Sehr wohl.','Erledigt.','Gern.','Gut.','Ja.','Verstanden.','Notiert.','Gemerkt.','Gelöscht.','Läuft.','Aus.','Es geht weiter.','Gut, dann nicht.','Dann nicht.','Dann lasse ich es.','Dann bleibt alles.','Wieder wie zuvor.','Alles wieder da.','Ich bin ganz Ohr.','Zu Diensten.','Keine Ursache.','Ich bleibe still.','So?','So besser?','Gern zügiger.','Und weiter?','Wen darf ich anrufen?','Was ist zu tun?','Um wie viel Uhr?','An wen?','Wie lange?','Die Zeit ist um.','Es läuft kein Timer.'];
 const kehleArt=()=>({stil:ionStimme()-1,tempo:E.tempo,hoehe:stimmhoehe(),hz:tonwerk().hz});
-function kehleVorrat(){if(kehle.stand!=='bereit'||!ac)return;const a=kehleArt(),k=JSON.stringify(a);if(k===kehle.art)return;kehle.art=k;kehle.hat.clear();kehle.w.postMessage({art:'vorrat',lang:'de',...a,texte:[...OFT,`${gruss()}${anrede()}.`].map(t=>lautschrift(sprechbar(t)))})}
+function kehleVorrat(){if(kehle.stand!=='bereit'||!ac)return;const a=kehleArt(),k=JSON.stringify(a);if(k===kehle.art)return;kehle.art=k;kehle.hat.clear();kehle.w.postMessage({art:'vorrat',lang:'de',...a,texte:[...OFT,`${gruss()}${anrede()}.`].map(t=>lautschrift(sprechbar(t),'de',true))})}
 function kehleFrag(immer){if(kehle.stand!=='wartet'||/^g:/.test(E.stimme)||!immer&&(kehle.gefragt||!E.vorlesen||lies('stimmfrage',0)>2))return;kehle.gefragt=true;leg('stimmfrage',lies('stimmfrage',0)+1);toast(`Meine eigene Stimme lädt einmalig ${megabyte(kehle.ganz)} Megabyte.`,'Laden',()=>kehleLaden(true))}
 
 /* Tonwerk: je Antwort ein Regler, dahinter einer zum Absenken und ein Messgerät */
@@ -130,17 +133,19 @@ let tonw=null;function tonwerk(){ac??=new(self.AudioContext||self.webkitAudioCon
 const blende=(p,z,s)=>{const t=ac.currentTime;p.cancelScheduledValues(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(z,t+s)};
 /* iPhone: auch bei Stummschalter sprechen; ist das Mikrofon offen, beides zugleich */
 const tonart=an=>{if(IOS&&navigator.audioSession)try{navigator.audioSession.type=!an?'auto':'o'in B||hoert?'play-and-record':'playback'}catch{}};
-/* Schneidet dort, wo auch ein Mensch absetzt: so viel je Stück, wie gerechnet ist, bevor das vorige verklingt */
-const BINDEWORT=/\s(?=(?:und|aber|oder|denn|sondern|dass|weil|wenn|damit|sobald|bis|während|obwohl|sodass|doch|danach|dann|falls|nachdem|bevor)\s+\S+\s+\S)/g;
-function kehleTeile(t,vor,sp){const g=new Map(),zps=15*E.tempo,l=[];for(const m of t.matchAll(BINDEWORT))g.set(m.index,1);for(const m of t.matchAll(/[,;–—](?=\s)/g))g.set(m.index+1,2);for(const i of satzEnden(t))g.set(i,3);const G=[...g].sort((a,b)=>a[0]-b[0]);
- for(let a=0;a<t.length;){const kann=Math.max(8,((vor>0?vor*.8:.45)-kehle.fest)/Math.max(.05,kehle.je)*zps),max=Math.min(kann,190),M=G.filter(([i])=>i-a>=12&&t.length-i>=7);let b=t.length;const erst=!l.length&&vor<=0&&G.find(([,q])=>q===3)?.[0];
-  /* ein fertiger kurzer Satz vorneweg überbrückt die Rechenzeit */
-  if(erst&&erst<b&&kehle.hat.has(lautschrift(sprechbar(t.slice(0,erst)),sp)))b=erst;
-  else if(t.length-a>max){const p=M.filter(([i])=>i-a<=max),s=q=>p.filter(v=>v[1]===q).at(-1),n=M.find(v=>v[1]>1),w=(s(3)||s(2)||s(1)||(n&&n[0]-a<=Math.max(60,2*kann)?n:M[0]||n));if(w)b=w[0]}
+/* Schneidet nur zwischen Sätzen: Jedes Stück bekommt eine eigene Satzmelodie, ein zerteilter Satz klingt abgehackt.
+   Mitten im Satz nur, wenn sonst länger als HOECHSTENS Sekunden Stille wäre, dann am Komma, und an einem Bindewort nur im Notfall. */
+const BINDEWORT=/\s(?=(?:und|aber|oder|denn|sondern|dass|weil|wenn|damit|sobald|bis|während|obwohl|sodass|doch|danach|dann|falls|nachdem|bevor)\s+\S+\s+\S)/g,HOECHSTENS=1.5;
+function kehleTeile(t,vor,sp){const zps=15*E.tempo,l=[],S=[...new Set([...satzEnden(t),t.length])].filter(i=>i===t.length||LESBAR.test(t.slice(i))),stille=n=>rechnet(n/zps)-vor;
+ for(let a=0;a<t.length;){const saetze=S.filter(i=>i>a);let b=saetze[0];
+  /* ein fertiger kurzer Satz vorneweg überbrückt die Rechenzeit, sonst so viele ganze Sätze, wie ohne Warten fertig werden */
+  if(l.length||vor>0||b-a>45||!kehle.hat.has(lautschrift(sprechbar(t.slice(a,b)),sp,true)))for(const i of saetze.slice(1))if(i-a<=190&&stille(i-a)<=(vor>0?-.2*vor:.45))b=i;
+  if(stille(b-a)>HOECHSTENS){const teil=t.slice(a,b),passt=re=>[...teil.matchAll(re)].map(m=>m.index+(/[,;–—]/.test(m[0])?1:0)).filter(i=>i>=24&&teil.length-i>=16),K=passt(/[,;–—](?=\s)/g),gut=(M,g)=>M.filter(i=>stille(i)<=g).at(-1);
+   const i=gut(K,HOECHSTENS)??(K[0]<=80?K[0]:undefined)??gut(passt(BINDEWORT),HOECHSTENS)??(stille(b-a)>2.4*HOECHSTENS?K[0]??passt(BINDEWORT)[0]:undefined);if(i)b=a+i}
   const d=(b-a)/zps;vor=Math.max(0,vor-rechnet(d))+d;l.push([a,b]);a=b}return l}
 function kehleSagt(r,l){const w=tonwerk();if(!r.st){r.st=[];r.g=ac.createGain();r.g.connect(w.l);tonart(true)}clearTimeout(r.wacht);r.wacht=setTimeout(()=>{if(r.nr===nr&&ac.state!=='running')ausweichen(r)},1500);
  for(const z of l){z.st=[];const t=ac.currentTime;let v=0;for(const s of r.st)if(!s.fertig)v=s.an!=null?Math.max(v,s.an+s.dauer-(s.ab||0)-t):Math.max(0,v-rechnet(s.soll))+s.soll;
-  for(const[a,b]of kehleTeile(z.roh,v,r.sp)){const roh=z.roh.slice(a,b);let text=lautschrift(sprechbar(roh),r.sp);if(!LESBAR.test(text))continue;if(b<z.roh.length&&!/[.,;:!?…]$/.test(text))text+=',';const s={id:++kehle.nr,z,von:z.von+a,roh,soll:text.length/15/E.tempo};z.st.push(s);r.st.push(s);if(!kehle.ruf.size)kehle.seit=performance.now();if(!kehle.w){kehleBricht([s]);continue}kehle.ruf.set(s.id,s);kehle.w.postMessage({art:'sprich',id:s.id,text,lang:r.sp,...kehleArt()})}
+  for(const[a,b]of kehleTeile(z.roh,v,r.sp)){const roh=z.roh.slice(a,b);let text=lautschrift(sprechbar(roh),r.sp,true);if(!LESBAR.test(text))continue;if(b<z.roh.length&&!/[.,;:!?…]›?["“”)]*$/.test(text))text+=',';const s={id:++kehle.nr,z,von:z.von+a,roh,soll:text.length/15/E.tempo};z.st.push(s);r.st.push(s);if(!kehle.ruf.size)kehle.seit=performance.now();if(!kehle.w){kehleBricht([s]);continue}kehle.ruf.set(s.id,s);kehle.w.postMessage({art:'sprich',id:s.id,text,lang:r.sp,...kehleArt()})}
   if(!z.st.length)zeileAus(z)}}
 function kehleTon(d){const s=kehle.ruf.get(d.id),n=d.ton.length/d.hz;if(!s)return;kehle.ruf.delete(d.id);kehle.seit=performance.now();kehle.fest=d.fest;kehle.je=d.je;const r=s.z.r;if(r!==rede||r.weg!=='eigen')return;s.b=ac.createBuffer(1,d.ton.length,d.hz);s.b.copyToChannel(d.ton,0);s.dauer=n;s.pausen=d.pausen;kehlePlan(r)}
 const kehlePause=s=>{const e=s.roh.trim().replace(/["“”)]+$/,'').at(-1);return(/\n\s*$/.test(s.roh)?.42:e==='?'?.34:/[.!…]/.test(e)?.26:e===':'?.2:/[,;–—]/.test(e)?.07:.015)/E.tempo};
@@ -174,13 +179,13 @@ beimStart(()=>{if(!kannHuelle('stimme.sprich'))return;const z=id=>rede?.weg==='h
 /* ---------- Claude-Stimme und Gerätestimme ---------- */
 function claudeSagt(r,l){clearTimeout(r.wacht);r.zuletzt=performance.now();
  r.wacht=setTimeout(()=>{if(r.nr===nr&&!r.zeilen.some(z=>z.start))ausweichen(r)},9000);
- tts.add(l.map(z=>({text:z.text,id:z.id})),{language:r.sp,rate:Math.max(.7,Math.min(1.5,E.tempo)),voice:'rounded'}).catch(e=>{if(r.nr!==nr||r.weg!=='claude')return;if(e?.code==='not_granted'){ttsNein=true;zeigLaut();verstummt(r)}else if(e?.code==='stopped')verstummt(r);else{if(e?.code==='rate_limited')ttsPause=Date.now()+(e.retryAfterMs||6e4);ausweichen(r)}})}
+ tts.add(l.map(z=>({text:umschrift(z.text,r.sp),id:z.id})),{language:r.sp,rate:Math.max(.7,Math.min(1.5,E.tempo)),voice:'rounded'}).catch(e=>{if(r.nr!==nr||r.weg!=='claude')return;if(e?.code==='not_granted'){ttsNein=true;zeigLaut();verstummt(r)}else if(e?.code==='stopped')verstummt(r);else{if(e?.code==='rate_limited')ttsPause=Date.now()+(e.retryAfterMs||6e4);ausweichen(r)}})}
 /* nichts zu hören? dann steht der Text sofort hell da */
 function verstummt(r){clearTimeout(r.wacht);const w=r.weg;r.weg=null;if(SELBST.test(w))verstumme(w,r);for(const z of r.zeilen){z.start=0;z.aus=true}r.offen=0;r.dran=null;r.leer=true;r.u.alles();if(r.zu)redeAus(r,300)}
 /* ein Weg fällt aus: den Rest übernimmt der nächste, ohne ganz gehörte Sätze zu wiederholen */
 function ausweichen(r){clearTimeout(r.wacht);const l=r.zeilen.filter(z=>!z.aus);if(r.weg==='eigen')for(const z of l){const k=z.start&&z.von>=0?satzEnden(z.roh).filter(i=>z.von+i<=r.bis&&LESBAR.test(z.roh.slice(i))).at(-1):0;if(k){z.roh=z.roh.slice(k);z.von+=k;z.len-=k;z.text=sprechbar(z.roh)}}verstumme(r.weg,r);(r.nicht??=new Set()).add(r.weg);r.st=r.g=null;angehalten=null;r.weg=wegFuer(r.sp,r.nicht);r.dran=null;for(const z of l)z.start=0;if(r.weg&&l.length)sagt(r,l);else verstummt(r)}
 const haelt=new Set();
-function geraetSagt(z){const r=z.r,u=new SpeechSynthesisUtterance(z.text),v=r.sp==='de'?beste():gStimmen(r.sp)[0];if(v)u.voice=v;u.lang=v?.lang||LOKAL[r.sp]||'de-DE';u.rate=E.tempo;u.pitch=r.sp==='de'?E.tiefe:1;haelt.add(u);
+function geraetSagt(z){const r=z.r,u=new SpeechSynthesisUtterance(umschrift(z.text,r.sp)),v=r.sp==='de'?beste():gStimmen(r.sp)[0];if(v)u.voice=v;u.lang=v?.lang||LOKAL[r.sp]||'de-DE';u.rate=E.tempo;u.pitch=r.sp==='de'?E.tiefe:1;haelt.add(u);
  const aus=()=>{haelt.delete(u);clearTimeout(z.wacht);if(r.weg==='geraet')zeileAus(z)};u.onstart=()=>beginnt(z);u.onboundary=e=>{if(r.nr!==nr||z.von<0)return;z.genau=true;stoss=Math.max(stoss,.35);hoerbar(r,z.von+(e.charIndex+1)/z.text.length*z.len)};u.onend=u.onerror=aus;
  speechSynthesis.speak(u);const warte=()=>{z.wacht=setTimeout(()=>{if(z.aus||r.nr!==nr)return;if(!z.start&&r.zeilen.find(q=>!q.aus)===z){speechSynthesis.cancel();verstummt(r)}else if(z.start&&performance.now()-z.start>z.text.length/6*1e3+4e3)aus();else warte()},4500)};warte()}
 
