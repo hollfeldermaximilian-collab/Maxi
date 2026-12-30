@@ -23,7 +23,7 @@ const ARTEN={Termin:1,Vertrag:30,Rechnung:5,Versicherung:45,Fahrzeug:30,Ausweis:
 const faellig=f=>{let d=tagAus(f.datum);if(d&&f.art==='Geburtstag'){const h=tagNull();d=new Date(h.getFullYear(),d.getMonth(),d.getDate());if(d<h)d.setFullYear(d.getFullYear()+1)}return d};
 const fName=f=>f.art==='Geburtstag'&&!/geburtstag/i.test(f.name)?'Geburtstag von '+f.name:f.name;
 /* bezahlt hat der Nutzer, Leo hakt nur ab. Die Meldungen dazu gehen mit. */
-const rechnungAb=f=>{const k=f.id.replace(/[^\w-]/g,'-');merkGeloescht(fristen,f);fristen.loesche(f.id);mitteilungen.items.filter(v=>v.id.includes(k)).forEach(v=>mitteilungen.loesche(v.id));notiere(f.name,'Rechnung','als bezahlt vermerkt')};
+const rechnungAb=f=>{const k=f.id.replace(/[^\w-]/g,'-');merkGeloescht(fristen,f);fristen.loesche(f.id);mitteilungen.items.filter(v=>v.id.includes(k)).forEach(v=>mitteilungen.loesche(v.id));notiere(f.name,'Rechnung','als bezahlt notiert')};
 const offeneRechnungen=()=>fristen.items.filter(f=>f.art==='Rechnung'&&tagAus(f.datum)).sort((a,b)=>a.datum<b.datum?-1:1);
 const offene=p=>aufgaben.items.filter(a=>!a.erledigt&&(p==null||a.projekt===p));
 /* alles mit Datum an einem Stück, von .. bis */
@@ -39,15 +39,15 @@ function lage(){const L=[],n=new Date();
 const wann=e=>e.zeit?(e.t===0?'':sagTag(e.d)+', ')+uhrS(e.d):sagTag(e.d);
 const mitZeit=e=>e.text+(e.zeit?` um ${uhrS(e.d)}`:'');
 function lagebericht(abend){const L=lage(),h=L.filter(e=>e.t<=0),k=L.filter(e=>e.t>0),er=aufgaben.items.filter(a=>a.erledigt&&inTagen(new Date(a.erledigt))===0),s=[],J=jetzt();
- if(abend)s.push(er.length?`Heute erledigt: ${aufzaehl(er.map(a=>a.text))}.`:'Heute ist nichts als erledigt vermerkt.');else s.push(`Es ist ${J.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}, ${uhrS(J)}.`);
+ if(abend)s.push(er.length?`Heute erledigt: ${aufzaehl(er.map(a=>a.text))}.`:'Heute ist noch nichts abgehakt.');else s.push(`Es ist ${J.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}, ${uhrS(J)}.`);
  const f=feiertagAm(abend?plusTage(tagNull(),1):J);if(f)s.push(`${abend?'Morgen':'Heute'} ist ${FNAME(f)}.`);
  if(!abend)s.push(h.length?`Heute: ${aufzaehl(h.slice(0,5).map(e=>mitZeit(e)+(e.t<0?`, ${sagTag(e.d)}`:'')))}.`:'Für heute ist nichts eingetragen.');
- const m=k.filter(e=>!abend||e.t===1);if(m.length)s.push(`${abend?'Morgen':'Demnächst'}: ${aufzaehl(m.slice(0,4).map(e=>abend?mitZeit(e):e.text+' '+amTag(e.d)+(e.zeit?` um ${uhrS(e.d)}`:'')))}.`);
- const o=offene().filter(a=>!a.frist&&!/liste$|^einkauf$/i.test(a.projekt||'')).length;if(o)s.push(o===1?'Eine Aufgabe ist ohne Frist offen.':`${o} Aufgaben sind ohne Frist offen.`);
- const v=vorgaenge.items.filter(v=>v.status==='uebergeben').length;if(v)s.push(v===1?'Bei einem Vorgang steht das Ergebnis noch aus.':`Bei ${v} Vorgängen steht das Ergebnis noch aus.`);
+ const m=k.filter(e=>!abend||e.t===1);if(m.length)s.push(`${abend?'Morgen':'Demnächst'}: ${aufzaehl(m.slice(0,3).map(e=>abend?mitZeit(e):`${amTag(e.d)}${e.zeit?` um ${uhrS(e.d)}`:''} ${e.text}`))}.`);
+ const o=offene().filter(a=>!a.frist&&!/liste$|^einkauf$/i.test(a.projekt||'')).length;if(o)s.push(o===1?'Dazu eine Aufgabe ohne Frist.':`Dazu ${o} Aufgaben ohne Frist.`);
+ const v=vorgaenge.items.filter(v=>v.status==='uebergeben').length;if(v)s.push(v===1?'Bei einer Sache fehlt noch das Ergebnis.':`Bei ${v} Sachen fehlt noch das Ergebnis.`);
  const n=mitteilungen.items.filter(m=>m.neu).length;if(n&&!abend)s.push(n===1?'Eine Mitteilung ist neu.':`${n} Mitteilungen sind neu.`);return s.join(' ')}
 const FNAME=f=>({neujahr:'Neujahr','tag der arbeit':'Tag der Arbeit','tag der deutschen einheit':'Tag der Deutschen Einheit','erster weihnachtstag':'der erste Weihnachtstag','zweiter weihnachtstag':'der zweite Weihnachtstag','christi himmelfahrt':'Christi Himmelfahrt'}[f]||gross(f));
-const wochenvorschau=(ab=0)=>{const v=plusTage(tagNull(),ab),L=eintraege(v,plusTage(v,7));if(!L.length)return`${ab?'Die nächste Woche':'Die kommenden sieben Tage'} ${ab?'ist':'sind'} frei von Einträgen.`;const t=new Map();for(const e of L){const k=gross(sagTag(e.d));t.set(k,[...(t.get(k)||[]),mitZeit(e)])}return[...t].map(([k,v])=>k+': '+aufzaehl(v)+'.').join(' ')};
+const wochenvorschau=(ab=0)=>{const v=plusTage(tagNull(),ab),L=eintraege(v,plusTage(v,7));if(!L.length)return`${ab?'Die nächste Woche':'Die kommenden sieben Tage'} ${ab?'ist':'sind'} frei.`;const t=new Map();for(const e of L){const k=gross(sagTag(e.d));t.set(k,[...(t.get(k)||[]),mitZeit(e)])}return[...t].map(([k,v])=>k+': '+aufzaehl(v)+'.').join(' ')};
 const tagSatz=d=>{const v=tagNull(d),L=eintraege(v,plusTage(v,1)),n=gross(amTag(d)),f=feiertagAm(d);return(f?`${n} ist ${FNAME(f)}. `:'')+(L.length?`${f?'Eingetragen':n}: ${aufzaehl(L.map(mitZeit))}.`:`${f?'Eingetragen ist nichts.':n+' ist nichts eingetragen.'}`)};
 const wichtigstes=()=>{const L=lage(),n=mitteilungen.items.filter(m=>m.neu).length;if(L[0]&&L[0].rang<2)return`${gross(wann(L[0]))}: ${L[0].text}.`;if(n)return n===1?'Eine neue Mitteilung.':`${n} neue Mitteilungen.`;return L[0]?`${gross(wann(L[0]))}: ${L[0].text}.`:''};
 const anrede=()=>E.anrede&&!/klartext|rolle_aus/.test(E.modus)?`, ${E.anrede}`:'';
@@ -72,7 +72,7 @@ function wunschAus(roh){const t=roh.toLowerCase().replace(/[.!„“"]+/g,'').re
  if((halten||sperre&&/s\b|\bam\b/.test(t))&&(tage.length||teil))return[{art:'frei',tage,von:teil?.[1]??0,bis:teil?.[2]??24,name:nenn()}];return null}
 const wuensche=()=>gedaechtnis.items.filter(v=>v.regeln&&v.sicher!==false).flatMap(v=>v.regeln.map(r=>({...r,id:v.id,text:v.text}))),amWunsch=(r,d)=>!r.tage?.length||r.tage.includes(d.getDay()),pufferMin=()=>Math.max(0,...wuensche().filter(r=>r.art==='puffer').map(r=>r.min));
 /* was gegen eine Vorliebe verstößt, als Sätze */
-function verstoss(d,dauer=60,R=wuensche()){const h=hVon(d),e=h+dauer/60,s=[];for(const r of R){if(!amWunsch(r,d))continue;if(r.art==='nichtVor'&&h<r.h)s.push(`Vor ${sagH(r.h)} wollten Sie keine Termine.`);else if(r.art==='nichtNach'&&e>r.h)s.push(`Nach ${sagH(r.h)} wollten Sie keine Termine.`);else if(r.art==='frei'&&h<r.bis&&e>r.von)s.push(`${r.name} sollte frei bleiben.`)}return s}
+function verstoss(d,dauer=60,R=wuensche()){const h=hVon(d),e=h+dauer/60,s=[];for(const r of R){if(!amWunsch(r,d))continue;if(r.art==='nichtVor'&&h<r.h)s.push(`Vor ${sagH(r.h)} ${ds('wollten Sie','wolltest du')} keine Termine.`);else if(r.art==='nichtNach'&&e>r.h)s.push(`Nach ${sagH(r.h)} ${ds('wollten Sie','wolltest du')} keine Termine.`);else if(r.art==='frei'&&h<r.bis&&e>r.von)s.push(`${r.name} sollte frei bleiben.`)}return s}
 /* Termine mit Uhrzeit, eigene und die aus dem Kalender */
 const belegt=(von,bis,ohne)=>eintraege(plusTage(von,-1),bis).filter(e=>e.zeit&&e.art==='Termin'&&e.v.id!==ohne).map(e=>({name:e.text,d:e.d,ende:e.ende||new Date(+e.d+(e.v.dauer||60)*6e4),e})).filter(b=>b.ende>von&&b.d<bis);
 const geht=(d,dauer,ohne)=>{const p=pufferMin()*6e4;return+d>Date.now()&&!verstoss(d,dauer).length&&!belegt(new Date(+d-p),new Date(+d+dauer*6e4+p),ohne).length};
@@ -81,14 +81,14 @@ function besserFuer(d,dauer,ohne){if(+d<Date.now())return;const L=[];for(let m=4
 const VERWANDT=/(?<![\wäöüß])(?:familie|eltern|papa|mama|vater|mutter|oma|opa|bruder|schwester|geschwister|kind(?:er)?|sohn|tochter|tante|onkel|cousine?|geburtstag)(?![\wäöüß])/i,hatVorrang=(wer,n)=>/familie/i.test(wer)?VERWANDT.test(n):n.toLowerCase().includes(wer.toLowerCase());
 /* Überschneidung, zu wenig Puffer, Vorlieben: was dagegen spricht und was besser ginge */
 function einwand(name,d,dauer=60,ohne){const p=pufferMin(),ende=new Date(+d+dauer*6e4),nah=belegt(new Date(+d-p*6e4),new Date(+ende+p*6e4),ohne),eng=nah.filter(x=>x.d<ende&&x.ende>d),x=nah.find(x=>!eng.includes(x)),s=[];let vor=false;
- if(eng.length)s.push(`Zur gleichen Zeit ${eng.length>1?'liegen':'liegt'} dort bereits ${aufzaehl(eng.slice(0,3).map(x=>x.name))}.`);
- for(const r of eng.length?wuensche().filter(r=>r.art==='vorrang'):[]){const ich=hatVorrang(r.wer,name),er=eng.find(x=>hatVorrang(r.wer,x.name));if(ich&&!er){vor=true;s.push(`${gross(r.wer)} hat bei Ihnen Vorrang, also müsste ${eng[0].name} weichen.`)}else if(er&&!ich)s.push(`${gross(r.wer)} hat bei Ihnen Vorrang.`)}
+ if(eng.length)s.push(`Zur gleichen Zeit ${eng.length>1?'liegen':'liegt'} dort schon ${aufzaehl(eng.slice(0,3).map(x=>x.name))}.`);
+ for(const r of eng.length?wuensche().filter(r=>r.art==='vorrang'):[]){const ich=hatVorrang(r.wer,name),er=eng.find(x=>hatVorrang(r.wer,x.name));if(ich&&!er){vor=true;s.push(`${gross(r.wer)} hat bei ${ds('Ihnen','dir')} Vorrang, also müsste ${eng[0].name} weichen.`)}else if(er&&!ich)s.push(`${gross(r.wer)} hat bei ${ds('Ihnen','dir')} Vorrang.`)}
  if(x&&!eng.length){const m=Math.round((x.d>=ende?x.d-ende:d-x.ende)/6e4);s.push(`${x.d>=ende?'Bis':'Nach'} ${x.name} ${m===1?'bliebe nur eine Minute':m?`blieben nur ${m} Minuten`:'bliebe keine Luft'}, gewünscht sind ${p} Minuten Puffer.`)}
  s.push(...new Set(verstoss(d,dauer)));return s.length?{text:' '+s.join(' '),besser:vor?null:besserFuer(d,dauer,ohne)}:null}
 /* Vergangenes: gestern, vor neun Tagen, am 3. Dezember. Kommendes mit Wochentag, damit man es wiedererkennt. */
 const tagHer=d=>{const n=-inTagen(d);return n<1?sagTag(d):n===1?'gestern':n===2?'vorgestern':n<15?`vor ${n} Tagen`:'am '+datumLang(d)},tagNah=d=>inTagen(d)<7?amTag(d):`am ${d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}`;
 /* ein Termin auf einem bundesweiten Feiertag: gesagt wird es, eingetragen trotzdem */
-const feierSatz=d=>{const f=feiertagAm(d);return f?` Darf ich anmerken: ${inTagen(d)<7?gross(sagTag(d)):'An dem Tag'} ist ${FNAME(f)}.`:''};
+const feierSatz=d=>{const f=feiertagAm(d);return f?` Übrigens: ${inTagen(d)<7?gross(sagTag(d)):'An dem Tag'} ist ${FNAME(f)}.`:''};
 /* freie Blöcke eines Tages */
 function luecken(tag,ab=9,bis=18,min=30){const p=pufferMin()*6e4;let L=[[+um(tag,ab),+um(tag,bis)]];const weg=(a,b)=>{L=L.flatMap(([x,y])=>b<=x||a>=y?[[x,y]]:[[x,a],[b,y]]).filter(([x,y])=>y-x>=min*6e4)};weg(0,Math.ceil(Date.now()/9e5)*9e5);
  for(const b of belegt(tagNull(tag),plusTage(tagNull(tag),1)))weg(+b.d-p,+b.ende+p);for(const r of wuensche())if(amWunsch(r,tag)){if(r.art==='nichtVor')weg(0,+um(tag,r.h));if(r.art==='nichtNach')weg(+um(tag,r.h),1e15);if(r.art==='frei')weg(+um(tag,r.von),+um(tag,r.bis))}return L.map(([a,b])=>[new Date(a),new Date(b)])}
@@ -97,14 +97,14 @@ function freieZeiten(von,tage,dauer=60,anzahl=3,{ab=9,bis=18,we=false}={}){const
 /* „Wann habe ich Zeit?“ */
 function wannZeit(s){const z=zeitraum(s),d=datumAus(s),du=dauerAus(' '+s),dauer=du&&du.ms>=9e5&&du.ms<=432e5?Math.round(du.ms/6e4):30,T=TTEIL.find(v=>s.toLowerCase().includes(v[0]))||(/abends/i.test(s)?TTEIL[3]:null),ab=T?Math.max(T[1],8):9,bis=T?Math.min(T[2],22):18;
  const tage=z?tageAb(z[0],z[1],z[1]===2):d.d&&!/^\s*(?:für )?\d/.test(s)?[tagNull(d.d)]:tageAb(tagNull(),7),L=[],GANZ=T?`den ganzen ${gross(T[0])}`:'den ganzen Tag';for(const t of tage){const l=luecken(t,ab,bis,dauer);if(!l.length)continue;const w=l.map(([a,b])=>{const x=hVon(a)<=ab,y=hVon(b)>=bis||hVon(b)===0;return x&&y?GANZ:y?'ab '+uhrS(a):x?'bis '+uhrS(b):`von ${uhrS(a).replace(' Uhr','')} bis ${uhrS(b)}`});L.push([tagNah(t),aufzaehl(w)]);if(L.length>3)break}
- thema={zeit:Date.now(),f:r=>wannZeit(r)};const eng=wuensche().length?' Ihre Vorlieben sind berücksichtigt.':'';if(!L.length)return`Da ist nichts frei${dauer>30?`, jedenfalls keine ${sagDauer(dauer*6e4)}`:''}.${eng}`;
- return L.length===1?`${gross(L[0][0])} haben Sie ${L[0][1]} Zeit.${eng}${tage.length===1?feierSatz(tage[0]):''}`:L.every(v=>v[1]===GANZ)?`${gross(GANZ)} frei sind Sie ${aufzaehl(L.map(v=>v[0]))}.${eng}`:`Zeit haben Sie ${aufzaehl(L.map(v=>v.join(' ')))}.${eng}`}
+ thema={zeit:Date.now(),f:r=>wannZeit(r)};const eng=wuensche().length?' '+ds('Ihre','deine')+' Vorlieben sind berücksichtigt.':'';if(!L.length)return`Da ist nichts frei${dauer>30?`, jedenfalls keine ${sagDauer(dauer*6e4)}`:''}.${eng}`;
+ return L.length===1?`${gross(L[0][0])} ${ds('haben Sie','hast du')} ${L[0][1]} Zeit.${eng}${tage.length===1?feierSatz(tage[0]):''}`:L.every(v=>v[1]===GANZ)?`${gross(GANZ)} frei ${ds('sind Sie','bist du')} ${aufzaehl(L.map(v=>v[0]))}.${eng}`:`Zeit ${ds('haben Sie','hast du')} ${aufzaehl(L.map(v=>v.join(' ')))}.${eng}`}
 /* Vorliebe festhalten, Widersprüche ansprechen */
 function vorliebeDazu(text,regeln){if(geheimnis(text))return{text:geheimSatz(),geheim:true};const W=wuensche(),satzV=satz(gross(text)),gleich=(a,b)=>a.art===b.art&&JSON.stringify([a.h,a.min,a.wer,a.tage,a.von,a.bis])===JSON.stringify([b.h,b.min,b.wer,b.tage,b.von,b.bis]);
- if(regeln?.length&&regeln.every(r=>W.some(w=>gleich(w,r))))return'Das gilt bereits.';
+ if(regeln?.length&&regeln.every(r=>W.some(w=>gleich(w,r))))return'Das gilt schon.';
  const alt=[...new Set(W.filter(w=>regeln?.some(r=>r.art===w.art&&/^nicht|puffer/.test(r.art)&&String(r.tage||'')===String(w.tage||''))).map(w=>w.id))].map(id=>gedaechtnis.items.find(v=>v.id===id)),tu=()=>{alt.forEach(v=>gedaechtnis.loesche(v.id));const v=gedaechtnis.setze({text:satzV.slice(0,300),vorliebe:true,sicher:true,...(regeln?.length?{regeln}:{})});merkZuletzt('notiz',gedaechtnis,v);
   const schon=regeln?.length?belegt(jetzt(),plusTage(jetzt(),30)).filter(b=>verstoss(b.d,(b.ende-b.d)/6e4,regeln).length):[];return`Gilt ab jetzt.${schon.length?` Mit einer Einschränkung: ${aufzaehl(schon.slice(0,2).map(b=>`${b.name} ${wannSatz(b.d)}`))} ${schon.length===1?'passt':'passen'} nicht mehr dazu.`:''}`};
- return alt.length?fragJa(`Bisher gilt: „${alt[0].text.replace(/\.$/,'')}“. Soll das Neue an seine Stelle treten?`,tu,'Dann bleibt es beim Alten.'):tu()}
+ return alt.length?fragJa(`Bisher gilt: „${alt[0].text.replace(/\.$/,'')}“. Soll das Neue stattdessen gelten?`,tu,'Dann bleibt es beim Alten.'):tu()}
 const vorliebenListe=()=>gedaechtnis.items.filter(v=>v.vorliebe||v.regeln).map(v=>({id:v.id,text:v.text,weg:()=>{merkGeloescht(gedaechtnis,v);gedaechtnis.loesche(v.id)}}));
 
 /* Rechner ohne eval */
@@ -139,7 +139,7 @@ const WELT={'new york':'America/New_York',washington:'America/New_York',boston:'
 function weltzeit(o){const z=WELT[o.toLowerCase().replace(/^der\s+/,'')];if(!z)return null;const J=jetzt(),t=J.toLocaleString('de-DE',{timeZone:z,weekday:'long',hour:'numeric',minute:'2-digit',hour12:false}).replace(/\s*Uhr/,''),[w,u]=t.split(/,?\s+(?:um\s+)?/),s=u.replace(/^0/,'').replace(/:00$/,''),h=J.toLocaleDateString('de-DE',{weekday:'long'});return`In ${namen(o)} ist es ${s} Uhr${w!==h?`, dort ist ${w}`:''}.`}
 
 /* Vorgänge: was nach außen geht und noch offen ist. Ist es abgeschlossen, steht es nur noch im Protokoll. */
-const VSTAND={wartet:'Wartet auf Sie',uebergeben:'Übergeben, nicht bestätigt',bestaetigt:'Von Ihnen bestätigt'};
+const VSTAND={wartet:'Wartet noch',uebergeben:'Übergeben, nicht bestätigt',bestaetigt:'Bestätigt'};
 const vorgang=(text,art='')=>{const v=vorgaenge.setze({text,art,status:'wartet'});notiere(text,art,'liegt bereit',v.id);return v};
 const uebergib=v=>{const a=vorgaenge.items.find(q=>q.id===v.id)||v;if(a.status!=='bestaetigt'){vorgaenge.setze({...a,status:'uebergeben',wann:Date.now()});notiere(a.text,a.art||'','übergeben, nicht bestätigt',a.id)}};
 /* gesendet, erledigt, abgebrochen, gescheitert */

@@ -5,7 +5,7 @@
 const STEUER=(()=>{
  const HOECHSTENS=25,AB='(?<![\\wäöüß])',ZU='(?![\\wäöüß])';
  const da=()=>kannHuelle('steuern.tu');
- const kannNicht=()=>huelle?'Diese Fassung der App kann den Bildschirm noch nicht bedienen.':`${ds('Ihren','Deinen')} Bildschirm bedienen kann nur meine eigene App. Einer Webseite ist das nicht erlaubt.`;
+ const kannNicht=()=>huelle?'Diese Version der App kann den Bildschirm noch nicht bedienen.':`${ds('Ihren','Deinen')} Bildschirm bedienen kann nur meine eigene App. Einer Webseite ist das nicht erlaubt.`;
  const GEHEIM=()=>`Passwörter, PINs und Zahlungsdaten ${ds('tippen Sie bitte selbst','tippst du bitte selbst')}.`,fehler=(code,t)=>Object.assign(Error(t),{code});
 
  /* Ein Auftrag, höchstens einer zugleich. halt: warum er endete. */

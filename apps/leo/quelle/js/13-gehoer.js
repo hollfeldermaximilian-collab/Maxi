@@ -91,7 +91,7 @@ function ohrFehler(o,c){if(ohr!==o)return;const zu=()=>{ohrZumachen();ohrWeg();e
   if(srOk&&!OHRAPP)return melde('Anklicken, dann höre ich weiter');
   if(++srNein<2&&c==='not-allowed'){leg('mikfrage',Date.now());return melde('Bitte das Mikrofon erlauben, dann noch einmal anklicken')}
   if(!srSperr&&wechsleOhr())return;srSperr=true;zeigSysteme();return diktatLauf()?melde('Noch einmal anklicken, bitte'):ohneOhr()}
- if(/^diktat/.test(c)){hoert?zu():ohrZumachen();setzFrei(false);einmal=0;if(c==='diktat-last')return toast('Einen Moment Geduld, dann höre ich wieder zu.');if(c==='diktat-tipp')return melde('Anklicken, dann höre ich weiter');if(c==='diktat-nochmal')return melde('Noch einmal anklicken, bitte');if(c==='diktat-nein')diktat=null;zeigSysteme();return ohneOhr()}
+ if(/^diktat/.test(c)){hoert?zu():ohrZumachen();setzFrei(false);einmal=0;if(c==='diktat-last')return toast('Einen Moment, dann höre ich wieder zu.');if(c==='diktat-tipp')return melde('Anklicken, dann höre ich weiter');if(c==='diktat-nochmal')return melde('Noch einmal anklicken, bitte');if(c==='diktat-nein')diktat=null;zeigSysteme();return ohneOhr()}
  if(c==='audio-capture'){zu();srSperr=true;return ohneOhr('Ich finde kein Mikrofon an diesem Gerät.')}
  if(c==='language-not-supported'&&dolmetsch){zu();toast(`${SPRACHEN[dolmetsch.ab][0]} versteht dieser Browser nicht. Bitte tippen.`);return tippe(true)}
  if(c==='network'&&!OHRAPP&&!eigenes()&&navigator.onLine!==false&&ohrwerk.da()){const h=hoert||dabei();zu();srSperr=true;zeigSysteme();if(h){toast('Die Erkennung des Browsers antwortet nicht. Ich höre ab jetzt selbst.');ohrLaedt()}else ohrwerk.laden().then(ohrPflege);return}
@@ -160,7 +160,7 @@ class DiktatOhr{lang='de-DE';fest=[];teil='';
 function diktatDa(v){diktat=v;if(!v)return;delete B.k;v.onPartial(({text})=>{const o=DiktatOhr.da;if(o){o.teil=text||'';o.zeig()}});v.onFinal(({text})=>{const o=DiktatOhr.da;if(o){o.teil='';if(text)o.fest.push(text);o.zeig()}});v.onState(({state})=>{const o=DiktatOhr.da;if(o&&state==='idle')setTimeout(()=>o.ende(),80)})}
 /* Kein Mikrofon in dieser Ansicht: dann wird geschrieben */
 function ohneOhr(t){setzFrei(false);const erst=!('k'in B);B.k='';tippe(true);zeigListen();if(t)toast(t);else if(erst)toast(OHNEOHR,0,0,9e3)}
-const OHNEOHR='Das Mikrofon ist in dieser Ansicht gesperrt. '+(MOBIL?'Diktieren Sie über die Tastatur, ich schicke es von selbst ab.':'Schreiben geht immer.');
+const OHNEOHR='Das Mikrofon ist in dieser Ansicht gesperrt. '+(MOBIL?'Diktieren geht über die Tastatur, ich schicke es von selbst ab.':'Schreiben geht immer.');
 /* Der Mikrofonknopf: sprechen, und im Gespräch stummschalten. Dann ist Leo weg: Er hört auf zu reden, das Mikrofon ist zu. */
 function anruf(){if(!frei||mitschrift)return taste();if(dolmetsch){dolmetsch=null;tat()}halt();stummSchalten(true,1);klang(...TON.aus);if(!('a'in B))geh('zentrale');ohrZeile();insel()}
 /* mitte: auf das Hologramm getippt. Im Gespräch unterbricht das Leo, es legt nie auf. */
