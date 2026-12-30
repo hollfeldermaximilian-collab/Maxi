@@ -33,24 +33,27 @@ let frei=false,sample=null,mcp=null,ablage=null,bereit=false;
 /* „frei“ ist das laufende Gespräch: einmal klicken, dann reden, bis jemand stummschaltet */
 const setzFrei=v=>{frei=!!v;if(frei)B.f='';else delete B.f;wachBleiben();ohrZeile()};
 
-/* Speicher: privat im eigenen Konto, sonst auf diesem Gerät. Gelöschtes bleibt 90 Tage als Marke stehen, damit ein zweites Gerät es nicht zurückbringt. */
+/* Speicher: privat im eigenen Konto, sonst auf diesem Gerät. Gelöschtes bleibt 90 Tage als Marke stehen, damit ein zweites Gerät es nicht zurückbringt.
+   Jede Änderung liegt sofort auf dem Gerät und bleibt dort, bis das Konto sie bestätigt hat: Wer die Seite gleich danach schließt, verliert nichts.
+   Das Gedächtnis hält zusätzlich eine Lesekopie, damit Name und Wohnort auch bekannt sind, bevor das Konto antwortet oder wenn es ausfällt. */
 const neueId=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 let ortSpeicher='…';
 const konto=(async()=>{const[db,u]=await Promise.all([claudeDa('db'),claudeDa('user')]);const id=u?await u.id():null;ortSpeicher=db&&id?'im Claude-Konto':'nur dieses Gerät';return db&&id?n=>db.collection(`data/users/${id}/lists/${n}`):null})().catch(()=>null);
 const LISTEN={},MARKE=90*864e5,stand=v=>v?.geaendert||v?.zeit||0,ausDoc=d=>({...d.data(),id:d.id});
 function liste(name,neu=zeigAlles,nur=c=>c){
- const l={name,items:[],alle:[],da:false},wart=new Map();let snap=lies('l.'+name,[]),col=null,kette=Promise.resolve(),ab=null,melde;l.fertig=new Promise(r=>melde=r);
- const zeig=()=>{const m=new Map(snap.map(v=>[v.id,v]));wart.forEach((v,k)=>m.set(k,v));l.alle=[...m.values()];l.items=l.alle.filter(v=>!v.weg).sort((a,b)=>(a.zeit||0)-(b.zeit||0));neu(l.items)};
- const lokal=()=>{snap=l.alle.filter(v=>!v.weg||Date.now()-v.geaendert<MARKE);wart.clear();leg('l.'+name,snap)};
- const schreib=v=>{wart.set(v.id,v);zeig();kette=kette.then(()=>konto).then(async()=>{if(!col)return lokal();if(wart.get(v.id)!==v)return;const{id,...k}=v;await col.doc(id).set(JSON.parse(JSON.stringify(k)));if(wart.get(id)===v){snap=[...snap.filter(s=>s.id!==id),v];wart.delete(id)}}).catch(()=>leg('l.'+name,l.alle))};
+ const l={name,items:[],alle:[],da:false},wart=new Map(),kopie=name==='gedaechtnis';let hier=lies('l.'+name,[]),snap=kopie?[...new Map([...lies('c.'+name,[]),...hier].map(v=>[v.id,v])).values()]:hier,col=null,kette=Promise.resolve(),ab=null,melde;l.fertig=new Promise(r=>melde=r);
+ const zeig=()=>{const m=new Map(snap.map(v=>[v.id,v]));wart.forEach((v,k)=>m.set(k,v));l.alle=[...m.values()];l.items=l.alle.filter(v=>!v.weg).sort((a,b)=>(a.zeit||0)-(b.zeit||0));if(kopie)leg('c.'+name,l.alle);neu(l.items)};
+ const offen=()=>leg('l.'+name,[...new Map([...hier,...wart.values()].map(v=>[v.id,v])).values()]);
+ const lokal=()=>{hier=snap=l.alle.filter(v=>!v.weg||Date.now()-v.geaendert<MARKE);wart.clear();offen()};
+ const schreib=v=>{wart.set(v.id,v);offen();zeig();kette=kette.then(()=>konto).then(async()=>{if(!col)return lokal();if(wart.get(v.id)!==v)return;const{id,...k}=v;await col.doc(id).set(JSON.parse(JSON.stringify(k)));if(wart.get(id)===v){snap=[...snap.filter(s=>s.id!==id),v];wart.delete(id);offen()}}).catch(()=>{})};
  l.setze=v=>{const{weg,...k}=v;v={zeit:Date.now(),...k,id:v.id||neueId(),geaendert:Date.now()};schreib(v);return v};
  l.loesche=(id,mehr)=>schreib({id,...mehr,weg:true,geaendert:Date.now()});
  l.weg=v=>{l.loesche(v.id);toast('Gelöscht','Rückgängig',()=>l.setze(v))};
  /* nachladen, was nicht im Abo steht */
  l.hole=async f=>{const k=await konto;return k&&k(name).get?(await f(k(name)).get()).docs.map(ausDoc):null};
  const da=()=>{l.da=true;zeig();melde()};
- l.neuLaden=()=>konto.then(k=>{if(!k)return da();col=k(name);const alt=l.da?[]:snap;let erst=true;if(typeof ab==='function')ab();
-  ab=nur(col).onSnapshot(s=>{snap=s.docs.map(ausDoc);if(!erst||s.metadata.fromCache)return zeig();erst=false;const m=new Map(snap.map(v=>[v.id,v]));for(const v of alt)if(!m.has(v.id)||stand(v)>stand(m.get(v.id)))schreib(v);leg('l.'+name,[]);
+ l.neuLaden=()=>konto.then(k=>{if(!k)return da();col=k(name);const alt=l.da?[]:hier;let erst=true;if(typeof ab==='function')ab();
+  ab=nur(col).onSnapshot(s=>{snap=s.docs.map(ausDoc);if(!erst||s.metadata.fromCache)return zeig();erst=false;const m=new Map(snap.map(v=>[v.id,v]));hier=[];for(const v of alt)if(!m.has(v.id)||stand(v)>stand(m.get(v.id)))schreib(v);offen();
    for(const v of snap)if(v.weg&&Date.now()-v.geaendert>MARKE)col.doc(v.id).delete().catch(()=>{});da()},()=>{})});
  l.neuLaden();l.start=zeig;LISTEN[name]=l;return l}
 /* Chat und Protokoll: je Tag und Gerät ein Blatt. So werden sie beliebig lang, und zwei Geräte überschreiben einander nichts. */
