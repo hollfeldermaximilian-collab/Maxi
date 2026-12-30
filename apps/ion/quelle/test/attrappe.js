@@ -5,6 +5,8 @@ module.exports = opt => {
   if (!opt.bericht) try { const e = localStorage.getItem('ion.einst'); if (e) { const v = JSON.parse(e); if (v.tagesbericht === undefined) localStorage.setItem('ion.einst', JSON.stringify({ ...v, tagesbericht: 'aus' })) } else localStorage.setItem('ion.einstellungen2', JSON.stringify({ ...JSON.parse(localStorage.getItem('ion.einstellungen2') || '{}'), tagesbericht: 'aus' })) } catch { }
   /* ebenso der Auftakt: ohne opt.auftakt gilt er für heute als gezeigt */
   if (!opt.auftakt) try { localStorage.setItem('ion.auftakt', '"9999-12-31"') } catch { }
+  /* der offene Wetterdienst ist nachgestellt: ohne self.offenWetter(adresse) ist er nicht erreichbar */
+  { const f = self.fetch; self.offenRufe = []; self.fetch = (u, o) => { if (!/open-meteo\.com/.test(u)) return f.call(self, u, o); offenRufe.push(String(u)); return self.offenWetter ? Promise.resolve(new Response(JSON.stringify(self.offenWetter(new URL(u))))) : Promise.reject(new TypeError('Failed to fetch')) } }
   /* Speicher im Konto: Dokumente, Abfragen und Abos wie im echten Betrachter */
   const VGL = { '==': (a, b) => a === b, '!=': (a, b) => a !== b, '<': (a, b) => a < b, '<=': (a, b) => a <= b, '>': (a, b) => a > b, '>=': (a, b) => a >= b, in: (a, b) => b.includes(a) };
   const frage = (p, w = [], o, n) => {
