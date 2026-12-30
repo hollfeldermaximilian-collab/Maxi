@@ -44,7 +44,8 @@ final class Sprecher: @unchecked Sendable {
     deinit { SherpaOnnxDestroyOfflineTts(werk) }
 
     /// Rechnet ein Stück. Nur von einem Faden zugleich rufen.
-    func rede(_ text: String, stimme: Int, tempo: Double, hoehe: Double, sprache: String, schritte: Int? = nil) -> [Float] {
+    /// - Parameter angleichen: Weicht das Stück im Tempo deutlich vom Mittel ab, wird es noch einmal gerechnet. Nur verlangen, wenn dafür Zeit ist.
+    func rede(_ text: String, stimme: Int, tempo: Double, hoehe: Double, sprache: String, schritte: Int? = nil, angleichen: Bool = false) -> [Float] {
         let art = wahl.stimmen[stimme], ton = hoehe * art.hoehe
         // Kurze Sätze bekommen etwas mehr Raum: So klingen sie deutlicher und natürlicher.
         let dauer = max(0.5, Double(text.count) / 15), mehr = 0.25 * min(1, max(0, 2.4 - dauer))
@@ -56,10 +57,22 @@ final class Sprecher: @unchecked Sendable {
             g.sid = Int32(stimme)
             g.num_steps = Int32(schritte ?? wahl.schritte)
             g.extra = z
-            guard let a = SherpaOnnxOfflineTtsGenerateWithConfig(werk, text, &g, nil, nil) else { return [] }
-            defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(a) }
-            guard a.pointee.n > 0, let s = a.pointee.samples else { return [] }
-            return Klang.schliff(Array(UnsafeBufferPointer(start: s, count: Int(a.pointee.n))), rate: Double(rate), hoehe: ton, waerme: art.waerme)
+            func roh() -> [Float] {
+                guard let a = SherpaOnnxOfflineTtsGenerateWithConfig(werk, text, &g, nil, nil) else { return [] }
+                defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(a) }
+                guard a.pointee.n > 0, let s = a.pointee.samples else { return [] }
+                return Array(UnsafeBufferPointer(start: s, count: Int(a.pointee.n)))
+            }
+            var x = roh()
+            if angleichen, sprache == "de" {
+                let f = Fluss.takt(text, dauer: Double(x.count) / Double(rate) * Double(g.speed))
+                if abs(f - 1) > 0.04 {
+                    g.speed /= Float(f)
+                    let neu = roh()
+                    if !neu.isEmpty { x = neu }
+                }
+            }
+            return Klang.schliff(x, rate: Double(rate), hoehe: ton, waerme: art.waerme)
         }
     }
 }

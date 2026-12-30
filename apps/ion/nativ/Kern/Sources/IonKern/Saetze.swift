@@ -6,19 +6,31 @@ public enum Saetze {
         public let text: String
         /// Beginn und Ende im ganzen Text, in UTF-16-Zeichen.
         public let von: Int, bis: Int
-        /// Pause danach in Sekunden.
+        /// Pause danach in Sekunden, passend zum Satzzeichen. Negativ, wo keines steht: Dort greifen die stillen Ränder ineinander.
         public let pause: Double
     }
 
     private static let kurz: Set<String> = ["z", "b", "u", "a", "d", "h", "o", "s", "ä", "dr", "prof", "nr", "st", "bzw", "ca", "etc", "evtl", "ggf", "inkl", "usw", "vgl", "zzgl", "mr", "mrs", "str", "tel", "min", "max", "mio", "mrd", "abs", "art", "jh", "geb", "ing"]
 
-    public static func teile(_ text: String, hoechstens: Int = 220) -> [Stueck] {
+    private static let absatz = 0.42, bindewort: Set<String> = ["und", "aber", "oder", "denn", "sondern", "dass", "weil", "wenn", "damit", "sobald", "bis", "während", "obwohl", "sodass", "doch", "danach", "dann", "falls", "nachdem", "bevor"]
+    private static func pause(_ t: String) -> Double {
+        switch t.last(where: { !"“”\"»)』」）".contains($0) }) {
+        case "?", "？": 0.34
+        case ".", "!", "…", "。", "！": 0.26
+        case ":", "：": 0.2
+        case ",", ";", "–", "—", "，", "、", "；": 0.07
+        default: -0.055
+        }
+    }
+
+    /// - Parameter zuerst: Obergrenze für das erste Stück. Kurz gehalten klingt es, bevor der Rest gerechnet ist.
+    public static func teile(_ text: String, hoechstens: Int = 220, zuerst: Int? = nil) -> [Stueck] {
         let z = Array(text.utf16)
         var aus: [Stueck] = [], von = 0, i = 0
         func ist(_ c: UInt16, _ s: String) -> Bool { s.utf16.contains(c) }
         func leer(_ c: UInt16) -> Bool { c == 0x20 || c == 0x0A || c == 0x0D || c == 0x09 || c == 0xA0 }
         func ziffer(_ c: UInt16) -> Bool { (0x30...0x39).contains(c) }
-        func nimm(bis: Int, _ pause: Double) {
+        func nimm(bis: Int, _ fest: Double? = nil) {
             var a = von, e = bis
             while a < e, leer(z[a]) { a += 1 }
             while e > a, leer(z[e - 1]) { e -= 1 }
@@ -27,7 +39,7 @@ public enum Saetze {
             let t = String(decoding: z[a..<e], as: UTF16.self)
             // Nur Zeichensetzung gehört zum Satz davor.
             guard t.rangeOfCharacter(from: .alphanumerics) != nil else { return }
-            aus.append(Stueck(text: t, von: a, bis: e, pause: pause))
+            aus.append(Stueck(text: t, von: a, bis: e, pause: fest ?? pause(t)))
         }
         func satzende(_ p: Int) -> Bool {
             guard z[p] == 0x2E else { return true }                              // ! ? … :
@@ -46,28 +58,34 @@ public enum Saetze {
         }
         while i < z.count {
             let c = z[i]
-            if c == 0x0A { nimm(bis: i + 1, 0.32); i += 1; continue }
+            if c == 0x0A { nimm(bis: i + 1, absatz); i += 1; continue }
             // Chinesisch und Japanisch: Nach dem Satzzeichen kommt kein Leerraum.
             if ist(c, "。！？") {
                 var e = i + 1
                 while e < z.count, ist(z[e], "。！？」』”）") { e += 1 }
-                nimm(bis: e, 0.24); i = e; continue
+                nimm(bis: e); i = e; continue
             }
             if ist(c, ".!?…"), i + 1 == z.count || leer(z[i + 1]) || ist(z[i + 1], "“”\"»)") {
                 var e = i + 1
                 while e < z.count, ist(z[e], ".!?…“”\"»)") { e += 1 }
-                if (e == z.count || leer(z[e])), satzende(i) { nimm(bis: e, 0.24); i = e; continue }
+                if (e == z.count || leer(z[e])), satzende(i) { nimm(bis: e); i = e; continue }
             }
-            // Zu langes Stück: am letzten Komma oder Leerraum trennen.
-            if i - von >= hoechstens {
-                let fenster = (von + hoechstens / 3)..<i
+            // Zu langes Stück: am letzten Komma trennen, sonst vor einem Bindewort, zur Not an einem Leerraum.
+            let grenze = aus.isEmpty ? zuerst ?? hoechstens : hoechstens
+            if i - von >= grenze {
+                let fenster = (von + grenze / 3)..<i
                 let komma = fenster.last { ist(z[$0], ",;:–") && $0 + 1 < z.count && leer(z[$0 + 1]) || ist(z[$0], "，、；：") }
-                let platz = fenster.last { leer(z[$0]) }
-                if let t = komma.map({ $0 + 1 }) ?? platz { nimm(bis: t, komma == nil ? 0 : 0.12); continue }
+                func wort(_ p: Int) -> String { String(decoding: z[(p + 1)..<i].prefix { !leer($0) }, as: UTF16.self) }
+                func davor(_ p: Int) -> String { String(decoding: z[von..<p].reversed().prefix { !leer($0) }.reversed(), as: UTF16.self) }
+                // „und danach“ bleibt zusammen.
+                let platz = fenster.last { leer(z[$0]) && bindewort.contains(wort($0)) && !bindewort.contains(davor($0)) } ?? fenster.last { leer(z[$0]) }
+                if let t = komma.map({ $0 + 1 }) ?? platz { nimm(bis: t); continue }
             }
             i += 1
         }
-        nimm(bis: z.count, 0.1)
+        nimm(bis: z.count)
+        // Hier ist der Text zu Ende, auch wenn kein Satzzeichen steht.
+        if let l = aus.last, l.pause < 0.1 { aus[aus.count - 1] = Stueck(text: l.text, von: l.von, bis: l.bis, pause: 0.1) }
         return aus
     }
 

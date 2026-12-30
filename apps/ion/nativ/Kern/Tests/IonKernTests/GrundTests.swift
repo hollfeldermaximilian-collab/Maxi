@@ -128,6 +128,83 @@ final class SaetzeTests: XCTestCase {
     }
 }
 
+final class FlussTests: XCTestCase {
+    func testPausenPassenZumSatzzeichen() {
+        XCTAssertEqual(Saetze.teile("Guten Abend. Wie geht es? „Gut!“ Ein Absatz\nund Schluss").map(\.pause), [0.26, 0.34, 0.26, 0.42, 0.1])
+        let lang = Saetze.teile("Wir fahren am Morgen los, damit wir den Zug noch erreichen, der um halb neun am Gleis vier abfährt.", hoechstens: 60)
+        XCTAssertEqual(lang.map(\.text), ["Wir fahren am Morgen los, damit wir den Zug noch erreichen,", "der um halb neun am Gleis vier abfährt."])
+        XCTAssertEqual(lang[0].pause, 0.07)
+        // Ohne Komma trennt ein Bindewort, und die Ränder greifen ineinander.
+        let ohne = Saetze.teile("Der Techniker prüft heute die Heizung im Keller und danach schaut er sich noch die Lüftung an.", hoechstens: 70)
+        XCTAssertEqual(ohne.map(\.text), ["Der Techniker prüft heute die Heizung im Keller", "und danach schaut er sich noch die Lüftung an."])
+        XCTAssertLessThan(ohne[0].pause, 0)
+    }
+    func testNurDasErsteStueckIstKurz() {
+        let satz = "Der Zug fährt um acht Uhr zehn am Gleis vier ab, er hält unterwegs in drei Städten, und er kommt gegen elf Uhr in Berlin an, wo Sie bequem umsteigen können."
+        let s = Saetze.teile(satz + " " + satz, zuerst: 110)
+        XCTAssertEqual(s.count, 3)
+        XCTAssertLessThanOrEqual(s[0].text.utf16.count, 111)
+        XCTAssertEqual(s[2].text, satz, "danach bleiben Sätze ganz")
+    }
+    func testNaht() {
+        let t = [Float](repeating: 0.5, count: 44_100)
+        let p = Klang.naht(t, pause: 0.26, rate: 44_100)
+        XCTAssertEqual(p.ton.count, 44_100 + 11_466); XCTAssertEqual(p.pause, 11_466); XCTAssertEqual(p.ton.last, 0)
+        let k = Klang.naht(t, pause: -0.055, rate: 44_100)
+        XCTAssertEqual(k.ton.count, 44_100 - 2426); XCTAssertEqual(k.pause, 0); XCTAssertEqual(k.ton.last!, 0, accuracy: 0.001)
+        XCTAssertEqual(Klang.naht([], pause: -0.055, rate: 44_100).ton, [])
+    }
+    func testGleichesTempo() {
+        let satz = "Morgen um halb zehn ist noch nichts eingetragen."
+        XCTAssertEqual(Fluss.takt(satz, dauer: 3.41), 1, accuracy: 0.01)
+        XCTAssertEqual(Fluss.takt(satz, dauer: 3.8), 0.937, accuracy: 0.01, "gedehnt: wird kürzer")
+        XCTAssertGreaterThan(Fluss.takt(satz, dauer: 3), 1.05)
+        XCTAssertEqual(Fluss.takt(satz, dauer: 1), 1.15); XCTAssertEqual(Fluss.takt(satz, dauer: 30), 0.88); XCTAssertEqual(Fluss.takt(satz, dauer: 0), 1)
+    }
+    /// Spielt eine Rede nach: ein Rechner, der `je` Sekunden je Sekunde Ton braucht, und ein Band. Liefert den Beginn und jede Stille zwischen zwei Stücken.
+    private func spiele(_ dauern: [Double], je: Double, pause: Double = 0.26) -> (beginn: Double, still: [Double]) {
+        var uhr = 0.0, da: [Double] = [], bandEnde = -1.0, beginn = -1.0, still: [Double] = [], naechstes = 0
+        for d in dauern { uhr += je * (d + Fluss.rand); da.append(uhr) }
+        var t = 0.0
+        while naechstes < dauern.count, t < 200 {
+            while naechstes < dauern.count, da[naechstes] <= t {
+                let steht = bandEnde < t + 0.03, offen = da.firstIndex { $0 > t }, seit = offen.map { $0 == 0 ? 0 : da[$0 - 1] } ?? t
+                let l = (naechstes..<dauern.count).map { Fluss.Stueck(dauer: dauern[$0], pause: pause, fertig: da[$0] <= t) }
+                let p = Fluss.plan(l, je: je, gerechnet: t - seit, ab: steht ? 0 : bandEnde - t, nachSatz: !steht && beginn >= 0)
+                if steht, p.warte > 0.04 { break }
+                let von = steht ? t : bandEnde + p.atem
+                if beginn < 0 { beginn = von } else { still.append(von - bandEnde + pause) }
+                bandEnde = von + dauern[naechstes] + pause
+                naechstes += 1
+            }
+            t += 0.02
+        }
+        return (beginn, still)
+    }
+    func testKeinHaken() {
+        let rede = [1.8, 3.2, 2.4, 4.1, 2.9, 3.6]
+        for je in [0.1, 0.2, 0.4] {
+            let r = spiele(rede, je: je)
+            XCTAssertLessThan(r.beginn, je * (rede[0] + Fluss.rand) + 0.05, "sofort, sobald das erste Stück fertig ist")
+            XCTAssertEqual(r.still.count, 5); XCTAssertLessThan(r.still.max()!, 0.27)
+        }
+        var vorher = 0.0
+        for je in [0.8, 0.9, 1, 1.15, 1.3] {
+            let r = spiele(rede, je: je)
+            XCTAssertEqual(r.still.count, 5, "\(je)")
+            // Vier Hundertstel sind im Plan erlaubt, zwei misst diese Uhr ungenau.
+            XCTAssertLessThan(r.still.max()!, 0.26 + Fluss.atem + 0.061, "keine Lücke bei Faktor \(je)")
+            XCTAssertGreaterThanOrEqual(r.beginn, vorher); vorher = r.beginn
+            XCTAssertLessThan(r.beginn, je * rede.reduce(0) { $0 + $1 + Fluss.rand }, "nicht erst, wenn alles gerechnet ist")
+        }
+    }
+    func testPlanOhneOffenes() {
+        let p = Fluss.plan([.init(dauer: 2, pause: 0.26, fertig: true)], je: 2)
+        XCTAssertEqual(p.warte, 0); XCTAssertEqual(p.atem, 0)
+        XCTAssertEqual(Fluss.plan([], je: 1).warte, 0)
+    }
+}
+
 final class ZuhoerenTests: XCTestCase {
     func testRufwort() {
         XCTAssertEqual(Rufwort.rest("Hey Ion, wie wird das Wetter?"), "wie wird das Wetter?")
