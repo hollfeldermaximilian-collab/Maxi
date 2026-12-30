@@ -5,7 +5,8 @@
    Von außen: KERN.setze(name,gestalt|f,{stil}), KERN.nach(gestalt), KERN.nebel (Schleier, solange etwas entsteht), stoss, atem, welle(), mass(), zeichne().
    Wirkungen gelten für JEDE Form, die gerade steht (30-regie bedient sie): KERN.wirk (Röntgen, Schnitt, Lichtstrahl, Lupe, Farbmodus, ausgewähltes Teil),
    KERN.um (verwandelt jede Gestalt, bevor sie zum Ziel wird: Teile auseinander, herangezoomt), KERN.eis (alles steht still), KERN.faerbe (neue Farben als Welle von unten nach oben).
-   Eine Gestalt darf je Punkt mitbringen: mat (Stoff: 1 Metall, 2 Glas, 3 Licht, 5 belegtes Inneres), teil (Nummer des Teils, ab 1). */
+   Eine Gestalt darf je Punkt mitbringen: mat (Stoff: 1 Metall, 2 Glas, 3 Licht, 5 belegtes Inneres), teil (Nummer des Teils, ab 1).
+   Mit g.tief=1 verdeckt Vorderes das Hintere: für Szenen, in denen mehrere Körper hintereinander stehen. */
 const T=Math.PI*2;
 let stoss=0,atem=null;
 const klemm=(v,a=0,b=1)=>v<a?a:v>b?b:v;
@@ -133,11 +134,11 @@ if(St.x>7.5&&St.x<8.5)h*=mix(.05,1.,smoothstep(-3.5,-.1,p.z))*(1.+.7*St.y*step(1
 p=lage(p);n=lage(n);
 /* Lupe: eine Linse über der betrachteten Stelle */
 float linse=0.;if(R1.w>.001){vec3 c=lage(dreht(R3.xyz,G.xy));vec2 e=p.xy-c.xy;float u=length(e)/R3.w;if(u<1.){float k=1.9*R1.w;p.xy=c.xy+e*(1.+k)/(1.+k*u);p.z+=.12*(1.-u*u)*R1.w;linse=R1.w;}else h*=mix(1.,.38,R1.w);}
-float f=3.6/(3.6-p.z);gl_Position=vec4((V.xy+p.xy*vec2(1.,-1.)*V.z*f)/F.xy*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
+float f=3.6/(3.6-p.z);gl_Position=vec4((V.xy+p.xy*vec2(1.,-1.)*V.z*f)/F.xy*vec2(2.,-2.)+vec2(-1.,1.),St.z>.001?clamp(-p.z*.3+St.w*mix(1.4,.03,St.z),-.98,.98):0.,1.);
 float l=length(n),o=l>.5?dot(n/l,normalize(vec3(0.,0.,3.6)-p)):1.,vorn=l>.5?mix(1.,smoothstep(-.15,.45,o),a):mix(.35,1.,smoothstep(-1.05,.95,p.z)),rand=l>.5?pow(1.-abs(o),3.)*a:0.;
 float z=.85+.15*sin(Q.x*(3.+s*9.)+s*60.),y=exp(-pow((yy-scan)*14.,2.)),g=dot(c4.rgb,vec3(.3,.6,.1));vec3 B=vec3(.32,.62,1.),c=mix(max(vec3(0.),mix(vec3(g),c4.rgb,1.5)),B*(.25+1.1*g),tn)*z*h+B*(rand*.5+y*1.2)*min(1.,h)+vec3(.62,.86,1.)*front*.55*min(1.,h);
 /* Stoff: Metall spiegelt eine gedachte Umgebung, Glas ist vorn klar und am Rand hell, Licht fließt */
-if(mt>.5){vec3 N=l>.5?n/l:normalize(p+1e-4),R=reflect(vec3(0.,0.,-1.),N);float gl=pow(max(0.,dot(N,normalize(vec3(-.45,.62,.64)))),30.);if(mt<1.5){float e=.5+.5*sin(R.y*5.2+R.x*2.1+1.2*sin(R.x*3.+Q.x*.22));c=c*(.34+1.15*smoothstep(.12,.95,e)+.5*rand)+(c*.6+.25*h)*gl*1.8;}
+if(mt>.5){vec3 N=l>.5?n/l:normalize(p+1e-4),R=reflect(vec3(0.,0.,-1.),N);float gl=pow(max(0.,dot(N,normalize(vec3(-.45,.62,.64)))),30.);if(mt<1.5){float e=.5+.5*sin(R.y*5.2+R.x*2.1+1.2*sin(R.x*3.+Q.x*.22));float k=.34+1.15*smoothstep(.12,.95,e)+.5*rand,q=clamp((c.r-c.b)/max(c.r,.001),0.,1.)*(1.-min(1.,k));c*=k*vec3(1.,1.-.42*q,1.-.7*q);c+=(c*.6+.25*h)*gl*1.8;}
 else if(mt<2.5){float e=1.-abs(o);c=mix(c,vec3(.72,.92,1.)*h*.6,.25)*(.24+1.7*e*e)+vec3(.85,.96,1.)*h*(gl*1.4+.10*smoothstep(.55,.6,.5+.5*sin(R.x*6.+R.y*4.)));vorn=max(vorn,.55);}
 else if(mt<3.5){float e=.5+.5*sin(yy*9.-Q.x*1.6+R.x*2.5+R.y*3.);c=mix(c,vec3(.55,.8,1.)*h,.35)*(.45+1.1*e*e)+vec3(.8,.93,1.)*h*(gl+.35*rand+.5*pow(e,12.));}
 else if(mt>4.5){c*=.28;tn=0.;}}
@@ -148,6 +149,7 @@ if(R1.y>.001){vorn=mix(vorn,max(vorn,.5),R1.y);c=mix(c,vec3(.45,.72,1.)*(.2+g)*h
 if(R1.z>.001)c=mix(c,mix(B*(.25+1.1*g)*h*(.10+.35*rand),c*1.35+vec3(.5,.7,.8)*g*h*.22*strahl,strahl),R1.z);
 if(R4.z>.5&&tl>.5)c*=mix(1.,abs(tl-R4.z)<.5?1.18:.26,R4.w);
 c=mix(c,vec3(.10,.22,.42)*(.4+g),M.y*.85);w=vec4(c*mix(.06,1.,vorn)*M.x,1.);gl_PointSize=max(1.,gross*(.7+.6*s)*f);weich=0.;
+/* Vorlauf für hintereinander Stehendes: Was vorn und dicht ist, verdeckt, was dahinter liegt */if(St.w>.5){if(vorn<.5||h<.3||dunst>.15||ruht>.003){gl_Position=vec4(2.,2.,0.,1.);return;}gl_PointSize*=2.6;}
 if(ruht>.003){/* so leuchtet der Kern: ein Punkt je Platz, die übrigen sind still */float q=1.,H=texelFetch(zP,i,0).w,E=1.-ruht;if(A>18.5)lebt(texelFetch(zP,i,0).xyz,e4,q);else H=h;H*=q*mix(.2,1.,smoothstep(-1.05,.95,p.z))*(1.16+Z.x*.25+Z.z*Q.z*.7+Z.y*.35)*(1.-Z.w*.42)*M.w*1.22*erster;
 float D=max(1.6,V.w*(2.8+4.4*e4.w*e4.w)*f*clamp(V.z/V.w/185.,.46,1.5)*(1.3+.3*Z.z*Q.z)*(1.-.34*fein));w=erster>.5?vec4(mix(w.rgb,ton(max(k0,min(1.,k0+Z.z*Q.z*.35)),e4.z),ruht),mix(1.,H,ruht)):vec4(w.rgb*E,1.);gl_PointSize=mix(gl_PointSize,D,ruht*erster);weich=ruht*erster;}}`,
  PF=`#version 300 es
@@ -189,7 +191,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   const R=128,da=new Uint8Array(R*R);let zahl=0;for(let i=0;i<n;i++){const x=(A[i*4]+1)*63.9|0,y=(A[i*4+1]+1)*63.9|0,k=x+R*y;if(x>=0&&y>=0&&x<R&&y<R&&!da[k]){da[k]=1;zahl++}}K.licht=karte?.42:.55*klemm(zahl/4500,.15,1.2)}
  const anpassen=(G,n0,n)=>{const o={...G};for(const[k,w]of[['orte',3],['farben',3],['normalen',3],['hell',1],['art',1],['mat',1],['teil',1]])if(G[k]){const q=G[k],z=o[k]=new Float32Array(n*w);for(let i=0;i<n;i++){const v=Math.min(n0-1,(i+.5)*n0/n|0)*w;for(let h=0;h<w;h++)z[i*w+h]=q[v+h]}}return o};
  function ohneGL(){try{return localStorage.getItem('ion.ohnegl')==='1'}catch{return false}}
- try{gl=ohneGL()?null:cv.getContext('webgl2',{alpha:true,antialias:false,depth:false,premultipliedAlpha:true,powerPreference:'high-performance'});if(gl){const e=gl.getExtension('WEBGL_debug_renderer_info'),n=e?String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):'';K.ohneChip=/swiftshader|llvmpipe|software|basic render/i.test(n);K.seite=K.ohneChip?+(self.__punkte||128):MASSE();gib()}}catch(e){console.warn('Kern ohne WebGL 2: '+e.message);gl=null;K.seite=0}
+ try{gl=ohneGL()?null:cv.getContext('webgl2',{alpha:true,antialias:false,depth:true,premultipliedAlpha:true,powerPreference:'high-performance'});if(gl){const e=gl.getExtension('WEBGL_debug_renderer_info'),n=e?String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):'';K.ohneChip=/swiftshader|llvmpipe|software|basic render/i.test(n);K.seite=K.ohneChip?+(self.__punkte||128):MASSE();gib()}}catch(e){console.warn('Kern ohne WebGL 2: '+e.message);gl=null;K.seite=0}
  if(!gl){const n=el('canvas',{id:'bild','aria-hidden':'true'});cv.replaceWith(n);x2=n.getContext('2d')}else{cv.addEventListener('webglcontextlost',e=>{e.preventDefault();K.weg=true});cv.addEventListener('webglcontextrestored',()=>{gib();K.weg=false;const f=K.form;K.wieder?.(f)||(K.form=f||'',ziele(null))})}
  K.gl=!!gl;const flaeche=()=>$('bild');
 
@@ -209,8 +211,8 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
  K.welle=()=>{if(!ruhig)stoss=Math.max(stoss,1)};
  K.farbe=[1.4,0,0,0];K.farbig=false;
  /* Wirkungen: Ziele, denen die Anzeige weich folgt. ebene [x,y,z,Abstand], stelle [x,y,z,Radius] im Raum der Form; ton 1 heißt ganz blau, tonS wie sehr das gilt; wahl das hervorgehobene Teil */
- const RUHIG={roentgen:0,schnitt:0,licht:0,lupe:0,ton:0,tonS:0,wahl:0,wahlS:0},weich={...RUHIG,ebene:[1,0,0,1.2],stelle:[0,0,1,.4]};K.wirk={...RUHIG,ebene:[1,0,0,1.2],stelle:[0,0,1,.4]};K.weich=weich;K.eis=0;K.um=null;K.roh=null;K.stil=0;K.flott=1;
- function wirke(dt){const W=K.wirk,w=weich,e=ruhig?1:1-Math.exp(-dt*5.5);for(const k of['roentgen','schnitt','licht','lupe','tonS','wahlS']){w[k]+=(W[k]-w[k])*e;if(Math.abs(W[k]-w[k])<.002)w[k]=W[k]}if(w.tonS<.02)w.ton=W.ton;else w.ton+=(W.ton-w.ton)*e;if(W.wahl)w.wahl=W.wahl;
+ const RUHIG={roentgen:0,schnitt:0,licht:0,lupe:0,ton:0,tonS:0,wahl:0,wahlS:0},weich={...RUHIG,tief:0,ebene:[1,0,0,1.2],stelle:[0,0,1,.4]};K.wirk={...RUHIG,ebene:[1,0,0,1.2],stelle:[0,0,1,.4]};K.weich=weich;K.eis=0;K.um=null;K.roh=null;K.stil=0;K.flott=1;
+ function wirke(dt){const W=K.wirk,w=weich,e=ruhig?1:1-Math.exp(-dt*5.5);for(const k of['roentgen','schnitt','licht','lupe','tonS','wahlS']){w[k]+=(W[k]-w[k])*e;if(Math.abs(W[k]-w[k])<.002)w[k]=W[k]}{const z=K.roh?.tief&&K.morph>1.3?1-W.roentgen:0;w.tief+=(z-w.tief)*(ruhig?1:Math.min(1,dt*3));if(Math.abs(z-w.tief)<.003)w.tief=z}if(w.tonS<.02)w.ton=W.ton;else w.ton+=(W.ton-w.ton)*e;if(W.wahl)w.wahl=W.wahl;
   const E=ruhig||w.schnitt<.02?1:1-Math.exp(-dt*9),S=ruhig||w.licht+w.lupe<.02?1:1-Math.exp(-dt*(W.eil||3.4));for(let i=0;i<4;i++){w.ebene[i]+=(W.ebene[i]-w.ebene[i])*E;w.stelle[i]+=(W.stelle[i]-w.stelle[i])*S}}
  K.wirke=wirke;
  K.takt=dt=>{const st=B.z,ohr=B.ohr,o=B.o!==undefined||ohr==='offen',hz=st==='hoert'?1:st==='ruhe'&&ohr==='offen'?.6:0,st1=ohr==='stumm'&&st==='ruhe'?1:0;
@@ -251,7 +253,9 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   /* zeichnen. Eine Form addiert ihr Licht, der Kern in Ruhe liegt wie Licht auf Glas: Überlagertes wird heller, behält aber sein Blau. */
   const ganz=!K.form&&!K.nebel&&(K.morph>5||K.boot<1),J=Z[wer],u=punkte.u;g.blendFuncSeparate(g.ONE,K.form||K.nebel||K.stil===9&&K.morph<1.7?g.ONE:g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA);g.useProgram(punkte.p);bind(punkte,[['P',J.B[0]],['C',J.B[2]],['N',J.B[3]],['zP',ziel[0]],['zC',ziel[1]],['zN',ziel[2]],['saat',saat]]);
   leben(u,at);g.uniform1i(u.S,S);g.uniform1i(u.plaetze,ganz?RUHE:0);g.uniform1f(u.fein,K.fein);g.uniform4f(u.V,Wp/2,Hp/2,R*D,D);g.uniform4f(u.F,Wp,Hp,w[0],w[1]);g.uniform4f(u.M,b0*licht.w*(1-K.stumm.w*.45)*(1+.35*stoss),klemm(K.stumm.w),0,b0);
-  g.uniform4f(u.Y,...K.farbe);{const w=weich,an=K.form?1:0;g.uniform4f(u.R1,w.roentgen*an,w.schnitt*an,w.licht*an,w.lupe*an);g.uniform4f(u.St,K.stil,klemm(2.2-K.morph),0,0);g.uniform4f(u.R2,...w.ebene);g.uniform4f(u.R3,...w.stelle);g.uniform4f(u.R4,w.ton,w.tonS*an,w.wahl,w.wahlS*an)}g.uniform1f(u.gross,R*D*.0086*384/S);g.uniform1f(u.scan,K.form&&K.form!=='wirbel'&&K.karte[0]<1.01&&K.morph<2.4&&!ruhig&&!K.stil?-1.3+K.morph*1.15:-9);g.drawArrays(g.POINTS,0,K.zahl=ganz?RUHE:S*S);g.bindVertexArray(null);K.gemalt=[K.dreh,K.neig,[...K.karte]]};
+  g.uniform4f(u.Y,...K.farbe);{const w=weich,an=K.form?1:0;g.uniform4f(u.R1,w.roentgen*an,w.schnitt*an,w.licht*an,w.lupe*an);g.uniform4f(u.St,K.stil,klemm(2.2-K.morph),w.tief,0);g.uniform4f(u.R2,...w.ebene);g.uniform4f(u.R3,...w.stelle);g.uniform4f(u.R4,w.ton,w.tonS*an,w.wahl,w.wahlS*an)}g.uniform1f(u.gross,R*D*.0086*384/S);g.uniform1f(u.scan,K.form&&K.form!=='wirbel'&&K.karte[0]<1.01&&K.morph<2.4&&!ruhig&&!K.stil?-1.3+K.morph*1.15:-9);
+  if(weich.tief>.001&&!ganz){g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);g.depthMask(true);g.clear(g.DEPTH_BUFFER_BIT);g.colorMask(false,false,false,false);g.uniform4f(u.St,K.stil,klemm(2.2-K.morph),weich.tief,1);g.drawArrays(g.POINTS,0,S*S);g.colorMask(true,true,true,true);g.depthMask(false);g.uniform4f(u.St,K.stil,klemm(2.2-K.morph),weich.tief,0)}
+  g.drawArrays(g.POINTS,0,K.zahl=ganz?RUHE:S*S);g.disable(g.DEPTH_TEST);g.bindVertexArray(null);K.gemalt=[K.dreh,K.neig,[...K.karte]]};
 
  /* wo ein Punkt der Form gerade auf dem Bildschirm steht: für Namen, die mitwandern */
  const wP=new Float32Array(4),wA=new Float32Array(3);K.wo=(p,art=12)=>{wP.set(K.umOrt&&K.um?K.umOrt(p):p);wP[3]=1;wA[1]=art;bewege(wP,wA,0);dr(0,2,K.px.w);dr(1,2,K.py.w);const f=3.6/(3.6-q[2]);return[K.x+q[0]*f*K.r,K.y-q[1]*f*K.r,q[2],q[3]]};
