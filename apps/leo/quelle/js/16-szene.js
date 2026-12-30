@@ -16,13 +16,15 @@ function punkteAuf(N,T0){const L=T0.filter(t=>t&&t.g>0&&t.f),S=L.reduce((a,t)=>a
 Object.assign(PFADE,{spiel:'M8 5.500v13l11-6.500z',halt2:'M8 5.500v13M16 5.500v13'});
 const SZENE=(()=>{let uhr1=0,laeuft=null,reg=null;
  const steht=d=>HOLO.jetzt?.form==='szene'&&HOLO.jetzt.daten===d;
- FORM.szene=d=>{if(!d?.bau)return null;const g=d.bau(KERN.seite?KERN.seite**2:KERN.N,d.stand);if(!g?.orte?.length)return null;if(d.ton!=null)g.ton=d.ton;d.g=g;return{f:g,wert:d.wert||'',zeile:d.zeile||'',koerper:1,greif:1,start:d.start??0,neig:d.neig??.15,pendel:d.pendel,dreht:d.dreht??0,marken:typeof d.schilder==='function'?d.schilder(0):d.schilder}};
+ /* Namen im Raum: immer sichtbar, nicht erst nach der Kartenfahrt */
+ const namenVon=(d,t)=>(typeof d.schilder==='function'?d.schilder(t):d.schilder)?.map(m=>({raum:1,art:1,...m}));
+ FORM.szene=d=>{if(!d?.bau)return null;const g=d.bau(KERN.seite?KERN.seite**2:KERN.N,d.stand);if(!g?.orte?.length)return null;if(d.ton!=null)g.ton=d.ton;d.g=g;return{f:g,wert:d.wert||'',zeile:d.zeile||'',koerper:1,greif:1,start:d.start??0,neig:d.neig??.15,pendel:d.pendel,dreht:d.dreht??0,marken:namenVon(d,0),bild:d.bild||null}};
  /* Bewegung: Die Zielpunkte wandern, der Schwarm folgt ihnen weich nach. Erst wenn die Form steht, damit der Aufbau nicht verwackelt. */
  function takt(d){clearInterval(uhr1);laeuft=d;if(!d.lebt||ruhig)return;let t=0,vor=performance.now();uhr1=setInterval(()=>{if(!steht(d)){clearInterval(uhr1);if(laeuft===d)laeuft=null;return}const n=performance.now(),dt=Math.min(.2,(n-vor)/1e3);vor=n;if(d.haelt||document.hidden||KERN.morph<2.2)return;t+=dt*(d.tempo??1);d.t=t;if(d.lebt(t,dt*(d.tempo??1),d.g,d.stand)!==false)KERN.nach(d.g);if(typeof d.schilder==='function'){const L=d.schilder(t);HOLO.marken.forEach((m,i)=>{if(L[i])m.p=L[i].p})}},1e3/Math.min(20,d.hz||12))}
  /* true, wenn sie steht. Ohne Platz (kleines Fenster, Seite verdeckt) false: dann nur sprechen. */
  function zeige(d){HOLO.bau?.abort();HOLO.bau=null;HOLO.baut='';if(!holo('szene',d,1))return false;const h=HOLO;h.zug=zug;h.basis=h.davor;h.fest=true;h.sache={nr,form:'szene'};h.letzte={form:'szene',daten:d,zeit:Date.now()};h.fehl=null;takt(d);reglerWeg();if(d.regler)regler({...d.regler,fuer:d});if(d.tafel)tafel(typeof d.tafel==='function'?d.tafel():d.tafel);notiere('Hologramm: '+(d.name||'Szene'),'Hologramm','steht');return true}
  /* neu bauen, ohne dass es von vorn anfängt: für andere Werte derselben Szene */
- function anders(d,stand){if(!steht(d))return false;if(stand)d.stand={...d.stand,...stand};const g=d.bau(KERN.seite?KERN.seite**2:KERN.N,d.stand);if(!g?.orte?.length)return false;if(d.ton!=null)g.ton=d.ton;d.g=g;KERN.nach(g);if(d.schilder)marken(typeof d.schilder==='function'?d.schilder(d.t||0):d.schilder);if(d.tafel)tafel(typeof d.tafel==='function'?d.tafel():d.tafel);HOLO.aktiv=Date.now();return true}
+ function anders(d,stand){if(!steht(d))return false;if(stand)d.stand={...d.stand,...stand};const g=d.bau(KERN.seite?KERN.seite**2:KERN.N,d.stand);if(!g?.orte?.length)return false;if(d.ton!=null)g.ton=d.ton;d.g=g;KERN.nach(g);if(d.schilder){/* gleich viele Namen: nur Ort und Text ändern, damit nichts flackert */const L=namenVon(d,d.t||0),M=HOLO.marken;if(M.length===L.length&&!L.some(m=>m.zeichen))M.forEach((m,i)=>{m.p=L[i].p;if(m.text!==L[i].text){m.text=m.e.textContent=L[i].text;m.w=m.e.offsetWidth}});else marken(L)}if(d.tafel)tafel(typeof d.tafel==='function'?d.tafel():d.tafel);HOLO.aktiv=Date.now();return true}
 
  /* ---- Schieber unter dem Hologramm ---- */
  document.head.append(el('style',{text:`
@@ -61,7 +63,7 @@ const SZENE=(()=>{let uhr1=0,laeuft=null,reg=null;
    da(tabelle)?el('table',{class:'ta-tab'},...tabelle.slice(0,12).map((r,i)=>el('tr',{},...r.map(z=>el(i?'td':'th',{text:z==null?'nicht verfügbar':String(z)}))))):null,
    da(knoepfe)?el('div',{class:'ta-kn'},...knoepfe.slice(0,5).map(b=>{const t=el('button',{type:'button',text:b.text});t.addEventListener('click',()=>b.tu());return t})):null,
    stand||Q.length?el('p',{class:'wk-klein wk-quelle'},stand?el('span',{text:'Stand '+stand}):null,...Q.map(q=>{let d='';try{d=new URL(q.url).hostname.replace(/^www\./,'')}catch{}return el('a',{href:q.url,target:'_blank',rel:'noopener',text:q.titel||d})})):null);
-  k.classList.add('ta-karte');const ok=seitenZeig('tafel',k);tafelFuer=ok&&HOLO.jetzt?.form==='szene'?HOLO.jetzt.daten:null;return ok}
+  k.classList.add('ta-karte');const ok=seitenZeig('tafel',k);tafelFuer=ok&&(HOLO.jetzt?.form==='szene'||HOLO.jetzt?.daten?.ebenen?.welt||reg&&reg.fuer===HOLO.jetzt?.daten)?HOLO.jetzt.daten:null;return ok}
  const n0=KERN.nachForm;KERN.nachForm=dt=>{n0(dt);stelle()};
- return{zeige,anders,steht,regler,reglerWeg,tafel,get jetzt(){return HOLO.jetzt?.form==='szene'?HOLO.jetzt.daten:null},get schieber(){return reg},haelt:()=>!!tafelFuer&&steht(tafelFuer)}})();
+ return{zeige,anders,steht,regler,reglerWeg,tafel,get jetzt(){return HOLO.jetzt?.form==='szene'?HOLO.jetzt.daten:null},get schieber(){return reg},haelt:()=>!!tafelFuer&&HOLO.jetzt?.daten===tafelFuer}})();
 const zeigSzene=d=>SZENE.zeige(d),tafel=o=>SZENE.tafel(o),regler=o=>SZENE.regler(o);
