@@ -125,7 +125,8 @@ final class Fenster: NSObject, NSWindowDelegate {
             huelle.melde("fenster.besuch")
             // Er war schon am Gehen, oder der Mauszeiger steht inzwischen auf einem anderen Bildschirm.
             let anderswo = Self.nummer(b.schirm) != Self.nummer(s)
-            (besuch?.schirm, besuch?.geht) = (s, false)
+            besuch?.schirm = s
+            besuch?.geht = false
             if b.geht || anderswo { erscheine(weiter: !anderswo) }
             return
         }

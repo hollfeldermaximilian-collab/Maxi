@@ -28,6 +28,8 @@ module.exports = opt => {
   }
   self.anfragen = []; self.zeiten = []; self.sampleEnde = 0; self.mcpRufe = []; self.gesagt = []; self.speicher = L; self.fehler = {};
   const sample = async (i, o = {}) => {
+    /* Baupläne fürs Hologramm laufen nebenher und zählen nicht als Frage. Wer einen prüfen will, gibt ihn als antwort vor. */
+    if (/^Du baust Hologramme/.test(i) && !/^\s*\{/.test(self.antwort || '') && !self.bauEcht) { (self.baufragen ??= []).push(i); return { text: '{"art":"nichts"}' } }
     anfragen.push({ i, o: Object.keys(o), stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name), zeit: performance.now() });
     if (self.sampleFehler) throw self.sampleFehler;
     const f = typeof i === 'string' ? i : i.at(-1).content, w = n => o.tools?.find(t => t.name === n);
