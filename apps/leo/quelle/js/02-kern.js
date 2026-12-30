@@ -7,7 +7,7 @@ const klemm=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 /* Feder ohne Überschwingen: jeder Übergang darf jederzeit unterbrochen werden */
 const feder=(w=0,k=60)=>({w,v:0,k,auf(z,dt){this.v+=((z-this.w)*this.k-this.v*2*Math.sqrt(this.k))*dt;this.w+=this.v*dt;return this.w}});
 const KERN=(()=>{
- const RUHE=5400,N=9000,BAND=14,TEILE=88,cv=$('bild'),glatt=u=>u*u*(3-2*u);
+ const RUHE=5400,N=13500,BAND=14,TEILE=88,cv=$('bild'),glatt=u=>u*u*(3-2*u);
  /* eigener Zufall: Die Wolke sieht bei jedem Start gleich aus */
  let z0=7;const zuf=()=>(z0=z0*16807%2147483647)/2147483647;
  /* je Punkt Anfang (a) und Ziel (b): Ort und Helligkeit, dazu Farbe, Art der Bewegung, Anteil Kern (c, d) */
@@ -28,7 +28,7 @@ const KERN=(()=>{
  /* dieselbe Bewegung wie im Schattierer, für die 2D-Leinwand und zum Einfrieren mitten im Flug */
  const q=[0,0,0,0];const dr=(i,j,w)=>{const c=Math.cos(w),e=Math.sin(w),u=q[i],v=q[j];q[i]=c*u-e*v;q[j]=e*u+c*v};
  /* Flächen kennen ihre Richtung (in d als negative Zahl verpackt): vorn zart, am Rand hell, hinten fast nichts. So wirken Körper fest. */
- function sicht(n,eigen){let m=-n-1;const satt=m>131071.5;if(satt)m-=131072;const kante=m>65535.5;if(kante)m-=65536;const o=Math.floor(m/256+1e-4),w=(m-o*256)/256*T,v=Math.sin(o/255*Math.PI),h=[q[0],q[1],q[2]];q[0]=v*Math.sin(w);q[1]=Math.cos(o/255*Math.PI);q[2]=v*Math.cos(w);dr(0,2,eigen+K.dreh);dr(1,2,K.neig);dr(0,2,K.px.w);dr(1,2,K.py.w);const z=q[2];q[0]=h[0];q[1]=h[1];q[2]=h[2];if(satt)return.03+.97*glatt((z+.08)/.33);if(kante)return z>.1?1:z<-.4?.26:.26+.74*glatt((z+.4)/.5);const r=1-Math.abs(z);return z<0?.1+.3*r*r*r:.46+.95*r*r}
+ function sicht(n,eigen){let m=-n-1;const satt=m>131071.5;if(satt)m-=131072;const kante=m>65535.5;if(kante)m-=65536;const o=Math.floor(m/256+1e-4),w=(m-o*256)/256*T,v=Math.sin(o/255*Math.PI),h=[q[0],q[1],q[2]];q[0]=v*Math.sin(w);q[1]=Math.cos(o/255*Math.PI);q[2]=v*Math.cos(w);dr(0,2,eigen+K.dreh);dr(1,2,K.neig);dr(0,2,K.px.w);dr(1,2,K.py.w);const z=q[2];q[0]=h[0];q[1]=h[1];q[2]=h[2];if(satt)return.03+.97*glatt((z+.08)/.33);if(kante)return z>.1?1:z<-.4?.26:.26+.74*glatt((z+.4)/.5);const r=1-Math.abs(z);return z<0?.12+.34*r*r*r:.74+.95*r*r}
  function bewege(P,A,i,kern){const j=i*4,k=i*3,art=Math.round(A[k+1]),teil=A[k+1]-art,t=K.t,s0=s[j],s1=s[j+1],s2=s[j+2],s3=s[j+3];q[0]=P[j];q[1]=P[j+1];q[2]=P[j+2];q[3]=P[j+3];
   if(art===1){dr(0,2,K.dreh);dr(1,2,K.neig);if(K.suche.w>.01){const v=((Math.atan2(q[0],q[2])-K.strahl)%T+T*1.5)%T-T/2;q[3]*=1+K.suche.w*1.7*Math.exp(-v*v*7)}}
   else if(art===2||art===3){const o=.04,h=1.02,v=art===2?1.05+.5*s0:.17;q[1]=o-(((o-q[1]+t*v)%h)+h)%h;if(art===3)q[0]+=.045*Math.sin(q[1]*5+t*.9);q[3]*=klemm((q[1]+.98)*5)}
@@ -63,7 +63,7 @@ vec3 lage(vec3 p){p.xz=dr(p.xz,F.z);p.yz=dr(p.yz,F.w);return p;}
 vec4 bild(vec3 p,out float f){f=3.6/(3.6-p.z);return vec4((V.xy+p.xy*vec2(1.,-1.)*V.z*f)/F.xy*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);}
 vec3 ton(float k,float z){vec3 c=mix(vec3(.16,.44,1.),vec3(.34,.77,1.),z);c=mix(c,vec3(.82,.95,1.),clamp(k,0.,1.));c=mix(c,vec3(1.,.70,.36),clamp(k-1.,0.,1.));return mix(c,vec3(.24,.44,.74),Z.w*.8);}`;
  const PV=KOPF+`attribute vec4 a,b,s;attribute vec3 c,d;varying vec4 w;
-float sicht(float n,float eigen){float m=-n-1.,j=step(131071.5,m);m-=j*131072.;float k=step(65535.5,m);m-=k*65536.;float o=floor(m/256.+.0001),v=(m-o*256.)/256.*6.28319;o*=.01231998;vec3 r=vec3(sin(o)*sin(v),cos(o),sin(o)*cos(v));r.xz=dr(r.xz,eigen+G.x);r.yz=dr(r.yz,G.y);r=lage(r);float a=1.-abs(r.z);if(j>.5)return mix(.03,1.,smoothstep(-.08,.25,r.z));if(k>.5)return mix(.26,1.,smoothstep(-.4,.1,r.z));return r.z<0.?.1+.3*a*a*a:.46+.95*a*a;}
+float sicht(float n,float eigen){float m=-n-1.,j=step(131071.5,m);m-=j*131072.;float k=step(65535.5,m);m-=k*65536.;float o=floor(m/256.+.0001),v=(m-o*256.)/256.*6.28319;o*=.01231998;vec3 r=vec3(sin(o)*sin(v),cos(o),sin(o)*cos(v));r.xz=dr(r.xz,eigen+G.x);r.yz=dr(r.yz,G.y);r=lage(r);float a=1.-abs(r.z);if(j>.5)return mix(.03,1.,smoothstep(-.08,.25,r.z));if(k>.5)return mix(.26,1.,smoothstep(-.4,.1,r.z));return r.z<0.?.12+.34*a*a*a:.74+.95*a*a;}
 vec3 lebt(vec4 P,vec3 A,inout float h){vec3 p=P.xyz;h=P.w;float t=Q.x,k=floor(A.y+.5),b=A.y-k;
 if(k==1.){p.xz=dr(p.xz,G.x);p.yz=dr(p.yz,G.y);float v=mod(atan(p.x,p.z)-G.w+9.42478,6.28319)-3.14159;h*=1.+G.z*1.7*exp(-v*v*7.);}
 else if(k==2.||k==3.){float v=k==2.?1.05+.5*s.x:.17;p.y=.04-mod(.04-p.y+t*v,1.02);if(k==3.)p.x+=.045*sin(p.y*5.+t*.9);h*=clamp((p.y+.98)*5.,0.,1.);}

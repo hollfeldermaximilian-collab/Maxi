@@ -88,7 +88,7 @@ const BILDER=(()=>{
   const amt=/bundespräsident|staatsoberhaupt|(?<!\p{L})(?:könig|königin|kaiser|präsident|präsidentin|staatschef|monarch)(?!\p{L})/u.test(s)?'staat':/kanzler|premierminister|regierungschef|ministerpräsident/u.test(s)?'regierung':null;let l=landVon(s);if(!l&&amt&&/bundeskanzler|bundespräsident/u.test(s))l=landVon('Deutschland');
   if(PRIVAT.test(ohne)&&!l||s.split(' ').some(w=>w.length>3&&eigen(w)))return null;let a=null;try{a=sacheVon(roh)}catch{}
   if(l&&(a?.form==='land'||amt||/flagge|fahne/.test(s)))return{art:'land',land:l,ort:a?.daten?.ort||null,lage:a?.daten?.lage||null,fragt:amt||(/flagge|fahne/.test(s)?'flagge':/hauptstadt/.test(s)?'hauptstadt':/einwohner|bevölkerung|fläche|wie groß|währung|sprache/.test(s)?'zahl':'')};
-  if(a?.form==='land'&&a.daten.ort)return{art:'ort',name:namen(a.daten.ort),lage:a.daten.lage};if(a?.form==='ding')return a.daten.etikett?null:{art:'ding',name:a.daten.name};
+  if(a?.form==='land'&&a.daten.ort)return{art:'ort',name:namen(a.daten.ort),lage:a.daten.lage};if(a?.form==='ding'||a?.bauen)return{art:'ding',name:a.daten?.name||gross(a.bauen)};
   const m=String(roh).trim().match(NACHNAME);if(!m)return null;const w=m[1].replace(SCHWANZ,'').trim();return w.length>2&&w.length<60&&w.split(/\s+/).length<6&&!PRIVAT.test(schlicht(w))&&!eigen(w)&&/\p{Lu}/u.test(w)?{art:'name',name:w,wer:/(?<!\p{L})wer /iu.test(roh)}:null}
  /* Hologramm für einen Ort, wo noch keines steht: vom Globus heran an Land und Ort */
  const mitteFrei=()=>holoDarf()&&!HOLO.bau&&(!HOLO.jetzt||HOLO.jetzt.form==='suche'&&!HOLO.karten.length),

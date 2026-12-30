@@ -29,11 +29,12 @@ module.exports = opt => {
   self.anfragen = []; self.zeiten = []; self.sampleEnde = 0; self.mcpRufe = []; self.gesagt = []; self.speicher = L; self.fehler = {};
   const sample = async (i, o = {}) => {
     /* bauPlan: dieser Text kommt Stück für Stück als Bauplan, alles andere antwortet wie gewohnt */
-    if (/^Du baust Hologramme/.test(i) && self.bauPlan) { (self.baufragen ??= []).push(i); const t = typeof self.bauPlan === 'function' ? self.bauPlan(i) : self.bauPlan, n = self.bauStueck || 12; for (let k = n; ; k += n) { if (o.signal?.aborted) throw { code: 'cancelled' }; o.onText?.({ text: t.slice(0, k) }); if (k >= t.length) break; await new Promise(r => setTimeout(r, self.bauTakt ?? 10)) } return { text: t } }
+    if (/^Du entwirfst Hologramme/.test(i) && typeof self.bauEcht === 'function') return self.bauEcht(i, o);
+    if (/^Du entwirfst Hologramme/.test(i) && self.bauPlan) { (self.baufragen ??= []).push(i); const t = typeof self.bauPlan === 'function' ? self.bauPlan(i) : self.bauPlan, n = self.bauStueck || 12; for (let k = n; ; k += n) { if (o.signal?.aborted) throw { code: 'cancelled' }; o.onText?.({ text: t.slice(0, k) }); if (k >= t.length) break; await new Promise(r => setTimeout(r, self.bauTakt ?? 10)) } return { text: t } }
     /* der Blick aufs eigene Hologramm läuft ebenfalls nebenher: blickAntwort(n) sagt JA oder NEIN */
     if (/^Du prüfst ein Hologramm/.test(i)) { (self.blicke ??= []).push({ t: i.slice(0, 160), bild: o.images?.[0]?.size || 0 }); const n = self.blicke.length; if (self.blickDauer) await new Promise(r => setTimeout(r, self.blickDauer)); return { text: self.blickAntwort ? self.blickAntwort(n) : 'JA' } }
     /* Baupläne fürs Hologramm laufen nebenher und zählen nicht als Frage. Wer einen prüfen will, gibt ihn als antwort vor. */
-    if (/^Du baust Hologramme/.test(i) && !/^\s*\{/.test(self.antwort || '') && !self.bauEcht) { (self.baufragen ??= []).push(i); return { text: '{"art":"nichts"}' } }
+    if (/^Du entwirfst Hologramme/.test(i) && !/^\s*\{/.test(self.antwort || '') && !self.bauEcht) { (self.baufragen ??= []).push(i); return { text: 'nichts' } }
     anfragen.push({ i, o: Object.keys(o), stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name), weitere: o.tools?.find(t => t.name === 'weiteres_werkzeug')?.inputSchema.properties.werkzeug.enum || [], suche: !!o.webSearch, zeit: performance.now() });
     if (self.sampleFehler) throw self.sampleFehler;
     if (self.sampleSperre) { const f = self.sampleSperre(i, o); if (f) throw f }
