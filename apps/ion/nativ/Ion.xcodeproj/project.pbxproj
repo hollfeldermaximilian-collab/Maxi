@@ -9,16 +9,56 @@
 /* Begin PBXBuildFile section */
 		10A000000000000000000021 /* IonGeraet in Frameworks */ = {isa = PBXBuildFile; productRef = 10A00000000000000000001F /* IonGeraet */; };
 		10A000000000000000000022 /* IonGeraet in Frameworks */ = {isa = PBXBuildFile; productRef = 10A000000000000000000020 /* IonGeraet */; };
+		10A00000000000000000005A /* IonAktivitaet.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 10A000000000000000000051 /* IonAktivitaet.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		10A00000000000000000006A /* IonBildschirm.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 10A000000000000000000061 /* IonBildschirm.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		10A000000000000000000058 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 10A000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 10A000000000000000000050;
+			remoteInfo = "Ion-Aktivitaet";
+		};
+		10A000000000000000000068 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 10A000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 10A000000000000000000060;
+			remoteInfo = "Ion-Bildschirm";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		10A000000000000000000070 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				10A00000000000000000005A /* IonAktivitaet.appex in Embed Foundation Extensions */,
+				10A00000000000000000006A /* IonBildschirm.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		10A00000000000000000000B /* Ion.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Ion.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		10A000000000000000000015 /* Ion.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Ion.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		10A000000000000000000051 /* IonAktivitaet.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = IonAktivitaet.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		10A000000000000000000061 /* IonBildschirm.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = IonBildschirm.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		10A000000000000000000004 /* Mac */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Mac; sourceTree = "<group>"; };
 		10A000000000000000000005 /* iPhone */ = {isa = PBXFileSystemSynchronizedRootGroup; path = iPhone; sourceTree = "<group>"; };
+		10A000000000000000000072 /* Aktivitaet */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Aktivitaet; sourceTree = "<group>"; };
+		10A000000000000000000073 /* AktivitaetGeteilt */ = {isa = PBXFileSystemSynchronizedRootGroup; path = AktivitaetGeteilt; sourceTree = "<group>"; };
+		10A000000000000000000074 /* Uebertragung */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Uebertragung; sourceTree = "<group>"; };
+		10A000000000000000000075 /* UebertragungGeteilt */ = {isa = PBXFileSystemSynchronizedRootGroup; path = UebertragungGeteilt; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -38,6 +78,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		10A000000000000000000053 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10A000000000000000000063 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -46,6 +100,7 @@
 			children = (
 				10A000000000000000000004 /* Mac */,
 				10A000000000000000000005 /* iPhone */,
+				10A000000000000000000071 /* iPhoneTeile */,
 				10A000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -55,8 +110,21 @@
 			children = (
 				10A00000000000000000000B /* Ion.app */,
 				10A000000000000000000015 /* Ion.app */,
+				10A000000000000000000051 /* IonAktivitaet.appex */,
+				10A000000000000000000061 /* IonBildschirm.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		10A000000000000000000071 /* iPhoneTeile */ = {
+			isa = PBXGroup;
+			children = (
+				10A000000000000000000072 /* Aktivitaet */,
+				10A000000000000000000073 /* AktivitaetGeteilt */,
+				10A000000000000000000074 /* Uebertragung */,
+				10A000000000000000000075 /* UebertragungGeteilt */,
+			);
+			path = iPhoneTeile;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -93,14 +161,19 @@
 				10A000000000000000000016 /* Sources */,
 				10A000000000000000000017 /* Frameworks */,
 				10A000000000000000000018 /* Resources */,
+				10A000000000000000000070 /* Embed Foundation Extensions */,
 				10A000000000000000000019 /* Seite, Stimme und Schrift einlegen */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				10A000000000000000000059 /* PBXTargetDependency */,
+				10A000000000000000000069 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				10A000000000000000000005 /* iPhone */,
+				10A000000000000000000073 /* AktivitaetGeteilt */,
+				10A000000000000000000075 /* UebertragungGeteilt */,
 			);
 			name = "Ion-iPhone";
 			packageProductDependencies = (
@@ -109,6 +182,52 @@
 			productName = Ion;
 			productReference = 10A000000000000000000015 /* Ion.app */;
 			productType = "com.apple.product-type.application";
+		};
+		10A000000000000000000050 /* Ion-Aktivitaet */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10A000000000000000000055 /* Ion-Aktivitaet */;
+			buildPhases = (
+				10A000000000000000000052 /* Sources */,
+				10A000000000000000000053 /* Frameworks */,
+				10A000000000000000000054 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				10A000000000000000000072 /* Aktivitaet */,
+				10A000000000000000000073 /* AktivitaetGeteilt */,
+			);
+			name = "Ion-Aktivitaet";
+			packageProductDependencies = (
+			);
+			productName = IonAktivitaet;
+			productReference = 10A000000000000000000051 /* IonAktivitaet.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		10A000000000000000000060 /* Ion-Bildschirm */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10A000000000000000000065 /* Ion-Bildschirm */;
+			buildPhases = (
+				10A000000000000000000062 /* Sources */,
+				10A000000000000000000063 /* Frameworks */,
+				10A000000000000000000064 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				10A000000000000000000074 /* Uebertragung */,
+				10A000000000000000000075 /* UebertragungGeteilt */,
+			);
+			name = "Ion-Bildschirm";
+			packageProductDependencies = (
+			);
+			productName = IonBildschirm;
+			productReference = 10A000000000000000000061 /* IonBildschirm.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -139,6 +258,8 @@
 			targets = (
 				10A00000000000000000000A /* Ion-Mac */,
 				10A000000000000000000014 /* Ion-iPhone */,
+				10A000000000000000000050 /* Ion-Aktivitaet */,
+				10A000000000000000000060 /* Ion-Bildschirm */,
 			);
 		};
 /* End PBXProject section */
@@ -152,6 +273,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		10A000000000000000000018 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10A000000000000000000054 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10A000000000000000000064 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -208,7 +343,34 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		10A000000000000000000052 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10A000000000000000000062 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		10A000000000000000000059 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 10A000000000000000000050 /* Ion-Aktivitaet */;
+			targetProxy = 10A000000000000000000058 /* PBXContainerItemProxy */;
+		};
+		10A000000000000000000069 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 10A000000000000000000060 /* Ion-Bildschirm */;
+			targetProxy = 10A000000000000000000068 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		10A00000000000000000003C /* Debug */ = {
@@ -335,6 +497,96 @@
 			};
 			name = Release;
 		};
+		10A000000000000000000056 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				INFOPLIST_FILE = Angaben/Aktivitaet.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ION_KENNUNG).iphone.aktivitaet";
+				PRODUCT_NAME = IonAktivitaet;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		10A000000000000000000057 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				INFOPLIST_FILE = Angaben/Aktivitaet.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ION_KENNUNG).iphone.aktivitaet";
+				PRODUCT_NAME = IonAktivitaet;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		10A000000000000000000066 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = Angaben/Bildschirm.entitlements;
+				INFOPLIST_FILE = Angaben/Bildschirm.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ION_KENNUNG).iphone.bildschirm";
+				PRODUCT_NAME = IonBildschirm;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		10A000000000000000000067 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = Angaben/Bildschirm.entitlements;
+				INFOPLIST_FILE = Angaben/Bildschirm.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ION_KENNUNG).iphone.bildschirm";
+				PRODUCT_NAME = IonBildschirm;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -361,6 +613,24 @@
 			buildConfigurations = (
 				10A000000000000000000040 /* Debug */,
 				10A000000000000000000041 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		10A000000000000000000055 /* Ion-Aktivitaet */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10A000000000000000000056 /* Debug */,
+				10A000000000000000000057 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		10A000000000000000000065 /* Ion-Bildschirm */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10A000000000000000000066 /* Debug */,
+				10A000000000000000000067 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

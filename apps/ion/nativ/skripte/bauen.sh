@@ -9,9 +9,11 @@
 #   bauen.sh selbsttest   eigene Prüffassung der Mac-App bauen und starten; sie fragt nichts, sendet nichts und beendet sich selbst
 #   bauen.sh alles        kern, geraet, mac, iphone, selbsttest
 #
+# Aus dem Netz holt dieses Skript nichts. Was fürs Repo zu groß ist, muss beiliegen; was fehlt, nennt bausteine.sh mit Größe und Herkunft.
 # Je Schritt eine Zeile, bei Fehlern die Fehlerzeilen. Das volle Protokoll steht in bau/protokoll.txt.
 # Angaben für die Signatur (sonst neutrale Vorgaben):
 #   ION_KENNUNG   Anfang der Bundle-Kennungen, Vorgabe app.ion
+#   ION_ARCHS     Bauarten der Mac-App, Vorgabe die dieses Macs; „arm64 x86_64“ läuft auf allen
 #   ION_SIGNATUR  Zertifikat für den Mac; Vorgabe: das erste „Apple Development“, sonst „-“ (nur für diesen Mac)
 emulate -R zsh
 setopt no_unset pipe_fail
@@ -61,12 +63,13 @@ kern() { schritt "Kern: Prüfungen" paket test Kern }
 
 im_paket() { (cd Geraet && xc -scheme IonGeraet -destination $1 ARCHS=$2 CODE_SIGNING_ALLOWED=NO 'OTHER_SWIFT_FLAGS=$(inherited) -continue-building-after-errors' build) }
 geraet() {
+  bausteine || return
   schritt "Geräteteil: Mac" paket build Geraet -Xswiftc -continue-building-after-errors
   schritt "Geräteteil: iPhone-Simulator" im_paket 'generic/platform=iOS Simulator' $(uname -m)
   schritt "Geräteteil: iPhone" im_paket 'generic/platform=iOS' arm64
 }
 
-bausteine() { schritt "Sprachmodell" skripte/bausteine.sh }
+bausteine() { schritt "Bausteine" skripte/bausteine.sh }
 
 # Nur die Prüfsumme des Zertifikats, nie der Name darin. „-“ heißt: gilt auf diesem Mac, Freigaben gehen beim nächsten Neubau verloren.
 signatur() {
@@ -80,10 +83,10 @@ unterschreibe() { # App, Zertifikat
   for f in $1/Contents/Frameworks/*(N); do codesign --force --timestamp=none --sign $2 $f || return 1; done
   codesign --force --timestamp=none --sign $2 --entitlements Angaben/Mac.entitlements $1 && codesign --verify --deep --strict $1
 }
-xcmac() { xc -project Ion.xcodeproj -scheme Ion-Mac -destination 'generic/platform=macOS' ARCHS=$(uname -m) CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- "$@" build }
+xcmac() { xc -project Ion.xcodeproj -scheme Ion-Mac -destination 'generic/platform=macOS' CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- "$@" build }
 mac() {
   bausteine || return
-  schritt "Mac-App" xcmac -configuration Release ION_KENNUNG=$kennung || return
+  schritt "Mac-App" xcmac -configuration Release ARCHS="${ION_ARCHS:-$(uname -m)}" ONLY_ACTIVE_ARCH=NO ION_KENNUNG=$kennung || return
   rm -rf -- $fertig/Ion.app
   ditto $bau/xcode/Build/Products/Release/Ion.app $fertig/Ion.app
   local s=$(signatur)
@@ -113,13 +116,13 @@ iphone() {
 # Startet die Prüffassung zweimal: wie frisch installiert und danach mit dem, was sie sich gemerkt hat. Sie ist eine eigene App mit eigenen Daten.
 selbsttest() {
   bausteine || return
-  schritt "Prüffassung der Mac-App" xcmac -configuration Debug ION_KENNUNG=app.ion.pruefung 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG PRUEFUNG' || return
+  schritt "Prüffassung der Mac-App" xcmac -configuration Debug ARCHS=$(uname -m) ION_KENNUNG=app.ion.pruefung 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG PRUEFUNG' || return
   local app=$bau/xcode/Build/Products/Debug/Ion.app ort=$bau/selbsttest n z
   rm -rf -- $ort
   mkdir -p $ort
   if [[ -n ${ION_FOTOS:-} ]]; then $ION_FOTOS $ort & fi
   for n in 1 2; do
-    open -n -W --stdout $ort/lauf$n.txt --stderr $ort/fehler$n.txt $app --args --selbsttest $ort ${ION_FOTOS:+--fotos}
+    open -n -W --stdout $ort/lauf$n.txt --stderr $ort/fehler$n.txt $app --args --selbsttest $ort ${ION_FOTOS:+--fotos} ${ION_NETZ:+--netz}
     { print "===== Selbsttest, Lauf $n"; cat $ort/lauf$n.txt $ort/fehler$n.txt } >> $voll
     kurz < $ort/lauf$n.txt
     if [[ ! -s $ort/ergebnis$n.json ]] || grep -q '^FEHL' $ort/lauf$n.txt; then

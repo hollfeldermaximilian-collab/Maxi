@@ -8,16 +8,8 @@ import ScreenCaptureKit
 /// Das Bild geht an die Seite und mit der Frage an den Verstand; gespeichert wird es nicht.
 @MainActor
 final class Bildschirm {
-    /// Das letzte Programm, das nicht Ion war.
-    private var vorn: NSRunningApplication?
-    private var beobachter: NSObjectProtocol?
-
     init(_ h: Huelle, _ f: Freigaben) {
-        vorn = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? nil : $0 }
-        beobachter = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
-            let p = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            MainActor.assumeIsolated { if let p, p != .current { self?.vorn = p } }
-        }
+        _ = Vordergrund.eins
         h.biete("bildschirm.vorne") { [self] _ in Self.wert(vorne()) }
         h.biete("bildschirm.sehen") { [self] _ in
             guard CGPreflightScreenCaptureAccess() else {
@@ -40,9 +32,7 @@ final class Bildschirm {
     private static func wert(_ v: (programm: String, titel: String)) -> Wert { ["programm": .text(v.programm), "titel": .text(v.titel)] }
 
     private func vorne() -> (programm: String, titel: String) {
-        var p = NSWorkspace.shared.frontmostApplication
-        if p == nil || p == .current || p?.isTerminated == true { p = vorn }
-        guard let p, !p.isTerminated else { return ("", "") }
+        guard let p = Vordergrund.eins.programm else { return ("", "") }
         return (p.localizedName ?? "", Self.titel(p.processIdentifier))
     }
     /// Fenstertitel über die Bedienungshilfe oder die Fensterliste, je nachdem, was erlaubt ist. Sonst leer.
@@ -68,7 +58,7 @@ final class Bildschirm {
     }
 
     private func bild() async throws -> CGImage {
-        let s = Self.schirm(vorn?.processIdentifier), nummer = s?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+        let s = Self.schirm(Vordergrund.eins.programm?.processIdentifier), nummer = s?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
         let rahmen = s.map { Rahmen($0) }
         defer { rahmen?.weg() }
         let inhalt = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)

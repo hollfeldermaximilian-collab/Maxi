@@ -1,42 +1,78 @@
 import AppKit
 import IonGeraet
 import IonKern
+import QuartzCore
 
 /// Ein Ion, zwei Formen, dieselbe Seite: `klein` schwebt über allem auf jedem Schreibtisch, `gross` ist ein gewöhnliches Fenster.
+/// Auf „Hey Ion“ kommt die kleine Form als Besuch: in ihre Ecke, auf den Bildschirm mit dem Mauszeiger, über jedes Programm und jedes Vollbild.
+/// Nach dem Gespräch ist wieder alles wie zuvor.
 @MainActor
 final class Fenster: NSObject, NSWindowDelegate {
     enum Form: String { case gross, klein }
-    static let kern = NSSize(width: 132, height: 132)
     /// Nur solange ihr Fenster vorn ist, erfährt die Seite vom Mauszeiger. In der kleinen Form sagt es ihr deshalb die App.
-    static let zusatz = "addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='body[data-form=klein][data-nah] #kknoepfe{opacity:1}';document.head.append(s)});\n"
+    /// Der Kern sitzt oben, die Sprechblase darunter; liegt er ganz unten am Rand, steht sie darüber.
+    static let zusatz = """
+    addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style'),k='body[data-form=klein]',L=k+'[data-links]',U=k+'[data-drunter]';s.textContent=
+    k+'[data-nah] #kknoepfe{opacity:1}'+
+    L+' #app>#buehne{right:auto;left:0}'+L+' #app::before{right:auto;left:9px}'+L+' #kknoepfe{right:auto;left:0}'+
+    U+' #app>#buehne{bottom:auto;top:0}'+U+' #app::before{bottom:auto;top:9px}'+U+' #kknoepfe{bottom:auto;top:88px}'+
+    k+' #blase,'+k+'[data-a] #blase{left:auto;right:4px;bottom:136px;max-width:calc(100% - 8px);border-radius:20px;transform:translateY(8px) scale(.96);transform-origin:calc(100% - 62px) 100%}'+
+    k+'[data-blase] #blase{transform:none}'+k+' #app>#fuss{left:4px;right:4px;bottom:134px}'+k+'[data-a] #blase{bottom:184px}'+
+    L+' #blase{right:auto!important;left:4px!important;transform-origin:62px 100%}'+
+    U+' #blase,'+U+'[data-a] #blase{bottom:auto;top:134px;transform-origin:calc(100% - 62px) 0}'+U+' #app>#fuss{bottom:0}'+L+'[data-drunter] #blase{transform-origin:62px 0}';
+    document.head.append(s)});
+
+    """
 
     private(set) var form = Form.gross
-    /// Vom Nutzer ausgeblendet. Ion hört weiter und kommt mit dem Tastenkürzel zurück.
+    /// Nicht zu sehen. Ion hört weiter und kommt auf Zuruf.
     private(set) var versteckt = false
+    /// Die kleine Form bleibt immer liegen, statt nur auf Zuruf zu kommen.
+    private(set) var bleibt = Merker.ja("klein.bleibt")
     var beiWechsel: () -> Void = {}
-    let klein = Kleinfenster(groesse: Fenster.kern), gross = Grossfenster(breite: 1180, hoehe: 780)
+    /// Klingt die Stimme noch?
+    var spricht: () -> Bool = { false }
+    let klein = Kleinfenster(groesse: Kleinform.kern), gross = Grossfenster(breite: 1180, hoehe: 780)
 
     private let huelle: Huelle
     private weak var seite: Seite?
-    private var groesse = Fenster.kern
-    /// Rechte untere Ecke der kleinen Form. Sie bleibt, wo sie hingelegt wurde, auch wenn eine Sprechblase dazukommt.
-    private var ecke: NSPoint?
-    private var stelltSelbst = false, danachKlein = false
+    private(set) var platz = Merker.text("platz").flatMap(Platz.init(gemerkt:)) ?? Platz()
+    /// Der Bildschirm, auf dem die kleine Form liegt, solange sie nicht zu Besuch ist.
+    private var daheim = Merker.zahl("platz.schirm").map { CGDirectDisplayID($0) }
+    /// Hat die Seite gerade etwas zu lesen?
+    private var blase = false
+    private var lage = Kleinform(kern: .zero, blase: false, in: .zero)
+    private var stelltSelbst = 0, fahrt = 0, danachKlein = false
     private var farbe: NSKeyValueObservation?
+
+    /// Auf Zuruf da. Danach geht es zurück: ins Verborgene, an den alten Platz oder ins große Fenster.
+    private struct Besuch { var zurueck: Zurueck, auftritt: Auftritt, schirm: NSScreen, geht = false }
+    private enum Zurueck { case weg, platz, gross }
+    private var besuch: Besuch?
+    private var uhr: Timer?
+    /// Hält im großen Fenster das letzte Bild, solange die Seite zu Besuch ist.
+    private var standbild: NSImageView?
+    var zuBesuch: Bool { besuch != nil }
 
     init(_ h: Huelle) {
         huelle = h
         super.init()
-        if let t = Merker.text("ort")?.split(separator: "|").compactMap({ Double($0) }), t.count == 2 { ecke = NSPoint(x: t[0], y: t[1]) }
+        // Frühere Fassungen merkten sich nur einen Punkt: die rechte untere Ecke.
+        if Merker.text("platz") == nil, let t = Merker.text("ort")?.split(separator: "|").compactMap({ Double($0) }), t.count == 2,
+           let s = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: t[0] - 8, y: t[1] + 8)) }) {
+            platz = Platz(CGRect(x: t[0] - Kleinform.kern.width, y: t[1], width: Kleinform.kern.width, height: Kleinform.kern.height), in: s.visibleFrame)
+            daheim = Self.nummer(s)
+        }
         klein.delegate = self
         gross.delegate = self
-        klein.nahfeld.beiNaehe = { [weak self] da in self?.seite?.ansicht.evaluateJavaScript("document.body&&document.body.toggleAttribute('data-nah',\(da))", completionHandler: nil) }
+        klein.nahfeld.beiNaehe = { [weak self] da in
+            self?.besuch?.auftritt.nah = da
+            self?.seite?.ansicht.evaluateJavaScript("document.body&&document.body.toggleAttribute('data-nah',\(da))", completionHandler: nil)
+        }
         h.biete("fenster.form") { [self] a in
             if let t = a.feld("form") {
                 guard let f = Form(rawValue: t) else { throw IonFehler.fehler("Diese Form kenne ich nicht.") }
-                var g: NSSize?
-                if let b = a["breite"].alsZahl, let h = a["hoehe"].alsZahl { g = NSSize(width: min(900, max(60, b)), height: min(700, max(60, h))) }
-                stelle(f, g)
+                bitte(f, blase: (a["breite"].alsZahl ?? 0) > Kleinform.kern.width + 1)
             }
             return ["form": .text(form.rawValue)]
         }
@@ -44,8 +80,25 @@ final class Fenster: NSObject, NSWindowDelegate {
             if a["zwei"].alsJa == true { if form == .gross { gross.performZoom(nil) } } else { seite?.ansicht.ziehe() }
             return [:]
         }
+        // Was die Seite gerade tut. Davon hängt ab, wann der Besuch endet.
+        h.biete("fenster.lage") { [self] a in
+            besuch?.auftritt.lage(a.feld("z") ?? "ruhe", dabei: a["dabei"].alsJa ?? false, wartet: a["wartet"].alsJa ?? false, Date())
+            return [:]
+        }
+        h.biete("fenster.ecke") { [self] a in
+            if let t = a.feld("ecke") {
+                guard let e = Platz.Ecke(gesagt: t) else { throw IonFehler.fehler("Diese Ecke kenne ich nicht.") }
+                stelleEcke(e)
+            }
+            if let b = a["bleibt"].alsJa { stelleBleibt(b) }
+            return ["ecke": .text(platz.ecke.rawValue), "bleibt": .ja(bleibt)]
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { if self?.form == .klein { self?.lege() } }
+            MainActor.assumeIsolated {
+                guard let self, self.form == .klein else { return }
+                if let n = self.besuch.map({ Self.nummer($0.schirm) }), let s = NSScreen.screens.first(where: { Self.nummer($0) == n }) ?? NSScreen.main { self.besuch?.schirm = s }
+                self.lege()
+            }
         }
     }
 
@@ -53,33 +106,183 @@ final class Fenster: NSObject, NSWindowDelegate {
         seite = s
         farbe = s.ansicht.observe(\.themeColor, options: [.initial, .new]) { [weak self] a, _ in MainActor.assumeIsolated { self?.passeAn(a.themeColor) } }
         form = f
+        versteckt = f == .klein && !bleibt
         wechsle()
-        s.beiLeben = { [weak self] in guard let self, self.form == .klein else { return }; self.huelle.melde("fenster.form", ["form": "klein"]) }
+        s.beiLeben = { [weak self] in
+            guard let self, self.form == .klein else { return }
+            self.huelle.melde("fenster.form", ["form": "klein"])
+            self.sageLage()
+        }
     }
+
+    // MARK: Auf Zuruf
+
+    /// „Hey Ion“, Tastenkürzel oder Menüleiste. Ist die Seite schon vor Augen, bleibt alles, wie es ist.
+    func rufe() {
+        let s = Self.beimZeiger()
+        if let b = besuch {
+            besuch?.auftritt.ruf(Date())
+            huelle.melde("fenster.besuch")
+            // Er war schon am Gehen, oder der Mauszeiger steht inzwischen auf einem anderen Bildschirm.
+            let anderswo = Self.nummer(b.schirm) != Self.nummer(s)
+            (besuch?.schirm, besuch?.geht) = (s, false)
+            if b.geht || anderswo { erscheine(weiter: !anderswo) }
+            return
+        }
+        if form == .gross, wirdGesehen { return }
+        if form == .klein, !versteckt, klein.isVisible, klein.screen.flatMap(Self.nummer) == Self.nummer(s) { return }
+        besuche(form == .gross ? .gross : versteckt ? .weg : .platz, s)
+    }
+    /// Ion hat etwas zu sagen, etwa weil ein Wecker klingelt, und ist nicht zu sehen.
+    func meldeSich() { if besuch == nil, form == .klein, versteckt { besuche(.weg, Self.beimZeiger()) } }
+
+    private func besuche(_ z: Zurueck, _ s: NSScreen) {
+        besuch = Besuch(zurueck: z, auftritt: Auftritt(Date()), schirm: s)
+        blase = false
+        if z == .gross { leihe() } else { versteckt = false; erscheine() }
+        uhr?.invalidate()
+        uhr = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let b = self.besuch, !b.geht else { return }
+                if b.auftritt.sollGehen(Date(), spricht: self.spricht()) { self.geh() }
+            }
+        }
+        beiWechsel()
+        // Die Seite sagt darauf, was sie gerade tut, auch wenn sich daran nichts geändert hat.
+        huelle.melde("fenster.besuch")
+    }
+
+    /// Gleitet in seine Ecke, über alles andere, ohne die Tastatur zu nehmen.
+    private func erscheine(weiter: Bool = false) {
+        guard let b = besuch, form == .klein else { return }
+        let f = b.schirm.visibleFrame
+        lage = Kleinform(kern: Kleinform.besuch(platz, in: f), blase: true, in: f)
+        klein.level = .statusBar
+        sageLage()
+        fahre(von: weiter ? nil : Self.ruhig ? lage.fenster : Kleinform.daneben(lage.fenster, rechts: lage.rechts), nach: lage.fenster, sichtbar: true, 0.42)
+    }
+    /// Verabschiedet sich dorthin, wo er vorher war.
+    private func geh() {
+        guard let b = besuch, form == .klein else { return }
+        besuch?.geht = true
+        fahre(von: nil, nach: Self.ruhig ? klein.frame : Kleinform.daneben(klein.frame, rechts: lage.rechts), sichtbar: false, 0.3) { [weak self] in
+            guard let self, self.besuch?.geht == true, self.form == .klein else { return }
+            self.endeBesuch()
+            self.klein.orderOut(nil)
+            self.klein.level = .floating
+            switch b.zurueck {
+            case .weg: self.versteckt = true
+            case .platz:
+                self.lege()
+                self.klein.orderFrontRegardless()
+                self.blende()
+            case .gross: self.gibZurueck()
+            }
+            self.beiWechsel()
+        }
+    }
+    private func endeBesuch() { besuch = nil; uhr?.invalidate(); uhr = nil }
+
+    /// Das große Fenster ist offen, aber nicht vorn. Es bleibt, wo es ist, und zeigt solange ein Standbild.
+    private func leihe() {
+        guard let a = seite?.ansicht else { return }
+        Task { @MainActor in
+            let b = gross.isMiniaturized ? nil : try? await a.takeSnapshot(configuration: nil)
+            guard besuch != nil, form == .gross else { return }
+            if let b {
+                let v = NSImageView(frame: gross.flaeche.bounds)
+                v.image = b
+                v.imageScaling = .scaleAxesIndependently
+                v.autoresizingMask = [.width, .height]
+                gross.flaeche.addSubview(v)
+                standbild = v
+            }
+            form = .klein
+            setze(a, in: klein.nahfeld)
+            huelle.melde("fenster.form", ["form": "klein"])
+            // Über dem Vollbild eines anderen Programms darf nur schweben, wer kein eigenes Symbol im Dock hat.
+            if !gross.styleMask.contains(.fullScreen) { NSApp.setActivationPolicy(.accessory) }
+            erscheine()
+        }
+    }
+    /// Die Seite kehrt ins große Fenster zurück, ohne dass es nach vorn kommt.
+    private func gibZurueck() {
+        guard let a = seite?.ansicht else { return }
+        form = .gross
+        NSApp.setActivationPolicy(.regular)
+        setze(a, in: gross.flaeche)
+        huelle.melde("fenster.form", ["form": "gross"])
+        // Bis die Seite wieder groß gezeichnet ist, deckt sie das Standbild noch ab.
+        if let v = standbild { gross.flaeche.addSubview(v) }
+        let v = standbild
+        standbild = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { v?.removeFromSuperview() }
+    }
+
+    // MARK: Zeigen und verstecken
 
     /// Von der App aus: Menüleiste, Schließknopf, Dock. Die Seite erfährt es und zeichnet sich passend.
     func zeige(_ f: Form) {
+        let neu = f != form
+        endeBesuch()
+        klein.level = .floating
         versteckt = false
-        if f != form { huelle.melde("fenster.form", ["form": .text(f.rawValue)]) }
-        stelle(f, nil)
-        if f == .gross { gross.deminiaturize(nil); gross.makeKeyAndOrderFront(nil); NSApp.activate() } else { klein.orderFrontRegardless() }
+        if neu { huelle.melde("fenster.form", ["form": .text(f.rawValue)]) }
+        stelle(f)
+        if f == .gross {
+            standbild?.removeFromSuperview()
+            standbild = nil
+            gross.deminiaturize(nil)
+            gross.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+        } else {
+            klein.orderFrontRegardless()
+            if !neu { blende() }
+        }
         beiWechsel()
     }
-    func zeigeWieder() { if versteckt { zeige(form) } }
+    /// Die kleine Form auf ausdrücklichen Wunsch: Sie bleibt liegen.
+    func zeigeKleinUndBleib() { merkeBleibt(true); zeige(.klein) }
     func verstecke() {
+        merkeBleibt(false)
         if form == .gross { zeige(.klein) }
+        endeBesuch()
+        klein.level = .floating
+        standbild?.removeFromSuperview()
+        standbild = nil
         versteckt = true
         klein.orderOut(nil)
         beiWechsel()
     }
-    /// Sieht der Nutzer die Seite gerade wirklich?
-    var wirdGesehen: Bool { form == .gross ? gross.isKeyWindow && gross.occlusionState.contains(.visible) : false }
+    func stelleBleibt(_ b: Bool) {
+        guard b != bleibt else { return }
+        merkeBleibt(b)
+        guard form == .klein else { return beiWechsel() }
+        if var s = besuch { if s.zurueck != .gross { s.zurueck = b ? .platz : .weg; besuch = s } } else if b, versteckt { zeige(.klein) } else if !b, !versteckt { besuche(.weg, klein.screen ?? Self.beimZeiger()) }
+        beiWechsel()
+    }
+    private func merkeBleibt(_ b: Bool) { bleibt = b; Merker.setze("klein.bleibt", b) }
 
-    private func stelle(_ f: Form, _ g: NSSize?) {
+    /// Sieht der Nutzer die Seite gerade wirklich?
+    var wirdGesehen: Bool { form == .gross && gross.isKeyWindow && gross.occlusionState.contains(.visible) }
+
+    /// Die Seite bittet um eine Form: ein Knopf darin, „mach dich groß“, oder etwas, das nur im großen Fenster Platz hat.
+    private func bitte(_ f: Form, blase b: Bool) {
+        blase = f == .klein && b
+        if f == form {
+            // Zu Besuch ist das Fenster von Anfang an groß genug.
+            if f == .klein, besuch == nil, !versteckt { lege() }
+            return
+        }
+        if f == .klein { merkeBleibt(true) } else { endeBesuch(); klein.level = .floating }
+        stelle(f)
+        standbild?.removeFromSuperview()
+        standbild = nil
+    }
+    private func stelle(_ f: Form) {
         let neu = f != form
         form = f
-        if f == .klein { groesse = g ?? (neu ? Self.kern : groesse) }
-        if neu { versteckt = false; wechsle(); beiWechsel() } else if f == .klein { lege() }
+        if neu { versteckt = false; blase = false; wechsle(); beiWechsel() } else if f == .klein { lege() }
     }
 
     private func wechsle() {
@@ -100,10 +303,10 @@ final class Fenster: NSObject, NSWindowDelegate {
             setze(a, in: klein.nahfeld)
             klein.alphaValue = 0
             lege()
-            klein.orderFrontRegardless()
-            // Einen Augenblick später hat die Seite ihre kleine Form gezeichnet.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { [klein] in
-                NSAnimationContext.runAnimationGroup { $0.duration = 0.18; klein.animator().alphaValue = 1 }
+            if !versteckt {
+                klein.orderFrontRegardless()
+                // Einen Augenblick später hat die Seite ihre kleine Form gezeichnet.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { [weak self] in self?.blende() }
             }
             NSApp.setActivationPolicy(.accessory)
         }
@@ -115,17 +318,75 @@ final class Fenster: NSObject, NSWindowDelegate {
         f.addSubview(a)
     }
 
-    /// Legt die kleine Form an ihren Ort. Ragte sie über den Rand, rückt sie nur für diesen Augenblick hinein.
-    private func lege() {
-        let innen = ecke.map { NSPoint(x: $0.x - 8, y: $0.y + 8) }
-        guard let s = innen.flatMap({ e in NSScreen.screens.first { $0.frame.contains(e) } }) ?? NSScreen.main ?? NSScreen.screens.first else { return }
-        let f = s.visibleFrame, passt = innen.map { s.frame.contains($0) } ?? false
-        let e = passt ? ecke! : NSPoint(x: f.maxX - 18, y: f.minY + 18)
-        let x = min(max(e.x - groesse.width, f.minX), f.maxX - groesse.width), y = min(max(e.y, f.minY), f.maxY - groesse.height)
-        stelltSelbst = true
-        klein.setFrame(NSRect(x: x, y: y, width: groesse.width, height: groesse.height), display: true)
-        stelltSelbst = false
+    // MARK: Lage
+
+    private static func nummer(_ s: NSScreen) -> CGDirectDisplayID? { s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID }
+    /// Der Bildschirm mit dem Mauszeiger.
+    private static func beimZeiger() -> NSScreen {
+        let m = NSEvent.mouseLocation
+        return NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens.first ?? NSScreen()
     }
+    private static var ruhig: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// Legt die kleine Form an ihren Platz. Kommt eine Sprechblase dazu, bleibt der Kern stehen.
+    private func lege() {
+        if besuch != nil { return erscheineOhneFahrt() }
+        guard let s = NSScreen.screens.first(where: { Self.nummer($0) == daheim }) ?? NSScreen.main ?? NSScreen.screens.first else { return }
+        lage = Kleinform(kern: platz.rahmen(Kleinform.kern, in: s.visibleFrame), blase: blase, in: s.visibleFrame)
+        sageLage()
+        setzeRahmen(lage.fenster)
+    }
+    private func erscheineOhneFahrt() {
+        guard let f = besuch?.schirm.visibleFrame else { return }
+        lage = Kleinform(kern: Kleinform.besuch(platz, in: f), blase: true, in: f)
+        sageLage()
+        setzeRahmen(lage.fenster)
+    }
+    private func setzeRahmen(_ r: CGRect) {
+        stelltSelbst += 1
+        klein.setFrame(r, display: true)
+        stelltSelbst -= 1
+    }
+    /// Sagt der Seite, auf welcher Seite der Kern steht und ob die Sprechblase darunter Platz hat.
+    private func sageLage() {
+        seite?.ansicht.evaluateJavaScript("(b=>{if(!b)return;const v=b.hasAttribute('data-links')+'|'+b.hasAttribute('data-drunter');b.toggleAttribute('data-links',\(!lage.rechts));b.toggleAttribute('data-drunter',\(lage.unten));if(v!==\(!lage.rechts)+'|'+\(lage.unten))dispatchEvent(new Event('resize'))})(document.body)", completionHandler: nil)
+    }
+    /// - Parameter a: Anfang der Fahrt; ohne Angabe von dort, wo er gerade ist.
+    private func fahre(von a: CGRect?, nach z: CGRect, sichtbar: Bool, _ dauer: Double, danach: @escaping () -> Void = {}) {
+        fahrt += 1
+        stelltSelbst += 1
+        let diese = fahrt
+        if let a {
+            klein.alphaValue = 0
+            klein.setFrame(a, display: true)
+        }
+        klein.orderFrontRegardless()
+        // Hinein erst, wenn die Seite sich klein gezeichnet hat.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (a == nil ? 0 : 0.07)) { [weak self, klein] in
+            NSAnimationContext.runAnimationGroup({ c in
+                c.duration = dauer
+                c.timingFunction = sichtbar ? CAMediaTimingFunction(controlPoints: 0.16, 0.9, 0.24, 1) : CAMediaTimingFunction(name: .easeIn)
+                klein.animator().alphaValue = sichtbar ? 1 : 0
+                klein.animator().setFrame(z, display: true)
+            }, completionHandler: {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.stelltSelbst -= 1
+                    if self.fahrt == diese { danach() }
+                }
+            })
+        }
+    }
+    private func blende() {
+        NSAnimationContext.runAnimationGroup { [klein] in $0.duration = 0.18; klein.animator().alphaValue = 1 }
+    }
+    /// Eine der vier Ecken. Er zeigt gleich, wo das ist.
+    func stelleEcke(_ e: Platz.Ecke) {
+        merke(Platz(e))
+        guard form == .klein, !versteckt else { return }
+        lege()
+    }
+    private func merke(_ p: Platz) { platz = p; Merker.setze("platz", p.merken) }
 
     /// Das Glas hinter der Seite folgt ihrer Farbe, auch wenn sie anders eingestellt ist als das System.
     private func passeAn(_ f: NSColor?) {
@@ -134,21 +395,37 @@ final class Fenster: NSObject, NSWindowDelegate {
         gross.appearance = NSAppearance(named: hell ? .aqua : .darkAqua)
     }
 
+    /// Hingelegt vom Nutzer: Dort liegt er ab jetzt, auf jedem Bildschirm im selben Abstand zur Ecke.
     func windowDidMove(_ n: Notification) {
-        guard n.object as? NSWindow === klein, !stelltSelbst, form == .klein else { return }
-        let e = NSPoint(x: klein.frame.maxX, y: klein.frame.minY)
-        ecke = e
-        Merker.setze("ort", "\(e.x)|\(e.y)")
+        guard n.object as? NSWindow === klein, stelltSelbst == 0, form == .klein, !versteckt, let s = klein.screen else { return }
+        let f = klein.frame, k = CGRect(x: f.minX + lage.kernX, y: f.maxY - lage.kernY - Kleinform.kern.height, width: Kleinform.kern.width, height: Kleinform.kern.height)
+        merke(Platz(k, in: s.visibleFrame))
+        if besuch != nil { besuch?.schirm = s; if besuch?.zurueck != .platz { return } }
+        daheim = Self.nummer(s)
+        if let d = daheim { Merker.setze("platz.schirm", Double(d)) }
     }
-    /// Schließen heißt klein werden. Ion bleibt da.
-    func windowShouldClose(_ w: NSWindow) -> Bool { zeige(.klein); return false }
+    /// Schließen heißt klein werden. Ion bleibt da: an seinem Platz oder nur für einen Augenblick, damit man sieht, wo er auftaucht.
+    func windowShouldClose(_ w: NSWindow) -> Bool {
+        zeige(.klein)
+        if !bleibt, !danachKlein { besuche(.weg, klein.screen ?? Self.beimZeiger()) }
+        return false
+    }
     func windowDidResize(_ n: Notification) { if n.object as? NSWindow === gross { gross.rueckeKnoepfe() } }
-    func windowDidBecomeKey(_ n: Notification) { if n.object as? NSWindow === gross { gross.rueckeKnoepfe() } }
+    func windowDidBecomeKey(_ n: Notification) {
+        guard n.object as? NSWindow === gross else { return }
+        gross.rueckeKnoepfe()
+        // Er ist gerade zu Besuch, und jemand holt das große Fenster nach vorn: Dann gehört die Seite sofort dorthin.
+        if besuch?.zurueck == .gross, form == .klein { zeige(.gross) }
+    }
     func windowDidResignKey(_ n: Notification) { if n.object as? NSWindow === gross { gross.rueckeKnoepfe() } }
     func windowDidChangeOcclusionState(_ n: Notification) { if n.object as? NSWindow === gross { gross.rueckeKnoepfe() } }
     func windowDidExitFullScreen(_ n: Notification) {
         gross.rueckeKnoepfe()
-        if danachKlein { danachKlein = false; if form == .klein { wechsle() } }
+        guard danachKlein else { return }
+        danachKlein = false
+        guard form == .klein else { return }
+        wechsle()
+        if !bleibt { besuche(.weg, klein.screen ?? Self.beimZeiger()) }
     }
 }
 
@@ -159,7 +436,7 @@ final class Kleinfenster: NSPanel {
         nahfeld = Nahfeld(frame: NSRect(origin: .zero, size: groesse))
         super.init(contentRect: NSRect(origin: .zero, size: groesse), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false

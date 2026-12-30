@@ -133,7 +133,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
   kontakte:['akte','Kontakte','Damit „Ruf Mama an“ die richtige Nummer findet.'],
   gesundheit:['herz','Gesundheit','Schritte, Training, Schlaf und Ruhepuls. Ich lese nur. Was für eine Antwort nötig ist, geht dabei an Claude.'],
   bildschirm:['bild','Bildschirm','Damit ich auf Ihr Wort hinsehe. Nie von selbst, und Sie sehen es jedes Mal. macOS verlangt danach einen Neustart von mir.'],
-  bedienung:['tastatur','Bedienungshilfe','Damit ich eine WhatsApp nicht nur aufsetze, sondern auf Ihr Wort auch abschicke.'],
+  bedienung:['tastatur','Bedienungshilfe','Damit ich auf Ihr Wort Fenster anordne und eine WhatsApp nicht nur aufsetze, sondern auch abschicke. Von selbst rühre ich nichts an.'],
   haus:['haus','Zuhause','Damit ich auf Ihr Wort Licht, Heizung und Szenen schalte.'],
   standort:['weg','Standort','Nur für das Wetter und auf einen Kilometer gerundet. Ohne ihn nehme ich den Ort aus den Einstellungen.']};
  async function freigeben(art){const[zeichen,titel,text]=FREI[art],spaeter=['Später',false];
@@ -171,10 +171,16 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
 
  async function kurzbefehl(){const r=await karte({zeichen:'ruf',titel:'Wirklich anrufen und schreiben',text:'iOS lässt mich das nur über einen Kurzbefehl, den Sie einmal hinzufügen. Er tut nur etwas, wenn Sie es mir sagen. Ohne ihn genügt jeweils ein Fingertipp.',tasten:[['Kurzbefehl hinzufügen',true,()=>tu('kurzbefehl.einrichten').then(()=>true)],['Später',false]]});return r}
 
- async function willkommen(){let an=mac?await tu('anmeldung.start').then(r=>r.an,()=>null):null;
-  await karte({zeichen:'kern',titel:'Ich bin Ion',text:mac?'Ihr Assistent auf diesem Mac. Noch ein paar kurze Fragen, dann bin ich bereit. Damit ich da bin, wenn Sie ihn anschalten, starte ich mit dem Mac.':'Ihr Assistent auf diesem iPhone. Noch ein paar kurze Fragen, dann bin ich bereit.',mitte:an==null?null:schalter('Mit dem Mac starten',an,v=>tu('anmeldung.start',{an:v}).catch(still)),tasten:[['Los geht’s',true]]})}
+ /* Apples Sprachpaket hört genauer. Geladen wird es nur auf dieses Ja hin. */
+ async function paket(){const s=await tu('ohr.paket').catch(()=>null);if(s?.stand!=='fehlt')return;return karte({zeichen:'mikro',titel:'Genauer zuhören',text:'Ich verstehe Sie auch so. Genauer geht es mit einem Sprachpaket von Apple, das dieses Gerät einmal lädt. Wie groß es ist, nennt Apple vorher nicht. Ohne Ihr Ja lade ich nichts.',tasten:[['Ja, laden','',()=>tu('ohr.paket',{laden:true}).then(r=>r.stand==='da')],['Nicht laden',false]]})}
 
- const SCHRITTE={verstand:()=>denken(),mikrofon:()=>freigeben('mikrofon'),mitteilungen:()=>freigeben('mitteilungen'),kalender:()=>freigeben('kalender'),kontakte:()=>freigeben('kontakte'),...(mac?{}:{kurzbefehl,gesundheit:()=>freigeben('gesundheit')}),daten:uebernehmen};
+ /* iPhone: Über anderen Apps darf keine App von selbst erscheinen. Bild-in-Bild geht, wenn der Nutzer es will, und nur beim Verlassen. */
+ async function schweben(){const s=await tu('fenster.schweben').catch(()=>null);if(!s?.moeglich)return;return karte({zeichen:'weit',titel:'Über anderen Apps',text:'„Hey Ion“ wirkt auch gesperrt und in anderen Apps, solange ich einmal geöffnet wurde und weiterlaufe. Ganz ausgeschaltet hört ein iPhone nichts. Möchten Sie mich dabei sehen? Dann schwebe ich als kleines Fenster mit, sobald Sie mich verlassen.',tasten:[['Ja, mitschweben',true,()=>tu('fenster.schweben',{an:true}).then(()=>true)],['Nein, nur hören',false,()=>tu('fenster.schweben',{an:false}).then(()=>false)]]})}
+
+ async function willkommen(){let an=mac?await tu('anmeldung.start').then(r=>r.an,()=>null):null;
+  await karte({zeichen:'kern',titel:'Ich bin Ion',text:mac?'Ihr Assistent auf diesem Mac. Auf „Hey Ion“ erscheine ich unten rechts, egal was gerade offen ist, und verschwinde danach wieder. Damit ich da bin, wenn Sie ihn anschalten, starte ich mit dem Mac. Noch ein paar kurze Fragen.':'Ihr Assistent auf diesem iPhone. Noch ein paar kurze Fragen, dann bin ich bereit.',mitte:an==null?null:schalter('Mit dem Mac starten',an,v=>tu('anmeldung.start',{an:v}).catch(still)),tasten:[['Los geht’s',true]]})}
+
+ const SCHRITTE={verstand:()=>denken(),mikrofon:()=>freigeben('mikrofon'),paket,mitteilungen:()=>freigeben('mitteilungen'),kalender:()=>freigeben('kalender'),kontakte:()=>freigeben('kontakte'),...(mac?{}:{schweben,kurzbefehl,gesundheit:()=>freigeben('gesundheit')}),daten:uebernehmen};
  const einrichten=nur=>laeuft??=(async()=>{try{versuch(()=>halt());
    /* Karten brauchen Platz: Der Mac startet sonst in der kleinen Form */
    if(mac)versuch(()=>typeof formSetzen==='function'?formSetzen('gross',true):tu('fenster.form',{form:'gross'}).catch(still));

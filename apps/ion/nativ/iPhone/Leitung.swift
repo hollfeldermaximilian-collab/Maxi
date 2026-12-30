@@ -29,6 +29,8 @@ final class Leitung {
 
     let ion: Ion, seite: Seite
     let kurzbefehl: Kurzbefehldienst
+    let schweben: Schwebefenster
+    private let aktivitaet: Aktivitaetsdienst
     private let dienste: [AnyObject]
     private(set) var vorn = false
     private var ruhig: Task<Void, Never>?
@@ -38,7 +40,11 @@ final class Leitung {
         let ion = Ion(art: "iphone"), h = ion.huelle
         self.ion = ion
         kurzbefehl = Kurzbefehldienst(h)
-        dienste = [Oeffner(h), Rufdienst(h, kurzbefehl), Postdienst(h), Gesundheit(h, ion.freigaben), Haus(h, ion.freigaben)]
+        let wache = Gespraechswache(h), aktivitaet = Aktivitaetsdienst(ion, wache), schirm = Bildschirmdienst(h)
+        schweben = Schwebefenster(ion, wache)
+        self.aktivitaet = aktivitaet
+        schirm.beiWechsel = { [weak aktivitaet] in aktivitaet?.zeige(ruf: false) }
+        dienste = [Oeffner(h), Rufdienst(h, kurzbefehl), Postdienst(h), Gesundheit(h, ion.freigaben), Haus(h, ion.freigaben), wache, schirm]
         #if DEBUG
         // Für Bilder aus dem Simulator: die Einrichtung überspringen.
         seite = ion.oeffneSeite(zusatz: CommandLine.arguments.contains("--eingerichtet") ? "localStorage.setItem('ion.eingerichtet','1');" : "")
@@ -63,6 +69,8 @@ final class Leitung {
         ion.starte()
         ion.tag.angegangen()
         kurzbefehl.wiederDa()
+        schweben.kommtNachVorn()
+        aktivitaet.beginne()
     }
     /// Solange das Mikrofon offen ist, lässt iOS die App im Hintergrund laufen, und „Hey Ion“ wirkt auch bei gesperrtem iPhone.
     /// Ist das abgeschaltet oder Ion stumm, läuft nur ein begonnenes Gespräch zu Ende; danach schläft die App.
@@ -108,7 +116,22 @@ final class Leitung {
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.zu, content: i, trigger: nil)) { _ in s.signal() }
             _ = s.wait(timeout: .now() + 1)
         }
+        Aktivitaetsdienst.raeumeWeg()
         ion.beende()
+    }
+
+    /// Ein Bild aus einem Kurzbefehl, meist ein Bildschirmfoto. Die offene App bleibt vorn, Ion antwortet mit der Stimme.
+    /// Wartet, bis die Antwort gesprochen ist, denn so lange lässt iOS die Aktion laufen.
+    func zeige(_ bild: Data, _ frage: String) async {
+        if !vorn { seite.imHintergrund = true; gerufen() }
+        var beginnt = false, fertig = false
+        let nummer = ion.huelle.hoere { n, _ in if n == "stimme.beginnt" { beginnt = true } else if n == "stimme.ende", beginnt { fertig = true } }
+        defer { ion.huelle.hoereNicht(nummer) }
+        ion.huelle.melde("bildschirm.foto", ["bild": .text("data:image/jpeg;base64," + bild.base64EncodedString()), "frage": .text(frage)])
+        for i in 0..<1200 where !fertig {
+            if i == 450, !beginnt { try? await ion.mitteiler.plane("bild", "Ion", "Auf das Bild kam ich im Hintergrund nicht zu einer Antwort. Öffnen Sie mich bitte und zeigen Sie es mir noch einmal.", nil); return }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
     }
 
     /// Als hätte der Nutzer „Hey Ion, …“ gesagt.
@@ -137,7 +160,7 @@ final class Szene: UIResponder, UIWindowSceneDelegate {
         guard let s = s as? UIWindowScene else { return }
         let f = UIWindow(windowScene: s)
         f.backgroundColor = UIColor(named: "Grund")
-        f.rootViewController = Buehne(Leitung.eine.seite)
+        f.rootViewController = Buehne(Leitung.eine.seite, dahinter: Leitung.eine.schweben.ansicht)
         f.makeKeyAndVisible()
         window = f
         nimm(o.urlContexts)
@@ -154,16 +177,21 @@ final class Szene: UIResponder, UIWindowSceneDelegate {
 
 /// Die Seite füllt den ganzen Schirm; Ränder und Tastatur berücksichtigt sie selbst.
 final class Buehne: UIViewController {
-    private let seite: Seite
+    private let seite: Seite, dahinter: UIView
     private var farbe: NSKeyValueObservation?
     private var hell = false
 
-    init(_ s: Seite) { seite = s; super.init(nibName: nil, bundle: nil) }
+    init(_ s: Seite, dahinter d: UIView) { (seite, dahinter) = (s, d); super.init(nibName: nil, bundle: nil) }
     required init?(coder: NSCoder) { nil }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(named: "Grund")
+        dahinter.frame = CGRect(x: 0, y: 0, width: 180, height: 225)
+        dahinter.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        dahinter.autoresizingMask = [.flexibleTopMargin, .flexibleBottomMargin, .flexibleLeftMargin, .flexibleRightMargin]
+        dahinter.isUserInteractionEnabled = false
+        view.addSubview(dahinter)
         seite.ansicht.frame = view.bounds
         seite.ansicht.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(seite.ansicht)

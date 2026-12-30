@@ -28,7 +28,7 @@ final class Leitung: NSObject, NSApplicationDelegate {
         self.ion = ion
         fenster = Fenster(h)
         kuerzel = Kuerzel()
-        dienste = [Bildschirm(h, ion.freigaben), Programmdienst(h), Postdienst(h), Musikdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h)]
+        dienste = [Bildschirm(h, ion.freigaben), Programmdienst(h), Bediendienst(h, ordner), Postdienst(h), Musikdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h)]
         #if PRUEFUNG
         Selbsttest.sperre(h)
         #endif
@@ -40,6 +40,11 @@ final class Leitung: NSObject, NSApplicationDelegate {
         fenster.nimm(seite, schon ? .klein : .gross)
         ion.mitteiler.sichtbar = { [weak self] in self?.fenster.wirdGesehen ?? false }
         ion.mitteiler.beiTippen = { [weak self] _ in self?.fenster.zeige(.gross) }
+
+        fenster.spricht = { ion.stimme.spricht }
+        h.hoere { [weak self] name, _ in
+            if name == "ohr.ruf" { self?.fenster.rufe() } else if name == "stimme.beginnt" { self?.fenster.meldeSich() }
+        }
 
         leiste = Menueleiste(ion, fenster, kuerzel)
         kuerzel.stelle(.sprich) { [weak self] in self?.sprich() }
@@ -54,7 +59,7 @@ final class Leitung: NSObject, NSApplicationDelegate {
 
     /// Tastenkürzel und Menüleiste: Ion zeigen und hinhören.
     @objc func sprich() {
-        fenster.zeigeWieder()
+        fenster.rufe()
         ion.huelle.melde("taste.sprich")
     }
 
@@ -64,7 +69,7 @@ final class Leitung: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ n: Notification) { ion?.beende() }
 
     @objc func grossesFenster() { fenster.zeige(.gross) }
-    @objc func kleinesFenster() { fenster.zeige(.klein) }
+    @objc func kleinesFenster() { fenster.zeigeKleinUndBleib() }
 
     #if PRUEFUNG
     private static let pruefzusatz = Selbsttest.zusatz
