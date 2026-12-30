@@ -372,7 +372,10 @@ const REGIE=(()=>{
   if(j){const n=schlicht(nameVon(j)).replace(/^(?:der|die|das|ein|eine|einen) /,'').replace(/[\\^$.*+?()[\]{}|/]/g,'\\$&');if(n.length>2)s=s.replace(new RegExp(`(?<!\\p{L})(?:den|die|das|dem|der|diese[nsrm]?) ${n}(?!\\p{L})`,'u'),'es')}
   /* „ihn“ ist immer die Form, „den“ nur, wenn danach kein Hauptwort kommt */
   s=s.replace(/^(\p{L}+(?: dir)?) (?:ihn|sie|dies|dieses)(?= |$)/u,'$1 es').replace(/^(\p{L}+(?: dir)?) (?:das|den|die)(?= |$)(?= (?:um|auf|durch|ein|an|ab|los|auseinander|zusammen|größer|kleiner|fest|weg|normal|riesig|fallen|explodieren|wieder|quer|längs|waagerecht|in|aus|als|im|von (?!vorhin|eben|gerade)|noch|etwas|viel|ganz|klein|halb|nur|daneben|(?:hell|dunkel)?(?:rot|blau|grün|gelb|golden|silbern|schwarz|weiß|lila|rosa|pink|orange|türkis|grau|braun))(?: |$)|$)/u,'$1 es');
-  const x={s,roh,j,d:j?.daten,gemeint},geh=L=>{for(const[r,f]of L){const m=s.match(r);if(!m)continue;const a=f(m,x);if(a!==undefined)return a}};let a=geh(IMMERDA);if(a!==undefined)return a;
+  const x={s,roh,j,d:j?.daten,gemeint},geh=L=>{for(const[r,f]of L){const m=s.match(r);if(!m)continue;const a=f(m,x);if(a!==undefined)return a}};
+  /* Szenen, die ihre Größe (mal) oder ihre Schritte (Schieber „Schritt …“) selbst führen, antworten darauf auch selbst */
+  if(j?.form==='szene'&&(j.daten.mal!=null&&/(?<!\p{L})(?:größer|kleiner|vergrößern|verkleinern|näher|ran|rein|raus|weiter weg|originalgröße|normal groß)(?!\p{L})/u.test(s)||/^(?:schritt|stufe|schicht)/i.test(j.daten.regler?.name||'')&&/(?:schritt|stufe|schicht) (?:zurück|weiter)|^(?:zurück|weiter)$/.test(s)))return;
+  let a=geh(IMMERDA);if(a!==undefined)return a;
   if(!j){if(h.jetzt&&h.jetzt.form!=='wirbel'){if(NURKOERPER.test(s))return offeneKarte()?'Eine Karte hat kein Inneres. Das geht mit allem, was einen Körper hat.':undefined;if(/^(?:friere? es ein|einfrieren|halte? es an)$/.test(s))return TU.frier();if(K.eis&&/^(?:weiter|taue? es auf|auftauen)$/.test(s))return TU.frier(false);if(/^(?:zeige? )?(?:es )?(?:nur blau|als hologramm|ohne farben?)$/.test(s)&&K.seite){Object.assign(K.wirk,{ton:1,tonS:1});return'Nur noch Licht.'}if(/^(?:zeige? )?(?:es )?(?:in )?(?:den )?(?:original|echten) ?farben$/.test(s)&&K.wirk.tonS){K.wirk.tonS=0;return'In den echten Farben.'}}return}
   if(s.split(' ').length>12)return;
   if(j.daten.museum&&(a=geh(MUSEUM))!==undefined)return a;
