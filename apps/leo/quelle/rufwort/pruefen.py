@@ -2,12 +2,13 @@
 python -I pruefen.py <Arbeitsordner> rufe|saetze|rede <wahl|pruefen> <ruf.so> <ruf.bin>     rechnen und die Rohwerte ablegen
 python -I pruefen.py <Arbeitsordner> zeigen <wahl|pruefen> <Rohwert,Rohwert,…>              auswerten; 0 ist die Schwelle in ruf.bin
 ruf.so: gcc -O3 -ffast-math -march=x86-64-v2 -shared -fPIC -o ruf.so ruf.c                  Stimmen und Aufnahmen des Teils „pruefen“ kamen beim Lernen nicht vor."""
-import sys, os, ctypes, time, threading, numpy as np
+import sys, os, re, ctypes, time, threading, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mischen as Mi, reihen as Re
 R, TAKT = 16000, 1280; ORTE = ['klar', 'zimmer', 'klasse', 'musik', 'laut']
-ARTEN = ['„Hey Ion“ allein, künstliche Stimmen', '„Hey Ion“ mit Befehl, künstliche Stimmen', '„Hey Ion“, zusammengesetzt aus echten Aufnahmen']
-GEFRAGT = ['hey john', 'hey ihr', 'hey leon', 'schon', 'davon', 'million', 'pension', 'hi tom', 'ich habe mit ion geredet']
+ARTEN = ['„Hey Leo“ allein, künstliche Stimmen', '„Hey Leo“ mit Befehl, künstliche Stimmen', 'echtes „Hey“ und künstliches „Leo“, gefügt', 'echtes „Hey“ und echtes „Leo“ (nur drei Aufnahmen), gefügt']
+GEFRAGT = ['leo', 'der leo', 'hallo leo', 'hey leute', 'hey, geht los', 'hey levi', 'hey lena', 'hey, leiser bitte', 'galileo', 'video']
+NACHBARN = {'„Hey Leon …“': r'hey,? leon\b', '„Hey Leonie …“': r'hey,? leonie\b', '„Hey Theo …“': r'hey,? theo\b', '„Hey Leonard/Leopold/Leonora“': r'hey,? leo(nard|pold|nora|nardo|nor)\b', '„Hey Lea“': r'hey,? leah?\b', '„Hey Neo/Cleo/Rio/Mio/Deo“': r'hey,? (neo|cleo|rio|mio|deo|geo|timeo)\b'}      # echte Vornamen, die den Ruf am ehesten auslösen
 
 
 class Kern:
@@ -47,7 +48,7 @@ def reden(D, teil): return [x for i, x in enumerate(Re.reden(D, teil)) if teil =
 
 def rufe(D, teil, k, K, r):
     """jeder Ruf in klarer Umgebung und jeder vierte an jedem anderen Ort"""
-    L = [(x, n, 0) for x, _, n in Re.kunst(D, teil, 'positiv')] + [(x, n, 1) for x, _, n in Re.kunst(D, teil, 'anrede')] + [(x, n, 2) for x, _, n in Re.echte(D, teil)]; hoch = np.full((len(L), 5), np.nan); spaet = np.zeros(len(L)); vor = 1.4
+    L = [(x, n, 0) for x, _, n in Re.kunst(D, teil, 'positiv')] + [(x, n, 1) for x, _, n in Re.kunst(D, teil, 'anrede')] + [(x, n, 2 + ('beides' in t)) for x, t, n in Re.echte(D, teil)]; hoch = np.full((len(L), 5), np.nan); spaet = np.zeros(len(L)); vor = 1.4
     for i, (x, n, a) in enumerate(L):
         for o, ort in enumerate(ORTE):
             if o and (i + o) % 4: continue
@@ -86,6 +87,8 @@ def zeigen(D, teil, schwellen):
         for a, name in enumerate(ARTEN): print(f'  {name} ({(art == a).sum()}): ' + ', '.join(f'{o} {q(t[(art == a) & ~np.isnan(h[:, i]), i])}' for i, o in enumerate(ORTE)))
         print('  je Stimme, klar: ' + ', '.join(f'{s} {q(t[stimme == s, 0])}' for s in sorted(set(stimme)))); g = (art != 1) & t[:, 0]; print(f"  Meldung nach dem Ende des Rufs: in der Mitte {np.median(m['rufe']['spaet'][g]):.2f} s, in 95 % bis {np.quantile(m['rufe']['spaet'][g], .95):.2f} s") if g.any() else None
         w = H['hart']; print(f'  gemeine Sätze: {q(w > th)} lösen aus; verlangt: ' + ', '.join(f'„{a}“ {(w[text == a] > th).sum()}/{(text == a).sum()}' for a in GEFRAGT)); s = sorted(((np.mean(w[text == a] > th), (w[text == a] > th).sum(), (text == a).sum(), a) for a in set(text)), reverse=True); print('  am häufigsten: ' + ', '.join(f'{a} {n}/{z}' for p, n, z, a in s if n > 1)[:700])
+        for name, m_ in NACHBARN.items(): x = np.array([bool(re.match(m_, a)) for a in text]); print(f'    {name}: {q(w[x] > th)} von {x.sum()}')
+        x = np.array([bool(re.match(r'hey,? (leon|leonie|theo)\b', a)) for a in text]); print(f'    Leon, Leonie und Theo zusammen: {q(w[x] > th)} von {x.sum()}; je Stimme: ' + ', '.join(f"{s} {q(w[x & (H['wer'] == s)] > th)}" for s in sorted(set(H['wer']))))
         for name, x in (('„hey …“', [a.startswith(('hey', 'hei', 'hallo', 'okay', 'hi ')) for a in text]), ('andere Wörter und Sätze', [not a.startswith(('hey', 'hei', 'hallo', 'okay', 'hi ')) for a in text])): x = np.array(x); print(f'    davon {name}: {q(w[x] > th)} von {x.sum()}')
         e = H['hei'] > th; print(f'  echtes „Hey“ und ein anderes Wort: {q(e)} von {len(e)}: ' + ', '.join(sorted({str(a) for a in H['heitext'][e]}))[:300])
         for n, w in m['rede'].items(): std = len(w) * .08 / 3600; c = meldungen(w, th); print(f'  {n}: {c} in {std:.1f} h = {c / std:.2f} je Stunde (zu 95 % höchstens {grenze(c) / std:.2f})')
