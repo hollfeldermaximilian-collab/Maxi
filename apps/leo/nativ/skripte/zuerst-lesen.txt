@@ -1,0 +1,19 @@
+Leo, private Testversion
+
+Diese App ist nicht von Apple beglaubigt. macOS sperrt sie deshalb beim ersten Mal. So öffnen Sie sie:
+
+1. Leo in den Ordner „Programme“ ziehen.
+2. Leo dort doppelklicken. macOS meldet, dass die App nicht geöffnet wurde. Auf „Fertig“ klicken, nicht auf „In den Papierkorb legen“.
+3. Systemeinstellungen öffnen, „Datenschutz & Sicherheit“, ganz nach unten zu „Sicherheit“.
+   Dort steht Leo. Auf „Dennoch öffnen“ klicken. Der Knopf ist etwa eine Stunde lang da.
+4. Noch einmal bestätigen, mit Touch ID oder dem Kennwort des Macs.
+
+Danach startet Leo wie jede andere App. Das alles ist nur einmal je Fassung nötig.
+
+Beim ersten Start stellt Leo ein paar kurze Fragen: Start mit dem Mac, Mikrofon, womit es denken soll (Claude Code oder ein eigener
+API-Schlüssel) und Ihr Lied zum Hochfahren. Jede lässt sich überspringen, auch ohne Lied läuft alles. Nach Kalender, Kontakten und
+Mitteilungen fragt es erst, wenn Sie etwas davon brauchen. Die Stimme und „Hey Leo“ liegen bei, zum Verstehen nimmt es die
+Spracherkennung des Macs. Leo lädt nichts von selbst nach.
+
+Mit jeder neuen Testversion fragt macOS erneut nach Mikrofon, Bildschirm und Bedienungshilfen. Steht Leo dort schon in der Liste und es
+geht trotzdem nicht: den alten Eintrag mit „–“ entfernen und Leo neu erlauben.
