@@ -41,10 +41,10 @@ REGELN.unshift([/^(?:mache?|stelle?) (?:dich|das fenster) (?:bitte |mal |jetzt |
 
 /* ---- Eigene App: auf Zuruf da, danach wieder weg ---- Der Mac zeigt ihn in einer Ecke, das iPhone auf Wunsch als schwebendes Fenster und auf dem Sperrbildschirm.
    Wann das Gespräch vorbei ist, weiß nur die Seite. Sie sagt es der Hülle bei jeder Änderung und als Lebenszeichen alle halbe Minute. */
-const APPLAGE={alt:'',zeit:0,offen:[],ecke:null,schweben:null,aktiv:null,schirm:null,paket:null},NURMAC=was=>huelle?`${was} geht nur auf dem Mac. iOS lässt das keine App.`:NURAPP(was);
+const APPLAGE={alt:'',zeit:0,offen:[],ecke:null,schweben:null,aktiv:null,schirm:null,paket:null,lied:null},NURMAC=was=>huelle?`${was} geht nur auf dem Mac. iOS lässt das keine App.`:NURAPP(was);
 function lageMelden(neu){const z=phase(),o={z,dabei:!!dabei(),wartet:'a'in B||!!dialog},k=JSON.stringify(o),n=Date.now();if(neu!==true&&k===APPLAGE.alt&&(z==='ruhe'||n-APPLAGE.zeit<3e4))return;if(z==='hoert'&&!APPLAGE.alt.includes('"hoert"'))offenHolen();APPLAGE.alt=k;APPLAGE.zeit=n;huelle.tu('fenster.lage',o).catch(()=>{})}
 const offenHolen=()=>{if(kannHuelle('programm.offen'))huelle.tu('programm.offen').then(l=>{APPLAGE.offen=l||[]}).catch(()=>{})};
-const appStand=()=>Promise.all([['ecke','fenster.ecke'],['schweben','fenster.schweben'],['aktiv','aktivitaet.stand'],['schirm','bildschirm.stand'],['paket','ohr.paket']].map(async([k,n])=>{if(kannHuelle(n))APPLAGE[k]=await huelle.tu(n).catch(()=>null)})).then(fensterFeld);
+const appStand=()=>Promise.all([['ecke','fenster.ecke'],['schweben','fenster.schweben'],['aktiv','aktivitaet.stand'],['schirm','bildschirm.stand'],['paket','ohr.paket'],['lied','auftakt.lied']].map(async([k,n])=>{if(kannHuelle(n))APPLAGE[k]=await huelle.tu(n).catch(()=>null)})).then(fensterFeld);
 const appStell=(k,n,a)=>huelle.tu(n,a).then(r=>{APPLAGE[k]=r;fensterFeld();return r});
 const teilen=()=>appStell('schirm','bildschirm.teilen',{}).then(r=>r.laeuft?'Ich sehe hin, wenn Sie mich darum bitten, und nur dann.':'Die Übertragung läuft noch nicht. Tippen Sie auf das Zeichen und dann auf „Übertragung starten“.');
 function appZeilen(knopf){const w=APPLAGE,L=[],aus=e=>toast(e.message),ecken=['unten rechts','unten links','oben links','oben rechts'];
@@ -53,7 +53,11 @@ function appZeilen(knopf){const w=APPLAGE,L=[],aus=e=>toast(e.message),ecken=['u
  if(w.aktiv)L.push(knopf('Auf dem Sperrbildschirm zeigen',!w.aktiv.an?'aus':w.aktiv.erlaubt?'ein':'in iOS abgeschaltet',()=>appStell('aktiv','aktivitaet.stand',{an:!w.aktiv.an}).catch(aus)));
  if(w.schirm)L.push(knopf('Bildschirm mit mir teilen',w.schirm.laeuft?'läuft':'aus',()=>teilen().then(toast,aus)));
  /* Von selbst wird nichts geladen: erst die Zeile, dann ein eigenes Ja */
- if(/fehlt|laedt/.test(w.paket?.stand))L.push(knopf('Genauer zuhören',w.paket.stand==='laedt'?'lädt …':'Sprachpaket laden',()=>{if(w.paket.stand==='fehlt')toast('Dafür lädt dieses Gerät einmal ein Sprachpaket von Apple. Die Größe nennt Apple vorher nicht.','Laden',paketLaden,15e3)}));return L}
+ if(/fehlt|laedt/.test(w.paket?.stand))L.push(knopf('Genauer zuhören',w.paket.stand==='laedt'?'lädt …':'Sprachpaket laden',()=>{if(w.paket.stand==='fehlt')toast('Dafür lädt dieses Gerät einmal ein Sprachpaket von Apple. Die Größe nennt Apple vorher nicht.','Laden',paketLaden,15e3)}));
+ if(w.lied)L.push(knopf('Auftaktlied',w.lied.eigenes?'anderes wählen …':'wählen …',()=>liedStell('waehlen').then(toast,e=>e.code==='abgebrochen'?0:aus(e))),...(w.lied.eigenes?[knopf('Auftaktlied entfernen','',()=>liedStell('weg').then(toast,aus))]:[]));
+ L.push(knopf('Weitere Erlaubnisse','Kalender, Kontakte …',()=>einrichtung('mehr')));return L}
+/* Der Auftakt merkt sich sein Lied. Nach dem Wechsel soll er es neu holen. */
+const liedStell=tun=>appStell('lied','auftakt.lied',{tun}).then(r=>{if(typeof auftaktKlang==='function')auftaktKlang.neu?.();return r.eigenes?'Zum Hochfahren spiele ich ab jetzt Ihr Lied.':r.da?'Es gilt wieder das beigelegte Lied.':'Das Lied ist weg. Ich fahre still hoch.'});
 function paketLaden(){APPLAGE.paket={stand:'laedt'};fensterFeld();return appStell('paket','ohr.paket',{laden:true}).then(r=>toast(r.stand==='da'?'Das Sprachpaket ist da. Ab jetzt höre ich genauer.':'Das Sprachpaket ist noch nicht da.'),e=>{APPLAGE.paket={stand:'fehlt'};fensterFeld();toast(e.message)})}
 const APPTEXT=()=>APPLAGE.schweben?.an?'Das schwebende Fenster kommt, sobald Sie mich verlassen. Aus dem Hintergrund heraus aufgehen darf es auf dem iPhone nicht.':'';
 /* Ein Bildschirmfoto aus einem Kurzbefehl. Die Frage dazu kommt von dort, sonst gilt die übliche. */

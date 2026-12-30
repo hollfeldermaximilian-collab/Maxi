@@ -17,6 +17,8 @@ public final class Mitteiler: NSObject {
         amt.delegate = self
         h.biete("mitteilung.planen") { [self] a in
             let id = try a.pflicht("id", "eine Kennung")
+            // Der erste Wecker oder Timer ist der Augenblick, in dem die Frage einen Sinn hat. Nur solange Ion zu sehen ist.
+            if sichtbar(), await stand() == "offen" { _ = await frage() }
             try await plane(id, a.feld("titel") ?? "Ion", a.feld("text") ?? "", a.zeit("zeit"))
             return ["id": .text(id)]
         }

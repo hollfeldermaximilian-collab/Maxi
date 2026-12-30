@@ -82,7 +82,7 @@ enum Selbsttest {
 
             // Brücke
             let kann = (await js("return [...__ionHuelle.kann]") as? [String]) ?? []
-            let soll = ["ablage.setze", "abgleich.stand", "adresse.oeffnen", "anmeldung.start", "bildschirm.sehen", "bildschirm.vorne", "datei.oeffnen", "datei.suchen", "erinnerungen.anlegen", "erinnerungen.erledigen", "erinnerungen.lesen", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "mail.entwurf", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "programm.fenster", "programm.offen", "programm.oeffnen", "programm.schliessen", "programm.vorn", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zwischenablage.lesen", "zwischenablage.schreiben"]
+            let soll = ["ablage.setze", "abgleich.stand", "adresse.oeffnen", "anmeldung.start", "auftakt.lied", "bildschirm.sehen", "bildschirm.vorne", "datei.oeffnen", "datei.suchen", "erinnerungen.anlegen", "erinnerungen.erledigen", "erinnerungen.lesen", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "mail.entwurf", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "programm.fenster", "programm.offen", "programm.oeffnen", "programm.schliessen", "programm.vorn", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zwischenablage.lesen", "zwischenablage.schreiben"]
             punkt("Alle Aufrufe der Absprachen sind da", soll.allSatisfy(kann.contains), soll.filter { !kann.contains($0) }.joined(separator: " "))
             punkt("Home fehlt auf dem Mac", !kann.contains { $0.hasPrefix("haus.") })
             punkt("Aufruf und Antwort", (await js("const s=await __ionHuelle.tu('system.stand');return typeof s.netz==='string'&&Array.isArray(s.kopfhoerer)")) as? Bool == true)
@@ -162,11 +162,25 @@ enum Selbsttest {
             if let p = await l.ion.stimme.probe("Guten Morgen. Heute wird es in Köln sonnig, bei höchstens achtzehn Grad. Um zehn Uhr haben Sie einen Termin.") {
                 punkt("Rechnet schneller, als gesprochen wird", p.dauer < Double(p.ton.count) / p.rate, String(format: "%.1f s Ton in %.1f s", Double(p.ton.count) / p.rate, p.dauer), streng: !langsam)
                 schreibe(p.ton, p.rate, ordner.appending(path: "stimme.wav"))
+                await lied(l, js)
             }
             if fotos { await skripte() }
             await fehler(js)
             schluss(l)
         }
+    }
+
+    /// Auftaktlied: ohne geht es auch, übernommen kommt es bei der Seite an und lässt sich entziffern, entfernt ist es wieder weg. Als Lied dient die eben gerechnete Probe.
+    private static func lied(_ l: Leitung, _ js: (String) async -> Any?) async {
+        let hole = "const r=await fetch('klang/auftakt.mp3');if(!r.ok)return 'keins';const b=await new OfflineAudioContext(2,1,44100).decodeAudioData(await r.arrayBuffer());return b.duration>1?'da':'leer'"
+        let ohne = await js(hole) as? String
+        punkt("Ohne Auftaktlied sagt er es, und alles läuft weiter", ohne == "keins", ohne)
+        do { try Auftaktlied.uebernimm(ordner.appending(path: "stimme.wav")) } catch { punkt("Auftaktlied übernehmen", false, IonFehler.aus(error).satz) }
+        let mit = await js(hole) as? String, stand = try? await l.ion.huelle.tu("auftakt.lied")
+        punkt("Gewähltes Auftaktlied kommt bei der Seite an", mit == "da" && stand?["eigenes"].alsJa == true, mit)
+        _ = try? await l.ion.huelle.tu("auftakt.lied", ["tun": "weg"])
+        let danach = await js(hole) as? String
+        punkt("und lässt sich wieder entfernen", danach == "keins", danach)
     }
 
     private static func fehler(_ js: (String) async -> Any?) async {

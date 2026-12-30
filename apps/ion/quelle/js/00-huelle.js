@@ -180,11 +180,18 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
  async function willkommen(){let an=mac?await tu('anmeldung.start').then(r=>r.an,()=>null):null;
   await karte({zeichen:'kern',titel:'Ich bin Ion',text:mac?'Ihr Assistent auf diesem Mac. Auf „Hey Ion“ erscheine ich unten rechts, egal was gerade offen ist, und verschwinde danach wieder. Damit ich da bin, wenn Sie ihn anschalten, starte ich mit dem Mac. Noch ein paar kurze Fragen.':'Ihr Assistent auf diesem iPhone. Noch ein paar kurze Fragen, dann bin ich bereit.',mitte:an==null?null:schalter('Mit dem Mac starten',an,v=>tu('anmeldung.start',{an:v}).catch(still)),tasten:[['Los geht’s',true]]})}
 
- const SCHRITTE={verstand:()=>denken(),mikrofon:()=>freigeben('mikrofon'),paket,mitteilungen:()=>freigeben('mitteilungen'),kalender:()=>freigeben('kalender'),kontakte:()=>freigeben('kontakte'),...(mac?{}:{schweben,kurzbefehl,gesundheit:()=>freigeben('gesundheit')}),daten:uebernehmen};
+ /* Das Lied zum Hochfahren kommt vom Nutzer. Ohne läuft alles genauso, nur still. */
+ async function lied(){const s=await tu('auftakt.lied').catch(()=>null);if(!s||s.da)return;return karte({zeichen:'musik',titel:'Ihr Lied zum Hochfahren',text:'Einmal am Tag fahre ich mit Bild und Klang hoch. Das Lied dazu wählen Sie. Ich behalte davon nur den Anfang, als Kopie auf diesem Gerät. Ohne Lied geht alles genauso, nur still.',tasten:[['Auftaktlied wählen …','',()=>tu('auftakt.lied',{tun:'waehlen'}).then(r=>r.da)],['Ohne Lied',false]]})}
+
+ /* Kurz anfangen: Was nicht jeder gleich braucht, erfrage ich, wenn es so weit ist. Wer mag, erledigt es hier. */
+ const SPAETER={mitteilungen:()=>freigeben('mitteilungen'),kalender:()=>freigeben('kalender'),kontakte:()=>freigeben('kontakte'),...(mac?{}:{gesundheit:()=>freigeben('gesundheit')}),daten:uebernehmen};
+ async function mehr(gleich){if(gleich!==true&&!await karte({zeichen:'haken',titel:'Das Wichtigste steht',text:'Nach Kalender, Kontakten und Mitteilungen frage ich erst, wenn Sie etwas davon brauchen. Sie können es auch jetzt erledigen.',tasten:[['Fertig',false],['Jetzt erledigen',true]]}))return;for(const s of Object.values(SPAETER))await s()}
+
+ const SCHRITTE={mikrofon:()=>freigeben('mikrofon'),paket,verstand:()=>denken(),...(mac?{}:{schweben,kurzbefehl}),lied,mehr};
  const einrichten=nur=>laeuft??=(async()=>{try{versuch(()=>halt());
    /* Karten brauchen Platz: Der Mac startet sonst in der kleinen Form */
    if(mac)versuch(()=>typeof formSetzen==='function'?formSetzen('gross',true):tu('fenster.form',{form:'gross'}).catch(still));
-   if(nur){punkte=[0,1];return await(nur==='kopplung'?koppeln():nur==='verstand'?denken(true):SCHRITTE[nur]?SCHRITTE[nur]():FREI[nur]?freigeben(nur):null)}
+   if(nur){punkte=[0,1];return await(nur==='kopplung'?koppeln():nur==='verstand'?denken(true):nur==='mehr'?mehr(true):SCHRITTE[nur]?SCHRITTE[nur]():SPAETER[nur]?SPAETER[nur]():FREI[nur]?freigeben(nur):null)}
    const S=Object.values(SCHRITTE);punkte=[0,S.length+1];await willkommen();for(const s of S){punkte[0]++;await s()}
    leg('eingerichtet',1);const hoert=(await tu('freigabe.stand').catch(()=>({}))).mikrofon==='erlaubt';versuch(()=>antworte(hoert?'Ich bin bereit. Sagen Sie „Hey Ion“, wenn Sie mich brauchen.':'Ich bin bereit. Tippen Sie mich an, wenn Sie mich brauchen.'))}
   finally{zuKarte();laeuft=null;versuch(()=>zeigAlles())}})();

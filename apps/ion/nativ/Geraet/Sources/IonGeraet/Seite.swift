@@ -200,14 +200,14 @@ private final class Lader: NSObject, WKURLSchemeHandler {
         a.didFinish()
     }
 
-    /// Die Aufnahme zum Hochfahren. Sie liegt nur bei, wenn sie beim Bauen da war; ohne sie läuft der Auftakt stumm.
+    /// Das Lied zum Hochfahren, immer unter derselben Adresse. Ist keins da, sagt es das, und der Auftakt läuft stumm.
     private static let klang = "/klang/auftakt.mp3"
     private func liefereKlang(_ a: any WKURLSchemeTask, _ u: URL) {
-        guard let d = try? Data(contentsOf: ordner.appending(path: "klang/auftakt.mp3"), options: .mappedIfSafe) else { return fehlt(a) }
+        guard let lied = Auftaktlied.datei(ordner), let d = try? Data(contentsOf: lied, options: .mappedIfSafe) else { return fehlt(a) }
         do {
             // Als Musikstück geladen, holt der Browserkern erst ein kleines Teilstück und dann den Rest.
             let teil = try Teilstueck.lies(a.request.value(forHTTPHeaderField: "Range"), von: d.count), inhalt = teil.map { d.subdata(in: $0) } ?? d
-            var kopf = ["Content-Type": "audio/mpeg", "Content-Length": String(inhalt.count), "Accept-Ranges": "bytes", "Cache-Control": "no-store"]
+            var kopf = ["Content-Type": lied.pathExtension == "wav" ? "audio/wav" : "audio/mpeg","Content-Length": String(inhalt.count), "Accept-Ranges": "bytes", "Cache-Control": "no-store"]
             if let teil { kopf["Content-Range"] = "bytes \(teil.lowerBound)-\(teil.upperBound - 1)/\(d.count)" }
             a.didReceive(HTTPURLResponse(url: u, statusCode: teil == nil ? 200 : 206, httpVersion: "HTTP/1.1", headerFields: kopf)!)
             a.didReceive(inhalt)

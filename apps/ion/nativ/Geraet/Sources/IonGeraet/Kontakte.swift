@@ -11,6 +11,8 @@ public final class Kontaktdienst {
 
     public init(_ h: Huelle) {
         h.biete("kontakte.suchen") { [self] a in
+            // Gefragt wird, sobald ein Name gebraucht wird, nicht schon beim Einrichten.
+            if a.feld("name") != nil, Self.stand() == "offen" { _ = await frage() }
             guard Self.stand() == "erlaubt" else { throw IonFehler.nichtErlaubt("Ich darf Ihre Kontakte noch nicht lesen.") }
             let l = try await lade()
             guard let n = a.feld("name") else { return .liste(l.prefix(3000).map(\.wert)) }

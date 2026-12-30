@@ -65,7 +65,9 @@ public final class Ion {
     /// Erzeugt die Oberfläche. Was danach noch angeboten wird, erfährt sie nicht mehr.
     @discardableResult
     public func oeffneSeite(zusatz: String = "") -> Seite {
-        let s = Seite(huelle, ordner: (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appending(path: "Seite", directoryHint: .isDirectory), zusatz: zusatz)
+        let ordner = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appending(path: "Seite", directoryHint: .isDirectory)
+        Auftaktlied.melde(huelle, seite: ordner)
+        let s = Seite(huelle, ordner: ordner, zusatz: zusatz)
         seite = s
         s.lade()
         return s
