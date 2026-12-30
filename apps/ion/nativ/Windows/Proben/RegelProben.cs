@@ -57,6 +57,19 @@ public class EckeProben
     }
 }
 
+public class AdressProben
+{
+    [Fact]
+    public void LangeMailsGehenUeberDieZwischenablage()
+    {
+        var lang = string.Concat(Enumerable.Repeat("Grüße & mehr. ", 200));
+        Assert.Null(Adressen.Zulang("mailto:a@beispiel.de?subject=Hallo&body=" + Adressen.Kodiert("Kurz.")));
+        Assert.Null(Adressen.Zulang("https://beispiel.de/?body=" + Adressen.Kodiert(lang)));
+        Assert.Equal(("mailto:a@beispiel.de?subject=Hallo%20Welt", lang), Adressen.Zulang("mailto:a@beispiel.de?subject=Hallo%20Welt&body=" + Adressen.Kodiert(lang)));
+        Assert.Equal(("mailto:?subject=x", lang), Adressen.Zulang("mailto:?body=" + Adressen.Kodiert(lang) + "&subject=x"));
+        Assert.Equal(("mailto:a@beispiel.de", lang), Adressen.Zulang("mailto:a@beispiel.de?body=" + Adressen.Kodiert(lang)));
+    }
+}
 public class SucheProben
 {
     [Fact] public void Programme()

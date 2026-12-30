@@ -126,7 +126,7 @@ internal sealed class Leitung : ApplicationContext
             Ende();
         }
     }
-    private static void Oeffne(Uri u) { try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true })?.Dispose(); } catch (System.ComponentModel.Win32Exception e) { Protokoll.Fehler("Adresse", e); } }
+    private static async void Oeffne(Uri u) { try { await Kontaktwege.Oeffne(u.AbsoluteUri, "Dafür ist kein passendes Programm da."); } catch (IonFehler e) { Dialoge.Hinweis("Das lässt sich hier nicht öffnen", e.Satz); } catch (Exception e) { Protokoll.Fehler("Adresse", e); } }
 
     /// <summary>Tastenkürzel und Infobereich: Ion zeigen und hinhören.</summary>
     public void Sprich() { Fenster?.Rufe(); Huelle.Melde("taste.sprich"); }

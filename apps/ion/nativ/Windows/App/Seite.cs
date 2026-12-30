@@ -60,7 +60,7 @@ internal sealed class Seite
         kern.NavigationStarting += (_, a) => { if (Eigen(a.Uri)) return; a.Cancel = true; if (a.IsUserInitiated) Fremd(a.Uri); };
         kern.FrameNavigationStarting += (_, a) => a.Cancel = !(a.Uri.StartsWith("about:", StringComparison.Ordinal) || a.Uri.StartsWith("blob:", StringComparison.Ordinal));
         kern.NewWindowRequested += (_, a) => { a.Handled = true; if (a.IsUserInitiated) Fremd(a.Uri); };
-        kern.LaunchingExternalUriScheme += (_, a) => a.Cancel = true;
+        kern.LaunchingExternalUriScheme += (_, a) => { a.Cancel = true; if (a.IsUserInitiated) Fremd(a.Uri); };
         kern.DownloadStarting += (_, a) => a.Cancel = true;
         // Mikrofon und Kamera laufen nicht über die Seite; auch sonst bekommt sie nichts.
         kern.PermissionRequested += (_, a) => { a.State = CoreWebView2PermissionState.Deny; a.Handled = true; };

@@ -152,11 +152,11 @@ internal sealed class Programmdienst
 
     // ---- Installierte Programme
 
-    private sealed record Eintrag(string[] Namen, string Kennung);
+    internal sealed record Eintrag(string[] Namen, string Kennung);
     private (DateTime Zeit, List<Eintrag> Liste)? bekannt;
 
     /// <summary>Alles, was das Startmenü kennt, auch Apps aus dem Store.</summary>
-    private static Task<List<Eintrag>> Lies() => Nebenbei.Tu(() =>
+    internal static Task<List<Eintrag>> Lies() => Nebenbei.Tu(() =>
     {
         List<Eintrag> l = [];
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application") ?? throw IonFehler.NichtDa("Das Startmenü ist gerade nicht lesbar."))!;

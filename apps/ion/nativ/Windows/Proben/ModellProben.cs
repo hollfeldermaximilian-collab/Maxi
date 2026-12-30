@@ -5,7 +5,7 @@ namespace Ion.Proben;
 
 /// <summary>
 /// Der ganze Weg mit den echten Modellen: Ion spricht einen Satz, das Gehör hört ihn. Läuft nur, wenn ION_PROBE_MODELLE auf einen Ordner mit
-/// <c>stimme/</c>, <c>gehoer/</c>, <c>ruf.bin</c> und dem gebauten Rufkern zeigt. Auf GitHub ist das der Fall.
+/// <c>stimme/</c>, <c>gehoer/</c> und <c>ruf.bin</c> zeigt (<c>bau/Teile</c>, siehe <c>skripte/bausteine.sh</c>). Der Rufkern liegt unter Windows als <c>ruf.dll</c> darüber, sonst als <c>libruf.so</c> darin.
 /// </summary>
 public class ModellProben(ITestOutputHelper aus)
 {
@@ -16,7 +16,7 @@ public class ModellProben(ITestOutputHelper aus)
     static ModellProben()
     {
         if (ordner is null) return;
-        System.Runtime.InteropServices.NativeLibrary.SetDllImportResolver(typeof(Rufkern).Assembly, (n, _, _) => n != "ruf" ? 0 : System.Runtime.InteropServices.NativeLibrary.Load(Path.Combine(ordner, OperatingSystem.IsWindows() ? "ruf.dll" : "libruf.so")));
+        System.Runtime.InteropServices.NativeLibrary.SetDllImportResolver(typeof(Rufkern).Assembly, (n, _, _) => n != "ruf" ? 0 : System.Runtime.InteropServices.NativeLibrary.Load(OperatingSystem.IsWindows() ? Path.GetFullPath(Path.Combine(ordner, "..", "ruf.dll")) : Path.Combine(ordner, "libruf.so")));
     }
     private static float[] Sag(string t) => new Wandler(Band.Rate, Aufnahme.Rate).Nimm([.. new float[8000], .. Saetze.Teile(t).SelectMany(x => Klang.Naht(sprecher.Value.Rede(x.Text, 0, 1, 1, "de"), x.Pause, Band.Rate).Ton), .. new float[Band.Rate * 2]]);
     /// <summary>Etwas Rauschen darunter, wie es jedes Mikrofon hat.</summary>

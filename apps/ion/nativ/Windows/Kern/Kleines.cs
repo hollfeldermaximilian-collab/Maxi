@@ -116,15 +116,9 @@ public static class Adressen
     public static string WhatsApp(Rufnummer n, string text) => n.Art == Rufnummer.Sorte.Normal && n.Waehlbar.StartsWith('+')
         ? $"whatsapp://send?phone={n.Ziffern}" + (text.Length == 0 ? "" : "&text=" + Kodiert(text))
         : throw IonFehler.Fehler("WhatsApp braucht die Nummer mit Landesvorwahl.");
-    /// <summary>Ein Entwurf im Mailprogramm. Gesendet wird er dort von Hand.</summary>
-    public static string Mail(IEnumerable<string> an, string betreff, string text)
-    {
-        var ziele = an.Select(a => a.Trim()).Where(a => a.Length > 0).ToList();
-        foreach (var a in ziele) if (!Regex.IsMatch(a, @"^[^\s@<>?&,;""]+@[^\s@<>?&,;""]+\.[^\s@<>?&,;""]+$")) throw IonFehler.Fehler($"„{a}“ ist keine Mailadresse.");
-        var u = "mailto:" + string.Join(',', ziele.Select(a => Kodiert(a).Replace("%40", "@"))) + "?subject=" + Kodiert(betreff) + "&body=" + Kodiert(text.ReplaceLineEndings("\r\n"));
-        // Windows kürzt längere Adressen stillschweigend. Dann lieber gar nicht als mit halbem Text.
-        return u.Length <= 2000 ? u : throw IonFehler.Fehler("Der Text ist zu lang für einen Entwurf über das Mailprogramm. Ich lege ihn stattdessen gern in die Zwischenablage.");
-    }
+    /// <summary>Ein Mailentwurf, dessen Text nicht in eine Adresse passt: die Adresse ohne ihn und der Text für sich.</summary>
+    public static (string Adresse, string Text)? Zulang(string adresse) => adresse.Length > 2000 && Regex.Match(adresse, @"^(mailto:[^?]*\?(?:.*&)?)body=([^&]*)(.*)$", RegexOptions.IgnoreCase | RegexOptions.Singleline) is { Success: true } m
+        ? ((m.Groups[1].Value.TrimEnd('&', '?') + m.Groups[3].Value) is var kurz && kurz.Contains('?') ? kurz : kurz.Replace('&', '?'), Uri.UnescapeDataString(m.Groups[2].Value)) : null;
     /// <summary>Strenge Kodierung: Ein nacktes „+“ käme sonst als Leerzeichen an, ein „&amp;“ schnitte den Text ab.</summary>
     public static string Kodiert(string t) => Uri.EscapeDataString(t);
 

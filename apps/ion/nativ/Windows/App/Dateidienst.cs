@@ -146,7 +146,7 @@ internal sealed class Dateidienst
         using var ich = WindowsIdentity.GetCurrent();
         return Path.Combine(wurzel, "$Recycle.Bin", ich.User!.Value);
     }
-    private static string InDenPapierkorb(string pfad)
+    internal static string InDenPapierkorb(string pfad)
     {
         var korb = Korb(pfad) ?? throw IonFehler.NichtErlaubt("Der Papierkorb ist abgeschaltet.");
         if (!Win32.InDenKorb(pfad) || File.Exists(pfad)) throw IonFehler.Fehler("Der Papierkorb nahm die Datei nicht an.");

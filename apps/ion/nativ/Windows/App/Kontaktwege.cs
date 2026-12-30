@@ -4,7 +4,7 @@ using Windows.System;
 namespace Ion;
 
 /// <summary>
-/// Anrufe, WhatsApp und Mail vom PC aus, nur auf Befehl. Angerufen wird über das Programm, das Windows dafür kennt, meist den Smartphone-Link; dort bestätigt der Mensch.
+/// Anrufe und WhatsApp vom PC aus, nur auf Befehl. Angerufen wird über das Programm, das Windows dafür kennt, meist den Smartphone-Link; dort bestätigt der Mensch.
 /// „Gesendet“ sagt Ion nur, wenn er es nachgesehen hat.
 /// </summary>
 internal static class Kontaktwege
@@ -30,17 +30,18 @@ internal static class Kontaktwege
             await Oeffne(Adressen.WhatsApp(n, text), "WhatsApp ist auf diesem PC nicht installiert.");
             return Wert.O(("stand", f.Stand("bedienung") == "erlaubt" ? await SchickeAb(text) : "tippen"));
         });
-        h.Biete("mail.entwurf", async a =>
-        {
-            var an = a["an"].Elemente is { } l ? l.Select(w => w.Text ?? "") : [a["an"].Wort ?? ""];
-            await Oeffne(Adressen.Mail(an, a["betreff"].Text ?? "", a["text"].Text ?? ""), "Auf diesem PC ist kein Mailprogramm eingerichtet.");
-            return Wert.O(("stand", "tippen"));
-        });
     }
 
     /// <summary>Übergibt eine Adresse an das Programm, das dafür zuständig ist.</summary>
     public static async Task Oeffne(string adresse, string sonst)
     {
+        // Windows reicht lange Adressen gekürzt weiter. Ein Mailentwurf mit halbem Text wäre schlimmer als einer zum Einsetzen.
+        if (Adressen.Zulang(adresse) is { } z)
+        {
+            Clipboard.SetDataObject(z.Text, true, 8, 60);
+            adresse = z.Adresse;
+            Dialoge.Hinweis("Der Text liegt in der Zwischenablage", "Für die Übergabe an das Mailprogramm ist er zu lang. Der Entwurf öffnet sich gleich ohne Text, dort setzen Sie ihn mit Strg+V ein.");
+        }
         var u = new Uri(adresse);
         if (Win32.Zustaendig(u.Scheme) is null && await Launcher.QueryUriSupportAsync(u, LaunchQuerySupportType.Uri) != LaunchQuerySupportStatus.Available) throw IonFehler.NichtDa(sonst);
         try { Process.Start(new ProcessStartInfo(adresse) { UseShellExecute = true })?.Dispose(); } catch (System.ComponentModel.Win32Exception) { throw IonFehler.NichtDa(sonst); }
