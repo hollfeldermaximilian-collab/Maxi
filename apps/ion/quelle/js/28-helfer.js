@@ -9,19 +9,18 @@ document.head.append(el('style',{text:`
 `}));
 const HELFER=(()=>{
  const spaehL=liste('spaeher'),ratL=liste('rat'),vorL=liste('antworten'),vorTagen=n=>iso(plusTage(new Date(Date.now()-144e5),-n)),ORD=['Erstens','Zweitens','Drittens'],stand1=z=>inTagen(new Date(z))===0?uhr(new Date(z)):wannMit(z);
- const spaetS=d=>inTagen(d)===-1?'seit gestern überfällig':sagTag(d);
  const kurzT=(t,n=60)=>{t=String(t).trim();return t.length>n?t.slice(0,n).replace(/\s\S*$/,'')+' …':t};
 
  /* ---- Späher ---- */
  const POSTWO={app:'Mail',gmail:'Gmail',ms:'Outlook'},KALQ={app:'Kalender',google:'Google Kalender',ms:'Outlook',apple:'Apple Kalender'};
  async function sammle(still){const J=jetzt(),T=tagNull(),W=[],D=[],N=[],F=[],w=(k,name,n,text,satz,quelle,stand)=>W.push({k,name,n,text:text??String(n),satz,quelle,stand:+(stand||J)});
   if(!still)await binnen(kalLaden(),2500);
-  const L=lage(),R=rechnungen(),termine=eintraege(T,plusTage(T,1)).filter(e=>e.art==='Termin').length,spaet=L.filter(e=>e.t<0&&e.art!=='Rechnung'),offen=offene().filter(a=>!/^einkauf$/i.test(a.projekt||'')).length,summe=R.reduce((a,[,f])=>a+(+f.betrag||0),0);
+  const L=lage(),R=rechnungen(),termine=eintraege(T,plusTage(T,1)).filter(e=>e.art==='Termin').length,spaet=L.filter(e=>e.t<0),offen=offene().filter(a=>!/^einkauf$/i.test(a.projekt||'')).length,summe=R.reduce((a,[,f])=>a+(+f.betrag||0),0);
   w('termine','Termine heute',termine,null,zaehl(termine,'Termin','Termine')+' heute',KALQ[kalWeg()]||'ION',kalWeg()&&kalZeit||J);
   w('spaet','Überfällig',spaet.length,null,spaet.length===1?'ein überfälliger Eintrag':`${spaet.length} überfällige Einträge`,'ION');w('offen','Offene Aufgaben',offen,null,zaehl(offen,'offene Aufgabe','offene Aufgaben'),'ION');
-  w('rechnungen','Offene Rechnungen',R.length,R.length?`${R.length}${summe?', '+euro(summe):''}`:'0',zaehl(R.length,'offene Rechnung','offene Rechnungen')+(summe?` über ${euro(summe)}`:''),'ION');
+  w('rechnungen','Offene Rechnungen',R.length,R.length?`${R.length}${summe?' über '+euro(summe):''}`:'0',zaehl(R.length,'offene Rechnung','offene Rechnungen')+(summe?` über ${euro(summe)}`:''),'ION');
   for(const[d,f]of R)if(inTagen(d)<=0)D.push(`${f.name}${f.betrag?`, ${euro(+f.betrag)}`:''}, ${inTagen(d)?spaetS(d):'heute fällig'}`);
-  for(const[a,b]of ueberschneidungen(J,plusTage(T,2)).slice(0,2))D.push(`${a.name} und ${b.name} überschneiden sich ${amTag(b.d)}`);for(const e of spaet.slice(0,2))D.push(`${e.text}, ${spaetS(e.d)}`);
+  for(const[a,b]of ueberschneidungen(J,plusTage(T,2)).slice(0,2))D.push(`${a.name} und ${b.name} überschneiden sich ${amTag(b.d)}`);for(const e of spaet.filter(e=>e.art!=='Rechnung').slice(0,2))D.push(`${e.text}, ${spaetS(e.d)}`);
   /* Post: von selbst nur, wenn die Erlaubnis schon da ist */
   const pw=postWeg();let p=post.zeit&&Date.now()-post.zeit<(still?36e5:3e5)?post:null;
   if(!p&&pw&&(!still||pw!=='app'&&await darfStill(pw==='gmail'?GM:MS)))p=await binnen(postLesen({ungelesen:true,anzahl:20}).then(()=>post),9e3);
@@ -35,7 +34,7 @@ const HELFER=(()=>{
   /* gegen den letzten Stand gehalten: nur echte Sprünge */
   const h=tagHeute(),alt=spaehL.items.filter(s=>s.id<h).sort((a,b)=>a.id<b.id?-1:1).at(-1);for(const v of W){const a=alt?.werte?.find(x=>x.k===v.k)?.n;if(v.n!=null&&a!=null&&Math.abs(v.n-a)>=3&&Math.abs(v.n-a)/Math.max(1,a)>.2)N.push(`${v.name}: ${v.n}, ${sagTag(tagAus(alt.id)).replace(/^seit (\d+) Tagen.*/,'vor $1 Tagen')} waren es ${a}`)}
   spaehL.setze({id:h,werte:W.filter(v=>v.n!=null).map(({k,n})=>({k,n}))});spaehL.items.sort((a,b)=>a.id<b.id?-1:1).slice(0,-14).forEach(v=>spaehL.loesche(v.id));return{W,D,N,F,zeit:Date.now()}}
- const spaehKarte=S=>wkKarte('Späher','suche',S.D.length?el('ul',{class:'wk-punkte hf-dring'},...S.D.slice(0,4).map(t=>el('li',{text:t}))):null,el('dl',{class:'hf-zahlen'},...S.W.flatMap(v=>[el('dt',{},v.name,el('small',{text:`${v.quelle}, ${stand1(v.stand)}`})),el('dd',{text:v.text})])),S.N.length?el('ul',{class:'wk-punkte'},...S.N.map(t=>el('li',{text:t}))):null,el('dl',{class:'hf-zahlen'},...S.F.flatMap(([n,g])=>[el('dt',{},n,el('small',{text:gross(g)})),el('dd',{text:'nicht verfügbar'})])));
+ const spaehKarte=S=>wkKarte('Späher','suche',S.D.length?el('ul',{class:'wk-punkte hf-dring'},...S.D.slice(0,4).map(t=>el('li',{text:t}))):null,el('dl',{class:'hf-zahlen'},...[...S.W].sort((a,b)=>(a.n===0)-(b.n===0)).flatMap(v=>[el('dt',{},v.name,el('small',{text:`${v.quelle}, ${stand1(v.stand)}`})),el('dd',{text:v.text})])),S.N.length?el('ul',{class:'wk-punkte'},...S.N.map(t=>el('li',{text:t}))):null,el('dl',{class:'hf-zahlen'},...S.F.flatMap(([n,g])=>[el('dt',{},n,el('small',{text:gross(g)})),el('dd',{text:'nicht verfügbar'})])));
  async function spaeher(){const S=await sammle();kkZeig('spaeher',()=>spaehKarte(S));const s=[],l=S.W.filter(v=>v.n&&v.satz&&v.k!=='spaet').map(v=>v.satz);if(S.D.length)s.push(`Dringend: ${S.D.slice(0,2).join('; ')}${S.D.length>2?` und ${S.D.length-2} weitere`:''}.`);
   s.push(l.length?gross(aufzaehl(l))+'.':'Sonst liegt nichts vor.');if(S.N.length)s.push(S.N[0]+'.');s.push(`Nicht verfügbar: ${aufzaehl(S.F.map(f=>f[0]))}.`);notiere('Späherbericht','Späher','erledigt');return s.join(' ')}
 
