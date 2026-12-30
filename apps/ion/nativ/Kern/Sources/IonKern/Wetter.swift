@@ -10,7 +10,9 @@ public struct Wetter: Sendable {
 
     public struct Ort: Equatable, Sendable {
         public var name: String, breite: Double, laenge: Double
-        public init(name: String, breite: Double, laenge: Double) { self.name = name; self.breite = breite; self.laenge = laenge }
+        /// Bundesland oder Land, nur gesetzt, wenn es mehrere Orte dieses Namens gibt.
+        public var region: String?
+        public init(name: String, breite: Double, laenge: Double, region: String? = nil) { self.name = name; self.breite = breite; self.laenge = laenge; self.region = region }
     }
 
     private func hole(_ host: String, _ pfad: String, _ felder: [String: String]) async throws -> Wert {
@@ -23,11 +25,27 @@ public struct Wetter: Sendable {
         return j
     }
 
+    /// Jeder Ort der Welt, auch mit Zusatz: „Kaltenbach im Zillertal“, „Paris in Texas“, „Frankfurt am Main“.
     public func suche(_ name: String) async throws -> Ort {
-        let j = try await hole("geocoding-api.open-meteo.com", "/v1/search", ["name": name, "count": "1", "language": "de", "format": "json"])
-        let o = j["results"][0]
-        guard let b = o["latitude"].alsZahl, let l = o["longitude"].alsZahl else { throw IonFehler.nichtDa("Den Ort \(name) kenne ich nicht.") }
-        return Ort(name: o["name"].wort ?? name, breite: b, laenge: l)
+        var liste = try await finde(name), zusatz = ""
+        if liste.isEmpty, let r = name.range(of: #" (?:in|im|am|an|auf|bei|ob|unter) (?:(?:der|den|dem) )?"#, options: [.regularExpression, .caseInsensitive]) {
+            liste = try await finde(String(name[..<r.lowerBound])); zusatz = String(name[r.upperBound...])
+        }
+        guard let (o, region) = Self.waehle(liste, zusatz: zusatz), let b = o["latitude"].alsZahl, let l = o["longitude"].alsZahl else { throw IonFehler.nichtDa("Den Ort \(name) kenne ich nicht.") }
+        return Ort(name: o["name"].wort ?? name, breite: b, laenge: l, region: region)
+    }
+    private func finde(_ name: String) async throws -> [Wert] {
+        try await hole("geocoding-api.open-meteo.com", "/v1/search", ["name": name, "count": "10", "language": "de", "format": "json"])["results"].elemente
+    }
+    /// Gleichnamige Orte: Der Zusatz entscheidet, dann die Großstadt, dann der Ort im deutschsprachigen Raum, und der nennt seine Gegend. Wie `offenOrt` in 08-uhren.js.
+    static func waehle(_ l: [Wert], zusatz: String = "") -> (Wert, String?)? {
+        guard let erster = l.first else { return nil }
+        let z = zusatz.split(separator: " ").last.map { $0.lowercased() } ?? ""
+        if !z.isEmpty, let o = l.first(where: { o in ["country", "admin1", "admin2", "admin3", "admin4"].contains { o[$0].alsText?.lowercased().contains(z) == true } }) { return (o, nil) }
+        let gleich = l.filter { $0["name"].alsText?.lowercased() == erster["name"].alsText?.lowercased() }
+        if (erster["population"].alsZahl ?? 0) > 100_000 || gleich.count < 2 { return (erster, nil) }
+        let nah = { (o: Wert) in ["DE", "AT", "CH"].contains(o["country_code"].alsText ?? "") }, o = gleich.first(where: nah) ?? erster
+        return (o, o[nah(o) ? "admin1" : "country"].wort)
     }
 
     public func bericht(_ ort: Ort) async throws -> Wert {
@@ -40,7 +58,7 @@ public struct Wetter: Sendable {
         return Self.wert(j, ort: ort)
     }
 
-    /// `{ort, breite, laenge, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}`. Was der Dienst nicht nennt, fehlt.
+    /// `{ort, region?, breite, laenge, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}`. Was der Dienst nicht nennt, fehlt.
     /// Breite und Länge nur auf rund einen Kilometer genau, wie sie auch hinausgehen.
     static func wert(_ j: Wert, ort: Ort) -> Wert {
         func rund(_ w: Wert) -> Wert { w.alsZahl.map { .zahl($0.rounded()) } ?? .nichts }
@@ -52,7 +70,7 @@ public struct Wetter: Sendable {
         }
         var stand: Wert = .nichts
         if let t = a["time"].alsText { stand = .text(t + ":00" + versatz(j["utc_offset_seconds"].alsGanz ?? 0)) }
-        return .aus(["ort": .text(ort.name), "breite": grob(ort.breite), "laenge": grob(ort.laenge), "stand": stand,
+        return .aus(["ort": .text(ort.name), "region": ort.region.map { .text($0) } ?? .nichts, "breite": grob(ort.breite), "laenge": grob(ort.laenge), "stand": stand,
                      "jetzt": .aus(["grad": rund(a["temperature_2m"]), "gefuehlt": rund(a["apparent_temperature"]), "lage": lage(a["weather_code"].alsGanz), "wind": rund(a["wind_speed_10m"])]),
                      "tage": .liste(tage)])
     }

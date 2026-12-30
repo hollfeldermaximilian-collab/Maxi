@@ -141,6 +141,8 @@ function stelleKarten(dt){const h=HOLO,L=h.karten,K=KERN,n=L.length;if(!n)return
 
 /* ---- Anlässe: aus dem, was wirklich geschehen ist ---- */
 const LAGEWORT=[['gewitter',/gewitter|blitz/i],['schnee',/schnee|schneit|schneefall|flocken/i],['regen',/regen(?!schirm)|regnet|regnerisch|schauer|niesel|nass/i],['nebel',/nebel|neblig|dunst/i],['wolken',/wolk|bewölkt|bedeckt|trüb|heiter/i],['sonne',/sonn|klar(?:er)? himmel|wolkenlos/i]];
+/* der Ort einer Wetterfrage, sonst der jetzige */
+const wetterOrtVon=t=>{const o=ortAus(t);return o?o.ort:(wetterFrisch()&&wetterMerk.d?.ort)||hierOrt()?.ort||''};
 /* „kein Regen“ ist kein Regen */
 const lageAus=t=>{const s=t.replace(/\b(?:kein|keine|keinen|ohne|kaum)\s+(?:\S+\s+)?(?:regen|schnee|niederschlag|gewitter|nebel|wolken)\S*/gi,'').replace(/\b(?:bleibt|ist) (?:es )?trocken\b/gi,'');return LAGEWORT.find(v=>v[1].test(s))?.[0]||(/trocken/i.test(t)?'wolken':null)};
 const gradAus=t=>{const m=t.match(/(?:(minus)\s+)?(-?\d{1,2}|[a-zäöüß]{2,16})\s*(?:°|grad)/i);if(!m)return null;const n=/\d/.test(m[2])?+m[2]:wortzahl(m[2]);return isFinite(n)?(m[1]?-n:n):null};
@@ -151,7 +153,7 @@ function holoZug(z){const f=(z.ich||'').toLowerCase(),a=(z.u?.text||'').trim(),h
  if(Z?.art==='timer')return['uhr',{rest:restVon(v),dauer:v.dauer,text:v.text==='Timer'?'':gross(v.text)}];if(Z?.art==='wecker')return['uhr',{zeit:v.faellig,text:'Wecker'}];
  if(Z?.art==='erinnerung')return['kalender',{datum:v.faellig,titel:gross(v.text||''),uhr:1}];if(Z?.art==='termin'&&v.datum)return['kalender',{datum:tagAus(v.datum),titel:v.name,uhr:/T/.test(v.datum)}];
  if(Z?.art==='aufgabe'){const l=offene(v.projekt||'').map(q=>q.text);return['liste',{punkte:v.erledigt?[v.text,...l]:l.length?l.slice(-5):[v.text],fertig:v.erledigt?1:0}]}if(Z?.art==='kontakt')return['person',{name:v.name,art:'kontakt'}];if(Z)return null;
- if(WETTER.test(f)&&!/erinner|aufgabe/.test(f)){const l=lageAus(a),g=f.match(/\bin ([a-zäöüß-]+(?: am [a-z]+)?)/)?.[1],ort=g?namen(g):E.ort,wo=ortsLage(ort);return!l?undefined:wo?['wetterkarte',{ort,lage:wo,lageJetzt:l,grad:gradAus(a)}]:['wetter',{lage:l,grad:gradAus(a),ort}]}
+ if(WETTER.test(f)&&!/erinner|aufgabe/.test(f)){const l=lageAus(a),ort=wetterOrtVon(z.ich),wo=ortsLage(ort);return!l?undefined:wo?['wetterkarte',{ort,lage:wo,lageJetzt:l,grad:gradAus(a)}]:['wetter',{lage:l,grad:gradAus(a),ort}]}
  let m;if(m=a.match(/^(?:Kommt|Als Nächstes|Auf Spotify läuft):? (.+?) von (.+?)(?:, auf .+)?\.$/))return['musik',{titel:m[1],von:m[2],laeuft:!/^Als/.test(a)}];
  if(/\b(?:wie ?spät|wie ?viel uhr|uhrzeit)\b/.test(f)){const o=Object.keys(WELT).find(k=>new RegExp(`\\b${k}\\b`).test(f));return o?['globus',{ort:o,wert:a.match(/(\d{1,2}(?::\d\d)?) Uhr/)?.[0]}]:/\d/.test(a)?['uhr',{}]:null}
  if(/\b(?:einkaufsliste|aufgaben|aufgabenliste|to-?dos?)\b/.test(f)){const e=/einkauf/.test(f),l=offene().filter(q=>!e||/einkauf/i.test(q.projekt||'')).map(q=>q.text);return l.length?['liste',{punkte:l}]:null}
@@ -174,5 +176,5 @@ function holoTakt(){const h=HOLO,z=B.z,n=Date.now();if(!holoDarf()){if(h.jetzt)h
  if(h.jetzt.form==='suche'&&!h.karten.length&&z!=='denkt'&&n-h.seit>900)return holoWeg();
  if(!h.karten.length&&n-h.aktiv>(h.jetzt.rest!=null?9e3:h.jetzt.rang?14e3:SACHLICH.test(h.jetzt.form)?10e3:4200))holoWeg()}
 /* Beim Denken erscheint, worum es geht (16-sache). Nur wo es keine Sache gibt, bleibt es beim Nachsehen bei der Weltkugel mit Suchstrahl. */
-const holoDenkt=text=>{const sucht=HOLO.sucht=/^(?:Ich sehe|Ich suche|Ich schlage)/.test(text||'');if(sacheZeigen())return;if(sucht&&HOLO.jetzt?.form!=='suche'){const o=/draußen/.test(text)?E.ort:WETTER.test(zug?.ich||'')?(zug.ich.match(/(?<!\p{L})in ([\p{L}-]+(?: am \p{L}+)?)/u)?.[1]||E.ort):'';if(holo('suche',{frage:zug?.ich,ort:o},1)){if(HOLO.zug!==zug)HOLO.basis=HOLO.davor;HOLO.zug=zug;HOLO.wort='';HOLO.fest=false}}};
+const holoDenkt=text=>{const sucht=HOLO.sucht=/^(?:Ich sehe|Ich suche|Ich schlage)/.test(text||'');if(sacheZeigen())return;if(sucht&&HOLO.jetzt?.form!=='suche'){const o=/draußen/.test(text)||WETTER.test(zug?.ich||'')?wetterOrtVon(zug?.ich):'';if(holo('suche',{frage:zug?.ich,ort:o},1)){if(HOLO.zug!==zug)HOLO.basis=HOLO.davor;HOLO.zug=zug;HOLO.wort='';HOLO.fest=false}}};
 beimStart(()=>setInterval(holoTakt,200));

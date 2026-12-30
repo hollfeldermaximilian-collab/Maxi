@@ -92,7 +92,7 @@ function auftaktMaler(flaeche,messerDa=()=>null){const c=flaeche.getContext('2d'
 /* ---- Was danach gesagt und gezeigt wird ---- */
 const auftaktKopf=()=>`${gruss()}${anrede()}. Willkommen${AUF.vorher?' zurück':''}.`,claudeWach=()=>bereit?Promise.resolve():new Promise(r=>{let n=0;const u=setInterval(()=>{if(bereit||++n>80){clearInterval(u);r()}},100)});
 /* liest Listen, Kalender und Wetter schon während des Bildes */
-function auftaktVorab(){const listen=Promise.all([mitteilungen,fristen,aufgaben,erinnerungen].map(l=>l.fertig)).then(()=>binnen(kalLauf,3e3)),sucht=()=>!!wetterLauf||kannHuelle('wetter.lesen')||!!(E.ort&&(!bereit||sample&&grenzen.webSearch));let fertig=false,d=null;
+function auftaktVorab(){const listen=Promise.all([mitteilungen,fristen,aufgaben,erinnerungen].map(l=>l.fertig)).then(()=>binnen(kalLauf,3e3)),sucht=()=>!!wetterLauf||kannHuelle('wetter.lesen')||!!(hierOrt()&&(!bereit||sample&&grenzen.webSearch));let fertig=false,d=null;
  const wetter=(kannHuelle('wetter.lesen')?Promise.resolve():claudeWach()).then(()=>wetterTag(undefined,1)).then(t=>{d=t?wetterMerk?.d||null:null;return t},()=>'').finally(()=>{fertig=true;if(WK.art==='tag'&&WK.zug===zug)tagKarten(d)});
  return{karten:()=>tagKarten(d,{wartet:!fertig&&sucht()}),
   async rest(kopf){await binnen(listen,2500);const w=await binnen(wetter,6500)||'',an=WK.zug===zug,soll=!berichtDa()&&E.tagesbericht!=='aus';let t=w;if(soll){const b=await tagesText(false,kopf);berichtFertig(b.text,E.tagesbericht!=='vorlesen');if(E.tagesbericht==='vorlesen')t=b.text.slice(kopf.length).trim()}if(an){tagKarten(d);/* auf dem Telefon bleibt ein Bild stehen, sonst rückt der Text bei jedem Wechsel */if(innerWidth>=1000)tagFolge(d);else if(d)wetterBildZeig(d)}return t}}}

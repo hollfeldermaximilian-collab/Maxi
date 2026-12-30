@@ -73,7 +73,7 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Damit Ion im selben WLAN mit Ihrem Mac Listen und Gedächtnis teilt und über ihn denkt. Verschlüsselt und nur nach Kopplung.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Nur für das Wetter und auf etwa einen Kilometer gerundet.</string>
+	<string>Für das Wetter dort, wo Sie sind, und wenn Sie fragen, wo das ist. Auf etwa einen Kilometer gerundet.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Ion hört auf „Hey Ion“. Was sonst gesagt wird, bleibt auf diesem Gerät und wird sofort verworfen.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

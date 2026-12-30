@@ -2,7 +2,7 @@ import CoreLocation
 import Foundation
 import IonKern
 
-/// Wetter vom Gerät aus: der genannte Ort, sonst der Standort, auf einen Kilometer gerundet.
+/// Wetter vom Gerät aus: der genannte Ort, sonst der Standort, auf einen Kilometer gerundet. Dazu, auf Frage, wo der Nutzer gerade ist.
 @MainActor
 public final class Wetterdienst: NSObject, CLLocationManagerDelegate {
     private let wetter = Wetter()
@@ -25,6 +25,14 @@ public final class Wetterdienst: NSObject, CLLocationManagerDelegate {
             let w = try await wetter.bericht(ort)
             zwischen[k] = (Date(), w)
             return w
+        }
+        h.biete("ort.lesen") { [self] _ in
+            guard stand() == "erlaubt" else { throw IonFehler.nichtDa("Der Standort ist nicht freigegeben.") }
+            guard let hier = await standort() else { throw IonFehler.nichtDa("Der Standort ist gerade nicht zu bekommen.") }
+            let b = (hier.coordinate.latitude * 100).rounded() / 100, l = (hier.coordinate.longitude * 100).rounded() / 100, name = await Self.ortsname(hier)
+            let zahl = String(format: "%.2f,%.2f", b, l)
+            return .aus(["ort": .text(name), "breite": .zahl(b), "laenge": .zahl(l),
+                         "text": .text("\(name.isEmpty ? zahl : name), auf etwa einen Kilometer genau"), "karte": .text("https://maps.apple.com/?ll=\(zahl)")])
         }
     }
 
