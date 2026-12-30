@@ -16,8 +16,11 @@ wand = land + '\n' + lies('wand.js').strip()
 # Grenzen, Fluesse, Staedte: grosser Textblock am Ende der Seite, gelesen wird er erst, wenn eine Karte ihn braucht (js/16-karten.js).
 karten = lies('karten/daten.json').strip()
 assert '</' not in karten and '<!--' not in karten
+# Werte je Land, fruehere Grenzen, Zeitzonen und Hoehen (karten/welt.js): gelesen erst, wenn js/32-welt.js sie braucht.
+welt = lies('karten/welt.json').strip()
+assert '</' not in welt and '<!--' not in welt
 def seite(zusatz=''):
-    return lies('kopf.html').rstrip() + '\n<script>\n' + wand + '\n</script>\n<script>\nif(!self.__wand){\n' + js + zusatz + '\n}\n</script>' + '\n<script type="application/json" id="kartendaten">' + karten + '</script>\n' + lies('hot.html').strip() + '\n'
+    return lies('kopf.html').rstrip() + '\n<script>\n' + wand + '\n</script>\n<script>\nif(!self.__wand){\n' + js + zusatz + '\n}\n</script>' + '\n<script type="application/json" id="kartendaten">' + karten + '</script>\n<script type="application/json" id="weltdaten">' + welt + '</script>\n' + lies('hot.html').strip() + '\n'
 (hier.parent / 'index.html').write_text(seite(), encoding='utf-8')
 if '--pruefe' in sys.argv:
     innen = ('\nself.__ion={bord,bord1,klar,nachVorn,datumAus,dauerAus,frage,halt,LISTEN,E,B,sichere,hauptsatz,frageSatz,botschaft,sprechbar,satzEnden,geduld,'
