@@ -33,7 +33,7 @@ async function holoBaue(a,{laut,sig,wunsch='',ab=0}={}){const h=HOLO,n=nr,name=g
   /* Das echte Foto kommt zuerst, oben rechts. Das Hologramm formt sich danach. */
   if(F.foto)foto=BILDER.foto(F.foto,was);grund=F.grund||'keine Aufnahme zeigt es ganz und frei';
   const t0=Date.now();for(let i=ab;;i++){if(i>=F.L.length&&(Date.now()-t0>4e4||!await FUND.mehr(F,c.signal)||i>=F.L.length))break;if(!meins())return ende();const r=await FUND.form(F,i,c.signal);if(!meins())return ende();if(r.grund){grund=r.grund;notiere('Hologramm: '+was,'Hologramm',`Bild ${i+1} taugt nicht: ${grund}`);continue}
-   const v=F.L[i].v,d={name,bauen:a.bauen,wunsch,gestalt:r.g,nummer:i,foto:F.foto||v,seite:v.seite,wo:v.wo,ganz:r.g};if(!holo('ding',d,1))return ende();h.sache={nr:n,form:'ding'};const j=h.jetzt;if(!await geformt(j))return ende();
+   const v=F.L[i].v,d={name,bauen:a.bauen,wunsch,gestalt:r.g,nummer:i,foto:F.foto||v,seite:v.seite,wo:v.wo,ganz:r.g,ansicht:!!r.land};if(!holo('ding',d,1))return ende();h.sache={nr:n,form:'ding'};const j=h.jetzt;if(!await geformt(j))return ende();
    const m=holoMangel(j);if(!m){fertig();steht(d);merkSache(k,d);notiere('Hologramm: '+holoName(j),'Hologramm','gelungen',0,mess());return{gut:true,name:holoName(j)}}
    grund=m;notiere('Hologramm: '+was,'Hologramm','misslungen: '+m);holo('wirbel',{},1)}}
  catch(e){if(!meins())return ende();grund=stoert=FUND.warum()||(e?.auge?e.message:'der Bilderdienst antwortet gerade nicht');notiere('Hologramm: '+was,'Hologramm','abgebrochen: '+String(e?.message||e).slice(0,160),0,mess())}

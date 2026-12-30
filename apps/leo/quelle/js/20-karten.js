@@ -30,7 +30,7 @@ const zeigTun=()=>SEITE.hin('heute','kalender'),
 
 /* Welche Frage welche Karten ruft. „undefined“: keine, dann entscheidet das Hologramm. */
 const KKTUN=/\bwas (?:ist|steht|liegt|gibt es|muss ich|habe ich|hab ich|soll ich|bleibt)\b.*\b(?:zu tun|zu erledigen|erledigen|offen|machen|tun|an|auf dem (?:plan|zettel))\b|\b(?:to-?do(?:-?liste)?s?|aufgaben(?:liste)?|tagesplan)\b/,KKTERMIN=/\b(?:termine?|kalender|verabredung\w*|was (?:habe|hab) ich\b.*\b(?:vor|heute|morgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|woche|wochenende)|wochenvorschau|habe ich (?:heute|morgen|am) .*(?:zeit|frei|was vor))\b/,KKNICHT=/\b(?:erinner\w*|lösch\w*|streich\w*|wetter|rechne|übersetz\w*|bedeutet|erklär\w*|setz\w* .* auf)\b/;
-function karteFuer(z){const f=(z?.ich||'').toLowerCase();if(!f||KKNICHT.test(f)&&!/einkaufsliste/.test(f)||dialog?.art==='entwurf'||dialog?.art==='alarm')return;if(WK.zug===zug&&WK.art)return true;
+function karteFuer(z){const f=(z?.ich||'').toLowerCase();if(!f||KKNICHT.test(f)&&!/einkaufsliste/.test(f)||dialog?.art==='entwurf'||dialog?.art==='alarm')return;/* ein Foto gehört zum Hologramm und verdrängt es nie */if(WK.von===zug&&WK.art&&WK.art!=='bild')return true;
  if(/^(?:lagebericht|(?:mein |der |den )?tagesbericht|briefing|guten morgen|was steht (?:heute )?an(?: heute)?$|wie sieht (?:mein|der) tag)/.test(f))return tagKarten();
  if(/\b(?:fixkosten|laufenden kosten|vertragskosten|(?:kosten|zahle).*(?:verträge|abos))\b/.test(f))return zeigKosten()||undefined;
  if(/\beinkaufsliste\b/.test(f))return zeigListe('Einkauf')||undefined;if(KKTUN.test(f)&&!/\btermine?\b/.test(f)){const d=datumAus(f).d;return(d&&inTagen(d)>0?zeigTermine(d):zeigTun())||undefined}

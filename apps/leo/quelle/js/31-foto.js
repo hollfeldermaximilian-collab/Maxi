@@ -19,8 +19,9 @@ kasten: die Hauptsache eng umrahmt, in Prozent der Breite und Höhe des Bildes. 
   const g0=new AbortController;c.signal.addEventListener('abort',()=>g0.abort(),{once:true});try{const ganz=AUGE.gestalt(b,{sig:g0.signal}).catch(e=>({mangel:e.message}));const o=await sieh(b,c.signal)||{art:'',name:'',kasten:null};if(!meins())return ende();mess.push(`${o.art||'ohne Claude'} ${((performance.now()-t0)/1e3).toFixed(1)} s`);
    if(o.art==='blatt'){c.abort();h.bau=null;h.baut='';if(h.jetzt?.form==='wirbel')holoWeg();h.zug=zug;BILDER.foto(v,gross(o.name)||'Dein Foto').catch(()=>{});return raus('es ist etwas zum Lesen',{blatt:1})}
    if(o.name)name=gross(o.name);h.baut=name;foto=BILDER.foto(v,name).catch(()=>false);
-   let r=null;if(/^(?:zeichnung|szene)$/.test(o.art))g0.abort();const k=o.kasten,klein=k&&(k[2]-k[0])*(k[3]-k[1])<.82,mit=e=>AUGE.gestalt(b,{sig:c.signal,...e}).then(r=>e.wie==='szene'?{...r,szene:1}:r);
+   let r=null;if(o.art==='szene')g0.abort();const k=o.kasten,klein=k&&(k[2]-k[0])*(k[3]-k[1])<.82,mit=e=>AUGE.gestalt(b,{sig:c.signal,...e}).then(r=>e.wie==='szene'?{...r,szene:1}:r);
    if(o.art==='zeichnung')r=await mit({kasten:k,wie:'flach'}).catch(e=>{if(e?.name==='AbortError')throw e;return null});
+   /* reicht das Gelöste bis an den Bildrand, war der Grund nicht einfarbig: dann wie eine Sache behandeln */if(o.art==='zeichnung'&&r?.g&&!r.guete?.mangel)g0.abort();
    else if(o.art==='szene')r=await mit({wie:'szene'});
    else{/* erst eng um die Sache, dann das ganze Bild; was nicht sauber freikommt, wird als ganze Ansicht geformt */if(klein)r=await mit({kasten:k,streng:true});if(!r?.g){const g=await ganz;r=g.g&&g.sorte==='gegenstand'&&!g.guete.mangel?g:await mit({wie:'szene'})}}
    if(!meins())return ende();if(!r?.g){weg();return raus(r?.mangel||'es ließ sich nicht formen',{name})}

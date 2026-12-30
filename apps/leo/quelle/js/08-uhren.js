@@ -156,9 +156,10 @@ document.head.append(el('style',{id:'wkstil',text:`
 @media(min-width:1000px) and (max-width:1199px){.wk-gross{font-size:42px}}@media(min-width:1000px) and (max-height:760px){.wk-gross{font-size:38px}.wk-gross svg.i{width:32px;height:32px}}
 body[data-wk=wetter]:has(.wk-quelle) #log .quellen{display:none}
 `}));
-const WK={art:'',zug:null,seit:0},wkKarte=(kopf,z,...k)=>el('section',{class:'wk-karte'},el('h3',{},z?icon(z):null,el('span',{text:kopf})),...k),gradZ=(a,b)=>(a==null&&b==null?'':a==null||b==null||a===b?`${a??b}°`:`${a}° bis ${b}°`).replace(/-/g,'−'),liter=n=>n.toLocaleString('de-DE',{maximumFractionDigits:1})+' l/m²';
+/* von: das Gespräch, für das die Karte kam; zug: das Gespräch, in dem sie noch stehen darf */
+const WK={art:'',zug:null,von:null,seit:0},wkKarte=(kopf,z,...k)=>el('section',{class:'wk-karte'},el('h3',{},z?icon(z):null,el('span',{text:kopf})),...k),gradZ=(a,b)=>(a==null&&b==null?'':a==null||b==null||a===b?`${a??b}°`:`${a}° bis ${b}°`).replace(/-/g,'−'),liter=n=>n.toLocaleString('de-DE',{maximumFractionDigits:1})+' l/m²';
 /* seitenZeig(art, karte): gibt das Feld „Heute wichtig“ so lange dem Thema */
-function seitenZeig(art,k){if(!k||!seiteDa()||WK.zu===zug)return false;SEITE.thema(art,k);Object.assign(WK,{art,zug,seit:Date.now()});B.wk=art;wortZeig();return true}
+function seitenZeig(art,k){if(!k||!seiteDa()||WK.zu===zug)return false;SEITE.thema(art,k);Object.assign(WK,{art,zug,von:zug,seit:Date.now()});B.wk=art;wortZeig();return true}
 function seitenWeg(){if(!WK.art)return;WK.art='';delete B.wk;SEITE.themaWeg();wortZeig()}
 /* mit der nächsten Frage geht es sofort, sonst eine Weile nach dem letzten Wort */
 function seitenTakt(){if(!WK.art)return;const n=Date.now();/* das echte Foto bleibt, solange sein Hologramm steht oder es dessen Stelle einnimmt */if(WK.art==='bild'&&BILDER.haelt()||WK.art==='tafel'&&SZENE.haelt()){WK.zug=zug;WK.seit=n}if(WK.zug!==zug||B.form==='klein'||B.z==='hoert'&&live.trim())return seitenWeg();if(B.z!=='ruhe'||SEITE.offen==='heute'||matchMedia('(hover:hover)').matches&&SEITE.karten.heute.e.matches(':hover'))WK.seit=n;else if(n-WK.seit>4e4)seitenWeg()}
