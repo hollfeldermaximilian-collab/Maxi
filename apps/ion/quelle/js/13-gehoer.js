@@ -5,7 +5,7 @@
 /* Welche Erkennung? In der App ihre eigene, sonst die des Browsers. Wo es die nicht gibt oder sie versagt, bei eingeschaltetem „Hey Ion“ und auf Wunsch immer Ions eigene auf diesem Gerät (12-ohrwerk). */
 const SR=self.SpeechRecognition||self.webkitSpeechRecognition,OHRAPP=kannHuelle('ohr.auf'),eigenes=()=>!OHRAPP&&ohrwerk.da()&&(!SR||srSperr||E.gehoer==='hier'||wach&&ohrwerk.bereit()),srDa=()=>!!SR||OHRAPP||eigenes();
 let diktat=null,hoert=false,stillen=0,srOk=OHRAPP,srSperr=false,srNein=0,spracheAus=false,uhrStill=0;
-/* einmal: Eine mit „Hey Ion“ begonnene Bitte läuft. wach: Das Rufwort ist eingeschaltet. ohrDran: „Bleib dran“ */
+/* einmal: Eine mit „Hey Ion“ begonnene Bitte läuft. wach: Das Rufwort ist eingeschaltet. */
 let ohrStumm=!!lies('stumm',false),wach=false,einmal=0,einwurf=null,vorspann='',letztesWort=0,redeZeit=0;
 /* Das Diktat der Claude-App springt ein, wo der Browser selbst nichts versteht */
 const diktatLauf=()=>!!diktat&&!OHRAPP&&!eigenes()&&(!SR||srSperr),ohrDa=()=>erkennung(),istStumm=()=>ohrStumm,dabei=()=>frei||!!einmal||!!mitschrift||!!telefonat;
@@ -49,7 +49,7 @@ const rufBau=()=>{try{return rufOhr.da()?rufOhr:null}catch{return null}},rufDa=(
 /* Ist das Rufwort an und wird es auf diesem Gerät erkannt, hört Ion auch in einem verdeckten Tab */
 const verdeckt=()=>document.hidden&&!mitschrift&&!OHRAPP&&!(wach&&(eigenes()||rufDa()));let rufOffen=false,rufProbe=0;
 function ohrSoll(){if(ohrStumm||verdeckt())return'';if(hoert)return'text';if(!erkennung())return'';if(dabei())return dolmetsch&&B.z!=='ruhe'?'':'text';return wach?rufDa()?Date.now()<rufProbe?'text':'ruf':'text':''}
-function ohrPflege(){if(!frei)ohrDran=false;const s=ohrSoll();
+function ohrPflege(){const s=ohrSoll();
  if(ohr&&(s!=='text'||ohr.spr!==ohrSprache()))ohrZumachen();
  if(s!=='text'&&ohrNach){clearTimeout(ohrNach);ohrNach=0}
  if((s==='ruf')!==rufAn){rufAn=!rufAn;const b=rufBau();/* nach einem Ruf läuft der Ton ab „Hey“ lückenlos weiter an die Erkennung */rufOffen=!rufAn&&s==='text'&&!!b?.frisch();try{rufAn?b?.auf():rufOffen||b?.zu()}catch{}if(rufAn&&b)B.o='';else if(!ohr)delete B.o}
@@ -171,7 +171,7 @@ function taste(mitte){mitte=mitte===true;if(ohrHolt)return;if(!ohrDa()&&bereit&&
 function stummSchalten(an=true,leise){an=!!an;if(an===ohrStumm)return;ohrStumm=an;leg('stumm',an);if(an){const e=einwurf;if(hoert&&mitschrift&&live.trim())mitGehoert(live);if(hoert)ohrWeg();setzFrei(false);einmal=0;if(e)weiterReden(e);else if(B.z==='hoert')setz('ruhe');ohrZumachen()}
  ohrPflege();if(!leise){klang(...(an?TON.aus:TON.an));toast(an?'Stumm. Ich höre nicht mehr zu.':wach?'Ich höre auf „Hey Ion“.':'Anklicken, dann höre ich zu.')}}
 /* Freies Gespräch: bis „Das war’s“, Stummschalten oder fünf Minuten Stille es beenden */
-function bleibDran(an=true){if(an){if(ohrStumm)stummSchalten(false,1);getippt=false;setzFrei(true);ohrDran=true}else{ohrDran=false;setzFrei(false)}ohrPflege()}
+function bleibDran(an=true){if(an){if(ohrStumm)stummSchalten(false,1);getippt=false;setzFrei(true)}else setzFrei(false);ohrPflege()}
 /* Rufwort im Browser: nur mit Zustimmung, solange die Seite geöffnet ist, auch verdeckt. In der eigenen App ist es die Vorgabe. */
 const rufEin=()=>{if(ohrStumm)stummSchalten(false,1);wach=true;ohrPflege();if(ohrwerk.da())ohrwerk.laden().then(ohrPflege);return'Ab jetzt genügt „Hey Ion“.'};
 function rufwortAn(){if(OHRAPP)return rufEin();if(!erkennung()||diktatLauf())return'Dafür brauche ich das Mikrofon, und das ist in dieser Ansicht nicht frei.';
