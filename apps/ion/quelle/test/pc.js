@@ -6,7 +6,7 @@ const { chromium } = require('playwright'), fs = require('fs'), pfad = require('
 let gut = 0, schlecht = 0, b, p; const ok = (n, w, info = '') => { w ? gut++ : schlecht++; if (!w || viel) console.log(`${w ? 'ok' : 'XX'} ${n}${info === '' ? '' : '\n      ' + (typeof info === 'string' ? info : JSON.stringify(info)).slice(0, 700)}`) };
 const pause = ms => new Promise(r => setTimeout(r, ms)), W = pfad.join(__dirname, '../../nativ/Windows');
 /* Die Aufrufe der echten App, aus ihren Quellen gelesen. So prüft diese Datei nie gegen eine Wunschliste. */
-const KANN = [...new Set(['App', 'Kern'].flatMap(o => fs.readdirSync(pfad.join(W, o)).filter(f => f.endsWith('.cs')).flatMap(f => [...fs.readFileSync(pfad.join(W, o, f), 'utf8').matchAll(/Biete\("([a-z]+\.[a-z]+)"/g)].map(m => m[1]))))];
+const KANN = [...new Set(['App', 'Kern'].flatMap(o => fs.readdirSync(pfad.join(W, o)).filter(f => f.endsWith('.cs')).flatMap(f => [...fs.readFileSync(pfad.join(W, o, f), 'utf8').matchAll(/Biete\("([a-z]+\.[a-z]+)"/g)].map(m => m[1]))))].filter(n => n !== 'hintergrund.bereit');
 async function neu(opt = {}, einst = {}) {
   await p?.context().close(); const c = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: BILD ? 2 : 1, locale: 'de-DE', timezoneId: 'Europe/Berlin' }); p = await c.newPage(); p.fehler = []; p.on('pageerror', e => p.fehler.push(e.message));
   await c.route(/^https?:/, x => x.request().url() === seite ? x.fulfill({ path: __dirname + '/seite.html', contentType: 'text/html; charset=utf-8' }) : x.abort());

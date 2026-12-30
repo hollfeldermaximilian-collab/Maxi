@@ -90,19 +90,23 @@ public sealed class Bruecke
     public async void Nimm(string roh)
     {
         if (Wert.Versuche(roh) is not { } w || w[0].Zahl is not { } nr || w[1].Text is not { } name) return;
-        if (!Lebt)
-        {
-            Lebt = true;
-            var l = wartend.ToArray();
-            wartend.Clear();
-            // Einen Takt später: Der erste Aufruf kommt aus demselben Skript, das die Zuhörer erst noch anmeldet.
-            if (l.Length > 0) _ = Task.Delay(30).ContinueWith(_ => huelle.Hauptfaden(() => { foreach (var (n, d) in l) Melde(n, d); }), TaskScheduler.Default);
-            BeiLeben();
-        }
+        Lebe();
         string antwort;
         try { antwort = Wert.L(nr, 0, await huelle.Tu(name, w[2])).Json(); }
         catch (Exception e) { antwort = Wert.L(nr, 1, IonFehler.Aus(e).Meldung).Json(); }
         sende(antwort);
+    }
+
+    /// <summary>Die Seite steht. Ihr erster Aufruf sagt es; wer keinen macht, dem sagt es die App.</summary>
+    public void Lebe()
+    {
+        if (Lebt) return;
+        Lebt = true;
+        var l = wartend.ToArray();
+        wartend.Clear();
+        // Einen Takt später: Der erste Aufruf kommt aus demselben Skript, das die Zuhörer erst noch anmeldet.
+        if (l.Length > 0) _ = Task.Delay(30).ContinueWith(_ => huelle.Hauptfaden(() => { foreach (var (n, d) in l) Melde(n, d); }), TaskScheduler.Default);
+        BeiLeben();
     }
 
     private void Melde(string name, Wert daten)

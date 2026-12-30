@@ -40,7 +40,7 @@ internal static class Fremdes
     private static bool Echt(IntPtr f) => f != 0 && Win32.IsWindowVisible(f) && !Win32.Verhuellt(f) && !Meins(f) && !Grund(Win32.Klasse(f));
     public static bool Meins(IntPtr f) { _ = Win32.GetWindowThreadProcessId(f, out var pid); return pid == Environment.ProcessId; }
     /// <summary>Schreibtisch, Taskleiste und was sonst zu Windows selbst gehört.</summary>
-    private static bool Grund(string klasse) => klasse is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "XamlExplorerHostIslandWindow" or "ForegroundStaging" or "NotifyIconOverflowWindow" or "TopLevelWindowForOverflowXamlIsland" or "MultitaskingViewFrame";
+    public static bool Grund(string klasse) => klasse is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "XamlExplorerHostIslandWindow" or "ForegroundStaging" or "NotifyIconOverflowWindow" or "TopLevelWindowForOverflowXamlIsland" or "MultitaskingViewFrame";
     public static Fremdfenster Von(IntPtr f)
     {
         _ = Win32.GetWindowThreadProcessId(f, out var pid);

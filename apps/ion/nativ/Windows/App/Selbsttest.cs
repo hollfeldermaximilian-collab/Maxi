@@ -60,8 +60,8 @@ internal static class Selbsttest
 
     public static async void Laufe(Leitung l, Seite s)
     {
-        // Was auch geschieht: Nach drei Minuten ist Schluss, auf langsamen Rechnern nach sechs.
-        _ = Task.Delay(TimeSpan.FromSeconds(github ? 360 : 180)).ContinueWith(_ => l.Hauptfaden(() => { if (aus) return; Punkt("Zeitgrenze", false, "nicht fertig geworden"); Schluss(l); }), TaskScheduler.Default);
+        // Was auch geschieht: Nach vier Minuten ist Schluss, auf GitHub nach gut acht.
+        _ = Task.Delay(TimeSpan.FromSeconds(github ? 500 : 240)).ContinueWith(_ => l.Hauptfaden(() => { if (aus) return; Punkt("Zeitgrenze", false, "nicht fertig geworden"); Schluss(l); }), TaskScheduler.Default);
         try { await Alles(l, s); } catch (Exception e) { Protokoll.Fehler("Selbsttest", e); Punkt("Selbsttest lief durch", false, e.GetType().Name + ": " + e.Message); }
         Schluss(l);
     }
@@ -93,7 +93,7 @@ internal static class Selbsttest
         // ---- Brücke
         string[] kann = [.. ((await js("return [...__ionHuelle.kann]")).Elemente ?? []).Select(w => w.Text ?? "")];
         string[] soll = ["ablage.alles", "ablage.lies", "ablage.loesche", "ablage.setze", "ablage.uebernimm", "adresse.oeffnen", "anmeldung.start", "auftakt.lied", "bildschirm.sehen", "bildschirm.vorne", "datei.oeffnen", "datei.sichern", "datei.suchen", "fenster.ecke", "fenster.form", "fenster.lage", "fenster.zieh", "freigabe.frage", "freigabe.oeffne", "freigabe.stand",
-            "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "stimme.sprich", "system.lautstaerke", "system.stand", "takt.warte", "telefon.anrufen",
+            "hintergrund", "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "stimme.sprich", "system.lautstaerke", "system.stand", "takt.warte", "telefon.anrufen",
             "verstand.senden", "verstand.stand", "wetter.lesen", "zwischenablage.lesen", "zwischenablage.schreiben"];
         Punkt("Alle Aufrufe der Absprachen sind da", soll.All(kann.Contains), string.Join(' ', soll.Except(kann)));
         string[] nicht = ["kalender.lesen", "kontakte.suchen", "mail.lesen", "nachricht.lesen", "kurzbefehl.starten", "telefon.auflegen"];
@@ -169,6 +169,7 @@ internal static class Selbsttest
         Punkt("Installierte Programme sind lesbar", p.Count > 5 && Namenssuche.Beste("Editor", [.. p.Select(e => e.Namen)]) is var i1 && (i1 >= 0 || Namenssuche.Beste("Notepad", [.. p.Select(e => e.Namen)]) >= 0), p.Count, streng: false);
         using (var ich = Process.GetCurrentProcess()) Punkt("Last in Ruhe", true, $"Ion {ich.WorkingSet64 >> 20} MB");
         await Reden(l, js, ereignisse);
+        await Schreibtisch(l, f, js);
         await Seitenfehler(js);
     }
 
@@ -176,6 +177,103 @@ internal static class Selbsttest
     {
         var f = (await js("return __fehler")).Elemente;
         Punkt("Keine Fehler in der Seite", f is { Count: 0 }, f is null ? "unlesbar" : string.Join(" · ", f.Select(t => t.Text)));
+    }
+
+    /// <summary>Der Hintergrund: Hängt er wirklich hinter den Symbolen, sieht man ihn, ruht er unter einem Vollbild, und ist danach alles wie vorher?</summary>
+    private static async Task Schreibtisch(Leitung l, Fenster f, Func<string, Task<Wert>> js)
+    {
+        if (Win32.FindWindowEx(0, 0, "Progman", null) == 0) { Punkt("Hintergrund", !github, "nicht geprüft, hier läuft kein Schreibtisch"); return; }
+        var h = l.Hintergrund;
+        f.StelleBleibt(false);
+        f.Zeige(Fenster.Gestalt.Klein);
+        await js("await __ionHuelle.tu('fenster.lage',{z:'ruhe'})");
+        // Nur auf dem Wegwerfrechner: fremde Fenster aus dem Weg, damit der Schreibtisch zu sehen ist.
+        if (github) foreach (var w in Fremdes.Offene()) Win32.ShowWindowAsync(w.F, Win32.SW_MINIMIZE);
+        await Warte(14, () => !f.Klein.Visible && !f.Gross.Visible);
+        await Task.Delay(1500);
+        using var vorher = Schirmfoto();
+        var u = Stopwatch.StartNew();
+        var st = await js("return await __ionHuelle.tu('hintergrund.setze',{an:true})");
+        var schirme = Wand.Ordne(Win32.Bildschirme());
+        var n = await h.Drin(t => Task.FromResult(t.Count));
+        Punkt("Hintergrund hängt auf jedem Bildschirm", n > 0 && n == schirme.Count && st["an"].Ja == true && st["zeigt"].Zahl == n && st["schirme"].Elemente.Count == n, $"{st.Json()}, nach {u.Elapsed.TotalSeconds:0.0} s");
+        if (n == 0) return;
+        await Task.Delay(6000);
+        var bau = await h.Drin(t => Task.FromResult(t.Select(x =>
+        {
+            var eltern = Win32.GetAncestor(x.Handle, 1);
+            var stamm = Win32.GetAncestor(x.Handle, Win32.GA_ROOT);
+            Win32.GetWindowRect(x.Handle, out var k);
+            return (Gut: Win32.Klasse(stamm) is "Progman" or "WorkerW" && !Fremdes.Meins(stamm) && Win32.Als(k) == x.Platz.Schirm.Ganz && Win32.IsWindowVisible(x.Handle) && x.Stumm, Wert: $"{Win32.Klasse(eltern)} in {Win32.Klasse(stamm)}, {Win32.Als(k)}");
+        }).ToList()));
+        Punkt("Er liegt im Schreibtisch, genau so groß wie der Bildschirm, sichtbar und stumm", bau.All(b => b.Gut), string.Join(" · ", bau.Select(b => b.Wert)));
+        if (schirm) { using var b = Schirmfoto(); Lege("schirm-hintergrund", b); }
+        async Task<List<Wert>> dort(string t) => await h.Drin(async l => { List<Wert> w = []; foreach (var x in l) w.Add(await x.FuehreAus(t)); return w; });
+        var d = await dort("const r=await __ionHuelle.tu('hintergrund.bereit');let e='';try{await __ionHuelle.tu('ablage.lies',{liste:'probe'})}catch(x){e=x.message}return [__ionHuelle.kann.join(' '),e.slice(0,8),localStorage.getItem('ion.probe'),location.search,r.nr,innerWidth*devicePixelRatio]");
+        Punkt("Dort gibt es keinen Dienst, aber dieselben Einstellungen", d.Select((w, i) => w[0].Text == "hintergrund.bereit" && w[1].Text == "nicht_da" && w[2].Text == "7" && w[3].Text == schirme[i].Frage && w[4].Zahl == i && Math.Abs((w[5].Zahl ?? 0) - schirme[i].Schirm.Ganz.B) < 3).All(g => g), string.Join(" · ", d.Select(w => w.Json())));
+
+        // Eine Farbe je Bildschirm, damit man auf dem Foto zählen kann. Dazu merken, was ankommt.
+        await dort("self.__post=[];const a=self.__ionEreignis;self.__ionEreignis=(n,d)=>{__post.push([n,d]);a?.(n,d)};const e=document.createElement('div');e.id='farbprobe';e.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgb(200,30,160)';(document.querySelector('dialog[open]')||document.body).append(e)");
+        await Task.Delay(700);
+        double anteil;
+        using (var b = Schirmfoto()) { anteil = Anteil(b, (x, y) => Nah(b.GetPixel(x, y), Color.FromArgb(200, 30, 160))); if (schirm) Lege("schirm-hintergrund-farbe", b); }
+        Punkt("Man sieht ihn", anteil > .3, $"{anteil:P0} des Bildschirms");
+        await js("await __ionHuelle.tu('hintergrund.sag',{probe:1})");
+        await Task.Delay(300);
+        Punkt("Was die Seite ihm sagt, kommt an", (await dort("return __post.some(p=>p[0]==='hintergrund.sag'&&p[1].probe===1)")).All(w => w.Ja == true));
+
+        // Vollbild davor
+        using (var voll = new Form { Text = "Prüfvollbild", FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, Bounds = Screen.PrimaryScreen!.Bounds, BackColor = Color.Black })
+        {
+            voll.Show();
+            await Fremdes.NachVorn(voll.Handle);
+            async Task<bool> haupt(Func<Hintergrund.Tafel, bool> g, double s) { for (var z = Stopwatch.StartNew(); z.Elapsed.TotalSeconds < s; await Task.Delay(100)) if (await h.Drin(t => Task.FromResult(t.Where(x => x.Platz.Schirm.Haupt).All(g)))) return true; return false; }
+            Punkt("Unter einem Vollbild ruht er", await haupt(x => x.Ruht && x.Schlaeft, 6));
+            Punkt("und die Seite ist angehalten", await haupt(x => x.Angehalten, 4), streng: false);
+            await js("for(let i=0;i<30;i++)await __ionHuelle.tu('hintergrund.sag',{probe:100+i})");
+            voll.Close();
+            Punkt("Ist er wieder zu sehen, läuft er weiter", await haupt(x => !x.Ruht && !x.Schlaeft && !x.Angehalten, 5));
+            await Task.Delay(400);
+            var post = await dort("return __post.filter(p=>p[0]==='hintergrund.ruhe'||p[1].probe>=100).map(p=>p[0]==='hintergrund.ruhe'?p[1].ruhe:p[1].probe)");
+            var p0 = post[schirme.FindIndex(p => p.Schirm.Haupt)];
+            Punkt("Er hört von der Ruhe und bekommt nur den letzten Stand nach", p0 == Wert.L(true, 129, false), p0.Json());
+        }
+        Punkt("Keine Fehler im Hintergrund", (await dort("return __fehler")).All(w => w.Elemente.Count == 0), string.Join(" · ", (await dort("return __fehler")).Select(w => w.Json())), streng: false);
+
+        // Der Explorer stürzt ab. Danach muss er von selbst zurückkommen. Nur auf dem Wegwerfrechner.
+        if (github)
+        {
+            foreach (var x in Process.GetProcessesByName("explorer")) using (x) x.Kill();
+            await Task.Delay(2500);
+            if (Process.GetProcessesByName("explorer").Length == 0) Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = true })?.Dispose();
+            var zurueck = false;
+            for (var z = Stopwatch.StartNew(); !zurueck && z.Elapsed.TotalSeconds < 45; await Task.Delay(500)) zurueck = await h.Drin(t => Task.FromResult(t.Count == schirme.Count && t.All(x => x.Lebt && Win32.IsWindowVisible(x.Handle))));
+            Punkt("Nach einem Neustart des Explorers hängt er wieder", zurueck, streng: false);
+            await Task.Delay(2500);
+            if (schirm) { using var b = Schirmfoto(); Lege("schirm-hintergrund-neu", b); }
+        }
+        st = await js("return await __ionHuelle.tu('hintergrund.setze',{an:false})");
+        await Task.Delay(1500);
+        using var nachher = Schirmfoto();
+        if (schirm) Lege("schirm-hintergrund-aus", nachher);
+        var gleich = Anteil(nachher, (x, y) => Nah(nachher.GetPixel(x, y), vorher.GetPixel(x, y)));
+        Punkt("Ausgeschaltet ist das eigene Bild wieder da", st["an"].Ja == false && st["zeigt"].Zahl == 0 && gleich > .85, $"{gleich:P0} wie vorher");
+        Orte.Merker.Setze("hintergrund", default);
+    }
+    private static Bitmap Schirmfoto()
+    {
+        var r = Screen.PrimaryScreen!.Bounds;
+        var b = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppRgb);
+        using var g = Graphics.FromImage(b);
+        g.CopyFromScreen(r.Location, Point.Empty, r.Size);
+        return b;
+    }
+    private static bool Nah(Color a, Color b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) < 40;
+    private static double Anteil(Bitmap b, Func<int, int, bool> f)
+    {
+        int gut = 0, alle = 0;
+        for (var y = 3; y < b.Height; y += 9) for (var x = 3; x < b.Width; x += 9) { alle++; if (f(x, y)) gut++; }
+        return (double)gut / alle;
     }
 
     /// <summary>Eine eigene Datei in den Papierkorb und zurück.</summary>

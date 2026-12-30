@@ -26,6 +26,7 @@ Bei „Smart App Control“ (Windows 11, neu aufgesetzte Rechner) sperrt Windows
 - **Programme und Dateien:** „Öffne den Editor“, „Fenster nach links“, „Räum die Downloads auf“. Beim Ordnen zeigt Ion erst, was wohin käme. Gelöscht wird nie, höchstens nach einem Ja in den Papierkorb gelegt.
 - **Bildschirm bedienen:** Vor dem ersten Mal fragt Ion selbst um Erlaubnis, weil Windows das nicht tut. Esc, eine eigene Mausbewegung oder irgendeine Taste hält sofort an. Kaufen, bezahlen, Kennwörter, Bank- und Kennwortprogramme, Eingabeaufforderung und Systemabfragen fasst es nie an.
 - **Musik:** steuert, was gerade spielt. Ein bestimmtes Lied öffnet es in Spotify.
+- **Lebendiger Hintergrund:** Auf jedem Bildschirm läuft hinter den Symbolen ein eigenes Motiv. Er kommt nach der Anmeldung als Erstes. Ausschalten: Infobereich, „Hintergrund“. Ihr eigenes Hintergrundbild ändert Ion nicht, es ist gleich wieder zu sehen, auch wenn Sie Ion beenden. Unter einem Vollbild, bei gesperrtem PC und im Stromsparmodus steht er still.
 - **WhatsApp:** öffnet den Chat mit fertigem Text und schickt nach Ihrem Ja ab, wenn das Bedienen erlaubt ist. Sonst drücken Sie dort selbst auf Senden. „Gesendet“ sagt Ion nur, wenn es den Text im Verlauf wiederfindet.
 
 ## Was auf dem PC nicht geht
@@ -52,7 +53,9 @@ Nichts wird ungefragt geladen. Stimme (129 MB), Gehör (58 MB) und das Netz für
 | Ordner | Inhalt |
 | --- | --- |
 | `Kern` | alle Regeln und das Rechnen, ohne Windows, mit `Proben` geprüft |
-| `App` | Fenster, Ton, Programme, Bildschirm |
+| `App` | Fenster, Ton, Programme, Bildschirm, Hintergrund |
 | `Attrappe` | stellt Claude Code für die Prüfungen nach |
+
+**Nur unter Windows prüfbar**, deshalb im Selbsttest: Fenster und Durchsichtigkeit, Mikrofon und Echounterdrückung, Tastenkürzel, Mitteilungen, Bedienen fremder Fenster und ob der Hintergrund wirklich hinter den Symbolen hängt. Mehrere Bildschirme hat der Rechner auf GitHub nicht; dafür ist nur die Rechnung geprüft.
 
 Der Ablauf auf GitHub baut, prüft und legt die Testversion verschlüsselt ab. Das Kennwort steht nur als Chiffretext in den Anmerkungen des Laufs.

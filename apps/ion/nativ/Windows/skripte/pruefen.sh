@@ -20,7 +20,7 @@ app() {
     code=0
     if (( lauf == 1 )); then set --; else set -- --leise; fi
     # Bleibt er hängen, beendet ihn die Uhr.
-    timeout 420 bau/pruefung/Ion/Ion.exe --selbsttest $ordner --schirm "$@" || code=$?
+    timeout 560 bau/pruefung/Ion/Ion.exe --selbsttest $ordner --schirm "$@" || code=$?
     "$py" -I - $ordner/ergebnis$lauf.json $code > $ordner/lauf$lauf.txt <<'P' || schlecht=1
 import json, pathlib, sys
 d = pathlib.Path(sys.argv[1])

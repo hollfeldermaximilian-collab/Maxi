@@ -22,6 +22,7 @@ internal sealed class Leitung : ApplicationContext
     public Fenster? Fenster { get; private set; }
     public Seite? Seite { get; private set; }
     public Freigaben Freigaben { get; }
+    public Hintergrund Hintergrund { get; }
     private readonly Leitfenster leitfenster;
     private readonly Kuerzel kuerzel;
     private readonly Tonwerk werk;
@@ -41,6 +42,11 @@ internal sealed class Leitung : ApplicationContext
         kuerzel = new(leitfenster);
         var h = Huelle;
         h.Hauptfaden = Hauptfaden;
+        // Vor allem anderen: Nach der Anmeldung soll der Schreibtisch gleich leben. Beim allerersten Start kommt erst das Fenster.
+        Hintergrund = new(h);
+#if !PRUEFUNG
+        if (Orte.Merker.Ja("war.da")) Hintergrund.Beginne();
+#endif
         Freigaben = new(h);
         Ablage = new(Path.Combine(Orte.Eigene, "Ablage"));
         Ablagedienst.Biete(h, Ablage);
@@ -114,6 +120,7 @@ internal sealed class Leitung : ApplicationContext
 #if PRUEFUNG
             Selbsttest.Laufe(this, s);
 #else
+            Hintergrund.Beginne();
             tag.Starte();
 #endif
         }
@@ -132,6 +139,9 @@ internal sealed class Leitung : ApplicationContext
     public void Sprich() { Fenster?.Rufe(); Huelle.Melde("taste.sprich"); }
     /// <summary>Ein zweiter Start oder ein Klick auf eine Mitteilung.</summary>
     public void Zeige() => Fenster?.Zeige(Ion.Fenster.Gestalt.Gross);
+
+    /// <summary>Aus dem Infobereich.</summary>
+    public async void SchalteHintergrund() { try { await Hintergrund.Stelle(!Hintergrund.An); } catch (IonFehler e) { Dialoge.Hinweis("Hintergrund", e.Satz); } }
 
     private Task FrageMikrofon()
     {
@@ -161,6 +171,7 @@ internal sealed class Leitung : ApplicationContext
         SystemEvents.SessionEnding -= Abmelden;
         void versuche(Action f) { try { f(); } catch (Exception e) { Protokoll.Fehler("Ende", e); } }
         versuche(Ablage.Sichere);
+        versuche(Hintergrund.Dispose);
         versuche(werk.Dispose);
         versuche(Stimme.Dispose);
         versuche(() => gehoer?.Dispose());

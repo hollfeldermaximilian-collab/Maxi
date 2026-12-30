@@ -11,7 +11,6 @@ internal sealed class Seite
     private readonly CoreWebView2Controller regler;
     private readonly CoreWebView2 kern;
     private readonly Bruecke bruecke;
-    private readonly Seitenlader lader;
     private Form? wo;
     /// <summary>Öffnet eine Adresse außerhalb der App.</summary>
     public Action<Uri> Oeffne { get; set; } = static _ => { };
@@ -21,13 +20,17 @@ internal sealed class Seite
     /// <summary>Der Browserkern ist ganz weg. Dann hilft nur ein Neustart der App.</summary>
     public Action BeiAbsturz { get; set; } = static () => { };
 
-    public static async Task<Seite> Baue(Huelle h, Form erst, string zusatz, Func<string?> lied)
+    /// <summary>Der Browserkern mit seinen Daten. Hauptseite und Hintergrund nutzen denselben Ordner und müssen ihn deshalb gleich öffnen; so teilen sie auch, was die Seite sich merkt.</summary>
+    public static async Task<CoreWebView2Environment> Umgebung()
     {
         // Ion spricht ohne Klick, und seine Uhren gehen weiter, wenn kein Fenster zu sehen ist.
         var o = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-features=IntensiveWakeUpThrottling,CalculateNativeWinOcclusion", "de-DE") { AreBrowserExtensionsEnabled = false };
-        CoreWebView2Environment u;
-        try { u = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Orte.Eigene, "Browser"), o); }
+        try { return await CoreWebView2Environment.CreateAsync(null, Path.Combine(Orte.Eigene, "Browser"), o); }
         catch (WebView2RuntimeNotFoundException) { throw IonFehler.NichtDa("Windows fehlt hier ein Baustein: die „WebView2-Runtime“ von Microsoft. Sie ist kostenlos und auf neueren Rechnern schon dabei."); }
+    }
+    public static async Task<Seite> Baue(Huelle h, Form erst, string zusatz, Func<string?> lied)
+    {
+        var u = await Umgebung();
         var s = new Seite(h, erst, u, await u.CreateCoreWebView2ControllerAsync(erst.Handle), lied);
         await s.kern.AddScriptToExecuteOnDocumentCreatedAsync(s.bruecke.Skript() + zusatz);
         return s;
@@ -36,9 +39,29 @@ internal sealed class Seite
     private Seite(Huelle h, Form erst, CoreWebView2Environment u, CoreWebView2Controller r, Func<string?> lied)
     {
         (regler, kern) = (r, r.CoreWebView2);
-        lader = new Seitenlader(Path.Combine(Orte.Teile, "Seite"), lied);
         bruecke = new Bruecke(h, kern.PostWebMessageAsJson);
         r.DefaultBackgroundColor = Color.Transparent;
+        Sichere(u, kern, new(Path.Combine(Orte.Teile, "Seite"), lied), Fremd);
+        kern.WebMessageReceived += (_, a) =>
+        {
+            if (!Eigen(a.Source)) return;
+            var t = a.TryGetWebMessageAsString();
+            // Einen Takt später: Ein Fenster zum Auswählen darf nie offen sein, solange der Browserkern auf uns wartet.
+            erst.BeginInvoke(() => { if (t is "blase" or "keine-blase") BeiZeichen(t); else bruecke.Nimm(t); });
+        };
+        kern.ContextMenuRequested += (_, a) => { foreach (var p in a.MenuItems.Where(p => p.Name is not ("undo" or "redo" or "cut" or "copy" or "paste" or "pasteAndMatchStyle" or "selectAll")).ToList()) a.MenuItems.Remove(p); };
+        kern.ProcessFailed += (_, a) =>
+        {
+            Protokoll.Notiz("Seite: " + a.ProcessFailedKind);
+            if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) BeiAbsturz();
+            else if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) Lade();
+        };
+    }
+
+    /// <summary>Gilt für jedes Fenster mit der Seite: Sie kommt nur aus der App, geht nirgendwohin, lädt nichts herunter und bekommt keine Freigaben.</summary>
+    /// <param name="fremd">bekommt Adressen, die ein Klick des Nutzers öffnen will, nie die eines Skripts</param>
+    public static void Sichere(CoreWebView2Environment u, CoreWebView2 kern, Seitenlader lader, Action<string> fremd)
+    {
         var e = kern.Settings;
         e.AreDevToolsEnabled = e.IsStatusBarEnabled = e.IsZoomControlEnabled = e.IsPinchZoomEnabled = e.IsSwipeNavigationEnabled = e.AreBrowserAcceleratorKeysEnabled = e.AreHostObjectsAllowed =
             e.IsGeneralAutofillEnabled = e.IsPasswordAutosaveEnabled = e.IsBuiltInErrorPageEnabled = e.IsReputationCheckingRequired = false;
@@ -49,30 +72,16 @@ internal sealed class Seite
             var w = lader.Liefere(a.Request.Uri, a.Request.Headers.Contains("Range") ? a.Request.Headers.GetHeader("Range") : null);
             a.Response = u.CreateWebResourceResponse(new MemoryStream(w.Inhalt), w.Status, w.Grund, w.Kopfzeilen);
         };
-        kern.WebMessageReceived += (_, a) =>
-        {
-            if (!Eigen(a.Source)) return;
-            var t = a.TryGetWebMessageAsString();
-            // Einen Takt später: Ein Fenster zum Auswählen darf nie offen sein, solange der Browserkern auf uns wartet.
-            erst.BeginInvoke(() => { if (t is "blase" or "keine-blase") BeiZeichen(t); else bruecke.Nimm(t); });
-        };
         // Nur ein Klick des Nutzers öffnet etwas, nie ein Skript von selbst.
-        kern.NavigationStarting += (_, a) => { if (Eigen(a.Uri)) return; a.Cancel = true; if (a.IsUserInitiated) Fremd(a.Uri); };
+        kern.NavigationStarting += (_, a) => { if (Eigen(a.Uri)) return; a.Cancel = true; if (a.IsUserInitiated) fremd(a.Uri); };
         kern.FrameNavigationStarting += (_, a) => a.Cancel = !(a.Uri.StartsWith("about:", StringComparison.Ordinal) || a.Uri.StartsWith("blob:", StringComparison.Ordinal));
-        kern.NewWindowRequested += (_, a) => { a.Handled = true; if (a.IsUserInitiated) Fremd(a.Uri); };
-        kern.LaunchingExternalUriScheme += (_, a) => { a.Cancel = true; if (a.IsUserInitiated) Fremd(a.Uri); };
+        kern.NewWindowRequested += (_, a) => { a.Handled = true; if (a.IsUserInitiated) fremd(a.Uri); };
+        kern.LaunchingExternalUriScheme += (_, a) => { a.Cancel = true; if (a.IsUserInitiated) fremd(a.Uri); };
         kern.DownloadStarting += (_, a) => a.Cancel = true;
         // Mikrofon und Kamera laufen nicht über die Seite; auch sonst bekommt sie nichts.
         kern.PermissionRequested += (_, a) => { a.State = CoreWebView2PermissionState.Deny; a.Handled = true; };
-        kern.ContextMenuRequested += (_, a) => { foreach (var p in a.MenuItems.Where(p => p.Name is not ("undo" or "redo" or "cut" or "copy" or "paste" or "pasteAndMatchStyle" or "selectAll")).ToList()) a.MenuItems.Remove(p); };
-        kern.ProcessFailed += (_, a) =>
-        {
-            Protokoll.Notiz("Seite: " + a.ProcessFailedKind);
-            if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) BeiAbsturz();
-            else if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) Lade();
-        };
     }
-    private static bool Eigen(string u) => u.StartsWith(Seitenlader.Herkunft + "/", StringComparison.Ordinal);
+    public static bool Eigen(string u) => u.StartsWith(Seitenlader.Herkunft + "/", StringComparison.Ordinal);
     private void Fremd(string u) { try { Oeffne(Adressen.AusKlick(u)); } catch (IonFehler) { } }
 
     public void Lade() { bruecke.Neu(); kern.Navigate(Seitenlader.Start); }
@@ -108,7 +117,8 @@ internal sealed class Seite
     /// <summary>Führt etwas in der Seite aus, ohne auf ein Ergebnis zu warten.</summary>
     public async void Rufe(string js) { try { await kern.ExecuteScriptAsync(js); } catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException) { } }
     /// <summary>Führt JavaScript aus und wartet auf sein Versprechen (Selbsttest).</summary>
-    public async Task<Wert> FuehreAus(string js)
+    public Task<Wert> FuehreAus(string js) => FuehreAus(kern, js);
+    public static async Task<Wert> FuehreAus(CoreWebView2 kern, string js)
     {
         var r = Wert.Versuche(await kern.CallDevToolsProtocolMethodAsync("Runtime.evaluate", Wert.O(("expression", $"(async()=>{{{js}}})()"), ("awaitPromise", true), ("returnByValue", true)).Json())) ?? default;
         return r["exceptionDetails"].IstNichts ? r["result"]["value"] : "Fehler: " + (r["exceptionDetails"]["exception"]["description"].Text ?? r["exceptionDetails"]["text"].Text);

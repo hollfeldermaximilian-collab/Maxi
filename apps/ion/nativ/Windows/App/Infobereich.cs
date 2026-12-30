@@ -64,6 +64,7 @@ internal sealed class Infobereich : IDisposable
         foreach (var e in Platz.Ecken) ecken.DropDownItems.Add(punkt(e, () => fenster.StelleEcke(e), fenster.Platz.Ecke == e));
         m.Add(ecken);
         strich();
+        m.Add(punkt("Hintergrund", leitung.SchalteHintergrund, Hintergrund.An));
         if (!ohr.Erlaubt) m.Add(punkt("Mikrofon erlauben …", leitung.ErlaubeMikrofon));
         m.Add(punkt("Mit dem PC starten", () => { try { Anmeldung.Stelle(!Anmeldung.An); } catch (IonFehler e) { Dialoge.Hinweis("Start mit dem PC", e.Satz); } }, Anmeldung.An));
         m.Add(punkt("Tastenkürzel …", kuerzel.Zeige));
