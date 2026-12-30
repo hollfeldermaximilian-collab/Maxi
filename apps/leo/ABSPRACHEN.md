@@ -28,6 +28,8 @@ Grundsätze:
 | 16-holo, 16-sache, 16-stand | Hologramme: Ablauf, welche Sache gemeint ist, bauen, prüfen, ändern |
 | 16-szene | Baukasten für neue Fähigkeiten: `koennen`, `zeigSzene`, `punkteAuf`, `tafel`, `regler` |
 | 3x-… | je eine Fähigkeit oder ein Feld von Fähigkeiten, hängt sich nur über den Baukasten ein |
+| 35-gedaechtnis | `MERKEN`: hört beiläufig Erzähltes heraus, ersetzt Altes, wählt aus, was in die Anweisung geht, findet frühere Gespräche |
+| 35-tag | `TAGWERK`: Tag, Projekte, Fristen und Gedächtnis als Szenen, Tagesplanung, Suche in allem, Erinnerungen an Anlässe, Fokus hebt Unwichtiges auf |
 | 22-fund, 22-auge | das echte Bild zu einer Sache suchen und wählen; daraus eine Gestalt rechnen (auge/arbeiter.js) |
 | 16-laender, 16-karten | Landkarten. `KARTENBILD` zeichnet Ebenen (Länder, Flüsse, Orte, eigene Zeilen) über den Kern, `KARTEN` kennt Namen und Umrisse aus `quelle/karten/daten.json` (erzeugt von `packen.js`) |
 | 17-verbindungen | was verbunden ist und wie man es verbindet |
