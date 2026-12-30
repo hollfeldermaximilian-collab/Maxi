@@ -4879,9 +4879,12 @@ const BILDER=(()=>{
  /* Wikimedia liefert Vorschauen nur in festen Breiten (…, 330, 500, 960, …) */
  const breite=()=>innerWidth>=1000||devicePixelRatio>2.4?960:500;
  addEventListener('securitypolicyviolation',e=>{if(/wiki(?:pedia|media|data)\.org/.test(e.blockedURI||''))G.sperre=Infinity});
- function hol(basis,o){const u=basis+'?'+new URLSearchParams({action:'query',format:'json',formatversion:'2',origin:'*',maxage:'86400',smaxage:'86400',...o});if(merk.has(u))return merk.get(u);if(Date.now()<G.sperre)return Promise.reject(Error('netz'));
-  const p=(async()=>{const c=new AbortController,uhr=setTimeout(()=>c.abort(),7e3);let r;try{r=await fetch(u,{signal:c.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok){if(r.status===429)G.sperre=Math.max(G.sperre,Date.now()+6e4);throw Error('netz')}const j=await r.json();if(!j||j.error)throw Error('antwort');return j}
-   catch(e){if(!r)G.sperre=Math.max(G.sperre,Date.now()+15e3);throw e}finally{clearTimeout(uhr)}})();merk.set(u,p);p.catch(()=>merk.delete(u));if(merk.size>400)merk.delete(merk.keys().next().value);return p}
+ /* Überlastet oder kurz weg: einmal nachfassen, erst danach eine Pause für alle. Was ein anderer Abruf inzwischen gesperrt hat, wird nicht mehr versucht. */
+ async function abruf(u){for(let i=0;;i++){if(Date.now()<G.sperre)throw Error('netz, Pause');const c=new AbortController,uhr=setTimeout(()=>c.abort(),7e3);let r,j;
+   try{r=await fetch(u,{signal:c.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(r.ok)j=await r.json()}catch{if(r)throw Error('antwort')}finally{clearTimeout(uhr)}
+   const voll=r?.status===429||r?.status>=500||/^(?:ratelimited|maxlag|readonly)/.test(j?.error?.code||'');if(r?.ok&&!voll){if(!j||j.error)throw Error('antwort');return j}if(r&&!voll)throw Error('netz '+r.status);
+   const w=(+r?.headers.get('retry-after')||0)*1e3;if(i||w>6e3){G.sperre=Math.max(G.sperre,Date.now()+Math.min(6e4,Math.max(w,r?2e4:1e4)));throw Error('netz '+(r?r.status:'weg'))}await schlaf(Math.max(w,r?1500:700))}}
+ function hol(basis,o){const u=basis+'?'+new URLSearchParams({action:'query',format:'json',formatversion:'2',origin:'*',maxage:'86400',smaxage:'86400',...o});if(merk.has(u))return merk.get(u);const p=abruf(u);merk.set(u,p);p.catch(()=>merk.delete(u));if(merk.size>400)merk.delete(merk.keys().next().value);return p}
  const sicher=(u,h)=>{try{const v=new URL(u,'https://de.wikipedia.org');return v.protocol==='https:'&&h.test(v.hostname)?v.href:null}catch{return null}},bildAdr=u=>u&&sicher(u,/(?:^|\.)wikimedia\.org$/),seitAdr=u=>u&&sicher(u,/(?:^|\.)(?:wikimedia|wikipedia)\.org$/);
  /* HTML aus dem Netz wird nur gelesen, nie eingesetzt */
  const glatt=t=>{t=String(t??'');if(/[<&]/.test(t))t=new DOMParser().parseFromString(t,'text/html').body.textContent||'';return t.replace(/[\p{Cc}\p{Cf}]+/gu,' ').replace(/\s+/g,' ').trim()},kurz=(t,n)=>{t=glatt(t);return t.length>n?t.slice(0,n).replace(/[\s,;:(–-]+\S*$/,'')+' …':t};
