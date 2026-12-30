@@ -1,0 +1,264 @@
+using System.Globalization;
+using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+using NAudio.CoreAudioApi;
+using NAudio.MediaFoundation;
+using NAudio.Wave;
+using Windows.Devices.Enumeration;
+using Windows.Devices.Geolocation;
+using Windows.Networking.Connectivity;
+
+namespace Leo;
+
+/// <summary>Gibt der Seite ihre Listen: dieselbe Schnittstelle wie auf dem Mac, nur auf diesem PC.</summary>
+internal static class Ablagedienst
+{
+    public static void Biete(Huelle h, Ablage a)
+    {
+        h.Biete("ablage.alles", _ => Wert.O(("listen", new Dictionary<string, Wert>(a.Namen.Select(n => KeyValuePair.Create(n, Wert.Liste(a.Lies(n))))))));
+        h.Biete("ablage.lies", w => Wert.Liste(a.Lies(w.Pflicht("liste", "die Liste"))));
+        h.Biete("ablage.setze", w => { var id = w.Pflicht("id", "eine Kennung"); a.Setze(w.Pflicht("liste", "die Liste"), id, w["daten"]); return Wert.O(("id", id)); });
+        h.Biete("ablage.loesche", w => { var id = w.Pflicht("id", "eine Kennung"); a.Loesche(w.Pflicht("liste", "die Liste"), id); return Wert.O(("id", id)); });
+        h.Biete("ablage.uebernimm", w => { var (e, l) = a.Uebernimm(w["daten"]); return Wert.O(("eintraege", e), ("listen", l)); });
+        h.Biete("datei.sichern", w =>
+        {
+            if (w["name"].Wort is not { } name || w["text"].Text is not { } t) throw LeoFehler.Fehler("Es gibt nichts zu sichern.");
+            name = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c));
+            Dialoge.Sichere(name, System.Text.Encoding.UTF8.GetBytes(t));
+            return Wert.O(("name", name));
+        });
+    }
+}
+
+/// <summary>Verbindet die Seite mit dem Verstand: erst das angemeldete Claude Code, dann der eigene Schlüssel.</summary>
+internal sealed class Verstanddienst : IDisposable
+{
+    private readonly ClaudeCodeQuelle claude;
+    private readonly Schluesselquelle schluessel = new(() => Schluesselbund.Text("api"));
+    private readonly Verstand verstand;
+    private readonly Huelle huelle;
+
+    public Verstanddienst(Huelle h)
+    {
+        huelle = h;
+        claude = new(Path.Combine(Orte.Eigene, "Claude"));
+        verstand = new([claude, schluessel], h.MeldeSpaeter);
+        h.Biete("verstand.stand", async _ => (await verstand.Stand()).Wert);
+        h.Biete("verstand.senden", a => verstand.Senden(a.Pflicht("lauf", "eine Kennung"), a["anfrage"]));
+        h.Biete("verstand.antwort", a => { verstand.Antwort(a.Pflicht("lauf", "eine Kennung"), a["id"].Text ?? "", a["inhalt"].Text ?? "", a["fehler"].Ja == true); return Wert.Leer; });
+        h.Biete("verstand.halt", a => { verstand.Halt(a.Pflicht("lauf", "eine Kennung")); return Wert.Leer; });
+        h.Biete("verstand.vorwaermen", async a => { await verstand.Vorwaermen(a); return Wert.Leer; });
+        h.Biete("verstand.einrichten", RichteEin);
+    }
+    private async Task<Wert> RichteEin(Wert a)
+    {
+        switch (a["art"].Wort)
+        {
+            case "claude-code": await claude.Anmelden(); break;
+            case "schluessel":
+                // Ein Schlüssel aus der Seite wird nicht angenommen: Er gehört nur in das verdeckte Feld dieses Fensters.
+                var k = Dialoge.Geheim("API-Schlüssel von Claude", "Den Schlüssel erstellen Sie auf platform.claude.com. Er liegt danach verschlüsselt nur auf diesem PC und geht an niemanden außer Anthropic.") ?? throw LeoFehler.Abgebrochen;
+                await schluessel.Pruefe(k);
+                Schluesselbund.Setze("api", k);
+                break;
+            case "vergessen": Schluesselbund.Setze("api", null); break;
+            default: throw LeoFehler.Fehler("Diese Quelle kenne ich nicht.");
+        }
+        verstand.Vergiss();
+        huelle.Melde("verstand.neu");
+        return Wert.O(("bereit", (await verstand.Stand()).Bereit));
+    }
+    public void Dispose() => claude.Dispose();
+}
+
+/// <summary>Wetter vom PC aus: der genannte Ort, sonst der Standort, auf einen Kilometer gerundet.</summary>
+internal sealed class Wetterdienst
+{
+    private readonly Wetter wetter = new();
+    private readonly Dictionary<string, (DateTime Zeit, Wert Wert)> zwischen = [];
+    public Wetterdienst(Huelle h, Freigaben f)
+    {
+        f.Nimm("standort", "location");
+        h.Biete("wetter.lesen", async a =>
+        {
+            var name = a["ort"].Wort;
+            var k = name?.ToLowerInvariant() ?? "";
+            if (zwischen.TryGetValue(k, out var z) && DateTime.UtcNow - z.Zeit < TimeSpan.FromMinutes(15)) return z.Wert;
+            var o = name is not null ? await wetter.Suche(name) : f.Stand("standort") == "erlaubt" ? await Hier() : null;
+            var w = await wetter.Bericht(o ?? throw LeoFehler.NichtDa("Für das Wetter fehlt mir der Ort."));
+            zwischen[k] = (DateTime.UtcNow, w);
+            return w;
+        });
+    }
+    private static async Task<Wetter.Ort?> Hier()
+    {
+        try
+        {
+            if (await Geolocator.RequestAccessAsync() != GeolocationAccessStatus.Allowed) return null;
+            var p = (await new Geolocator { DesiredAccuracyInMeters = 1000 }.GetGeopositionAsync(TimeSpan.FromHours(1), TimeSpan.FromSeconds(8))).Coordinate.Point.Position;
+            return new("", p.Latitude, p.Longitude);
+        }
+        catch (Exception e) when (e is COMException or UnauthorizedAccessException or TaskCanceledException) { return null; }
+    }
+}
+
+/// <summary>Lautsprecher und Kopfhörer, die Windows gerade benutzt.</summary>
+internal static class Tongeraete
+{
+    private static T? Mit<T>(Func<MMDevice, T> f)
+    {
+        try { using var l = new MMDeviceEnumerator(); using var g = l.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia); return f(g); } catch (Exception e) when (e is COMException or InvalidOperationException) { return default; }
+    }
+    public static int? Lautstaerke => Mit(g => (int?)Math.Round(g.AudioEndpointVolume.MasterVolumeLevelScalar * 100));
+    public static bool Stumm => Mit(g => g.AudioEndpointVolume.Mute);
+    public static int Setze(int w) => Mit(g =>
+    {
+        g.AudioEndpointVolume.MasterVolumeLevelScalar = Math.Clamp(w, 0, 100) / 100f;
+        if (w > 0) g.AudioEndpointVolume.Mute = false;
+        return (int?)Math.Round(g.AudioEndpointVolume.MasterVolumeLevelScalar * 100);
+    }) ?? throw LeoFehler.NichtDa("Dieser Ausgang lässt sich nicht regeln.");
+    /// <summary>Name des Kopfhörers, wenn der Ton gerade dorthin geht.</summary>
+    public static string? Kopfhoerer => Mit(g => g.Properties[new PropertyKey(new Guid("1da5d803-d492-4edd-8c23-e0c0ffee7f0e"), 0)]?.Value is uint and (3 or 5) ? g.DeviceFriendlyName : null);
+}
+
+/// <summary>Akku, Kopfhörer, Lautstärke und Netz, soweit der PC sie hergibt.</summary>
+internal sealed class Systemdienst : IDisposable
+{
+    private readonly System.Threading.Timer takt;
+    private (DateTime Zeit, Wert Liste) hoerer;
+    private Wert zuletzt;
+    public Systemdienst(Huelle h)
+    {
+        h.Biete("system.stand", async _ => await Stand());
+        h.Biete("system.lautstaerke", a => Wert.O(("wert", a["wert"].Zahl is { } w ? Tongeraete.Setze((int)Math.Round(w)) : Tongeraete.Lautstaerke ?? throw LeoFehler.NichtDa("Es ist kein Lautsprecher angeschlossen."))));
+        takt = new(async _ =>
+        {
+            try
+            {
+                var s = await Stand();
+                var neu = Wert.O(("akku", s["akku"]), ("laedt", s["laedt"]), ("kopfhoerer", s["kopfhoerer"]));
+                // Nur, wenn sich etwas geändert hat. Ob das der Rede wert ist, entscheidet die Seite.
+                if (neu != zuletzt) { zuletzt = neu; h.MeldeSpaeter("system.akku", neu); }
+            }
+            catch (Exception e) { Protokoll.Fehler("Systemdaten", e); }
+        }, null, TimeSpan.FromSeconds(240), TimeSpan.FromSeconds(240));
+    }
+    private async Task<Wert> Stand()
+    {
+        var p = SystemInformation.PowerStatus;
+        var akku = (p.BatteryChargeStatus & BatteryChargeStatus.NoSystemBattery) == 0 && p.BatteryLifePercent is >= 0 and <= 1;
+        if (DateTime.UtcNow - hoerer.Zeit > TimeSpan.FromSeconds(90)) hoerer = (DateTime.UtcNow, await Hoerer());
+        return Wert.O(("akku", akku ? Math.Round(p.BatteryLifePercent * 100) : default(Wert)), ("laedt", akku ? p.PowerLineStatus == PowerLineStatus.Online : default(Wert)),
+            ("kopfhoerer", hoerer.Liste), ("lautstaerke", Tongeraete.Lautstaerke is { } l ? Tongeraete.Stumm ? 0 : l : default(Wert)), ("netz", NetzArt()));
+    }
+    private static string NetzArt()
+    {
+        if (!NetworkInterface.GetIsNetworkAvailable()) return "aus";
+        try { return NetworkInformation.GetInternetConnectionProfile() is not { } p ? "aus" : p.IsWlanConnectionProfile ? "wlan" : p.IsWwanConnectionProfile ? "mobil" : p.NetworkAdapter?.IanaInterfaceType == 6 ? "kabel" : "ja"; } catch (Exception e) when (e is COMException or InvalidCastException) { return "ja"; }
+    }
+    private const string ladung = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
+    /// <summary>Den Akku nennt Windows nur bei manchen Bluetooth-Kopfhörern. Fehlt er, fehlt er auch hier.</summary>
+    private static async Task<Wert> Hoerer()
+    {
+        if (Tongeraete.Kopfhoerer is not { } name) return Wert.Liste([]);
+        int? akku = null;
+        try
+        {
+            foreach (var d in await DeviceInformation.FindAllAsync("System.Devices.DevObjectType:=5 AND System.Devices.Connected:=System.StructuredQueryType.Boolean#True", [ladung], DeviceInformationKind.AssociationEndpoint))
+                if (Namenssuche.Schlicht(name).Contains(Namenssuche.Schlicht(d.Name)) && d.Name.Length > 2 && d.Properties.TryGetValue(ladung, out var v) && v is byte b and > 0 and <= 100) akku = b;
+        }
+        catch (Exception e) when (e is COMException or ArgumentException) { }
+        return Wert.L(Wert.O(("name", name), ("akku", akku is { } a ? a : default(Wert))));
+    }
+    public void Dispose() => takt.Dispose();
+}
+
+/// <summary>Merkt, wenn der PC angeht: <c>system.wach</c> jedes Mal, <c>tag.beginnt</c> einmal am Tag. Reden soll Leo dann nur, wenn es gerade passt.</summary>
+internal sealed partial class Tagdienst : IDisposable
+{
+    private readonly Huelle huelle;
+    private readonly Ablage ablage;
+    private readonly Tagwaechter waechter = new();
+    private DateTime zuletzt;
+    private bool gesperrt;
+    public Tagdienst(Huelle h, Ablage a)
+    {
+        (huelle, ablage) = (h, a);
+        h.Biete("tag.gemeldet", w => { Erledige(w["tag"].Wort ?? Tagwaechter.Tag()); return Wert.O(("ok", true)); });
+    }
+    private bool Erledigt(string tag) => Orte.Merker.Text("tag") == tag || ablage.Lies(Tagwaechter.Liste).Any(e => e["id"].Text == tag) || ablage.Lies("mitteilungen").Any(e => e["id"].Text == "tagesbericht-" + tag);
+    private void Erledige(string tag)
+    {
+        Orte.Merker.Setze("tag", tag);
+        ablage.Setze(Tagwaechter.Liste, tag, Wert.O(("zeit", Zeit.Ms()), ("geraet", huelle.Art)));
+        foreach (var e in ablage.Lies(Tagwaechter.Liste)) if (e["id"].Text is { } id && (e["zeit"].Zahl ?? 0) < Zeit.Ms() - 14 * 86_400_000d) ablage.Loesche(Tagwaechter.Liste, id);
+    }
+    /// <summary>Hört auf Aufwachen und Entsperren und meldet das erste Mal gleich selbst.</summary>
+    public void Starte()
+    {
+        SystemEvents.PowerModeChanged += Strom;
+        SystemEvents.SessionSwitch += Sitzung;
+        Angegangen();
+    }
+    private void Strom(object s, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume) huelle.Hauptfaden(Angegangen); }
+    private void Sitzung(object s, SessionSwitchEventArgs e)
+    {
+        if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect) gesperrt = true;
+        else if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.SessionLogon) { gesperrt = false; huelle.Hauptfaden(Angegangen); }
+    }
+    private void Angegangen()
+    {
+        // Hinter der Sperre sieht und hört niemand zu. Dann zählt erst das Entsperren.
+        if (gesperrt || (DateTime.UtcNow - zuletzt).TotalSeconds < 5) return;
+        zuletzt = DateTime.UtcNow;
+        huelle.Melde("system.wach");
+        if (!waechter.Beginnt(DateTimeOffset.Now, Erledigt)) return;
+        var g = Tagwaechter.Grund(SHQueryUserNotificationState(out var s) == 0 ? s is 2 or 3 or 4 : null, Tongeraete.Stumm || Tongeraete.Lautstaerke == 0, Freigaben.FremdesMikrofon(), null);
+        huelle.Melde("tag.beginnt", Wert.O(("leise", g is not null), ("grund", g)));
+    }
+    /// <summary>2 bis 4: ein Programm im Vollbild, ein Spiel oder eine Präsentation. Dann redet Leo nicht dazwischen.</summary>
+    [LibraryImport("shell32.dll")] private static partial int SHQueryUserNotificationState(out int s);
+    public void Dispose() { SystemEvents.PowerModeChanged -= Strom; SystemEvents.SessionSwitch -= Sitzung; }
+}
+
+/// <summary>Das Lied zum Hochfahren. Der Nutzer wählt eine Datei, Leo behält davon den Anfang als eigene Kopie auf diesem PC. Die gewählte Datei bleibt, wie sie ist.</summary>
+internal static class Auftaktlied
+{
+    /// <summary>Der Auftakt dauert höchstens neun Sekunden. Mehr aufzuheben kostet nur Speicher.</summary>
+    private const double laenge = 20;
+    public static string? Datei => new[] { Orte.Lied, Path.Combine(Orte.Teile, "Seite", "klang", "auftakt.mp3") }.FirstOrDefault(File.Exists);
+    public static void Biete(Huelle h) => h.Biete("auftakt.lied", async a =>
+    {
+        if (a["tun"].Wort == "waehlen") { var u = Dialoge.Waehle("Musik|*.mp3;*.m4a;*.wav;*.wma;*.flac;*.aac", "Ein Lied zum Hochfahren. Leo behält davon nur den Anfang."); await Task.Run(() => Uebernimm(u)); }
+        // Nur die eigene Kopie, nie das Lied selbst.
+        else if (a["tun"].Wort == "weg") File.Delete(Orte.Lied);
+        return Wert.O(("da", Datei is not null), ("eigenes", Datei == Orte.Lied));
+    });
+    /// <summary>Erst daneben schreiben, dann tauschen: Misslingt es, bleibt das bisherige Lied.</summary>
+    public static void Uebernimm(string u)
+    {
+        var neu = Orte.Lied + ".neu";
+        try
+        {
+            Directory.CreateDirectory(Orte.Eigene);
+            MediaFoundationApi.Startup();
+            using (var q = new MediaFoundationReader(u, new() { RequestFloatOutput = false }))
+            using (var z = new WaveFileWriter(neu, q.WaveFormat))
+            {
+                var rest = (long)(laenge * q.WaveFormat.SampleRate) * q.WaveFormat.BlockAlign;
+                var b = new byte[q.WaveFormat.BlockAlign * 4096];
+                int n;
+                while (rest > 0 && (n = q.Read(b, 0, (int)Math.Min(rest, b.Length))) > 0) { z.Write(b, 0, n); rest -= n; }
+                if (z.Length == 0) throw new InvalidDataException("leer");
+            }
+            File.Move(neu, Orte.Lied, true);
+        }
+        catch (Exception e)
+        {
+            Protokoll.Fehler("Auftaktlied", e);
+            try { File.Delete(neu); } catch (IOException) { }
+            throw LeoFehler.Fehler("Diese Datei kann ich nicht abspielen. MP3, M4A, WAV, WMA und FLAC gehen, gekaufte Lieder mit Kopierschutz nicht.");
+        }
+    }
+}

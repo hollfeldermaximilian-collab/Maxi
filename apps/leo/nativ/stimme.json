@@ -1,0 +1,8 @@
+{
+ "stimmen": [
+  {"name": "Leo", "klang": {"9": 0.5, "8": 0.5}},
+  {"name": "Leo, tiefer", "klang": {"9": 0.7, "8": 0.3}, "hoehe": 0.95},
+  {"name": "Leo, wärmer", "klang": {"6": 0.5, "8": 0.5}, "hoehe": 0.97, "waerme": [2.5, -2]}
+ ],
+ "rechnen": {"app": {"schritte": 8, "tempo": 1}}
+}

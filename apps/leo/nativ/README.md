@@ -1,0 +1,88 @@
+# Leo für den Mac
+
+Die Fassung für den PC steht in [Windows](Windows/README.md).
+
+Die App zeigt dieselbe Seite wie der Browser. Was nur der Mac kann, liefert sie dazu: Mikrofon, „Hey Leo“, Stimme, Anrufe, Nachrichten, Kalender, Bildschirm.
+
+Mindestens macOS 15, zum Bauen ein Mac mit Xcode 26 oder neuer.
+
+## Bauen
+
+```sh
+nativ/skripte/bauen.sh kern          # Logik prüfen
+nativ/skripte/bauen.sh mac           # Ergebnis: nativ/fertig/Leo.app
+nativ/skripte/bauen.sh selbsttest    # eigene Prüffassung; sie fragt nichts, sendet nichts und beendet sich selbst
+```
+
+Alles Erzeugte bleibt in `nativ/bau` und `nativ/fertig`.
+
+**Nichts wird ungefragt geladen.** Drei Dateien liegen nicht im Repo. Sie gehören nach `nativ/beilage` (oder in den Ordner, den `LEO_BEILAGE` nennt). Fehlt eine, nennt das Skript Adresse und Größe und hört auf. Nur mit `LEO_LADEN=ja` holt es sie selbst; so läuft es auf GitHub. Jede Datei wird an ihrer Prüfsumme erkannt.
+
+| Datei | Größe | wofür |
+| --- | --- | --- |
+| `sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2` | 129 MB | Stimme |
+| `sherpa-onnx-v2.0.4-macos-shared-onnxruntime-static.xcframework.zip` | 20 MB | Rechenwerk der Stimme |
+| `embedding_model.onnx` | 1,3 MB | „Hey Leo“ |
+
+Vor dem ersten Öffnen in Xcode einmal `nativ/skripte/bausteine.sh` laufen lassen, sonst fehlt das Rechenwerk.
+
+Die fertige App lädt keine Modelle nach. Bietet Apple ein genaueres Sprachpaket fürs Gehör an, fragt Leo vorher.
+
+## Private Testversion
+
+Der Ablauf auf GitHub baut die Mac-App, prüft sie und legt sie als verschlüsseltes `Leo-Testversion.dmg` ab. Das Kennwort steht nur als Chiffretext in den Anmerkungen des Laufs. Die App ist nicht von Apple beglaubigt, deshalb sperrt macOS sie beim ersten Mal:
+
+1. Leo in den Ordner Programme ziehen, doppelklicken, die Meldung mit „Fertig“ schließen.
+2. Systemeinstellungen, „Datenschutz & Sicherheit“, unten bei „Sicherheit“ auf „Dennoch öffnen“ klicken. Der Knopf ist etwa eine Stunde da.
+3. Mit Touch ID oder Kennwort bestätigen.
+
+Das ist je Fassung einmal nötig. Auch nach Mikrofon, Bildschirm und Bedienungshilfen fragt macOS bei jeder neuen Testversion wieder.
+
+## Mac einrichten
+
+1. `nativ/fertig/Leo.app` in den Ordner Programme ziehen und öffnen. Von dort startet Leo mit dem Mac; abschalten lässt sich das in der Menüleiste.
+2. Leo fragt nach dem Mikrofon, womit es denken soll und nach einem Lied zum Hochfahren. Jede Frage lässt sich überspringen. Kalender, Kontakte und Mitteilungen kommen erst dran, wenn sie gebraucht werden, oder in den Einstellungen unter „Weitere Erlaubnisse“.
+3. Zum Denken nimmt Leo das Claude Code, das auf dem Mac angemeldet ist, oder einen eigenen API-Schlüssel. Der Schlüssel liegt im Schlüsselbund.
+4. Den Bildschirm sieht Leo nur auf Befehl. macOS fragt beim ersten Mal nach der Bildschirmaufnahme.
+5. Fenster anordnen und den Bildschirm bedienen brauchen die Bedienungshilfen, Dateien ordnen den Zugriff auf Schreibtisch, Dokumente oder Downloads. Beides fragt macOS beim ersten Befehl.
+
+**Auf „Hey Leo“** erscheint das Hologramm in einer Ecke, auf dem Schirm mit dem Mauszeiger, und verschwindet nach dem Gespräch wieder. Vorgabe ist unten rechts; ändern lässt es sich in den Einstellungen oder durch Verschieben. War das große Fenster schon vorn, bleibt es.
+
+**Programme und Dateien**, nur auf Befehl: „Öffne Safari“, „Schließ Safari“, „Safari nach links“, „Was ist in der Zwischenablage?“, „Räum die Downloads auf“. Beim Ordnen zeigt Leo erst, was wohin käme, und wartet auf ein Ja. „Mach das rückgängig“ legt die Dateien zurück; geht das bei einer nicht, sagt Leo es. Leo löscht nie; höchstens legt es etwas nach einem Ja in den Papierkorb.
+
+**Bildschirm bedienen**, nur auf Befehl: „Übernimm meinen Bildschirm und öffne Bluetooth“, „Klick auf Anmelden“, „Scroll runter“, „Tipp da rein: …“, „Füll das Formular aus“, „Mach das für mich“. Solange Leo bedient, leuchtet ein Rahmen um den Bildschirm.
+
+- **Anhalten:** Esc drücken, die Maus bewegen, irgendeine Taste drücken oder „Stopp“ sagen. Dann ist sofort Schluss, und Leo sagt, was bis dahin getan ist.
+- **Zwei Freigaben**, beide unter Systemeinstellungen, Datenschutz & Sicherheit: „Bedienungshilfen“ zum Klicken und Tippen, „Bildschirmaufnahme“ zum Hinsehen (danach Leo einmal neu starten). Für „Klick auf …“, „Scroll …“ und „Tipp …“ genügen die Bedienungshilfen. Einen Eintrag in den App-Angaben brauchen beide nicht.
+- **Fragt vorher:** Senden, Löschen, Veröffentlichen, Installieren, Schalter in den Systemeinstellungen. Ein Ja gilt für genau diesen einen Klick.
+- **Tut er nie:** kaufen, bezahlen, Kennwörter, PINs oder Kartendaten tippen, Bank- und Kennwortprogramme, Terminals und Abfragen des Systems bedienen, seine eigenen Freigaben ändern.
+- Bei längeren Aufträgen geht je Schritt ein Bild des Bildschirms an Claude. Fenster von Bank- und Kennwortprogrammen lässt Leo darauf weg. Höchstens 25 Schritte, dann hält er an.
+
+**Anrufen** geht über FaceTime oder, mit einem iPhone als Leitung, über das Telefonnetz. Dafür muss das iPhone Anrufe auf anderen Geräten erlauben. Den letzten Klick auf „Anrufen“ macht Leo nur mit den Bedienungshilfen, bei Notrufen nie.
+
+**Auftaktlied:** Leo behält die ersten 20 Sekunden der gewählten Datei als eigene Kopie auf dem Gerät. Ohne Lied fährt Leo still hoch.
+
+## Hören
+
+- **Bereit:** Der Ton bleibt auf dem Gerät. Ein kleiner Baustein ([`quelle/rufwort`](../quelle/rufwort/README.md)) achtet nur auf „Hey Leo“. Undeutliche Rufe prüft die Spracherkennung des Geräts am Text nach. Alles andere wird verworfen.
+- **Offen:** Im Gespräch hört Leo durchgehend zu, auch während er spricht.
+- **Stumm:** Das Mikrofon ist zu.
+
+## Nur auf Befehl
+
+Aufträge nimmt Leo nur in der App an, nie über eine Adresse. Sonst könnte jede Webseite welche erteilen. Dass ein Anruf läuft oder eine Nachricht hinausging, sagt er nur, wenn er es beim System nachgesehen hat.
+
+## Aufbau
+
+| Ordner | Inhalt |
+| --- | --- |
+| `Kern` | Logik ohne Gerät, läuft und wird geprüft auch unter Linux |
+| `Geraet` | Ton, Erkennung, Stimme, Kalender, Kontakte, Listen, Verstand |
+| `Mac` | Fenster, Menüleiste, Programme, Bildschirm, Anrufe, Nachrichten |
+| `skripte` | bauen, prüfen, Bausteine bereitlegen, Testversion verpacken |
+
+Prüfungen bei jedem Push: Logik unter Linux, die App auf einem Mac von GitHub, dort auch gestartet und fotografiert. **Noch nicht geprüft:**
+
+- Erscheinen über einem Programm im Vollbild, Fenster anordnen und Dateien ordnen mit den echten Freigaben.
+- den Bildschirm bedienen, also echte Klicks und Tasten in fremden Programmen, die Liste der Elemente, das Anhalten durch Maus und Esc, der Rahmen und mehrere Bildschirme. Geprüft ist nur die Logik dahinter.
+- echte Anrufe und Nachrichten, das Mikrofon im Raum.

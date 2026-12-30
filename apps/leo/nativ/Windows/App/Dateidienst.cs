@@ -1,0 +1,171 @@
+using System.Diagnostics;
+using System.Security.Principal;
+using Microsoft.Win32;
+
+namespace Leo;
+
+/// <summary>Dateien suchen und öffnen, Ordner aufräumen, Zwischenablage. Aufgeräumt wird nur nach einer Vorschau, die der Nutzer gehört und bejaht hat; gelöscht wird nie endgültig.</summary>
+internal sealed class Dateidienst
+{
+    private static readonly string[] eigene = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
+    /// <summary>Vorschauen, die auf ein Ja warten. Jede gilt einmal und nur zehn Minuten.</summary>
+    private readonly Dictionary<string, (Plan Plan, DateTime Zeit)> plaene = [];
+    private readonly Ordnungswerk werk = new(Path.Combine(Orte.Eigene, "ordnen.json"), InDenPapierkorb, Papierkorb.Hole);
+
+    public Dateidienst(Huelle h)
+    {
+        h.Biete("datei.suchen", async a => Wert.Liste((await Suche(a.Pflicht("frage", "wonach ich suchen soll"))).Select(d => Wert.O(("name", d.Name), ("pfad", d.FullName), ("geaendert", Zeit.Text(d.LastWriteTime))))));
+        h.Biete("datei.oeffnen", a =>
+        {
+            var p = a.Pflicht("pfad", "welche Datei");
+            // Netzpfade verrieten beim Öffnen die Anmeldung an fremde Rechner.
+            if (!Path.IsPathFullyQualified(p) || p.StartsWith(@"\\", StringComparison.Ordinal) || p.StartsWith("//", StringComparison.Ordinal)) throw LeoFehler.NichtErlaubt("Solche Pfade öffne ich nicht.");
+            p = Path.GetFullPath(p);
+            if (!Ordnungswerk.Da(p)) throw LeoFehler.NichtDa("Diese Datei gibt es nicht mehr.");
+            var name = Path.GetFileName(p);
+            // Was beim Öffnen etwas ausführt, zeigt Leo nur. Öffnen muss es der Nutzer selbst.
+            if (File.Exists(p) && (Dateifrage.FuehrtAus(name) || !Path.HasExtension(p))) { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{p}\"") { UseShellExecute = false })?.Dispose(); return Wert.O(("name", name), ("gezeigt", true)); }
+            try { Process.Start(new ProcessStartInfo(p) { UseShellExecute = true })?.Dispose(); }
+            catch (System.ComponentModel.Win32Exception) { throw LeoFehler.NichtDa("Dafür ist kein passendes Programm da."); }
+            return Wert.O(("name", name));
+        });
+        h.Biete("adresse.oeffnen", async a =>
+        {
+            var u = Adressen.Oeffenbar(a.Pflicht("url", "die Adresse"));
+            await Kontaktwege.Oeffne(u.AbsoluteUri, "Dafür ist kein passendes Programm da.");
+            return Wert.O(("url", u.AbsoluteUri));
+        });
+        h.Biete("ordnen.vorschau", Vorschau);
+        h.Biete("ordnen.tu", async a =>
+        {
+            if (!plaene.Remove(a.Pflicht("plan", "die Vorschau"), out var p) || (DateTime.UtcNow - p.Zeit).TotalMinutes > 10) throw LeoFehler.NichtDa("Diese Vorschau gilt nicht mehr. Bitte noch einmal ansehen.");
+            var (getan, geblieben) = await Nebenbei.Tu(() => werk.FuehreAus(p.Plan));
+            return Wert.O(("getan", getan), ("geblieben", geblieben), ("zurueck", getan > 0));
+        });
+        h.Biete("ordnen.zurueck", async _ => { var (getan, geblieben) = await Nebenbei.Tu(werk.NimmZurueck); return Wert.O(("getan", getan), ("geblieben", geblieben)); });
+        h.Biete("zwischenablage.lesen", _ => LiesAblage());
+        h.Biete("zwischenablage.schreiben", a =>
+        {
+            var t = a.Pflicht("text", "der Text");
+            // Ein anderes Programm hält sie manchmal einen Augenblick fest.
+            try { Clipboard.SetDataObject(t, true, 8, 60); } catch (System.Runtime.InteropServices.ExternalException) { throw LeoFehler.Fehler("Die Zwischenablage nahm den Text nicht an."); }
+            return Wert.O(("zeichen", t.Length));
+        });
+    }
+
+    // ---- Suchen
+
+    private static async Task<IEnumerable<FileSystemInfo>> Suche(string frage)
+    {
+        var teile = Dateifrage.Teile(frage);
+        if (teile.Length == 0) return [];
+        var l = await Nebenbei.Tu(() => Verzeichnis(teile, false));
+        // Ohne Suchverzeichnis von Windows sieht er selbst in den eigenen Ordnern nach.
+        if (l.Count == 0) l = await Task.Run(() => Durchsuche(teile));
+        if (l.Count == 0) l = await Nebenbei.Tu(() => Verzeichnis(teile, true));
+        return l.DistinctBy(d => d.FullName, StringComparer.OrdinalIgnoreCase).OrderByDescending(d => d.LastWriteTimeUtc).Take(20);
+    }
+    /// <summary>Fragt das Suchverzeichnis von Windows. In den Wörtern stehen nur Buchstaben, Ziffern und Striche.</summary>
+    private static List<FileSystemInfo> Verzeichnis(string[] teile, bool inhalt)
+    {
+        List<FileSystemInfo> l = [];
+        try
+        {
+            dynamic v = Activator.CreateInstance(Type.GetTypeFromProgID("ADODB.Connection")!)!;
+            v.Open("Provider=Search.CollatorDSO;Extended Properties='Application=Windows';");
+            try
+            {
+                var wo = inhalt ? $"CONTAINS(System.Search.Contents, '{string.Join(" AND ", teile.Select(t => $"\"{t}\""))}')" : string.Join(" AND ", teile.Select(t => $"System.FileName LIKE '%{t.Replace("_", "[_]")}%'"));
+                dynamic r = v.Execute($"SELECT TOP 200 System.ItemPathDisplay FROM SystemIndex WHERE SCOPE='file:{Orte.Zuhause.Replace('\\', '/').Replace("'", "''")}' AND {wo} ORDER BY System.DateModified DESC");
+                for (; !(bool)r.EOF; r.MoveNext()) if (r.Fields[0].Value is string p && Zeigbar(p)) l.Add(Directory.Exists(p) ? new DirectoryInfo(p) : new FileInfo(p));
+            }
+            finally { v.Close(); }
+        }
+        catch (Exception e) { Protokoll.Fehler("Suchverzeichnis", e); }
+        return l;
+    }
+    private static bool Zeigbar(string p) => Ordnungswerk.Da(p) && !p.Contains(@"\AppData\", StringComparison.OrdinalIgnoreCase) && !p.Contains(@"\node_modules\", StringComparison.OrdinalIgnoreCase) && !p.Contains(@"\.", StringComparison.Ordinal);
+    private static List<FileSystemInfo> Durchsuche(string[] teile)
+    {
+        List<FileSystemInfo> l = [];
+        var bis = DateTime.UtcNow.AddSeconds(5);
+        var wie = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint, MaxRecursionDepth = 8 };
+        foreach (var o in eigene.Select(Orte.Bekannt).Append(Environment.GetEnvironmentVariable("OneDrive")).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Where(Directory.Exists))
+            foreach (var d in new DirectoryInfo(o).EnumerateFileSystemInfos("*", wie))
+            {
+                if (Dateifrage.Passt(d.Name, teile) && Zeigbar(d.FullName)) l.Add(d);
+                if (l.Count > 300 || DateTime.UtcNow > bis) return l;
+            }
+        return l;
+    }
+
+    // ---- Aufräumen
+
+    private async Task<Wert> Vorschau(Wert a)
+    {
+        string[] wo = [.. eigene.Select(Orte.Bekannt).OfType<string>()];
+        Plan p;
+        if (a["papierkorb"].Elemente is { Count: > 0 } l)
+        {
+            // In den Papierkorb nur einzelne, genannte Dateien, nie Ordner oder Programme.
+            List<string> pfade = [.. l.Take(50).Select(w => w.Text).OfType<string>().Where(Path.IsPathFullyQualified).Select(Path.GetFullPath)];
+            if (pfade.Count == 0) throw LeoFehler.Fehler("Es fehlt: welche Datei.");
+            foreach (var q in pfade)
+            {
+                if (!Ordnungswerk.Da(q)) throw LeoFehler.NichtDa("Diese Datei gibt es nicht mehr.");
+                if (!File.Exists(q) || !Ordnerwahl.Erlaubt(q, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("In den Papierkorb lege ich nur einzelne Dateien aus Ihren eigenen Ordnern.");
+                if (Korb(q) is null) throw LeoFehler.NichtErlaubt("Für dieses Laufwerk ist der Papierkorb abgeschaltet. Dann wäre die Datei endgültig weg, und das mache ich nicht.");
+            }
+            p = new(Path.GetDirectoryName(pfade[0])!, [.. pfade.Select(q => new Ordnen.Zug(q, ""))], new Dictionary<string, int>(), true);
+        }
+        else
+        {
+            var gesagt = a.Pflicht("ordner", "welcher Ordner");
+            var ort = Ordnerwahl.Name(gesagt) is { } n ? Orte.Bekannt(n) : Path.IsPathFullyQualified(gesagt) ? Path.GetFullPath(gesagt) : null;
+            if (ort is null || !Directory.Exists(ort)) throw LeoFehler.NichtDa($"Den Ordner „{gesagt}“ kenne ich nicht. Aufräumen kann ich Downloads, Schreibtisch und Dokumente.");
+            if (!Ordnerwahl.Erlaubt(ort, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Dort räume ich nicht auf, nur in Ihren eigenen Ordnern.");
+            p = await Nebenbei.Tu(() => Ordnungswerk.Plane(ort, a["nach"].Wort == "monat"));
+        }
+        foreach (var alt in plaene.Where(e => (DateTime.UtcNow - e.Value.Zeit).TotalMinutes > 10).Select(e => e.Key).ToList()) plaene.Remove(alt);
+        var k = Guid.NewGuid().ToString();
+        if (p.Zuege.Count > 0) plaene[k] = (p, DateTime.UtcNow);
+        return Wert.O(("plan", p.Zuege.Count > 0 ? k : Wert.Nichts), ("satz", p.Satz), ("zahl", p.Zuege.Count), ("papierkorb", p.Papierkorb),
+            ("gruppen", Wert.Liste(p.Papierkorb ? [] : p.Gruppen.Select(g => Wert.O(("name", g.Name), ("zahl", g.Zahl), ("beispiele", Wert.Liste(g.Beispiele.Select(b => (Wert)b))))))),
+            ("bleiben", p.Bleiben.ToDictionary(e => e.Key, e => (Wert)e.Value)));
+    }
+
+    /// <summary>Der Papierkorb des Laufwerks. Null, wo Gelöschtes gleich ganz weg wäre.</summary>
+    private static string? Korb(string pfad)
+    {
+        var wurzel = Path.GetPathRoot(pfad)!;
+        if (new DriveInfo(wurzel).DriveType != DriveType.Fixed) return null;
+        const string b = @"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket";
+        using (var k = Registry.CurrentUser.OpenSubKey(b + @"\Volume"))
+            foreach (var n in k?.GetSubKeyNames() ?? []) { using var v = k!.OpenSubKey(n); if (v?.GetValue("NukeOnDelete") is 1) return null; }
+        using (var r = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer")) if (r?.GetValue("NoRecycleFiles") is 1) return null;
+        using var ich = WindowsIdentity.GetCurrent();
+        return Path.Combine(wurzel, "$Recycle.Bin", ich.User!.Value);
+    }
+    internal static string InDenPapierkorb(string pfad)
+    {
+        var korb = Korb(pfad) ?? throw LeoFehler.NichtErlaubt("Der Papierkorb ist abgeschaltet.");
+        if (!Win32.InDenKorb(pfad) || File.Exists(pfad)) throw LeoFehler.Fehler("Der Papierkorb nahm die Datei nicht an.");
+        return Papierkorb.Finde(korb, pfad) ?? throw LeoFehler.Fehler("Der Papierkorb nannte keinen Ort.");
+    }
+
+    // ---- Zwischenablage
+
+    private static Wert LiesAblage()
+    {
+        IDataObject? d = null;
+        for (var i = 0; d is null && i < 8; i++) try { d = Clipboard.GetDataObject(); if (d is null) break; } catch (System.Runtime.InteropServices.ExternalException) { Thread.Sleep(40); }
+        if (d is null) return Wert.O(("art", "leer"));
+        // So kennzeichnen Kennwortverwaltungen, was niemand mitlesen soll.
+        static bool nein(IDataObject d, string art) => d.GetDataPresent(art) && d.GetData(art) is MemoryStream s && s.ToArray() is var b && b.All(x => x == 0);
+        if (d.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing") || d.GetDataPresent("Clipboard Viewer Ignore") || nein(d, "CanIncludeInClipboardHistory"))
+            throw LeoFehler.NichtErlaubt("In der Zwischenablage liegt etwas Vertrauliches, wohl ein Kennwort. Das lese ich nicht.");
+        if (Clipboard.ContainsText() && Clipboard.GetText() is { Length: > 0 } t) return Wert.O(("art", "text"), ("text", t.Length > 20_000 ? t[..20_000] : t), ("zeichen", t.Length));
+        if (Clipboard.ContainsFileDropList()) return Wert.O(("art", "dateien"), ("namen", Wert.Liste(Clipboard.GetFileDropList().Cast<string>().Take(20).Select(p => (Wert)Path.GetFileName(p)))));
+        return Wert.O(("art", Clipboard.ContainsImage() ? "bild" : "leer"));
+    }
+}

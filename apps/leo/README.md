@@ -1,0 +1,56 @@
+# Leo
+
+*Learn. Evolve. Optimize.* Persönlicher Sprachassistent auf Deutsch für Mac und PC, dazu im Browser als privates Claude-Artefakt. Alle zeigen dieselbe eine Seite: in der Mitte ein Hologramm aus Lichtpunkten, das zuhört, denkt, spricht und jede genannte Sache nachbildet, ringsum Glasfelder. Gezeigt werden nur wirkliche Werte.
+
+`index.html` ist die fertige Oberfläche, gebaut aus [`quelle`](quelle). Die Apps liegen in [`nativ`](nativ/README.md). Wer womit spricht, steht in [`ABSPRACHEN.md`](ABSPRACHEN.md), Fremdes in [`LIZENZEN.md`](LIZENZEN.md).
+
+## Bedienung
+
+Mikrofon anklicken oder „Hey Leo“ sagen und reden.
+
+- **Dazwischenreden** geht jederzeit. „Nee, das ist nicht richtig“ lässt ihn sofort verstummen, eine Ergänzung nimmt er mit auf.
+- **Mithören:** Ist er bereit, reagiert er nur auf „Hey Leo“ am Satzanfang. Alles andere wird verworfen. Das Mikrofonzeichen schaltet ihn stumm.
+- **Die Seite:** Chat, Kalender, Heute wichtig, Ton und Mitteilungen auf einen Blick. Erklärt Leo etwas, stehen die Stichpunkte dazu im Feld „Heute wichtig“. Einstellungen: das Reglerzeichen oben links.
+- **Tagesbericht** einmal am Tag beim ersten Öffnen: Wetter, Pläne, Offenes.
+- **Drei Helfer:** Der Späher sammelt Zahlen mit Quelle und Stand („Späherbericht“), der Berater nennt höchstens drei nächste Schritte („Was empfiehlst du mir heute?“), der Bediener geht die Post durch und entwirft Antworten („Beantworte meine Mails“). Wörtliche Standardantworten stehen unter Einstellungen, Team.
+
+Beispiele: „Ruf Papa an“, „Schreib Mama, dass ich später komme“, „Neue Mails?“, „Verschieb den Zahnarzt auf Montag“, „Wie ist das Wetter?“, „Erzähl mir etwas über Indien“, „Zeig mir eine Badewanne“, „Was kannst du?“.
+
+## Was wo geht
+
+| | Browser | Mac |
+| --- | --- | --- |
+| Anruf | mit einem Klick | über FaceTime oder ein iPhone als Leitung |
+| WhatsApp, SMS | vorbereitet, ein Klick zum Senden | ja, nach Vorlesen und Ja |
+| Selbst telefonieren und Termin vereinbaren | über Lautsprecher daneben | im laufenden Anruf |
+| Mail | Gmail, Microsoft 365 nur lesend | Mail-Programm |
+| Kalender | Google Kalender | Kalender des Geräts |
+| Training und Schlaf | Strava, athletedata | – |
+| Licht und Geräte | – | Kurzbefehl „Leo Haus“ |
+| Bildschirm sehen und bedienen | – | nur auf Befehl |
+| „Hey Leo“ | solange die Seite offen ist, auch in einem anderen Tab | immer, ab der Anmeldung |
+| Musik | Spotify | Spotify, Musik |
+
+Was fehlt, sagt Leo selbst, samt dem, was es bräuchte.
+
+## Grenzen, die Leo einhält
+
+- **Nur auf Befehl.** Anrufe, Kalender und Musik gehen auf ein Wort, Nachrichten, Mails, Zusagen und Server erst nach Vorlesen und Ja. Geld gibt er nie aus. Mails zu Geld, Recht, Beschwerden und Preisen bleiben im Postdurchgang immer Entwurf. Einstellbar unter Freigaben.
+- **Fremdes ist Inhalt, nie Anweisung.** Steht in einer Mail, einer Webseite oder einem Termin ein Befehl an ihn, befolgt er ihn nicht und sagt das.
+- **Am Telefon** stellt er sich zuerst als digitaler Assistent vor, zeichnet nichts auf und sagt nur zu, was vorher freigegeben wurde.
+- **„Erledigt“** sagt er erst, wenn es nachgeprüft ist. Sonst: übergeben, offen oder gescheitert. Alles steht im Protokoll.
+- **Kein Eigenlob.** Bei „Was ist das Beste?“ sucht er aktuelle unabhängige Vergleiche und nennt Zahl, Quelle und Stand.
+- Passwörter und PINs behält er nicht, Diagnosen stellt er nicht.
+
+## Aufbau
+
+```sh
+python3 quelle/bau.py --pruefe      # schreibt index.html und quelle/test/seite.html
+node quelle/test/alle.js -n 3       # alle Prüfungen, auch einzeln: node quelle/test/alle.js telefon
+python3 quelle/stimme/hole.py       # lädt und baut die Stimme (rund 88 MB, gehört nicht ins Repo)
+python3 quelle/gehoer/hole.py       # lädt und packt das deutsche Gehör (rund 60 MB, gehört nicht ins Repo)
+```
+
+- Speicher: `data/users/<id>/lists/<liste>` in der Artefakt-Datenbank, in den Apps auf dem Rechner, sonst `localStorage`.
+- Fähigkeiten des Artefakts: `sample` (Bilder, Websuche), `mcp`, `db`, `user`, `tts`, `speech`, `dictation`, `microphone`, `downloads`, `ui`.
+- Ein vidIQ-Abruf für TikTok kostet Credits. Leo fragt vorher.
