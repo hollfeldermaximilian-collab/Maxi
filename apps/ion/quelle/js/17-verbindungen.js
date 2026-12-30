@@ -90,15 +90,15 @@ function kalDazu(f,satz){const w=kalSchreibt();if(!w)return null;const s=stufe('
 
 /* ---- Kontakte des Geräts: nur gelesen, nie ins Konto kopiert ---- */
 let geraetK=[];
-const kontakteAus=l=>(Array.isArray(l)?l:[]).filter(k=>k?.name).map(k=>{const n=k.nummern||[];return{name:String(k.name),spitz:'',nummer:norm((n.find(x=>/mobil|handy|iphone|cell/i.test(x.art||''))||n[0])?.nummer||''),nummern:n,mail:k.mails?.[0]||'',geburtstag:k.geburtstag||'',geraet:1}});
+const kontakteAus=l=>(Array.isArray(l)?l:[]).filter(k=>k?.name).map(k=>{const n=k.nummern||[];return{name:String(k.name),spitz:String(k.spitz||''),nummer:norm((n.find(x=>/mobil|handy|iphone|cell/i.test(x.art||''))||n[0])?.nummer||''),nummern:n,mail:k.mails?.[0]||'',geburtstag:k.geburtstag||'',geraet:1}});
 const kontakteLaden=async()=>{if(kannHuelle('kontakte.suchen')){geraetK=kontakteAus(await huelle.tu('kontakte.suchen',{name:''}).catch(()=>[]));zeigAlles()}};
 const alleKontakte=()=>geraetK.length?[...kontakte.items,...geraetK.filter(g=>!kontakte.items.some(k=>k.name.toLowerCase()===g.name.toLowerCase()||g.nummer&&norm(k.nummer)===g.nummer))]:kontakte.items;
 const mailVon=n=>{const k=finde(n).find(k=>k.mail)||geraetK.find(k=>k.mail&&fastGleich(k.name,n));return k?.mail||post.liste.find(m=>m.adresse&&fastGleich(m.name,n))?.adresse||''};
 
 /* ---- Anrufen und Senden aus der App ---- */
-async function rufApp(k,weg='telefon'){const n=norm(k.nummer),v=vorgang('Anruf bei '+k.name,'Anruf');holo('person',{name:k.name,art:'anruf'});
- try{const r=await huelle.tu('telefon.anrufen',{nummer:n,name:k.name,weg});if(r?.stand==='laeuft'){schliesse(v,'gestartet');karte('',person(k.name,zeigNummer(n)));return`${k.name} wird angerufen.`}uebergib(v);return`${k.name} liegt bereit. Ihr Gerät möchte noch eine Bestätigung von Ihnen.`}
- catch(e){schliesse(v,'gescheitert');rufTipp(k,weg==='telefon'?undefined:weg,1);return`Von selbst ging der Anruf nicht hinaus: ${e.message} Ein Fingertipp unten genügt.`}}
+async function rufApp(k,weg='telefon',o={}){weg||='telefon';const n=norm(k.nummer),facetime=/^facetime/.test(weg),nurTon=weg==='facetimeaudio',v=vorgang('Anruf bei '+k.name,'Anruf');holo('person',{name:k.name,art:'anruf'});
+ try{const r=await huelle.tu('telefon.anrufen',{nummer:n,name:k.name,weg:facetime?'facetime':weg,...(nurTon?{bild:false}:{})}),wo=facetime?`, über FaceTime${nurTon?' nur mit Ton':''}`:k.wo?`, ${k.wo}`:'';if(r?.stand==='laeuft'){schliesse(v,'gestartet');karte('',person(k.name,zeigNummer(n)));return`${k.name} wird angerufen${wo}.${rufZusatz(k,o)}`}uebergib(v);return weg==='whatsapp'?`Der Chat mit ${k.name} ist offen. Einen Anruf lässt WhatsApp von außen nicht zu, dort genügt ein Tipp auf den Hörer.${rufZusatz(k,o)}`:`${k.name} liegt bereit${wo}. Ihr Gerät möchte noch eine Bestätigung von Ihnen.${rufZusatz(k,o)}`}
+ catch(e){schliesse(v,'gescheitert');rufTipp(k,weg==='telefon'?undefined:weg,1);rufPlan=null;return`Von selbst ging der Anruf nicht hinaus: ${e.message} Ein Fingertipp unten genügt.`}}
 /* derselbe Satz für alles, was hinausgeht: was wirklich geschah */
 function gesendet(stand,v,an){if(stand==='gesendet'){schliesse(v,'gesendet');holo('brief',{an,stand:'gesendet'});return`Gesendet an ${an}.`}if(stand==='abgebrochen'){schliesse(v,'abgebrochen');return'Abgebrochen, hinausgegangen ist nichts.'}uebergib(v);if(stand==='uebergeben')return`An ${an} abgeschickt, eine Bestätigung kam allerdings nicht. Bitte nicht noch einmal senden, ohne dort nachzusehen.`;return`An ${an} liegt es zum Absenden bereit. Den letzten Tipp verlangt Ihr Gerät.`}
 const nichtRaus=(e,v,an)=>{if(e.offen){uebergib(v);return`Es kam keine Antwort. Ob es ${an} erreicht hat, ist offen. Bitte dort nachsehen, bevor wir es wiederholen.`}schliesse(v,'gescheitert');return`Nicht gesendet: ${e.message}`};
@@ -205,7 +205,9 @@ function verbindungsListe(){const L=[],mac=huelle?.art==='mac',app=(id,name,k,da
  app('mail','Mail-Programm','mail.lesen','Lesen und senden','Nur in der App. Im Browser geht Gmail.');app('gesundheit','Schritte, Schlaf, Training','gesundheit.lesen','Apple Health, nur lesend','Nur in der App auf dem iPhone, oder über Strava');
  app('haus','Licht, Heizung, Schlösser','haus.lesen','Apple Home',mac?'Über den Kurzbefehl „Ion Haus“':'Nur in der App auf dem iPhone');app('bildschirm','Bildschirm und Programme','bildschirm.sehen','Nur wenn Sie es sagen','Nur in der App auf dem Mac');app('kurzbefehle','Kurzbefehle','kurzbefehl.starten','Starten auf Zuruf','Nur in der App');
  if(kannHuelle('musik.tu'))L.push({id:'musik',name:'Musik',stand:'app',text:'Spielen und steuern'});
- for(const[s,[name,text]]of Object.entries(SERVER)){const z=mcp?verbZ[s]||'anmelden':'fehlt';L.push({id:s,name,stand:z,text:z==='fehlt'?mcp?'Im Claude-Konto noch nicht verbunden':huelle?'Nur im Browser, über das Claude-Konto':'In dieser Ansicht nicht erreichbar':text,...(mcp&&z!=='bereit'?{knopf:{text:'Verbinden',tun:()=>frage2(`${name} verbinden`,()=>verbindeDienst(s))}}:{})})}return L}
+ for(const[s,[name,text]]of Object.entries(SERVER)){const z=mcp?verbZ[s]||'anmelden':'fehlt';L.push({id:s,name,stand:z,text:z==='fehlt'?mcp?'Im Claude-Konto noch nicht verbunden':huelle?'Nur im Browser, über das Claude-Konto':'In dieser Ansicht nicht erreichbar':text,...(mcp&&z!=='bereit'?{knopf:{text:'Verbinden',tun:()=>frage2(`${name} verbinden`,()=>verbindeDienst(s))}}:{})})}
+ /* Konnektoren im Claude-Konto des Nutzers. Claude Code läuft in der App ohne fremde Dienste, dorthin reichen sie also nicht. */
+ for(const[id,name,text]of FREMDDIENST)L.push({id,name,stand:'fehlt',text});return L}
 const verbSatz=()=>{const l=verbindungsListe(),da=l.filter(v=>/app|bereit/.test(v.stand)).map(v=>v.name),n=l.filter(v=>v.stand==='anmelden').map(v=>v.name);return`${da.length?`Bereit: ${aufzaehl(da)}.`:'Noch ist nichts verbunden.'}${n.length?` Mit einem Tipp verbinden lassen sich ${aufzaehl(n)}.`:''}`};
 
 /* ---- Erinnerungen und Wecker auch bei geschlossener App ---- */
