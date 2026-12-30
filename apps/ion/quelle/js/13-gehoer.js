@@ -1,13 +1,14 @@
 /* Gehör und Dazwischenreden.
    data-ohr: stumm (Mikrofon aus und freigegeben), bereit (nur „Hey Ion“ am Satzanfang zählt, alles andere wird verworfen), offen (wie am Telefon).
    data-o: Das Mikrofon ist wirklich offen, auch während Ion denkt oder spricht. „hoert“ heißt: Der Nutzer ist dran.
-   Ein durchgehender Lauf der Erkennung trägt alles. Handy-Browser und das Claude-Diktat können nicht zugleich hören und sprechen, dort öffnet das Ohr je Satz. */
+   Ein durchgehender Lauf der Erkennung trägt alles. Handy-Browser können nicht zugleich hören und sprechen, dort öffnet das Ohr je Satz. Das Claude-Diktat läuft nach einem Tipp durch, bis man stummschaltet. */
 /* Welche Erkennung? In der App ihre eigene, sonst die des Browsers. Wo es die nicht gibt oder sie versagt, bei eingeschaltetem „Hey Ion“ und auf Wunsch immer Ions eigene auf diesem Gerät (12-ohrwerk). */
 const SR=self.SpeechRecognition||self.webkitSpeechRecognition,OHRAPP=kannHuelle('ohr.auf'),eigenes=()=>!OHRAPP&&ohrwerk.da()&&(!SR||srSperr||E.gehoer==='hier'||wach&&ohrwerk.bereit()),srDa=()=>!!SR||OHRAPP||eigenes();
 let diktat=null,hoert=false,stillen=0,srOk=OHRAPP,srSperr=false,srNein=0,spracheAus=false,uhrStill=0,uhrEnde=0;
 /* einmal: Eine mit „Hey Ion“ begonnene Bitte läuft. wach: Das Rufwort ist eingeschaltet. ohrDran: „Bleib dran“ */
 let ohrStumm=!!lies('stumm',false),wach=false,einmal=0,ohrDran=false,einwurf=null,vorspann='',letztesWort=0,redeZeit=0;
-const ohrDa=()=>erkennung()||!!diktat,duplex=()=>OHRAPP||eigenes()||!!SR&&!srSperr&&!MOBIL,istStumm=()=>ohrStumm,dabei=()=>frei||!!einmal||!!mitschrift||!!telefonat;
+/* Das Diktat der Claude-App springt ein, wo der Browser selbst nichts versteht */
+const diktatLauf=()=>!!diktat&&!OHRAPP&&!eigenes()&&(!SR||srSperr),ohrDa=()=>erkennung(),duplex=()=>OHRAPP||eigenes()||diktatLauf()||!!SR&&!srSperr&&!MOBIL,istStumm=()=>ohrStumm,dabei=()=>frei||!!einmal||!!mitschrift||!!telefonat;
 
 /* ---- Was jemand sagt, der dazwischenredet ---- */
 const VORAB='^(?:(?:ja|ach|also|so|äh+m*|hm+|bitte|jetzt|okay|ok|na)[,\\s]+)*',DANACH='(?:[,\\s]+(?:bitte|jetzt|danke|sofort|mal|kurz|(?:or)?ion))*$';
@@ -41,7 +42,7 @@ const verbinde=l=>{let a='';for(let t of l){t=t.trim();if(!t)continue;const x=a.
 
 /* ---- Das Ohr: ein Lauf, nie zwei ---- */
 let ohr=null,ohrGeht=null,ohrNach=0,ohrKurz=0,uhrO=0,marke={i:0,n:0,w:'',z:0},rufAn=false;
-const ohrSprache=()=>dolmetsch?LOKAL[dolmetsch.ab]:'de-DE',erkennung=()=>OHRAPP||!!SR&&!srSperr||eigenes();
+const ohrSprache=()=>dolmetsch?LOKAL[dolmetsch.ab]:'de-DE',erkennung=()=>OHRAPP||!!SR&&!srSperr||eigenes()||diktatLauf();
 /* Rufwort auf diesem Gerät: der Baustein im Browser (13-rufwort) oder die eigene App */
 const rufBau=()=>{try{return rufOhr.da()?rufOhr:null}catch{return null}},rufDa=()=>kannHuelle('ohr.modus')||!!rufBau();
 /* '' heißt zu, 'text' heißt verstehen, 'ruf' heißt: nur das Rufwort auf diesem Gerät */
@@ -69,8 +70,8 @@ function ohrPegel(){if(appPegel&&Date.now()-appPegel[0]<500)return appPegel[1];i
 
 function ohrAuf(){if(ohr||ohrGeht||ohrNach)return;const o=ohr={spr:ohrSprache(),seit:Date.now(),an:false,zeit:[],l:[],vor:0};marke={i:0,n:0,w:'',z:0};
  if(OHRAPP)return void huelle.tu('ohr.auf',{sprache:o.spr}).then(()=>ohrOffen(o),e=>ohrFehler(o,e?.code==='nicht_erlaubt'?'not-allowed':e?.code==='nicht_da'?'audio-capture':'network'));
- if(!eigenes()&&!rufBau()?.frisch()&&mikFrei&&!spurNein&&!spurLebt()&&duplex()&&navigator.mediaDevices?.getUserMedia)spurHolen().then(()=>ohr===o&&ohrLos(o));else ohrLos(o)}
-function ohrLos(o){let r;try{r=o.r=new(eigenes()?ohrwerk.Ohr:SR)();r.lang=o.spr;r.interimResults=true;r.continuous=!ANDROID;r.maxAlternatives=1}catch{ohr=null;srSperr=true;zeigSysteme();return hoert?(hoert=false,setz('ruhe'),ohneOhr()):undefined}
+ if(!eigenes()&&!diktatLauf()&&!rufBau()?.frisch()&&mikFrei&&!spurNein&&!spurLebt()&&duplex()&&navigator.mediaDevices?.getUserMedia)spurHolen().then(()=>ohr===o&&ohrLos(o));else ohrLos(o)}
+function ohrLos(o){let r;try{r=o.r=new(eigenes()?ohrwerk.Ohr:diktatLauf()?DiktatOhr:SR)();r.lang=o.spr;r.interimResults=true;r.continuous=!ANDROID;r.maxAlternatives=1}catch{ohr=null;srSperr=true;zeigSysteme();return hoert?(hoert=false,setz('ruhe'),ohneOhr()):undefined}
  r.onstart=()=>ohrOffen(o);r.onerror=e=>ohrFehler(o,e.error);r.onend=()=>ohrEnde(o);
  r.onresult=e=>{if(ohr!==o)return;ohrOffen(o);if(!srOk){srOk=true;leg('mikfrage',0);mikPruefen()}hoerText(o,Array.from(e.results,(q,i)=>({t:i<marke.i&&!ANDROID?'':q[0].transcript,f:q.isFinal})))};
  const ab=rufBau()?.spur();if(ab)try{o.ruf=true;return void r.start(ab)}catch{o.ruf=false}
@@ -88,7 +89,8 @@ function ohrFehler(o,c){if(ohr!==o)return;const zu=()=>{ohrZumachen();ohrWeg();e
  if(/not-allowed|service-not-allowed/.test(c)){if(!hoert&&!dabei()){ohrZumachen();wach=false;zeigOhr();return insel()}zu();setzFrei(false);einmal=0;
   if(srOk&&!OHRAPP)return melde('Antippen, dann höre ich weiter');
   if(++srNein<2&&c==='not-allowed'){leg('mikfrage',Date.now());return melde('Bitte das Mikrofon erlauben, dann noch einmal antippen')}
-  if(!srSperr&&wechsleOhr())return;srSperr=true;zeigSysteme();return diktat?melde('Noch einmal antippen, bitte'):ohneOhr()}
+  if(!srSperr&&wechsleOhr())return;srSperr=true;zeigSysteme();return diktatLauf()?melde('Noch einmal antippen, bitte'):ohneOhr()}
+ if(/^diktat/.test(c)){hoert?zu():ohrZumachen();setzFrei(false);einmal=0;if(c==='diktat-last')return toast('Einen Moment Geduld, dann höre ich wieder zu.');if(c==='diktat-tipp')return melde('Antippen, dann höre ich weiter');if(c==='diktat-nochmal')return melde('Noch einmal antippen, bitte');if(c==='diktat-nein')diktat=null;zeigSysteme();return ohneOhr()}
  if(c==='audio-capture'){zu();srSperr=true;return ohneOhr('Ich finde kein Mikrofon an diesem Gerät.')}
  if(c==='language-not-supported'&&dolmetsch){zu();toast(`${SPRACHEN[dolmetsch.ab][0]} versteht dieser Browser nicht. Bitte tippen.`);return tippe(true)}
  if(c==='network'&&!OHRAPP&&!eigenes()&&navigator.onLine!==false&&ohrwerk.da()){const h=hoert||dabei();zu();srSperr=true;zeigSysteme();if(h){toast('Die Erkennung des Browsers antwortet nicht. Ich höre ab jetzt selbst.');ohrLaedt()}else ohrwerk.laden().then(ohrPflege);return}
@@ -125,8 +127,8 @@ function zuhoeren(a,o){if(einwurf?.wartet){let s=a.length-1;while(s>0&&a[s].k&&a
  /* es war doch nur sein eigenes Echo */
  if(!t){if(o.fertig&&!r.schwach&&!o.ruf)echoWeg(a,o);if(live){teil('');einwurf?still(700):langStill()}return}
  if(t!==live){letztesWort=Date.now();teil(t)}still(geduld(t,o.fertig)-(Date.now()-letztesWort))}
-function ohrStopp(){clearTimeout(uhrStill);if(!hoert)return;if(!duplex()&&ohr?.r){ohr.genug=true;try{ohr.r.stop()}catch{}clearTimeout(uhrEnde);uhrEnde=setTimeout(ohrZu,280)}else if(!duplex()&&diktat)Promise.resolve(diktat.stop?.()).catch(()=>{}).then(()=>setTimeout(ohrZu,60));else ohrZu()}
-function ohrWeg(){hoert=false;if(ohr)ohr.ruf=false;live=vorspann='';clearTimeout(uhrStill);clearTimeout(uhrEnde);if(ohr)duplex()?verbrauche(offeneWorte(ohr)):ohrZumachen();else if(!duplex())diktat?.stop?.()?.catch?.(()=>{})}
+function ohrStopp(){clearTimeout(uhrStill);if(!hoert)return;if(!duplex()&&ohr?.r){ohr.genug=true;try{ohr.r.stop()}catch{}clearTimeout(uhrEnde);uhrEnde=setTimeout(ohrZu,280)}else ohrZu()}
+function ohrWeg(){hoert=false;if(ohr)ohr.ruf=false;live=vorspann='';clearTimeout(uhrStill);clearTimeout(uhrEnde);if(ohr)duplex()?verbrauche(offeneWorte(ohr)):ohrZumachen()}
 /* „Hey Leon, kommst du mit?“ klang nach „Hey Ion“, im Text steht aber ein anderer Name: Das galt nicht Ion, also kein Wort dazu */
 let rufText='';const falscherRuf=t=>/^\s*(?:hey+|hi|hei|hallo|na|du)[,.!\s]+[A-ZÄÖÜ][\wäöüß-]+/.test(t)&&!rufOhr.bestaetigt(t,true);
 function ohrZu(){if(!hoert)return;const t=live.trim(),e=einwurf,f=!!ohr?.ruf&&falscherRuf(rufText);rufText='';ohrWeg();if(f&&!frei){einmal=0;if(e)return weiterReden(e);setz('ruhe');melde('');return ansagen()}if(!e)setz('ruhe');gehoert(t,e)}
@@ -142,14 +144,17 @@ function hoere(auto){if(hoert)return;
  else{halt();stillen=0;if(ohrStumm)stummSchalten(false,1);clearTimeout(ohrNach);ohrNach=ohrKurz=0;if(ohr)verbrauche(offeneWorte(ohr))}
  if(eigenes()&&!ohrwerk.bereit()&&!auto)return void ohrLaedt();
  if(erkennung()){dranSein(auto);ohrPflege();return nochmalHoeren()}
- if(diktat&&!auto)return ohrDiktat();if(diktat){melde('Antippen, dann höre ich weiter');return setzFrei(false)}ohneOhr()}
-const langStill=auto=>still(mitschrift?2e4:!duplex()?auto?dialog?9000:6500:9000:frei||telefonat?ohrDran||telefonat?12e4:16e3:9000);
+ ohneOhr()}
+const langStill=auto=>still(mitschrift?2e4:!duplex()?auto?dialog?9000:6500:9000:telefonat?12e4:frei?3e5:9000);
 function dranSein(auto){hoert=true;live=vorspann='';setz('hoert');teil('');if(!auto)klang(...TON.an);langStill(auto)}
 
-/* Claude-Diktat: nur nach Antippen, ein Satz je Lauf */
-let diktatFest='';
-function ohrDiktat(){dranSein();still(12000);diktatFest='';B.o='';diktat.start(spracheAus?{}:{language:dolmetsch?dolmetsch.ab:'de'}).catch(e=>{ohrWeg();delete B.o;setz('ruhe');setzFrei(false);if(e.code==='unavailable'&&!spracheAus){spracheAus=true;melde('Noch einmal antippen, bitte')}else if(e.code==='no_gesture')melde('Antippen, dann höre ich zu');else if(e.code==='rate_limited')toast('Einen Moment Geduld, dann höre ich wieder zu.');else{if(/not_granted|unavailable/.test(e.code||''))diktat=null;zeigSysteme();ohneOhr()}})}
-function diktatDa(v){diktat=v;if(!v)return;delete B.k;const hier=()=>hoert&&!ohr;v.onPartial(({text})=>{if(hier()){const t=(diktatFest+' '+text).trim();teil(t);if(t)still(geduld(t,false)+500)}});v.onFinal(({text})=>{if(hier()){diktatFest=(diktatFest+' '+text).trim();teil(diktatFest);still(geduld(diktatFest,true)+150)}});v.onState(({state})=>{if(state!=='idle'||erkennung())return;delete B.o;if(hier())setTimeout(ohrZu,80)})}
+/* Claude-Diktat mit den Griffen der Browser-Erkennung. Beginnen darf es nur im Antippen selbst, danach läuft es weiter, auch während Ion spricht. */
+class DiktatOhr{lang='de-DE';fest=[];teil='';
+ start(){DiktatOhr.da=this;const meins=()=>DiktatOhr.da===this;Promise.resolve(diktat.start(spracheAus?{}:{language:this.lang.slice(0,2)})).then(()=>meins()&&this.onstart?.(),e=>{if(!meins())return;DiktatOhr.da=null;const c=e?.code||'';let f=c==='no_gesture'?'tipp':c==='rate_limited'?'last':/not_granted|unavailable/.test(c)?'nein':'weg';if(c==='unavailable'&&!spracheAus){spracheAus=true;f='nochmal'}this.onerror?.({error:'diktat-'+f})})}
+ zeig(){this.onresult?.({results:[...this.fest.map(t=>({0:{transcript:t},isFinal:true})),...(this.teil?[{0:{transcript:this.teil},isFinal:false}]:[])]})}
+ ende(){if(this.aus)return;this.aus=true;if(DiktatOhr.da===this)DiktatOhr.da=null;this.onend?.()}
+ stop(){const z=()=>this.ende();Promise.resolve(diktat?.stop?.()).then(z,z)}abort(){this.stop()}}
+function diktatDa(v){diktat=v;if(!v)return;delete B.k;v.onPartial(({text})=>{const o=DiktatOhr.da;if(o){o.teil=text||'';o.zeig()}});v.onFinal(({text})=>{const o=DiktatOhr.da;if(o){o.teil='';if(text)o.fest.push(text);o.zeig()}});v.onState(({state})=>{const o=DiktatOhr.da;if(o&&state==='idle')setTimeout(()=>o.ende(),80)})}
 /* Kein Mikrofon in dieser Ansicht: Das Mikrofon der Tastatur springt ein */
 function ohneOhr(t){setzFrei(false);const erst=!('k'in B);B.k='';tippe(true);zeigListen();if(t)toast(t);else if(erst)toast(MOBIL?'Hier ist das Mikrofon gesperrt. Das der Tastatur geht.':'Das Mikrofon ist in dieser Ansicht gesperrt.')}
 /* Der Mikrofonknopf: sprechen, und im Gespräch stummschalten. Dann ist Ion weg: Er hört auf zu reden, das Mikrofon ist zu. */
@@ -164,11 +169,11 @@ function taste(mitte){mitte=mitte===true;if(ohrHolt)return;if(!ohrDa()&&bereit&&
 /* Stumm heißt: Mikrofon aus und freigegeben, auch nach einem Neustart. Eine laufende Mitschrift ruht so lange. */
 function stummSchalten(an=true,leise){an=!!an;if(an===ohrStumm)return;ohrStumm=an;leg('stumm',an);if(an){const e=einwurf;if(hoert&&mitschrift&&live.trim())mitGehoert(live);if(hoert)ohrWeg();setzFrei(false);einmal=0;if(e)weiterReden(e);else if(B.z==='hoert')setz('ruhe');ohrZumachen()}
  ohrPflege();if(!leise){klang(...(an?TON.aus:TON.an));toast(an?'Stumm. Ich höre nicht mehr zu.':wach?'Ich höre auf „Hey Ion“.':'Antippen, dann höre ich zu.')}}
-/* „Bleib dran“: ein freies Gespräch, bis „Das war’s“, ein Tipp oder zwei Minuten Stille es beenden */
+/* Freies Gespräch: bis „Das war’s“, Stummschalten oder fünf Minuten Stille es beenden */
 function bleibDran(an=true){if(an){if(ohrStumm)stummSchalten(false,1);getippt=false;setzFrei(true);ohrDran=true}else{ohrDran=false;setzFrei(false)}ohrPflege()}
 /* Rufwort im Browser: nur mit Zustimmung, nur am Rechner, solange die Seite geöffnet ist, auch verdeckt. In der eigenen App ist es die Vorgabe. */
 const rufEin=()=>{if(ohrStumm)stummSchalten(false,1);wach=true;ohrPflege();if(ohrwerk.da())ohrwerk.laden().then(ohrPflege);return'Ab jetzt genügt „Hey Ion“.'};
-function rufwortAn(){if(OHRAPP)return rufEin();if(!erkennung())return'Dafür brauche ich das Mikrofon, und das ist in dieser Ansicht nicht frei.';if(MOBIL)return'Auf dem Telefon lässt der Browser dauerndes Zuhören nicht zuverlässig zu. Ein Fingertipp auf den Ring genügt.';
+function rufwortAn(){if(OHRAPP)return rufEin();if(!erkennung()||diktatLauf())return'Dafür brauche ich das Mikrofon, und das ist in dieser Ansicht nicht frei.';if(MOBIL)return'Auf dem Telefon lässt der Browser dauerndes Zuhören nicht zuverlässig zu. Ein Fingertipp auf den Ring genügt.';
  return fragJa(ohrwerk.da()?`Dann bleibt das Mikrofon offen, solange diese Seite geöffnet ist, auch im Hintergrund. Verstanden wird alles auf diesem Gerät, kein Ton verlässt es.${ohrwerk.bereit()?'':` Dafür lädt mein Gehör einmalig ${ohrwerk.groesse()} Megabyte.`} Einverstanden?`:rufBau()?'Dann bleibt das Mikrofon offen, solange diese Seite geöffnet ist, auch im Hintergrund. „Hey Ion“ erkenne ich auf diesem Gerät, erst was danach kommt, schickt der Browser zur Erkennung an seinen Anbieter. Einverstanden?':'Dann bleibt das Mikrofon offen, solange diese Seite sichtbar ist, und der Browser schickt das Gehörte zur Erkennung an seinen Anbieter. Einverstanden?',()=>{E.rufwort=true;sichere();return rufEin()},'Dann nur auf Antippen.')}
 /* Nach den ersten gesprochenen Antworten einmal anbieten, höchstens zweimal insgesamt. Der Klick ist die Zustimmung. */
 function rufAngebot(){const n=lies('rufgefragt',0);if(OHRAPP||MOBIL||E.rufwort||ohrStumm||getippt||dialog||telefonat||mitschrift||n>1||Date.now()-lies('rufgefragtam',0)<864e5||!ohrwerk.da())return;leg('rufgefragt',n+1);leg('rufgefragtam',Date.now());
