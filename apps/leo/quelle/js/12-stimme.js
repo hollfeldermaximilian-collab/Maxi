@@ -74,9 +74,9 @@ const ABK=/(?:^|[\s(.])(?:z|B|d|h|u|a|o|s|i|R|ca|bzw|usw|etc|Dr|Prof|Nr|St|Str|S
 const satzEnden=t=>{const l=[];for(const m of t.matchAll(/[.!?…]+["“”)]*(?=\s)|:(?=\s)|\n/g)){if(m[0]==='.'&&ABK.test(t.slice(0,m.index)))continue;l.push(m.index+m[0].length)}return l};
 
 /* ---------- Wer spricht? ---------- */
-/* Immer dieselbe Stimme: Leos eigene. Solange sie lädt, wartet die Antwort kurz oder steht als Text da, eine andere springt nicht ein.
-   Geht sie auf diesem Gerät gar nicht oder fehlt noch das Ja zum Laden, spricht eine andere, und dann bleibt es bei dieser einen. */
-let ersatzWeg='',huellFehl=0;const fremdeGewaehlt=()=>/^g:/.test(E.stimme),hofft=()=>!kannHuelle('stimme.sprich')&&/^(?:aus|sucht|laedt)$/.test(kehle.stand)&&!fremdeGewaehlt();
+/* Immer dieselbe Stimme: Leos eigene. Solange sie lädt oder das Ja zum Laden fehlt, wartet die Antwort kurz oder steht als Text da, eine andere springt nicht ein.
+   Nur wenn sie auf diesem Gerät endgültig nicht geht, spricht eine andere, und dann bleibt es bei dieser einen. */
+let ersatzWeg='',huellFehl=0;const fremdeGewaehlt=()=>/^g:/.test(E.stimme),hofft=()=>!huelle&&/^(?:aus|sucht|laedt|wartet)$/.test(kehle.stand)&&!fremdeGewaehlt();
 function wegFuer(sp,nicht){const darf=w=>!nicht?.has(w),de=sp==='de',g=self.speechSynthesis&&(de||gStimmen(sp).length)&&darf('geraet')?'geraet':null;
  if(kannHuelle('stimme.sprich')&&huellFehl<3){if(darf('huelle'))return'huelle';if(de)return null}if(g&&de&&stimmen().some(v=>'g:'+v.name===E.stimme))return g;
  if(KEHLSPR.includes(sp)){if(hofft())return null;if(kehle.stand==='bereit')return darf('eigen')&&kehleBereit(sp)?'eigen':null}
@@ -97,14 +97,14 @@ function mund(n,u,sp='de'){let voll='',da=0;const r=rede=vorige={nr:n,u,sp,zeile
 const sagt=(r,l)=>{if(r.weg==='eigen')kehleSagt(r,l);else if(r.weg==='huelle')huelleSagt(r,l);else if(r.weg==='claude')claudeSagt(r,l);else if(r.weg==='geraet')l.forEach(geraetSagt);else if(hofft()&&KEHLSPR.includes(r.sp))kehleHoffe(r,l);else verstummt(r)};
 /* Die Stimme ist gleich so weit: Die Antwort wartet bis zu acht Sekunden auf sie. Dauert das Laden länger, steht der Text sofort da. */
 const nochSek=()=>{const s=(performance.now()-kehle.start)/1e3;return kehle.stand!=='laedt'?2:kehle.da>=kehle.ganz?2:s<1?3:(kehle.ganz-kehle.da)*s/Math.max(1,kehle.da)+2};
-function kehleHoffe(r,l){const neu=!r.hofft;(r.hofft??=[]).push(...l);if(!neu)return;if(kehle.stand==='aus')kehleLaden();const seit=performance.now(),u=setInterval(()=>{const weg=()=>{clearInterval(u);const l=r.hofft.filter(z=>!z.aus);r.hofft=null;return l};if(r!==rede||r.fertig||angehalten?.r===r)return weg();
-  if(!hofft()){const l=weg();r.weg=wegFuer(r.sp,r.nicht);return l.length?sagt(r,l):verstummt(r)}if(performance.now()-seit>8e3||nochSek()>8){weg();verstummt(r);if(kehle.stand==='laedt'&&!kehle.gesagt){kehle.gesagt=true;toast(`Meine Stimme lädt einmalig: ${megabyte(kehle.da)} von ${megabyte(kehle.ganz)} Megabyte.`)}}},120)}
+function kehleHoffe(r,l){const neu=!r.hofft;(r.hofft??=[]).push(...l);if(!neu)return;/* gleich nach dem Öffnen gefragt: nicht erst auf den ruhigen Moment zum Laden warten */if(kehle.stand==='aus')kehleLaden();const seit=performance.now(),u=setInterval(()=>{const weg=()=>{clearInterval(u);const l=r.hofft.filter(z=>!z.aus);r.hofft=null;return l};if(r!==rede||r.fertig||angehalten?.r===r)return weg();
+  if(!hofft()){const l=weg();r.weg=wegFuer(r.sp,r.nicht);return l.length?sagt(r,l):verstummt(r)}if(performance.now()-seit>8e3||nochSek()>8||kehle.stand==='wartet'){weg();verstummt(r);if(kehle.stand==='laedt'&&!kehle.gesagt){kehle.gesagt=true;toast(`Meine Stimme lädt einmalig: ${megabyte(kehle.da)} von ${megabyte(kehle.ganz)} Megabyte.`)}}},120)}
 function sprich(r,l){if(r.nr!==nr)return;const zs=l.map(([t,von])=>({id:'z'+(++zeilNr),roh:t,text:sprechbar(t),von,len:t.length,r})).filter(z=>z.text);if(!zs.length)return;r.zeilen.push(...zs);r.offen+=zs.length;r.leer=false;if(angehalten?.r===r&&angehalten.l){angehalten.l.push(...zs);return}r.weg??=wegFuer(r.sp);if(r.sp==='de'&&/^(?:geraet|claude)$/.test(r.weg)&&!fremdeGewaehlt())ersatzWeg=r.weg;sagt(r,zs)}
 function zeileAus(z){if(z.aus)return;z.aus=true;const r=z.r;r.offen--;if(z.von>=0)hoerbar(r,z.von+z.len-1);if(z.start&&z.len>25&&tempoC[r.weg]){const d=(performance.now()-z.start)/1e3,c=z.text.length/d/E.tempo;if(c>8&&c<26){tempoC[r.weg]=tempoC[r.weg]*.7+c*.3;leg('takt',tempoC)}}if(r.dran===z)r.dran=null;if(r.offen<=0&&r.nr===nr){r.leer=true;if(r.zu)redeAus(r);else if(B.z==='spricht')setz('denkt')}}
 /* der Untertitel läuft mit: bei der eigenen Stimme nach dem wirklichen Ton, sonst nach Meldung oder gelerntem Sprechtempo */
 let taktUhr=0;function takt(){const r=rede,z=r?.dran;if(r?.weg==='eigen'&&!r.fertig&&r.zeilen.some(q=>!q.aus))return kehleTakt(r);if(!z||!tempoC[r.weg]){clearInterval(taktUhr);taktUhr=0;return}if(z.genau)return;const u=(performance.now()-z.start)/1e3*tempoC[r.weg]*E.tempo/z.text.length;if(z.von>=0)hoerbar(r,z.von+Math.min(.97,u)*z.len);if(u>1.12&&r.weg==='claude'&&!r.meldet){const w=r.zeilen[r.zeilen.indexOf(z)+1];if(w)beginnt(w)}}
 const beginnt=z=>{const r=z.r;if(r.nr!==nr||z.start)return;for(const v of r.zeilen){if(v===z)break;zeileAus(v)}z.start=performance.now();r.dran=z;gesagtes.push([Date.now(),z.text]);if(gesagtes.length>12)gesagtes.shift();taktUhr||=setInterval(takt,40);if(B.z!=='spricht')setz('spricht')};
-function redeAus(r,warte=0){if(r.nr!==nr||r.fertig)return;r.fertig=true;r.u.fertig();kehleGuete(r);setTimeout(()=>{if(r.nr===nr){setz('ruhe');nachRede(r.nr);kehleVorrat();kehleFrag()}},warte)}
+function redeAus(r,warte=0){if(r.nr!==nr||r.fertig)return;r.fertig=true;r.u.fertig();tonart(false);kehleGuete(r);setTimeout(()=>{if(r.nr===nr){setz('ruhe');nachRede(r.nr);kehleVorrat();kehleFrag()}},warte)}
 
 /* ---------- Leos eigene Stimme: gerechnet in quelle/stimme/arbeiter.js, hier geladen, geschnitten und abgespielt ---------- */
 const kehle={stand:'aus',da:0,ganz:0,fest:.15,je:.4,w:null,inhalt:null,nr:0,ruf:new Map(),hat:new Set(),art:'',mal:0,wackel:0,seit:0,rand:1.15,sorge:1.15,start:0,tote:0,war:false};
@@ -124,8 +124,8 @@ async function kehleLaden(ja){if(huelle||/sucht|laedt|bereit/.test(kehle.stand))
  /* Ist das Gerät beim Laden zweimal ausgestiegen, etwa mangels Speicher, versucht es Leo nicht noch einmal ungefragt */
  const probe=ja?0:lies('kehlprobe',0);if(probe>1)return kehleAus('kaputt');leg('kehlprobe',probe+1);
  kehle.stand='laedt';kehle.start=performance.now();kehle.da=0;kehle.mal=0;kehleZeig();try{const neuer=()=>new Worker(wo+'arbeiter.js',{type:'module'}),w=kehle.w=neuer();let port=null;
-  /* ab sechs Kernen rechnet ein zweiter Arbeiter mit */
-  if(navigator.hardwareConcurrency>5){const k=new MessageChannel(),n=kehle.w2=neuer();n.onerror=e=>e.preventDefault();n.postMessage({art:'neben',port:k.port2},[k.port2]);port=k.port1}
+  /* ab sechs Kernen rechnet ein zweiter Arbeiter mit, am Handy nicht: Dort reicht der Speicher für zwei nicht sicher */
+  if(!MOBIL&&navigator.hardwareConcurrency>5){const k=new MessageChannel(),n=kehle.w2=neuer();n.onerror=e=>e.preventDefault();n.postMessage({art:'neben',port:k.port2},[k.port2]);port=k.port1}
   w.onmessage=({data:d})=>{if(kehle.w===w)KEHLRUF[d.art]?.(d)};w.onerror=e=>{e.preventDefault();if(kehle.w===w)kehleStirbt()};w.postMessage({art:'laden',wo,port},port?[port]:[])}catch{kehleAus('kaputt')}}
 /* Bricht sie mitten im Betrieb weg, startet sie neu und spricht dort weiter, wo sie war. Erst beim dritten Mal gilt sie als kaputt. */
 function kehleStirbt(){if(!kehle.war||++kehle.tote>2)return kehleAus('kaputt');kehleAus('aus');kehleLaden(true)}
@@ -146,6 +146,8 @@ function kehleFrag(immer){if(kehle.stand!=='wartet'||/^g:/.test(E.stimme)||!imme
 /* Tonwerk: je Antwort ein Regler, dahinter einer zum Absenken und ein Messgerät */
 /* vor dem ersten Hinweiston, sonst legte der das Tonwerk mit dem kleinen Puffer an */
 addEventListener('pointerdown',e=>{if(!ac&&e.target?.closest?.('#mikro,#kern,#sprich,#bmikro,#insel'))try{tonAuf()}catch{}},{capture:true});
+/* iPhone: auch bei Stummschalter sprechen; ist das Mikrofon offen, beides zugleich */
+const tonart=an=>{if(IOS&&navigator.audioSession)try{navigator.audioSession.type=!an?'auto':'o'in B||hoert?'play-and-record':'playback'}catch{}};
 let tonw=null;function tonwerk(){tonAuf();if(tonw?.ac!==ac){const l=ac.createGain(),m=ac.createAnalyser();l.gain.value=E.lautheit;m.fftSize=1024;l.connect(m).connect(ac.destination);tonw={ac,l,m,d:new Float32Array(1024),hz:ac.sampleRate}}if(ac.state!=='running')ac.resume().catch(()=>{});return tonw}
 const blende=(p,z,s)=>{const t=ac.currentTime;p.cancelScheduledValues(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(z,t+s)};
 /* Schneidet nur zwischen Sätzen: Jedes Stück bekommt eine eigene Satzmelodie, ein zerteilter Satz klingt abgehackt.
@@ -162,7 +164,7 @@ function kehleTeile(t,vor,sp){const zps=15*E.tempo,l=[],S=[...new Set([...satzEn
 const kostet=s=>rechnet(s.soll+.45/E.tempo);
 /* so viele Sekunden Ton liegen noch vor uns, die ausstehende Rechnung eingerechnet */
 const kehleRest=r=>{let v=0;const t=ac?.currentTime||0;for(const s of r.st||[])if(!s.fertig)v=s.an!=null?Math.max(v,s.an+s.dauer-(s.ab||0)-t):s.b?v+s.dauer:Math.max(0,v-kostet(s))+s.soll;return v};
-function kehleSagt(r,l){const w=tonwerk();if(!r.st){r.st=[];r.g=ac.createGain();r.g.connect(w.l)}clearTimeout(r.wacht);r.wacht=setTimeout(()=>{if(r.nr===nr&&ac.state!=='running')verstummt(r)},1500);
+function kehleSagt(r,l){const w=tonwerk();if(!r.st){r.st=[];r.g=ac.createGain();r.g.connect(w.l);tonart(true)}clearTimeout(r.wacht);r.wacht=setTimeout(()=>{if(r.nr===nr&&ac.state!=='running')verstummt(r)},1500);
  for(const z of l){z.st=[];const v=kehleRest(r);
   for(const[a,b]of kehleTeile(z.roh,v,r.sp)){const roh=z.roh.slice(a,b);let text=lautschrift(sprechbar(roh),r.sp,true);if(!LESBAR.test(text))continue;if(b<z.roh.length&&!/[.,;:!?…]›?["“”)]*$/.test(text))text+=',';const s={id:++kehle.nr,z,von:z.von+a,roh,soll:(.25+text.length*.06)/E.tempo,am:ac.currentTime};z.st.push(s);r.st.push(s);if(!kehle.ruf.size)kehle.seit=performance.now();if(!kehle.w){kehleBricht([s]);continue}kehle.ruf.set(s.id,s);kehle.w.postMessage({art:'sprich',id:s.id,text,lang:r.sp,...kehleArt()})}
   if(!z.st.length)zeileAus(z)}
@@ -231,7 +233,7 @@ function verstumme(weg,r){if(weg==='eigen')return r&&kehleStill(r);if(weg==='hue
 function mundHalt(){const r=rede;if(!r||r.fertig||angehalten||!r.zeilen.some(z=>!z.aus))return false;clearTimeout(r.wacht);const weg=r.weg;if(weg==='eigen'){takt();if(r!==rede||r.fertig)return false;kehleHalt(r);angehalten={r};return true}if(weg==='huelle'){huelle.tu('stimme.halt').catch(()=>{});angehalten={r};return true}
  angehalten={r,l:r.zeilen.filter(z=>!z.aus)};r.weg=null;r.dran=null;for(const z of angehalten.l){z.start=0;clearTimeout(z.wacht)}verstumme(weg);return true}
 function mundWeiter(){const a=angehalten;angehalten=null;if(!a||a.r!==rede||a.r.nr!==nr)return false;const r=a.r;if(a.l){r.weg=wegFuer(r.sp);sagt(r,a.l);return true}if(r.weg==='eigen')kehleWeiter(r);else huelle.tu('stimme.weiter').catch(()=>ausweichen(r));if(r.dran&&B.z!=='spricht')setz('spricht');return true}
-function mundZu(){const r=rede;rede=null;angehalten=null;if(r){clearTimeout(r.wacht);for(const z of r.zeilen){z.aus=true;clearTimeout(z.wacht)}r.fertig=true;r.u.alles()}verstumme(r?.weg,r)}
+function mundZu(){const r=rede;rede=null;angehalten=null;if(r){clearTimeout(r.wacht);for(const z of r.zeilen){z.aus=true;clearTimeout(z.wacht)}r.fertig=true;r.u.alles();tonart(false)}verstumme(r?.weg,r)}
 /* danach: Übung, oder das Mikrofon geht wieder auf */
 function nachRede(n){if(n!==nr)return;rufAngebot();if(nachher){const f=nachher;nachher=null;return f()}ansagen();if(n!==nr)return;if((frei||dialog&&dialog.art!=='alarm'&&srOk&&!getippt)&&!hoert)setTimeout(()=>{if(n===nr&&!hoert)hoere(true)},160)}
 
@@ -262,7 +264,7 @@ const tiefeZeig=()=>{const w=wegFuer('de');$('tiefefeld').hidden=w==='claude';$(
 beimStart(()=>{auf('probe',probe);$('e-stimme').closest('label').after(el('button',{id:'stimmladen',type:'button',on:{click:()=>kehle.w&&kehle.stand==='langsam'?kehle.w.postMessage({art:'miss'}):kehleLaden(true)}}));kehleZeig();auf('e-stimme',()=>{if(/^ion/.test(E.stimme))kehleFrag(true)},'change');
  claudeDa('tts').then(async v=>{if(v){const p=el('span',{id:'tonplatz'});$('ton').append(p);v.onSound?.(({drawn,on})=>{if(!drawn&&!ttsTon)return;if(on&&!ttsTon?.on)ersatzWeg='';ttsTon={on:!!on,war:!!on||!!ttsTon?.war};zeigTon();if(!on&&rede?.weg==='claude')verstummt(rede)});const da=await v.soundButton?.(p).catch(()=>false);if(da)ttsTon??={on:false,war:false};else p.remove()}
   if(ttsTon&&lies('tonhinweis',0)<3){const w=setInterval(()=>{if(hofft())return;if(ttsTon.on||eigenerMund())return clearInterval(w);if(B.z==='ruhe'&&letzteAntwort&&!frei){clearInterval(w);leg('tonhinweis',lies('tonhinweis',0)+1);toast('Meine Stimme hören Sie, sobald oben rechts der Ton an ist.')}},1500)}ttsDa(v);stimmwahl();zeigTon();zeigSysteme()});
- if(huelle||!kehleMoeglich())kehle.stand='fehlt';else setTimeout(()=>(self.requestIdleCallback||setTimeout)(()=>kehleLaden(),{timeout:2500}),1500)});
+ if(huelle||!kehleMoeglich())kehle.stand='fehlt';else /* spätestens nach zwei Sekunden, sonst käme sie auf einem ausgelasteten Gerät nie dran */setTimeout(()=>(self.requestIdleCallback||setTimeout)(()=>kehle.stand==='aus'&&kehleLaden(),{timeout:2e3}),1500)});
 /* Safari gibt den Ton erst nach einer Berührung frei */
 let entsperrt=false;addEventListener('pointerdown',()=>{if(entsperrt)return;entsperrt=true;if(self.speechSynthesis&&E.vorlesen&&!speechSynthesis.speaking){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}},{capture:true});
 for(const e of['pointerup','touchend','keydown'])addEventListener(e,()=>{if(/laedt|bereit/.test(kehle.stand)&&ac?.state!=='running')try{tonwerk()}catch{}},{capture:true,passive:true});

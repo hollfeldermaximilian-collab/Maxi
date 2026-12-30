@@ -16,7 +16,7 @@ const rufOhr=(()=>{
  /* In der eigenen App hört die App selbst. In Safari gibt der Browser das Mikrofon nur einem zur gleichen Zeit: dort bleibt es beim Klick. */
  /* Auf claude.ai sagt die Seite vorab, ob das Mikrofon frei ist, sonst der Browser. In Teilen der Desktop-App ist es das nie. */
  let recht='';const lesen=async()=>{let s=null;try{s=await Promise.race([claudeDa('permissions').then(p=>p?.state?.('microphone')),new Promise(f=>setTimeout(f,3000))])}catch{}s=s?.state||s;if(typeof s!=='string')try{s=(await navigator.permissions.query({name:'microphone'})).state}catch{s=''}return recht=s||''};
- const SAFARI=/^(?!.*(?:chrom|edg|firefox)).*safari/i.test(navigator.userAgent),da=()=>!huelle&&!SAFARI&&kann()&&z!=='nein'&&recht!=='denied'&&recht!=='unavailable';
+ const SAFARI=/^(?!.*(?:chrom|edg|firefox)).*safari/i.test(navigator.userAgent),da=()=>!huelle&&!MOBIL&&!SAFARI&&kann()&&z!=='nein'&&recht!=='denied'&&recht!=='unavailable';
  const setze=(n,g='')=>{z=n;grund=g};
  const laden=()=>modell||=(async()=>{const a=await fetch(ORT+'ruf.wasm');if(!a.ok)throw Error('rufwort/ruf.wasm fehlt');return a.arrayBuffer()})().catch(e=>{modell=null;throw e});
  function zu(){lauf++;frei=0;try{knoten?.port.postMessage({ende:true});quelle?.disconnect();knoten?.disconnect()}catch{}strom?.getTracks().forEach(t=>t.stop());ziel?.stream.getTracks().forEach(t=>t.stop());ctx?.close?.().catch(()=>{});arb?.terminate();strom=ctx=knoten=quelle=ziel=arb=null;pegel=0;if(z!=='nein')setze('aus')}

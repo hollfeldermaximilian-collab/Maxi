@@ -531,6 +531,8 @@ const VOLL={kern:['M12 14.600a2.600 2.600 0 100-5.200 2.600 2.600 0 000 5.200z',
 const icon=n=>{const N='http://www.w3.org/2000/svg',e=(t,p,...k)=>{const x=document.createElementNS(N,t);for(const[a,b]of Object.entries(p))x.setAttribute(a,b);x.append(...k);return x},s=e('svg',{viewBox:'0 0 24 24',class:n==='stopp'?'i voll':'i','aria-hidden':'true'}),v=VOLL[n];if(!v){s.append(e('path',{d:PFADE[n]||PFADE.punkt}));return s}
  const g=e('g',{},e('path',{d:v[0],fill:'currentColor',stroke:'none','fill-rule':'evenodd'}),v[1]?e('path',{d:v[1],'stroke-width':v[3]||1.9}):'');if(v[2]){const id='schnitt'+ ++schnittNr;s.append(e('mask',{id,maskUnits:'userSpaceOnUse',x:0,y:0,width:24,height:24},e('path',{d:'M0 0h24v24H0z',fill:'#fff',stroke:'none'}),e('path',{d:v[2],stroke:'#000','stroke-width':5.2})));g.setAttribute('mask',`url(#${id})`);s.append(g,e('path',{d:v[2],'stroke-width':2}))}else s.append(g);return s};
 const ruhig=matchMedia('(prefers-reduced-motion:reduce)').matches,UA=navigator.userAgent;
+/* Handy und Tablet: Dort bekommt das Mikrofon immer nur einer, und Hören und Sprechen gehen nicht zugleich */
+const MOBIL=/Mobi|Android|iPhone|iPad/i.test(UA)||(navigator.maxTouchPoints>1&&/Macintosh/.test(UA)),ANDROID=/Android/i.test(UA),IOS=MOBIL&&!ANDROID;
 const lies=(k,v)=>{try{return JSON.parse(localStorage.getItem('ion.'+k)??localStorage.getItem('orion.'+k)??localStorage.getItem('jarvis.'+k))??v}catch{return v}},leg=(k,v)=>{try{localStorage.setItem('ion.'+k,JSON.stringify(v))}catch{}};
 try{for(const k of['ion','orion','jarvis'])localStorage.removeItem(k+'.sraus')}catch{}
 const E={name:'',anrede:'Sir',ort:'',wa:'',stimme:'rounded',tempo:1,tiefe:.75,vorlesen:true,lautheit:1,toene:true,laenge:'kurz',humor:'trocken',modus:'normal',pause:false,ansicht:'blau',rufwort:false,rufgruss:true,gehoer:'',tagesbericht:'vorlesen',...lies('einst',lies('einstellungen2',{}))};
@@ -1114,7 +1116,7 @@ const person=(n,t)=>el('div',{class:'person'},n,el('small',{text:t}));
 
 /* Anrufe. Aus dem Rahmen eines Artefakts führen nur https, tel, sms und mailto hinaus (nachgemessen).
    FaceTime gehört nicht dazu, der Weg geht deshalb über den Chat. */
-const NACHR=/Macintosh/.test(UA);
+const NACHR=IOS||/Macintosh/.test(UA);
 function rufKarte(k,weg,warten,o={}){const w=rufKlaeren(k,weg,warten,o);if(w.frage)return w.frage;k=w.k;/* ein neuer Anruf für sich hebt auf, was für den alten verabredet war */if(!o.reihe)rufReihe=null;if(!o.plan)rufPlan=null;letztePerson=k;letzterRuf={weg,zeit:Date.now(),k};leg('letzterRuf',{name:k.name,nummer:k.nummer,weg:weg||'',zeit:Date.now()});thema={zeit:Date.now(),f:r=>{const n=r.replace(/\s+auch$/i,'');return finde(n).length?mitPerson({name:n},x=>rufKarte(x,weg)):undefined}};
  /* der Notruf braucht immer einen eigenen Klick */
  if(/^11[02]$/.test(norm(k.nummer)))return rufTipp(k,weg,warten);if(teuer(k.nummer)){rufTipp(k,weg,1);return`${sagNummer(k.nummer)} ist eine kostenpflichtige Nummer. Geld gebe ich nicht aus, deshalb wähle ich sie nicht. Die Karte liegt bereit, falls Sie selbst tippen möchten.`}
@@ -1137,7 +1139,7 @@ const wortlaut=(t,n)=>{const f=t.trim().match(/^(?:(?:bitte|dann|ja|also)[,\s]+)
 /* Leo meldet sich im Auftrag, offen als Assistent */
 const eroeffnung=a=>`Guten Tag, hier ist Leo, der digitale Assistent von ${E.name||'[Ihr Name]'}. ${E.name||'[Ihr Name]'} kann gerade nicht sprechen und hat mich gebeten, mich bei Ihnen zu melden. ${a}`;
 function auftragKarte(k,a,zitat){if(!E.name)return fragText('In wessen Namen soll ich mich melden?',t=>{E.name=nameAus(t);sichere();return auftragKarte(k,a,zitat)},1);
- if(!a)return fragText(`Was soll ich ${k.name} ausrichten?`,t=>auftragKarte(k,wortlaut(t,k.name),1));if(sample&&ohrDa()&&!/^11[02]$/.test(norm(k.nummer)))return telBotschaft(k,a);const s=postKarte(k,eroeffnung(zitat?`Ich soll ausrichten: „${a}“`:a),'whatsapp');return`Während dieses Gerät telefoniert, kann ich nicht mithören, und eine eigene Rufnummer habe ich nicht. Angerufen habe ich ${k.name} also nicht. Ich stelle mich stattdessen schriftlich vor. ${s}`}
+ if(!a)return fragText(`Was soll ich ${k.name} ausrichten?`,t=>auftragKarte(k,wortlaut(t,k.name),1));if(sample&&ohrDa()&&!MOBIL&&!/^11[02]$/.test(norm(k.nummer)))return telBotschaft(k,a);const s=postKarte(k,eroeffnung(zitat?`Ich soll ausrichten: „${a}“`:a),'whatsapp');return`Während dieses Gerät telefoniert, kann ich nicht mithören, und eine eigene Rufnummer habe ich nicht. Angerufen habe ich ${k.name} also nicht. Ich stelle mich stattdessen schriftlich vor. ${s}`}
 
 /* Nachrichten und Schreiben: sprechen, hören, ändern, übergeben */
 const kurzName=k=>k.name.length>15?k.name.split(' ')[0]:k.name,WEG={sms:'SMS',whatsapp:'WhatsApp'},/* ein PC verschickt keine SMS: das sagt er und fragt, bevor er den anderen Weg nimmt */OHNESMS=weg=>WIN&&weg==='sms'?'SMS gehen vom PC aus nicht, deshalb über WhatsApp. ':'';
@@ -1192,7 +1194,7 @@ function rangKarte({titel,einheit='',stand='',plaetze=[],quellen=[]}){const l=pl
  return!!seitenZeig('zahlen',kkZahlen(String(titel),l,{einheit,fuss:[stand&&(/stand/i.test(stand)?stand:'Stand '+stand),Q.length?'Quelle: '+Q.join(', '):''].filter(Boolean).join('. ')}))}
 
 /* Dienste öffnen */
-const ZIELE={karten:['Karten',q=>'https://maps.apple.com/?q='+q],route:['Route',q=>'https://maps.apple.com/?daddr='+q],google:['Google',q=>'https://www.google.com/search?q='+q],youtube:['YouTube',q=>'https://www.youtube.com/results?search_query='+q],spotify:['Spotify',q=>'https://open.spotify.com/search/'+q],netflix:['Netflix',q=>'https://www.netflix.com/search?q='+q],amazon:['Amazon',q=>'https://www.amazon.de/s?k='+q],wikipedia:['Wikipedia',q=>'https://de.wikipedia.org/w/index.php?search='+q],bahn:['Bahn',()=>'https://www.bahn.de/'],instagram:['Instagram',q=>'https://www.instagram.com/'+q],tiktok:['TikTok',q=>'https://www.tiktok.com/search?q='+q],ebay:['eBay',q=>'https://www.ebay.de/sch/i.html?_nkw='+q],maps:['Google Maps',q=>'https://www.google.com/maps/search/?api=1&query='+q],tagesschau:['Tagesschau',()=>'https://www.tagesschau.de/'],gmail:['Gmail',()=>'https://mail.google.com/'],whatsapp:['WhatsApp',()=>'https://web.whatsapp.com/'],telegram:['Telegram',()=>'https://web.telegram.org/'],disney:['Disney',()=>'https://www.disneyplus.com/de-de'],prime:['Prime Video',q=>'https://www.amazon.de/s?i=instant-video&k='+q],twitch:['Twitch',q=>'https://www.twitch.tv/search?term='+q],github:['GitHub',q=>'https://github.com/search?q='+q],paypal:['PayPal',()=>'https://www.paypal.com/de/home'],dhl:['DHL',q=>'https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode='+q],kleinanzeigen:['Kleinanzeigen',()=>'https://www.kleinanzeigen.de/'],kicker:['Kicker',()=>'https://www.kicker.de/'],kalender:['Google Kalender',()=>'https://calendar.google.com/'],icloud:['iCloud',()=>'https://www.icloud.com/'],discord:['Discord',()=>'https://discord.com/app'],x:['X',q=>'https://x.com/search?q='+q],reddit:['Reddit',q=>'https://www.reddit.com/search/?q='+q],steam:['Steam',q=>'https://store.steampowered.com/search/?term='+q],zalando:['Zalando',q=>'https://www.zalando.de/katalog/?q='+q],lieferando:['Lieferando',()=>'https://www.lieferando.de/'],booking:['Booking',q=>'https://www.booking.com/searchresults.de.html?ss='+q],canva:['Canva',()=>'https://www.canva.com/'],chefkoch:['Chefkoch',q=>'https://www.chefkoch.de/rs/s0/'+q+'/Rezepte.html'],wetter:['Deutscher Wetterdienst',()=>'https://www.dwd.de/DE/wetter/wetterundklima_vorort/_node.html']};
+const ZIELE={karten:['Karten',q=>'https://maps.apple.com/?q='+q],route:['Route',q=>'https://maps.apple.com/?daddr='+q],google:['Google',q=>'https://www.google.com/search?q='+q],youtube:['YouTube',q=>'https://www.youtube.com/results?search_query='+q],spotify:['Spotify',q=>'https://open.spotify.com/search/'+q],netflix:['Netflix',q=>'https://www.netflix.com/search?q='+q],amazon:['Amazon',q=>'https://www.amazon.de/s?k='+q],wikipedia:['Wikipedia',q=>'https://de.wikipedia.org/w/index.php?search='+q],bahn:['Bahn',()=>'https://www.bahn.de/'],instagram:['Instagram',q=>'https://www.instagram.com/'+q],tiktok:['TikTok',q=>'https://www.tiktok.com/search?q='+q],ebay:['eBay',q=>'https://www.ebay.de/sch/i.html?_nkw='+q],maps:['Google Maps',q=>'https://www.google.com/maps/search/?api=1&query='+q],tagesschau:['Tagesschau',()=>'https://www.tagesschau.de/'],gmail:['Gmail',()=>'https://mail.google.com/'],whatsapp:['WhatsApp',()=>MOBIL?'https://api.whatsapp.com/send':'https://web.whatsapp.com/'],telegram:['Telegram',()=>'https://web.telegram.org/'],disney:['Disney',()=>'https://www.disneyplus.com/de-de'],prime:['Prime Video',q=>'https://www.amazon.de/s?i=instant-video&k='+q],twitch:['Twitch',q=>'https://www.twitch.tv/search?term='+q],github:['GitHub',q=>'https://github.com/search?q='+q],paypal:['PayPal',()=>'https://www.paypal.com/de/home'],dhl:['DHL',q=>'https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode='+q],kleinanzeigen:['Kleinanzeigen',()=>'https://www.kleinanzeigen.de/'],kicker:['Kicker',()=>'https://www.kicker.de/'],kalender:['Google Kalender',()=>'https://calendar.google.com/'],icloud:['iCloud',()=>'https://www.icloud.com/'],discord:['Discord',()=>'https://discord.com/app'],x:['X',q=>'https://x.com/search?q='+q],reddit:['Reddit',q=>'https://www.reddit.com/search/?q='+q],steam:['Steam',q=>'https://store.steampowered.com/search/?term='+q],zalando:['Zalando',q=>'https://www.zalando.de/katalog/?q='+q],lieferando:['Lieferando',()=>'https://www.lieferando.de/'],booking:['Booking',q=>'https://www.booking.com/searchresults.de.html?ss='+q],canva:['Canva',()=>'https://www.canva.com/'],chefkoch:['Chefkoch',q=>'https://www.chefkoch.de/rs/s0/'+q+'/Rezepte.html'],wetter:['Deutscher Wetterdienst',()=>'https://www.dwd.de/DE/wetter/wetterundklima_vorort/_node.html']};
 const zielVon=s=>{const q=s.toLowerCase().replace(/[\s-]/g,'');return Object.keys(ZIELE).find(k=>k===q||ZIELE[k][0].toLowerCase().replace(/[\s-]/g,'')===q)||{insta:'instagram',yt:'youtube',googlemaps:'maps',landkarte:'karten',karte:'karten',mail:'gmail',mails:'gmail',email:'gmail',emails:'gmail',postfach:'gmail',nachrichten:'tagesschau',twitter:'x',disneyplus:'disney',primevideo:'prime',amazonprime:'prime',deutschebahn:'bahn',ebaykleinanzeigen:'kleinanzeigen'}[q]};
 const oeffne=(d,s)=>{const z=ZIELE[d]||ZIELE.google,q=s?String(s).trim():'',r=d==='route';if(kannHuelle('adresse.oeffnen'))return oeffneApp(r?'Die Route nach '+gross(q):z[0],z[1](encodeURIComponent(q)));const auf=tat({text:r?'Route starten':z[0]+' öffnen',zeichen:r?'weg':'pfeil',href:z[1](encodeURIComponent(q)),nach:()=>notiere(z[0]+(q?', '+q:''),'Geöffnet','übergeben, nicht bestätigt'),sofort:1});return r?`Die Route nach ${gross(q)} ${auf?'öffnet sich':'liegt bereit'}.`:auf?`Ich öffne ${z[0]}${q?` mit „${q}“`:''}.`:`${z[0]}${q?` mit „${q}“`:''} liegt bereit.`};
 
@@ -1352,9 +1354,11 @@ async function woBinIch(){if(kannHuelle('ort.lesen')){const o=await huelle.tu('o
 const gemeldet=new Set(),alarme=new Map(),stoppuhr={an:0,summe:0,...lies('stoppuhr',{})};let alarmUhr=0,alarmMal=0;
 const laufende=()=>erinnerungen.items.filter(r=>r.art==='timer'&&!alarme.has(r.id)).sort((a,b)=>(a.pausiert||a.faellig-Date.now())-(b.pausiert||b.faellig-Date.now()));
 /* einmal gesagt genügt, danach nur noch der Knopf */
-const klingelHinweis=()=>{if(kannHuelle('mitteilung.planen'))return'';const n=lies('klingel',0);leg('klingel',n+1);return n<2?` Klingeln kann ich nur, solange ich offen bin. Der Knopf legt es zusätzlich in Ihren Kalender, der weckt immer.`:''};
+const schlaeftEin=()=>MOBIL&&wachNein,klingelHinweis=()=>{if(kannHuelle('mitteilung.planen'))return'';const n=lies('klingel',0);leg('klingel',n+1);return n<2?` Klingeln kann ich nur, solange ich offen bin${schlaeftEin()?' und der Bildschirm an ist':''}. Der Knopf legt es zusätzlich in Ihren Kalender, der weckt immer.`:''};
+/* auf dem Handy sperrt sich der Bildschirm von selbst, dann ruht auch die Seite */
+const timerHinweis=()=>{if(kannHuelle('mitteilung.planen'))return'';const n=lies('timerhinweis',0);leg('timerhinweis',n+1);return n<2?' Lassen Sie den Bildschirm an, sonst klingelt es erst, wenn Sie zurückkommen.':''};
 function stelle(text,wann,art='erinnerung',dauer=0){const r=erinnerungen.setze({text,faellig:wann,art,...(dauer?{dauer}:{})}),d=new Date(wann);merkZuletzt(art,erinnerungen,r);
- if(art==='timer'){thema={zeit:Date.now(),f:r=>dauerAus(' '+r)?bord1('timer '+r.replace(/^(?:noch\s+)?(?:einen?|den)\s+(?:weiteren\s+)?/i,''),r):undefined};insel();return`${text==='Timer'?'Timer':gross(text)}, ${sagDauer(dauer)}. Läuft.`}
+ if(art==='timer'){thema={zeit:Date.now(),f:r=>dauerAus(' '+r)?bord1('timer '+r.replace(/^(?:noch\s+)?(?:einen?|den)\s+(?:weiteren\s+)?/i,''),r):undefined};insel();const lang=schlaeftEin()&&dauer>4e4;if(lang&&dauer>=3e5)kalenderTat({name:gross(text),d},'Auch in den Kalender');return`${text==='Timer'?'Timer':gross(text)}, ${sagDauer(dauer)}. Läuft.`+(lang?timerHinweis():'')}
  thema={zeit:Date.now(),f:r=>{if(art==='wecker'){const x=r.replace(/^(?:(?:noch|einen?|weiteren?|auch)\s+)*(?:auf|um|für)?\s*/i,'');return datumAus('um '+x,{weck:true}).zeit||datumAus(x,{weck:true}).zeit?wecke(datumAus(x,{weck:true}).zeit?x:'um '+x):undefined}return/^(?:(?:auch|noch)\s+)*(?:an|daran|dass)\s/i.test(r)||/\s(?:an|dass)\s/i.test(r)&&datumAus(r).d?erinnere(r.replace(/^(?:(?:auch|noch)\s+)+/i,'')):undefined}};
  const weit=wann-Date.now()>12e5;if(weit)kalenderTat({name:text,d},'Auch in den Kalender');const w=wannSatz(d);return(art==='wecker'?`Wecker steht auf ${inTagen(d)?amTag(d)+', ':''}${uhrS(d)}.`:`${gross(text)}: Ich erinnere Sie ${wann-Date.now()<36e5?'in '+dativ(sagDauer(wann-Date.now())):w}.`)+(weit?klingelHinweis():'')}
 const timerFinden=n=>{const l=laufende(),q=n?.toLowerCase().trim();if(!q&&zuletzt?.art==='timer'&&Date.now()-zuletzt.zeit<3e5){const j=l.find(r=>r.id===zuletzt.v.id);if(j)return j}return q?l.find(r=>r.text.toLowerCase().includes(q)||q.includes(r.text.toLowerCase()))||(l.length===1?l[0]:null):l[0]};
@@ -2632,9 +2636,9 @@ const ABK=/(?:^|[\s(.])(?:z|B|d|h|u|a|o|s|i|R|ca|bzw|usw|etc|Dr|Prof|Nr|St|Str|S
 const satzEnden=t=>{const l=[];for(const m of t.matchAll(/[.!?…]+["“”)]*(?=\s)|:(?=\s)|\n/g)){if(m[0]==='.'&&ABK.test(t.slice(0,m.index)))continue;l.push(m.index+m[0].length)}return l};
 
 /* ---------- Wer spricht? ---------- */
-/* Immer dieselbe Stimme: Leos eigene. Solange sie lädt, wartet die Antwort kurz oder steht als Text da, eine andere springt nicht ein.
-   Geht sie auf diesem Gerät gar nicht oder fehlt noch das Ja zum Laden, spricht eine andere, und dann bleibt es bei dieser einen. */
-let ersatzWeg='',huellFehl=0;const fremdeGewaehlt=()=>/^g:/.test(E.stimme),hofft=()=>!kannHuelle('stimme.sprich')&&/^(?:aus|sucht|laedt)$/.test(kehle.stand)&&!fremdeGewaehlt();
+/* Immer dieselbe Stimme: Leos eigene. Solange sie lädt oder das Ja zum Laden fehlt, wartet die Antwort kurz oder steht als Text da, eine andere springt nicht ein.
+   Nur wenn sie auf diesem Gerät endgültig nicht geht, spricht eine andere, und dann bleibt es bei dieser einen. */
+let ersatzWeg='',huellFehl=0;const fremdeGewaehlt=()=>/^g:/.test(E.stimme),hofft=()=>!huelle&&/^(?:aus|sucht|laedt|wartet)$/.test(kehle.stand)&&!fremdeGewaehlt();
 function wegFuer(sp,nicht){const darf=w=>!nicht?.has(w),de=sp==='de',g=self.speechSynthesis&&(de||gStimmen(sp).length)&&darf('geraet')?'geraet':null;
  if(kannHuelle('stimme.sprich')&&huellFehl<3){if(darf('huelle'))return'huelle';if(de)return null}if(g&&de&&stimmen().some(v=>'g:'+v.name===E.stimme))return g;
  if(KEHLSPR.includes(sp)){if(hofft())return null;if(kehle.stand==='bereit')return darf('eigen')&&kehleBereit(sp)?'eigen':null}
@@ -2655,14 +2659,14 @@ function mund(n,u,sp='de'){let voll='',da=0;const r=rede=vorige={nr:n,u,sp,zeile
 const sagt=(r,l)=>{if(r.weg==='eigen')kehleSagt(r,l);else if(r.weg==='huelle')huelleSagt(r,l);else if(r.weg==='claude')claudeSagt(r,l);else if(r.weg==='geraet')l.forEach(geraetSagt);else if(hofft()&&KEHLSPR.includes(r.sp))kehleHoffe(r,l);else verstummt(r)};
 /* Die Stimme ist gleich so weit: Die Antwort wartet bis zu acht Sekunden auf sie. Dauert das Laden länger, steht der Text sofort da. */
 const nochSek=()=>{const s=(performance.now()-kehle.start)/1e3;return kehle.stand!=='laedt'?2:kehle.da>=kehle.ganz?2:s<1?3:(kehle.ganz-kehle.da)*s/Math.max(1,kehle.da)+2};
-function kehleHoffe(r,l){const neu=!r.hofft;(r.hofft??=[]).push(...l);if(!neu)return;if(kehle.stand==='aus')kehleLaden();const seit=performance.now(),u=setInterval(()=>{const weg=()=>{clearInterval(u);const l=r.hofft.filter(z=>!z.aus);r.hofft=null;return l};if(r!==rede||r.fertig||angehalten?.r===r)return weg();
-  if(!hofft()){const l=weg();r.weg=wegFuer(r.sp,r.nicht);return l.length?sagt(r,l):verstummt(r)}if(performance.now()-seit>8e3||nochSek()>8){weg();verstummt(r);if(kehle.stand==='laedt'&&!kehle.gesagt){kehle.gesagt=true;toast(`Meine Stimme lädt einmalig: ${megabyte(kehle.da)} von ${megabyte(kehle.ganz)} Megabyte.`)}}},120)}
+function kehleHoffe(r,l){const neu=!r.hofft;(r.hofft??=[]).push(...l);if(!neu)return;/* gleich nach dem Öffnen gefragt: nicht erst auf den ruhigen Moment zum Laden warten */if(kehle.stand==='aus')kehleLaden();const seit=performance.now(),u=setInterval(()=>{const weg=()=>{clearInterval(u);const l=r.hofft.filter(z=>!z.aus);r.hofft=null;return l};if(r!==rede||r.fertig||angehalten?.r===r)return weg();
+  if(!hofft()){const l=weg();r.weg=wegFuer(r.sp,r.nicht);return l.length?sagt(r,l):verstummt(r)}if(performance.now()-seit>8e3||nochSek()>8||kehle.stand==='wartet'){weg();verstummt(r);if(kehle.stand==='laedt'&&!kehle.gesagt){kehle.gesagt=true;toast(`Meine Stimme lädt einmalig: ${megabyte(kehle.da)} von ${megabyte(kehle.ganz)} Megabyte.`)}}},120)}
 function sprich(r,l){if(r.nr!==nr)return;const zs=l.map(([t,von])=>({id:'z'+(++zeilNr),roh:t,text:sprechbar(t),von,len:t.length,r})).filter(z=>z.text);if(!zs.length)return;r.zeilen.push(...zs);r.offen+=zs.length;r.leer=false;if(angehalten?.r===r&&angehalten.l){angehalten.l.push(...zs);return}r.weg??=wegFuer(r.sp);if(r.sp==='de'&&/^(?:geraet|claude)$/.test(r.weg)&&!fremdeGewaehlt())ersatzWeg=r.weg;sagt(r,zs)}
 function zeileAus(z){if(z.aus)return;z.aus=true;const r=z.r;r.offen--;if(z.von>=0)hoerbar(r,z.von+z.len-1);if(z.start&&z.len>25&&tempoC[r.weg]){const d=(performance.now()-z.start)/1e3,c=z.text.length/d/E.tempo;if(c>8&&c<26){tempoC[r.weg]=tempoC[r.weg]*.7+c*.3;leg('takt',tempoC)}}if(r.dran===z)r.dran=null;if(r.offen<=0&&r.nr===nr){r.leer=true;if(r.zu)redeAus(r);else if(B.z==='spricht')setz('denkt')}}
 /* der Untertitel läuft mit: bei der eigenen Stimme nach dem wirklichen Ton, sonst nach Meldung oder gelerntem Sprechtempo */
 let taktUhr=0;function takt(){const r=rede,z=r?.dran;if(r?.weg==='eigen'&&!r.fertig&&r.zeilen.some(q=>!q.aus))return kehleTakt(r);if(!z||!tempoC[r.weg]){clearInterval(taktUhr);taktUhr=0;return}if(z.genau)return;const u=(performance.now()-z.start)/1e3*tempoC[r.weg]*E.tempo/z.text.length;if(z.von>=0)hoerbar(r,z.von+Math.min(.97,u)*z.len);if(u>1.12&&r.weg==='claude'&&!r.meldet){const w=r.zeilen[r.zeilen.indexOf(z)+1];if(w)beginnt(w)}}
 const beginnt=z=>{const r=z.r;if(r.nr!==nr||z.start)return;for(const v of r.zeilen){if(v===z)break;zeileAus(v)}z.start=performance.now();r.dran=z;gesagtes.push([Date.now(),z.text]);if(gesagtes.length>12)gesagtes.shift();taktUhr||=setInterval(takt,40);if(B.z!=='spricht')setz('spricht')};
-function redeAus(r,warte=0){if(r.nr!==nr||r.fertig)return;r.fertig=true;r.u.fertig();kehleGuete(r);setTimeout(()=>{if(r.nr===nr){setz('ruhe');nachRede(r.nr);kehleVorrat();kehleFrag()}},warte)}
+function redeAus(r,warte=0){if(r.nr!==nr||r.fertig)return;r.fertig=true;r.u.fertig();tonart(false);kehleGuete(r);setTimeout(()=>{if(r.nr===nr){setz('ruhe');nachRede(r.nr);kehleVorrat();kehleFrag()}},warte)}
 
 /* ---------- Leos eigene Stimme: gerechnet in quelle/stimme/arbeiter.js, hier geladen, geschnitten und abgespielt ---------- */
 const kehle={stand:'aus',da:0,ganz:0,fest:.15,je:.4,w:null,inhalt:null,nr:0,ruf:new Map(),hat:new Set(),art:'',mal:0,wackel:0,seit:0,rand:1.15,sorge:1.15,start:0,tote:0,war:false};
@@ -2682,8 +2686,8 @@ async function kehleLaden(ja){if(huelle||/sucht|laedt|bereit/.test(kehle.stand))
  /* Ist das Gerät beim Laden zweimal ausgestiegen, etwa mangels Speicher, versucht es Leo nicht noch einmal ungefragt */
  const probe=ja?0:lies('kehlprobe',0);if(probe>1)return kehleAus('kaputt');leg('kehlprobe',probe+1);
  kehle.stand='laedt';kehle.start=performance.now();kehle.da=0;kehle.mal=0;kehleZeig();try{const neuer=()=>new Worker(wo+'arbeiter.js',{type:'module'}),w=kehle.w=neuer();let port=null;
-  /* ab sechs Kernen rechnet ein zweiter Arbeiter mit */
-  if(navigator.hardwareConcurrency>5){const k=new MessageChannel(),n=kehle.w2=neuer();n.onerror=e=>e.preventDefault();n.postMessage({art:'neben',port:k.port2},[k.port2]);port=k.port1}
+  /* ab sechs Kernen rechnet ein zweiter Arbeiter mit, am Handy nicht: Dort reicht der Speicher für zwei nicht sicher */
+  if(!MOBIL&&navigator.hardwareConcurrency>5){const k=new MessageChannel(),n=kehle.w2=neuer();n.onerror=e=>e.preventDefault();n.postMessage({art:'neben',port:k.port2},[k.port2]);port=k.port1}
   w.onmessage=({data:d})=>{if(kehle.w===w)KEHLRUF[d.art]?.(d)};w.onerror=e=>{e.preventDefault();if(kehle.w===w)kehleStirbt()};w.postMessage({art:'laden',wo,port},port?[port]:[])}catch{kehleAus('kaputt')}}
 /* Bricht sie mitten im Betrieb weg, startet sie neu und spricht dort weiter, wo sie war. Erst beim dritten Mal gilt sie als kaputt. */
 function kehleStirbt(){if(!kehle.war||++kehle.tote>2)return kehleAus('kaputt');kehleAus('aus');kehleLaden(true)}
@@ -2704,6 +2708,8 @@ function kehleFrag(immer){if(kehle.stand!=='wartet'||/^g:/.test(E.stimme)||!imme
 /* Tonwerk: je Antwort ein Regler, dahinter einer zum Absenken und ein Messgerät */
 /* vor dem ersten Hinweiston, sonst legte der das Tonwerk mit dem kleinen Puffer an */
 addEventListener('pointerdown',e=>{if(!ac&&e.target?.closest?.('#mikro,#kern,#sprich,#bmikro,#insel'))try{tonAuf()}catch{}},{capture:true});
+/* iPhone: auch bei Stummschalter sprechen; ist das Mikrofon offen, beides zugleich */
+const tonart=an=>{if(IOS&&navigator.audioSession)try{navigator.audioSession.type=!an?'auto':'o'in B||hoert?'play-and-record':'playback'}catch{}};
 let tonw=null;function tonwerk(){tonAuf();if(tonw?.ac!==ac){const l=ac.createGain(),m=ac.createAnalyser();l.gain.value=E.lautheit;m.fftSize=1024;l.connect(m).connect(ac.destination);tonw={ac,l,m,d:new Float32Array(1024),hz:ac.sampleRate}}if(ac.state!=='running')ac.resume().catch(()=>{});return tonw}
 const blende=(p,z,s)=>{const t=ac.currentTime;p.cancelScheduledValues(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(z,t+s)};
 /* Schneidet nur zwischen Sätzen: Jedes Stück bekommt eine eigene Satzmelodie, ein zerteilter Satz klingt abgehackt.
@@ -2720,7 +2726,7 @@ function kehleTeile(t,vor,sp){const zps=15*E.tempo,l=[],S=[...new Set([...satzEn
 const kostet=s=>rechnet(s.soll+.45/E.tempo);
 /* so viele Sekunden Ton liegen noch vor uns, die ausstehende Rechnung eingerechnet */
 const kehleRest=r=>{let v=0;const t=ac?.currentTime||0;for(const s of r.st||[])if(!s.fertig)v=s.an!=null?Math.max(v,s.an+s.dauer-(s.ab||0)-t):s.b?v+s.dauer:Math.max(0,v-kostet(s))+s.soll;return v};
-function kehleSagt(r,l){const w=tonwerk();if(!r.st){r.st=[];r.g=ac.createGain();r.g.connect(w.l)}clearTimeout(r.wacht);r.wacht=setTimeout(()=>{if(r.nr===nr&&ac.state!=='running')verstummt(r)},1500);
+function kehleSagt(r,l){const w=tonwerk();if(!r.st){r.st=[];r.g=ac.createGain();r.g.connect(w.l);tonart(true)}clearTimeout(r.wacht);r.wacht=setTimeout(()=>{if(r.nr===nr&&ac.state!=='running')verstummt(r)},1500);
  for(const z of l){z.st=[];const v=kehleRest(r);
   for(const[a,b]of kehleTeile(z.roh,v,r.sp)){const roh=z.roh.slice(a,b);let text=lautschrift(sprechbar(roh),r.sp,true);if(!LESBAR.test(text))continue;if(b<z.roh.length&&!/[.,;:!?…]›?["“”)]*$/.test(text))text+=',';const s={id:++kehle.nr,z,von:z.von+a,roh,soll:(.25+text.length*.06)/E.tempo,am:ac.currentTime};z.st.push(s);r.st.push(s);if(!kehle.ruf.size)kehle.seit=performance.now();if(!kehle.w){kehleBricht([s]);continue}kehle.ruf.set(s.id,s);kehle.w.postMessage({art:'sprich',id:s.id,text,lang:r.sp,...kehleArt()})}
   if(!z.st.length)zeileAus(z)}
@@ -2789,7 +2795,7 @@ function verstumme(weg,r){if(weg==='eigen')return r&&kehleStill(r);if(weg==='hue
 function mundHalt(){const r=rede;if(!r||r.fertig||angehalten||!r.zeilen.some(z=>!z.aus))return false;clearTimeout(r.wacht);const weg=r.weg;if(weg==='eigen'){takt();if(r!==rede||r.fertig)return false;kehleHalt(r);angehalten={r};return true}if(weg==='huelle'){huelle.tu('stimme.halt').catch(()=>{});angehalten={r};return true}
  angehalten={r,l:r.zeilen.filter(z=>!z.aus)};r.weg=null;r.dran=null;for(const z of angehalten.l){z.start=0;clearTimeout(z.wacht)}verstumme(weg);return true}
 function mundWeiter(){const a=angehalten;angehalten=null;if(!a||a.r!==rede||a.r.nr!==nr)return false;const r=a.r;if(a.l){r.weg=wegFuer(r.sp);sagt(r,a.l);return true}if(r.weg==='eigen')kehleWeiter(r);else huelle.tu('stimme.weiter').catch(()=>ausweichen(r));if(r.dran&&B.z!=='spricht')setz('spricht');return true}
-function mundZu(){const r=rede;rede=null;angehalten=null;if(r){clearTimeout(r.wacht);for(const z of r.zeilen){z.aus=true;clearTimeout(z.wacht)}r.fertig=true;r.u.alles()}verstumme(r?.weg,r)}
+function mundZu(){const r=rede;rede=null;angehalten=null;if(r){clearTimeout(r.wacht);for(const z of r.zeilen){z.aus=true;clearTimeout(z.wacht)}r.fertig=true;r.u.alles();tonart(false)}verstumme(r?.weg,r)}
 /* danach: Übung, oder das Mikrofon geht wieder auf */
 function nachRede(n){if(n!==nr)return;rufAngebot();if(nachher){const f=nachher;nachher=null;return f()}ansagen();if(n!==nr)return;if((frei||dialog&&dialog.art!=='alarm'&&srOk&&!getippt)&&!hoert)setTimeout(()=>{if(n===nr&&!hoert)hoere(true)},160)}
 
@@ -2820,7 +2826,7 @@ const tiefeZeig=()=>{const w=wegFuer('de');$('tiefefeld').hidden=w==='claude';$(
 beimStart(()=>{auf('probe',probe);$('e-stimme').closest('label').after(el('button',{id:'stimmladen',type:'button',on:{click:()=>kehle.w&&kehle.stand==='langsam'?kehle.w.postMessage({art:'miss'}):kehleLaden(true)}}));kehleZeig();auf('e-stimme',()=>{if(/^ion/.test(E.stimme))kehleFrag(true)},'change');
  claudeDa('tts').then(async v=>{if(v){const p=el('span',{id:'tonplatz'});$('ton').append(p);v.onSound?.(({drawn,on})=>{if(!drawn&&!ttsTon)return;if(on&&!ttsTon?.on)ersatzWeg='';ttsTon={on:!!on,war:!!on||!!ttsTon?.war};zeigTon();if(!on&&rede?.weg==='claude')verstummt(rede)});const da=await v.soundButton?.(p).catch(()=>false);if(da)ttsTon??={on:false,war:false};else p.remove()}
   if(ttsTon&&lies('tonhinweis',0)<3){const w=setInterval(()=>{if(hofft())return;if(ttsTon.on||eigenerMund())return clearInterval(w);if(B.z==='ruhe'&&letzteAntwort&&!frei){clearInterval(w);leg('tonhinweis',lies('tonhinweis',0)+1);toast('Meine Stimme hören Sie, sobald oben rechts der Ton an ist.')}},1500)}ttsDa(v);stimmwahl();zeigTon();zeigSysteme()});
- if(huelle||!kehleMoeglich())kehle.stand='fehlt';else setTimeout(()=>(self.requestIdleCallback||setTimeout)(()=>kehleLaden(),{timeout:2500}),1500)});
+ if(huelle||!kehleMoeglich())kehle.stand='fehlt';else /* spätestens nach zwei Sekunden, sonst käme sie auf einem ausgelasteten Gerät nie dran */setTimeout(()=>(self.requestIdleCallback||setTimeout)(()=>kehle.stand==='aus'&&kehleLaden(),{timeout:2e3}),1500)});
 /* Safari gibt den Ton erst nach einer Berührung frei */
 let entsperrt=false;addEventListener('pointerdown',()=>{if(entsperrt)return;entsperrt=true;if(self.speechSynthesis&&E.vorlesen&&!speechSynthesis.speaking){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}},{capture:true});
 for(const e of['pointerup','touchend','keydown'])addEventListener(e,()=>{if(/laedt|bereit/.test(kehle.stand)&&ac?.state!=='running')try{tonwerk()}catch{}},{capture:true,passive:true});
@@ -2834,11 +2840,12 @@ function wachAus(){const s=sperre;sperre=null;s?.release?.().catch?.(()=>{})}
    Ein durchgehender Lauf der Erkennung trägt alles. Das Claude-Diktat läuft nach einem Klick durch, bis man stummschaltet. */
 /* Welche Erkennung? In der App ihre eigene, sonst die des Browsers. Wo es die nicht gibt oder sie versagt, bei eingeschaltetem „Hey Leo“ und auf Wunsch immer Leos eigene auf diesem Gerät (12-ohrwerk). */
 const SR=self.SpeechRecognition||self.webkitSpeechRecognition,OHRAPP=kannHuelle('ohr.auf'),eigenes=()=>!OHRAPP&&ohrwerk.da()&&(!SR||srSperr||E.gehoer==='hier'||wach&&ohrwerk.bereit()),srDa=()=>!!SR||OHRAPP||eigenes();
-let diktat=null,hoert=false,stillen=0,srOk=OHRAPP,srSperr=false,srNein=0,spracheAus=false,uhrStill=0;
+let diktat=null,hoert=false,stillen=0,srOk=OHRAPP,srSperr=false,srNein=0,spracheAus=false,uhrStill=0,uhrEnde=0;
 /* einmal: Eine mit „Hey Leo“ begonnene Bitte läuft. wach: Das Rufwort ist eingeschaltet. */
 let ohrStumm=!!lies('stumm',false),wach=false,einmal=0,einwurf=null,vorspann='',letztesWort=0,redeZeit=0;
-/* Das Diktat der Claude-App springt ein, wo der Browser selbst nichts versteht */
-const diktatLauf=()=>!!diktat&&!OHRAPP&&!eigenes()&&(!SR||srSperr),ohrDa=()=>erkennung(),istStumm=()=>ohrStumm,dabei=()=>frei||!!einmal||!!mitschrift||!!telefonat;
+/* Das Diktat der Claude-App springt ein, wo der Browser selbst nichts versteht.
+   duplex: Hören und Sprechen gehen zugleich. Mit der Erkennung eines Handybrowsers geht das nicht, dort ist das Ohr nur offen, wenn der Nutzer dran ist. */
+const diktatLauf=()=>!!diktat&&!OHRAPP&&!eigenes()&&(!SR||srSperr),ohrDa=()=>erkennung(),duplex=()=>OHRAPP||eigenes()||diktatLauf()||!!SR&&!srSperr&&!MOBIL,istStumm=()=>ohrStumm,dabei=()=>frei||!!einmal||!!mitschrift||!!telefonat;
 
 /* ---- Was jemand sagt, der dazwischenredet ---- */
 const VORAB='^(?:(?:ja|ach|also|so|äh+m*|hm+|bitte|jetzt|okay|ok|na)[,\\s]+)*',DANACH='(?:[,\\s]+(?:bitte|jetzt|danke|sofort|mal|kurz|leo))*$';
@@ -2864,7 +2871,7 @@ const HALB=/^(?:(?:bitte|dann|und|leo)[,\s]+)*erinner\w* mich(?!.*(?<![\wäöü�
 const geduld=(t,fertig)=>{t=t.trim().replace(/[.,!?]+$/,'');const n=t.split(/\s+/).length;if(mitschrift)return 2600;
  if(einwurf){/* still ist er längst, hier geht es nur darum, ob noch etwas folgt */if(STOPP.test(t)||WARTE.test(t))return fertig?300:800;if(FALSCH.test(t))return 900;if(ZUSTIMMUNG.test(t))return fertig?300:600}
  if(dialog?.art==='nummer')return 1500;if(dolmetsch)return fertig?900:1300;if(TRENNV.test(t))return fertig?380:620;if(OFFEN.test(t)&&!NEBENSATZ.test(t))return 2300;if(HALB.test(t))return 1500;if(RUND.test(t))return fertig?380:650;if(/^(?:schreib|sag|richte|merk|notier|erzähl)/i.test(t))return fertig?1100:1500;
- return fertig?(n>12?750:480):(n>12?1100:820)};
+ return duplex()?fertig?(n>12?750:480):(n>12?1100:820):fertig?(n>12?900:650):(n>12?1300:1050)};
 const teil=t=>{live=t;if(mitschrift){melde('Ich höre');if(mitschrift.teile.length||t)zeigMit(t);if(t)stoss=Math.min(.7,stoss+.25);return knopf()}const m=$('mitschrift'),steht=B.s==='gespraech'&&!!$('log').children.length;if(t)B.l='';else delete B.l;melde(steht&&!t?'Ich höre':'');m.textContent=t?gross(t):steht?'':'Ich höre';m.classList.toggle('leer',!t);m.classList.toggle('lang',t.length>120);if(t)stoss=Math.min(.7,stoss+.25);if('b'in B)blattZeile();knopf()};
 const still=ms=>{clearTimeout(uhrStill);uhrStill=setTimeout(ohrStopp,Math.max(60,ms))};
 /* Android liefert denselben Satz mehrfach und länger werdend */
@@ -2877,8 +2884,8 @@ const ohrSprache=()=>dolmetsch?LOKAL[dolmetsch.ab]:'de-DE',erkennung=()=>OHRAPP|
 const rufBau=()=>{try{return rufOhr.da()?rufOhr:null}catch{return null}},rufDa=()=>kannHuelle('ohr.modus')||!!rufBau();
 /* '' heißt zu, 'text' heißt verstehen, 'ruf' heißt: nur das Rufwort auf diesem Gerät */
 /* Ist das Rufwort an und wird es auf diesem Gerät erkannt, hört Leo auch in einem verdeckten Tab */
-const verdeckt=()=>document.hidden&&!mitschrift&&!OHRAPP&&!(wach&&(eigenes()||rufDa()));let rufOffen=false,rufProbe=0;
-function ohrSoll(){if(ohrStumm||verdeckt())return'';if(hoert)return'text';if(!erkennung())return'';if(dabei())return dolmetsch&&B.z!=='ruhe'?'':'text';return wach?rufDa()?Date.now()<rufProbe?'text':'ruf':'text':''}
+const verdeckt=()=>document.hidden&&!mitschrift&&!OHRAPP&&!(wach&&!MOBIL&&(eigenes()||rufDa()));let rufOffen=false,rufProbe=0;
+function ohrSoll(){if(ohrStumm||verdeckt())return'';if(hoert)return'text';if(!erkennung()||!duplex())return'';if(dabei())return dolmetsch&&B.z!=='ruhe'?'':'text';return wach?rufDa()?Date.now()<rufProbe?'text':'ruf':'text':''}
 function ohrPflege(){const s=ohrSoll();
  if(ohr&&(s!=='text'||ohr.spr!==ohrSprache()))ohrZumachen();
  if(s!=='text'&&ohrNach){clearTimeout(ohrNach);ohrNach=0}
@@ -2891,7 +2898,7 @@ function zeigOhr(){const s=ohrStand();if((B.ohr||'')===s&&zeigOhr.war===s)return
 
 /* Mit Echounterdrückung hört das Ohr Leo selbst kaum. Nur, wenn das Mikrofon schon freigegeben ist; gefragt wird dafür nie. */
 let mikFrei=false,spur=null,spurNein=false,appPegel=null,messer=null;
-const spurLebt=()=>spur?.readyState==='live',mikPruefen=()=>{try{navigator.permissions?.query?.({name:'microphone'}).then(p=>{mikFrei=p.state==='granted';p.onchange=()=>mikFrei=p.state==='granted'},()=>{})}catch{}};
+const spurLebt=()=>spur?.readyState==='live',mikPruefen=()=>{/* am Handy nähme jeder weitere Zugriff der Erkennung das Mikrofon weg */if(!MOBIL)try{navigator.permissions?.query?.({name:'microphone'}).then(p=>{mikFrei=p.state==='granted';p.onchange=()=>mikFrei=p.state==='granted'},()=>{})}catch{}};
 const spurHolen=()=>Promise.race([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(s=>{const t=s.getAudioTracks()[0];if(ohr&&!ohrStumm&&!spurLebt())spur=t;else t.stop()}),new Promise(r=>setTimeout(r,500))]).catch(()=>{spurNein=true});
 function spurWeg(){try{messer?.c.close()}catch{}messer=null;try{spur?.stop()}catch{}spur=null}
 /* Pegel des Nutzers, 0 bis 1: von der App, sonst aus der Tonspur, sonst null */
@@ -2900,10 +2907,10 @@ function ohrPegel(){if(appPegel&&Date.now()-appPegel[0]<500)return appPegel[1];i
 
 function ohrAuf(){if(ohr||ohrGeht||ohrNach)return;const o=ohr={spr:ohrSprache(),seit:Date.now(),an:false,zeit:[],l:[],vor:0};marke={i:0,n:0,w:'',z:0};
  if(OHRAPP)return void huelle.tu('ohr.auf',{sprache:o.spr}).then(()=>ohrOffen(o),e=>ohrFehler(o,e?.code==='nicht_erlaubt'?'not-allowed':e?.code==='nicht_da'?'audio-capture':'network'));
- if(!eigenes()&&!diktatLauf()&&!rufBau()?.frisch()&&mikFrei&&!spurNein&&!spurLebt()&&navigator.mediaDevices?.getUserMedia)spurHolen().then(()=>ohr===o&&ohrLos(o));else ohrLos(o)}
-function ohrLos(o){let r;try{r=o.r=new(eigenes()?ohrwerk.Ohr:diktatLauf()?DiktatOhr:SR)();r.lang=o.spr;r.interimResults=true;r.continuous=true;r.maxAlternatives=1}catch{ohr=null;srSperr=true;zeigSysteme();return hoert?(hoert=false,setz('ruhe'),ohneOhr()):undefined}
+ if(!eigenes()&&!diktatLauf()&&!rufBau()?.frisch()&&mikFrei&&!spurNein&&!spurLebt()&&duplex()&&navigator.mediaDevices?.getUserMedia)spurHolen().then(()=>ohr===o&&ohrLos(o));else ohrLos(o)}
+function ohrLos(o){let r;try{r=o.r=new(eigenes()?ohrwerk.Ohr:diktatLauf()?DiktatOhr:SR)();r.lang=o.spr;r.interimResults=true;r.continuous=!ANDROID;r.maxAlternatives=1}catch{ohr=null;srSperr=true;zeigSysteme();return hoert?(hoert=false,setz('ruhe'),ohneOhr()):undefined}
  r.onstart=()=>ohrOffen(o);r.onerror=e=>ohrFehler(o,e.error);r.onend=()=>ohrEnde(o);
- r.onresult=e=>{if(ohr!==o)return;ohrOffen(o);if(!srOk){srOk=true;leg('mikfrage',0);mikPruefen()}hoerText(o,Array.from(e.results,(q,i)=>({t:i<marke.i?'':q[0].transcript,f:q.isFinal})))};
+ r.onresult=e=>{if(ohr!==o)return;ohrOffen(o);if(!srOk){srOk=true;leg('mikfrage',0);mikPruefen()}hoerText(o,Array.from(e.results,(q,i)=>({t:i<marke.i&&!ANDROID?'':q[0].transcript,f:q.isFinal})))};
  const ab=rufBau()?.spur();if(ab)try{o.ruf=true;return void r.start(ab)}catch{o.ruf=false}
  try{if(!eigenes()&&spurLebt()&&!spurNein){o.spur=true;try{r.start(spur)}catch{spurNein=true;o.spur=false;r.start()}}else r.start()}catch{ohr=null;if(hoert){hoert=false;setz('ruhe');melde('Anklicken, dann höre ich zu')}}}
 function ohrOffen(o){if(ohr!==o||o.an)return;o.an=true;clearTimeout(uhrO);B.o=''}
@@ -2911,8 +2918,8 @@ function ohrOffen(o){if(ohr!==o||o.an)return;o.an=true;clearTimeout(uhrO);B.o=''
 function ohrZumachen(){const o=ohr;ohr=null;clearTimeout(ohrNach);clearTimeout(uhrO);ohrNach=0;delete B.o;spurWeg();if(!o)return;if(OHRAPP)return void huelle.tu('ohr.zu').catch(()=>{});
  const r=o.r;if(!r)return;const aus=()=>{if(ohrGeht!==o)return;ohrGeht=null;ohrPflege()};ohrGeht=o;r.onresult=r.onerror=r.onstart=null;r.onend=aus;setTimeout(aus,500);try{r.abort()}catch{ohrGeht=null}}
 /* von selbst zu Ende, Safari nach jeder Pause: gleich wieder auf, bei Fehlern mit wachsendem Abstand */
-function ohrEnde(o){if(ohr!==o)return;ohr=null;clearTimeout(uhrO);uhrO=setTimeout(()=>{if(!ohr?.an&&!rufAn)delete B.o},350);const dauer=Date.now()-o.seit,t=live.trim();
- if(hoert&&t)vorspann=t;
+function ohrEnde(o){if(ohr!==o)return;ohr=null;clearTimeout(uhrO);if(duplex())uhrO=setTimeout(()=>{if(!ohr?.an&&!rufAn)delete B.o},350);else delete B.o;const dauer=Date.now()-o.seit,t=live.trim();
+ if(hoert&&!duplex()){if(o.genug||ANDROID||!t||!OFFEN.test(t)||TRENNV.test(t)||Date.now()-letztesWort>1800)return ohrZu();vorspann=t}else if(hoert&&t)vorspann=t;
  ohrKurz=dauer<2000&&!o.l.length?ohrKurz+1:0;ohrNach=setTimeout(()=>{ohrNach=0;ohrPflege()},!ohrKurz?120:ohrKurz>6?6e4:Math.min(8e3,300*2**ohrKurz))}
 function ohrFehler(o,c){if(ohr!==o)return;const zu=()=>{ohrZumachen();ohrWeg();einwurfWeg();setz('ruhe')};
  if((o.spur||o.ruf)&&!o.l.length&&/not-allowed|audio-capture|language-not/.test(c)){if(o.spur)spurNein=true;ohrZumachen();return ohrPflege()}
@@ -2934,7 +2941,7 @@ function offeneWorte(o){const l=o.l,a=[],W=l.map(q=>q.t.trim().split(/\s+/).filt
    /* anders getrennt geschrieben („Einkaufs Liste“): nach der Länge */
    else{let b=marke.n,ab=99;for(let k=1;k<=w0.length;k++){const u=Math.abs(buchstaben(w0.slice(0,k))-marke.z);if(u<ab)[b,ab]=[k,u]}if(ab<4)marke.n=b}}
  for(let i=marke.i;i<W.length;i++)for(let k=i===marke.i?marke.n:0;k<W[i].length;k++)a.push({w:W[i][k],i,k,zeit:o.zeit[i][k]});return a}
-function hoerText(o,l){if(ohr!==o||ohrStumm)return;o.l=l;o.fertig=!!o.l.at(-1)?.f;merkEigen();hoerWorte(offeneWorte(o),o)}
+function hoerText(o,l){if(ohr!==o||ohrStumm)return;o.l=ANDROID&&!OHRAPP&&!eigenes()?[{t:verbinde(l.map(q=>q.t)),f:l.at(-1)?.f}]:l;o.fertig=!!o.l.at(-1)?.f;merkEigen();hoerWorte(offeneWorte(o),o)}
 /* Die Erkennung des Browsers ist gesperrt, das eigene Gehör kann übernehmen */
 function wechsleOhr(){if(!ohrwerk.da()||eigenes())return false;srSperr=true;zeigSysteme();ohrLaedt();return true}
 /* Das eigene Gehör lädt einmal, danach liegt es auf dem Gerät. Der Zug nach dem Laden gehört wieder dem Nutzer. */
@@ -2949,7 +2956,7 @@ const redet=()=>{try{return!!rede&&!rede.fertig}catch{return false}},phase=()=>h
 function hoerWorte(a,o){if(!a.length)return;if(hoert)return zuhoeren(a,o);const p=phase();
  if(atem)return zuruf(a,o)||a.length>12&&verbrauche(a,o);
  if(!dabei()){if(p!=='ruhe'&&zuruf(a,o))return;return wach?suchRuf(a,o):verbrauche(a,o)}
- if(p==='ruhe'){if(frei||mitschrift||telefonat)return hoere(true);if(!fremdAb)return rueckfrage()?undefined:suchRuf(a,o)}
+ if(p==='ruhe'){if(!duplex())return;if(frei||mitschrift||telefonat)return hoere(true);if(!fremdAb)return rueckfrage()?undefined:suchRuf(a,o)}
  dazwischen(a,o)}
 /* Der Nutzer ist dran: Text zeigen und auf das Satzende warten */
 function zuhoeren(a,o){if(einwurf?.wartet){let s=a.length-1;while(s>0&&a[s].k&&a[s].zeit-a[s-1].zeit<450)s--;if(s){verbrauche(a.slice(0,s),o);a=a.slice(s)}if(!zaehltBeimWarten(a.map(x=>x.w).join(' '))){if(o.fertig)verbrauche(a,o);if(live){teil('');melde('Ich warte');still(9e4-(Date.now()-einwurf.wartet))}return}}
@@ -2957,15 +2964,15 @@ function zuhoeren(a,o){if(einwurf?.wartet){let s=a.length-1;while(s>0&&a[s].k&&a
  /* es war doch nur sein eigenes Echo */
  if(!t){if(o.fertig&&!r.schwach&&!o.ruf)echoWeg(a,o);if(live){teil('');einwurf?still(700):langStill()}return}
  if(t!==live){letztesWort=Date.now();teil(t)}still(geduld(t,o.fertig)-(Date.now()-letztesWort))}
-function ohrStopp(){clearTimeout(uhrStill);ohrZu()}
-function ohrWeg(){hoert=false;if(ohr)ohr.ruf=false;live=vorspann='';clearTimeout(uhrStill);if(ohr)verbrauche(offeneWorte(ohr))}
+function ohrStopp(){clearTimeout(uhrStill);if(!hoert)return;if(!duplex()&&ohr?.r){ohr.genug=true;try{ohr.r.stop()}catch{}clearTimeout(uhrEnde);uhrEnde=setTimeout(ohrZu,280)}else ohrZu()}
+function ohrWeg(){hoert=false;if(ohr)ohr.ruf=false;live=vorspann='';clearTimeout(uhrStill);clearTimeout(uhrEnde);if(ohr)duplex()?verbrauche(offeneWorte(ohr)):ohrZumachen()}
 /* „Hey Leon, kommst du mit?“ klang nach „Hey Leo“, im Text steht aber ein anderer Name: Das galt nicht Leo, also kein Wort dazu */
 let rufText='';const falscherRuf=t=>/^\s*(?:hey+|hi|hei|hallo|na|du)[,.!\s]+[A-ZÄÖÜ][\wäöüß-]+/.test(t)&&!rufOhr.bestaetigt(t,true);
 function ohrZu(){if(!hoert)return;const t=live.trim(),e=einwurf,f=!!ohr?.ruf&&falscherRuf(rufText);rufText='';ohrWeg();if(f&&!frei){einmal=0;if(e)return weiterReden(e);setz('ruhe');melde('');return ansagen()}if(!e)setz('ruhe');gehoert(t,e)}
 function gehoert(t,e){if(mitschrift){if(t){stillen=0;mitGehoert(t)}else stillen++;if(mitschrift){if(stillen>25)return mitschriftAus();hoere(true)}return}
- if(telefonat){if(e&&(!t||ZUSTIMMUNG.test(t)&&!rueckfrage()))return weiterReden(e);const u=e?unterbrich():null;letzteUnterbrechung=null;if(e){einwurfWeg();mundZu();setz('ruhe')}return t?telefonat.gehoert(t,u):undefined}
+ if(telefonat){if(e&&(!t||ZUSTIMMUNG.test(t)&&!rueckfrage()))return weiterReden(e);const u=e?unterbrich():null;letzteUnterbrechung=null;if(e){einwurfWeg();mundZu();setz('ruhe')}return t?telefonat.gehoert(t,u):duplex()?undefined:hoere(true)}
  if(e)return einordnen(t,e);
- if(!t){setzFrei(false);einmal=0;if(dialog?.art==='ja'||dialog?.art==='text')melde(wach?'„Hey Leo“, um zu antworten':'Anklicken, um zu antworten');if(!('a'in B)&&!$('log').children.length)geh('zentrale');return ansagen()}
+ if(!t){if(!duplex()&&(frei||dialog)&&++stillen<2)return hoere(true);setzFrei(false);einmal=0;if(dialog?.art==='ja'||dialog?.art==='text')melde(wach?'„Hey Leo“, um zu antworten':'Anklicken, um zu antworten');if(!('a'in B)&&!$('log').children.length)geh('zentrale');return ansagen()}
  stillen=0;getippt=false;const k=t.replace(/[.!?,]+$/,'');if(frei&&!dialog&&anAndere(k))return hoere(true);if(!dialog&&SCHLUSS.test(k)&&!(dolmetsch&&!/^(?:stopp?|ende|das war|schluss)/i.test(k))){setzFrei(false);if(dolmetsch)return void dolmetschAus()}frage(t)}
 
 /* öffnet das Ohr für den Nutzer; auto heißt: ohne Klick, nach einer Antwort oder Rückfrage */
@@ -2975,8 +2982,8 @@ function hoere(auto){if(hoert)return;
  if(eigenes()&&!ohrwerk.bereit()&&!auto)return void ohrLaedt();
  if(erkennung()){dranSein(auto);ohrPflege();return nochmalHoeren()}
  ohneOhr()}
-const langStill=()=>still(mitschrift?2e4:telefonat?12e4:frei?3e5:9000);
-function dranSein(auto){hoert=true;live=vorspann='';setz('hoert');teil('');if(!auto)klang(...TON.an);langStill()}
+const langStill=auto=>still(mitschrift?2e4:!duplex()?auto?dialog?9000:6500:9000:telefonat?12e4:frei?3e5:9000);
+function dranSein(auto){hoert=true;live=vorspann='';setz('hoert');teil('');if(!auto)klang(...TON.an);langStill(auto)}
 
 /* Claude-Diktat mit den Griffen der Browser-Erkennung. Beginnen darf es nur im Klick selbst, danach läuft es weiter, auch während Leo spricht. */
 class DiktatOhr{lang='de-DE';fest=[];teil='';
@@ -2987,7 +2994,7 @@ class DiktatOhr{lang='de-DE';fest=[];teil='';
 function diktatDa(v){diktat=v;if(!v)return;delete B.k;v.onPartial(({text})=>{const o=DiktatOhr.da;if(o){o.teil=text||'';o.zeig()}});v.onFinal(({text})=>{const o=DiktatOhr.da;if(o){o.teil='';if(text)o.fest.push(text);o.zeig()}});v.onState(({state})=>{const o=DiktatOhr.da;if(o&&state==='idle')setTimeout(()=>o.ende(),80)})}
 /* Kein Mikrofon in dieser Ansicht: dann wird geschrieben */
 function ohneOhr(t){setzFrei(false);const erst=!('k'in B);B.k='';tippe(true);zeigListen();if(t)toast(t);else if(erst)toast(OHNEOHR,0,0,9e3)}
-const OHNEOHR='Das Mikrofon ist in dieser Ansicht gesperrt. Schreiben geht immer.';
+const OHNEOHR='Das Mikrofon ist in dieser Ansicht gesperrt. '+(MOBIL?'Diktieren Sie über die Tastatur, ich schicke es von selbst ab.':'Schreiben geht immer.');
 /* Der Mikrofonknopf: sprechen, und im Gespräch stummschalten. Dann ist Leo weg: Er hört auf zu reden, das Mikrofon ist zu. */
 function anruf(){if(!frei||mitschrift)return taste();if(dolmetsch){dolmetsch=null;tat()}halt();stummSchalten(true,1);klang(...TON.aus);if(!('a'in B))geh('zentrale');ohrZeile();insel()}
 /* mitte: auf das Hologramm getippt. Im Gespräch unterbricht das Leo, es legt nie auf. */
@@ -3004,10 +3011,10 @@ function stummSchalten(an=true,leise){an=!!an;if(an===ohrStumm)return;ohrStumm=a
 function bleibDran(an=true){if(an){if(ohrStumm)stummSchalten(false,1);getippt=false;setzFrei(true)}else setzFrei(false);ohrPflege()}
 /* Rufwort im Browser: nur mit Zustimmung, solange die Seite geöffnet ist, auch verdeckt. In der eigenen App ist es die Vorgabe. */
 const rufEin=()=>{if(ohrStumm)stummSchalten(false,1);wach=true;ohrPflege();if(ohrwerk.da())ohrwerk.laden().then(ohrPflege);return'Ab jetzt genügt „Hey Leo“.'};
-function rufwortAn(){if(OHRAPP)return rufEin();if(!erkennung()||diktatLauf())return'Dafür brauche ich das Mikrofon, und das ist in dieser Ansicht nicht frei.';
+function rufwortAn(){if(OHRAPP)return rufEin();if(!erkennung()||diktatLauf())return'Dafür brauche ich das Mikrofon, und das ist in dieser Ansicht nicht frei.';if(MOBIL)return'Auf dem Telefon lässt der Browser dauerndes Zuhören nicht zuverlässig zu. Ein Fingertipp auf das Mikrofon genügt.';
  return fragJa(ohrwerk.da()?`Dann bleibt das Mikrofon offen, solange diese Seite geöffnet ist, auch im Hintergrund. Verstanden wird alles auf diesem Gerät, kein Ton verlässt es.${ohrwerk.bereit()?'':` Dafür lädt mein Gehör einmalig ${ohrwerk.groesse()} Megabyte.`} Einverstanden?`:rufBau()?'Dann bleibt das Mikrofon offen, solange diese Seite geöffnet ist, auch im Hintergrund. „Hey Leo“ erkenne ich auf diesem Gerät, erst was danach kommt, schickt der Browser zur Erkennung an seinen Anbieter. Einverstanden?':'Dann bleibt das Mikrofon offen, solange diese Seite sichtbar ist, und der Browser schickt das Gehörte zur Erkennung an seinen Anbieter. Einverstanden?',()=>{E.rufwort=true;sichere();return rufEin()},'Dann nur auf Klick.')}
 /* Nach den ersten gesprochenen Antworten einmal anbieten, höchstens zweimal insgesamt. Der Klick ist die Zustimmung. */
-function rufAngebot(){const n=lies('rufgefragt',0);if(OHRAPP||E.rufwort||ohrStumm||getippt||dialog||telefonat||mitschrift||n>1||Date.now()-lies('rufgefragtam',0)<864e5||!ohrwerk.da())return;leg('rufgefragt',n+1);leg('rufgefragtam',Date.now());
+function rufAngebot(){const n=lies('rufgefragt',0);if(OHRAPP||MOBIL||E.rufwort||ohrStumm||getippt||dialog||telefonat||mitschrift||n>1||Date.now()-lies('rufgefragtam',0)<864e5||!ohrwerk.da())return;leg('rufgefragt',n+1);leg('rufgefragtam',Date.now());
  setTimeout(()=>toast('Künftig genügt „Hey Leo“: Das Mikrofon bleibt offen, kein Ton verlässt das Gerät.','Einschalten',()=>{E.rufwort=true;sichere();zeigAlles();toast(rufEin())},2e4),900)}
 function rufwortAus(){if(OHRAPP)return stummSchalten(true,1);E.rufwort=false;wach=false;leg('einst',E);ohrPflege();zeigAlles();insel()}
 const blattWennNoetig=()=>{if('b'in B&&!['Plan','Finanzen','Heute'].includes(B.b))blatt()};
@@ -3124,7 +3131,7 @@ function anAndere(t){const n=kontakte.items.map(k=>k.name.split(/\s+/)[0]).filte
 /* ---- Takt: Ohr pflegen, eigenes Echo mitschreiben, nach der Antwort den Zustand ordnen ---- */
 let ruheSeit=0;
 function ohrTakt(){merkEigen();if(hoert&&B.z!=='hoert'){if(einwurf)setz('hoert');else if(B.z==='ruhe'){hoert=false;live=''}}
- if(phase()==='ruhe'&&!einwurf&&dabei()&&!atem&&!fremdAb){if(!ruheSeit)ruheSeit=Date.now();else if(Date.now()-ruheSeit>350){ruheSeit=0;if(frei||mitschrift||telefonat)hoere(true);else if(rueckfrage())hoere(true);else einmal=0}}else ruheSeit=0;
+ if(phase()==='ruhe'&&!einwurf&&dabei()&&!atem&&!fremdAb){if(!ruheSeit)ruheSeit=Date.now();else if(Date.now()-ruheSeit>350){ruheSeit=0;if(frei||mitschrift||telefonat){if(duplex())hoere(true)}else if(rueckfrage())hoere(true);else einmal=0}}else ruheSeit=0;
  ohrPflege()}
 setInterval(ohrTakt,100);new MutationObserver(ohrPflege).observe(document.body,{attributes:true,attributeFilter:['data-z','data-f']});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(hoert&&verdeckt()){setzFrei(false);einmal=0;ohrWeg();einwurfWeg();setz('ruhe')}}else{wachBleiben();ohrKurz=0;clearTimeout(ohrNach);ohrNach=0;tick()}ohrPflege()});
@@ -3133,7 +3140,7 @@ if(huelle){huelle.an('ohr.text',({text,fertig}={})=>{const o=ohr;if(!o||!text)re
  huelle.an('ohr.pegel',({wert}={})=>appPegel=[Date.now(),Math.max(0,Math.min(1,+wert||0))]);huelle.an('ohr.ruf',d=>gerufen(d||{}));huelle.an('taste.sprich',()=>anruf());huelle.an('taste.stumm',()=>stummSchalten(!ohrStumm));huelle.an('system.wach',()=>{ohrKurz=0;clearTimeout(ohrNach);ohrNach=0;ohrPflege()})}
 beimStart(()=>{if(OHRAPP)wach=true;mikPruefen();ohrPflege();
  /* Braucht es das eigene Gehör, lädt es gleich im Hintergrund, damit das erste Gespräch nicht warten muss */
- ohrwerk.suche().then(da=>{if(!da)return;zeigSysteme();if((eigenes()||E.rufwort)&&!sparsam())setTimeout(()=>ohrwerk.laden().then(ja=>{if(ja&&E.rufwort)wach=true;ohrPflege()}),2500)})});
+ ohrwerk.suche().then(da=>{if(!da)return;zeigSysteme();if((eigenes()||E.rufwort&&!MOBIL)&&!sparsam())setTimeout(()=>ohrwerk.laden().then(ja=>{if(ja&&E.rufwort&&!MOBIL)wach=true;ohrPflege()}),2500)})});
 
 /* ---- Was man dem Gehör sagen kann ---- */
 REGELN.unshift([/^(?:bleibe?(?: bitte| mal| kurz| noch)* (?:dran|in der leitung|am apparat|am telefon)|(?:freies gespräch|gesprächsmodus)(?: an)?|lass uns (?:frei )?reden|höre? (?:mir )?(?:weiter|durchgehend) zu)$/i,()=>{if(!ohrDa())return'Dafür brauche ich das Mikrofon, und das ist in dieser Ansicht nicht frei.';bleibDran(true);return'Ich bleibe dran.'}],
@@ -3158,7 +3165,7 @@ const rufOhr=(()=>{
  /* In der eigenen App hört die App selbst. In Safari gibt der Browser das Mikrofon nur einem zur gleichen Zeit: dort bleibt es beim Klick. */
  /* Auf claude.ai sagt die Seite vorab, ob das Mikrofon frei ist, sonst der Browser. In Teilen der Desktop-App ist es das nie. */
  let recht='';const lesen=async()=>{let s=null;try{s=await Promise.race([claudeDa('permissions').then(p=>p?.state?.('microphone')),new Promise(f=>setTimeout(f,3000))])}catch{}s=s?.state||s;if(typeof s!=='string')try{s=(await navigator.permissions.query({name:'microphone'})).state}catch{s=''}return recht=s||''};
- const SAFARI=/^(?!.*(?:chrom|edg|firefox)).*safari/i.test(navigator.userAgent),da=()=>!huelle&&!SAFARI&&kann()&&z!=='nein'&&recht!=='denied'&&recht!=='unavailable';
+ const SAFARI=/^(?!.*(?:chrom|edg|firefox)).*safari/i.test(navigator.userAgent),da=()=>!huelle&&!MOBIL&&!SAFARI&&kann()&&z!=='nein'&&recht!=='denied'&&recht!=='unavailable';
  const setze=(n,g='')=>{z=n;grund=g};
  const laden=()=>modell||=(async()=>{const a=await fetch(ORT+'ruf.wasm');if(!a.ok)throw Error('rufwort/ruf.wasm fehlt');return a.arrayBuffer()})().catch(e=>{modell=null;throw e});
  function zu(){lauf++;frei=0;try{knoten?.port.postMessage({ende:true});quelle?.disconnect();knoten?.disconnect()}catch{}strom?.getTracks().forEach(t=>t.stop());ziel?.stream.getTracks().forEach(t=>t.stop());ctx?.close?.().catch(()=>{});arb?.terminate();strom=ctx=knoten=quelle=ziel=arb=null;pegel=0;if(z!=='nein')setze('aus')}
@@ -4330,10 +4337,12 @@ const telGrenzen=(T,frage='In welchem Zeitraum darf ich zusagen? Zum Beispiel: D
 function telFrage(T){if(T.g&&!angebote(T.g,T.dauer).length)return telGrenzen(T,`${gross(grenzSatz(T.g))}: Da ist bei Ihnen nichts frei. Welcher andere Zeitraum darf es sein?`);
  const los=()=>telVerbinden(T),dabei=T.g?`Zusagen darf ich ${grenzSatz(T.g)}, sofern Ihr Kalender es erlaubt, sonst nichts und keine Kosten.`:'Zusagen mache ich keine, ich frage nur und berichte Ihnen.',plan=`${T.k.name}: Ich möchte ${T.zweck.replace(/^(?:und )?/,'')}. ${dabei}`;
  const p=T.g?plan:`${T.k.name}: Ich rufe an und sage: „${T.satz}“ ${dabei}`;
- return T.g&&stufe('zusage')==='befehl'&&stufe('anruf')==='befehl'&&ausBefehl('anruf')?los():fragJa(p+' Einverstanden?',los,'Gut, kein Anruf.')}
+ /* ein Handy, das selbst telefoniert, gibt der Seite kein Mikrofon */
+ const zweit=()=>MOBIL&&!T.zweit?fragJa('Auf diesem Gerät kann ich nicht mithören, solange es selbst telefoniert. Rufen Sie mit einem zweiten Telefon an und legen es auf Lautsprecher daneben?',()=>{T.zweit=true;return los()},'Dann am besten am Rechner, dort geht es ohne zweites Gerät.'):los();
+ return T.g&&stufe('zusage')==='befehl'&&stufe('anruf')==='befehl'&&ausBefehl('anruf')?zweit():fragJa(p+' Einverstanden?',zweit,'Gut, kein Anruf.')}
 
 /* 2. Verbinden, dann auf „Los“ oder die erste Stimme warten */
-async function telVerbinden(T){if(!ohrDa())return'Zum Mithören brauche ich das Mikrofon, und das ist hier gerade nicht frei.';const a=await(kannHuelle('telefon.anrufen')?rufApp(T.k):rufTipp(T.k,undefined,1));
+async function telVerbinden(T){if(!ohrDa())return'Zum Mithören brauche ich das Mikrofon, und das ist hier gerade nicht frei.';const a=await(kannHuelle('telefon.anrufen')&&!T.zweit?rufApp(T.k):rufTipp(T.k,undefined,1));
  telefonat={...T,name:T.k.name,phase:'warten',zeilen:[],mal:0,abgelehnt:[],gehoert:telGehoert,uebergib:()=>telEnde('übergeben'),ende:()=>telEnde('abgebrochen')};telefonat.uhr=setTimeout(()=>telefonat&&telEnde('abgebrochen','Damit möchte ich Ihre Zeit nicht länger beanspruchen. Auf Wiederhören.'),9e5);
  setzFrei(true);telKnopf();const app=/wird angerufen/.test(a);return`${app?a:'Bitte anrufen und das Telefon auf Lautsprecher neben mich legen.'} Sobald sich jemand meldet, spreche ich. Sagt niemand etwas, genügt Ihr „Los“. Mit „Leo, übergib“ übernehmen Sie jederzeit.`}
 function telKnopf(){const T=telefonat;if(!T)return;const k=$('tat').firstChild;if(T.phase==='warten'&&k)return;tat(T.phase==='warten'?{text:'Los, jemand ist dran',zeichen:'rede',klick:()=>telVorstellen()}:{text:'Ich übernehme',zeichen:'ruf',klick:()=>telEnde('übergeben')})}
@@ -6087,12 +6096,12 @@ document.head.append(el('style',{id:'seitenstil',text:`
 .sk.hin{animation:sk-hin 1.5s ease-out}@keyframes sk-hin{18%,60%{background-color:color-mix(in srgb,var(--akz) 20%,transparent)}}
 /* Chat */
 .sk-chat .rolle{display:flex;flex-direction:column;gap:7px;-webkit-mask:linear-gradient(transparent,#000 22px);mask:linear-gradient(transparent,#000 22px);padding-top:14px}.sk-chat .rolle::before{content:"";flex:1}.sk-chat p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.sk-chat .z{align-self:center;padding:6px 0 1px;font-size:12px;color:var(--matt)}.sk-chat .cich{align-self:flex-end;max-width:86%;padding:7px 12px 8px;border-radius:16px;background:var(--sk-ich)}.sk-chat .cer{padding:1px 2px 3px}.sk-chat .leer,.sk .leer{margin:0;color:var(--matt)}
-.sk-chat form{flex:none;display:flex;align-items:center;gap:6px;height:42px;margin:10px -6px -4px;padding:0 5px 0 15px;border-radius:21px;background:var(--f2)}.sk-chat input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;outline:0}.sk-chat input::placeholder{color:var(--matt)}.sk-chat form button{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--blau1)}.sk-chat form button svg.i{width:17px;height:17px}.sk-chat form:not(:has(input:not(:placeholder-shown))) button{opacity:.35}.sk-chat form:focus-within{box-shadow:inset 0 0 0 1.5px var(--akz)}
+.sk-chat form{flex:none;display:flex;align-items:center;gap:6px;height:42px;margin:10px -6px -4px;padding:0 5px 0 15px;border-radius:21px;background:var(--f2)}.sk-chat input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;outline:0}.sk-chat input::placeholder{color:var(--matt)}.sk-chat form button{position:relative;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--blau1)}.sk-chat form button::after{content:"";position:absolute;inset:-5px}.sk-chat form button svg.i{width:17px;height:17px}.sk-chat form:not(:has(input:not(:placeholder-shown))) button{opacity:.35}.sk-chat form:focus-within{box-shadow:inset 0 0 0 1.5px var(--akz)}
 .sk-chat .such,.sk-heute .such{height:40px;margin:0 -6px 8px;padding:0 15px}.sk-chat .fund{display:block;width:100%;padding:8px 0;font:inherit;color:var(--ink);text-align:left}.sk-chat .fund+.fund{border-top:1px solid var(--sk-zeile)}.sk-chat .fund small{display:block;font-size:12.5px;color:var(--matt)}.sk-chat .rolle.sucht{display:block;-webkit-mask:none;mask:none;padding-top:0}.sk-chat .treffer{box-shadow:inset 0 0 0 1.5px var(--akz)}
 .sk-heute .such{flex:none;display:flex;align-items:center;border-radius:20px;background:var(--f2)}.sk-heute .such input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;outline:0}.sk-heute .such:focus-within{box-shadow:inset 0 0 0 1.5px var(--akz)}.sk form[hidden]{display:none!important}
 .sk-kalender #fform{flex:none;margin:4px 0 8px}
 /* Kalender */
-.sk-monat{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0 -6px;text-align:center;font-variant-numeric:tabular-nums;flex:none}.sk-monat small{padding-bottom:3px;font-size:12px;color:var(--matt)}.sk-monat button{position:relative;isolation:isolate;display:grid;place-items:center;height:clamp(25px,calc(3.5*var(--vh)),36px);padding:0;font-size:14px;color:var(--ink)}.sk-monat .vorbei{color:var(--matt)}.sk-monat button::before{content:"";position:absolute;z-index:-1;width:28px;height:28px;border-radius:50%}.sk-monat .hat{font-weight:700;color:var(--akz)}.sk-monat .hat::before{background:color-mix(in srgb,var(--akz) 17%,transparent)}.sk-monat .heut{font-weight:700;color:#04122a}:root[data-a=hell] .sk-monat .heut{color:#fff}.sk-monat .heut::before{background:var(--akz)}.sk-monat .wahl:not(.heut)::before{box-shadow:inset 0 0 0 1.5px var(--akz)}
+.sk-monat{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0 -6px;text-align:center;font-variant-numeric:tabular-nums;flex:none}.sk-monat small{padding-bottom:3px;font-size:12px;color:var(--matt)}.sk-monat button{position:relative;isolation:isolate;display:grid;place-items:center;height:clamp(25px,calc(3.5*var(--vh)),36px);padding:0;font-size:14px;color:var(--ink)}.sk-monat .vorbei{color:var(--matt)}.sk-monat button::before{content:"";position:absolute;z-index:-1;width:28px;height:28px;border-radius:50%}.sk-monat .hat{font-weight:700;color:var(--akz)}.sk-monat .hat::before{background:color-mix(in srgb,var(--akz) 17%,transparent)}.sk-monat .heut{font-weight:700;color:#04122a}:root[data-a=hell] .sk-monat .heut{color:#fff}.sk-monat .heut::before{background:var(--akz)}.sk-monat .wahl:not(.heut)::before{box-shadow:inset 0 0 0 1.5px var(--akz)}@media(max-width:999px){.sk-monat button{height:36px}}
 .sk-kalender .rolle{margin-top:9px;padding-top:8px;border-top:1px solid var(--sk-zeile)}
 /* Zeilen: Kalender, Heute, Mitteilungen */
 .sk h3{margin:9px 0 2px;font-size:12.5px;font-weight:500;color:var(--matt)}.sk .rolle>h3:first-child{margin-top:0}
@@ -6461,13 +6470,17 @@ $('fart').append(...Object.keys(ARTEN).map(a=>el('option',{text:a})));$('rtage')
 auf('export',exportiere);auf('chatweg',chatLeeren);auf('allesweg',()=>toast('Alles unwiderruflich löschen?','Löschen',()=>{allesWeg();neuesGespraech();toast('Gelöscht')}));
 $('tagfeld').hidden=!('tagesbericht'in E);const FELDER=['vorlesen','lautheit','name','anrede','ort','wa','tempo','tiefe','toene','laenge','humor','duzen','rufgruss','alter','land','umstaende','interessen','ton',...('tagesbericht'in E?['tagesbericht']:[])];
 $('e-ansicht').addEventListener('change',e=>{E.ansicht=e.target.value;sichere();ansicht()});ansicht();for(const k of[...FELDER,'stimme']){const e=$('e-'+k);if(e.type==='checkbox')e.checked=E[k];else e.value=E[k];e.addEventListener('change',()=>{E[k]=e.type==='checkbox'?e.checked:e.type==='range'?+e.value:k==='wa'?norm(e.value):e.value.trim();sichere();if(/stimme|tempo|tiefe/.test(k)){tiefeZeig();probe()}if(k==='toene')klang(...TON.fertig)})}
-$('e-rufwort').checked=E.rufwort;$('ruffeld').hidden=!erkennung()||diktatLauf();auf('e-rufwort',()=>{if($('e-rufwort').checked){$('e-rufwort').checked=false;blatt();frage2('Rufwort einschalten',rufwortAn)}else rufwortAus()},'change');
+/* Was über die Tastatur diktiert ist, geht nach kurzer Pause von selbst ab: am Stück eingesetzte Wörter ohne echten Tastendruck. Getipptes wartet auf „Senden“. */
+{const f=SEITE.feld;let u=0,echt=0,tasten=0,d=false;const neu=()=>{clearTimeout(u);d=false;tasten=0};
+f.addEventListener('keydown',e=>{tasten++;if(e.key!=='Unidentified'&&e.keyCode!==229)echt=Date.now()});f.addEventListener('paste',()=>{echt=Date.now()});f.form.addEventListener('submit',()=>{neu();if(MOBIL&&!('k'in B))f.blur()});
+f.addEventListener('input',e=>{clearTimeout(u);if(!f.value)return neu();const t=(e.data||'').trim(),tippt=Date.now()-echt<400;if(e.inputType==='insertDictationResult'||!tippt&&/^insert(?:Text|ReplacementText|CompositionText)$/.test(e.inputType||'')&&(/\S\s+\S/.test(t)||!tasten&&t.length>1))d=true;else if(tippt)d=false;if(d&&f.value.trim().length>2)u=setTimeout(()=>f.form.requestSubmit(),1800)})}
+$('e-rufwort').checked=E.rufwort;$('ruffeld').hidden=!erkennung()||MOBIL||diktatLauf();auf('e-rufwort',()=>{if($('e-rufwort').checked){$('e-rufwort').checked=false;blatt();frage2('Rufwort einschalten',rufwortAn)}else rufwortAus()},'change');
 /* eigenes Gehör statt der Erkennung des Browsers */
 const gehoerFeld=()=>{const da=!!SR&&!srSperr&&!OHRAPP&&ohrwerk.da();$('gehoerfeld').hidden=!da;if(da)$('gehoertext').textContent=`lädt einmalig ${ohrwerk.groesse()} MB, dann hört kein Anbieter mit`;$('e-hier').checked=E.gehoer==='hier'};
 auf('e-hier',()=>{E.gehoer=$('e-hier').checked?'hier':'';sichere();zeigSysteme();ohrPflege();if(E.gehoer&&!ohrwerk.bereit())ohrwerk.laden((a,b)=>{$('gehoertext').textContent=`lädt, ${Math.round(a/1e6)} von ${Math.round(b/1e6)} MB`}).then(ja=>{if(!ja){E.gehoer='';sichere();toast('Mein Gehör ließ sich nicht laden. Es bleibt bei der Erkennung des Browsers.')}gehoerFeld();ohrPflege()})},'change');
 for(const c of document.querySelectorAll('[data-m]')){c.closest('label').hidden=!(c.dataset.m in E.m);c.checked=!!E.m[c.dataset.m];c.addEventListener('change',()=>{const k=c.dataset.m,an=()=>{E.m[k]=c.checked;leg('einst',E);notiere(`Mitteilungen ${k}: ${c.checked?'ein':'aus'}`);if(c.checked){fristenMelden();akkuMelden();if(STAND[k])standHolen(k,true).then(()=>toast('Eingeschaltet. Erste Meldung liegt bereit.'),e=>toast(e.message))}};if(c.checked&&/tiktok|instagram/.test(k)&&!E.credits){c.checked=false;toast('Jeder Abruf kostet 5 vidIQ-Credits.','Einverstanden',()=>{E.credits=true;c.checked=true;an()})}else an()})}
 /* Einstellungen, die per Stimme geändert wurden, auch in den Feldern zeigen */
-const felderNach=()=>{for(const k of FELDER){const e=$('e-'+k);if(document.activeElement===e)continue;if(e.type==='checkbox')e.checked=E[k];else e.value=E[k]}$('e-rufwort').checked=E.rufwort;$('ruffeld').hidden=!erkennung()||diktatLauf();gehoerFeld();for(const c of document.querySelectorAll('[data-m]'))c.checked=!!E.m[c.dataset.m]};
+const felderNach=()=>{for(const k of FELDER){const e=$('e-'+k);if(document.activeElement===e)continue;if(e.type==='checkbox')e.checked=E[k];else e.value=E[k]}$('e-rufwort').checked=E.rufwort;$('ruffeld').hidden=!erkennung()||MOBIL||diktatLauf();gehoerFeld();for(const c of document.querySelectorAll('[data-m]'))c.checked=!!E.m[c.dataset.m]};
 einstNeu=()=>{farben();zeigLaut();stimmwahl();felderNach();zeigAlles()};
 new MutationObserver(()=>{if(offenT())felderNach()}).observe(document.body,{attributes:true,attributeFilter:['data-b','data-w']});
 
@@ -6488,7 +6501,7 @@ const melden=()=>{fristenMelden();akkuMelden();vorschlagMelden()};setTimeout(mel
 claudeDa('sample').then(async v=>{if(v){grenzen=await v.limits().catch(()=>({}))||{};sample=v;if(grenzen.images?.mediaTypes)$('datei').accept=grenzen.images.mediaTypes.join()}$('foto').hidden=!grenzen.images;bereit=true;zeigSysteme()});
 claudeDa('mcp').then(v=>{mcp=v;zeigSysteme();if(v)setTimeout(tagesblick,6000)});claudeDa('downloads').then(v=>{ablage=v;zeigSysteme()});
 claudeDa('dictation').then(v=>{diktatDa(v);zeigSysteme()});
-claudeDa('permissions').then(async v=>{const s=await v?.state?.('speech');const z=typeof s==='string'?s:s?.state;if(z==='unavailable'||z==='denied'){srSperr=true;zeigSysteme();setTimeout(()=>{if(!ohrDa()&&!/^(?:aus|sucht)$/.test(ohrwerk.stand())){B.k='';zeigListen();toast(z==='denied'?'Das Mikrofon ist für diese Seite abgelehnt. Schreiben geht immer.':OHNEOHR,0,0,9e3)}},1500)}else if(z==='granted'&&E.rufwort)wach=true}).catch(()=>{});
+claudeDa('permissions').then(async v=>{const s=await v?.state?.('speech');const z=typeof s==='string'?s:s?.state;if(z==='unavailable'||z==='denied'){srSperr=true;zeigSysteme();setTimeout(()=>{if(!ohrDa()&&!/^(?:aus|sucht)$/.test(ohrwerk.stand())){B.k='';zeigListen();toast(z==='denied'?'Das Mikrofon ist für diese Seite abgelehnt. Schreiben geht immer.':OHNEOHR,0,0,9e3)}},1500)}else if(z==='granted'&&E.rufwort&&!MOBIL)wach=true}).catch(()=>{});
 navigator.getBattery?.().then(b=>{akku=b;zeigSysteme();akkuMelden();b.addEventListener('levelchange',()=>{zeigSysteme();akkuMelden()})}).catch(()=>{});
 /* was die Module selbst beim Start brauchen */
 for(const f of START)try{f()}catch(e){console.error(e)}
