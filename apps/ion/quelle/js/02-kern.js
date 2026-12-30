@@ -7,7 +7,7 @@ const klemm=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 /* Feder ohne Überschwingen: jeder Übergang darf jederzeit unterbrochen werden */
 const feder=(w=0,k=60)=>({w,v:0,k,auf(z,dt){this.v+=((z-this.w)*this.k-this.v*2*Math.sqrt(this.k))*dt;this.w+=this.v*dt;return this.w}});
 const KERN=(()=>{
- const RUHE=MOBIL?4600:5400,N=MOBIL?6500:9000,BAND=14,TEILE=88,cv=$('bild'),glatt=u=>u*u*(3-2*u);
+ const RUHE=5400,N=9000,BAND=14,TEILE=88,cv=$('bild'),glatt=u=>u*u*(3-2*u);
  /* eigener Zufall: Die Wolke sieht bei jedem Start gleich aus */
  let z0=7;const zuf=()=>(z0=z0*16807%2147483647)/2147483647;
  /* je Punkt Anfang (a) und Ziel (b): Ort und Helligkeit, dazu Farbe, Art der Bewegung, Anteil Kern (c, d) */
@@ -28,7 +28,7 @@ const KERN=(()=>{
  /* dieselbe Bewegung wie im Schattierer, für die 2D-Leinwand und zum Einfrieren mitten im Flug */
  const q=[0,0,0,0];const dr=(i,j,w)=>{const c=Math.cos(w),e=Math.sin(w),u=q[i],v=q[j];q[i]=c*u-e*v;q[j]=e*u+c*v};
  /* Flächen kennen ihre Richtung (in d als negative Zahl verpackt): vorn zart, am Rand hell, hinten fast nichts. So wirken Körper fest. */
- const richt=[0,0,0];function sicht(n,eigen){let m=-n-1;const satt=m>131071.5;if(satt)m-=131072;const kante=m>65535.5;if(kante)m-=65536;const o=Math.floor(m/256+1e-4),w=(m-o*256)/256*T,v=Math.sin(o/255*Math.PI),h=[q[0],q[1],q[2]];q[0]=v*Math.sin(w);q[1]=Math.cos(o/255*Math.PI);q[2]=v*Math.cos(w);dr(0,2,eigen+K.dreh);dr(1,2,K.neig);dr(0,2,K.px.w);dr(1,2,K.py.w);const z=q[2];q[0]=h[0];q[1]=h[1];q[2]=h[2];if(satt)return.03+.97*glatt((z+.08)/.33);if(kante)return z>.1?1:z<-.4?.26:.26+.74*glatt((z+.4)/.5);const r=1-Math.abs(z);return z<0?.1+.3*r*r*r:.46+.95*r*r}
+ function sicht(n,eigen){let m=-n-1;const satt=m>131071.5;if(satt)m-=131072;const kante=m>65535.5;if(kante)m-=65536;const o=Math.floor(m/256+1e-4),w=(m-o*256)/256*T,v=Math.sin(o/255*Math.PI),h=[q[0],q[1],q[2]];q[0]=v*Math.sin(w);q[1]=Math.cos(o/255*Math.PI);q[2]=v*Math.cos(w);dr(0,2,eigen+K.dreh);dr(1,2,K.neig);dr(0,2,K.px.w);dr(1,2,K.py.w);const z=q[2];q[0]=h[0];q[1]=h[1];q[2]=h[2];if(satt)return.03+.97*glatt((z+.08)/.33);if(kante)return z>.1?1:z<-.4?.26:.26+.74*glatt((z+.4)/.5);const r=1-Math.abs(z);return z<0?.1+.3*r*r*r:.46+.95*r*r}
  function bewege(P,A,i,kern){const j=i*4,k=i*3,art=Math.round(A[k+1]),teil=A[k+1]-art,t=K.t,s0=s[j],s1=s[j+1],s2=s[j+2],s3=s[j+3];q[0]=P[j];q[1]=P[j+1];q[2]=P[j+2];q[3]=P[j+3];
   if(art===1){dr(0,2,K.dreh);dr(1,2,K.neig);if(K.suche.w>.01){const v=((Math.atan2(q[0],q[2])-K.strahl)%T+T*1.5)%T-T/2;q[3]*=1+K.suche.w*1.7*Math.exp(-v*v*7)}}
   else if(art===2||art===3){const o=.04,h=1.02,v=art===2?1.05+.5*s0:.17;q[1]=o-(((o-q[1]+t*v)%h)+h)%h;if(art===3)q[0]+=.045*Math.sin(q[1]*5+t*.9);q[3]*=klemm((q[1]+.98)*5)}
@@ -132,7 +132,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   /* Zeiger gibt Tiefe, ohne ihn schwebt das Bild von selbst ein wenig */
   const z=K.form?1.35:1;K.px.auf(K.zeiger[0]*.3*z+.16*Math.sin(K.t*.31)*(K.form?1.3:.5),dt);K.py.auf(K.zeiger[1]*.2*z+.05*Math.sin(K.t*.23+1),dt)};
  const roh=[new Float32Array(BAND*4),new Float32Array(BAND*4),new Float32Array(BAND*4)];
- K.male=()=>{const R=K.r;if(R<8||K.weg)return;const L=K.band,h=1-klemm(K.holo.w*1.25),b0=glatt(klemm(K.boot*1.6-.5)),at=K.luft||0,p=K.pegel*(K.spricht.w+K.hoert.w*.5);
+ K.male=()=>{const R=K.r;if(R<8||K.weg)return;const L=K.band,b0=glatt(klemm(K.boot*1.6-.5)),at=K.luft||0;
   /* Um das Hologramm liegen keine Striche. Bögen zeigt nur eine Form, die daraus besteht (Umlaufbahn, ablaufende Zeit). */
   L.fill(null,0,7);
   if(K.bahnen&&K.form)for(let i=0;i<3;i++)L[i]=K.bahnen[i]||null;

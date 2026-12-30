@@ -13,10 +13,10 @@
 const rufOhr=(()=>{
  const ORT='rufwort/';let strom=null,ctx=null,knoten=null,quelle=null,ziel=null,arb=null,modell=null,stufe=false,z='aus',grund='',pegel=0,lauf=0,letzter=0,frei=0,nr=0;
  const kann=()=>!!(navigator.mediaDevices?.getUserMedia&&self.AudioWorkletNode&&self.WebAssembly&&self.Worker);
- /* In der eigenen App hört die App selbst. Auf dem Telefon und in Safari gibt der Browser das Mikrofon nur einem zur gleichen Zeit: dort bleibt es beim Antippen. */
- /* Auf claude.ai sagt die Seite vorab, ob das Mikrofon frei ist, sonst der Browser. In den Handy-Apps und Teilen der Desktop-App ist es das nie. */
+ /* In der eigenen App hört die App selbst. In Safari gibt der Browser das Mikrofon nur einem zur gleichen Zeit: dort bleibt es beim Klick. */
+ /* Auf claude.ai sagt die Seite vorab, ob das Mikrofon frei ist, sonst der Browser. In Teilen der Desktop-App ist es das nie. */
  let recht='';const lesen=async()=>{let s=null;try{s=await Promise.race([claudeDa('permissions').then(p=>p?.state?.('microphone')),new Promise(f=>setTimeout(f,3000))])}catch{}s=s?.state||s;if(typeof s!=='string')try{s=(await navigator.permissions.query({name:'microphone'})).state}catch{s=''}return recht=s||''};
- const SAFARI=/^(?!.*(?:chrom|crios|edg|firefox|android)).*safari/i.test(navigator.userAgent),da=()=>!huelle&&!MOBIL&&!SAFARI&&kann()&&z!=='nein'&&recht!=='denied'&&recht!=='unavailable';
+ const SAFARI=/^(?!.*(?:chrom|edg|firefox)).*safari/i.test(navigator.userAgent),da=()=>!huelle&&!SAFARI&&kann()&&z!=='nein'&&recht!=='denied'&&recht!=='unavailable';
  const setze=(n,g='')=>{z=n;grund=g};
  const laden=()=>modell||=(async()=>{const a=await fetch(ORT+'ruf.wasm');if(!a.ok)throw Error('rufwort/ruf.wasm fehlt');return a.arrayBuffer()})().catch(e=>{modell=null;throw e});
  function zu(){lauf++;frei=0;try{knoten?.port.postMessage({ende:true});quelle?.disconnect();knoten?.disconnect()}catch{}strom?.getTracks().forEach(t=>t.stop());ziel?.stream.getTracks().forEach(t=>t.stop());ctx?.close?.().catch(()=>{});arb?.terminate();strom=ctx=knoten=quelle=ziel=arb=null;pegel=0;if(z!=='nein')setze('aus')}
@@ -34,7 +34,7 @@ const rufOhr=(()=>{
    ziel=c.createMediaStreamDestination();quelle=c.createMediaStreamSource(s);quelle.connect(knoten);knoten.connect(ziel);knoten.port.postMessage({ziel:k.port1},[k.port1]);
    const fertig=new Promise((ja,nein)=>{arb.onerror=()=>{nein(Error('Arbeiter'));if(!weg()&&z!=='startet'){zu();setze('aus','Arbeiter')}};arb.onmessage=({data:d})=>{if(d.bereit)ja();else if(d.fehler)nein(Error(d.fehler));else if('pegel'in d)pegel=d.pegel;else if('ruf'in d&&!weg())ruf(d)}});
    arb.postMessage({wasm:g,rate:c.sampleRate,stufe});arb.postMessage({quelle:k.port2},[k.port2]);await fertig;if(weg())return false;
-   /* Ohne Fingertipp auf der Seite lässt der Browser keinen Ton laufen: dann beim ersten Tipp */
+   /* Ohne Klick auf der Seite lässt der Browser keinen Ton laufen: dann beim ersten Klick */
    s.getTracks()[0].onended=()=>{if(!weg()){zu();setze('aus','Mikrofon weg')}};
    if(c.state==='suspended')await Promise.race([c.resume().catch(()=>{}),new Promise(f=>setTimeout(f,400))]);if(weg())return false;
    if(c.state==='running')setze('bereit');else{setze('tippen');const los=()=>{for(const a of['pointerdown','keydown'])removeEventListener(a,los,true);if(!weg())c.resume().then(()=>{if(!weg()&&z==='tippen')setze('bereit')}).catch(()=>{})};for(const a of['pointerdown','keydown'])addEventListener(a,los,true)}
@@ -44,7 +44,7 @@ const rufOhr=(()=>{
  const zweiteStufe=an=>{stufe=!!an;arb?.postMessage({stufe})};
  function pause(an){arb?.postMessage({pause:!!an});if(!an){frei=0;knoten?.port.postMessage({zu:true})}}
  /* Desktop-Chrome und Edge ab 135 nehmen eine Tonspur an. Andere überhören den Zusatz und öffnen ihr eigenes Mikrofon. */
- const spurGeht=()=>eigenes()||+(/(?:Chrome|Chromium)\/(\d+)/.exec(navigator.userAgent)?.[1]||0)>=135&&!MOBIL,lueckenlos=()=>spurGeht()&&z==='bereit';
+ const spurGeht=()=>eigenes()||+(/(?:Chrome|Chromium)\/(\d+)/.exec(navigator.userAgent)?.[1]||0)>=135,lueckenlos=()=>spurGeht()&&z==='bereit';
  function spur(){const t=frei&&lueckenlos()?ziel?.stream.getAudioTracks()[0]:null;frei=0;if(t?.readyState!=='live')return null;knoten.port.postMessage({nach:(performance.now()-letzter)/1000});return t}
  function start(r){const t=spur();if(t)try{r.start(t);return true}catch(e){knoten?.port.postMessage({zu:true});if(e?.name==='InvalidStateError'&&!/track|audio/i.test(e.message||''))throw e}r.start();return false}
  /* So schreibt eine Spracherkennung „Hey Ion“, wenn sie den Namen nicht kennt: eng meist, weit nur zusammen mit einem sicheren Ruf */

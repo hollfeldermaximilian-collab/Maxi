@@ -1,6 +1,6 @@
 /* Die eine Seite: Hologramm in der Mitte, links Chat und Kalender, rechts was heute wichtig ist, der Ton und die Mitteilungen. Keine Leiste, keine Unterseiten.
    Karten haben ringsum denselben schlichten Rand. Eckkanten, Striche um das Hologramm, Zielkreuze und Radar gibt es hier nicht und soll es nie geben.
-   Von außen: seiteDa()  SEITE.hin('heute')  leuchtet auf  SEITE.gross('chat')  füllt die Spalte, auf dem Telefon den Platz über den Knöpfen
+   Von außen: seiteDa()  SEITE.hin('heute')  leuchtet auf  SEITE.gross('chat')  füllt die Spalte, in schmalen Fenstern den Platz über den Knöpfen
               SEITE.tag(datum)  wählt einen Tag  SEITE.zeig()  malt neu, was sich geändert hat
    Erklärt ION etwas, gehört das Feld „Heute wichtig“ so lange dem Thema: seitenZeig() füllt es, seitenWeg() gibt es zurück. */
 
@@ -8,7 +8,7 @@
    Am Rechner misst ein eigener Abgriff ohne automatische Verstärkung, denn die gleicht laut und leise gerade an. Er läuft nur, solange das Mikrofon ohnehin offen ist. */
 const LAUT=(()=>{let s=null,c=null,a=null,d=null,holt=false,nein=false;const db=v=>v>1e-6?20*Math.log10(v):-120,skala=x=>klemm((x+58)/50);
  const zu=()=>{try{s?.getTracks().forEach(t=>t.stop());c?.close()}catch{}s=c=a=null};
- async function auf(){if(s||holt||nein||OHRAPP||MOBIL||!navigator.mediaDevices?.getUserMedia)return;holt=true;try{const n=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});c=new AudioContext();a=c.createAnalyser();a.fftSize=1024;a.smoothingTimeConstant=0;c.createMediaStreamSource(n).connect(a);d=new Float32Array(1024);s=n;if(B.mik!=='an')zu()}catch{nein=true;zu()}holt=false}
+ async function auf(){if(s||holt||nein||OHRAPP||!navigator.mediaDevices?.getUserMedia)return;holt=true;try{const n=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});c=new AudioContext();a=c.createAnalyser();a.fftSize=1024;a.smoothingTimeConstant=0;c.createMediaStreamSource(n).connect(a);d=new Float32Array(1024);s=n;if(B.mik!=='an')zu()}catch{nein=true;zu()}holt=false}
  const offen=()=>B.mik==='an'&&!ohrStumm&&B.z!=='spricht';
  function pflege(){if(offen()&&mikFrei)auf();else if(s&&B.mik!=='an')zu()}
  function ich(){if(!offen())return 0;if(a&&c.state==='running'){a.getFloatTimeDomainData(d);let q=0;for(const v of d)q+=v*v;return skala(db(Math.sqrt(q/d.length)))}
@@ -20,7 +20,7 @@ const LAUT=(()=>{let s=null,c=null,a=null,d=null,holt=false,nein=false;const db=
 document.head.append(el('style',{id:'seitenstil',text:`
 :root{--sk-rand:rgba(196,224,255,.3);--sk-grund:linear-gradient(180deg,rgba(58,112,196,.17),rgba(26,58,116,.15));--sk-zeile:rgba(150,200,255,.1);--sk-ich:rgba(64,138,250,.3)}
 :root[data-a=hell]{--sk-rand:rgba(24,72,144,.15);--sk-grund:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.5));--sk-zeile:rgba(24,72,144,.1);--sk-ich:rgba(36,116,236,.17)}
-#seite{display:none}body[data-ls]:not([data-form=klein]) #seite{display:contents}body[data-ls] :is(#menue,#menueauf,#wk){display:none!important}
+#seite{display:none}body[data-ls]:not([data-form=klein]) #seite{display:contents}
 /* Liquid Glass wie die Knöpfe. Gezeichnet von GLAS; ohne WebGL bleibt durchsichtiges Glas aus diesem Stil. Der Lichtrand ist ringsum gleich. */
 .sk{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;padding:14px 18px 16px;border:1px solid var(--sk-rand);border-radius:26px;background:var(--sk-grund);box-shadow:inset 0 0 18px -5px rgba(190,222,255,.34),0 18px 40px -28px rgba(0,6,24,.9);-webkit-backdrop-filter:blur(3px) saturate(1.7) brightness(1.15);backdrop-filter:blur(3px) saturate(1.7) brightness(1.15);font-size:14.5px;line-height:1.36;color:var(--ink);text-align:left;overflow:hidden}
 body[data-glas]:not([data-form=klein]) .sk:not([data-css]){--sk-rand:transparent;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -52,20 +52,20 @@ body[data-glas]:not([data-form=klein]) .sk:not([data-css]){--sk-rand:transparent
 body[data-lsaus] :is(.sk,.s-zahn,.s-uhr){opacity:0}body[data-lsan] :is(.sk,.s-zahn,.s-uhr){animation:s-an .8s var(--k) both;animation-delay:calc(var(--i,0)*.14s)}@keyframes s-an{from{opacity:0;transform:translateY(14px) scale(.985)}}
 @media(min-width:1000px){
  #app{--sb:clamp(248px,25.4vw,430px);--so:94px;--sr:24px}
- body[data-ls]:not([data-form=klein]) #zeit{display:none}.s-band{display:contents}
+ .s-band{display:contents}
  .s-zahn{left:24px;top:22px}body:is([data-huelle=mac],[data-fenster=darwin]) .s-zahn{left:94px}.s-uhr{position:absolute;z-index:3;right:24px;top:18px}
  #app:has(#ton.eigen) #kopf>#ton{margin-right:330px}
  .spalte{position:absolute;z-index:2;top:var(--so);bottom:var(--sr);width:var(--sb);display:flex;flex-direction:column;gap:14px;transition:opacity .4s,transform .6s var(--k)}.spalte.l{left:var(--sr)}.spalte.r{right:var(--sr)}
  .sk-chat,.sk-heute,.sk-meldungen{flex:1 1 0;transition:flex-grow .6s var(--k)}.sk-heute{flex-grow:1.25}.sk-heute.sk-thema{flex-grow:2.1}.sk-kalender{flex:0 1 auto;height:calc(52*var(--vh))}.sk-ton{flex:none;height:168px}
  .spalte:has(.sk-voll) .sk:not(.sk-voll){display:none}.sk.sk-voll{flex:1 1 auto;height:auto}
- body[data-ls]:not([data-form=klein],[data-t],[data-q],[data-wort]):not(:has(#log .karte)):not(:has(#tat .taste)) #buehne{margin-top:0;height:max(130px,calc(100*var(--vh) - 70px - 158px))!important}
+ body[data-ls]:not([data-form=klein],[data-q],[data-wort]):not(:has(#log .karte)):not(:has(#tat .taste)) #buehne{margin-top:0;height:max(130px,calc(100*var(--vh) - 70px - 158px))!important}
  body[data-ls]:not([data-form=klein]) #app>:is(main,#fuss){max-width:min(660px,calc(100vw - 2*var(--sb) - 76px))}body[data-ls] #meldung{top:14px}body[data-ls]:has(#insel:not([hidden])) #meldung{top:76px}
  /* gehört die Fläche der Antwort oder einem Fenster, treten die Karten zurück */
- body:is([data-t],[data-q]) .spalte{opacity:0;pointer-events:none}body[data-w] .spalte.r{opacity:0;pointer-events:none}}
+ body[data-q] .spalte{opacity:0;pointer-events:none}body[data-w] .spalte.r{opacity:0;pointer-events:none}}
 @media(min-width:1000px) and (max-width:1359px){body[data-w] .spalte.l{opacity:0;pointer-events:none}}
 @media(min-width:1000px) and (max-height:760px){.sk{padding:11px 16px 13px;border-radius:23px}#app{--so:84px}.sk-ton{height:128px}.spalte{gap:11px}.sk-kalender{height:calc(56*var(--vh))}}
 @media(max-width:999px){
- body[data-ls] #zeit{display:none}.s-zahn{left:11px;top:max(9px,env(safe-area-inset-top,0px));width:44px;height:44px}.s-uhr{position:absolute;z-index:3;right:18px;top:calc(max(12px,env(safe-area-inset-top,0px)) + 1px)}.s-uhr time{font-size:24px;font-weight:400}.s-uhr time small{font-size:14px;margin-left:2px}.s-uhr p{margin-top:4px;font-size:12px}
+ .s-zahn{left:11px;top:max(9px,env(safe-area-inset-top,0px));width:44px;height:44px}.s-uhr{position:absolute;z-index:3;right:18px;top:calc(max(12px,env(safe-area-inset-top,0px)) + 1px)}.s-uhr time{font-size:24px;font-weight:400}.s-uhr time small{font-size:14px;margin-left:2px}.s-uhr p{margin-top:4px;font-size:12px}
  body[data-ls] #insel:not([hidden]){position:absolute;z-index:4;top:calc(max(12px,env(safe-area-inset-top,0px)) + 54px);left:50%;transform:translateX(-50%)}
  body[data-ls] #meldung{top:calc(max(12px,env(safe-area-inset-top,0px)) + 52px);width:calc(100vw - 24px)!important}
  .s-band{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:62px minmax(0,1fr) minmax(0,1fr);gap:9px;width:100%;max-width:none!important;height:calc(100*var(--vh) - 62px - var(--sk) - 164px - env(safe-area-inset-bottom,0px));margin:0 0 14px;padding:0 12px}#app{--sk:clamp(170px,calc(31*var(--vh)),300px)}.spalte{display:contents}
@@ -79,13 +79,11 @@ body[data-lsaus] :is(.sk,.s-zahn,.s-uhr){opacity:0}body[data-lsan] :is(.sk,.s-za
  /* ein Thema geht über die ganze Breite, darunter läuft das Gespräch mit */
  body[data-wk] #app{--sk:clamp(140px,calc(24*var(--vh)),240px)}body[data-wk] .s-band{grid-template-rows:50px minmax(0,1fr) 112px}body[data-wk] .sk-ton canvas{height:36px}body[data-wk] .sk-heute{grid-area:2/1/3/3}body[data-wk] .sk-chat{grid-area:3/1/4/3}body[data-wk] :is(.sk-kalender,.sk-meldungen):not(.sk-voll){display:none}.sk-thema:not(.sk-voll){font-size:14px}.sk-thema:not(.sk-voll) h2{font-size:16px}.sk-thema:not(.sk-voll) .wk-gross{margin:0;font-size:34px}.sk-thema:not(.sk-voll) .wk-gross svg.i{width:30px;height:30px}.sk-thema:not(.sk-voll) :is(dt,dd,.wk-punkte li){padding:3px 0 4px}body[data-wk] .sk-chat:not(.sk-voll) .cer{-webkit-line-clamp:2}
  body[data-ls] #hschild:not(.mitte){top:auto;bottom:7px;gap:1px}body[data-ls] #hschild:not(.mitte) #hwert{font-size:20px}body[data-ls] #hschild:not(.mitte) #hzeile{font-size:12.5px;line-height:1.2;white-space:nowrap}body[data-wk] #hschild:not(.mitte) #hzeile{display:none}.sk-chat.sk-voll form button{width:38px;height:38px}.sk-chat.sk-voll form{height:46px;border-radius:23px;padding-right:4px}.sk.sk-voll h2{font-size:19px}.sk.sk-voll>header button{width:36px;height:36px}.sk.sk-voll .sk-z{min-height:44px;padding:10px 0}.sk.sk-voll .sk-monat button{height:42px;font-size:16px}.sk.sk-voll .sk-monat button::before{width:34px;height:34px}.sk-chat.sk-voll input{font-size:16px}
- body:is([data-t],[data-q],[data-wort],[data-k]) .s-band:not(:has(.sk-voll)),body:has(#log .karte) .s-band:not(:has(.sk-voll)),body:has(#tat .taste) .s-band:not(:has(.sk-voll)){display:none!important}
- body[data-ls]:not([data-t],[data-q],[data-wort],[data-k],[data-form=klein]):not(:has(#log .karte)):not(:has(#tat .taste)) #buehne{margin-top:0!important;height:var(--sk)!important}
+ body:is([data-q],[data-wort][data-s=gespraech]) .s-band:not(:has(.sk-voll)),body:has(#log .karte) .s-band:not(:has(.sk-voll)),body:has(#tat .taste) .s-band:not(:has(.sk-voll)){display:none!important}
+ body[data-ls]:not([data-q],[data-wort][data-s=gespraech],[data-form=klein]):not(:has(#log .karte)):not(:has(#tat .taste)) #buehne{margin-top:0!important;height:var(--sk)!important}
  body[data-ls]:not([data-form=klein]):has(.sk-voll) #fuss{position:relative;z-index:8}}
 @media(max-width:999px) and (max-height:740px){#app{--sk:calc(25*var(--vh))}.s-band{grid-template-rows:46px minmax(0,1fr) minmax(0,1fr);gap:7px}.sk-ton canvas{height:30px}.sk-chat:not(.sk-voll) .cer{-webkit-line-clamp:2}}
 @media(max-width:999px) and (max-height:620px) and (orientation:portrait){.s-band:not(:has(.sk-voll)){display:none!important}}
-/* quer gehalten: Hologramm links, rechts über den Knöpfen Gespräch und Heute wichtig, beim Erklären das Thema */
-@media(max-height:500px) and (min-width:560px) and (max-width:999px){.s-band,body[data-wk] .s-band{position:fixed;left:40vw;right:12px;top:62px;bottom:126px;width:auto;height:auto;margin:0;padding:0;grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}body[data-ls]:not([data-t],[data-q],[data-wort],[data-k],[data-form=klein]):not(:has(#log .karte)):not(:has(#tat .taste)) #buehne{height:auto!important}.sk:is(.sk-ton,.sk-kalender,.sk-meldungen):not(.sk-voll){display:none}.sk-chat{grid-area:1/1!important}.sk-heute{grid-area:1/2!important}body[data-wk] .s-band{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}.sk.sk-voll{left:40vw;bottom:126px}body[data-ls] #meldung{left:62px!important;top:8px;transform:none;width:calc(100vw - 232px)!important;min-height:46px}}
 @media(min-width:700px) and (max-width:999px){.s-band{max-width:860px!important;margin-inline:auto}.sk{font-size:15px}}
 `}));
 /* true, wenn die eine Seite zu sehen ist. Dann stehen Chat, Kalender und Aufgaben schon da und brauchen kein Fenster. */
@@ -99,19 +97,18 @@ const SEITE=(()=>{
  /* ---- Karten ---- */
  const taste=(name,zeichen,f,kl='')=>el('button',{class:kl,'aria-label':name,on:{click:e=>{e.stopPropagation();f(e)}}},icon(zeichen));
  function sk(id,name,...k){const r=el('small'),g=taste(name+' vergrößern','weit',()=>gross(id));const e=el('section',{class:'sk sk-'+id,'aria-label':name},el('header',{},el('h2',{text:name}),r,g),...k);K[id]={e,r,g,name,h:e.querySelector('h2'),key:''};
-  /* auf dem Telefon vergrößert ein Tipp irgendwo auf die Karte */
+  /* in schmalen Fenstern vergrößert ein Klick irgendwo auf die Karte */
   e.addEventListener('click',v=>{if(innerWidth<1000&&offen!==id&&id!=='ton'&&!v.target.closest('.sk-h')){v.preventDefault();v.stopPropagation();gross(id)}},true);return e}
  const such=el('input',{type:'text','aria-label':'Im Chat suchen',placeholder:'Suchen',autocomplete:'off',enterkeyhint:'search'}),suchF=el('form',{class:'such',hidden:true,on:{submit:e=>{e.preventDefault();suche()}}},such),neu=el('input',{type:'text','aria-label':'Neue Aufgabe',placeholder:'Neue Aufgabe',autocomplete:'off',enterkeyhint:'done'}),neuF=el('form',{class:'such',hidden:true,on:{submit:e=>{e.preventDefault();const t=neu.value.trim();neu.value='';if(t)neueAufgabe(t)}}},neu);
- const roll=()=>el('div',{class:'rolle'}),cR=roll(),kR=roll(),hR=roll(),mR=roll(),monat=el('div',{class:'sk-monat'}),wetterP=el('div'),ton=el('canvas',{'aria-hidden':'true'}),feld=el('input',{type:'text','aria-label':'Nachricht an ION',placeholder:'Nachricht an ION',autocomplete:'off',enterkeyhint:'send'}),
-  form=el('form',{on:{submit:e=>{e.preventDefault();const t=feld.value.trim();feld.value='';if(!t)return;getippt=true;setzFrei(false);frage(t);setTimeout(()=>{chatZ();unten()},30)}}},feld,el('button',{'aria-label':'Senden'},icon('hoch')));cR.setAttribute('role','log');
+ const roll=()=>el('div',{class:'rolle'}),cR=roll(),kR=roll(),hR=roll(),mR=roll(),monat=el('div',{class:'sk-monat'}),wetterP=el('div'),ton=el('canvas',{'aria-hidden':'true'}),feld=el('input',{id:'nachricht',type:'text','aria-label':'Nachricht an ION',placeholder:'Nachricht an ION',autocomplete:'off',enterkeyhint:'send'}),
+  form=el('form',{on:{submit:e=>{e.preventDefault();const t=feld.value.trim();feld.value='';if(!t&&!bildDatei)return;getippt=true;setzFrei(false);frage(t);setTimeout(()=>{chatZ();unten()},30)}}},feld,el('button',{'aria-label':'Senden'},icon('hoch')));cR.setAttribute('role','log');
  const links=el('div',{class:'spalte l'},sk('chat','Chat',suchF,cR,form),sk('kalender','Kalender',monat,kR)),rechts=el('div',{class:'spalte r'},sk('heute','Heute wichtig',wetterP,neuF,hR),sk('ton','Ton',ton),sk('meldungen','Mitteilungen',mR));K.ton.g.remove();
  const uhrT=document.createTextNode(''),uhrH=el('small'),datum=el('p'),zahnK=el('button',{class:'rund s-zahn','aria-label':'Einstellungen',on:{click:e=>{if(e.detail)e.currentTarget.blur();offenT()?fensterZu():blatt('Einstellungen')}}},icon('zahn')),uhrE=el('div',{class:'s-uhr'},el('time',{},uhrT,uhrH),datum);
- $('karten').after(el('div',{id:'seite'},zahnK,uhrE,el('div',{class:'s-band'},links,rechts)));[zahnK,...links.children,...rechts.children,uhrE].forEach((e,i)=>e.style.setProperty('--i',i));
+ $('log').parentElement.after(el('div',{id:'seite'},zahnK,uhrE,el('div',{class:'s-band'},links,rechts)));[zahnK,...links.children,...rechts.children,uhrE].forEach((e,i)=>e.style.setProperty('--i',i));
  K.kalender.r.after(taste('Voriger Monat','pfeil',()=>blaettern(-1),'zurueck'),taste('Nächster Monat','pfeil',()=>blaettern(1)),taste('Termin eintragen','plus',()=>{if(offen!=='kalender')gross('kalender');const f=$('fform');f.hidden=!f.hidden;if(!f.hidden){$('fdatum').value=iso(W||jetzt());$('fname').focus()}},'von'));
  K.chat.r.after(taste('Im Chat suchen','suche',()=>{if(offen!=='chat')gross('chat');suchF.hidden=!suchF.hidden;if(suchF.hidden){such.value='';suche()}else such.focus()}));
  K.heute.r.after(taste('Aufgabe eintragen','plus',()=>{if(offen!=='heute')gross('heute');neuF.hidden=!neuF.hidden;if(!neuF.hidden)neu.focus()},'dazu'));
- /* das Formular für Termine zieht in den Kalender um, der Notschalter in die Einstellungen */
- {const f=$('fform'),n=$('notaus').parentElement;f.previousElementSibling?.classList.contains('hand')&&f.previousElementSibling.remove();monat.after(f);f.addEventListener('submit',()=>setTimeout(()=>{if(!$('fname').value){f.hidden=true;zeig()}},40));$('unter').after(n)}
+ {const f=$('fform');monat.after(f);f.addEventListener('submit',()=>setTimeout(()=>{if(!$('fname').value){f.hidden=true;zeig()}},40))}
 
  function gross(id){const zu=offen===id;if(offen){K[offen].e.classList.remove('sk-voll');K[offen].g.setAttribute('aria-label',K[offen].name+' vergrößern');K[offen].g.replaceChildren(icon('weit'))}offen=zu||!id?'':id;if(offen){const k=K[offen];k.e.classList.add('sk-voll');k.g.setAttribute('aria-label',k.name+' verkleinern');k.g.replaceChildren(icon('weg2'));if(id==='meldungen')gelesen()}if(offen!=='chat')suchZu();if(offen!=='kalender')$('fform').hidden=true;if(offen!=='heute')neuF.hidden=true;zeig();unten()}
  const zu=()=>{if(!offen)return false;gross(offen);return true};
@@ -149,9 +146,9 @@ const SEITE=(()=>{
  function wetterZ(){const d=typeof wetterMerk==='object'&&wetterFrisch()?wetterMerk.d:null,h=d&&wetterHeute(d)||{},j=d?.jetzt||{},g=j.grad??h.max;if(g==null&&!j.wort&&!h.wort)return null;const f=j.lage||h.lage,r=[h.regen!=null?`Regen ${h.regen} %`:'',h.menge?liter(h.menge):'',h.ab?`ab ${h.ab.replace(/^0/,'').replace(/:00$/,'')} Uhr`:''].filter(Boolean).join(', '),F=(d.tage||[]).filter(t=>t.tag>iso(jetzt())&&(t.min!=null||t.max!=null||t.wort)).slice(0,2);
   return el('div',{class:'sk-wetter'},f?icon('w-'+f):icon('wetter'),el('b',{text:g!=null?gradZ(g):''}),el('p',{},gross1(j.wort||h.wort||''),el('small',{text:[r,d.ort].filter(Boolean).join(', ')})),F.length?el('div',{class:'sk-folge'},...F.map(t=>el('span',{},el('i',{text:tagAus(t.tag).toLocaleDateString('de-DE',{weekday:'short'}).replace('.','')}),t.lage?icon('w-'+t.lage):null,gradZ(t.min,t.max)||gross1(t.wort||''),t.regen!=null?el('em',{text:t.regen+' %','aria-label':`Regen ${t.regen} Prozent`}):null))):null,offen==='heute'?wetterQuelle(d):null)}
  /* ---- Das Thema der Antwort: Stichpunkte, Zahlen, Wetter. Mit der nächsten Frage oder eine Weile nach dem letzten Wort kommt der Tag zurück. ---- */
- let thema=null;K.heute.g.before(taste('Zurück zu heute','weg2',()=>{WK.zu=zug;seitenWeg(true)},'thzu'));
+ let thema=null;K.heute.g.before(taste('Zurück zu heute','weg2',()=>{WK.zu=zug;seitenWeg()},'thzu'));
  const nameH=t=>{K.heute.name=t;K.heute.h.textContent=t;K.heute.e.setAttribute('aria-label',t);K.heute.g.setAttribute('aria-label',t+(offen==='heute'?' verkleinern':' vergrößern'))};
- function themaZeig(art,L){const kopf=e=>e.querySelector(':scope>h3>span')?.textContent||'',titel=kopf(L[0])||'Dazu',body=[];L.forEach((e,i)=>{if(i&&kopf(e))body.push(el('h3',{text:kopf(e)}));body.push(...[...e.children].filter(k=>k.tagName!=='H3'))});
+ function themaZeig(art,k){const titel=k.querySelector(':scope>h3>span')?.textContent||'Dazu',body=[...k.children].filter(e=>e.tagName!=='H3');
   const neu=!thema||thema.art!==art||thema.titel!==titel;thema={art,titel};K.heute.key='';nameH(titel);K.heute.e.classList.add('sk-thema');neuF.hidden=true;wetterP.hidden=true;rechtsZ('heute','');body.forEach((e,i)=>neu?e.style.setProperty('--n',i):e.style.animation='none');hR.replaceChildren(...body);if(neu)hR.scrollTop=0}
  function themaWeg(){if(!thema)return;thema=null;nameH('Heute wichtig');K.heute.e.classList.remove('sk-thema');wetterP.hidden=false;hR.scrollTop=0;heuteZ()}
 
@@ -191,12 +188,6 @@ const SEITE=(()=>{
  function an(){B.ls='';B.lsaus='';mass();setTimeout(zeichne,40);zeig();unten();requestAnimationFrame(bild);setInterval(takt,250);setInterval(zeig,2e4);let n=0;const u=setInterval(()=>{if(auftaktOffen()&&++n<250)return;clearInterval(u);zeig();unten();delete B.lsaus;B.lsan='';setTimeout(()=>delete B.lsan,2400)},120)}
  return{an,thema:themaZeig,themaWeg,zeig,hin,tag,stelle,gross,zu,schreib,feld,IDS,karten:K,get offen(){return offen}}})();
 
-/* Wer früher ein Fenster öffnete, landet jetzt auf der Karte */
-{const b=blatt,l=zeigListen,t=tippe,z=zentrale;
- blatt=function(n){if(B.form==='klein'&&SEITE.IDS[ZWEIT[n]||n])formSetzen('gross',1);const id=seiteDa()&&n&&SEITE.IDS[ZWEIT[n]||n];if(!id)return b(n);if(offenT())fensterZu();if(id==='heute')seitenWeg(true);if(SEITE.offen!==id)SEITE.gross(id);SEITE.hin(id)};
- zeigListen=function(){l();SEITE.zeig()};
- tippe=function(an){if(an&&seiteDa()&&!('k'in B&&innerWidth<1000)){if(offenT())fensterZu();return SEITE.schreib()}if(!an&&seiteDa()&&document.activeElement===SEITE.feld)SEITE.feld.blur();return t(an)};
- zentrale=function(){SEITE.zu();return z()}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&seiteDa()&&!offenT()&&B.z==='ruhe'&&SEITE.zu())e.stopImmediatePropagation()},true);
 /* das Wetter als ein Feld: jetzt groß, heute mit Einzelheiten, jeder weitere Tag in einer Zeile, zuletzt die Quelle */
 function wetterFeld(d){const h=wetterHeute(d),zeile=t=>[gradZ(t.min,t.max),t.wort?gross(t.wort):'',t.regen!=null?`${t.lage==='schnee'?'Schnee':'Regen'} ${t.regen} %`:''].filter(Boolean).join(', '),T=d.tage.filter(t=>t.tag>iso(jetzt())&&zeile(t)),k=wetterKopf(d)||wkKarte(d.ort||'Draußen','weg');

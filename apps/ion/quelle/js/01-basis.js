@@ -13,7 +13,7 @@ const VOLL={kern:['M12 14.600a2.600 2.600 0 100-5.200 2.600 2.600 0 000 5.200z',
 const icon=n=>{const N='http://www.w3.org/2000/svg',e=(t,p,...k)=>{const x=document.createElementNS(N,t);for(const[a,b]of Object.entries(p))x.setAttribute(a,b);x.append(...k);return x},s=e('svg',{viewBox:'0 0 24 24',class:n==='stopp'?'i voll':'i','aria-hidden':'true'}),v=VOLL[n];if(!v){s.append(e('path',{d:PFADE[n]||PFADE.punkt}));return s}
  const g=e('g',{},e('path',{d:v[0],fill:'currentColor',stroke:'none','fill-rule':'evenodd'}),v[1]?e('path',{d:v[1],'stroke-width':v[3]||1.9}):'');if(v[2]){const id='schnitt'+ ++schnittNr;s.append(e('mask',{id,maskUnits:'userSpaceOnUse',x:0,y:0,width:24,height:24},e('path',{d:'M0 0h24v24H0z',fill:'#fff',stroke:'none'}),e('path',{d:v[2],stroke:'#000','stroke-width':5.2})));g.setAttribute('mask',`url(#${id})`);s.append(g,e('path',{d:v[2],'stroke-width':2}))}else s.append(g);return s};
 const ruhig=matchMedia('(prefers-reduced-motion:reduce)').matches,UA=navigator.userAgent;
-const MOBIL=/Mobi|Android|iPhone|iPad/i.test(UA)||(navigator.maxTouchPoints>1&&/Macintosh/.test(UA)),ANDROID=/Android/i.test(UA),IOS=MOBIL&&!ANDROID;
+const MOBIL=false,IOS=false;/* VORLÄUFIG bis Stimme eingemischt */
 const lies=(k,v)=>{try{return JSON.parse(localStorage.getItem('ion.'+k)??localStorage.getItem('orion.'+k)??localStorage.getItem('jarvis.'+k))??v}catch{return v}},leg=(k,v)=>{try{localStorage.setItem('ion.'+k,JSON.stringify(v))}catch{}};
 try{for(const k of['ion','orion','jarvis'])localStorage.removeItem(k+'.sraus')}catch{}
 const E={name:'',anrede:'Sir',ort:'',wa:'',stimme:'rounded',tempo:1,tiefe:.75,vorlesen:true,lautheit:1,toene:true,laenge:'kurz',humor:'trocken',modus:'normal',pause:false,ansicht:'dunkel',rufwort:false,rufgruss:true,gehoer:'',tagesbericht:'vorlesen',...lies('einst',lies('einstellungen2',{}))};
@@ -73,7 +73,7 @@ mitteilungen.fertig.then(()=>mitteilungen.items.filter(m=>Date.now()-m.zeit>60*8
 
 /* Ein einziger Chat. zuege ist nur das Kurzzeitgedächtnis des laufenden Gesprächs. */
 let zuege=[];
-const chat=tagebuch('chat',()=>{zeigChats();zeigAlles()}),protokoll=tagebuch('protokoll',()=>zeigAlles());
+const chat=tagebuch('chat',()=>zeigAlles()),protokoll=tagebuch('protokoll',()=>zeigAlles());
 const merkZug=(ich,er)=>{zuege.push({role:'user',content:ich},{role:'assistant',content:er||'(leer)'});zuege=zuege.slice(-60);chat.merke({t:Date.now(),i:ich,e:er||''})};
 const chatZeilen=(vor,anzahl=40)=>{const a=chat.zeilen().filter(z=>!vor||z.t<vor);if(a.length<anzahl)chat.mehr();return a.slice(-anzahl).map(z=>({zeit:z.t,ich:z.i,er:z.e}))};
 async function chatSuche(q,{von,bis,anzahl=12}={}){const w=worte(q||''),in_=z=>(!von||z.t>=+von)&&(!bis||z.t<+bis);if(!von||von<tagAus(iso(plusTage(tagNull(),-21))))await chat.alles();

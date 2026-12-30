@@ -46,7 +46,7 @@ const sagDauer=ms=>{let s=Math.max(0,Math.round(ms/1e3));if(s>=864e2){const t=Ma
 
 /* Uhrzeit und Datum in einem Satz. o.ab: Stunden davor gelten als Nachmittag, o.weck: nächster Morgen statt Abend */
 const TZEIT={früh:8,morgen:8,morgens:8,vormittag:10,vormittags:10,mittag:12,mittags:12,nachmittag:15,nachmittags:15,abend:19,abends:19,nacht:22,nachts:22};
-const WT='(?:'+TAGE.join('|')+'|sonnabend)',TZ='(?:früh|vormittag|mittag|nachmittag|abend|nacht)',MO='(?:'+MONATE.join('|')+'|jänner)';
+const WT='(?:'+TAGE.join('|')+'|sonnabend)',MO='(?:'+MONATE.join('|')+'|jänner)';
 const ORD=(()=>{const o={},e=['','erste','zweite','dritte','vierte','fünfte','sechste','siebte','achte','neunte','zehnte','elfte','zwölfte'];for(let i=1;i<32;i++)o[e[i]||(i<20?Object.keys(WORTE).find(k=>WORTE[k]===i)+'te':Object.keys(WORTE).find(k=>WORTE[k]===i)+'ste')]=i;return o})(),OW='(?:'+Object.keys(ORD).sort((a,b)=>b.length-a.length).map(w=>w+'[nr]?').join('|')+')';
 const FW=Object.keys(FEST).sort((a,b)=>b.length-a.length).join('|');
 function datumAus(roh,o={}){const J=new Date();let t=' '+roh.replace(/(?<!\d)([,;!?])|([,;!?])(?!\d)/g,' $1$2 ').replace(/\s+/g,' ').trim()+' ',d=null,h=null,mi=0,tz=null,fest=null,m;
