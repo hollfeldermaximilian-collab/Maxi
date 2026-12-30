@@ -79,12 +79,12 @@ const T = {
     const ruhig = async wo => {
       const s = await stand(); await p.evaluate(() => { gezeigt = ''; wege.length = 0 }); const aus = []; for (const t of SAETZE) { await sag(t, 60); await pause(520); if (await stand() !== s) { aus.push(t + ' → ' + await stand()); break } } await pause(900);
       ok(`${wo}: zwölf Sätze ohne jede Reaktion`, !aus.length && await stand() === s, aus.join() || 'still'); const r = await p.evaluate(() => [gezeigt, JSON.stringify({ ...localStorage }), JSON.stringify(speicher), JSON.stringify(anfragen), wege.join()]);
-      ok(`${wo}: nichts gezeigt`, !WORTE.test(r[0]), (r[0].match(WORTE) || []).join()); ok(`${wo}: nichts gespeichert, nichts gesendet`, !WORTE.test(r[1]) && !WORTE.test(r[2]) && !WORTE.test(r[3])); ok(`${wo}: Zustand bleibt ruhig`, !/hoert|denkt|spricht/.test(r[4]), r[4])
+      ok(`${wo}: nichts gezeigt`, !WORTE.test(r[0]), (r[0].match(WORTE) || []).join()); ok(`${wo}: nichts gespeichert, nichts gesendet`, !WORTE.test(r[1]) && !WORTE.test(r[2]) && !WORTE.test(r[3]), r.slice(1, 4).map(x => { const m = x.match(WORTE); return m ? x.slice(Math.max(0, m.index - 160), m.index + 60) : '' }).join(' || ')); ok(`${wo}: Zustand bleibt ruhig`, !/hoert|denkt|spricht/.test(r[4]), r[4])
     };
     await ruhig('bereit'); const n = await zahl(() => ohren); ok('dabei ein einziger Lauf', n === 1, n);
     await p.evaluate(() => { redet = 500; satz.length = 0 }); await sag('hey leo wie spät ist es'); ok('dann doch gefragt', await warte(() => /Uhr/.test(gesagt.at(-1) || ''))); await warte(() => document.body.dataset.z === 'ruhe'); /* im selben Augenblick reden die anderen weiter */ await ruhig('gleich nach seiner Antwort');
     /* und nach einer Antwort von Claude, die keine Frage ist */
-    await p.evaluate(() => { antwort = 'Paris hat gut zwei Millionen Einwohner.' }); await sag('hey leo erzähl mir etwas über paris'); await warte(() => /Millionen/.test(gesagt.at(-1) || '')); await warte(() => document.body.dataset.z === 'ruhe'); await ruhig('gleich nach Claude');
+    await p.evaluate(() => { antwort = 'Wien hat gut zwei Millionen Einwohner.' }); await sag('hey leo erzähl mir etwas über wien'); await warte(() => /Millionen/.test(gesagt.at(-1) || '')); await warte(() => document.body.dataset.z === 'ruhe'); await ruhig('gleich nach Claude');
   },
   async offen() {
     ok('Tipp aufs Mikrofon: offenes Gespräch', await offen()); let a = await sprich('wie spät ist es'); ok('erste Frage ohne Rufwort', /Uhr/.test(a), a); ok('danach von selbst wieder ganz Ohr', await warte(() => __ion.hoert && document.body.dataset.ohr === 'offen')); a = await sprich('welcher tag ist heute'); ok('zweite Frage', /tag|Mittwoch/i.test(a), a);

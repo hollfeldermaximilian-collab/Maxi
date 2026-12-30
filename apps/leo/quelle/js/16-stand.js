@@ -19,7 +19,7 @@ let blickPause=0;async function holoBlick(wort,sig){const m=holoMangel();if(m)re
  catch(e){if(/rate_limited|not_granted|sampling_disabled|session/.test(e?.code||''))blickPause=Date.now()+6e5;return''}}
 const geformt=async(j,ms=4500)=>{const ab=Date.now();while(HOLO.jetzt===j&&KERN.m<.97&&Date.now()-ab<ms)await schlafe(60);return HOLO.jetzt===j};
 /* sagt es, sobald Leo ausgeredet hat. Hat der Nutzer inzwischen etwas anderes gefragt, bleibt er still. Das Hologramm bleibt dabei stehen. */
-async function holoSag(t,n=nr){for(let i=0;i<260&&nr===n&&(/spricht|denkt/.test(B.z)||live.trim());i++)await schlafe(60);if(nr!==n||!holoDarf())return false;const h=HOLO,s=h.sache;antworte(t);h.zug=zug;h.basis=h.davor;h.wort=t;h.fest=true;h.sache={...s,nr};h.aktiv=Date.now();return true}
+async function holoSag(t,n=nr){for(let i=0;i<260&&nr===n&&(/spricht|denkt/.test(B.z)||live.trim());i++)await schlafe(60);if(nr!==n||!holoDarf())return false;/* eine offene Rückfrage redet das Hologramm nicht weg */if(dialog)return true;const h=HOLO,s=h.sache;antworte(t);h.zug=zug;h.basis=h.davor;h.wort=t;h.fest=true;h.sache={...s,nr};h.aktiv=Date.now();return true}
 
 /* ---- Bauen, prüfen, bessern ---- */
 /* laut: Leo meldet sich von selbst. Sonst bekommt nur der Aufrufer das Ergebnis: {gut,name,grund} */

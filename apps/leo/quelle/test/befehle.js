@@ -13,16 +13,16 @@ const { chromium } = require('playwright'), attrappe = require('./attrappe.js'),
     const text = v => v == null ? String(v) : typeof v === 'string' ? v : v.text ?? JSON.stringify(v);
     for (const f of F) {
       const [s, soll, wirk] = f; if (nur && !s.toLowerCase().includes(nur.toLowerCase())) continue;
-      f.ist = ''; if (f[3]) (0, eval)(f[3]); for (let satz of s.split(' ⏎ ')) { if (art && satz !== '#neu') satz = (satz.length > 14 && !/^(?:hey )?leo\b/i.test(satz) ? 'Leo, ' : '') + satz[0].toUpperCase() + satz.slice(1) + (/^(?:was|wie|wo|wer|wann|warum|kannst|soll|bin|ist|hast|gibt)\b/i.test(satz) ? '?' : '.');
+      f.ist = ''; if (f[3]) (0, eval)(f[3]); for (let satz of s.split(' ⏎ ')) { if (art && satz !== '#neu') satz = (satz.length > 14 && !/^(?:hey )?l\.? ?e\.? ?o\b/i.test(satz) ? 'Leo, ' : '') + satz[0].toUpperCase() + satz.slice(1) + (/^(?:was|wie|wo|wer|wann|warum|kannst|soll|bin|ist|hast|gibt)\b/i.test(satz) ? '?' : '.');
         if (satz === '#neu') { O.neuesGespraech(); O.thema = null; O.rest = ''; continue }
         let v; try { v = O.bord(satz); if (v?.then) v = await v } catch (e) { v = 'FEHLER ' + (e?.stack || JSON.stringify(e)).split('\n').slice(0, 3).join(' | ') }
         f.ist = text(v) + (v?.sprache ? ` [${v.sprache}]` : ''); if (mitNach && v?.nach) { const n = await Promise.race([Promise.resolve(v.nach()).catch(e => 'FEHLER ' + e.message), new Promise(r => setTimeout(r, 6000, 'HAENGT'))]); if (n) f.ist += ' ' + text(n) }
       }
       let w = true, wt = ''; if (wirk) try { w = !!(0, eval)(`(O=>${wirk})`)(O) } catch (e) { w = false; wt = e.message }
-      if (f[3]) (0, eval)('schluckt=false'); const ok = new RegExp(soll, 'is').test(f.ist) && w && (f.ist !== 'null' || /null/.test(soll)); aus.push([ok, s, f.ist, soll, w, wt]); if (!wirk?.includes('/*bleib*/')) { O.dialog = null }
+      if (f[3]) (0, eval)('schluckt=false'); const ok = new RegExp(soll, 'is').test(f.ist) && w && (f.ist !== 'null' || /null/.test(soll)); aus.push([ok, s, f.ist, soll, w, wt, wirk]); if (!wirk?.includes('/*bleib*/')) { O.dialog = null }
     }
     return aus
   }, { F: [...F], nur, art, mitNach: !!F.opt });
-  let falsch = 0; for (const [ok, s, ist, soll, w, wt] of r) { if (!ok) falsch++; if (!ok || alle) console.log(`${ok ? 'ok ' : 'XX '}> ${s}\n     ${ist.slice(0, 260)}${ok ? '' : `\n     soll: ${soll}${w ? '' : '  WIRKUNG FEHLT ' + wt}`}`) }
+  let falsch = 0; for (const [ok, s, ist, soll, w, wt, wirk] of r) { if (!ok) falsch++; if (!ok || alle) console.log(`${ok ? 'ok ' : 'XX '}> ${s}\n     ${ist.slice(0, 260)}${ok ? '' : `\n     soll: ${soll}${w ? '' : '  WIRKUNG FEHLT ' + wt + '\n     geprüft: ' + String(wirk).slice(0, 400)}`}`) }
   console.log(`${r.length - falsch} richtig, ${falsch} falsch`); await b.close(); process.exit(falsch ? 1 : 0)
 })().catch(e => { console.log('ABBRUCH', e.message.slice(0, 900)); process.exit(1) });

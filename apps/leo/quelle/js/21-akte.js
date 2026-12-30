@@ -96,7 +96,7 @@ const mitVorrang=r=>{const v=vorrangSatz();if(!v||r==null)return r;return typeof
 const AKTEKOPF=/(?:Leo|L\.\s?E\.\s?O\.?)[-\s]?AKTE\s*(?:[·•|,:–-]\s*)?Stand/i,ABSCHNITT=[['person','Person'],['projekte','Projekte'],['termine','Termine und Fristen'],['gewohnheiten','Gewohnheiten'],['vorlieben','Vorlieben(?:\\s*\\([^)]*\\))?'],['menschen','Wichtige Menschen'],['offen','Offene Punkte']];
 const faktenL=()=>gedaechtnis.items.filter(g=>!g.vorliebe&&!g.regeln&&g.sicher!==false),TONTEXT=()=>[{mittel:'Antworten mittellang',lang:'Antworten ausführlich'}[E.laenge],{mehr:'mehr Humor',aus:'ohne Humor'}[E.humor],E.ton].filter(Boolean);
 function akteText(){const Z=l=>l.filter(v=>v&&!geheimnis(v)).map(v=>'\n• '+String(v).replace(/\s*\n\s*/g,' ').replace(/•/g,'-')).join(''),fr=fristen.items.map(f=>[faellig(f),f]).filter(v=>v[0]).sort((a,b)=>a[0]-b[0]);
- return`LEO-AKTE · Stand: ${datumK(jetzt())}
+ return`L.E.O.-AKTE · Stand: ${datumK(jetzt())}
 Person: Name: ${E.name}; Anrede: ${[E.anrede,E.duzen?'du':'Sie'].filter(Boolean).join(', ')}; Alter: ${E.alter}; Land: ${[E.land,E.ort].filter(Boolean).join(', ')}; Lebenssituation: ${E.umstaende}${E.interessen?`; Interessen: ${E.interessen}`:''}${Z(faktenL().filter(g=>!g.mensch).slice(-80).map(g=>g.text))}
 Projekte:${Z(projekteL().map(p=>`${p.name}: Ziel: ${p.ziel||''}; Frist: ${p.frist?datumK(tagAus(p.frist)):''}; nächster Schritt: ${p.schritt||''}; Status: ${p.status||''}`))}
 Termine und Fristen:${Z(fr.map(([d,f])=>`${datumK(d)}${/T/.test(f.datum)?' '+uhr(d):''} ${f.art}: ${f.name}${f.betrag?`, ${euro(f.betrag)}`:''}`))}
