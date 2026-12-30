@@ -42,8 +42,8 @@ function lagebericht(abend){const L=lage(),h=L.filter(e=>e.t<=0),k=L.filter(e=>e
  if(abend)s.push(er.length?`Heute erledigt: ${aufzaehl(er.map(a=>a.text))}.`:'Heute ist noch nichts abgehakt.');else s.push(`Es ist ${J.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}, ${uhrS(J)}.`);
  const f=feiertagAm(abend?plusTage(tagNull(),1):J);if(f)s.push(`${abend?'Morgen':'Heute'} ist ${FNAME(f)}.`);
  if(!abend)s.push(h.length?`Heute: ${aufzaehl(h.slice(0,5).map(e=>mitZeit(e)+(e.t<0?`, ${sagTag(e.d)}`:'')))}.`:'Für heute ist nichts eingetragen.');
- const m=k.filter(e=>!abend||e.t===1);if(m.length)s.push(`${abend?'Morgen':'Demnächst'}: ${aufzaehl(m.slice(0,4).map(e=>abend?mitZeit(e):e.text+' '+amTag(e.d)+(e.zeit?` um ${uhrS(e.d)}`:'')))}.`);
- const o=offene().filter(a=>!a.frist&&!/liste$|^einkauf$/i.test(a.projekt||'')).length;if(o)s.push(o===1?'Eine Aufgabe ist ohne Frist offen.':`${o} Aufgaben sind ohne Frist offen.`);
+ const m=k.filter(e=>!abend||e.t===1);if(m.length)s.push(`${abend?'Morgen':'Demnächst'}: ${aufzaehl(m.slice(0,3).map(e=>abend?mitZeit(e):`${amTag(e.d)}${e.zeit?` um ${uhrS(e.d)}`:''} ${e.text}`))}.`);
+ const o=offene().filter(a=>!a.frist&&!/liste$|^einkauf$/i.test(a.projekt||'')).length;if(o)s.push(o===1?'Dazu eine Aufgabe ohne Frist.':`Dazu ${o} Aufgaben ohne Frist.`);
  const v=vorgaenge.items.filter(v=>v.status==='uebergeben').length;if(v)s.push(v===1?'Bei einer Sache fehlt noch das Ergebnis.':`Bei ${v} Sachen fehlt noch das Ergebnis.`);
  const n=mitteilungen.items.filter(m=>m.neu).length;if(n&&!abend)s.push(n===1?'Eine Mitteilung ist neu.':`${n} Mitteilungen sind neu.`);return s.join(' ')}
 const FNAME=f=>({neujahr:'Neujahr','tag der arbeit':'Tag der Arbeit','tag der deutschen einheit':'Tag der Deutschen Einheit','erster weihnachtstag':'der erste Weihnachtstag','zweiter weihnachtstag':'der zweite Weihnachtstag','christi himmelfahrt':'Christi Himmelfahrt'}[f]||gross(f));
