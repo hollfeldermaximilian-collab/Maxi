@@ -27,7 +27,7 @@ function alarmAus(){clearInterval(alarmUhr);for(const r of alarme.values())erinn
 /* Ansagen warten, bis niemand spricht. Im offenen Gespräch hört er fünf Minuten lang zu, dort genügt eine kurze Stille, sonst käme der Timer erst danach. */
 const luecke=wichtig=>!hoert?B.z==='ruhe':frei&&B.z==='hoert'&&!live.trim()&&!einwurf&&!mitschrift&&!telefonat&&!dolmetsch&&Date.now()-Math.max(letztesWort,redeZeit,seitZ)>(dialog?12e3:wichtig?2e3:4e3);
 const schlange=[];const ansage=(t,nach,wichtig)=>{schlange.push([t,nach,wichtig]);ansagen()};
-function ansagen(){if(!schlange.length||!luecke(schlange[0][2])||E.modus==='schlaf'&&!schlange[0][2])return;const[t,nach]=schlange.shift();blatt();const f=frei;antworte(t,f||srOk&&alarme.size>0);nach?.()}
+function ansagen(){if(!schlange.length||!luecke(schlange[0][2])||/^(?:schlaf|fokus)$/.test(E.modus)&&!schlange[0][2])return;const[t,nach]=schlange.shift();blatt();const f=frei;antworte(t,f||srOk&&alarme.size>0);nach?.()}
 function tick(){const n=Date.now();if(uhrAnzeige)for(const[id,z]of uhrAnzeige){const r=erinnerungen.items.find(q=>q.id===id);if(r&&z.isConnected)z.textContent=kurzZeit(restVon(r))}
  for(const r of erinnerungen.items)if(!r.pausiert&&r.faellig<=n&&!gemeldet.has(r.id)){gemeldet.add(r.id);laeuten(r);if(r.takt){const{id,...k}=r;erinnerungen.setze({...k,faellig:taktNach(n,r.takt)})}}
  insel();ansagen();if(B.z==='ruhe'&&B.s==='gespraech'&&!frei&&!dialog&&!atem&&!alarme.size&&!('b'in B)&&!uhrAnzeige&&n-seitZ>('a'in B||$('log').querySelector('.karte')?6e5:5e4)){tat();geh('zentrale')}if(n-(tick.r||0)>2e4){tick.r=n;routinenPruefen()}}
@@ -41,7 +41,7 @@ function routinenPruefen(){if(E.pause||E.modus==='schlaf')return;const h=iso(jet
  else mitteile({id:`r-${r.id}-${h}`,text:r.text,quelle:'Routine, wartet auf Ihren Start',rang:1,start:r.text})}}
 
 /* Mitteilungen: eine Meldung je Anlass */
-const mitteile=m=>{m.id=m.id.replace(/[^\w-]/g,'-');const da=mitteilungen.items.find(v=>v.id===m.id);if(da||lies('mgesehen',[]).includes(m.id)||E.pause)return;leg('mgesehen',[...lies('mgesehen',[]),m.id].slice(-400));const{still,...k}=m;mitteilungen.setze({rang:1,neu:true,fach:'',...k});if(!still)fensterMelde(m.text);if(!still&&E.modus!=='schlaf'&&B.z==='ruhe'&&!frei&&!dialog&&!('b'in B&&B.b==='Mitteilungen')){klang(...TON.fertig);welle(0);toast(m.text,'Ansehen',()=>blatt('Mitteilungen'))}};
+const mitteile=m=>{m.id=m.id.replace(/[^\w-]/g,'-');const da=mitteilungen.items.find(v=>v.id===m.id);if(da||lies('mgesehen',[]).includes(m.id)||E.pause)return;leg('mgesehen',[...lies('mgesehen',[]),m.id].slice(-400));const{still:leiseM,...k}=m,still=leiseM||TAGWERK.haelt(m);mitteilungen.setze({rang:1,neu:true,fach:'',...k});if(!still)fensterMelde(m.text);if(!still&&E.modus!=='schlaf'&&B.z==='ruhe'&&!frei&&!dialog&&!('b'in B&&B.b==='Mitteilungen')){klang(...TON.fertig);welle(0);toast(m.text,'Ansehen',()=>blatt('Mitteilungen'))}};
 const anMich=t=>`https://wa.me/${E.wa?wa(E.wa):''}?text=${encodeURIComponent(t)}`;
 let akku=null;
 function akkuMelden(){if(!huelle&&akku&&E.m.akku&&!akku.charging&&akku.level<=.2)mitteile({id:`akku-${iso(jetzt())}-${akku.level<=.1?10:20}`,text:`Der Akku dieses Geräts steht bei ${Math.round(akku.level*100)} Prozent. Ein Ladekabel wäre jetzt keine schlechte Gesellschaft.`,quelle:'Akku'})}
