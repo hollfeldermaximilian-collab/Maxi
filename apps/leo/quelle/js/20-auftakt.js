@@ -8,7 +8,7 @@ document.head.append(el('style',{id:'auftaktstil',text:`
 #auftakt.offen{pointer-events:none}#auftakt.offen>.grund{opacity:0}#auftakt.weg{opacity:0;pointer-events:none}
 #auftakt>i{left:50%;top:50%;width:18vw;min-width:120px;height:2px;margin:-1px 0 0;border-radius:2px;background:linear-gradient(90deg,transparent,#8fd4ff 30%,#fff 50%,#8fd4ff 70%,transparent);transform:translateX(-50%) scaleX(.55);opacity:.85;animation:auftaktruht 3.2s ease-in-out infinite alternate}@keyframes auftaktruht{to{transform:translateX(-50%) scaleX(1);opacity:.5}}
 #auftakt>p{left:0;right:0;bottom:max(9vh,calc(env(safe-area-inset-bottom,0px) + 40px));margin:0;text-align:center;font-size:15px;color:#9bafcc}#auftakt:not(.wartet)>i{display:none}#auftakt>p{transition:opacity .4s}#auftakt:not(.wartet)>p{opacity:0}#auftakt.hinweis:not(.offen)>p{opacity:.7}
-#auftakt>b{inset:0;display:none;place-items:center;font-size:clamp(34px,7vmin,64px);font-weight:300;letter-spacing:.42em;text-indent:.42em}#auftakt.kurz>b{display:grid;animation:auftaktkurz .5s ease-out both}@keyframes auftaktkurz{from{opacity:0}}
+#auftakt>b{inset:0;display:none;place-items:center;font-size:clamp(34px,7vmin,64px);font-weight:300;letter-spacing:.42em;text-indent:.42em}#auftakt>em{left:0;right:0;top:calc(50% + clamp(34px,6.4vmin,60px));display:none;text-align:center;font-style:normal;font-size:clamp(15px,2.2vmin,21px);letter-spacing:.06em;color:#b9d6f5}#auftakt.kurz>em{display:block;animation:auftaktkurz .5s ease-out .15s both}#auftakt.kurz>b{display:grid;animation:auftaktkurz .5s ease-out both}@keyframes auftaktkurz{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){#auftakt>i{animation:none;transform:translateX(-50%)}}
 `}));
 const AUF={stand:'',start:null,feld:null,lauf:null,mass:null,vorher:lies('da',0)>0};
@@ -77,7 +77,7 @@ function auftaktMaler(flaeche,messerDa=()=>null){const c=flaeche.getContext('2d'
   if(t>4.95&&hell>.01)for(const an of[0,1]){c.strokeStyle=an?'#9ad6ff':'#3f7fd6';c.lineWidth=s*(an?4.2:3);c.globalAlpha=(an?.85:.36)*hell;c.beginPath();for(let i=0;i<24;i++)if((i<=stunde)===!!an){const d=aus(teil(t,4.98+i*.022,5.3+i*.022));if(!d)continue;const a=i/24*PI2-PI2/4+.03,r=.325*m*R*mix(1.25,1,d),b=a+(PI2/24-.06)*d;c.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);c.arc(cx,cy,r,a,b)}c.stroke()}
   c.lineCap='round';
   /* L, E, O und wofür sie stehen */
-  const h=.085*m,b=h*.62,d=.2*m,p2=beide(teil(t,4.5,5)),p3=beide(teil(t,5.7,6.1)),dick=3*s*(1+.5*kraft),duenn=mix(dick,1.4*s,o),hinaus=o*W*.25,xL=cx-d/2*(p2+p3)-hinaus,xE=cx+d/2*(p2-p3)-hinaus,xO=mix(cx+d*mix(1.25,1.05,p3),cx,o);
+  const h=.085*m,b=h*.62,d=.186*m,p2=beide(teil(t,4.5,5)),p3=beide(teil(t,5.7,6.1)),dick=3*s*(1+.5*kraft),duenn=mix(dick,1.4*s,o),hinaus=o*W*.25,xL=cx-d/2*(p2+p3)-hinaus,xE=cx+d/2*(p2-p3)-hinaus,xO=mix(cx+d*mix(1.25,1.03,p3),cx,o);
   if(t<2.9){const k=t<.75?mix(.05,.17,beide(teil(t,0,.75))):0,z=ein(teil(t,2.42,2.9)),w=z*Math.PI/2,l=t<.75?k*W:mix(mix(.17*W,.62*W,aus(teil(t,.75,1.15))),h,beide(teil(t,1.7,2.85)));strich(cx-Math.cos(w)*l,cy-Math.sin(w)*l,cx+Math.cos(w)*l,cy+Math.sin(w)*l,mix(1.3*s,dick,z),t<.75?.9:1)}
   else{const f=aus(teil(t,2.9,3.3)),x=xL-b*f;strich(x,cy-h,x,cy+h,duenn,rest);if(f>.02)strich(x,cy+h,x+2*b*f,cy+h,duenn,rest)}
   if(t>4.55){const z=beide(teil(t,4.55,5))*2,v=Math.min(1,z),q=z-1,x=xE-b;strich(x,cy-h*v,x,cy+h*v,duenn,rest);if(q>.02)for(const[y,l]of[[-h,2],[0,1.65],[h,2]])strich(x,cy+y,x+b*l*q,cy+y,duenn,rest)}

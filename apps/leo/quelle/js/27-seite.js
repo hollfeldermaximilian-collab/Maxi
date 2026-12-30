@@ -71,7 +71,7 @@ body[data-lsaus] :is(.sk,.s-zahn,.s-uhr){opacity:0}body[data-lsan] :is(.sk,.s-za
  body[data-ls] #meldung{top:calc(max(12px,env(safe-area-inset-top,0px)) + 52px);width:calc(100vw - 24px)!important}body:has(.sk-voll) #meldung{top:max(6px,env(safe-area-inset-top,0px))}
  #app{--sk:clamp(150px,calc(31*var(--vh)),300px);--oben:calc(max(12px,env(safe-area-inset-top,0px)) + 50px);--unten:calc(118px + max(14px,env(safe-area-inset-bottom,0px)));--frei1:calc(100*var(--vh) - var(--oben) - var(--unten) - var(--sk))}
  .s-band{position:absolute;z-index:2;inset:var(--oben) 0 var(--unten);max-width:none!important;padding:var(--sk) 12px 26px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;pointer-events:none;-webkit-mask:linear-gradient(transparent,#000 30px,#000 calc(100% - 26px),transparent);mask:linear-gradient(transparent,#000 30px,#000 calc(100% - 26px),transparent)}.s-band:has(.sk-voll){-webkit-mask:none;mask:none}.s-band::-webkit-scrollbar{display:none}.spalte{display:contents}
- #ohrzeile{min-height:0;margin-top:4px}#app>:is(#bild,#bilder){opacity:var(--da,1)}
+ #ohrzeile{min-height:0;margin-top:4px}#app>:is(#bild,#bilder,#hkarten),body[data-h] #hschild,body[data-h=rang] #app>#hrang{opacity:var(--da,1)}#app>.marke{filter:opacity(var(--da,1))}
  .sk{flex:none;pointer-events:auto}.sk .rolle{flex:0 1 auto;max-height:min(340px,calc(48*var(--vh)));overscroll-behavior:auto}
  .sk-ton{order:1;height:62px;flex-direction:row;align-items:center;gap:14px;padding:8px 18px}.sk-ton>header{flex-direction:column;align-items:flex-start;gap:0;width:64px;margin:0;justify-content:center}.sk-ton>header>small{margin:0;line-height:1.25}.sk-ton canvas{height:44px}
  .sk-chat{order:2;height:max(172px,calc(var(--frei1) - 62px - 10px - 24px))}.sk-chat .rolle{flex:1;max-height:none}.sk-heute{order:3}.sk-kalender{order:4}.sk-meldungen{order:5}
@@ -128,7 +128,7 @@ const SEITE=(()=>{
  /* eine Karte leuchtet auf, wenn die Antwort dort steht */
  /* liegt sie außerhalb des Fensters, rückt sie zuerst ins Bild */
  const roller=e=>[e.parentNode,e.parentNode.parentNode].find(x=>x.scrollHeight>x.clientHeight+4&&/auto/.test(getComputedStyle(x).overflowY)),herbei=e=>{const R=roller(e);if(!R||offen)return;const a=e.getBoundingClientRect(),b=R.getBoundingClientRect(),v=a.bottom>b.bottom?Math.min(a.bottom-b.bottom+10,a.top-b.top):a.top<b.top?a.top-b.top:0;if(v)R.scrollBy({top:v,behavior:ruhig?'auto':'smooth'})};
- let hinZeit=0;function hin(...l){hinZeit=Date.now();l.forEach((id,i)=>setTimeout(()=>{const e=K[id].e;herbei(e);e.classList.remove('hin');void e.offsetWidth;e.classList.add('hin');setTimeout(()=>e.classList.remove('hin'),1600)},i*700));return true}
+ let hinZeit=0;function hin(...l){hinZeit=Date.now();l.forEach((id,i)=>setTimeout(()=>{const e=K[id].e;if(l.length<2)herbei(e);e.classList.remove('hin');void e.offsetWidth;e.classList.add('hin');setTimeout(()=>e.classList.remove('hin'),1600)},i*700));return true}
  const mal=(id,ziel,L)=>{const k=L.map(e=>e.outerHTML).join('');if(K[id].key===k)return false;K[id].key=k;ziel.replaceChildren(...L);return true},rechtsZ=(id,t)=>{if(K[id].r.textContent!==t)K[id].r.textContent=t};
 
  /* ---- Chat: alles, was gesagt wurde, und was gerade gesagt wird. Älteres kommt beim Hochschieben. ---- */

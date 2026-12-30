@@ -4,7 +4,7 @@ const { spawn } = require('child_process'), fs = require('fs'), os = require('os
 const da = f => fs.existsSync(pfad.join(__dirname, f)), roh = process.argv.slice(2), n = roh.indexOf('-n');
 const zugleich = n >= 0 ? +roh.splice(n, 2)[1] : os.cpus().length + 1, nur = roh.filter(a => a[0] !== '-');
 const laeufe = [];
-for (const f of ['', '-f2', '-f3', '-f4', '-f5', '-f6', '-f7', '-f8', '-f9']) if (da(f ? `faelle${f.slice(2)}.js` : 'faelle.js')) laeufe.push(['befehle.js', f], ['befehle.js', f, '-o']);
+for (const f of ['', '-f2', '-f3', '-f4', '-f5', '-f6', '-f7', '-f8', '-f9', '-f10']) if (da(f ? `faelle${f.slice(2)}.js` : 'faelle.js')) laeufe.push(['befehle.js', f], ['befehle.js', f, '-o']);
 laeufe.push(['satzbau.js'], ['zeit.test.js']);
 /* Teile von ablauf.js stehen in seiner Kopfzeile, so geht keiner verloren */
 const kopf = fs.readFileSync(pfad.join(__dirname, 'ablauf.js'), 'utf8'), teile = [...kopf.matchAll(/^ {2}async (\w+)\(\)/gm)].map(v => v[1]);
