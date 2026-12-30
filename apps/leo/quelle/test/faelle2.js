@@ -28,7 +28,7 @@ module.exports = [
   // Unterwegs, Dienste
   ['wo ist die nächste apotheke', '.'], ['wie komme ich zum bahnhof', '.'], ['bring mich nach hause', '.'], ['google wie man eine krawatte bindet', 'null'], ['suche auf google nach krawatten', 'Google'], ['öffne instagram', 'Instagram'], ['öffne whatsapp', '^Ich öffne WhatsApp'], ['starte netflix', 'Netflix'], ['zeig mir lasagne auf chefkoch', 'Chefkoch'],
   // Sprache
-  ['wie sagt man danke auf japanisch', '.'], ['übersetze ich habe hunger auf englisch', '.'], ['was heißt auf wiedersehen auf französisch', '.'], ['dolmetsch mir spanisch', 'Deutsch und Spanisch'], ['stopp', nix], ['schreib mit', '.'], ['mitschrift beenden', nix], ['wie schreibt man rhabarber', 'R, H, A, B, A, R, B, E, R'], ['buchstabiere meier am telefon', 'Martha, Emil'],
+  ['wie sagt man danke auf japanisch', '.'], ['übersetze ich habe hunger auf englisch', '.'], ['was heißt auf wiedersehen auf französisch', '.'], ['dolmetsch mir spanisch', 'Deutsch und Spanisch'], ['stopp', nix], ['schreib mit ⏎ ja', '.'], ['mitschrift beenden', nix], ['wie schreibt man rhabarber', 'R, H, A, B, A, R, B, E, R'], ['buchstabiere meier am telefon', 'Martha, Emil'],
   // Notfälle
   ['mein vater atmet nicht', '112'], ['es brennt', '112'], ['ruf die polizei', '110'], ['mein handy wurde geklaut', '.'], ['ich will nicht mehr leben', 'Telefonseelsorge'], ['meine karte ist weg', '116 116'], ['oma ist bewusstlos', '112'],
   /* „über“ und andere Wörter mit Umlaut am Anfang: \b greift dort in JavaScript nicht */

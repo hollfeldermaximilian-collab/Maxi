@@ -166,7 +166,7 @@ function einwurfFragen(t,e){const L=laufend,s=stau,offen=wasLaeuft(),nichts=!LES
 
 
 /* Wo 36-sprache einhakt: nur Text statt Stimme, leiser, Zeilen für die Anweisung, Gegenprobe der fertigen Antwort, laufender Auftrag für die Insel, Untertitel */
-const HAKEN={nurText:()=>false,laut:()=>1,zeilen:()=>'',pruefe:()=>'',laeuft:()=>null,falsch:()=>{},ohneNetz:()=>null,darfMit:null,ut:null};
+const HAKEN={nurText:()=>false,laut:()=>1,zeilen:()=>'',pruefe:()=>'',laeuft:()=>null,falsch:()=>{},ohneNetz:()=>null,ut:null};
 /* Dolmetscher: siehe 20-uebersetzer. b: die andere Sprache, ab: wer gerade dran ist, live: nur Untertitel */
 let dolmetsch=null;
 
