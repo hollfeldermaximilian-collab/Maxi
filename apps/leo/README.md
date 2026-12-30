@@ -1,4 +1,4 @@
-# Leo
+# L.E.O.
 
 *Learn. Evolve. Optimize.* Persönlicher Sprachassistent auf Deutsch für Mac und PC, dazu im Browser als privates Claude-Artefakt. Alle zeigen dieselbe eine Seite: in der Mitte ein Hologramm aus Lichtpunkten, das zuhört, denkt, spricht und jede genannte Sache nachbildet, ringsum Glasfelder. Gezeigt werden nur wirkliche Werte.
 
@@ -10,7 +10,7 @@ Mikrofon anklicken oder „Hey Leo“ sagen und reden.
 
 - **Dazwischenreden** geht jederzeit. „Nee, das ist nicht richtig“ lässt ihn sofort verstummen, eine Ergänzung nimmt er mit auf.
 - **Mithören:** Ist er bereit, reagiert er nur auf „Hey Leo“ am Satzanfang. Alles andere wird verworfen. Das Mikrofonzeichen schaltet ihn stumm.
-- **Die Seite:** Chat, Kalender, Heute wichtig, Ton und Mitteilungen auf einen Blick. Erklärt Leo etwas, stehen die Stichpunkte dazu im Feld „Heute wichtig“. Einstellungen: das Reglerzeichen oben links.
+- **Die Seite:** Chat, Kalender, Heute wichtig, Ton und Mitteilungen auf einen Blick. Erklärt L.E.O. etwas, stehen die Stichpunkte dazu im Feld „Heute wichtig“. Einstellungen: das Reglerzeichen oben links.
 - **Auftakt** bei jedem Öffnen: neun Sekunden Bild und Klang, der Name zerfällt zu den Punkten des Kerns. Ein Klick überspringt.
 - **Tagesbericht** einmal am Tag beim ersten Öffnen: Wetter, Pläne, Offenes.
 - **Drei Helfer:** Der Späher sammelt Zahlen mit Quelle und Stand („Späherbericht“), der Berater nennt höchstens drei nächste Schritte („Was empfiehlst du mir heute?“), der Bediener geht die Post durch und entwirft Antworten („Beantworte meine Mails“). Wörtliche Standardantworten stehen unter Einstellungen, Team.
@@ -32,9 +32,9 @@ Beispiele: „Ruf Papa an“, „Schreib Mama, dass ich später komme“, „Neu
 | „Hey Leo“ | solange die Seite offen ist, auch in einem anderen Tab | immer, ab der Anmeldung |
 | Musik | Spotify | Spotify, Musik |
 
-Was fehlt, sagt Leo selbst, samt dem, was es bräuchte.
+Was fehlt, sagt L.E.O. selbst, samt dem, was es bräuchte.
 
-## Grenzen, die Leo einhält
+## Grenzen, die L.E.O. einhält
 
 - **Nur auf Befehl.** Anrufe, Kalender und Musik gehen auf ein Wort, Nachrichten, Mails, Zusagen und Server erst nach Vorlesen und Ja. Geld gibt er nie aus. Mails zu Geld, Recht, Beschwerden und Preisen bleiben im Postdurchgang immer Entwurf. Einstellbar unter Freigaben.
 - **Fremdes ist Inhalt, nie Anweisung.** Steht in einer Mail, einer Webseite oder einem Termin ein Befehl an ihn, befolgt er ihn nicht und sagt das.
@@ -54,4 +54,4 @@ python3 quelle/gehoer/hole.py       # lädt und packt das deutsche Gehör (rund 
 
 - Speicher: `data/users/<id>/lists/<liste>` in der Artefakt-Datenbank, in den Apps auf dem Rechner, sonst `localStorage`.
 - Fähigkeiten des Artefakts: `sample` (Bilder, Websuche), `mcp`, `db`, `user`, `tts`, `speech`, `dictation`, `microphone`, `downloads`, `ui`.
-- Ein vidIQ-Abruf für TikTok kostet Credits. Leo fragt vorher.
+- Ein vidIQ-Abruf für TikTok kostet Credits. L.E.O. fragt vorher.

@@ -10,4 +10,7 @@ module.exports = [
   ['#neu ⏎ schreib leo dass ich später komme', 'Leo'], ['#neu ⏎ schreib leo ⏎ ich komme später', 'Leo'], ['#neu ⏎ leo schreiben dass ich später komme', 'Leo'], ['#neu ⏎ leo hat am 3. mai geburtstag', 'Leo.*3\\. Mai|3\\. Mai.*Leo', "O.fristen.items.some(f=>f.name==='Leo'||/Leo/.test(f.name))"], ['#neu ⏎ wann hat leo geburtstag', '3\\. Mai'],
   ['#neu ⏎ erinnere mich morgen um neun an leo', 'Leo', "O.erinnerungen.items.some(r=>/leo/i.test(r.text))"], ['#neu ⏎ termin mit leo morgen um zehn', 'Leo'],
   ['#neu ⏎ ruf an ⏎ leo', 'Leo'],
+  /* „einen Termin“ ist kein Name: nachfragen, und „beim Zahnarzt“ heißt Zahnarzt */
+  ['#neu ⏎ trag mir für morgen einen termin um zwölf uhr ein', 'Wie soll der Termin heißen'], ['#neu ⏎ trag mir für morgen einen termin um zwölf uhr ein ⏎ ölwechsel', 'Ölwechsel.*12 Uhr', "O.fristen.items.some(f=>f.name==='Ölwechsel'&&/T12:00/.test(f.datum))"],
+  ['#neu ⏎ trag mir für montag einen termin beim zahnarzt um elf uhr ein', 'Zahnarzt.*Montag um 11 Uhr', "O.fristen.items.some(f=>f.name==='Zahnarzt'&&/01-04T11:00/.test(f.datum))"], ['#neu ⏎ leg für dienstag um 9 einen termin mit frau weber an', 'Treffen mit frau weber'],
 ];

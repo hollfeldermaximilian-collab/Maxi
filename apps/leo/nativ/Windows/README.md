@@ -1,4 +1,4 @@
-# Leo für den PC
+# L.E.O. für den PC
 
 Dieselbe Seite wie auf dem Mac und im Browser, dazu alles, was nur der PC kann: „Hey Leo“ aus jeder Lage, Stimme und Gehör auf dem Gerät, Programme, Dateien, Bildschirm, Musik, WhatsApp.
 
@@ -12,27 +12,27 @@ Die Testversion ist nicht unterschrieben. Windows warnt deshalb einmal je Fassun
 2. `Leo-auspacken.exe` doppelklicken. Windows meldet „Der Computer wurde durch Windows geschützt“: „Weitere Informationen“, dann „Trotzdem ausführen“. Fehlt der Knopf: Rechtsklick auf die Datei, „Eigenschaften“, „Zulassen“ anhaken, OK.
 3. „Extract“ anklicken und das Kennwort eingeben.
 4. Im neuen Ordner „Leo“ die Datei `Leo.exe` starten und auf „Einrichten“ klicken. Administratorrechte braucht es nicht.
-5. Leo fragt nach dem Mikrofon, womit es denken soll und nach einem Lied zum Hochfahren. Alles lässt sich überspringen.
+5. L.E.O. fragt nach dem Mikrofon, womit es denken soll und nach einem Lied zum Hochfahren. Alles lässt sich überspringen.
 
-Leo liegt danach unter `%LOCALAPPDATA%\Programs\Leo`, seine Daten unter `%LOCALAPPDATA%\Leo`. Entfernen: Einstellungen, „Installierte Apps“, Leo. Dabei fragt es, ob auch die Daten weg sollen.
+L.E.O. liegt danach unter `%LOCALAPPDATA%\Programs\Leo`, seine Daten unter `%LOCALAPPDATA%\Leo`. Entfernen: Einstellungen, „Installierte Apps“, L.E.O. Dabei fragt es, ob auch die Daten weg sollen.
 
 Bei „Smart App Control“ (Windows 11, neu aufgesetzte Rechner) sperrt Windows jede nicht unterschriebene App ganz. Dann läuft diese Testversion dort nicht.
 
 ## Benutzen
 
 - **„Hey Leo“** holt das Hologramm in die Ecke, auf den Bildschirm mit dem Mauszeiger. Danach verschwindet es wieder. Der Ton bleibt auf dem Gerät.
-- **Tasten:** Strg+Alt+Leertaste spricht Leo an, Strg+Alt+Umschalt+Leertaste schaltet es stumm. Beides lässt sich im Infobereich neben der Uhr ändern, dort steht auch, ob Leo zuhört.
+- **Tasten:** Strg+Alt+Leertaste spricht L.E.O. an, Strg+Alt+Umschalt+Leertaste schaltet es stumm. Beides lässt sich im Infobereich neben der Uhr ändern, dort steht auch, ob L.E.O. zuhört.
 - **Denken:** über das Claude Code, das auf dem PC angemeldet ist, oder einen eigenen API-Schlüssel. Der Schlüssel liegt mit DPAPI verschlüsselt auf dem PC und kommt nie in die Seite.
-- **Programme und Dateien:** „Öffne den Editor“, „Fenster nach links“, „Räum die Downloads auf“. Beim Ordnen zeigt Leo erst, was wohin käme. Gelöscht wird nie, höchstens nach einem Ja in den Papierkorb gelegt.
-- **Bildschirm bedienen:** Vor dem ersten Mal fragt Leo selbst um Erlaubnis, weil Windows das nicht tut. Esc, eine eigene Mausbewegung oder irgendeine Taste hält sofort an. Kaufen, bezahlen, Kennwörter, Bank- und Kennwortprogramme, Eingabeaufforderung und Systemabfragen fasst es nie an.
+- **Programme und Dateien:** „Öffne den Editor“, „Fenster nach links“, „Räum die Downloads auf“. Beim Ordnen zeigt L.E.O. erst, was wohin käme. Gelöscht wird nie, höchstens nach einem Ja in den Papierkorb gelegt.
+- **Bildschirm bedienen:** Vor dem ersten Mal fragt L.E.O. selbst um Erlaubnis, weil Windows das nicht tut. Esc, eine eigene Mausbewegung oder irgendeine Taste hält sofort an. Kaufen, bezahlen, Kennwörter, Bank- und Kennwortprogramme, Eingabeaufforderung und Systemabfragen fasst es nie an.
 - **Musik:** steuert, was gerade spielt. Ein bestimmtes Lied öffnet es in Spotify.
-- **Lebendiger Hintergrund:** Auf jedem Bildschirm läuft hinter den Symbolen ein eigenes Motiv. Er kommt nach der Anmeldung als Erstes. Es gibt fünf (Hologramm, Seide, Erde, Gebirge, Glas), der Hauptbildschirm bekommt das erste, ein Lichtstrom läuft über alle durch. Wechseln und ausschalten: Einstellungen, „Wechsle den Hintergrund“, „Hintergrund aus“ oder Infobereich. Ihr eigenes Hintergrundbild ändert Leo nicht, es ist gleich wieder zu sehen, auch wenn Sie Leo beenden. Unter einem Vollbild, bei gesperrtem PC und im Stromsparmodus steht er still.
-- **WhatsApp:** öffnet den Chat mit fertigem Text und schickt nach Ihrem Ja ab, wenn das Bedienen erlaubt ist. Sonst drücken Sie dort selbst auf Senden. „Gesendet“ sagt Leo nur, wenn es den Text im Verlauf wiederfindet.
+- **Lebendiger Hintergrund:** Auf jedem Bildschirm läuft hinter den Symbolen ein eigenes Motiv. Er kommt nach der Anmeldung als Erstes. Es gibt fünf (Hologramm, Seide, Erde, Gebirge, Glas), der Hauptbildschirm bekommt das erste, ein Lichtstrom läuft über alle durch. Wechseln und ausschalten: Einstellungen, „Wechsle den Hintergrund“, „Hintergrund aus“ oder Infobereich. Ihr eigenes Hintergrundbild ändert L.E.O. nicht, es ist gleich wieder zu sehen, auch wenn Sie L.E.O. beenden. Unter einem Vollbild, bei gesperrtem PC und im Stromsparmodus steht er still.
+- **WhatsApp:** öffnet den Chat mit fertigem Text und schickt nach Ihrem Ja ab, wenn das Bedienen erlaubt ist. Sonst drücken Sie dort selbst auf Senden. „Gesendet“ sagt L.E.O. nur, wenn es den Text im Verlauf wiederfindet.
 
 ## Was auf dem PC nicht geht
 
 - SMS, FaceTime und Auflegen. Anrufe gehen an den Smartphone-Link, dort bestätigen Sie sie.
-- Kalender, Kontakte und Mails des PCs lesen. Leo führt eigene Termine und Kontakte, Mails öffnet es als Entwurf im Mailprogramm.
+- Kalender, Kontakte und Mails des PCs lesen. L.E.O. führt eigene Termine und Kontakte, Mails öffnet es als Entwurf im Mailprogramm.
 - Licht und Geräte. Kurzbefehle gibt es unter Windows nicht.
 - Andere Sprachen als Deutsch verstehen.
 - Programme bedienen, die mit Administratorrechten laufen, und die Sicherheitsabfrage von Windows.

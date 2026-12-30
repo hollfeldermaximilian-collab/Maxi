@@ -1,4 +1,4 @@
-# Leo für den Mac
+# L.E.O. für den Mac
 
 Die Fassung für den PC steht in [Windows](Windows/README.md).
 
@@ -26,13 +26,13 @@ Alles Erzeugte bleibt in `nativ/bau` und `nativ/fertig`.
 
 Vor dem ersten Öffnen in Xcode einmal `nativ/skripte/bausteine.sh` laufen lassen, sonst fehlt das Rechenwerk.
 
-Die fertige App lädt keine Modelle nach. Bietet Apple ein genaueres Sprachpaket fürs Gehör an, fragt Leo vorher.
+Die fertige App lädt keine Modelle nach. Bietet Apple ein genaueres Sprachpaket fürs Gehör an, fragt L.E.O. vorher.
 
 ## Private Testversion
 
 Der Ablauf auf GitHub baut die Mac-App, prüft sie und legt sie als verschlüsseltes `Leo-Testversion.dmg` ab. Das Kennwort steht nur als Chiffretext in den Anmerkungen des Laufs. Die App ist nicht von Apple beglaubigt, deshalb sperrt macOS sie beim ersten Mal:
 
-1. Leo in den Ordner Programme ziehen, doppelklicken, die Meldung mit „Fertig“ schließen.
+1. L.E.O. in den Ordner Programme ziehen, doppelklicken, die Meldung mit „Fertig“ schließen.
 2. Systemeinstellungen, „Datenschutz & Sicherheit“, unten bei „Sicherheit“ auf „Dennoch öffnen“ klicken. Der Knopf ist etwa eine Stunde da.
 3. Mit Touch ID oder Kennwort bestätigen.
 
@@ -40,37 +40,37 @@ Das ist je Fassung einmal nötig. Auch nach Mikrofon, Bildschirm und Bedienungsh
 
 ## Mac einrichten
 
-1. `nativ/fertig/Leo.app` in den Ordner Programme ziehen und öffnen. Von dort startet Leo mit dem Mac; abschalten lässt sich das in der Menüleiste.
-2. Leo fragt nach dem Mikrofon, womit es denken soll und nach einem Lied zum Hochfahren. Jede Frage lässt sich überspringen. Kalender, Kontakte und Mitteilungen kommen erst dran, wenn sie gebraucht werden, oder in den Einstellungen unter „Weitere Erlaubnisse“.
-3. Zum Denken nimmt Leo das Claude Code, das auf dem Mac angemeldet ist, oder einen eigenen API-Schlüssel. Der Schlüssel liegt im Schlüsselbund.
-4. Den Bildschirm sieht Leo nur auf Befehl. macOS fragt beim ersten Mal nach der Bildschirmaufnahme.
+1. `nativ/fertig/Leo.app` in den Ordner Programme ziehen und öffnen. Von dort startet L.E.O. mit dem Mac; abschalten lässt sich das in der Menüleiste.
+2. L.E.O. fragt nach dem Mikrofon, womit es denken soll und nach einem Lied zum Hochfahren. Jede Frage lässt sich überspringen. Kalender, Kontakte und Mitteilungen kommen erst dran, wenn sie gebraucht werden, oder in den Einstellungen unter „Weitere Erlaubnisse“.
+3. Zum Denken nimmt L.E.O. das Claude Code, das auf dem Mac angemeldet ist, oder einen eigenen API-Schlüssel. Der Schlüssel liegt im Schlüsselbund.
+4. Den Bildschirm sieht L.E.O. nur auf Befehl. macOS fragt beim ersten Mal nach der Bildschirmaufnahme.
 5. Fenster anordnen und den Bildschirm bedienen brauchen die Bedienungshilfen, Dateien ordnen den Zugriff auf Schreibtisch, Dokumente oder Downloads. Beides fragt macOS beim ersten Befehl.
 
 **Auf „Hey Leo“** erscheint das Hologramm in einer Ecke, auf dem Schirm mit dem Mauszeiger, und verschwindet nach dem Gespräch wieder. Vorgabe ist unten rechts; ändern lässt es sich in den Einstellungen oder durch Verschieben. War das große Fenster schon vorn, bleibt es.
 
-**Programme und Dateien**, nur auf Befehl: „Öffne Safari“, „Schließ Safari“, „Safari nach links“, „Was ist in der Zwischenablage?“, „Räum die Downloads auf“. Beim Ordnen zeigt Leo erst, was wohin käme, und wartet auf ein Ja. „Mach das rückgängig“ legt die Dateien zurück; geht das bei einer nicht, sagt Leo es. Leo löscht nie; höchstens legt es etwas nach einem Ja in den Papierkorb.
+**Programme und Dateien**, nur auf Befehl: „Öffne Safari“, „Schließ Safari“, „Safari nach links“, „Was ist in der Zwischenablage?“, „Räum die Downloads auf“. Beim Ordnen zeigt L.E.O. erst, was wohin käme, und wartet auf ein Ja. „Mach das rückgängig“ legt die Dateien zurück; geht das bei einer nicht, sagt L.E.O. es. L.E.O. löscht nie; höchstens legt es etwas nach einem Ja in den Papierkorb.
 
-**Bildschirm bedienen**, nur auf Befehl: „Übernimm meinen Bildschirm und öffne Bluetooth“, „Klick auf Anmelden“, „Scroll runter“, „Tipp da rein: …“, „Füll das Formular aus“, „Mach das für mich“. Solange Leo bedient, leuchtet ein Rahmen um den Bildschirm.
+**Bildschirm bedienen**, nur auf Befehl: „Übernimm meinen Bildschirm und öffne Bluetooth“, „Klick auf Anmelden“, „Scroll runter“, „Tipp da rein: …“, „Füll das Formular aus“, „Mach das für mich“. Solange L.E.O. bedient, leuchtet ein Rahmen um den Bildschirm.
 
-- **Anhalten:** Esc drücken, die Maus bewegen, irgendeine Taste drücken oder „Stopp“ sagen. Dann ist sofort Schluss, und Leo sagt, was bis dahin getan ist.
-- **Zwei Freigaben**, beide unter Systemeinstellungen, Datenschutz & Sicherheit: „Bedienungshilfen“ zum Klicken und Tippen, „Bildschirmaufnahme“ zum Hinsehen (danach Leo einmal neu starten). Für „Klick auf …“, „Scroll …“ und „Tipp …“ genügen die Bedienungshilfen. Einen Eintrag in den App-Angaben brauchen beide nicht.
+- **Anhalten:** Esc drücken, die Maus bewegen, irgendeine Taste drücken oder „Stopp“ sagen. Dann ist sofort Schluss, und L.E.O. sagt, was bis dahin getan ist.
+- **Zwei Freigaben**, beide unter Systemeinstellungen, Datenschutz & Sicherheit: „Bedienungshilfen“ zum Klicken und Tippen, „Bildschirmaufnahme“ zum Hinsehen (danach L.E.O. einmal neu starten). Für „Klick auf …“, „Scroll …“ und „Tipp …“ genügen die Bedienungshilfen. Einen Eintrag in den App-Angaben brauchen beide nicht.
 - **Fragt vorher:** Senden, Löschen, Veröffentlichen, Installieren, Schalter in den Systemeinstellungen. Ein Ja gilt für genau diesen einen Klick.
 - **Tut er nie:** kaufen, bezahlen, Kennwörter, PINs oder Kartendaten tippen, Bank- und Kennwortprogramme, Terminals und Abfragen des Systems bedienen, seine eigenen Freigaben ändern.
-- Bei längeren Aufträgen geht je Schritt ein Bild des Bildschirms an Claude. Fenster von Bank- und Kennwortprogrammen lässt Leo darauf weg. Höchstens 25 Schritte, dann hält er an.
+- Bei längeren Aufträgen geht je Schritt ein Bild des Bildschirms an Claude. Fenster von Bank- und Kennwortprogrammen lässt L.E.O. darauf weg. Höchstens 25 Schritte, dann hält er an.
 
-**Anrufen** geht über FaceTime oder, mit einem iPhone als Leitung, über das Telefonnetz. Dafür muss das iPhone Anrufe auf anderen Geräten erlauben. Den letzten Klick auf „Anrufen“ macht Leo nur mit den Bedienungshilfen, bei Notrufen nie.
+**Anrufen** geht über FaceTime oder, mit einem iPhone als Leitung, über das Telefonnetz. Dafür muss das iPhone Anrufe auf anderen Geräten erlauben. Den letzten Klick auf „Anrufen“ macht L.E.O. nur mit den Bedienungshilfen, bei Notrufen nie.
 
-**Auftaktlied:** Leo behält die ersten 20 Sekunden der gewählten Datei als eigene Kopie auf dem Gerät. Ohne Lied fährt Leo still hoch.
+**Auftaktlied:** L.E.O. behält die ersten 20 Sekunden der gewählten Datei als eigene Kopie auf dem Gerät. Ohne Lied fährt L.E.O. still hoch.
 
 ## Hören
 
 - **Bereit:** Der Ton bleibt auf dem Gerät. Ein kleiner Baustein ([`quelle/rufwort`](../quelle/rufwort/README.md)) achtet nur auf „Hey Leo“. Undeutliche Rufe prüft die Spracherkennung des Geräts am Text nach. Alles andere wird verworfen.
-- **Offen:** Im Gespräch hört Leo durchgehend zu, auch während er spricht.
+- **Offen:** Im Gespräch hört L.E.O. durchgehend zu, auch während er spricht.
 - **Stumm:** Das Mikrofon ist zu.
 
 ## Nur auf Befehl
 
-Aufträge nimmt Leo nur in der App an, nie über eine Adresse. Sonst könnte jede Webseite welche erteilen. Dass ein Anruf läuft oder eine Nachricht hinausging, sagt er nur, wenn er es beim System nachgesehen hat.
+Aufträge nimmt L.E.O. nur in der App an, nie über eine Adresse. Sonst könnte jede Webseite welche erteilen. Dass ein Anruf läuft oder eine Nachricht hinausging, sagt er nur, wenn er es beim System nachgesehen hat.
 
 ## Aufbau
 

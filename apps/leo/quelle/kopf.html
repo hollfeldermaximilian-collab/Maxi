@@ -21,7 +21,7 @@
 @supports(height:1dvh){:root{--vh:1dvh}}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-/* bis das Programm steht, bleibt es schwarz: Der Auftakt soll nicht über eine halbfertige Seite kommen */@media(min-height:320px){body:not([data-da])::after{content:"";position:fixed;inset:0;z-index:899;background:#050506}}
+/* bis das Programm steht, bleibt es schwarz: Der Auftakt soll nicht über eine halbfertige Seite kommen */@media(min-height:320px){body:not([data-da])::after{content:"";position:fixed;inset:0;z-index:899;background:#050506;animation:daweg 0s 7s forwards}}@keyframes daweg{to{visibility:hidden}}
 body{margin:0;background:var(--raum);color:var(--ink);font:400 17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;letter-spacing:-.011em;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}

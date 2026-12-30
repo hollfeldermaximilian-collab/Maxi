@@ -177,10 +177,10 @@ function tagStoff(){const J=jetzt(),T=tagNull(),L=lage(),keins=/Termin|Geburtsta
 /* kopf ersetzt den Gruß, etwa nach dem Auftakt */
 async function tagesText(sofort,kopf){const offen=sofort&&!kannHuelle('wetter.lesen')&&!wetterFrisch(),w=offen?'':await binnen(wetterTag(undefined,1),sofort?2500:7e3),J=jetzt(),f=feiertagAm(J),S=tagStoff(),{heute,faellig:F,geb}=S,s=[],n=S.neu.length;
  s.push(kopf||`${gruss()}${anrede()}, es ist ${J.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}${f?`, ${FNAME(f)}`:''}.`);if(w)s.push(w);
- s.push(heute.length?`Auf dem Plan ${heute.length===1?'steht':'stehen'} ${aufzaehl(heute.slice(0,3).map(mitZeit))}${heute.length>3?` und ${heute.length-3} weitere`:''}${S.eng?`, wobei sich ${S.eng[0].name} und ${S.eng[1].name} überschneiden`:''}.`:'Termine gibt es heute keine.');
- if(F.length)s.push(`Fällig ${F.length===1?'ist':'sind'} ${aufzaehl(F.slice(0,3).map(e=>e.text+(e.t<0?`, ${spaetS(e.d)}`:'')))}${F.length>3?` und ${F.length-3} weitere`:''}.`);
+ s.push(heute.length?`Heute auf dem Plan: ${aufzaehl(heute.slice(0,3).map(mitZeit))}${heute.length>3?`, dazu ${heute.length-3===1?'ein weiterer Eintrag':`${heute.length-3} weitere`}`:''}.${S.eng?` ${S.eng[0].name} und ${S.eng[1].name} überschneiden sich.`:''}`:'Heute stehen keine Termine an.');
+ for(const[k,l]of[['Überfällig',F.filter(e=>e.t<0)],['Heute fällig',F.filter(e=>e.t>=0)]])if(l.length)s.push(`${k}: ${aufzaehl(l.slice(0,3).map(e=>e.text+(e.t<0?`, ${e.t===-1?'seit gestern':`seit ${-e.t} Tagen`}`:'')))}${l.length>3?`, dazu ${l.length-3===1?'ein weiterer Punkt':`${l.length-3} weitere`}`:''}.`);
  if(geb.length)s.push(`${aufzaehl(geb.slice(0,3).map(g=>g[0]))} ${geb.length===1?'hat':'haben'} ${geb.every(g=>!g[1])?'heute':geb.every(g=>g[1])?'morgen':'heute und morgen'} Geburtstag.`);
- if(!heute.length&&S.morgen.length)s.push(`Morgen beginnt es mit ${mitZeit(S.morgen[0])}.`);else if(!F.length&&S.bald.length)s.push(`${gross(sagTag(S.bald[0].d))} fällig: ${S.bald[0].text}.`);
+ if(!heute.length&&S.morgen.length)s.push(`Der erste Termin morgen: ${mitZeit(S.morgen[0])}.`);else if(!F.length&&S.bald.length)s.push(`${gross(sagTag(S.bald[0].d))} fällig: ${S.bald[0].text}.`);
  if(n)s.push(n===1?'Eine Mitteilung ist neu.':`${n} Mitteilungen sind neu.`);
  return{text:s.slice(0,5).join(' '),wetter:w&&wetterMerk?.d||null,offen:offen&&!!hierOrt()}}
 /* dazu das Bild: die Wetterkarte in der Mitte, Kalender und Heute wichtig leuchten auf */

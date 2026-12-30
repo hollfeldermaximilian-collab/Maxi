@@ -7,7 +7,7 @@ if(/[?&]hintergrund=\d/.test(location.search)){self.__wand=(()=>{
  const Q=new URLSearchParams(location.search),NR=+Q.get('hintergrund')||0,VON=Math.max(1,+Q.get('von')||1),HAUPT=Q.get('haupt')==='1',MOTIVE=['kern','seide','erde','gebirge','glas'],T=Math.PI*2,klemm=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
  const lies=(k,v)=>{try{return JSON.parse(localStorage.getItem('ion.'+k))??v}catch{return v}},leg=(k,v)=>{try{localStorage.setItem('ion.'+k,JSON.stringify(v))}catch{}};
  const W={nr:NR,von:VON,z:'ruhe',pegel:0,kraft:0,laut:0,ruhe:false,bilder:0,motiv:'',grund:''};
- document.body.replaceChildren();document.body.removeAttribute('data-z');document.head.append(Object.assign(document.createElement('style'),{textContent:'html,body{margin:0;height:100%;overflow:hidden;background:#050506;cursor:default}#wand{position:fixed;inset:0;width:100%;height:100%;display:block}'}));
+ document.body.replaceChildren();document.body.removeAttribute('data-z');document.body.dataset.da='1';document.head.append(Object.assign(document.createElement('style'),{textContent:'html,body{margin:0;height:100%;overflow:hidden;background:#050506;cursor:default}#wand{position:fixed;inset:0;width:100%;height:100%;display:block}'}));
  const c=Object.assign(document.createElement('canvas'),{id:'wand'});document.body.append(c);
 
  /* Wer steht wo? Der Hauptbildschirm trägt sich ein, die anderen lesen es. */

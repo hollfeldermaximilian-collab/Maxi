@@ -20,7 +20,7 @@ in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`,
  /* Seide: ein weich gefaltetes Lichttuch. Jede Falte hat eine helle Kante und läuft nach einer Seite ins Schwarz aus. */
  SEIDE=KOPF+`out vec4 f;
 float falte(float w,float b){float s=smoothstep(-.09*b,.13*b,w),u=max(w,0.)/b;return s*exp(-u*1.75)*(1.+.30*sin(u*15.+.6)*exp(-u*1.2)*smoothstep(.12,.5,u));}
-void main(){vec2 p=(gl_FragCoord.xy/R.zw*2.-1.)*vec2(R.x/R.y,1.);float m=max(R.x/R.y,1.),t=B.x;vec2 q=p/vec2(mix(1.,m*.62,.9),1.);
+void main(){vec2 p=(gl_FragCoord.xy/R.zw*2.-1.)*vec2(R.x/R.y,1.);float m=max(R.x/R.y,1.),t=B.x;vec2 q=p*mix(1.6,1.,smoothstep(.5,1.1,R.x/R.y))/vec2(mix(1.,m*.62,.9),1.);
 float a=.62*sin(q.x*1.15+t*.31)+.26*sin(q.x*2.3-t*.43+1.7)+.10*sin(q.x*4.1+t*.52+.6),c=.5*sin(q.x*1.5-t*.27+2.4)+.3*sin(q.x*2.05+t*.36),d=.55*sin(q.x*.9+t*.22+4.1)-.24*sin(q.x*2.9-t*.4);
 float dicke=.34+.2*sin(q.x*1.3-t*.33+.8),l=0.;
 l+=1.00*falte(q.y-a*.62+.06,dicke)*(.55+.45*sin(q.x*1.9+t*.5+1.));
@@ -30,7 +30,7 @@ l+=.42*falte(-(q.y+a*.5+.34),dicke*1.5)*(.5+.5*sin(q.x*1.1+t*.3+3.));
 /* das Licht breitet sich vom Punkt in der Mitte aus */
 float r=length(p*vec2(1./m*1.05,.92)),raus=1.-smoothstep(E.y*.55,E.y+.02,r),kern=exp(-r*r*mix(26.,3.2,clamp(E.y*.8,0.,1.)));
 float rand=1.-smoothstep(.35,1.18,r);
-vec3 kalt=vec3(.50,.66,.92),weiss=vec3(1.,.99,.97);float hell=l*raus*rand*E.x;
+vec3 kalt=vec3(.50,.66,.92),weiss=vec3(1.,.99,.97);float hell=l*raus*rand*E.x;hell=hell/(1.+.62*hell*hell);
 vec3 k=mix(kalt*.62,weiss,smoothstep(.10,.85,hell))*hell*1.25;
 k+=mix(kalt,weiss,.45)*kern*E.z;f=vec4(k,1.);}`,
  /* Glas: Abstand zu den Buchstaben, daraus Wölbung, Brechung, Lichtkante */
@@ -53,6 +53,8 @@ vec3 raum(vec3 n){float w=.35*sin(T*.55),a=smoothstep(.55,.98,dot(n,normalize(ve
 void main(){vec2 x=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),u=gl_FragCoord.xy/R.xy;vec3 grund=licht(u,0.);float deck=1.-E.w;
 vec2 p=(x-N.xy)*vec2(1.,-1.)/N.z;vec3 k=grund;float px=1.2/N.z;
 if(N.w>-9.&&abs(p.x)<4.2&&abs(p.y)<2.4){vec3 q,m;form(p,q,m);float d=-m.x;
+ /* unter dem Namen wird es ruhig, dort stehen gleich die drei Worte */
+ k*=1.-M*exp(-pow((p.y+.90)/.36,2.)-pow(p.x/1.9,4.));
  /* Auftritt: das Licht zieht von links nach rechts hindurch und lässt Glas zurück */
  float front=N.w-p.x-.18*p.y,da=smoothstep(-.02,.5,front),heiss=exp(-abs(front-.30)*5.5)*step(-.4,front);
  /* Zerfall: das Licht zieht noch einmal hindurch, dahinter wird das Glas zu Staub */
@@ -85,7 +87,7 @@ precision highp float;in vec4 c;out vec4 f;void main(){vec2 p=gl_PointCoord*2.-1
  const tiefe=g.getExtension('EXT_color_buffer_float')||g.getExtension('EXT_color_buffer_half_float'),bild=g.createTexture(),ziel=g.createFramebuffer();let sw=0,sh=0;
  const stoff=(w,h)=>{sw=w;sh=h;g.bindTexture(g.TEXTURE_2D,bild);if(tiefe)g.texImage2D(g.TEXTURE_2D,0,g.RGBA16F,w,h,0,g.RGBA,g.HALF_FLOAT,null);else g.texImage2D(g.TEXTURE_2D,0,g.RGBA8,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);g.bindFramebuffer(g.FRAMEBUFFER,ziel);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,bild,0)};
  const teil=(t,a,b)=>klemm((t-a)/(b-a)),weich=x=>x*x*(3-2*x),aus=x=>1-(1-x)**3,schlag=(t,s,ab)=>t<s?0:Math.min(1,(t-s)/.05)*Math.exp(-(t-s)*ab);
- const M=AUF.mass={bilder:0,zeiten:[],D:0};let W=0,H=0,D=0,grob=1,zuvor=0,punkte=null,fort=false,flug=0,tAlt=0;
+ const M=AUF.mass={bilder:0,zeiten:[],D:0};let W=0,H=0,D=0,grob=1,zuvor=0,seit=0,geprueft=0,punkte=null,fort=false,flug=0,tAlt=0;
  const messe=()=>{const w=innerWidth,h=innerHeight;if(w===W&&h===H)return;W=w;H=h;let d=Math.min(devicePixelRatio||1,2);while(W*H*d*d>5.2e6)d*=.95;setzeD(d*grob)},setzeD=d=>{D=M.D=d;leinwand.width=Math.round(W*d);leinwand.height=Math.round(H*d);const l=Math.sqrt(1.5e5/(W*H));stoff(Math.max(64,Math.round(W*l)),Math.max(64,Math.round(H*l)))};
  const gem=(p,v)=>{g.useProgram(p.p);const u=p.u;for(const n in v)if(u[n])typeof v[n]==='number'?g.uniform1f(u[n],v[n]):g.uniform4f(u[n],...v[n])},
   flaeche=p=>{const l=g.getAttribLocation(p.p,'p');g.bindBuffer(g.ARRAY_BUFFER,ecke);g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);g.drawArrays(g.TRIANGLES,0,3);g.disableVertexAttribArray(l)};
@@ -94,14 +96,14 @@ precision highp float;in vec4 c;out vec4 f;void main(){vec2 p=gl_PointCoord*2.-1
  leinwand.addEventListener('webglcontextlost',e=>{e.preventDefault();fort=true});
  const mal=(t,warte)=>{if(fort)return;messe();const jetzt=performance.now();if(zuvor){const d=jetzt-zuvor;M.bilder++;M.zeiten.push(d);
    /* zu langsam: gröber rechnen, das Bild bleibt dasselbe */
-   if(M.bilder===20||M.bilder===50||M.bilder===90){const l=M.zeiten.slice(-15).sort((a,b)=>a-b)[7];if(l>21&&grob>.4){grob*=.66;setzeD(D*.66)}}}zuvor=jetzt;
+   if(++seit>17&&jetzt-geprueft>600){seit=0;geprueft=jetzt;const l=M.zeiten.slice(-15).sort((a,b)=>a-b)[7];if(l>21&&grob>.4){grob*=.66;setzeD(D*.66)}}}zuvor=jetzt;
   const S=AUFTAKTSCHLAG,o=ort(),h=o.h*D,N=[o.x*D,o.y*D,h*(1+.035*Math.exp(-Math.max(0,t-S[1])*2.4)+.012*Math.max(0,t-S[1])/4.8),-99];
   /* das Licht: Glimmen, Aufgehen, Atem in der Pause, wieder heller mit jedem Einsatz, am Ende hinaus */
   const kick=1.35*schlag(t,S[0],1.25)+.85*schlag(t,S[1],1.5)+.5*schlag(t,S[2],2)+.5*schlag(t,S[3],2)+.62*schlag(t,S[4],2.2)+.7*schlag(t,S[5],3),ende=1-weich(teil(t,S[5]+.05,8.45)),grund=warte?.30+.05*Math.sin(t*1.1):.62*aus(teil(t,S[0],S[0]+.45))-.26*weich(teil(t,1.5,2.5))+.34*weich(teil(t,2.75,3.2));
   const staerke=(grund+.78*kick)*ende,weit=warte?1.15:t<S[0]?0:.12+2.1*aus(teil(t,S[0],S[0]+1.15)),mitte=(warte?.05:t<S[0]?.20*weich(teil(t,.05,S[0]))*(1+.6*teil(t,.55,S[0])):.20*Math.exp(-(t-S[0])*2.2)+.02)*ende;
   const dt=klemm(t-tAlt,0,.1);tAlt=t;flug+=dt*(.8+2.4*kick);
   if(t>S[1]-.12&&!warte)N[3]=-2.35+5.4*weich(teil(t,S[1]-.12,S[1]+1.05));
-  const zer=teil(t,S[5],S[5]+.72),offen=weich(teil(t,S[5]+.05,8.5)),E=[staerke,weit,mitte,offen],R=[W*D,H*D,sw,sh],B=[7+flug,schlag(t,S[2],2.1),schlag(t,S[3],2.1),schlag(t,S[4],2.1)],v={R,E,N,B,T:t,Z:zer};
+  const zer=teil(t,S[5],S[5]+.72),offen=weich(teil(t,S[5]+.05,8.5)),E=[staerke,weit,mitte,offen],R=[W*D,H*D,sw,sh],B=[7+flug,schlag(t,S[2],2.1),schlag(t,S[3],2.1),schlag(t,S[4],2.1)],v={R,E,N,B,T:t,Z:zer,M:warte?0:.86*weich(teil(t,S[2]-.7,S[2]-.05))*(1-weich(teil(t,S[5],S[5]+.4)))};
   g.disable(g.BLEND);g.bindFramebuffer(g.FRAMEBUFFER,ziel);g.viewport(0,0,sw,sh);gem(seide,v);flaeche(seide);g.bindTexture(g.TEXTURE_2D,bild);g.generateMipmap(g.TEXTURE_2D);
   g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,W*D,H*D);gem(glas,v);g.uniform1i(glas.u.S,0);flaeche(glas);
   if(t>=S[5]&&!warte){punkte??=punkteDa();const p=punkte;KERN.orte(p.z,p.n);g.enable(g.BLEND);g.blendFuncSeparate(g.ONE,g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA);gem(punkt,{...v,P:[t-S[5],1-weich(teil(t,8.72,8.92)),0,D]});[['a',2],['z',4],['w',4]].forEach(([k,w],i)=>{const l=g.getAttribLocation(punkt.p,k);g.bindBuffer(g.ARRAY_BUFFER,p.b[i]);if(i===1)g.bufferSubData(g.ARRAY_BUFFER,0,p.z);g.enableVertexAttribArray(l);g.vertexAttribPointer(l,w,g.FLOAT,false,0,0)});g.drawArrays(g.POINTS,0,p.n);for(const k of['a','z','w'])g.disableVertexAttribArray(g.getAttribLocation(punkt.p,k))}};
