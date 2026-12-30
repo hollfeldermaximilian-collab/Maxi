@@ -29,7 +29,7 @@ public enum Rufwort {
     /// Steht der Ruf irgendwo im Text? Nur fragen, wenn schon feststeht, dass er gefallen ist oder sein könnte.
     public static func enthalten(_ text: String) -> Bool { irgendwo.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)) != nil }
 
-    private static let anklang = try! NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}])(?:\(anrede)|h[aei]+[a-zäöü]?|\(verhoert))(?![\\p{L}\\p{N}])", options: [.caseInsensitive])
+    private static let anklang = try! NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}])(?:\(anrede)|ha+i?|he+[iy]?|hi+|\(verhoert))(?![\\p{L}\\p{N}])", options: [.caseInsensitive])
     /// Läuft gerade ein anderer Satz, etwa im Fernsehen, und klingt nichts am Ende nach einem Ruf? Dann hat sich der Baustein wohl verhört.
     /// Gerufen wird fast immer nach einer Pause, also am Anfang; dort und bei zwei, drei Wörtern gilt der Baustein allein.
     public static func mitten(_ text: String) -> Bool {
