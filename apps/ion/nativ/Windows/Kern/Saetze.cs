@@ -71,7 +71,9 @@ public static class Saetze
                 int letzte(Func<int, bool> f) { for (var p = i - 1; p >= ab; p--) if (f(p)) return p; return -1; }
                 string wort(int p) { var e = p + 1; while (e < i && !Leer(z[e])) e++; return z[(p + 1)..e]; }
                 string davor(int p) { var a = p; while (a > von && !Leer(z[a - 1])) a--; return z[a..p]; }
-                var t = letzte(p => ",;:–".Contains(z[p]) && p + 1 < z.Length && Leer(z[p + 1]) || "，、；：".Contains(z[p]));
+                // Ein einzelnes Wort zwischen zwei Kommas, etwa die Anrede, bleibt am Satzteil davor.
+                bool allein(int p) { var a = p + 1; while (a < z.Length && Leer(z[a])) a++; var e = a; while (e < z.Length && !Leer(z[e])) e++; return e == a || ",;.!?".Contains(z[e - 1]); }
+                var t = letzte(p => ",;:–".Contains(z[p]) && p + 1 < z.Length && Leer(z[p + 1]) && !allein(p) || "，、；：".Contains(z[p]));
                 if (t >= 0) { nimm(t + 1); continue; }
                 // „und danach“ bleibt zusammen.
                 t = letzte(p => Leer(z[p]) && bindewort.Contains(wort(p)) && !bindewort.Contains(davor(p)));
