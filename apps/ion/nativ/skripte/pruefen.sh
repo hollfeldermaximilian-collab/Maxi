@@ -5,6 +5,7 @@ emulate -R zsh
 setopt no_unset pipe_fail
 cd -- "${0:A:h:h}" || exit 1
 integer schlecht=0
+. skripte/ansage.zsh
 
 # Schnittstellen nachsehen, die sich nur auf einem Mac nachlesen lassen: Rahmenwerk, Suchwort.
 auszug() {
@@ -26,15 +27,23 @@ bild() { # Datei, Name
   sips -Z 900 -s format jpeg -s formatOptions 55 $1 --out $aus/klein-$2.jpg > /dev/null 2>&1 && print "BILD $2 $(base64 -i $aus/klein-$2.jpg | tr -d '\n')"
 }
 
-for t in ${=TEILE:-mac iphone}; do skripte/bauen.sh $t || schlecht=1; done
-
 # Mac: Prüffassung laufen lassen und dabei den ganzen Schirm fotografieren.
 ION_FOTOS=$PWD/skripte/fotos.sh skripte/bauen.sh selbsttest || schlecht=1
 for f in bau/selbsttest/*.png(N); do bild $f mac-${f:t:r}; done
 [[ -s bau/selbsttest/stimme.wav ]] && cp bau/selbsttest/stimme.wav $aus/
+# Das Wichtigste auch in die Anmerkungen des Laufs: Zahlen, Hinweise und Fehler, dazu Abrufe, Rechenzeit und Last.
+for n in 1 2; do
+  lauf=bau/selbsttest/lauf$n.txt
+  [[ -s $lauf ]] || { ansage ion-selbsttest-$n "Kein Ergebnis."; continue }
+  ansage ion-selbsttest-$n "$(grep -c '^gut ' $lauf) gut, $(grep -c '^hinw' $lauf) Hinweise, $(grep -c '^FEHL' $lauf) Fehler
+$(grep -E '^(hinw|FEHL|gut   (Netz|Rechnet|Last))' $lauf | cut -c1-300)"
+done
+
+for t in ${=TEILE:-mac iphone}; do skripte/bauen.sh $t || schlecht=1; done
 
 # iPhone: im Simulator starten, einmal frisch, einmal eingerichtet.
 app=bau/xcode/Build/Products/Debug-iphonesimulator/Ion.app
+typeset -a iphone
 if [[ -d $app ]]; then
   geraet=$(xcrun simctl list devices available -j | python3 -c '
 import json,sys,re
@@ -49,11 +58,15 @@ print(max(l)[2] if l else "")')
       xcrun simctl launch --terminate-running-process $geraet app.ion.iphone $zusatz > bau/start.txt 2>&1 || { schlecht=1; print "FEHLER  iPhone-App startet nicht ($wie)"; tail -3 bau/start.txt }
       sleep 14
       pid=$(sed -nE 's/^app\.ion\.iphone: ([0-9]+)$/\1/p' bau/start.txt)
-      if [[ -n $pid ]] && kill -0 $pid 2>/dev/null; then print "gut     iPhone-App läuft nach 14 s ($wie)"; else schlecht=1; print "FEHLER  iPhone-App ist nicht mehr da ($wie)"; fi
+      if [[ -n $pid ]] && kill -0 $pid 2>/dev/null; then print "gut     iPhone-App läuft nach 14 s ($wie)"; iphone+=("$wie läuft"); else schlecht=1; print "FEHLER  iPhone-App ist nicht mehr da ($wie)"; iphone+=("$wie abgestürzt"); fi
       xcrun simctl io $geraet screenshot bau/iphone-$wie.png > /dev/null 2>&1
       bild bau/iphone-$wie.png iphone-$wie
     done
     for f in ~/Library/Logs/DiagnosticReports/Ion*.ips(N); do print "== Absturz"; head -c 6000 $f | grep -vE '"(crashReporterKey|deviceIdentifierForVendor|bootSessionUUID|sleepWakeUUID)"' | cut -c1-200 | head -60; done
   else print "Kein iPhone-Simulator auf diesem Mac"; fi
 fi
+satz="Alles gut."
+(( schlecht )) && satz="Es gab Fehler, siehe Protokoll."
+(( $#iphone )) || iphone=("nicht gestartet")
+ansage ion-pruefung "$satz iPhone-App im Simulator: ${(j:, :)iphone}."
 exit $schlecht

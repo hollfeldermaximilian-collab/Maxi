@@ -17,10 +17,21 @@ enum Erkennung {
 
     /// - Parameters:
     ///   - nurHier: nichts darf das Gerät verlassen; geht das nicht, gibt es keine Erkennung.
-    ///   - besser: Das Sprachpaket der neuen Erkennung ist da, ein zweiter Aufruf liefert sie. Bis dahin arbeitet die ältere.
-    static func waehle(_ sprache: String, nurHier: Bool, besser: @escaping @Sendable () -> Void, _ melde: @escaping Melder) async -> (any Erkenner)? {
-        if #available(macOS 26, iOS 26, *), let e = await Satzerkenner.baue(sprache, besser: besser, melde) { return e }
+    /// Fehlt der neuen Erkennung das Sprachpaket, arbeitet die ältere. Geladen wird es nur auf ein Ja hin, siehe `lade`.
+    static func waehle(_ sprache: String, nurHier: Bool, _ melde: @escaping Melder) async -> (any Erkenner)? {
+        if #available(macOS 26, iOS 26, *), let e = await Satzerkenner.baue(sprache, melde) { return e }
         return Alterkenner(sprache, nurHier: nurHier, melde)
+    }
+
+    /// `da`, `fehlt` oder `keins`: Gibt es für diese Sprache ein Sprachpaket von Apple, und liegt es auf dem Gerät?
+    static func paket(_ sprache: String) async -> String {
+        if #available(macOS 26, iOS 26, *) { return await Satzerkenner.paket(sprache) }
+        return "keins"
+    }
+    /// Lädt das Sprachpaket von Apple. Nur rufen, wenn der Nutzer gerade Ja gesagt hat.
+    static func lade(_ sprache: String) async throws {
+        guard #available(macOS 26, iOS 26, *) else { throw IonFehler.nichtDa("Dieses System kennt das Sprachpaket nicht.") }
+        try await Satzerkenner.lade(sprache)
     }
 }
 
@@ -91,17 +102,12 @@ final class Satzerkenner: Erkenner, @unchecked Sendable {
     private var vorrat: Task<Lauf, Error>?
 
     /// nil, wenn dieses Gerät oder diese Sprache nicht unterstützt wird oder das Sprachpaket erst geladen werden muss.
-    static func baue(_ sprache: String, besser: @escaping @Sendable () -> Void, _ melde: @escaping Erkennung.Melder) async -> Satzerkenner? {
-        guard SpeechTranscriber.isAvailable, let l = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: sprache)) else { return nil }
+    static func baue(_ sprache: String, _ melde: @escaping Erkennung.Melder) async -> Satzerkenner? {
+        guard let l = await ort(sprache) else { return nil }
         let t = schreiber(l)
         do {
-            // Das Sprachpaket kommt einmal von Apple und bleibt dann auf dem Gerät.
-            if let r = try await AssetInventory.assetInstallationRequest(supporting: [t]) {
-                Task.detached(priority: .utility) {
-                    do { try await r.downloadAndInstall(); besser() } catch { protokoll.error("Sprachpaket: \(error.localizedDescription, privacy: .public)") }
-                }
-                return nil
-            }
+            // Eine Anfrage heißt: Da wäre noch etwas zu laden. Hier wird sie nur erkannt, nie ausgeführt.
+            if try await AssetInventory.assetInstallationRequest(supporting: [t]) != nil { return nil }
         } catch {
             protokoll.error("Sprachpaket: \(error.localizedDescription, privacy: .public)")
             return nil
@@ -110,6 +116,22 @@ final class Satzerkenner: Erkenner, @unchecked Sendable {
         let e = Satzerkenner(l, f, melde)
         e.fuelleVorrat()
         return e
+    }
+    private static func ort(_ sprache: String) async -> Locale? {
+        guard SpeechTranscriber.isAvailable else { return nil }
+        return await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: sprache))
+    }
+    static func paket(_ sprache: String) async -> String {
+        guard let l = await ort(sprache) else { return "keins" }
+        do { return try await AssetInventory.assetInstallationRequest(supporting: [schreiber(l)]) == nil ? "da" : "fehlt" } catch { return "keins" }
+    }
+    static func lade(_ sprache: String) async throws {
+        guard let l = await ort(sprache) else { throw IonFehler.nichtDa("Für diese Sprache gibt es auf diesem Gerät kein Sprachpaket.") }
+        guard let r = try await AssetInventory.assetInstallationRequest(supporting: [schreiber(l)]) else { return }
+        do { try await r.downloadAndInstall() } catch {
+            protokoll.error("Sprachpaket: \(error.localizedDescription, privacy: .public)")
+            throw IonFehler.fehler("Das Sprachpaket ließ sich nicht laden. Es bleibt alles, wie es war.")
+        }
     }
     private init(_ l: Locale, _ f: AVAudioFormat, _ m: @escaping Erkennung.Melder) { sprache = l; form = f; melde = m }
 

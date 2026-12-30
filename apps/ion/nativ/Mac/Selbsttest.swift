@@ -5,9 +5,9 @@ import IonGeraet
 import IonKern
 import WebKit
 
-/// Prüffassung der Mac-App: `Ion --selbsttest <Ordner> [--fotos]`. Sie sieht nach, ob Seite, Brücke, Fenster und Stimme zusammenspielen,
+/// Prüffassung der Mac-App: `Ion --selbsttest <Ordner> [--fotos] [--netz]`. Sie sieht nach, ob Seite, Brücke, Fenster und Stimme zusammenspielen,
 /// schreibt `ergebnis<Lauf>.json` und Bilder der eigenen Seite in den Ordner und beendet sich.
-/// Alles, was nach außen ginge oder um Erlaubnis bäte, ist hier abgeschaltet.
+/// Alles, was nach außen ginge oder um Erlaubnis bäte, ist hier abgeschaltet. Nur `--netz` ruft öffentliche Bilder und Wetter ab, wie es die Oberfläche tut.
 @MainActor
 enum Selbsttest {
     static let ordner: URL = {
@@ -82,7 +82,7 @@ enum Selbsttest {
 
             // Brücke
             let kann = (await js("return [...__ionHuelle.kann]") as? [String]) ?? []
-            let soll = ["ablage.setze", "abgleich.stand", "adresse.oeffnen", "anmeldung.start", "bildschirm.sehen", "bildschirm.vorne", "datei.oeffnen", "datei.suchen", "erinnerungen.anlegen", "erinnerungen.erledigen", "erinnerungen.lesen", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "mail.entwurf", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "programm.fenster", "programm.offen", "programm.oeffnen", "programm.schliessen", "programm.vorn", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zwischenablage.lesen", "zwischenablage.schreiben"]
+            let soll = ["ablage.setze", "abgleich.stand", "adresse.oeffnen", "anmeldung.start", "bildschirm.sehen", "bildschirm.vorne", "datei.oeffnen", "datei.suchen", "erinnerungen.anlegen", "erinnerungen.erledigen", "erinnerungen.lesen", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "mail.entwurf", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "programm.fenster", "programm.offen", "programm.oeffnen", "programm.schliessen", "programm.vorn", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zwischenablage.lesen", "zwischenablage.schreiben"]
             punkt("Alle Aufrufe der Absprachen sind da", soll.allSatisfy(kann.contains), soll.filter { !kann.contains($0) }.joined(separator: " "))
             punkt("Home fehlt auf dem Mac", !kann.contains { $0.hasPrefix("haus.") })
             punkt("Aufruf und Antwort", (await js("const s=await __ionHuelle.tu('system.stand');return typeof s.netz==='string'&&Array.isArray(s.kopfhoerer)")) as? Bool == true)
@@ -139,6 +139,8 @@ enum Selbsttest {
             await bild(l, s, "gross")
             await klicks(l, js, zahlen)
             if fotos { await leihgabe(l, s, js, warte) }
+
+            if CommandLine.arguments.contains("--netz") { await netz(js) }
 
             // Last in Ruhe
             let last = await verbrauch(s)
@@ -205,6 +207,28 @@ enum Selbsttest {
         punkt("und kehrt ins Fenster zurück, ohne es nach vorn zu holen", await warte(14) { !f.klein.isVisible && s.ansicht.window === f.gross } && f.form == .gross && f.gross.isVisible && !NSApp.isActive)
         f.zeige(.gross)
         _ = await warte(3) { f.gross.isKeyWindow }
+    }
+
+    /// Je ein echter Abruf bei den Diensten, von denen die Oberfläche lebt. Lehnt ein Dienst den Rechner ab, ist das ein Hinweis; kommt die Seite gar nicht hinaus, ein Fehler.
+    private static func netz(_ js: (String) async -> Any?) async {
+        let l = await js("""
+        const zu=[],merke=e=>zu.push(e.blockedURI);addEventListener('securitypolicyviolation',merke);
+        const wiki=(h,q)=>`https://${h}/w/api.php?format=json&formatversion=2&origin=*&${q}`;
+        const hole=async(name,adresse,sieh)=>{let w='';for(let i=0;i<2;i++){const a=performance.now();try{
+          const r=await fetch(adresse,{signal:AbortSignal.timeout(15000)});if(!r.ok)return[name,'abgelehnt','Antwort '+r.status];
+          const t=await sieh(await r.json());return[name,t?'gut':'leer',(t||'')+', '+Math.round(performance.now()-a)+' ms']}catch(e){w=e.name+': '+e.message}}return[name,'fehl',w]};
+        const bild=u=>new Promise((ja,nein)=>{const b=new Image;b.crossOrigin='anonymous';b.onerror=()=>nein(Error('Bild lädt nicht'));
+          b.onload=()=>{const c=document.createElement('canvas');c.width=c.height=8;const x=c.getContext('2d');x.drawImage(b,0,0,8,8);try{x.getImageData(0,0,1,1);ja(b.naturalWidth+' × '+b.naturalHeight)}catch(e){nein(e)}};b.src=u});
+        let vorschau='';const l=[];
+        l.push(await hole('de.wikipedia.org',wiki('de.wikipedia.org','action=query&titles=Berlin&prop=pageimages&piprop=thumbnail&pithumbsize=330'),j=>{vorschau=j.query?.pages?.[0]?.thumbnail?.source||'';return vorschau&&'Titelbild gefunden'}));
+        l.push(['Bild von upload.wikimedia.org',...(vorschau?await bild(vorschau).then(t=>['gut',t],e=>['fehl',e.message]):['leer','keine Adresse'])]);
+        l.push(await hole('commons.wikimedia.org',wiki('commons.wikimedia.org','action=query&titles=File:Flag_of_Germany.svg&prop=imageinfo&iiprop=url&iiurlwidth=120'),j=>j.query?.pages?.[0]?.imageinfo?.[0]?.thumburl&&'Datei gefunden'));
+        l.push(await hole('www.wikidata.org',wiki('www.wikidata.org','action=wbsearchentities&search=Berlin&language=de'),j=>j.search?.length&&j.search.length+' Treffer'));
+        l.push(await hole('api.open-meteo.com','https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m',j=>typeof j.current?.temperature_2m==='number'&&'Temperatur da'));
+        removeEventListener('securitypolicyviolation',merke);if(zu.length)l.push(['Regeln der Seite','fehl','gesperrt: '+zu.join(' ')]);return l
+        """) as? [[String]] ?? []
+        punkt("Netz: Abrufe liefen", l.count >= 5, l.count)
+        for z in l where z.count == 3 { punkt("Netz: \(z[0])", z[1] == "gut", "\(z[1]), \(z[2])", streng: z[1] == "fehl") }
     }
 
     private static func verbrauch(_ s: Seite) async -> String {

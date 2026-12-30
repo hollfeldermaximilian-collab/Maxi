@@ -9,6 +9,7 @@ public final class Ohr {
     public private(set) var modus: Ohrmodus
     /// Die Seite möchte gerade alles hören: nach einem Ruf, einem Tipp aufs Mikrofon, einer Rückfrage.
     private var auf = false
+    private var laedt = false
     private var sprache = "de-DE"
     /// Bis dahin bleibt die Gesprächslage stehen, damit nicht nach jedem Satz umgebaut wird.
     private var lageBis = Date.distantPast
@@ -81,6 +82,19 @@ public final class Ohr {
             return ["an": .ja(immer)]
         }
         #endif
+        // Das Sprachpaket von Apple hört genauer. Es kommt nur, wenn der Nutzer es will: `laden` schickt die Seite erst nach einem Ja.
+        h.biete("ohr.paket") { [self] a in
+            let s = a.feld("sprache") ?? "de-DE"
+            if laedt { return ["stand": "laedt"] }
+            if a["laden"].alsJa == true {
+                laedt = true
+                defer { laedt = false }
+                try await Erkennung.lade(s)
+                erneuere()
+            }
+            let stand = await Erkennung.paket(s)
+            return ["stand": .text(stand)]
+        }
         h.biete("ohr.zu") { [self] _ in
             auf = false
             sprache = "de-DE"
@@ -168,7 +182,7 @@ public final class Ohr {
         erkennung = was
         bau?.cancel()
         bau = Task { [weak self] in
-            let e = await Erkennung.waehle(s, nurHier: !fern, besser: { Task { @MainActor in self?.erneuere() } }) { n, t, f in Task { @MainActor in self?.hoerte(n, t, f) } }
+            let e = await Erkennung.waehle(s, nurHier: !fern) { n, t, f in Task { @MainActor in self?.hoerte(n, t, f) } }
             guard let self, !Task.isCancelled, self.erkennung == was else { return }
             self.werk.aufnahme.erkenner = e
             if e == nil, self.nurFern.insert(s).inserted {

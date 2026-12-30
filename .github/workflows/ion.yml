@@ -1,14 +1,16 @@
 # Ion für Mac und iPhone: Logik auf Linux prüfen, beide Apps auf einem Mac bauen, starten und fotografieren.
-# Nichts davon wird signiert, hochgeladen oder an einen echten Dienst geschickt. Anleitung: apps/ion/nativ/README.md
+# Nichts davon geht an Apple oder einen echten Dienst. Anleitung: apps/ion/nativ/README.md
+#
+# Die Mac-App hängt als „Ion-Testversion“ am Lauf: ein mit AES-256 verschlüsseltes Abbild, denn Anhänge eines öffentlichen Repos kann jeder laden.
+# Das Kennwort steht nur verschlüsselt in den Anmerkungen (apps/ion/nativ/skripte/liefern.sh).
 name: Ion
 
 on:
   push:
     paths:
       - "apps/ion/nativ/**"
-      - "apps/ion/quelle/js/**"
-      - "apps/ion/quelle/kopf.html"
-      - "apps/ion/quelle/bau.py"
+      - "apps/ion/quelle/**"
+      - "!apps/ion/quelle/test/**"
       - ".github/workflows/ion.yml"
   workflow_dispatch:
 
@@ -39,7 +41,11 @@ jobs:
       matrix:
         mac: [macos-26-intel, macos-15-intel, macos-26, macos-15]
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 75
+    timeout-minutes: 90
+    env:
+      # Große Bausteine holt nur dieser Rechner, und er wird danach weggeworfen. Auf eigenen Macs lädt kein Skript etwas.
+      ION_LADEN: ja
+      ION_NETZ: ja
     steps:
       - name: Bin ich der erste?
         id: ich
@@ -52,13 +58,29 @@ jobs:
           if [ -z "$erster" ] || [ "$erster" = "$RUNNER_NAME" ]; then echo "baue=ja" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: steps.ich.outputs.baue
+        with:
+          persist-credentials: false
       - uses: maxim-lobanov/setup-xcode@v1
         if: steps.ich.outputs.baue
         with:
           xcode-version: latest-stable
-      - name: Bauen und prüfen
+      - name: Testversion bauen und verpacken
+        id: lieferung
         if: steps.ich.outputs.baue
-        run: ION_ZEILEN=250 AUS="$RUNNER_TEMP/bilder" apps/ion/nativ/skripte/pruefen.sh
+        run: |
+          ION_ZEILEN=250 ION_ARCHS="arm64 x86_64" apps/ion/nativ/skripte/bauen.sh mac
+          apps/ion/nativ/skripte/liefern.sh "$RUNNER_TEMP/lieferung"
+      - uses: actions/upload-artifact@v4
+        if: steps.lieferung.outcome == 'success'
+        with:
+          name: Ion-Testversion
+          path: ${{ runner.temp }}/lieferung/Ion-Testversion.dmg
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Prüfen
+        if: ${{ !cancelled() && steps.ich.outputs.baue }}
+        run: TEILE=iphone ION_ZEILEN=250 AUS="$RUNNER_TEMP/bilder" apps/ion/nativ/skripte/pruefen.sh
       - uses: actions/upload-artifact@v4
         if: always() && steps.ich.outputs.baue
         with:
