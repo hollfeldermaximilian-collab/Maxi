@@ -1,6 +1,6 @@
 /* L.E.O. weiß, was sein Hologramm zeigt, und sieht selbst nach, ob es gelungen ist. Sauber oder gar nicht: Jede Sache entsteht aus einem echten Bild.
    Wird aus keinem ein sauberes Hologramm, bleibt der Kern in Ruhe, und stattdessen steht groß das echte Foto da.
-   holoName() was zu sehen ist, holoStand() dasselbe für die Anweisung, holoMangel() was an den Punkten nicht stimmt, holoBlick(wort) der Blick auf das Bild,
+   holoName() was zu sehen ist, holoStand() dasselbe für die Anweisung, holoMangel() was an den Punkten nicht stimmt (ob die Sache sauber ist, prüft FUND.form, bevor etwas zu sehen ist),
    holoZeige(was) wechselt das Hologramm und meldet, was wirklich daraus wurde, holoAendere(wunsch) ändert das gezeigte */
 const HOLONAME={globus:'die Weltkugel',suche:'die Weltkugel mit Suchstrahl',uhr:'eine Uhr',kalender:'ein Kalenderblatt',liste:'eine Liste',zahl:'eine Zahl',rang:'ein Vergleich mit Säulen',musik:'eine Klangwelle'};
 function holoName(j=HOLO.jetzt){const d=j?.daten||{};if(!j||j.form==='wirbel')return'';if(j.form==='ding'){return`das Motiv „${gross(d.name)}“`+(d.wunsch?`, ${d.wunsch}`:'')}
@@ -9,12 +9,9 @@ function holoName(j=HOLO.jetzt){const d=j?.daten||{};if(!j||j.form==='wirbel')re
 function holoStand(){const h=HOLO,n=holoName(),f=h.fehl&&Date.now()-h.fehl.zeit<3e5?` Zuletzt misslungen: ${h.fehl.name} (${h.fehl.grund}).`:'';if(h.jetzt?.form==='wirbel'||h.bau&&h.baut)return`Es formt sich gerade: ${h.baut||'etwas Neues'}. Ob es gelingt, prüfst du selbst.${f}`;const fo=BILDER.steht();return(n?`Zu sehen ist ${n}${h.jetzt.form==='ding'?`, geformt nach einem echten Foto${h.jetzt.daten.wo?' von '+h.jetzt.daten.wo:''}, geprüft und gelungen. Man sieht die Seite, die das Foto zeigt; eine andere Ansicht holst du mit einem neuen Bild`:KARTENFORM.test(h.jetzt.form)?'. Du siehst sie und kannst alles darauf einzeichnen':''}.`:'Zu sehen ist nur der Kern in Ruhe.')+(fo?` Oben rechts steht ein echtes Foto: ${fo}.`:'')+f}
 
 /* ---- Nachsehen ---- */
-/* erstens die Punkte selbst: Sind sie da, wo sie hingehören, genug, groß genug und im Bild? */
+/* Sind die Punkte da, wo sie hingehören, genug, groß genug und im Bild? */
 function holoMangel(j=HOLO.jetzt){const K=KERN,Z=K.ziel;if(!j)return'es ist nichts zu sehen';if(K.form!==j.form)return'die Punkte sind nicht angekommen';let n=0,da=0,krumm=0,x0=9,x1=-9,y0=9,y1=-9;const nimm=(a,b)=>{for(let i=a;i<b;i++){const k=i*4,x=Z[k],y=Z[k+1];n++;if(!isFinite(x+y+Z[k+2]+Z[k+3])){krumm++;continue}if(Z[k+3]<.05)continue;da++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}};nimm(0,Math.min(K.n,K.RUHE));if(K.mehr)nimm(K.RUHE,K.RUHE+K.mehr);
  if(krumm>n*.01)return'ein Teil der Punkte ging verloren';if(da<n*.18)return'es sind zu wenige Punkte zu sehen';if(j.koerper){if(Math.max(x1-x0,y1-y0)<.5)return'es ist viel zu klein';if(Math.max(x1,-x0,y1,-y0)>2)return'es ragt aus dem Bild'}return''}
-/* zweitens der Blick darauf: dasselbe Bild, das der Nutzer sieht. Er geht nur an Claude und wird nicht aufbewahrt. */
-async function holoFoto(){const K=KERN,c=$('bild');if(!c?.width||document.hidden)return null;const g=el('canvas',{width:560,height:560}),x=g.getContext('2d'),r=K.r*1.3,k=c.width/(c.clientWidth||K.W||1);x.fillStyle='#04060a';x.fillRect(0,0,560,560);try{K.male();/* die Leinwand liegt mittig um den Kern */x.drawImage(c,c.width/2-r*k,c.height/2-r*k,2*r*k,2*r*k,0,0,560,560)}catch{return null}return new Promise(f=>g.toBlob(f,'image/jpeg',.88))}
-async function holoBlick(wort,sig){const m=holoMangel();if(m||HOLO.jetzt?.form!=='ding')return m;const b=await holoFoto();return b&&!sig?.aborted?FUND.sauber(wort,b,sig):''}
 const geformt=async(j,ms=4500)=>{const ab=Date.now();while(HOLO.jetzt===j&&KERN.m<.97&&Date.now()-ab<ms)await schlafe(60);return HOLO.jetzt===j};
 /* sagt es, sobald Leo ausgeredet hat. Hat der Nutzer inzwischen etwas anderes gefragt, bleibt er still. Das Hologramm bleibt dabei stehen. */
 async function holoSag(t,n=nr){for(let i=0;i<260&&nr===n&&(/spricht|denkt/.test(B.z)||live.trim());i++)await schlafe(60);if(nr!==n||!holoDarf())return false;/* eine offene Rückfrage redet das Hologramm nicht weg */if(dialog)return true;const h=HOLO,s=h.sache;antworte(t);h.zug=zug;h.basis=h.davor;h.wort=t;h.fest=true;h.sache={...s,nr};h.aktiv=Date.now();return true}
@@ -34,13 +31,13 @@ async function holoBaue(a,{laut,sig,wunsch='',ab=0}={}){const h=HOLO,n=nr,name=g
   if(F.nichts){nichts.set(a.bauen,1);if(nichts.size>200)nichts.delete(nichts.keys().next().value)}
   /* Das echte Foto kommt zuerst, oben rechts. Das Hologramm formt sich danach. */
   if(F.foto)foto=BILDER.foto(F.foto,was);grund=F.grund||'keine Aufnahme zeigt es ganz und frei';
-  for(let i=ab;i<F.L.length;i++){const r=await FUND.form(F,i,c.signal);if(!meins())return ende();if(r.grund){grund=r.grund;notiere('Hologramm: '+was,'Hologramm',`Bild ${i+1} taugt nicht: ${grund}`);continue}
+  const t0=Date.now();for(let i=ab;;i++){if(i>=F.L.length&&(Date.now()-t0>4e4||!await FUND.mehr(F,c.signal)||i>=F.L.length))break;if(!meins())return ende();const r=await FUND.form(F,i,c.signal);if(!meins())return ende();if(r.grund){grund=r.grund;notiere('Hologramm: '+was,'Hologramm',`Bild ${i+1} taugt nicht: ${grund}`);continue}
    const v=F.L[i].v,d={name,bauen:a.bauen,wunsch,gestalt:r.g,nummer:i,foto:F.foto||v,seite:v.seite,wo:v.wo,ganz:r.g};if(!holo('ding',d,1))return ende();h.sache={nr:n,form:'ding'};const j=h.jetzt;if(!await geformt(j))return ende();
-   const m=holoMangel(j)||(r.geprueft?'':await holoBlick(was,c.signal));if(h.jetzt!==j||!meins())return ende();if(!m){fertig();steht(d);merkSache(k,d);notiere('Hologramm: '+holoName(j),'Hologramm','gelungen');return{gut:true,name:holoName(j)}}
-   grund=m;notiere('Hologramm: '+was,'Hologramm','misslungen: '+m);if(i+1<F.L.length)holo('wirbel',{},1)}}
+   const m=holoMangel(j);if(!m){fertig();steht(d);merkSache(k,d);notiere('Hologramm: '+holoName(j),'Hologramm','gelungen');return{gut:true,name:holoName(j)}}
+   grund=m;notiere('Hologramm: '+was,'Hologramm','misslungen: '+m);holo('wirbel',{},1)}}
  catch(e){if(!meins())return ende();grund=e?.auge?e.message:'der Bilderdienst antwortet gerade nicht';notiere('Hologramm: '+was,'Hologramm','abgebrochen: '+String(e?.message||e).slice(0,160))}
  /* gar nicht: der Kern kommt zur Ruhe, das echte Foto wird groß */
- fertig();h.fehl={name:was,grund,zeit:Date.now()};if(bleibt&&h.jetzt!==bleibt)holo('ding',bleibt.daten,1);else if(!bleibt)holoWeg();h.sache={nr:n,form:bleibt?'ding':''};const da=foto&&await foto.catch(()=>false);if(da)BILDER.gross();
+ if(!foto&&F?.foto)foto=BILDER.foto(F.foto,was);fertig();h.fehl={name:was,grund,zeit:Date.now()};if(bleibt&&h.jetzt!==bleibt)holo('ding',bleibt.daten,1);else if(!bleibt)holoWeg();h.sache={nr:n,form:bleibt?'ding':''};const da=foto&&await foto.catch(()=>false);if(da)BILDER.gross();
  if(laut)await holoSag(da?reihum('nurfoto',[`Als Hologramm wird das nicht sauber. Hier ist dafür ein echtes Foto.`,`Sauber geformt bekomme ich das nicht, deshalb siehst du das echte Foto.`]):F?.nichts?'Das hat keine sichtbare Gestalt.':`Davon finde ich gerade kein brauchbares Bild. Zieh mir gern ein Foto herein, dann forme ich es.`,n);return raus(grund,da)}
 /* Karten und Tafeln: Stehen die Punkte nicht, wird dieselbe Form noch einmal frisch gesetzt */
 async function holoFertig(form,daten,laut){for(let lauf=0;lauf<2;lauf++){const j=HOLO.jetzt;if(!j||!await geformt(j))return true;const m=holoMangel(j);if(!m)return true;notiere('Hologramm: '+holoName(j),'Hologramm','misslungen: '+m);if(lauf||!holo(form,daten,1)){HOLO.fehl={name:holoName(j),grund:m,zeit:Date.now()};if(laut)holoSag('Das Hologramm hat nicht funktioniert.');return false}}}
