@@ -1,6 +1,6 @@
 import Foundation
 
-/// JSON als Wert: das gemeinsame Format zwischen Seite, App, Modell und gekoppeltem Gerät.
+/// JSON als Wert: das gemeinsame Format zwischen Seite, App und Modell.
 /// Eigenes Lesen und Schreiben, weil Foundation auf Apple und Linux Wahrheitswerte und Zahlen verschieden vermischt.
 public enum Wert: Hashable, Sendable {
     case nichts

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Wann der Tag für Ion beginnt: beim ersten Angehen des Geräts nach vier Uhr früh, einmal je Tag und über beide Geräte.
+/// Wann der Tag für Ion beginnt: beim ersten Angehen des Geräts nach vier Uhr früh, einmal je Tag.
 public struct Tagwaechter: Sendable {
     /// Wer um halb eins noch wach ist, bekommt den Bericht erst am Morgen.
     public static let wechsel: TimeInterval = 4 * 3600
@@ -11,7 +11,7 @@ public struct Tagwaechter: Sendable {
     private var gemeldet: String?
     public init(gemeldet: String? = nil) { self.gemeldet = gemeldet }
 
-    /// `true` genau beim ersten Mal am Tag, wenn auch die Ablage (und damit das andere Gerät) noch nichts weiß.
+    /// `true` genau beim ersten Mal am Tag, wenn auch die Ablage noch nichts von einem Bericht weiß.
     public mutating func beginnt(_ d: Date = Date(), kalender: Calendar = .current, schonErledigt: (String) -> Bool) -> Bool {
         let t = Self.tag(d, kalender: kalender)
         guard gemeldet != t else { return false }
@@ -38,7 +38,7 @@ public enum Planung {
     /// Tage Vorlauf je Art, wie `ARTEN` in der Seite.
     static let vorlauf = ["Vertrag": 14, "Rechnung": 2, "Geburtstag": 1, "Termin": 0]
 
-    /// Die nächsten Mitteilungen, früheste zuerst. iOS nimmt höchstens 64, deshalb gedeckelt.
+    /// Die nächsten Mitteilungen, früheste zuerst. Gedeckelt, denn nach jeder Änderung werden sie neu gestellt.
     public static func aus(_ ablage: Ablage, ab jetzt: Date = Date(), kalender: Calendar = .current, hoechstens: Int = 50) -> [Eintrag] {
         var l: [Eintrag] = []
         for e in ablage.lies("erinnerungen") {

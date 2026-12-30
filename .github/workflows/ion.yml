@@ -1,4 +1,4 @@
-# Ion für Mac und iPhone: Logik auf Linux prüfen, beide Apps auf einem Mac bauen, starten und fotografieren.
+# Ion für den Mac: Logik auf Linux prüfen, die App auf einem Mac bauen, starten und fotografieren.
 # Nichts davon geht an Apple oder einen echten Dienst. Anleitung: apps/ion/nativ/README.md
 #
 # Die Mac-App hängt als „Ion-Testversion“ am Lauf: ein mit AES-256 verschlüsseltes Abbild, denn Anhänge eines öffentlichen Repos kann jeder laden.
@@ -35,7 +35,7 @@ jobs:
 
   # GitHub hat nicht immer einen Mac frei. Deshalb fragen vier Sorten zugleich an, und nur der erste baut.
   apps:
-    name: Apps bauen
+    name: Mac-App bauen
     strategy:
       fail-fast: false
       matrix:
@@ -53,7 +53,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sleep 3
-          erster=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '[.jobs[]|select((.name|startswith("Apps bauen")) and .runner_name!=null and .runner_name!="" and .conclusion!="cancelled")]|sort_by(.started_at,.id)|.[0].runner_name')
+          erster=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '[.jobs[]|select((.name|startswith("Mac-App bauen")) and .runner_name!=null and .runner_name!="" and .conclusion!="cancelled")]|sort_by(.started_at,.id)|.[0].runner_name')
           echo "Erster: $erster, ich: $RUNNER_NAME"
           if [ -z "$erster" ] || [ "$erster" = "$RUNNER_NAME" ]; then echo "baue=ja" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
@@ -80,8 +80,7 @@ jobs:
           compression-level: 0
       - name: Prüfen
         if: ${{ !cancelled() && steps.ich.outputs.baue }}
-        # Ist die Mac-App schon gescheitert, zeigt dieser Schritt nur noch die Fehler der iPhone-App.
-        run: TEILE=iphone ION_ZEILEN=250 AUS="$RUNNER_TEMP/bilder" apps/ion/nativ/skripte/pruefen.sh
+        run: ION_ZEILEN=250 AUS="$RUNNER_TEMP/bilder" apps/ion/nativ/skripte/pruefen.sh
       - uses: actions/upload-artifact@v4
         if: always() && steps.ich.outputs.baue
         with:

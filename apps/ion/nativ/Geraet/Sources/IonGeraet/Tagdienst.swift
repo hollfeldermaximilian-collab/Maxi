@@ -1,19 +1,13 @@
-import Foundation
-import IonKern
-#if os(macOS)
 import AppKit
 import CoreAudio
-import CoreGraphics
-#endif
+import IonKern
 
-/// Merkt, wenn das Gerät angeht: `system.wach` jedes Mal, `tag.beginnt` einmal am Tag. Reden soll Ion dann nur, wenn es gerade passt.
+/// Merkt, wenn der Mac angeht: `system.wach` jedes Mal, `tag.beginnt` einmal am Tag. Reden soll Ion dann nur, wenn es gerade passt.
 @MainActor
 public final class Tagdienst {
     private let huelle: Huelle, ablage: Ablage, kalender: Kalenderdienst
     private var waechter = Tagwaechter()
     private var zuletzt = Date.distantPast
-    /// Der Bericht für diesen Tag ist erledigt, hier oder auf dem anderen Gerät.
-    public var beiErledigt: (String) -> Void = { _ in }
 
     init(_ h: Huelle, _ a: Ablage, _ k: Kalenderdienst) {
         huelle = h
@@ -25,19 +19,17 @@ public final class Tagdienst {
         }
     }
 
-    public func erledigt(_ tag: String = Tagwaechter.tag()) -> Bool {
+    private func erledigt(_ tag: String) -> Bool {
         Merker.text("tag") == tag || ablage.lies(Tagwaechter.liste).contains { $0["id"].alsText == tag } || ablage.lies("mitteilungen").contains { $0["id"].alsText == "tagesbericht-\(tag)" }
     }
-    /// Gilt auch für das gekoppelte Gerät, denn die Liste gleicht sich ab.
-    public func erledige(_ tag: String) {
+    private func erledige(_ tag: String) {
         Merker.setze("tag", tag)
-        try? ablage.setze(Tagwaechter.liste, tag, ["zeit": .zahl(Zeit.ms()), "geraet": .text(huelle.art)])
+        try? ablage.setze(Tagwaechter.liste, tag, ["zeit": .zahl(Zeit.ms())])
         for e in ablage.lies(Tagwaechter.liste) { if let id = e["id"].alsText, (e["zeit"].alsZahl ?? 0) < Zeit.ms() - 14 * 86_400_000 { ablage.loesche(Tagwaechter.liste, id) } }
-        beiErledigt(tag)
     }
 
-    /// Das Gerät ging an, wurde entsperrt oder die App geöffnet.
-    public func angegangen() {
+    /// Der Mac ging an, wurde entsperrt oder Ion geöffnet.
+    private func angegangen() {
         guard zuletzt.timeIntervalSinceNow < -5 else { return }
         zuletzt = Date()
         huelle.melde("system.wach", [:])
@@ -49,18 +41,13 @@ public final class Tagdienst {
     }
 
     /// Warum Ion jetzt besser schweigt. nil: Es passt.
-    public func grund() async -> String? {
+    private func grund() async -> String? {
         let termin = await kalender.laeuftTermin()
-        #if os(macOS)
         return Tagwaechter.grund(fokus: Self.fokus, tonAus: Tongeraete.stummgeschaltet == true || Tongeraete.lautstaerke == 0, mikrofonBelegt: Self.fremdesMikrofon, termin: termin)
-        #else
-        return Tagwaechter.grund(fokus: nil, tonAus: nil, mikrofonBelegt: nil, termin: termin)
-        #endif
     }
 
-    #if os(macOS)
     private var beobachter: [NSObjectProtocol] = []
-    /// Mac: hört auf Aufwachen, Anmelden und Entsperren und meldet das erste Mal gleich selbst.
+    /// Hört auf Aufwachen, Anmelden und Entsperren und meldet das erste Mal gleich selbst.
     public func starte() {
         let auf: @Sendable (Notification) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.vielleichtAngegangen() } }
         for n in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
@@ -103,5 +90,4 @@ public final class Tagdienst {
         }
         return false
     }
-    #endif
 }

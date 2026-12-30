@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Bauschritt von Xcode: legt in die App, was nicht als Datei im Projekt liegt: die Seite, das Sprachmodell, den Baustein für „Hey Ion“, den Kurzbefehl.
+# Bauschritt von Xcode: legt in die App, was nicht als Datei im Projekt liegt: die Seite, das Sprachmodell, den Baustein für „Hey Ion“.
 emulate -R zsh
 setopt no_unset pipe_fail err_exit null_glob
 ion=${SRCROOT:h} hier=$SRCROOT
@@ -22,7 +22,6 @@ cp $stimmen $ziel/Stimme/stimme.json
 cp $hier/schrift/OFL.txt $ziel/Seite/Schrift-Lizenz.txt
 
 if [[ -f $hier/bau/bausteine/ruf/ruf.bin ]]; then cp $hier/bau/bausteine/ruf/ruf.bin $ziel/ruf.bin; else rm -f -- $ziel/ruf.bin; fi
-if [[ $PLATFORM_NAME != macosx && -f $hier/bau/kurzbefehl/Ion.shortcut ]]; then cp $hier/bau/kurzbefehl/Ion.shortcut $ziel/Ion.shortcut; fi
 
 # Die Aufnahme zum Hochfahren gehört nicht ins Repo. Liegt sie auf diesem Rechner, kommt sie mit: apps/ion/klang/auftakt.mp3 oder $ION_KLANG.
 rm -rf -- $ziel/Seite/klang

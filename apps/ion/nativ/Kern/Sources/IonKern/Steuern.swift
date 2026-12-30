@@ -292,7 +292,6 @@ public enum Steuern {
         boten = ["com.apple.mail", "com.apple.MobileSMS", "com.apple.FaceTime", "net.whatsapp.", "com.microsoft.Outlook", "com.microsoft.teams", "com.tinyspeck.", "ru.keepcoder.Telegram", "org.telegram.", "org.whispersystems.", "com.hnc.Discord", "us.zoom.", "com.readdle.", "org.mozilla.thunderbird", "com.facebook."]
     static func imNetz(_ u: Umstand) -> Bool { !u.adresse.isEmpty || netzprogramme.contains(where: u.kennung.hasPrefix) }
     static func bote(_ u: Umstand) -> Bool { boten.contains(where: u.kennung.hasPrefix) }
-    public static func istNetz(_ kennung: String) -> Bool { netzprogramme.contains(where: kennung.hasPrefix) }
     /// Browser auf der Grundlage von Chromium zeigen ihren Inhalt erst, wenn jemand danach fragt.
     public static func istChromium(_ kennung: String) -> Bool { ["com.google.Chrome", "com.microsoft.edgemac", "com.brave.", "company.thebrowser.", "com.operasoftware.", "com.vivaldi."].contains(where: kennung.hasPrefix) }
 

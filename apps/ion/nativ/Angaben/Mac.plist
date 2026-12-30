@@ -34,10 +34,6 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Auf Ihr Wort liest und schreibt Ion Mails, schickt Nachrichten und steuert die Musik.</string>
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_ion-verbund._tcp</string>
-	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Ion nennt Ihre Termine und trägt auf Ihr Wort neue ein.</string>
 	<key>NSContactsUsageDescription</key>
@@ -48,8 +44,6 @@
 	<string>Nur wenn Sie Ion bitten, dort eine Datei zu öffnen oder aufzuräumen. Vorher nennt er, was er täte.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>Nur wenn Sie Ion bitten, dort eine Datei zu öffnen oder aufzuräumen. Vorher nennt er, was er täte.</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Damit Ihr iPhone im selben WLAN Listen und Gedächtnis mit diesem Mac teilt. Verschlüsselt und nur nach Kopplung.</string>
 	<key>NSLocationUsageDescription</key>
 	<string>Für das Wetter dort, wo Sie sind, und wenn Sie fragen, wo das ist. Auf etwa einen Kilometer gerundet.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
