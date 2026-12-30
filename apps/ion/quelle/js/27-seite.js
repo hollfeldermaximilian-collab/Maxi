@@ -1,6 +1,6 @@
 /* Die eine Seite: Hologramm in der Mitte, links Chat und Kalender, rechts was heute wichtig ist, der Ton und die Mitteilungen. Keine Leiste, keine Unterseiten.
    Karten haben ringsum denselben schlichten Rand. Eckkanten, Striche um das Hologramm, Zielkreuze und Radar gibt es hier nicht und soll es nie geben.
-   Von außen: seiteDa()  SEITE.hin('heute')  leuchtet auf  SEITE.gross('chat')  füllt die Spalte, in schmalen Fenstern den Platz über den Knöpfen
+   Von außen: seiteDa()  SEITE.hin('heute')  leuchtet auf  SEITE.gross('chat')  füllt die Spalte, hochkant den Platz über den Knöpfen
               SEITE.tag(datum)  wählt einen Tag  SEITE.zeig()  malt neu, was sich geändert hat
    Erklärt ION etwas, gehört das Feld „Heute wichtig“ so lange dem Thema: seitenZeig() füllt es, seitenWeg() gibt es zurück. */
 
@@ -18,17 +18,16 @@ const LAUT=(()=>{let s=null,c=null,a=null,d=null,holt=false,nein=false;const db=
  return{auf,pflege,zu,ich,ion,laeuft:()=>!!s,hoehe:v=>v**1.8,wort:v=>v<.14?'':v<.44?'leise':v<.76?'normal':'laut'}})();
 
 document.head.append(el('style',{id:'seitenstil',text:`
-:root{--sk-rand:rgba(196,224,255,.3);--sk-grund:linear-gradient(180deg,rgba(58,112,196,.17),rgba(26,58,116,.15));--sk-zeile:rgba(150,200,255,.1);--sk-ich:rgba(64,138,250,.3)}
-:root[data-a=hell]{--sk-rand:rgba(17,24,39,.12);--sk-grund:linear-gradient(180deg,rgba(255,255,255,.8),rgba(255,255,255,.6));--sk-zeile:rgba(17,24,39,.085);--sk-ich:rgba(17,24,39,.075)}
-:root[data-a=schwarz]{--sk-rand:rgba(255,255,255,.2);--sk-grund:linear-gradient(180deg,rgba(255,255,255,.085),rgba(255,255,255,.05));--sk-zeile:rgba(255,255,255,.085);--sk-ich:rgba(255,255,255,.13)}
+:root{--sk-grund:linear-gradient(180deg,rgba(70,126,214,.2),rgba(46,92,172,.17));--sk-zeile:rgba(150,200,255,.1);--sk-ich:rgba(64,138,250,.3)}
+:root[data-a=hell]{--sk-grund:linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.7));--sk-zeile:rgba(17,24,39,.085);--sk-ich:rgba(17,24,39,.075)}
+:root[data-a=schwarz]{--sk-grund:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.075));--sk-zeile:rgba(255,255,255,.085);--sk-ich:rgba(255,255,255,.13)}
 #seite{display:none}body[data-ls]:not([data-form=klein]) #seite{display:contents}
-/* Liquid Glass wie die Knöpfe. Gezeichnet von GLAS; ohne WebGL bleibt durchsichtiges Glas aus diesem Stil. Der Lichtrand ist ringsum gleich. */
-.sk{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;padding:14px 18px 16px;border:1px solid var(--sk-rand);border-radius:26px;background:var(--sk-grund);box-shadow:inset 0 0 18px -5px rgba(190,222,255,.34),0 18px 40px -28px rgba(0,6,24,.9);-webkit-backdrop-filter:blur(3px) saturate(1.7) brightness(1.15);backdrop-filter:blur(3px) saturate(1.7) brightness(1.15);font-size:14.5px;line-height:1.36;color:var(--ink);text-align:left;overflow:hidden}
-body[data-glas]:not([data-form=klein]) .sk:not([data-css]){--sk-rand:transparent;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+/* Ruhiges Glas ohne Rand und ohne Lichtkante: Nur die Fläche hebt sich ab. */
+.sk{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;padding:15px 19px 17px;border-radius:26px;background:var(--sk-grund);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);font-size:14.5px;line-height:1.36;color:var(--ink);text-align:left;overflow:hidden}
 .sk>header{display:flex;align-items:center;gap:8px;min-height:28px;margin-bottom:8px;flex:none}.sk h2{margin:0;font-size:15.5px;font-weight:650;letter-spacing:-.012em;white-space:nowrap}.sk>header>small{margin-left:auto;font-size:13px;color:var(--matt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sk>header>small+button,.sk>header>button:first-of-type:not(small~button){margin-left:auto}.sk>header>small~button{margin-left:0}
 .sk>header button{position:relative;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;color:var(--matt);flex:none}.sk>header button::after{content:"";position:absolute;inset:-7px}.sk>header button svg.i{width:17px;height:17px}.sk>header .zurueck svg{transform:scaleX(-1)}@media(hover:hover){.sk>header button:hover{background:var(--f2);color:var(--ink)}}
 .sk .rolle{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}.sk .rolle::-webkit-scrollbar{display:none}.sk:not(.sk-chat) .rolle{padding-bottom:10px;-webkit-mask:linear-gradient(#000 calc(100% - 20px),transparent);mask:linear-gradient(#000 calc(100% - 20px),transparent)}
-.sk.hin{animation:sk-hin 1.5s ease-out}@keyframes sk-hin{0%,100%{border-color:var(--sk-rand)}18%,60%{border-color:var(--akz);box-shadow:0 0 34px -8px rgba(90,180,255,.65)}}
+.sk.hin{animation:sk-hin 1.5s ease-out}@keyframes sk-hin{18%,60%{background-color:color-mix(in srgb,var(--akz) 20%,transparent)}}
 /* Chat */
 .sk-chat .rolle{display:flex;flex-direction:column;gap:7px;-webkit-mask:linear-gradient(transparent,#000 22px);mask:linear-gradient(transparent,#000 22px);padding-top:14px}.sk-chat .rolle::before{content:"";flex:1}.sk-chat p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.sk-chat .z{align-self:center;padding:6px 0 1px;font-size:12px;color:var(--matt)}.sk-chat .cich{align-self:flex-end;max-width:86%;padding:7px 12px 8px;border-radius:16px;background:var(--sk-ich)}.sk-chat .cer{padding:1px 2px 3px}.sk-chat .leer,.sk .leer{margin:0;color:var(--matt)}
 .sk-chat form{flex:none;display:flex;align-items:center;gap:6px;height:42px;margin:10px -6px -4px;padding:0 5px 0 15px;border-radius:21px;background:var(--f2)}.sk-chat input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;outline:0}.sk-chat input::placeholder{color:var(--matt)}.sk-chat form button{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--blau1)}.sk-chat form button svg.i{width:17px;height:17px}.sk-chat form:not(:has(input:not(:placeholder-shown))) button{opacity:.35}.sk-chat form:focus-within{box-shadow:inset 0 0 0 1.5px var(--akz)}
@@ -51,7 +50,7 @@ body[data-glas]:not([data-form=klein]) .sk:not([data-css]){--sk-rand:transparent
 .s-uhr{text-align:right;white-space:nowrap;pointer-events:none}.s-zahn{position:absolute;z-index:21;width:44px;height:44px;color:var(--matt)}.s-uhr time{display:block;font-size:34px;font-weight:300;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}.s-uhr time small{font-size:19px;color:var(--akz);margin-left:4px}.s-uhr p{margin:6px 0 0;font-size:13px;color:var(--matt)}
 /* beim Start geht eine Karte nach der anderen an */
 body[data-lsaus] :is(.sk,.s-zahn,.s-uhr){opacity:0}body[data-lsan] :is(.sk,.s-zahn,.s-uhr){animation:s-an .8s var(--k) both;animation-delay:calc(var(--i,0)*.14s)}@keyframes s-an{from{opacity:0;transform:translateY(14px) scale(.985)}}
-@media(min-width:1000px){
+@media(min-width:1000px),(min-width:560px) and (max-height:560px){
  #app{--sb:clamp(248px,25.4vw,430px);--so:94px;--sr:24px}
  .s-band{display:contents}
  .s-zahn{left:24px;top:22px}body:is([data-huelle=mac],[data-fenster=darwin]) .s-zahn{left:94px}.s-uhr{position:absolute;z-index:3;right:24px;top:18px}
@@ -65,45 +64,58 @@ body[data-lsaus] :is(.sk,.s-zahn,.s-uhr){opacity:0}body[data-lsan] :is(.sk,.s-za
  body[data-q] .spalte{opacity:0;pointer-events:none}body[data-w] .spalte.r{opacity:0;pointer-events:none}}
 @media(min-width:1000px) and (max-width:1359px){body[data-w] .spalte.l{opacity:0;pointer-events:none}}
 @media(min-width:1000px) and (max-height:760px){.sk{padding:11px 16px 13px;border-radius:23px}#app{--so:84px}.sk-ton{height:128px}.spalte{gap:11px}.sk-kalender{height:calc(56*var(--vh))}}
-@media(max-width:999px){
- .s-zahn{left:11px;top:max(9px,env(safe-area-inset-top,0px));width:44px;height:44px}.s-uhr{position:absolute;z-index:3;right:18px;top:calc(max(12px,env(safe-area-inset-top,0px)) + 1px)}.s-uhr time{font-size:24px;font-weight:400}.s-uhr time small{font-size:14px;margin-left:2px}.s-uhr p{margin-top:4px;font-size:12px}
+@media(max-width:559px),(max-width:999px) and (min-height:561px){
+ /* hochkant dieselben Felder mit demselben Inhalt: oben das Hologramm, darunter die Felder zum Schieben, unten fest die Knöpfe */
+ .s-zahn{left:11px;top:max(9px,env(safe-area-inset-top,0px))}.s-uhr{position:absolute;z-index:3;right:18px;top:calc(max(12px,env(safe-area-inset-top,0px)) + 1px)}.s-uhr time{font-size:26px;font-weight:400}.s-uhr time small{font-size:15px;margin-left:2px}.s-uhr p{margin-top:3px;font-size:12.5px}
  body[data-ls] #insel:not([hidden]){position:absolute;z-index:4;top:calc(max(12px,env(safe-area-inset-top,0px)) + 54px);left:50%;transform:translateX(-50%)}
- body[data-ls] #meldung{top:calc(max(12px,env(safe-area-inset-top,0px)) + 52px);width:calc(100vw - 24px)!important}
- .s-band{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:62px minmax(0,1fr) minmax(0,1fr);gap:9px;width:100%;max-width:none!important;height:calc(100*var(--vh) - 62px - var(--sk) - 164px - env(safe-area-inset-bottom,0px));margin:0 0 14px;padding:0 12px}#app{--sk:clamp(170px,calc(31*var(--vh)),300px)}.spalte{display:contents}
- .sk{padding:10px 13px 11px;border-radius:21px;font-size:13px}.sk>header{min-height:20px;margin-bottom:5px}.sk h2{font-size:14px}.sk>header>small{font-size:12px}.sk:not(.sk-voll)>header button{display:none}
- .sk-ton{grid-area:1/1/2/3;flex-direction:row;align-items:center;gap:12px;padding:8px 14px}.sk-ton>header{flex-direction:column;align-items:flex-start;gap:0;width:52px;margin:0;justify-content:center}.sk-ton>header>small{margin:0}.sk-ton canvas{height:44px}
- .sk-chat{grid-area:2/1}.sk-heute{grid-area:2/2}.sk-kalender{grid-area:3/1}.sk-meldungen{grid-area:3/2}
- .sk:not(.sk-voll) .rolle{overflow:hidden;-webkit-mask:linear-gradient(#000 calc(100% - 22px),transparent);mask:linear-gradient(#000 calc(100% - 22px),transparent)}.sk-chat:not(.sk-voll) .rolle{gap:4px;-webkit-mask:none;mask:none;padding-top:2px}.sk-chat:not(.sk-voll) .rolle::before,.sk-chat:not(.sk-voll) .rolle p:nth-last-child(n+3){display:none}.sk-chat:not(.sk-voll) .cich{display:block;white-space:nowrap;text-overflow:ellipsis;flex:none}.sk-chat:not(.sk-voll) .cer{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.sk-chat:not(.sk-voll) form,.sk-chat:not(.sk-voll) .z{display:none}.sk-chat:not(.sk-voll) .cich{padding:4px 9px 5px;border-radius:12px;max-width:94%;overflow:hidden}
- .sk-kalender:not(.sk-voll) .sk-monat{display:none}.sk-kalender:not(.sk-voll) .rolle{margin:0;padding:0;border:0}.sk:not(.sk-voll) .sk-z{gap:7px;min-height:0;padding:4px 0}.sk:not(.sk-voll) .sk-z>b{min-width:36px}.sk:not(.sk-voll) .sk-z>span{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}.sk-heute:not(.sk-voll) .sk-z>em{font-size:11.5px;padding-top:1px}.sk-heute:not(.sk-voll) .sk-z>.jetzt{display:none}.sk:not(.sk-voll) .sk-h{width:16px;height:16px;border-radius:5px}.sk:not(.sk-voll) h3{margin:4px 0 0;font-size:11.5px}.sk-meldungen:not(.sk-voll) .sk-z>small{font-size:11.5px}
- .sk:not(.sk-voll) .sk-wetter{gap:0 7px;margin-bottom:4px;padding-bottom:5px}.sk:not(.sk-voll) .sk-wetter>svg.i{width:20px;height:20px}.sk:not(.sk-voll) .sk-wetter>b{font-size:20px;font-weight:500}.sk:not(.sk-voll) :is(.sk-wetter small,.sk-folge){display:none}.sk:not(.sk-voll) .sk-wetter p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .sk.sk-voll{position:fixed;z-index:7;inset:calc(max(12px,env(safe-area-inset-top,0px)) + 54px) 12px calc(164px + env(safe-area-inset-bottom,0px));padding:16px 18px 18px;border-radius:28px;font-size:16px;background:linear-gradient(rgba(46,92,172,.34),rgba(16,38,84,.42));-webkit-backdrop-filter:blur(28px) saturate(1.6);backdrop-filter:blur(28px) saturate(1.6);animation:s-an .32s var(--k)}:root[data-a=hell] .sk.sk-voll{background:rgba(255,255,255,.7)}:root[data-a=schwarz] .sk.sk-voll{background:linear-gradient(rgba(62,63,68,.42),rgba(26,26,29,.5))}.s-band:has(.sk-voll) .sk:not(.sk-voll){opacity:0;pointer-events:none}
- /* ein Thema geht über die ganze Breite, darunter läuft das Gespräch mit */
- body[data-wk] #app{--sk:clamp(140px,calc(24*var(--vh)),240px)}body[data-wk] .s-band{grid-template-rows:50px minmax(0,1fr) 112px}body[data-wk] .sk-ton canvas{height:36px}body[data-wk] .sk-heute{grid-area:2/1/3/3}body[data-wk] .sk-chat{grid-area:3/1/4/3}body[data-wk] :is(.sk-kalender,.sk-meldungen):not(.sk-voll){display:none}.sk-thema:not(.sk-voll){font-size:14px}.sk-thema:not(.sk-voll) h2{font-size:16px}.sk-thema:not(.sk-voll) .wk-gross{margin:0;font-size:34px}.sk-thema:not(.sk-voll) .wk-gross svg.i{width:30px;height:30px}.sk-thema:not(.sk-voll) :is(dt,dd,.wk-punkte li){padding:3px 0 4px}body[data-wk] .sk-chat:not(.sk-voll) .cer{-webkit-line-clamp:2}
- body[data-ls] #hschild:not(.mitte){top:auto;bottom:7px;gap:1px}body[data-ls] #hschild:not(.mitte) #hwert{font-size:20px}body[data-ls] #hschild:not(.mitte) #hzeile{font-size:12.5px;line-height:1.2;white-space:nowrap}body[data-wk] #hschild:not(.mitte) #hzeile{display:none}.sk-chat.sk-voll form button{width:38px;height:38px}.sk-chat.sk-voll form{height:46px;border-radius:23px;padding-right:4px}.sk.sk-voll h2{font-size:19px}.sk.sk-voll>header button{width:36px;height:36px}.sk.sk-voll .sk-z{min-height:44px;padding:10px 0}.sk.sk-voll .sk-monat button{height:42px;font-size:16px}.sk.sk-voll .sk-monat button::before{width:34px;height:34px}.sk-chat.sk-voll input{font-size:16px}
+ body[data-ls] #meldung{top:calc(max(12px,env(safe-area-inset-top,0px)) + 52px);width:calc(100vw - 24px)!important}body:has(.sk-voll) #meldung{top:max(6px,env(safe-area-inset-top,0px))}
+ #app{--sk:clamp(150px,calc(31*var(--vh)),300px);--oben:calc(max(12px,env(safe-area-inset-top,0px)) + 50px);--unten:calc(118px + max(14px,env(safe-area-inset-bottom,0px)));--frei1:calc(100*var(--vh) - var(--oben) - var(--unten) - var(--sk))}
+ .s-band{position:absolute;z-index:2;inset:var(--oben) 0 var(--unten);max-width:none!important;padding:var(--sk) 12px 26px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;pointer-events:none;-webkit-mask:linear-gradient(transparent,#000 30px,#000 calc(100% - 26px),transparent);mask:linear-gradient(transparent,#000 30px,#000 calc(100% - 26px),transparent)}.s-band:has(.sk-voll){-webkit-mask:none;mask:none}.s-band::-webkit-scrollbar{display:none}.spalte{display:contents}
+ #ohrzeile{min-height:0;margin-top:4px}#app>:is(#bild,#bilder){opacity:var(--da,1)}
+ .sk{flex:none;pointer-events:auto}.sk .rolle{flex:0 1 auto;max-height:min(340px,calc(48*var(--vh)));overscroll-behavior:auto}
+ .sk-ton{order:1;height:62px;flex-direction:row;align-items:center;gap:14px;padding:8px 18px}.sk-ton>header{flex-direction:column;align-items:flex-start;gap:0;width:64px;margin:0;justify-content:center}.sk-ton>header>small{margin:0;line-height:1.25}.sk-ton canvas{height:44px}
+ .sk-chat{order:2;height:max(172px,calc(var(--frei1) - 62px - 10px - 24px))}.sk-chat .rolle{flex:1;max-height:none}.sk-heute{order:3}.sk-kalender{order:4}.sk-meldungen{order:5}
+ .sk.sk-voll{position:fixed;z-index:7;height:auto;inset:var(--oben) 12px var(--unten);-webkit-backdrop-filter:blur(34px) saturate(1.5);backdrop-filter:blur(34px) saturate(1.5);animation:s-an .32s var(--k)}.sk.sk-voll .rolle{flex:1;max-height:none}.s-band:has(.sk-voll) .sk:not(.sk-voll){opacity:0;pointer-events:none}
+ .sk.sk-voll h2{font-size:19px}.sk.sk-voll>header button{width:36px;height:36px}.sk.sk-voll .sk-z{min-height:44px;padding:10px 0}.sk.sk-voll .sk-monat button{height:42px;font-size:16px}.sk.sk-voll .sk-monat button::before{width:34px;height:34px}.sk-chat input,.sk-heute .such input{font-size:16px}
+ /* ein Thema steht direkt unter dem Hologramm */
+ body[data-wk] #app{--sk:clamp(140px,calc(24*var(--vh)),240px)}body[data-wk] .sk-heute{order:0}body[data-wk] .sk-heute .rolle{max-height:none}
+ body[data-ls] #hschild:not(.mitte){top:auto;bottom:7px;gap:1px}body[data-ls] #hschild:not(.mitte) #hwert{font-size:20px}body[data-ls] #hschild:not(.mitte) #hzeile{font-size:12.5px;line-height:1.2;white-space:nowrap}body[data-wk] #hschild:not(.mitte) #hzeile{display:none}
  body:is([data-q],[data-wort][data-s=gespraech]) .s-band:not(:has(.sk-voll)),body:has(#log .karte) .s-band:not(:has(.sk-voll)),body:has(#tat .taste) .s-band:not(:has(.sk-voll)){display:none!important}
  body[data-ls]:not([data-q],[data-wort][data-s=gespraech],[data-form=klein]):not(:has(#log .karte)):not(:has(#tat .taste)) #buehne{margin-top:0!important;height:var(--sk)!important}
  body[data-ls]:not([data-form=klein]):has(.sk-voll) #fuss{position:relative;z-index:8}}
-@media(max-width:999px) and (max-height:740px){#app{--sk:calc(25*var(--vh))}.s-band{grid-template-rows:46px minmax(0,1fr) minmax(0,1fr);gap:7px}.sk-ton canvas{height:30px}.sk-chat:not(.sk-voll) .cer{-webkit-line-clamp:2}}
-@media(max-width:999px) and (max-height:620px) and (orientation:portrait){.s-band:not(:has(.sk-voll)){display:none!important}}
-@media(min-width:700px) and (max-width:999px){.s-band{max-width:860px!important;margin-inline:auto}.sk{font-size:15px}}
+@media(max-width:559px) and (max-height:740px),(min-width:560px) and (max-width:999px) and (min-height:561px) and (max-height:740px){#app{--sk:calc(25*var(--vh))}}
+/* genug Breite: zwei Spalten wie am Rechner, unter dem Hologramm */
+@media(min-width:640px) and (max-width:999px) and (min-height:561px){.s-band{flex-direction:row;align-items:flex-start;gap:14px;padding-inline:20px}.spalte{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}body[data-wk] .sk-heute,.sk-heute{order:0}.sk-ton{order:1}.sk-chat{height:max(172px,calc(var(--frei1) - 24px))}}
+/* flach und breit, das Handy quer: die Aufteilung des Rechners, die Spalten lassen sich schieben */
+@media(min-width:560px) and (max-width:999px) and (max-height:560px){
+ body[data-ls] #app{--sb:clamp(168px,31vw,290px);--so:62px;--sr:12px;--bs:max(12px,env(safe-area-inset-bottom,0px))}
+ .spalte{bottom:0;padding-bottom:var(--bs);gap:9px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 var(--auf,0px),#000 calc(100% - 26px),transparent);mask:linear-gradient(transparent,#000 var(--auf,0px),#000 calc(100% - 26px),transparent)}.spalte::-webkit-scrollbar{display:none}.spalte:has(.sk-voll){-webkit-mask:none;mask:none}
+ .sk>header{gap:3px}.sk h2{font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis}.sk>header>small{font-size:12px;flex:none}.sk>header button{width:24px}.sk>header button::after{inset:-8px 0}.sk-kalender>header{gap:1px}.sk-kalender>header button{width:21px}.spalte.l{left:calc(var(--sr) + env(safe-area-inset-left,0px))}.spalte.r{right:calc(var(--sr) + env(safe-area-inset-right,0px))}
+ .sk{flex:none!important;padding:11px 15px 13px;border-radius:22px;font-size:14px}.sk .rolle{flex:0 1 auto;max-height:240px;overscroll-behavior:auto}.sk-chat{height:calc(100*var(--vh) - var(--so) - 46px)}.sk-chat .rolle{flex:1;max-height:none}.sk-kalender{height:auto}.sk-ton{height:104px}.sk-chat input,.sk-heute .such input{font-size:16px}
+ .sk.sk-voll{height:calc(100*var(--vh) - var(--so) - var(--bs))}.sk.sk-voll .rolle{flex:1;max-height:none}
+ .s-zahn{left:calc(12px + env(safe-area-inset-left,0px));top:9px}.s-uhr{right:calc(18px + env(safe-area-inset-right,0px));top:11px}.s-uhr time{font-size:26px;font-weight:400}.s-uhr time small{font-size:15px}.s-uhr p{margin-top:3px;font-size:12.5px}
+ body[data-ls] #meldung{top:5px;min-height:50px}body[data-ls]:not([data-form=klein]) #app>:is(main,#fuss){max-width:calc(100vw - 2*var(--sb) - 48px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));padding-inline:0}
+ body[data-ls]:not([data-form=klein],[data-q],[data-wort]):not(:has(#log .karte)):not(:has(#tat .taste)) #buehne{height:max(90px,calc(100*var(--vh) - 62px - 122px))!important}
+ #fuss{padding-bottom:var(--bs)}#ohrzeile{min-height:0;margin-top:2px}#leiste{grid-auto-columns:64px;gap:14px}#leiste .knopf span{width:58px;height:58px}#leiste .knopf small{font-size:12.5px}body[data-glas] #sprich::before{top:29px;width:112px;height:112px;margin:-56px 0 0 -56px}}
 `}));
 /* true, wenn die eine Seite zu sehen ist. Dann stehen Chat, Kalender und Aufgaben schon da und brauchen kein Fenster. */
 PFADE.plus??='M12 5.500v13M5.500 12h13';
 function seiteDa(){return'ls'in B&&B.form!=='klein'}
 /* steht der gesprochene Text lesbar im Chat daneben? */
-function seiteLiest(){return seiteDa()&&(innerWidth>=1000||'wk'in B)&&!('q'in B)}
+function seiteLiest(){return seiteDa()&&!('q'in B)}
 
 const SEITE=(()=>{
  const K={},IDS={Chat:'chat',Plan:'kalender',Heute:'heute',Mitteilungen:'meldungen'};let offen='';
  /* ---- Karten ---- */
  const taste=(name,zeichen,f,kl='')=>el('button',{class:kl,'aria-label':name,on:{click:e=>{e.stopPropagation();f(e)}}},icon(zeichen));
  function sk(id,name,...k){const r=el('small'),g=taste(name+' vergrößern','weit',()=>gross(id));const e=el('section',{class:'sk sk-'+id,'aria-label':name},el('header',{},el('h2',{text:name}),r,g),...k);K[id]={e,r,g,name,h:e.querySelector('h2'),key:''};
-  /* in schmalen Fenstern vergrößert ein Klick irgendwo auf die Karte */
-  e.addEventListener('click',v=>{if(innerWidth<1000&&offen!==id&&id!=='ton'&&!v.target.closest('.sk-h')){v.preventDefault();v.stopPropagation();gross(id)}},true);return e}
- const such=el('input',{type:'text','aria-label':'Im Chat suchen',placeholder:'Suchen',autocomplete:'off',enterkeyhint:'search'}),suchF=el('form',{class:'such',hidden:true,on:{submit:e=>{e.preventDefault();suche()}}},such),neu=el('input',{type:'text','aria-label':'Neue Aufgabe',placeholder:'Neue Aufgabe',autocomplete:'off',enterkeyhint:'done'}),neuF=el('form',{class:'such',hidden:true,on:{submit:e=>{e.preventDefault();const t=neu.value.trim();neu.value='';if(t)neueAufgabe(t)}}},neu);
+  return e}
+ const such=el('input',{type:'text','aria-label':'Im Chat suchen',placeholder:'Suchen',autocomplete:'off',enterkeyhint:'search'}),suchF=el('form',{class:'such',hidden:true,on:{submit:e=>{e.preventDefault();suche()}}},such),neu=el('input',{type:'text','aria-label':'Neue Aufgabe',placeholder:'Neue Aufgabe',autocomplete:'off',enterkeyhint:'done'}),neuF=el('form',{class:'such',hidden:true,on:{submit:e=>{e.preventDefault();const t=neu.value.trim();neu.value='';if(t)neueAufgabe(t)}}},neu),
+  /* hier setzt sich das Bild zum Thema zusammen (22-bilder.js) */
+  bildF=el('div',{class:'sk-bild'});
  const roll=()=>el('div',{class:'rolle'}),cR=roll(),kR=roll(),hR=roll(),mR=roll(),monat=el('div',{class:'sk-monat'}),wetterP=el('div'),ton=el('canvas',{'aria-hidden':'true'}),feld=el('input',{id:'nachricht',type:'text','aria-label':'Nachricht an ION',placeholder:'Nachricht an ION',autocomplete:'off',enterkeyhint:'send'}),
   form=el('form',{on:{submit:e=>{e.preventDefault();const t=feld.value.trim();feld.value='';if(!t&&!bildDatei)return;getippt=true;setzFrei(false);frage(t);setTimeout(()=>{chatZ();unten()},30)}}},feld,el('button',{'aria-label':'Senden'},icon('hoch')));cR.setAttribute('role','log');
- const links=el('div',{class:'spalte l'},sk('chat','Chat',suchF,cR,form),sk('kalender','Kalender',monat,kR)),rechts=el('div',{class:'spalte r'},sk('heute','Heute wichtig',wetterP,neuF,hR),sk('ton','Ton',ton),sk('meldungen','Mitteilungen',mR));K.ton.g.remove();
+ const links=el('div',{class:'spalte l'},sk('chat','Chat',suchF,cR,form),sk('kalender','Kalender',monat,kR)),rechts=el('div',{class:'spalte r'},sk('heute','Heute wichtig',wetterP,neuF,bildF,hR),sk('ton','Ton',ton),sk('meldungen','Mitteilungen',mR));K.ton.g.remove();
  const uhrT=document.createTextNode(''),uhrH=el('small'),datum=el('p'),zahnK=el('button',{class:'rund s-zahn','aria-label':'Einstellungen',on:{click:e=>{if(e.detail)e.currentTarget.blur();offenT()?fensterZu():blatt('Einstellungen')}}},icon('zahn')),uhrE=el('div',{class:'s-uhr'},el('time',{},uhrT,uhrH),datum);
  $('log').parentElement.after(el('div',{id:'seite'},zahnK,uhrE,el('div',{class:'s-band'},links,rechts)));[zahnK,...links.children,...rechts.children,uhrE].forEach((e,i)=>e.style.setProperty('--i',i));
  K.kalender.r.after(taste('Voriger Monat','pfeil',()=>blaettern(-1),'zurueck'),taste('Nächster Monat','pfeil',()=>blaettern(1)),taste('Termin eintragen','plus',()=>{if(offen!=='kalender')gross('kalender');const f=$('fform');f.hidden=!f.hidden;if(!f.hidden){$('fdatum').value=iso(W||jetzt());$('fname').focus()}},'von'));
@@ -114,7 +126,9 @@ const SEITE=(()=>{
  function gross(id){const zu=offen===id;if(offen){K[offen].e.classList.remove('sk-voll');K[offen].g.setAttribute('aria-label',K[offen].name+' vergrößern');K[offen].g.replaceChildren(icon('weit'))}offen=zu||!id?'':id;if(offen){const k=K[offen];k.e.classList.add('sk-voll');k.g.setAttribute('aria-label',k.name+' verkleinern');k.g.replaceChildren(icon('weg2'));if(id==='meldungen')gelesen()}if(offen!=='chat')suchZu();if(offen!=='kalender')$('fform').hidden=true;if(offen!=='heute')neuF.hidden=true;zeig();unten()}
  const zu=()=>{if(!offen)return false;gross(offen);return true};
  /* eine Karte leuchtet auf, wenn die Antwort dort steht */
- function hin(...l){l.forEach((id,i)=>setTimeout(()=>{const e=K[id].e;e.classList.remove('hin');void e.offsetWidth;e.classList.add('hin');setTimeout(()=>e.classList.remove('hin'),1600)},i*700));return true}
+ /* liegt sie außerhalb des Fensters, rückt sie zuerst ins Bild */
+ const roller=e=>[e.parentNode,e.parentNode.parentNode].find(x=>x.scrollHeight>x.clientHeight+4&&/auto/.test(getComputedStyle(x).overflowY)),herbei=e=>{const R=roller(e);if(!R||offen)return;const a=e.getBoundingClientRect(),b=R.getBoundingClientRect(),v=a.bottom>b.bottom?Math.min(a.bottom-b.bottom+10,a.top-b.top):a.top<b.top?a.top-b.top:0;if(v)R.scrollBy({top:v,behavior:ruhig?'auto':'smooth'})};
+ let hinZeit=0;function hin(...l){hinZeit=Date.now();l.forEach((id,i)=>setTimeout(()=>{const e=K[id].e;herbei(e);e.classList.remove('hin');void e.offsetWidth;e.classList.add('hin');setTimeout(()=>e.classList.remove('hin'),1600)},i*700));return true}
  const mal=(id,ziel,L)=>{const k=L.map(e=>e.outerHTML).join('');if(K[id].key===k)return false;K[id].key=k;ziel.replaceChildren(...L);return true},rechtsZ=(id,t)=>{if(K[id].r.textContent!==t)K[id].r.textContent=t};
 
  /* ---- Chat: alles, was gesagt wurde, und was gerade gesagt wird. Älteres kommt beim Hochschieben. ---- */
@@ -133,7 +147,7 @@ const SEITE=(()=>{
  /* ---- Kalender ---- */
  let M=null,W=null;const blaettern=n=>{const j=M||jetzt();M=new Date(j.getFullYear(),j.getMonth()+n,1);W=null;kalZ()},wegT=(l,v)=>taste('Löschen: '+(v.name||v.text||''),'weg2',()=>l.weg(v),'weg1');
  function tag(d){W=d?tagNull(d):null;M=d?new Date(d.getFullYear(),d.getMonth(),1):null;kalZ();return hin('kalender')}
- function kalZ(){const J=jetzt(),m=M||J,v=new Date(m.getFullYear(),m.getMonth(),1),e=new Date(m.getFullYear(),m.getMonth()+1,1),n=Math.round((e-v)/864e5),heute=iso(J),hat=new Set(eintraege(v,e).map(x=>x.d.getDate())),titel=gross1(m.toLocaleDateString('de-DE',{month:'long',...(innerWidth<1000&&offen!=='kalender'?{}:{year:'numeric'})}));if(K.kalender.h.textContent!==titel)K.kalender.h.textContent=titel;
+ function kalZ(){const J=jetzt(),m=M||J,v=new Date(m.getFullYear(),m.getMonth(),1),e=new Date(m.getFullYear(),m.getMonth()+1,1),n=Math.round((e-v)/864e5),heute=iso(J),hat=new Set(eintraege(v,e).map(x=>x.d.getDate())),titel=gross1(m.toLocaleDateString('de-DE',{month:'long',year:'numeric'}));if(K.kalender.h.textContent!==titel)K.kalender.h.textContent=titel;
   const T=[...['Mo','Di','Mi','Do','Fr','Sa','So'].map(t=>el('small',{text:t,'aria-hidden':'true'})),...Array.from({length:n},(_,i)=>{const t=new Date(m.getFullYear(),m.getMonth(),i+1),k=iso(t);return el('button',{class:[k===heute?'heut':k<heute?'vorbei':'',hat.has(i+1)?'hat':'',W&&k===iso(W)?'wahl':''].filter(Boolean).join(' '),text:String(i+1),style:i?'':`grid-column:${(t.getDay()+6)%7+1}`,tabindex:(W&&W.getMonth()===m.getMonth()&&W.getFullYear()===m.getFullYear()?k===iso(W):m.getMonth()===J.getMonth()&&m.getFullYear()===J.getFullYear()?k===heute:!i)?'0':'-1','aria-label':t.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+(hat.has(i+1)?', mit Eintrag':''),on:{click:()=>{W=W&&iso(W)===k?null:t;kalZ()}}})})],k=T.map(x=>x.className+x.textContent).join();if(monat.dataset.k!==k){monat.dataset.k=k;monat.replaceChildren(...T)}
   const f=W&&feiertagAm(W),l=(W?eintraege(W,plusTage(W,1)):eintraege(tagNull(),plusTage(tagNull(),42))).filter(x=>W||!x.zeit||+x.d>=+J-36e5).slice(0,offen==='kalender'?60:8),L=[];let a='';
   if(f)L.push(el('h3',{text:FNAME(f)}));for(const x of l){const t=gross1(W?W.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}):kkTag(x.d));if(t!==a)L.push(el('h3',{text:a=t}));L.push(el('div',{class:'sk-z'},el('b',{text:x.zeit?uhr(x.d):'Tag'}),el('span',{text:x.text}),x.liste&&x.v&&x.liste!==fremdKal?wegT(x.liste,x.v):null))}
@@ -183,11 +197,14 @@ const SEITE=(()=>{
 
  let runde=0,bv=0;
  function bild(ms){requestAnimationFrame(bild);if(document.hidden||!seiteDa())return;const t=ms/1e3;if(t-bv<.0145)return;bv=t;runde++;const J=new Date(),u=J.toLocaleTimeString('de-DE');if(uhrT.data!==u)uhrT.data=u;const hs=','+String(Math.floor(J.getMilliseconds()/10)).padStart(2,'0');if(runde%2)uhrH.textContent=hs;malTon(t)}
- function takt(){if(document.hidden||!seiteDa())return;LAUT.pflege();chatZ();const n=jetzt(),t=n.toLocaleDateString('de-DE',innerWidth<1000?{weekday:'short',day:'numeric',month:'short'}:{weekday:'long',day:'numeric',month:'long',year:'numeric'});if(datum.textContent!==t)datum.textContent=t;}
+ /* schieben sich die Felder über das Hologramm, tritt es zurück, damit die Schrift lesbar bleibt */
+ links.parentNode.addEventListener('scroll',e=>{const s=e.target.scrollTop;$('app').style.setProperty('--da',(1-.86*klemm(s/150)).toFixed(3))},{passive:true});for(const s of[links,rechts])s.addEventListener('scroll',()=>s.style.setProperty('--auf',Math.min(26,s.scrollTop)+'px'),{passive:true});
+ /* sobald Ion antwortet, rücken Hologramm und Chat wieder ins Bild */
+ let zugVor=null;function takt(){if(document.hidden||!seiteDa())return;if(zug!==zugVor){if(zug&&!offen&&Date.now()-hinZeit>1500)for(const x of[links.parentNode,links])if(x.scrollTop>4)x.scrollTo({top:0,behavior:ruhig?'auto':'smooth'});zugVor=zug}LAUT.pflege();chatZ();const n=jetzt(),t=n.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'});if(datum.textContent!==t)datum.textContent=t;}
  function zeig(){if(!seiteDa())return;chatZ();kalZ();heuteZ();meldZ()}
  function schreib(){if(innerWidth<1000&&offen!=='chat')gross('chat');feld.focus({preventScroll:true})}
  function an(){B.ls='';B.lsaus='';mass();setTimeout(zeichne,40);zeig();unten();requestAnimationFrame(bild);setInterval(takt,250);setInterval(zeig,2e4);let n=0;const u=setInterval(()=>{if(auftaktOffen()&&++n<250)return;clearInterval(u);zeig();unten();delete B.lsaus;B.lsan='';setTimeout(()=>delete B.lsan,2400)},120)}
- return{an,thema:themaZeig,themaWeg,zeig,hin,tag,stelle,gross,zu,schreib,feld,IDS,karten:K,get offen(){return offen}}})();
+ return{an,bildF,thema:themaZeig,themaWeg,zeig,hin,tag,stelle,gross,zu,schreib,feld,IDS,karten:K,get offen(){return offen}}})();
 
 addEventListener('keydown',e=>{if(e.key==='Escape'&&seiteDa()&&!offenT()&&B.z==='ruhe'&&SEITE.zu())e.stopImmediatePropagation()},true);
 /* das Wetter als ein Feld: jetzt groß, heute mit Einzelheiten, jeder weitere Tag in einer Zeile, zuletzt die Quelle */

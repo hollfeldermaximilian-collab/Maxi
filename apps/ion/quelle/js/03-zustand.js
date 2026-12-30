@@ -12,13 +12,13 @@ function knopf(){const s=frei&&!mitschrift?'leise':B.z==='hoert'?(live.trim()?'h
 function melde(t){const l=$('lage');l.textContent=t||'';l.hidden=!t;ohrZeile()}
 let seitZ=Date.now();function setz(z,text){if(z!==B.z&&z==='hoert')welle(T/2);seitZ=Date.now();B.z=z;wortZeig();melde(text||LAGE[z]);if(z==='denkt')holoDenkt(text);if(z!=='hoert'){$('mitschrift').textContent='';delete B.l}if('b'in B)blattZeile();knopf();zeigZustand();zeichne()}
 /* Müssen Worte auf der Bühne stehen? Sonst gehören sie in den Chat. */
-const wortZeig=()=>{const z=(stumm()||!wegFuer('de')||'k'in B)&&!seiteLiest()||!!mitschrift||!!telefonat||!!dolmetsch;if(z!==('wort'in B)){if(z)B.wort='';else delete B.wort;setTimeout(zeichne,40)}};
+const wortZeig=()=>{const z=(stumm()||!wegFuer('de')&&!eigenerMund()||'k'in B)&&!seiteLiest()||!!mitschrift||!!telefonat||!!dolmetsch;if(z!==('wort'in B)){if(z)B.wort='';else delete B.wort;setTimeout(zeichne,40)}};
 function geh(s){if(B.s!==s){B.s=s;setTimeout(zeichne,40)}}
 /* Für Vorleseprogramme: was Ion gerade wirklich tut. Zu sehen sind oben nur Uhr und Datum. */
 function zeigZustand(){const z=$('zustand'),t={hoert:'Hört zu',denkt:'Denkt nach',spricht:'Spricht'}[B.z]||(B.ohr==='stumm'?'Stumm':E.pause?'Angehalten':!bereit?'Startet':'Bereit');if(z.textContent!==t)z.textContent=t}
 /* Ob das Mikrofon offen ist, sagt allein die Farbe des Knopfs: an (Gespräch), wartet (hört nur auf „Hey Ion“), aus. Für Vorleseprogramme steht es im Namen des Knopfs. */
 function ohrZeile(){const o=B.ohr,k=$('kstumm'),p=String(o==='stumm'),m=frei||mitschrift||B.z==='hoert'||o==='offen'?'an':o!=='stumm'&&(o==='bereit'||'o'in B||wach)?'wartet':'aus';if(B.mik!==m)B.mik=m;if(k.getAttribute('aria-pressed')!==p)k.setAttribute('aria-pressed',p);knopf()}
-let uhrMeldung=0;function toast(t,knopf,f,dauer){if(B.w==='Mitteilungen'&&knopf==='Ansehen')return;const m=$('meldung'),b=m.lastElementChild;m.firstElementChild.textContent=t;b.textContent=knopf||'';b.hidden=!knopf;b.onclick=()=>{m.hidden=true;f?.()};m.hidden=true;void m.offsetWidth;m.hidden=false;clearTimeout(uhrMeldung);uhrMeldung=setTimeout(()=>m.hidden=true,dauer||(knopf?7000:4500))}
+let uhrMeldung=0;function toast(t,knopf,f,dauer){if(B.w==='Mitteilungen'&&knopf==='Ansehen')return;const m=$('meldung'),b=m.lastElementChild;/* wer noch „Rückgängig“ sagen kann, soll das auch können: Der nächste Hinweis wartet */if(!m.hidden&&b.textContent==='Rückgängig'&&knopf!=='Rückgängig')return void setTimeout(()=>toast(t,knopf,f,dauer),700);m.firstElementChild.textContent=t;b.textContent=knopf||'';b.hidden=!knopf;b.onclick=()=>{m.hidden=true;f?.()};m.hidden=true;void m.offsetWidth;m.hidden=false;clearTimeout(uhrMeldung);uhrMeldung=setTimeout(()=>m.hidden=true,dauer||(knopf?7000:4500))}
 
 /* Die Insel oben zeigt, was gerade läuft. Ein Klick beendet oder öffnet es. */
 const kurzZeit=ms=>{const s=Math.max(0,Math.ceil(ms/1e3)),h=Math.floor(s/3600);return(h?h+':'+String(Math.floor(s/60)%60).padStart(2,'0'):Math.floor(s/60))+':'+String(s%60).padStart(2,'0')};

@@ -59,7 +59,7 @@ module.exports = [
   ['3/5 Aufgaben sind erledigt.', 'drei von fünf Aufgaben sind erledigt.', '3 von 5 Aufgaben sind erledigt.'],
   ['2x täglich, 1x wöchentlich.', 'zweimal täglich, einmal wöchentlich.', '2 mal täglich, 1 mal wöchentlich.'],
   ['Der Code lautet 4711.', 'Der Code lautet vier sieben eins eins.'],
-  ['Sehr wohl, Sir.', 'Sehr wohl, Sörr.'],
+  ['Sehr wohl, Sir.', 'Sehr wohl, Sürr.'],
   ['Neu-Delhi liegt in Südasien.', 'Neu Dehli liegt in Süd Asien.'], ['Südostasien und Nordamerika', 'Südost Asien und Nord Amerika'], ['ein Südtiroler', 'ein Südtiroler'],
   ['Der DHL-Bote kommt um 14 Uhr.', 'Der Deh-Hah-Ell-Bote kommt um vierzehn Uhr.'],
   ['macOS 26 ist da.', 'Mack OS sechsundzwanzig ist da.'],

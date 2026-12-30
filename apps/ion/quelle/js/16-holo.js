@@ -122,7 +122,7 @@ KERN.nachForm=dt=>{const o=HOLO.jetzt,K=KERN;K.suche.auf(o?.suche&&!HOLO.karten.
  stelleKarten(dt)};
 
 /* ---- Quellen: Glaskarten, die sich aus der Form lösen und um sie kreisen ---- */
-function holoQuellen(l){const h=HOLO,L=[...new Map((l||[]).filter(v=>/^https:\/\//.test(v?.url||'')).map(v=>[v.url,v])).values()].slice(0,innerWidth<1000?5:6);if(!L.length||!holoDarf()||ruhig)return;const s=L.map(v=>v.url).join();if(h.quelle===s)return;kartenWeg(true);h.quelle=s;h.w=innerWidth<1000?0:-.35;h.v=.12;
+function holoQuellen(l){const h=HOLO,L=[...new Map((l||[]).filter(v=>/^https:\/\//.test(v?.url||'')).map(v=>[v.url,v])).values()].slice(0,6);if(!L.length||!holoDarf()||ruhig)return;const s=L.map(v=>v.url).join();if(h.quelle===s)return;kartenWeg(true);h.quelle=s;h.w=innerWidth<1000?0:-.35;h.v=.12;
  if(!h.jetzt)holo('suche',{frage:zug?.ich},1);B.q='';h.seit=h.aktiv=Date.now();
  h.karten=L.map((v,i)=>{let d='';try{d=new URL(v.url).hostname.replace(/^www\./,'')}catch{}const t=String(v.title||d).slice(0,90),a=el('a',{class:'qk',href:v.url,target:'_blank',rel:'noopener','aria-label':`Quelle: ${t}, ${d}`,draggable:'false'},el('i',{text:(d||t)[0]?.toUpperCase()||'?'}),el('span',{},el('b',{text:t}),t===d?null:el('small',{text:d})));
   a.addEventListener('click',e=>{if(h.gezogen){e.preventDefault();e.stopPropagation()}});a.addEventListener('focus',()=>{if(a.matches(':focus-visible'))h.zu=i});$('hkarten').append(a);return{a,i,auf:feder(0,26),ab:i*.13,w:a.offsetWidth,h:a.offsetHeight}})}

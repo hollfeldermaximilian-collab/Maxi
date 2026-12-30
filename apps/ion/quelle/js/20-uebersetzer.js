@@ -9,7 +9,7 @@ for(const[k,v]of Object.entries({sk:'sk-SK',sl:'sl-SI',sr:'sr-RS',bs:'bs-BA',mk:
 /* Wo der Nutzer gerade unterwegs ist. Gilt drei Wochen, dann fragt Ion neu. */
 const reise=()=>{const r=lies('reise',null);return r&&SPRACHEN[r.c]&&Date.now()-r.zeit<18144e5?r:null},reiseLand=x=>{const n=String(x).toLowerCase().trim().replace(/^(?:der|die|das|den|dem) /,'');return LAENDER[n]||REISESTADT[n]||null};
 /* Kann dieses Gerät die Sprache hören? Ions eigenes Gehör kann nur Deutsch. */
-const hoertSprache=c=>c==='de'?ohrDa():!dolmetsch?.taub?.includes(c)&&(OHRAPP||!eigenes()&&(!!SR&&!srSperr||!!diktat)),sprichtSprache=c=>!stumm()&&(kannHuelle('stimme.sprich')?(huellSprachen||KEHLSPR).includes(c):!!wegFuer(c));
+const hoertSprache=c=>c==='de'?ohrDa():!dolmetsch?.taub?.includes(c)&&(OHRAPP||!eigenes()&&(!!SR&&!srSperr||!!diktat)),sprichtSprache=c=>!stumm()&&(kannHuelle('stimme.sprich')?(huellSprachen||KEHLSPR).includes(c):!!wegFuer(c)||hofft()&&KEHLSPR.includes(c));
 /* In der App sagt das Gerät, was es sprechen kann: Ions eigene Sprachen und die Stimmen, die Apple dazu mitbringt */
 let huellSprachen=null;const holeSprachen=()=>{if(kannHuelle('stimme.liste'))huelle.tu('stimme.liste').then(r=>{if(r?.sprachen?.length)huellSprachen=r.sprachen}).catch(()=>{})};beimStart(holeSprachen);
 const satzOhneHuelle=x=>x.replace(/^(?:(?:den|das|diesen|dieses|folgenden|folgendes) )?(?:satz|wort|text|spruch)[:,]?\s+(?=\S)/i,'').replace(/^[„"“]|[“"”]$/g,'').trim();
