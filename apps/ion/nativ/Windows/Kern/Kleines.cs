@@ -123,6 +123,8 @@ public static class Adressen
     public static string Kodiert(string t) => Uri.EscapeDataString(t);
 
     private static readonly HashSet<string> erlaubt = ["https", "http", "mailto", "spotify", "whatsapp", "webcal", "ms-settings", "bingmaps"];
+    /// <summary>Ein Klick des Nutzers auf einen Verweis der Seite. Nur so geht auch eine Rufnummer hinaus, etwa der Notruf.</summary>
+    public static Uri AusKlick(string t) => Regex.IsMatch(t, @"^tel:\+?[0-9*#]{2,20}$", RegexOptions.IgnoreCase) ? new(t) : Oeffenbar(t);
     /// <summary>Adressen, die Ion auf Befehl öffnen darf. Keine Dateien, keine Skripte, keine fremden Protokolle.</summary>
     public static Uri Oeffenbar(string t)
     {

@@ -2,7 +2,7 @@
    Verzeichnis aller Aufrufe: apps/ion/ABSPRACHEN.md */
 const huelle=(()=>{const n=self.__ionHuelle;if(!n)return null;const O={},los=(name,d)=>(O[name]||[]).slice().forEach(f=>{try{f(d)}catch(e){console.error(e)}});self.__ionEreignis=los;
  return{art:n.art,kann:new Set(n.kann||[]),tu:async(name,args={})=>{try{return await n.tu(name,args)}catch(q){const[,code,text]=String(q?.message||q).match(/^(\w+)\|([\s\S]*)$/)||[,'fehler',String(q?.message||q)];const e=Error(text);e.code=code;throw e}},an:(name,f)=>{(O[name]??=[]).push(f);return()=>O[name]=O[name].filter(g=>g!==f)}}})();
-const kannHuelle=n=>!!huelle?.kann.has(n),RECHNER=huelle?.art==='windows'?'PC':'Mac';
+const kannHuelle=n=>!!huelle?.kann.has(n),WIN=huelle?.art==='windows',RECHNER=WIN?'PC':'Mac';
 
 /* In der eigenen App ersetzt dieser Teil self.claude, mit denselben Formen wie auf claude.ai. Der Netzverkehr läuft nativ, hier liegt nur
    die Schleife um Antwort und Werkzeuge. Schlüssel kommen nie in die Seite. Die Aufrufe dazu stehen in apps/ion/nativ/README.md.
@@ -162,7 +162,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
 
  /* Kurz anfangen: Was nicht jeder gleich braucht, erfrage ich, wenn es so weit ist. Wer mag, erledigt es hier. */
  const SPAETER={mitteilungen:()=>freigeben('mitteilungen'),kalender:()=>freigeben('kalender'),kontakte:()=>freigeben('kontakte'),daten:uebernehmen};
- async function mehr(gleich){if(gleich!==true&&!await karte({zeichen:'haken',titel:'Das Wichtigste steht',text:'Nach Kalender, Kontakten und Mitteilungen frage ich erst, wenn Sie etwas davon brauchen. Sie können es auch jetzt erledigen.',tasten:[['Fertig',false],['Jetzt erledigen',true]]}))return;for(const s of Object.values(SPAETER))await s()}
+ async function mehr(gleich){if(gleich!==true&&!await karte({zeichen:'haken',titel:'Das Wichtigste steht',text:WIN?'Haben Sie mich schon im Browser benutzt, nehme ich Ihre Daten gern mit. Das geht jetzt oder später in den Einstellungen.':'Nach Kalender, Kontakten und Mitteilungen frage ich erst, wenn Sie etwas davon brauchen. Sie können es auch jetzt erledigen.',tasten:[['Fertig',false],['Jetzt erledigen',true]]}))return;for(const s of Object.values(SPAETER))await s()}
 
  const SCHRITTE={mikrofon:()=>freigeben('mikrofon'),paket,verstand:()=>denken(),lied,mehr};
  const einrichten=nur=>laeuft??=(async()=>{try{versuch(()=>halt());

@@ -144,9 +144,9 @@ internal static class Selbsttest
         await Task.Delay(1000);
         await Bild(s, "klein");
         var kern = f.Klein.Bounds;
-        f.StelleEcke("oben-links");
+        f.StelleEcke(Platz.ObenLinks);
         Punkt("Andere Ecke gilt sofort", f.Klein.Left < nutzbar.X + nutzbar.Width / 2 && f.Klein.Top < nutzbar.Y + nutzbar.Height / 2 && f.Klein.Bounds != kern, f.Klein.Bounds);
-        f.StelleEcke("unten-rechts");
+        f.StelleEcke(Platz.UntenRechts);
 
         // Verdeckt: Die Uhren der Seite müssen weitergehen.
         f.StelleBleibt(false);

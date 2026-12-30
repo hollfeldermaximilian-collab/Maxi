@@ -73,7 +73,7 @@ internal sealed class Seite
         };
     }
     private static bool Eigen(string u) => u.StartsWith(Seitenlader.Herkunft + "/", StringComparison.Ordinal);
-    private void Fremd(string u) { try { Oeffne(Adressen.Oeffenbar(u)); } catch (IonFehler) { } }
+    private void Fremd(string u) { try { Oeffne(Adressen.AusKlick(u)); } catch (IonFehler) { } }
 
     public void Lade() { bruecke.Neu(); kern.Navigate(Seitenlader.Start); }
 

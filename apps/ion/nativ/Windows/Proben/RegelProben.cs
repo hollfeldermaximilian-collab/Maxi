@@ -60,6 +60,14 @@ public class EckeProben
 public class AdressProben
 {
     [Fact]
+    public void NurEinKlickOeffnetRufnummern()
+    {
+        Assert.Equal("tel:112", Adressen.AusKlick("tel:112").AbsoluteUri);
+        Assert.Equal("tel", Adressen.AusKlick("tel:+4915100000000").Scheme);
+        Assert.Throws<IonFehler>(() => Adressen.Oeffenbar("tel:112"));
+        foreach (var u in new[] { "tel:112;x=1", "tel:", "sms:112", "file:///C:/x", "javascript:1" }) Assert.Throws<IonFehler>(() => Adressen.AusKlick(u));
+    }
+    [Fact]
     public void LangeMailsGehenUeberDieZwischenablage()
     {
         var lang = string.Concat(Enumerable.Repeat("Grüße & mehr. ", 200));

@@ -103,10 +103,10 @@ ANTWORT: nur ein JSON-Objekt, nichts davor, nichts danach, nur die nötigen Feld
 „tun“ ist eines davon:
 klick, doppelklick, rechtsklick: mit „nr“ aus der Liste. Nur wenn das Ziel dort fehlt, „x“ und „y“ in Bildpunkten.
 tippen: „text“, dazu „nr“ des Feldes. „ersetzen“:true, wenn der alte Inhalt weg soll.
-taste: „taste“, etwa „Eingabe“, „Tab“, „Escape“, „Befehl S“, „Pfeil runter“.
+taste: „taste“, etwa „Eingabe“, „Tab“, „Escape“, „${WIN?'Strg':'Befehl'} S“, „Pfeil runter“.
 scrollen: „richtung“ hoch, runter, links oder rechts, „menge“ 1 bis 60, auf Wunsch „nr“ des Bereichs.
 ziehen: „nr“ oder „x“,„y“ und „nachNr“ oder „nachX“,„nachY“.
-programm: „name“. Öffnet ein Programm oder holt es nach vorn. Die Einstellungen heißen „Systemeinstellungen“.
+programm: „name“. Öffnet ein Programm oder holt es nach vorn. Die Einstellungen heißen „${WIN?'Einstellungen':'Systemeinstellungen'}“.
 warten: „sekunden“ 1 bis 5, wenn noch etwas lädt.
 fertig: „satz“. Erst wenn du auf diesem Bild siehst, dass der Auftrag erfüllt ist. Der Satz sagt, was jetzt gilt, nicht mehr, als zu sehen ist.
 frage: „satz“ mit genau einer kurzen Frage, wenn eine Angabe fehlt oder mehreres gemeint sein kann. Rate nie bei Namen, Daten und Empfängern.

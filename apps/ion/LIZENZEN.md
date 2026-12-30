@@ -6,9 +6,13 @@ Ion ist eigener Code. Für Stimme, Gehör, Rufwort, Landkarten und Bilder wird F
 |---|---|---|
 | [Supertonic 3](https://github.com/supertone-inc/supertonic), Sprachmodell (© 2026 Supertone Inc.) | Gewichte: OpenRAIL-M, Beispielcode: MIT | Ions eigene Stimme. Bezogen in der acht-Bit-Fassung aus den Freigaben von sherpa-onnx |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (k2-fsa) | Apache-2.0 | Vorbild für den Rechenweg; in den Apps für Mac und PC das Rechenwerk selbst |
-| [Kroko-ASR](https://github.com/kroko-ai/kroko-onnx), deutsches Hörmodell (Fassung vom 6. August 2025) | laut Projektseite „CC-BY-SA licensed community models“ | Versteht Gesprochenes im Browser auf dem Gerät. Bezogen aus den Freigaben von sherpa-onnx, Gewichte unverändert |
+| [Kroko-ASR](https://github.com/kroko-ai/kroko-onnx), deutsches Hörmodell (Fassung vom 6. August 2025) | laut Projektseite „CC-BY-SA licensed community models“ | Versteht Gesprochenes im Browser und in der PC-App auf dem Gerät. Bezogen aus den Freigaben von sherpa-onnx, Gewichte unverändert |
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 (© Microsoft Corporation) | MIT | Rechenwerk im Browser, unverändert (`ort.js` und der erste Abschnitt der Teile), für Stimme und Gehör |
-| Merkmalsnetz „speech embedding“ von Google, aus [openWakeWord](https://github.com/dscripka/openWakeWord) 0.5.1 | Apache-2.0 | erste Stufe von „Hey Ion“, steckt in `ruf.wasm`; die zweite Stufe ist selbst gelernt |
+| Merkmalsnetz „speech embedding“ von Google, aus [openWakeWord](https://github.com/dscripka/openWakeWord) 0.5.1 | Apache-2.0 | erste Stufe von „Hey Ion“, steckt in `ruf.wasm` und in den Apps in `ruf.bin`; die zweite Stufe ist selbst gelernt |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) (© Microsoft Corporation) | MIT | Rechenwerk für Stimme und Gehör in den Apps |
+| [NAudio](https://github.com/naudio/NAudio) 2.2.1 (© Mark Heath) | MIT | Mikrofon und Lautsprecher in der PC-App |
+| [Interop.UIAutomationClient](https://www.nuget.org/packages/Interop.UIAutomationClient) 10.19041 (© 2019 Roman) | MIT | Beschreibung der Windows-Schnittstelle zum Ablesen von Fenstern, PC-App |
+| [WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2) und [.NET](https://github.com/dotnet/runtime) (© Microsoft Corporation) | WebView2: Lizenz im Paket (BSD-artig), .NET: MIT | zeigt die Seite und führt die PC-App aus |
 | [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), Landkarten | gemeinfrei | Umrisse und Hauptstädte der Länder (1:50 Mio.) und Grenzen der Bundesländer und Kantone von Deutschland, Österreich und der Schweiz (1:10 Mio.) für die Hologramme. Stark vereinfacht und eigens verpackt |
 
 ## Bilder am Hologramm
