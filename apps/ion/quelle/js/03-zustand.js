@@ -11,7 +11,7 @@ function knopf(){const s=frei&&!mitschrift?'leise':B.z==='hoert'?(live.trim()?'h
 function melde(t){const l=$('lage');l.textContent=t||'';l.hidden=!t;ohrZeile()}
 let seitZ=Date.now();function setz(z,text){if(z!==B.z&&z==='hoert')welle(T/2);seitZ=Date.now();B.z=z;wortZeig();melde(text||LAGE[z]);if(z==='denkt')holoDenkt(text);if(z!=='hoert'){$('mitschrift').textContent='';delete B.l}if('b'in B)blattZeile();knopf();zeigZustand();zeichne()}
 /* Müssen Worte auf der Bühne stehen? Sonst gehören sie in den Chat. */
-const wortZeig=()=>{const z=stumm()||!wegFuer('de')||'k'in B||!!mitschrift||!!telefonat||!!dolmetsch;if(z!==('wort'in B)){if(z)B.wort='';else delete B.wort;setTimeout(zeichne,40)}};
+const wortZeig=()=>{const z=(stumm()||!wegFuer('de')||'k'in B)&&!seiteLiest()||!!mitschrift||!!telefonat||!!dolmetsch;if(z!==('wort'in B)){if(z)B.wort='';else delete B.wort;setTimeout(zeichne,40)}};
 function geh(s){if(B.s!==s){B.s=s;setTimeout(zeichne,40)}}
 /* Für Vorleseprogramme: was Ion gerade wirklich tut. Zu sehen sind oben nur Uhr und Datum. */
 function zeigZustand(){const z=$('zustand'),t={hoert:'Hört zu',denkt:'Denkt nach',spricht:'Spricht'}[B.z]||(B.ohr==='stumm'?'Stumm':E.pause?'Angehalten':!bereit?'Startet':'Bereit');if(z.textContent!==t)z.textContent=t}
@@ -32,7 +32,6 @@ function insel(){ohrZeile();const i=$('insel'),n=Date.now(),t=laufende()[0];let 
  else if(stoppuhr.an||stoppuhr.summe)a=['uhr','Stoppuhr',kurzZeit(stoppuhr.summe+(stoppuhr.an?n-stoppuhr.an:0)-999),()=>antworte(stoppuhrTun('stand'))];
  else if(wach&&!B.ohr)a=['ohr','Hört auf „Ion“','Aus',()=>{rufwortAus();toast('Rufwort ausgeschaltet')}];
  else if(E.modus!=='normal')a=['modus',MODI[E.modus][0],'Beenden',()=>{setzModus();toast('Wie gewohnt.')}];
- restBogen=t&&t.dauer?Math.max(0,Math.min(1,(t.pausiert||t.faellig-n)/t.dauer)):1;
  inselTun=a?.[3]||null;if(!a){if(!i.hidden)i.hidden=true;return}
  const k=a[0]+a[1];if(i.dataset.k!==k){i.dataset.k=k;i.replaceChildren(icon(a[0]),el('span',{text:a[1]}),el('b'))}i.classList.toggle('ruft',!!a[4]);if(i.lastChild.textContent!==a[2])i.lastChild.textContent=a[2];if(i.hidden)i.hidden=false}
 

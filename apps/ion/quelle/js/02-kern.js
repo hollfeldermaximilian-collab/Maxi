@@ -1,8 +1,8 @@
 /* Kern: eine Wolke aus Lichtpunkten, ein Zeichenaufruf. Zustände ändern nur ihre Bewegung, Hologramme sind dieselben
    Punkte an anderen Orten (16-holo). Ohne WebGL zeichnet eine 2D-Leinwand dieselbe Wolke mit weniger Punkten.
-   Von außen: stoss (kurzer Anstoß), atem (gibt den Takt vor), restBogen (0 bis 1), welle(), mass(), farben(), zeichne(). */
+   Von außen: stoss (kurzer Anstoß), atem (gibt den Takt vor), welle() (kurzes Aufleuchten), mass(), farben(), zeichne(). */
 const T=Math.PI*2;
-let stoss=0,atem=null,restBogen=1;
+let stoss=0,atem=null;
 const klemm=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 /* Feder ohne Überschwingen: jeder Übergang darf jederzeit unterbrochen werden */
 const feder=(w=0,k=60)=>({w,v:0,k,auf(z,dt){this.v+=((z-this.w)*this.k-this.v*2*Math.sqrt(this.k))*dt;this.w+=this.v*dt;return this.w}});
@@ -17,7 +17,7 @@ const KERN=(()=>{
  for(let i=RUHE*4,z=11;i<N*4;i++){z=z*16807%2147483647;s[i]=z/2147483647*(i%4===3?.6:1)}
  const K={N,RUHE,n:RUHE,mehr:0,ziel:b,karte:[1,0,0,0],fein:0,bahnen:null,D:1,W:0,H:0,x:0,y:0,r:0,m:1,tempo:.9,form:'',gl:null,mess:{js:0,takt:0,bilder:0,stufe:0},
   t:0,bahn:0,pegel:0,boot:ruhig?1:0,schub:0,dreh:0,neig:.42,strahl:0,suche:feder(0,30),spielt:feder(0,20),
-  hoert:feder(0,55),denkt:feder(0,34),spricht:feder(0,55),stumm:feder(0,26),holo:feder(0,30),bogen:feder(1,14),
+  hoert:feder(0,55),denkt:feder(0,34),spricht:feder(0,55),stumm:feder(0,26),holo:feder(0,30),
   px:feder(0,22),py:feder(0,22),zeiger:[0,0],band:[...Array(BAND)].map(()=>null)};
 
  /* die Ruheform: Hülle, wenige Punkte darunter, ein heller Kern und etwas Staub */
@@ -121,25 +121,22 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
     if(alt){x2.globalAlpha=klemm(v.hell*(v.voll||v.faden?.8:t*t*(1.02-t>.03?1:0))*(o[2]===undefined?1:.3+.7*klemm((o[2]+1.2)/2.1))*w[2]);x2.strokeStyle=`rgb(${K.stumm.w>.5?'140,154,172':l?'16,90,205':v.farbe?'206,238,255':'92,200,255'})`;x2.lineWidth=D*(v.breite||5)*.32;x2.beginPath();x2.moveTo(alt[0],alt[1]);x2.lineTo(o[0],o[1]);x2.stroke()}alt=o}}x2.globalAlpha=1}
 
  /* ---- ein Bild ---- */
- const BOGEN=[{radius:1.17,nx:.16,nz:.1,laenge:2.3,v:.2},{radius:1.17,nx:.16,nz:.1,laenge:1.5,v:.2},{radius:1.26,nx:-.1,nz:-.14,laenge:1.9,v:-.13}],PH=[.5,3.75,2.4],wellen=[];
- K.welle=()=>{if(!ruhig&&wellen.length<3)wellen.push(0)};
+ K.welle=()=>{if(!ruhig)stoss=Math.max(stoss,1)};
  K.takt=dt=>{const st=B.z,ohr=B.ohr,o=B.o!==undefined||ohr==='offen',hz=st==='hoert'?1:st==='ruhe'&&ohr==='offen'?.6:0,st1=ohr==='stumm'&&st==='ruhe'?1:0;
-  K.hoert.auf(hz,dt);K.denkt.auf(st==='denkt'?1:0,dt);K.spricht.auf(st==='spricht'?1:0,dt);K.stumm.auf(st1,dt);K.holo.auf(K.form?1:0,dt);K.bogen.auf(restBogen,dt);
+  K.hoert.auf(hz,dt);K.denkt.auf(st==='denkt'?1:0,dt);K.spricht.auf(st==='spricht'?1:0,dt);K.stumm.auf(st1,dt);K.holo.auf(K.form?1:0,dt);
   let p=0;if(st==='spricht')p=stimmPegel()||0;else if(hz){const e=typeof ohrPegel==='function'&&o?ohrPegel():null;p=e??klemm(.1+.05*Math.sin(K.t*2.1)+stoss*.8)}
   K.pegel+=(p-K.pegel)*Math.min(1,dt*(p>K.pegel?22:9));stoss*=Math.exp(-dt*4);
   const flott=(1+K.spricht.w*.7+K.hoert.w*.25)*(1-K.stumm.w*.86);K.t+=dt*flott;K.bahn+=dt*(.35+2.3*K.denkt.w);K.luft=atem?atem(performance.now()):0;
   K.boot=Math.min(1,K.boot+dt/1.5);if(K.m<1)K.m=Math.min(1,K.m+dt*K.tempo);
-  for(let i=0;i<3;i++)PH[i]+=dt*BOGEN[i].v*flott*(1+5*K.denkt.w);for(let i=wellen.length;i--;)if((wellen[i]+=dt*.95)>1)wellen.splice(i,1);
   K.nachForm?.(dt);
   /* Zeiger gibt Tiefe, ohne ihn schwebt das Bild von selbst ein wenig */
   const z=K.form?1.35:1;K.px.auf(K.zeiger[0]*.3*z+.16*Math.sin(K.t*.31)*(K.form?1.3:.5),dt);K.py.auf(K.zeiger[1]*.2*z+.05*Math.sin(K.t*.23+1),dt)};
  const roh=[new Float32Array(BAND*4),new Float32Array(BAND*4),new Float32Array(BAND*4)];
  K.male=()=>{const R=K.r;if(R<8||K.weg)return;const L=K.band,h=1-klemm(K.holo.w*1.25),b0=glatt(klemm(K.boot*1.6-.5)),at=K.luft||0,p=K.pegel*(K.spricht.w+K.hoert.w*.5);
-  for(let i=0;i<3;i++){const v=BOGEN[i];L[i]=h*b0>.01?{radius:v.radius*(1+at*.2+p*.07-K.hoert.w*.05),nx:v.nx,nz:v.nz+K.t*.02,phase:PH[i],laenge:v.laenge*(v.v<0?-1:1),breite:5.5,hell:h*b0*([.8,.55,.42][i]+K.denkt.w*.3+p*.4)*(1-K.stumm.w*.7),farbe:i?.25:.85}:null}
+  /* Um das Hologramm liegen keine Striche. Bögen zeigt nur eine Form, die daraus besteht (Umlaufbahn, ablaufende Zeit). */
+  L.fill(null,0,7);
   if(K.bahnen&&K.form)for(let i=0;i<3;i++)L[i]=K.bahnen[i]||null;
-  if(K.suche.w>.02)L[0]={radius:1.035,ny:T/4-K.strahl,phase:-T/4,laenge:T/2,breite:7,hell:.95*klemm(K.suche.w),voll:1,farbe:.9};
-  const re=K.bogen.w<.995&&h>.01&&!K.uhrBogen;L[3]=re?{radius:1.56,nx:0,nz:0,phase:T/4,laenge:-T,breite:4,hell:.14*h,voll:1}:null;L[4]=re?{radius:1.56,nx:0,nz:0,phase:T/4,laenge:-T*Math.max(.002,K.bogen.w),breite:6,hell:.9*h,voll:1,farbe:.8}:K.uhrBogen||null;
-  for(let i=0;i<2;i++){const u=wellen[i];L[5+i]=u===undefined?null:{radius:1+u*.95,nx:0,nz:0,phase:0,laenge:T,breite:5,hell:.55*(1-u)*(1-u)*Math.min(1,u*8),voll:1,farbe:.6}}
+  L[4]=K.uhrBogen||null;
   const w=[K.px.w,K.py.w,b0,K.m<1?.55:0];if(x2)return male2(w);
   const[A,B1,C]=roh;for(let i=0;i<BAND;i++){const v=L[i],j=i*4;if(!v){B1[j+2]=0;continue}if(v.faden){A.set([...v.von,v.bug],j);B1.set([v.puls||0,v.breite||5,v.hell,2],j);C.set([...v.bis,0],j)}else{A.set([v.radius,v.nx||0,v.nz||0,v.phase],j);B1.set([v.laenge,v.breite,v.hell,v.voll?1:0],j);C.set([v.ny||0,v.y||0,0,v.farbe||0],j)}}
   const g=gl,D=K.D,Wp=K.W*D,Hp=K.H*D;if(K.neu){lade();K.neu=false}g.viewport(0,0,Wp,Hp);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.BLEND);/* im Dunkeln wie Licht auf Glas: Überlagertes wird heller, behält aber sein Blau */
@@ -174,4 +171,4 @@ addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&KERN.r)KERN.zeige
 let vor=0;const lauf=ms=>{requestAnimationFrame(lauf);if(document.hidden)return;const t=ms/1e3,k=KERN,still=B.z==='ruhe'&&k.boot===1&&k.m===1&&!atem&&!k.gleitet&&!k.form&&k.hoert.w<.02&&k.spricht.w<.02&&k.denkt.w<.02;if(t-vor<(still?.029:.0145))return;
  const takt=(t-vor)*1e3,dt=Math.min(.05,Math.max(.001,t-vor)),t0=performance.now();vor=t;k.ort(dt);k.takt(dt);k.male();if(!still&&takt<200)k.miss(performance.now()-t0,takt)};
 /* Standbild: für ruhige Bewegung und kurz nach jeder Änderung */
-function zeichne(){if(!ruhig||!KERN.W)return;const k=KERN;for(const[f,z]of[[k.hoert,B.z==='hoert'?1:0],[k.denkt,B.z==='denkt'?.75:0],[k.spricht,B.z==='spricht'?1:0],[k.stumm,B.ohr==='stumm'&&B.z==='ruhe'?1:0],[k.holo,k.form?1:0],[k.bogen,restBogen]]){f.w=z;f.v=0}k.pegel=B.z==='spricht'?.45:B.z==='hoert'?.3:0;k.luft=0;k.boot=1;k.m=1;k.ort(.02);k.male()}
+function zeichne(){if(!ruhig||!KERN.W)return;const k=KERN;for(const[f,z]of[[k.hoert,B.z==='hoert'?1:0],[k.denkt,B.z==='denkt'?.75:0],[k.spricht,B.z==='spricht'?1:0],[k.stumm,B.ohr==='stumm'&&B.z==='ruhe'?1:0],[k.holo,k.form?1:0]]){f.w=z;f.v=0}k.pegel=B.z==='spricht'?.45:B.z==='hoert'?.3:0;k.luft=0;k.boot=1;k.m=1;k.ort(.02);k.male()}

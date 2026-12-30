@@ -26,17 +26,17 @@ const kkPostEinige=l=>wkKarte(l.length>1?`Posteingang, ${l.length} neu`:'Postein
 /* Balken ab null im wahren Verhältnis, eine Farbe, der Wert steht daneben */
 function kkZahlen(titel,l,{einheit='',fuss=''}={}){const max=Math.max(...l.map(p=>p.wert)),b=max>0&&l.every(p=>p.wert>=0);return wkKarte(titel,'balken',el('ul',{class:'kk-balken'},...l.map((p,i)=>el('li',{},el('div',{},el('span',{text:p.name}),el('b',{text:p.text||p.wert.toLocaleString('de-DE',{maximumFractionDigits:2})})),b?el('i',{'aria-hidden':'true',style:`width:${Math.max(.8,p.wert/max*100).toFixed(2)}%;--n:${i}`}):null))),einheit||fuss?el('p',{class:'wk-klein',text:[einheit,fuss].filter(Boolean).join(', ')}):null)}
 /* drei bis fünf Tatsachen, die jemand beim Zuhören nicht behalten muss */
-const kkFakten=(titel,l)=>wkKarte(titel,'info',el('dl',{},...l.flatMap(([n,v])=>[el('dt',{text:n}),el('dd',{text:v})])));
+const kkFakten=(titel,l,punkte=[],stand='')=>wkKarte(titel,'info',l.length?el('dl',{},...l.flatMap(([n,v])=>[el('dt',{text:n}),el('dd',{text:v})])):null,punkte.length?el('ul',{class:'wk-punkte'},...punkte.map(t=>el('li',{text:t}))):null,stand?el('p',{class:'wk-klein',text:'Stand '+stand}):null);
 Object.assign(PFADE,{balken:PFADE.balken||'M4 20h16M7 16V9M12 16V4M17 16v-5',info:PFADE.info||'M12 21a9 9 0 100-18 9 9 0 000 18zM12 11v5M12 8v.01',post:PFADE.post||'M4 6h16v12H4zM4 7l8 6 8-6'});
 
 /* zeigt Karten und merkt sich, wie sie entstehen: ändert sich die Liste, ändern sie sich mit */
 function kkZeig(art,bau){const[L,R]=bau();if(!seitenZeig(art,L.filter(Boolean),R.filter(Boolean)))return false;KK.bau=bau;KK.zug=zug;KK.art=art;return true}
 function kkNeu(jetztGleich){if(!KK.bau||WK.art!==KK.art||WK.zug!==KK.zug||KK.zug!==zug)return;const[L,R]=KK.bau(),k=[...L,...R].filter(Boolean).map(e=>e.innerHTML).join();if(!jetztGleich&&k===KK.key)return;KK.key=k;seitenZeig(KK.art,L.filter(Boolean),R.filter(Boolean))}
 const kkFrisch=()=>typeof post==='object'&&Date.now()-post.zeit<36e5?post.liste.filter(m=>m.rang>=0&&!m.gelesen):[];
-const zeigTun=()=>{KK.tag=null;return kkZeig('plan',()=>{const t=KK.tag||tagNull(),p=kkFrisch();return[[kkAufgaben()],[kkKalender(t,KK.tag),KK.tag?kkAgenda(tagNull(KK.tag),1):eintraege(tagNull(),plusTage(tagNull(),1)).some(e=>e.liste!==aufgaben)||!p.length?kkAgenda(tagNull(),1,'Termine heute',1):kkPostEinige(p)]]})},
- zeigTermine=(d,tage=1,kopf)=>{KK.tag=tage===1?tagNull(d):null;return kkZeig('plan',()=>{const t=KK.tag||d||tagNull();return[[kkKalender(t,KK.tag)],[KK.tag?kkAgenda(tagNull(KK.tag),1):kkAgenda(tagNull(d),tage,kopf)]]})},
+const zeigTun=()=>{if(seiteDa())return SEITE.hin('heute','kalender');KK.tag=null;return kkZeig('plan',()=>{const t=KK.tag||tagNull(),p=kkFrisch();return[[kkAufgaben()],[kkKalender(t,KK.tag),KK.tag?kkAgenda(tagNull(KK.tag),1):eintraege(tagNull(),plusTage(tagNull(),1)).some(e=>e.liste!==aufgaben)||!p.length?kkAgenda(tagNull(),1,'Termine heute',1):kkPostEinige(p)]]})},
+ zeigTermine=(d,tage=1,kopf)=>{if(seiteDa())return SEITE.tag(tage===1?d:null);KK.tag=tage===1?tagNull(d):null;return kkZeig('plan',()=>{const t=KK.tag||d||tagNull();return[[kkKalender(t,KK.tag)],[KK.tag?kkAgenda(tagNull(KK.tag),1):kkAgenda(tagNull(d),tage,kopf)]]})},
  zeigListe=p=>kkZeig('plan',()=>[[kkAufgaben(p)],p?[]:[kkKalender(tagNull())]]),
- zeigPost=l=>kkZeig('post',()=>[[],[kkPostEinige(l)]]),
+ zeigPost=l=>seiteDa()&&l.every(m=>kkFrisch().includes(m))?SEITE.hin('meldungen'):kkZeig('post',()=>[[],[kkPostEinige(l)]]),
  zeigKosten=()=>{const l=fristen.items.filter(f=>/Vertrag|Versicherung|Mitglied/.test(f.art)&&+f.betrag>0).map(f=>({name:f.name,wert:+f.betrag,text:euro(+f.betrag)})).sort((a,b)=>b.wert-a.wert);return l.length>1&&kkZeig('zahlen',()=>[[],[kkZahlen('Kosten im Monat',l.slice(0,6),{fuss:`zusammen ${euro(l.reduce((a,p)=>a+p.wert,0))}`})]])};
 
 /* Welche Frage welche Karten ruft. „undefined“: keine, dann entscheidet das Hologramm. */
@@ -62,4 +62,9 @@ function tunSatz(){const L=lage().filter(e=>!(e.t===0&&e.zeit&&+e.d<+jetzt()-6e5
 zuerst(/^(?:und )?was (?:ist|steht|liegt|gibt es|gibt's|muss ich|müsste ich|habe ich|hab ich|soll ich|bleibt)(?: (?:denn|heute|noch|alles|so|jetzt|für mich))* (?:zu tun|zu erledigen|offen|erledigen|machen|tun)(?: heute| noch)*$|^(?:meine |zeig\w* (?:mir )?(?:meine |die )?)?to-?do(?:s|-?liste)?(?: (?:für )?heute)?$|^habe ich (?:heute )?noch (?:etwas|was) zu tun(?: heute)?$/i,()=>{lese(offene().filter(a=>!/^einkauf$/i.test(a.projekt||'')));return tunSatz()});
 
 /* Was Claude als Steckbrief oder Zahlenreihe mitgibt (karteAus). Steht zu der Frage schon etwas da, bleibt das. */
-function antwortKarte(k){if('wk'in B||B.form==='klein')return false;return kkZeig(k.balken?'zahlen':'fakten',()=>[[],[k.balken?kkZahlen(k.titel,k.balken,{einheit:k.einheit,fuss:k.stand&&'Stand '+k.stand}):kkFakten(k.titel,k.werte)]])}
+function antwortKarte(k){const v=KK.vorab?.zug===zug?KK.vorab.werte:null;if('wk'in B&&!v||B.form==='klein')return false;if(k.balken)return kkZeig('zahlen',()=>[[],[kkZahlen(k.titel,k.balken,{einheit:k.einheit,fuss:k.stand&&'Stand '+k.stand})]]);
+ /* was die App selbst schon wusste, bleibt stehen; neuere Angaben aus der Antwort gehen vor */
+ const gl=n=>n.toLowerCase().replace(/[^a-zäöüß]/g,''),W=[...(v||[]).map(z=>k.werte.find(y=>gl(y[0])===gl(z[0]))||z),...k.werte.filter(y=>!(v||[]).some(z=>gl(z[0])===gl(y[0])))].slice(0,6);return kkZeig('fakten',()=>[[],[kkFakten(k.titel,W,k.punkte.slice(0,Math.max(2,8-W.length)),k.stand)]])}
+/* Länder kennt die App selbst: Hauptstadt, Einwohner mit Jahr und Kontinent stehen da, bevor die Antwort kommt */
+const landZahl=n=>n>=1e9?(n/1e9).toLocaleString('de-DE',{maximumFractionDigits:2})+' Mrd.':n>=1e6?(n/1e6).toLocaleString('de-DE',{maximumFractionDigits:1})+' Mio.':n.toLocaleString('de-DE'),
+ landKarte=l=>{const werte=[l.hauptstadt&&l.hauptstadt!==l.name&&['Hauptstadt',l.hauptstadt],l.einwohner>0&&['Einwohner',`${landZahl(l.einwohner)} (${l.jahr})`],l.kontinent&&['Kontinent',l.kontinent]].filter(Boolean);if(werte.length<2||!kkZeig('fakten',()=>[[],[kkFakten(l.name,werte)]]))return false;KK.vorab={zug,werte};return true};
