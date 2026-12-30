@@ -102,7 +102,7 @@ async function rufApp(k,weg='telefon',o={}){weg||='telefon';const n=norm(k.numme
 /* derselbe Satz für alles, was hinausgeht: was wirklich geschah */
 function gesendet(stand,v,an){if(stand==='gesendet'){schliesse(v,'gesendet');holo('brief',{an,stand:'gesendet'});return`Gesendet an ${an}.`}if(stand==='abgebrochen'){schliesse(v,'abgebrochen');return'Abgebrochen, hinausgegangen ist nichts.'}uebergib(v);if(stand==='uebergeben')return`An ${an} abgeschickt, eine Bestätigung kam allerdings nicht. Bitte nicht noch einmal senden, ohne dort nachzusehen.`;return`An ${an} liegt es zum Absenden bereit. Den letzten Tipp verlangt Ihr Gerät.`}
 const nichtRaus=(e,v,an)=>{if(e.offen){uebergib(v);return`Es kam keine Antwort. Ob es ${an} erreicht hat, ist offen. Bitte dort nachsehen, bevor wir es wiederholen.`}schliesse(v,'gescheitert');return`Nicht gesendet: ${e.message}`};
-async function nachrichtSenden(k,text,weg,v){try{return gesendet((await huelle.tu('nachricht.senden',{nummer:norm(k.nummer),name:k.name,text,weg:weg==='sms'?'nachrichten':'whatsapp'}))?.stand,v,k.name)}catch(e){return nichtRaus(e,v,k.name)}}
+async function nachrichtSenden(k,text,weg,v){letzteTexte.set(k.name,{text,zeit:Date.now()});try{return gesendet((await huelle.tu('nachricht.senden',{nummer:norm(k.nummer),name:k.name,text,weg:weg==='sms'?'nachrichten':'whatsapp'}))?.stand,v,anWen(k.name))}catch(e){return nichtRaus(e,v,anWen(k.name))}}
 
 /* ---- Post ---- */
 let post={liste:[],zeit:0},letztePost=null;
