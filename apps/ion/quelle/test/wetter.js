@@ -1,5 +1,5 @@
 /* Wetter: strenger Datensatz aus Suche oder App, Karten links und rechts, Hologramm, kurzer Satz, Tagesbericht. Alle Werte erfunden. BILD=<Vorsatz> legt Bilder ab. */
-/* Teile: daten orte frage welt hier app offen bericht handy */
+/* Teile: daten orte frage welt hier app offen bericht */
 const { chromium } = (process.env.TZ = 'Europe/Berlin', require('playwright')), http = require('http'), fs = require('fs'), attrappe = require('./attrappe.js'), teil = process.argv[2] || 'daten', viel = process.argv.includes('-v'), BILD = process.env.BILD;
 let gut = 0, schlecht = 0; const ok = (n, w, info = '') => { w ? gut++ : schlecht++; if (!w || viel) console.log(`${w ? 'ok' : 'XX'} ${n}${info === '' ? '' : '\n      ' + JSON.stringify(info).slice(0, 700)}`) }, pause = ms => new Promise(r => setTimeout(r, ms));
 const quelle = (() => { const q = fs.readFileSync(__dirname + '/seite.html', 'utf8'), i = q.lastIndexOf('}\n</script>'); return q.slice(0, i) + 'self.__k={wetterPruef,wetterAus,wetterKurz,wetterLinks,wetterRechts,ohneZeile,WZEILE,WK,HOLO,FORM,E,tagesText,ortAus,hierOrt,wetterOrtVon,get wetterMerk(){return wetterMerk},set wetterMerk(v){wetterMerk=v}};\n' + q.slice(i) })();

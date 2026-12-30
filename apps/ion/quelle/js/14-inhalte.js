@@ -18,4 +18,5 @@ const SAGEN=[['Menschen',['Ruf Papa an','Schreib Mama, dass ich später komme','
 ['Nach dem Verbinden',['Womit bist du verbunden?','Neue Mails?','Lies die von Lena','Wie viele Schritte habe ich heute?','Wann war mein letztes Training?']],
 ...(kannHuelle('haus.lesen')?[['Zuhause',['Licht im Wohnzimmer aus','Heizung auf 21','Ist die Haustür zu?','Gute-Nacht-Szene']]]:[]),
 ...(kannHuelle('bildschirm.sehen')?[['Dieser Mac',['Schau auf meinen Bildschirm','Woran arbeite ich gerade?','Finde die Datei Mathe','Öffne Notizen','Lautstärke auf 30 Prozent']]]:[]),
+...(kannHuelle('steuern.tu')||huelle?.fern?.has?.('steuern.tu')?[['Für Sie bedienen',['Übernimm meinen Bildschirm und öffne Bluetooth','Klick auf Anmelden','Scroll runter','Tipp da rein: Guten Tag','Füll das Formular aus']]]:[]),
 ['Ion selbst',['Lern mich kennen','Ton kürzer','Du kannst mich duzen','Was weißt du über mich?','Sprich etwas langsamer','Andere Stimme','Einsatz','Gegenmeinung','Helles Design','Selbsttest','Rückgängig','Schalte dich stumm','Bleib dran','Frag vor Anrufen nach','Sende ab jetzt ohne Nachfrage','Kein Tagesbericht mehr','Chat leeren','Alles anhalten']]];
