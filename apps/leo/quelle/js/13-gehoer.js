@@ -132,7 +132,9 @@ function ohrStopp(){clearTimeout(uhrStill);if(!hoert)return;if(!duplex()&&ohr?.r
 function ohrWeg(){hoert=false;if(ohr)ohr.ruf=false;live=vorspann='';clearTimeout(uhrStill);clearTimeout(uhrEnde);if(ohr)duplex()?verbrauche(offeneWorte(ohr)):ohrZumachen()}
 /* „Hey Leon, kommst du mit?“ klang nach „Hey Leo“, im Text steht aber ein anderer Name: Das galt nicht Leo, also kein Wort dazu */
 let rufText='';const falscherRuf=t=>/^\s*(?:hey+|hi|hei|hallo|na|du)[,.!\s]+[A-ZÄÖÜ][\wäöüß-]+/.test(t)&&!rufOhr.bestaetigt(t,true);
-function ohrZu(){if(!hoert)return;const t=live.trim(),e=einwurf,f=!!ohr?.ruf&&falscherRuf(rufText);rufText='';ohrWeg();if(f&&!frei){einmal=0;if(e)return weiterReden(e);setz('ruhe');melde('');return ansagen()}if(!e)setz('ruhe');gehoert(t,e)}
+/* „Elio, wie spät ist es?“: Kommt der Ruf erst spät ins Reine, steht er noch vor dem Satz */
+const ohneKleb=t=>t.trim().replace(KLEBVORN,'');
+function ohrZu(){if(!hoert)return;const t=ohneKleb(live),e=einwurf,f=!!ohr?.ruf&&falscherRuf(rufText);rufText='';ohrWeg();if(f&&!frei){einmal=0;if(e)return weiterReden(e);setz('ruhe');melde('');return ansagen()}if(!e)setz('ruhe');gehoert(t,e)}
 function gehoert(t,e){if(mitschrift){if(t){stillen=0;mitGehoert(t)}else stillen++;if(mitschrift){if(stillen>25)return mitschriftAus();hoere(true)}return}
  if(telefonat){if(e&&(!t||ZUSTIMMUNG.test(t)&&!rueckfrage()))return weiterReden(e);const u=e?unterbrich():null;letzteUnterbrechung=null;if(e){einwurfWeg();mundZu();setz('ruhe')}return t?telefonat.gehoert(t,u):duplex()?undefined:hoere(true)}
  if(e)return einordnen(t,e);
@@ -188,7 +190,7 @@ const RUFANLAUF='^(?:(?:äh+m*|hm+|ja|so|also|ach|na|gut|okay|ok|und)[,.!\\s]+){
  /* in einem Wort geschrieben: „Helio, wie spät …“, „Hileo“, „Kelio“ */
  RUFKLEB='(?:h(?:ey|ei|ay|ai|i|e|ä)|k(?:ey|ei|ay|e|a|y)|t(?:e|ay)|d(?:e|ay)|e|ei|ey|a|ä|ae|ay|pa)-?(?:leo|lio)';
 const HEYLEO=new RegExp(RUFANLAUF+'(?:(?:hey+|hej|hei|he|hay|hai|hi|ey|key|hä)[,.!\\s]+(?:'+RUFSTRENG+'|(lea))|'+RUFKLEB+'|(?:hallo|moin|okay|ok|servus|guten (?:morgen|tag|abend))[,.!\\s]+'+RUFSTRENG+')'+RUFENDE,'i');
-const NURLEO=new RegExp('^'+RUFSTRENG+RUFENDE,'i'),SAGTWAS=/^(?:ist|hat|war|waren|sind|kann|soll|will|oder|und|wird|heißt|bedeutet|mit|ohne|aus|besteht|gibt|als|im|in|bei)(?![\wäöüß])/i,TUWORT=/^(?:schalt|dreh|öffn|nimm|gib|hör|bleib|pack|hak|trag|plan|buch|füg|häng|leg|nenn|berechn|wiederhol|vergleich|pausier|sprich|red)\w*\s+\S/i;
+const KLEBVORN=new RegExp('^\\s*'+RUFKLEB+'\\s*[,.!?]\\s*(?=\\S)','i'),NURLEO=new RegExp('^'+RUFSTRENG+RUFENDE,'i'),SAGTWAS=/^(?:ist|hat|war|waren|sind|kann|soll|will|oder|und|wird|heißt|bedeutet|mit|ohne|aus|besteht|gibt|als|im|in|bei)(?![\wäöüß])/i,TUWORT=/^(?:schalt|dreh|öffn|nimm|gib|hör|bleib|pack|hak|trag|plan|buch|füg|häng|leg|nenn|berechn|wiederhol|vergleich|pausier|sprich|red)\w*\s+\S/i;
 const ohneRuf=t=>{const m=t.match(HEYLEO)||t.match(NURLEO);return m?t.slice(m[0].length).trim():t.trim()};
 let uhrRuf=0;
 /* In „bereit“ zählt nur das Rufwort. Alles andere wird sofort verworfen: nicht gezeigt, nicht gespeichert, nicht gesendet. */
