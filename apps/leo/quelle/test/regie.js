@@ -1,4 +1,4 @@
-/* Regie: Wirkungen, Stile, Teile, Zoom, Zusammenstellen, Regal, Museum. NODE_PATH=$(npm root -g) node test/regie.js [woerter alltag wirkung schnitt teile farbe nah blick halt zurueck stile regal mini museum stuecke portal karte schmal ruhig ohnegl] */
+/* Regie: Wirkungen, Stile, Teile, Zoom, Zusammenstellen, Regal, Museum. NODE_PATH=$(npm root -g) node test/regie.js [woerter namen alltag wirkung schnitt teile farbe nah blick halt zurueck stile regal mini museum stuecke portal karte schmal ruhig ohnegl] */
 const { chromium } = require('playwright'), path = require('path'), attrappe = require('./attrappe.js');
 let b, c, p, gut = 0, schlecht = 0; const ok = (n, x, m = '') => { x ? gut++ : schlecht++; console.log((x ? 'ok ' : 'XX ') + n); if (!x && m !== '') console.log('      ' + String(typeof m === 'string' ? m : JSON.stringify(m)).slice(0, 500)) }, pause = ms => p.waitForTimeout(ms), an = (f, a) => p.evaluate(f, a);
 async function warte(f, a, ms = 7000) { for (const t = Date.now(); Date.now() - t < ms; await pause(80)) if (await an(f, a)) return true; return false }
@@ -33,6 +33,8 @@ const T = {
     for (const t of ['Frier es ein', 'Einfrieren', 'Halt das Hologramm an']) await lauf(t, () => __ion.KERN.eis === 1); await lauf('Weiter', () => !__ion.KERN.eis, 'Einfrieren');
     await lauf('Lass es fallen', () => __ion.KERN.stil === 6); await lauf('Magnetmodus', () => __ion.KERN.stil === 7); await lauf('Als Sandsturm', () => __ion.KERN.stil === 1); await lauf('Einen Schritt zurück', () => !R.stand.w.roentgen, 'Röntgenblick'); await lauf('Alles wieder normal', () => !R.stand.w.roentgen, 'Röntgenblick')
   },
+  /* Namen mit Rechenzeichen bringen die Regeln nicht durcheinander */
+  async namen() { await neu(); for (const n of ['Graph von y = a·x² − 4', 'C++ (Buch) [2]', 'Rad / Reifen?']) { await an(n => zeig(figur(n)), n); ok(n + ': größer', await an(() => { const a = sag('Größer'); return a.then(a => a === 'Größer.' && R.stand.u.mal > 1.2) })); ok(n + ': beim Namen genannt', await an(async n => { const f = console.warn; let w = 0; console.warn = () => w++; await R.befehl('Mach ' + n + ' golden'); console.warn = f; return !w }, n)) } },
   /* Alltagssätze bleiben, was sie sind, auch wenn eine Sache steht und Wirkungen laufen. */
   async alltag() {
     await neu(); await wagen(); await an(() => sag('Röntgenblick')); await an(() => sag('Zerleg es')); const vor = await an(() => JSON.stringify([R.stand.w, Object.keys(R.stand.u)]));
