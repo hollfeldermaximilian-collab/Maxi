@@ -38,4 +38,4 @@ const VERGLEICH=(()=>{
   passt:/(?<!\p{L})(?:vergleich\p{L}*|größenvergleich|(?:wie )?(?:groß|hoch|lang) (?:ist|sind|wäre|war)[^.?]* (?:neben|gegen|im vergleich|verglichen)|neben (?:ein|dem|der|den|einander)|nebeneinander|gegenüber(?:stell\p{L}*)?|unterschied\p{L}*|größer als|höher als|zusammen (?:zeigen|mit)|wonach (?:riecht|duftet|schmeckt)|duft\p{L}*|zutaten|bestandteile|oder lieber|welche[rs]? (?:ist|sind) (?:besser|größer|höher))(?!\p{L})/iu,
   da:()=>bereit(),
   tu:async(i,c)=>{const r=await los(i,c?.signal),fehlt=r.aus.length?` Nicht sauber zu formen: ${r.aus.map(v=>`${v.name} (${v.grund})`).join(', ')}.`:'';return r.gut?`Zu sehen sind jetzt nebeneinander: ${aufzaehl(r.da.map(v=>v.name))}${i.art==='groesse'?', im wahren Größenverhältnis':''}. Rechts stehen die Angaben.${fehlt}${fehlt?' Davon steht rechts das echte Foto.':''}`:`Kein Vergleich im Hologramm.${fehlt}${r.fotos?' Rechts stehen die echten Fotos nebeneinander.':''} Sag das in einem Satz und beantworte die Frage trotzdem.`}});
- return{bereit,los,zeige,plaetze,setze,mass,laenge,schilder}})();
+ return{bereit,hole,los,zeige,plaetze,setze,mass,laenge,schilder}})();
