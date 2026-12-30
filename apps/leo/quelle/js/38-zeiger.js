@@ -66,7 +66,7 @@ text: die Wörter, wie sie dastehen. name: was die Zeichnung darstellt, höchste
   {text:'Röntgenblick',zeichen:'auge2',da:j=>!!regie()?.befehl&&!j.karte&&!!H.gestalt(j),tu:()=>sagt(regie().befehl('Röntgenblick'))},
   {text:'Farben',zeichen:'palette1',da:j=>!!h.hilf.ATELIER?.farbenGehen(j),tu:()=>sagt(h.hilf.ATELIER.palette())},
   {text:'Clip',zeichen:'video',da:()=>typeof MediaRecorder==='function'&&!WERFER.clipLauf&&(!huelle||kannHuelle('datei.binaer')),tu:()=>sagt(WERFER.clip())},
-  {text:'Zweites Fenster',zeichen:'fenster2',da:()=>!huelle&&!MOBIL&&!WERFER.offen,tu:()=>sagt(WERFER.auf('normal'))},
+  {text:'Zweites Fenster',zeichen:'fenster2',da:()=>!huelle&&!MOBIL&&innerWidth>=1000&&!WERFER.offen,tu:()=>sagt(WERFER.auf('normal'))},
   {text:'An den Rand',zeichen:'rand1',da:j=>!!regie()?.befehl&&!j.karte&&!!H.gestalt(j),tu:()=>sagt(regie().befehl('Stell es an den Rand'))},
   {text:'Wegwerfen',zeichen:'weg2',da:()=>true,tu:()=>H.wirf(1,-.2)}];
  function rad(x=K.x,y=K.y){const j=H.steht();if(!j||S)return false;radWeg();const L=WAHL.filter(w=>w.da(j)).slice(0,8),n=L.length,eng=innerWidth<1000,b=eng&&innerHeight<560?78:88,ho=b*.95,rx=klemm(K.r*1.16,96,Math.max(96,innerWidth/2-b/2-6)),ry=klemm(K.r*1.16,92,Math.max(92,innerHeight/2-ho/2-10)),cx=klemm(K.x,rx+b/2+4,innerWidth-rx-b/2-4),cy=klemm(K.y,ry+ho/2+6,innerHeight-ry-ho/2-6),e=el('div',{id:'hrad','data-hand':'',role:'menu','aria-label':'Was tun damit?',style:`--rx:${cx}px;--ry:${cy}px`}),vorher=document.activeElement,seit=Date.now();
