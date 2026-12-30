@@ -1,8 +1,8 @@
-/* Brücke zur eigenen App auf Mac und iPhone. Im Browser ist sie null, dann gelten die Wege der Webseite.
+/* Brücke zur eigenen App auf Mac und Windows-PC. Im Browser ist sie null, dann gelten die Wege der Webseite.
    Verzeichnis aller Aufrufe: apps/ion/ABSPRACHEN.md */
 const huelle=(()=>{const n=self.__ionHuelle;if(!n)return null;const O={},los=(name,d)=>(O[name]||[]).slice().forEach(f=>{try{f(d)}catch(e){console.error(e)}});self.__ionEreignis=los;
  return{art:n.art,kann:new Set(n.kann||[]),tu:async(name,args={})=>{try{return await n.tu(name,args)}catch(q){const[,code,text]=String(q?.message||q).match(/^(\w+)\|([\s\S]*)$/)||[,'fehler',String(q?.message||q)];const e=Error(text);e.code=code;throw e}},an:(name,f)=>{(O[name]??=[]).push(f);return()=>O[name]=O[name].filter(g=>g!==f)}}})();
-const kannHuelle=n=>!!huelle?.kann.has(n);
+const kannHuelle=n=>!!huelle?.kann.has(n),RECHNER=huelle?.art==='windows'?'PC':'Mac';
 
 /* In der eigenen App ersetzt dieser Teil self.claude, mit denselben Formen wie auf claude.ai. Der Netzverkehr läuft nativ, hier liegt nur
    die Schleife um Antwort und Werkzeuge. Schlüssel kommen nie in die Seite. Die Aufrufe dazu stehen in apps/ion/nativ/README.md.
@@ -68,13 +68,12 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
  let stand={art:'',name:'',bereit:false,hinweis:''};
  const holeStand=async()=>stand=await tu('verstand.stand').catch(()=>({art:'',name:'',bereit:false,hinweis:''}));
  huelle.verstand=()=>stand;
- const schlicht=()=>stand.art==='geraet';
 
  async function denker(eingabe,o={}){
   const N=typeof eingabe==='string'?[{role:'user',content:eingabe}]:eingabe.map(n=>({...n})),regel=o.system||(N.length>1&&N[0].role==='user'&&N[1].role==='user'&&typeof N[0].content==='string'?N.shift().content:''),einzeln=!regel;
-  const W=schlicht()?[]:o.tools||(einzeln?[]:alleWerkzeuge()),[stabil,wechselnd]=regel?teilen(regel.replaceAll('im_netz_suchen','der Websuche')):['',''];
+  const W=o.tools||(einzeln?[]:alleWerkzeuge()),[stabil,wechselnd]=regel?teilen(regel.replaceAll('im_netz_suchen','der Websuche')):['',''];
   if(o.images?.length){const l=N.at(-1);l.content=[...await Promise.all([...o.images].slice(0,4).map(bildTeil)),{type:'text',text:String(l.content)}]}
-  const A={stabil,wechselnd,messages:N,tools:formen(W),websuche:!schlicht()&&(!einzeln||!!o.webSearch),einzeln,effort:o.effort||'low'},h=sammler(o,W);let stop='',pausen=0;
+  const A={stabil,wechselnd,messages:N,tools:formen(W),websuche:!einzeln||!!o.webSearch,einzeln,effort:o.effort||'low'},h=sammler(o,W);let stop='',pausen=0;
   try{for(let runde=0;;runde++){const r=await einmal(A,h,o.signal);h.zeig();stop=r.stop;if(r.dort)break;if(r.container)A.container=r.container;
     if(stop==='pause_turn'&&pausen++<5){const l=A.messages.at(-1),c=zurueck(r.inhalt);A.messages=l.role==='assistant'?[...A.messages.slice(0,-1),{role:'assistant',content:[...l.content,...c]}]:[...A.messages,{role:'assistant',content:c}];continue}
     const rufe=r.inhalt.filter(b=>b?.type==='tool_use');if(stop!=='tool_use'||!rufe.length||runde>11)break;
@@ -87,11 +86,11 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
    h.luecke();h.text(e.code==='rate_limited'?'Danach war das Kontingent erschöpft.':'Danach riss die Verbindung ab. Erledigt ist nur, was ich schon gemeldet habe.');h.zeig()}
   const text=h.ganz.trim();if(stop==='refusal')throw Object.assign(fehler('refused','Dabei kann ich nicht behilflich sein.'),{text});if(!text&&!h.benutzt)throw fehler('empty_completion','Es kam keine Antwort.');
   return{text,truncated:/^(?:max_tokens|model_context_window_exceeded)$/.test(stop),sources:h.quellen()}}
- denker.limits=async()=>schlicht()?{}:{tools:{maxCount:64},webSearch:{maxSearches:5},images:{maxCount:4,mediaTypes:['image/jpeg','image/png','image/webp','image/gif',...(mac?['image/heic']:[])]}};
+ denker.limits=async()=>({tools:{maxCount:64},webSearch:{maxSearches:5},images:{maxCount:4,mediaTypes:['image/jpeg','image/png','image/webp','image/gif',...(mac?['image/heic']:[])]}});
  denker.json=async(e,o)=>JSON.parse((await denker(e,o)).text.replace(/^```(?:json)?\s*|\s*```$/g,''));
 
  /* Vorwärmen: Bis der Satz zu Ende gesprochen ist, steht die Leitung schon. */
- let warm=0;const waermen=()=>{if(!stand.bereit||Date.now()-warm<45e3)return;warm=Date.now();const r=versuch(()=>regeln());if(r)tu('verstand.vorwaermen',{stabil:teilen(r.replaceAll('im_netz_suchen','der Websuche'))[0],tools:schlicht()?[]:formen(alleWerkzeuge())}).catch(still)};
+ let warm=0;const waermen=()=>{if(!stand.bereit||Date.now()-warm<45e3)return;warm=Date.now();const r=versuch(()=>regeln());if(r)tu('verstand.vorwaermen',{stabil:teilen(r.replaceAll('im_netz_suchen','der Websuche'))[0],tools:formen(alleWerkzeuge())}).catch(still)};
  huelle.an('ohr.ruf',waermen);huelle.an('ohr.stand',d=>d?.offen&&waermen());huelle.an('system.wach',waermen);
  /* Kommt der Verstand erst später dazu oder geht er weg, gilt das sofort. */
  huelle.an('verstand.neu',async()=>{await holeStand();const g=stand.bereit?await denker.limits():{};versuch(()=>{grenzen=g;sample=stand.bereit?denker:null;$('foto').hidden=!g.images;zeigSysteme()});warm=0;waermen()});
@@ -127,74 +126,52 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
  const schalter=(text,an,f)=>{const e=el('input',{type:'checkbox',role:'switch',checked:an});e.addEventListener('change',()=>f(e.checked));return el('label',{},text,e)};
  const zuKarte=()=>{const f=feld;feld=null;if(!f)return;f.classList.add('zu');setTimeout(()=>f.remove(),340)};
 
- const FREI={mikrofon:['mikro','Zuhören','Damit Sie mit mir sprechen können. Ich reagiere nur auf „Hey Ion“. Was sonst gesagt wird, bleibt auf dem Gerät und wird sofort verworfen.'+(kannHuelle('ohr.immer')?' Auf Wunsch auch, wenn Sie gerade etwas anderes tun oder das iPhone gesperrt ist; oben leuchtet dann der orange Punkt.':'')],
+ const FREI={mikrofon:['mikro','Zuhören','Damit Sie mit mir sprechen können. Ich reagiere nur auf „Hey Ion“. Was sonst gesagt wird, bleibt auf dem Gerät und wird sofort verworfen.'],
   mitteilungen:['glocke','Mitteilungen','Für Wecker, Timer und Fristen, auch wenn ich gerade nicht zu sehen bin.'],
   kalender:['kalender','Kalender und Erinnerungen','Damit ich Ihre Termine kenne und auf Ihr Wort neue eintrage.'],
   kontakte:['akte','Kontakte','Damit „Ruf Mama an“ die richtige Nummer findet.'],
-  gesundheit:['herz','Gesundheit','Schritte, Training, Schlaf und Ruhepuls. Ich lese nur. Was für eine Antwort nötig ist, geht dabei an Claude.'],
-  bildschirm:['bild','Bildschirm','Damit ich auf Ihr Wort hinsehe. Nie von selbst, und Sie sehen es jedes Mal. macOS verlangt danach einen Neustart von mir.'],
-  bedienung:['tastatur','Bedienungshilfe','Damit ich auf Ihr Wort Fenster anordne und eine WhatsApp nicht nur aufsetze, sondern auch abschicke. Von selbst rühre ich nichts an.'],
-  haus:['haus','Zuhause','Damit ich auf Ihr Wort Licht, Heizung und Szenen schalte.'],
-  standort:['weg','Standort','Nur für das Wetter und auf einen Kilometer gerundet. Ohne ihn nehme ich den Ort aus den Einstellungen.']};
+  bildschirm:['bild','Bildschirm','Damit ich auf Ihr Wort hinsehe. Nie von selbst, und Sie sehen es jedes Mal.'+(mac?' macOS verlangt danach einen Neustart von mir.':'')],
+  bedienung:['tastatur','Bedienungshilfe','Damit ich auf Ihr Wort Fenster anordne, für Sie klicke und tippe und eine WhatsApp nicht nur aufsetze, sondern auch abschicke. Von selbst rühre ich nichts an.'],
+  standort:['weg','Standort','Für das Wetter dort, wo Sie sind, auf einen Kilometer gerundet. Ohne ihn nehme ich Ihren Wohnort.']};
  async function freigeben(art){const[zeichen,titel,text]=FREI[art],spaeter=['Später',false];
   const s=(await tu('freigabe.stand').catch(()=>({})))[art];if(!s||s==='erlaubt'||s==='fehlt')return s==='erlaubt';
-  const r=s==='abgelehnt'?'abgelehnt':await karte({zeichen,titel,text,mitte:art==='mikrofon'&&kannHuelle('ohr.immer')?schalter('Immer zuhören',(await tu('ohr.immer').catch(()=>({an:true}))).an,an=>tu('ohr.immer',{an}).catch(still)):null,tasten:[['Erlauben','',async()=>(await tu('freigabe.frage',{art})).stand],spaeter]});
+  const r=s==='abgelehnt'?'abgelehnt':await karte({zeichen,titel,text,tasten:[['Erlauben','',async()=>(await tu('freigabe.frage',{art})).stand],spaeter]});
   if(r!=='abgelehnt')return r==='erlaubt';
   return await karte({zeichen,titel,text:'Das ist in den Einstellungen des Geräts abgelehnt. Dort können Sie es erlauben, dann geht es weiter.',tasten:[['Einstellungen öffnen',true,()=>tu('freigabe.oeffne',{art}).then(()=>true)],spaeter]})&&karte({zeichen,titel,text:'Sobald es erlaubt ist, bin ich so weit.',tasten:[['Weiter',true]]})}
 
- /* Mac und iPhone verbinden: Beide zeigen dieselbe Zahl, bestätigt wird auf beiden. */
- const folge=[];let wecke=still;huelle.an('kopplung.neu',d=>{folge.push(d);wecke();if(!laeuft&&/^(?:sucht|zahl)$/.test(d.stand))einrichten('kopplung')});
- const naechste=async()=>{while(!folge.length)await new Promise(r=>wecke=r);return folge.shift()};
- async function koppeln(){const zeichen='team',titel=mac?'iPhone verbinden':'Mit dem Mac verbinden',ab=['Abbrechen','ab'];
-  if(!folge.length)try{await tu('kopplung.beginne')}catch(e){return karte({zeichen,titel,text:e.message,tasten:[['Gut',false]]})}
-  for(let d={stand:'sucht'};;){let r;const weiter=naechste();
-   if(d.stand==='gekoppelt'){folge.length=0;return karte({zeichen:'haken',titel:'Verbunden',text:`${d.name||'Das andere Gerät'} und dieses Gerät teilen ab jetzt Listen und Gedächtnis, verschlüsselt und nur im eigenen Netz.`,tasten:[['Weiter',true]]})}
-   if(d.stand==='gescheitert')return karte({zeichen,titel,text:d.satz||'Die Verbindung kam nicht zustande.',tasten:[['Gut',false]]});
-   if(d.stand==='zahl')r=karte({zeichen,titel:'Dieselbe Zahl?',text:`Zeigt ${d.name||'das andere Gerät'} genau diese Zahl? Wenn nicht, brechen Sie bitte ab.`,mitte:el('div',{class:'zahl',text:String(d.zahl).replace(/^(\d{3})/,'$1 ')}),tasten:[['Ja, dieselbe','ja'],['Nein','ab']]});
-   else r=karte({zeichen,titel,text:mac?'Öffnen Sie Ion auf dem iPhone und wählen Sie dort „Mit dem Mac verbinden“. Beide Geräte müssen im selben WLAN sein.':'Wählen Sie auf dem Mac in der Menüleiste unter Ion „iPhone verbinden“. Beide Geräte müssen im selben WLAN sein.',tasten:[['Ich warte …','warte',()=>weiter.then(()=>'neu')],ab]});
-   const was=await Promise.race([r,weiter.then(v=>({neu:v}))]);
-   if(was==='ab'){tu('kopplung.bestaetige',{ja:false}).catch(still);folge.length=0;return false}
-   if(was==='ja'){tu('kopplung.bestaetige',{ja:true}).catch(still);d=await weiter}else d=was.neu||await weiter}}
-
- async function denken(immer){await holeStand();if(stand.bereit&&(!immer&&stand.art!=='geraet'))return;
+ async function denken(immer){await holeStand();if(stand.bereit&&!immer)return;const da=stand.art==='claude-code';
   const zeichen='kern',titel='Mit Claude verbinden',spaeter=['Später',''],schluessel=['API-Schlüssel eintragen','',()=>tu('verstand.einrichten',{art:'schluessel'}).then(()=>true)];
-  const text=mac?stand.art==='claude-code'?'Claude Code ist auf diesem Mac schon da. Melden Sie sich einmal an, dann denke ich über Ihr eigenes Claude-Konto.':'Ich denke mit Claude. Am einfachsten geht das über Claude Code mit Ihrem eigenen Claude-Konto. Es ist auf diesem Mac noch nicht installiert.'
-   :`Am besten denke ich über Ihren Mac mit, solange beide im selben WLAN sind. Unterwegs hilft ein eigener API-Schlüssel.${stand.art==='geraet'?' Bis dahin antwortet das kleinere Modell auf dem iPhone.':''}`;
-  const r=await karte({zeichen,titel,text,tasten:[mac?stand.art==='claude-code'?['Anmelden','',()=>tu('verstand.einrichten',{art:'claude-code'}).then(()=>true)]:['Claude Code holen','holen']:['Mit dem Mac verbinden','mac'],schluessel,spaeter]});
+  const text=da?`Claude Code ist auf diesem ${RECHNER} schon da. Melden Sie sich einmal an, dann denke ich über Ihr eigenes Claude-Konto.`:`Ich denke mit Claude. Am einfachsten geht das über Claude Code mit Ihrem eigenen Claude-Konto. Es ist auf diesem ${RECHNER} noch nicht installiert.`;
+  const r=await karte({zeichen,titel,text,tasten:[da?['Anmelden','',()=>tu('verstand.einrichten',{art:'claude-code'}).then(()=>true)]:['Claude Code holen','holen'],schluessel,spaeter]});
   if(r==='holen'){tu('adresse.oeffnen',{url:'https://claude.com/product/claude-code'}).catch(still);await karte({zeichen,titel,text:'Installieren Sie Claude Code und melden Sie sich dort an. Danach geht es hier weiter.',tasten:[['Fertig',true]]});return denken()}
-  if(r==='mac')await koppeln();await holeStand()}
+  await holeStand()}
 
  async function uebernehmen(){const zeichen='buch',titel='Daten mitnehmen',zu=['Nein, danke',''];
   const r=await karte({zeichen,titel,text:'Haben Sie mich schon im Browser benutzt? Dort unter Einstellungen, Daten, „Alle Daten sichern“. Die Datei wählen Sie hier.',tasten:[['Datei wählen','',()=>new Promise((ja,nein)=>{const e=el('input',{type:'file',accept:'.json,application/json'});e.addEventListener('cancel',()=>nein(Error('Es wurde keine Datei gewählt.')));e.addEventListener('change',async()=>{try{
     const w=JSON.parse(await e.files[0].text()),n=await tu('ablage.uebernimm',{daten:w}),S=w.einstellungen;if(S&&typeof S==='object'){for(const k in E)if(k!=='m'&&typeof S[k]===typeof E[k])E[k]=S[k];sichere();versuch(()=>einstNeu())}ja(n)}catch(q){nein(q instanceof SyntaxError?Error('Diese Datei ist keine Sicherung von mir.'):q)}});e.click()})],zu]});
   if(r)await karte({zeichen:'haken',titel:'Übernommen',text:r.eintraege===1?'Ein Eintrag ist da.':`${r.eintraege} Einträge sind da.`,tasten:[['Weiter',true]]})}
 
- async function kurzbefehl(){const r=await karte({zeichen:'ruf',titel:'Wirklich anrufen und schreiben',text:'iOS lässt mich das nur über einen Kurzbefehl, den Sie einmal hinzufügen. Er tut nur etwas, wenn Sie es mir sagen. Ohne ihn genügt jeweils ein Fingertipp.',tasten:[['Kurzbefehl hinzufügen',true,()=>tu('kurzbefehl.einrichten').then(()=>true)],['Später',false]]});return r}
-
  /* Apples Sprachpaket hört genauer. Geladen wird es nur auf dieses Ja hin. */
  async function paket(){const s=await tu('ohr.paket').catch(()=>null);if(s?.stand!=='fehlt')return;return karte({zeichen:'mikro',titel:'Genauer zuhören',text:'Ich verstehe Sie auch so. Genauer geht es mit einem Sprachpaket von Apple, das dieses Gerät einmal lädt. Wie groß es ist, nennt Apple vorher nicht. Ohne Ihr Ja lade ich nichts.',tasten:[['Ja, laden','',()=>tu('ohr.paket',{laden:true}).then(r=>r.stand==='da')],['Nicht laden',false]]})}
 
- /* iPhone: Über anderen Apps darf keine App von selbst erscheinen. Bild-in-Bild geht, wenn der Nutzer es will, und nur beim Verlassen. */
- async function schweben(){const s=await tu('fenster.schweben').catch(()=>null);if(!s?.moeglich)return;return karte({zeichen:'weit',titel:'Über anderen Apps',text:'„Hey Ion“ wirkt auch gesperrt und in anderen Apps, solange ich einmal geöffnet wurde und weiterlaufe. Ganz ausgeschaltet hört ein iPhone nichts. Möchten Sie mich dabei sehen? Dann schwebe ich als kleines Fenster mit, sobald Sie mich verlassen.',tasten:[['Ja, mitschweben',true,()=>tu('fenster.schweben',{an:true}).then(()=>true)],['Nein, nur hören',false,()=>tu('fenster.schweben',{an:false}).then(()=>false)]]})}
-
- async function willkommen(){let an=mac?await tu('anmeldung.start').then(r=>r.an,()=>null):null;
-  await karte({zeichen:'kern',titel:'Ich bin Ion',text:mac?'Ihr Assistent auf diesem Mac. Auf „Hey Ion“ erscheine ich unten rechts, egal was gerade offen ist, und verschwinde danach wieder. Damit ich da bin, wenn Sie ihn anschalten, starte ich mit dem Mac. Noch ein paar kurze Fragen.':'Ihr Assistent auf diesem iPhone. Noch ein paar kurze Fragen, dann bin ich bereit.',mitte:an==null?null:schalter('Mit dem Mac starten',an,v=>tu('anmeldung.start',{an:v}).catch(still)),tasten:[['Los geht’s',true]]})}
+ async function willkommen(){const an=await tu('anmeldung.start').then(r=>r.an,()=>null);
+  await karte({zeichen:'kern',titel:'Ich bin Ion',text:`Ihr Assistent auf diesem ${RECHNER}. Auf „Hey Ion“ erscheine ich unten rechts, egal was gerade offen ist, und verschwinde danach wieder. Damit ich da bin, wenn Sie ihn anschalten, starte ich mit dem ${RECHNER}. Noch ein paar kurze Fragen.`,mitte:an==null?null:schalter(`Mit dem ${RECHNER} starten`,an,v=>tu('anmeldung.start',{an:v}).catch(still)),tasten:[['Los geht’s',true]]})}
 
  /* Das Lied zum Hochfahren kommt vom Nutzer. Ohne läuft alles genauso, nur still. */
  async function lied(){const s=await tu('auftakt.lied').catch(()=>null);if(!s||s.da)return;return karte({zeichen:'musik',titel:'Ihr Lied zum Hochfahren',text:'Einmal am Tag fahre ich mit Bild und Klang hoch. Das Lied dazu wählen Sie. Ich behalte davon nur den Anfang, als Kopie auf diesem Gerät. Ohne Lied geht alles genauso, nur still.',tasten:[['Auftaktlied wählen …','',()=>tu('auftakt.lied',{tun:'waehlen'}).then(r=>r.da)],['Ohne Lied',false]]})}
 
  /* Kurz anfangen: Was nicht jeder gleich braucht, erfrage ich, wenn es so weit ist. Wer mag, erledigt es hier. */
- const SPAETER={mitteilungen:()=>freigeben('mitteilungen'),kalender:()=>freigeben('kalender'),kontakte:()=>freigeben('kontakte'),...(mac?{}:{gesundheit:()=>freigeben('gesundheit')}),daten:uebernehmen};
+ const SPAETER={mitteilungen:()=>freigeben('mitteilungen'),kalender:()=>freigeben('kalender'),kontakte:()=>freigeben('kontakte'),daten:uebernehmen};
  async function mehr(gleich){if(gleich!==true&&!await karte({zeichen:'haken',titel:'Das Wichtigste steht',text:'Nach Kalender, Kontakten und Mitteilungen frage ich erst, wenn Sie etwas davon brauchen. Sie können es auch jetzt erledigen.',tasten:[['Fertig',false],['Jetzt erledigen',true]]}))return;for(const s of Object.values(SPAETER))await s()}
 
- const SCHRITTE={mikrofon:()=>freigeben('mikrofon'),paket,verstand:()=>denken(),...(mac?{}:{schweben,kurzbefehl}),lied,mehr};
+ const SCHRITTE={mikrofon:()=>freigeben('mikrofon'),paket,verstand:()=>denken(),lied,mehr};
  const einrichten=nur=>laeuft??=(async()=>{try{versuch(()=>halt());
-   /* Karten brauchen Platz: Der Mac startet sonst in der kleinen Form */
-   if(mac)versuch(()=>typeof formSetzen==='function'?formSetzen('gross',true):tu('fenster.form',{form:'gross'}).catch(still));
-   if(nur){punkte=[0,1];return await(nur==='kopplung'?koppeln():nur==='verstand'?denken(true):nur==='mehr'?mehr(true):SCHRITTE[nur]?SCHRITTE[nur]():SPAETER[nur]?SPAETER[nur]():FREI[nur]?freigeben(nur):null)}
+   /* Karten brauchen Platz: Die App startet sonst in der kleinen Form */
+   versuch(()=>typeof formSetzen==='function'?formSetzen('gross',true):tu('fenster.form',{form:'gross'}).catch(still));
+   if(nur){punkte=[0,1];return await(nur==='verstand'?denken(true):nur==='mehr'?mehr(true):SCHRITTE[nur]?SCHRITTE[nur]():SPAETER[nur]?SPAETER[nur]():FREI[nur]?freigeben(nur):null)}
    const S=Object.values(SCHRITTE);punkte=[0,S.length+1];await willkommen();for(const s of S){punkte[0]++;await s()}
-   leg('eingerichtet',1);const hoert=(await tu('freigabe.stand').catch(()=>({}))).mikrofon==='erlaubt';versuch(()=>antworte(hoert?'Ich bin bereit. Sagen Sie „Hey Ion“, wenn Sie mich brauchen.':'Ich bin bereit. Tippen Sie mich an, wenn Sie mich brauchen.'))}
+   leg('eingerichtet',1);const hoert=(await tu('freigabe.stand').catch(()=>({}))).mikrofon==='erlaubt';versuch(()=>antworte(hoert?'Ich bin bereit. Sagen Sie „Hey Ion“, wenn Sie mich brauchen.':'Ich bin bereit. Klicken Sie mich an, wenn Sie mich brauchen.'))}
   finally{zuKarte();laeuft=null;versuch(()=>zeigAlles())}})();
  /* Erst wenn die Seite steht */
- setTimeout(()=>{versuch(()=>{ortSpeicher=mac?'dieser Mac':'dieses iPhone'});setTimeout(waermen,900);if(kannHuelle('freigabe.stand')&&!lies('eingerichtet',0))einrichten().catch(still)},400);
+ setTimeout(()=>{versuch(()=>{ortSpeicher='dieser '+RECHNER});setTimeout(waermen,900);if(kannHuelle('freigabe.stand')&&!lies('eingerichtet',0))einrichten().catch(still)},400);
  return einrichten})();

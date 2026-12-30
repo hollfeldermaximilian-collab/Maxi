@@ -1,15 +1,9 @@
-import AVFoundation
 import Foundation
+import IOKit.ps
 import IonKern
 import Network
-#if os(macOS)
-import CoreAudio
-import IOKit.ps
-#else
-import UIKit
-#endif
 
-/// Akku, Kopfhörer, Lautstärke und Netz, soweit das Gerät sie hergibt.
+/// Akku, Kopfhörer, Lautstärke und Netz, soweit der Mac sie hergibt.
 @MainActor
 public final class Systemdienst {
     private let huelle: Huelle
@@ -22,12 +16,11 @@ public final class Systemdienst {
     init(_ h: Huelle) {
         huelle = h
         wache.pathUpdateHandler = { [weak self] p in
-            let n = p.status != .satisfied ? "aus" : p.usesInterfaceType(.wifi) ? "wlan" : p.usesInterfaceType(.wiredEthernet) ? "kabel" : p.usesInterfaceType(.cellular) ? "mobil" : "ja"
+            let n = p.status != .satisfied ? "aus" : p.usesInterfaceType(.wifi) ? "wlan" : p.usesInterfaceType(.wiredEthernet) ? "kabel" : "ja"
             Task { @MainActor in self?.netz = n }
         }
         wache.start(queue: .global(qos: .utility))
         h.biete("system.stand") { [self] _ in await stand() }
-        #if os(macOS)
         h.biete("system.lautstaerke") { a in
             guard let w = a["wert"].alsZahl else {
                 guard let l = Tongeraete.lautstaerke else { throw IonFehler.nichtDa("Dieser Ausgang nennt seine Lautstärke nicht.") }
@@ -35,9 +28,6 @@ public final class Systemdienst {
             }
             return ["wert": .zahl(Double(try Tongeraete.setzeLautstaerke(Int(w.rounded()))))]
         }
-        #else
-        UIDevice.current.isBatteryMonitoringEnabled = true
-        #endif
         takt = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(240))
@@ -49,11 +39,7 @@ public final class Systemdienst {
 
     public func stand() async -> Wert {
         let a = Self.akku(), k = await hoerer()
-        #if os(macOS)
         let l = Tongeraete.lautstaerke.map { Tongeraete.stummgeschaltet == true ? 0 : $0 }
-        #else
-        let l: Int? = Int((AVAudioSession.sharedInstance().outputVolume * 100).rounded())
-        #endif
         return .aus(["akku": a.map { .zahl(Double($0.prozent)) }, "laedt": a.map { .ja($0.laedt) }, "kopfhoerer": .liste(k.map(\.wert)), "lautstaerke": l.map { .zahl(Double($0)) }, "netz": .text(netz)])
     }
 
@@ -64,7 +50,6 @@ public final class Systemdienst {
         if neu != zuletzt { zuletzt = neu; huelle.melde("system.akku", neu) }
     }
 
-    #if os(macOS)
     static func akku() -> (prozent: Int, laedt: Bool)? {
         guard let b = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(), let l = IOPSCopyPowerSourcesList(b)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
         for q in l {
@@ -81,20 +66,8 @@ public final class Systemdienst {
         kopfhoerer = (Date(), l)
         return l
     }
-    #else
-    static func akku() -> (prozent: Int, laedt: Bool)? {
-        let d = UIDevice.current
-        guard d.batteryLevel >= 0 else { return nil }
-        return (Int((d.batteryLevel * 100).rounded()), d.batteryState == .charging || d.batteryState == .full)
-    }
-    /// iOS nennt Kopfhörer beim Namen, ihren Akku aber keiner App.
-    private func hoerer() async -> [Kopfhoerer.Eintrag] {
-        AVAudioSession.sharedInstance().currentRoute.outputs.filter { [.headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE].contains($0.portType) }.map { .init(name: $0.portName, akku: nil) }
-    }
-    #endif
 }
 
-#if os(macOS)
 /// Startet ein Programm des Systems und liest seine Ausgabe. Argumente gehen einzeln hinüber, nie über eine Eingabezeile.
 public enum Programm {
     public static func lauf(_ pfad: String, _ argumente: [String], eingabe: String? = nil, frist: Double = 20) async throws -> String {
@@ -121,4 +94,3 @@ public enum Programm {
         await withCheckedContinuation { f in DispatchQueue.global(qos: .userInitiated).async { f.resume(returning: String(decoding: p.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)) } }
     }
 }
-#endif

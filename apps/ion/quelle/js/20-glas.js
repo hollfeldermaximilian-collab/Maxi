@@ -1,11 +1,11 @@
 /* Liquid Glass: klares Glas mit gewölbter Kante. Der Hintergrund scheint durch und biegt sich am Rand wie in einer Linse,
-   dazu eine haarfeine Lichtkante. Gezeichnet auf einer eigenen Leinwand hinter Schrift und Zeichen, damit es auf iPhone und Mac
-   genauso aussieht wie in Chrome. Ohne WebGL bleibt durchsichtiges Glas aus dem Stilblatt (body ohne data-glas).
+   dazu eine haarfeine Lichtkante. Gezeichnet auf einer eigenen Leinwand hinter Schrift und Zeichen, damit es in der App
+   genauso aussieht wie im Browser. Ohne WebGL bleibt durchsichtiges Glas aus dem Stilblatt (body ohne data-glas).
    Der Hintergrund selbst bleibt leer: Lichtpunkte gibt es nur an der KI. */
 const GLAS=(()=>{const cv=$('glasbild'),G={an:false,L:[],mess:0};let g=null,lin,puf,tex={},W=0,H=0,D=1,lutAlt='',blau=0,grau=0;
  /* Fläche: [Auswahl, Trübung, Tönung, Feld]. Klar für Knöpfe, leicht mattiert, wo Schrift darauf steht. Felder sind groß: ihr Licht läuft ringsum gleichmäßig,
     ohne helle Ecken, und innen genügt ein Blick hindurch statt acht. */
- const ART=[['.knopf span',1.1,.13],['#app .kl,#app .gk',5,.12],['#menueauf',1.6,.13],['#insel,#app .feld',7,.16],['#menue',3,.1],['.sk',5,.1,1]];
+ const ART=[['.knopf span',1.1,.13],['#app .gk',5,.12],['#insel',7,.16],['.sk',5,.1,1]];
  const NETZ=`precision highp float;attribute vec2 e;uniform vec4 R,S;varying vec2 p;void main(){p=e*(R.zw+S.z);vec2 q=(R.xy+p)/S.xy*2.-1.;gl_Position=vec4(q.x,-q.y,0.,1.);}`;
  const LINSE=`precision highp float;varying vec2 p;uniform vec4 R,S,L,T,K,F,B,U,Z;uniform sampler2D st,lut,ke;
 float box(vec2 q){q=abs(q)-R.zw+L.x;return length(max(q,0.))+min(max(q.x,q.y),0.)-L.x;}
@@ -53,5 +53,4 @@ vec2 g=p-vec2(0.,5.*px);float s=exp(-max(box(g),0.)/(7.*px))*(U.x>.5?.13:.34)*(1
  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();G.an=false;delete B.glas});cv.addEventListener('webglcontextrestored',()=>{try{los()}catch{}});
  /* gleich nach dem Hologramm, im selben Augenblick: Nur dann ist dessen Bild noch da */
  const m=KERN.male;KERN.male=()=>{m();G.male()};return G})();
-beimStart(()=>{GLAS.such();for(const i of['karten','log'])new MutationObserver(GLAS.such).observe($(i),{childList:true,subtree:true});
- let kr=0;setInterval(()=>{const r=Math.round(KERN.r);if(B.s==='zentrale'&&!KERN.gleitet&&Math.abs(r-kr)>1){kr=r;$('karten').style.setProperty('--kr',r+'px')}},300)});
+beimStart(()=>{GLAS.such();new MutationObserver(GLAS.such).observe($('log'),{childList:true,subtree:true})});

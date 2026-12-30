@@ -24,11 +24,11 @@ final class Leitung: NSObject, NSApplicationDelegate {
         }
         let ordner = Dateien.eigene
         #endif
-        let ion = Ion(art: "mac", ordner: ordner), h = ion.huelle
+        let ion = Ion(ordner: ordner), h = ion.huelle
         self.ion = ion
         fenster = Fenster(h)
         kuerzel = Kuerzel()
-        dienste = [Bildschirm(h, ion.freigaben), Programmdienst(h), Bediendienst(h, ordner), Postdienst(h), Musikdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h)]
+        dienste = [Bildschirm(h, ion.freigaben), Programmdienst(h), Bediendienst(h, ordner), Steuerdienst(h), Postdienst(h), Musikdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h)]
         #if PRUEFUNG
         Selbsttest.sperre(h)
         #endif
@@ -68,7 +68,6 @@ final class Leitung: NSObject, NSApplicationDelegate {
     func applicationSupportsSecureRestorableState(_ a: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ n: Notification) { ion?.beende() }
 
-    @objc func grossesFenster() { fenster.zeige(.gross) }
     @objc func kleinesFenster() { fenster.zeigeKleinUndBleib() }
 
     #if PRUEFUNG

@@ -1,10 +1,6 @@
+import AppKit
 import IonKern
 import WebKit
-#if os(macOS)
-import AppKit
-#else
-import UIKit
-#endif
 
 /// Die Oberfläche: `index.html` in einer WebView. Sie hat keinen Zugriff auf das Netz außer https, führt nur eigene Skripte aus
 /// und spricht mit dem Gerät allein über `Huelle`.
@@ -19,9 +15,6 @@ public final class Seite: NSObject {
     /// Öffnet eine Adresse außerhalb der App.
     public var oeffne: (URL) -> Void = { _ in }
     public var beiLeben: () -> Void = {}
-    /// iPhone: Ohne sichtbares Fenster legt das System den Prozess der Seite schlafen, auch wenn die App weiterläuft.
-    public var imHintergrund = false
-    private var wachBis = Date.distantPast, wacht = false
 
     static let start = URL(string: "ion://localhost/index.html")!
 
@@ -36,10 +29,6 @@ public final class Seite: NSObject {
         k.mediaTypesRequiringUserActionForPlayback = []
         k.preferences.inactiveSchedulingPolicy = .none
         k.suppressesIncrementalRendering = true
-        #if os(iOS)
-        k.allowsInlineMediaPlayback = true
-        k.dataDetectorTypes = []
-        #endif
         ansicht = IonWebView(frame: CGRect(x: 0, y: 0, width: 420, height: 760), configuration: k)
         super.init()
         k.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "ion")
@@ -48,16 +37,8 @@ public final class Seite: NSObject {
         ansicht.uiDelegate = self
         ansicht.allowsBackForwardNavigationGestures = false
         ansicht.allowsLinkPreview = false
-        #if os(macOS)
         ansicht.setValue(false, forKey: "drawsBackground")
         ansicht.allowsMagnification = false
-        #else
-        ansicht.isOpaque = false
-        ansicht.backgroundColor = .clear
-        ansicht.scrollView.backgroundColor = .clear
-        ansicht.scrollView.contentInsetAdjustmentBehavior = .never
-        ansicht.scrollView.bounces = false
-        #endif
         #if DEBUG
         ansicht.isInspectable = true
         #endif
@@ -70,10 +51,8 @@ public final class Seite: NSObject {
     private func bruecke() -> String {
         let kann = Wert.liste(huelle.kann.map { .text($0) }).json()
         var s = "(()=>{const b=webkit.messageHandlers.ion;self.__ionHuelle={art:'\(huelle.art)',kann:\(kann),tu:async(n,a)=>{const r=JSON.parse(await b.postMessage(JSON.stringify([n,a??{}])));if(r[0])throw Error(r[1]);return r[1]??undefined}};"
-        #if os(macOS)
         // Ziehen am Rand oder an der kleinen Form bewegt das Fenster; ein Tippen bleibt ein Tippen.
         s += "let d=null;addEventListener('mousedown',e=>{const t=e.target;d=e.button||!t.closest||t.closest('button,a,input,textarea,select,[contenteditable=true]')&&document.body.dataset.form!=='klein'||!(document.body.dataset.form==='klein'||t.closest('.zieh'))?null:[e.screenX,e.screenY]},true);addEventListener('mousemove',e=>{if(d&&e.buttons===1&&Math.hypot(e.screenX-d[0],e.screenY-d[1])>4){d=null;b.postMessage('[\"fenster.zieh\",{}]')}},true);addEventListener('mouseup',()=>{d=null},true);addEventListener('dblclick',e=>{if(document.body.dataset.form!=='klein'&&e.target.closest?.('.zieh')&&!e.target.closest('button,a,input'))b.postMessage('[\"fenster.zieh\",{\"zwei\":true}]')},true);"
-        #endif
         return s + "})();\n"
     }
 
@@ -84,23 +63,7 @@ public final class Seite: NSObject {
             if wartend.count > 60 { wartend.removeFirst() }
             return
         }
-        if imHintergrund, ["ohr.ruf", "ohr.text", "ohr.pegel", "stimme.", "verstand.", "taste.", "bildschirm."].contains(where: name.hasPrefix) { bleibWach(25) }
         ansicht.evaluateJavaScript("self.__ionEreignis?.(\(Wert.text(name).json()),\(daten.json()))", completionHandler: nil)
-    }
-
-    /// Solange ein Aufruf an die Seite offen ist, darf ihr Prozess rechnen. Darum wartet während eines Gesprächs immer einer.
-    private func bleibWach(_ sekunden: Double) {
-        wachBis = max(wachBis, Date().addingTimeInterval(sekunden))
-        guard !wacht else { return }
-        wacht = true
-        Task { @MainActor in
-            while imHintergrund, wachBis > Date() {
-                let von = Date()
-                _ = try? await ansicht.callAsyncJavaScript("await new Promise(f=>setTimeout(f,4000))", arguments: [:], in: nil, contentWorld: .defaultClient)
-                if von.timeIntervalSinceNow > -0.5 { try? await Task.sleep(for: .milliseconds(500)) }
-            }
-            wacht = false
-        }
     }
 
     private func nunLebt() {
@@ -126,8 +89,6 @@ extension Seite: WKScriptMessageHandlerWithReply {
             return
         }
         nunLebt()
-        // Beim Nachdenken kann es lange still sein, etwa während einer Suche im Netz.
-        if imHintergrund, ["stimme.sprich", "verstand.", "ohr.auf"].contains(where: name.hasPrefix) { bleibWach(name.hasPrefix("verstand.") ? 90 : 25) }
         Task { @MainActor in
             do {
                 let r = try await huelle.tu(name, w[1])
@@ -165,14 +126,12 @@ extension Seite: WKNavigationDelegate, WKUIDelegate {
     /// Mikrofon und Kamera laufen nativ, die Seite braucht sie nicht selbst.
     public func webView(_ w: WKWebView, requestMediaCapturePermissionFor o: WKSecurityOrigin, initiatedByFrame f: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
 
-    #if os(macOS)
     public func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping @MainActor ([URL]?) -> Void) {
         let t = NSOpenPanel()
         t.allowsMultipleSelection = p.allowsMultipleSelection
         t.canChooseDirectories = p.allowsDirectories
         t.begin { completionHandler($0 == .OK ? t.urls : nil) }
     }
-    #endif
 }
 
 /// Liefert die Seite und nichts sonst. Eigene Skripte tragen eine Einmalzahl, eingeschleuste laufen deshalb nicht.
@@ -218,7 +177,6 @@ private final class Lader: NSObject, WKURLSchemeHandler {
 
 /// WebView, die den letzten Mausdruck kennt (zum Verschieben des Fensters) und auch ohne vorherigen Klick reagiert.
 public final class IonWebView: WKWebView {
-    #if os(macOS)
     private(set) var druck: NSEvent?
     public override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
     public override func mouseDown(with e: NSEvent) { druck = e; super.mouseDown(with: e) }
@@ -229,5 +187,4 @@ public final class IonWebView: WKWebView {
         if let los = NSEvent.mouseEvent(with: .leftMouseUp, location: NSPoint(x: -50, y: -50), modifierFlags: [], timestamp: e.timestamp + 1, windowNumber: f.windowNumber, context: nil, eventNumber: e.eventNumber, clickCount: 0, pressure: 0) { super.mouseUp(with: los) }
         druck = nil
     }
-    #endif
 }

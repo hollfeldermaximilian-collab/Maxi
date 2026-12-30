@@ -1,6 +1,6 @@
 /* Hologramme: Die Punkte des Kerns werden zu einer Form und fließen danach zurück.
    Nur im großen Fenster, nur aus wirklichen Werten: Was fehlt, fehlt auch im Bild.
-   holo(form,daten), holoWeg(), holoQuellen([{url,title}]), tagAnsicht({wetter,…})
+   holo(form,daten), holoWeg(), holoQuellen([{url,title}])
    Sachen (ding), Länder (land) und die Wetterkarte (wetterkarte) kommen aus 16-koerper, 16-laender und 16-sache. */
 Object.assign(PFADE,{herz:'M12 20s-7.500-4.600-7.500-10A4.200 4.200 0 0112 7.300 4.200 4.200 0 0119.500 10c0 5.400-7.500 10-7.500 10z',haus:'M4 11l8-7 8 7v9h-5v-6H9v6H4z'});
 /* Küstenlinien: Natural Earth 1:110 Mio. (gemeinfrei), vereinfacht. Erste vier Zeichen Anfang, danach Schritte von 0,4 Grad. */
@@ -103,7 +103,7 @@ function haltung(o){const h=HOLO,K=KERN;if(o.karte){const e=h.nah*h.nah*(3-2*h.n
 function marken(l){const h=HOLO;for(const m of h.marken)m.e.remove();h.marken=(l||[]).map(m=>{const e=el('div',{class:'marke'+(m.zeichen?' mitz':'')+(m.zart?' zart':''),text:m.text,'aria-hidden':'true',style:`position:absolute;left:0;top:0;right:auto;bottom:auto;width:max-content;max-width:none;margin:0;padding:0;pointer-events:none;white-space:nowrap;z-index:2;opacity:0;will-change:transform;line-height:1.1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;text-shadow:0 0 7px var(--bg),0 0 3px var(--bg),0 1px 2px var(--bg);font-weight:${m.zart?500:650};font-size:${m.zart?13:innerWidth<1000?15:18}px;color:var(--ink)`});if(m.zeichen){/* erst die Wolke oder Sonne, dann das, was sich daran bewegt */const z=icon(m.zeichen),p=z.firstChild,d=p.getAttribute('d'),k=d.indexOf('M',1);if(k>0){const q=p.cloneNode();p.setAttribute('d',d.slice(0,k));q.setAttribute('d',d.slice(k));q.setAttribute('class','regt');z.append(q)}z.classList.add(m.zeichen);e.prepend(z)}$('app').append(e);return{...m,e,w:e.offsetWidth,h:e.offsetHeight}});if(ruhig)stelleMarken()}
 function stelleMarken(){const h=HOLO,K=KERN,D=[];for(const m of h.marken){if(m.etikett){/* Etikett auf einem Körper: wird schmal, wenn es sich wegdreht */
   let[x,y]=K.wo(m.p,1);if(m.mitte){/* Auf Rundem liegt die Schrift gewölbt an und bleibt deshalb innerhalb des Umrisses. */const q=K.wo(m.mitte,1);x=q[0]+(x-q[0])*.45;y=q[1]+(y-q[1])*.8}const c=Math.cos(K.dreh+K.px.w)*m.etikett,b=m.breite*K.r*.86,g=Math.min(1.5,b/Math.max(1,m.w)),o=klemm((c-.35)*2.4)*klemm(K.m*3-2);m.e.style.transform=`translate(${(x-m.w/2).toFixed(1)}px,${(y-m.h/2).toFixed(1)}px) scale(${(g*Math.max(.05,c)).toFixed(3)},${g.toFixed(3)})`;m.e.style.opacity=o.toFixed(2);continue}
- const[x,y,z,s]=K.wo(m.p,m.art??12),X=x-m.w/2,Y=m.mitte?y-m.h/2:m.unter?y+5:y-m.h-3,frei=!D.some(d=>X<d[0]+d[2]+4&&X+m.w+4>d[0]&&Y<d[1]+d[3]+1&&Y+m.h+1>d[1]),o=frei?klemm((s-.45)*2.2)*klemm(h.nah*3-2)*klemm(K.m*2-1):0;if(frei&&o>.02)D.push([X,Y,m.w,m.h]);m.o=(m.o??0)+(o-(m.o??0))*(ruhig?1:.2);m.e.style.transform=`translate(${X.toFixed(1)}px,${Y.toFixed(1)}px)`;m.e.style.opacity=(m.o*(m.zart?.86:1)).toFixed(2)}}
+ const[x,y,,s]=K.wo(m.p,m.art??12),X=x-m.w/2,Y=m.mitte?y-m.h/2:m.unter?y+5:y-m.h-3,frei=!D.some(d=>X<d[0]+d[2]+4&&X+m.w+4>d[0]&&Y<d[1]+d[3]+1&&Y+m.h+1>d[1]),o=frei?klemm((s-.45)*2.2)*klemm(h.nah*3-2)*klemm(K.m*2-1):0;if(frei&&o>.02)D.push([X,Y,m.w,m.h]);m.o=(m.o??0)+(o-(m.o??0))*(ruhig?1:.2);m.e.style.transform=`translate(${X.toFixed(1)}px,${Y.toFixed(1)}px)`;m.e.style.opacity=(m.o*(m.zart?.86:1)).toFixed(2)}}
 /* je Bild: Weltkugel, Suchstrahl, Musik, Restzeit, Karten */
 KERN.nachForm=dt=>{const o=HOLO.jetzt,K=KERN;K.suche.auf(o?.suche&&!HOLO.karten.length?1:0,dt);K.spielt.auf(o?.spielt||0,dt);K.strahl-=dt*2.3;
  const h=HOLO;K.fein+=((o?.koerper||o?.karte?1:0)-K.fein)*Math.min(1,dt*4);
@@ -141,6 +141,8 @@ function stelleKarten(dt){const h=HOLO,L=h.karten,K=KERN,n=L.length;if(!n)return
 
 /* ---- Anlässe: aus dem, was wirklich geschehen ist ---- */
 const LAGEWORT=[['gewitter',/gewitter|blitz/i],['schnee',/schnee|schneit|schneefall|flocken/i],['regen',/regen(?!schirm)|regnet|regnerisch|schauer|niesel|nass/i],['nebel',/nebel|neblig|dunst/i],['wolken',/wolk|bewölkt|bedeckt|trüb|heiter/i],['sonne',/sonn|klar(?:er)? himmel|wolkenlos/i]];
+/* der Ort einer Wetterfrage, sonst der jetzige */
+const wetterOrtVon=t=>{const o=ortAus(t);return o?o.ort:(wetterFrisch()&&wetterMerk.d?.ort)||hierOrt()?.ort||''};
 /* „kein Regen“ ist kein Regen */
 const lageAus=t=>{const s=t.replace(/\b(?:kein|keine|keinen|ohne|kaum)\s+(?:\S+\s+)?(?:regen|schnee|niederschlag|gewitter|nebel|wolken)\S*/gi,'').replace(/\b(?:bleibt|ist) (?:es )?trocken\b/gi,'');return LAGEWORT.find(v=>v[1].test(s))?.[0]||(/trocken/i.test(t)?'wolken':null)};
 const gradAus=t=>{const m=t.match(/(?:(minus)\s+)?(-?\d{1,2}|[a-zäöüß]{2,16})\s*(?:°|grad)/i);if(!m)return null;const n=/\d/.test(m[2])?+m[2]:wortzahl(m[2]);return isFinite(n)?(m[1]?-n:n):null};
@@ -151,7 +153,7 @@ function holoZug(z){const f=(z.ich||'').toLowerCase(),a=(z.u?.text||'').trim(),h
  if(Z?.art==='timer')return['uhr',{rest:restVon(v),dauer:v.dauer,text:v.text==='Timer'?'':gross(v.text)}];if(Z?.art==='wecker')return['uhr',{zeit:v.faellig,text:'Wecker'}];
  if(Z?.art==='erinnerung')return['kalender',{datum:v.faellig,titel:gross(v.text||''),uhr:1}];if(Z?.art==='termin'&&v.datum)return['kalender',{datum:tagAus(v.datum),titel:v.name,uhr:/T/.test(v.datum)}];
  if(Z?.art==='aufgabe'){const l=offene(v.projekt||'').map(q=>q.text);return['liste',{punkte:v.erledigt?[v.text,...l]:l.length?l.slice(-5):[v.text],fertig:v.erledigt?1:0}]}if(Z?.art==='kontakt')return['person',{name:v.name,art:'kontakt'}];if(Z)return null;
- if(WETTER.test(f)&&!/erinner|aufgabe/.test(f)){const l=lageAus(a),g=f.match(/\bin ([a-zäöüß-]+(?: am [a-z]+)?)/)?.[1],ort=g?namen(g):E.ort,wo=ortsLage(ort);return!l?undefined:wo?['wetterkarte',{ort,lage:wo,lageJetzt:l,grad:gradAus(a)}]:['wetter',{lage:l,grad:gradAus(a),ort}]}
+ if(WETTER.test(f)&&!/erinner|aufgabe/.test(f)){const l=lageAus(a),ort=wetterOrtVon(z.ich),wo=ortsLage(ort);return!l?undefined:wo?['wetterkarte',{ort,lage:wo,lageJetzt:l,grad:gradAus(a)}]:['wetter',{lage:l,grad:gradAus(a),ort}]}
  let m;if(m=a.match(/^(?:Kommt|Als Nächstes|Auf Spotify läuft):? (.+?) von (.+?)(?:, auf .+)?\.$/))return['musik',{titel:m[1],von:m[2],laeuft:!/^Als/.test(a)}];
  if(/\b(?:wie ?spät|wie ?viel uhr|uhrzeit)\b/.test(f)){const o=Object.keys(WELT).find(k=>new RegExp(`\\b${k}\\b`).test(f));return o?['globus',{ort:o,wert:a.match(/(\d{1,2}(?::\d\d)?) Uhr/)?.[0]}]:/\d/.test(a)?['uhr',{}]:null}
  if(/\b(?:einkaufsliste|aufgaben|aufgabenliste|to-?dos?)\b/.test(f)){const e=/einkauf/.test(f),l=offene().filter(q=>!e||/einkauf/i.test(q.projekt||'')).map(q=>q.text);return l.length?['liste',{punkte:l}]:null}
@@ -174,5 +176,5 @@ function holoTakt(){const h=HOLO,z=B.z,n=Date.now();if(!holoDarf()){if(h.jetzt)h
  if(h.jetzt.form==='suche'&&!h.karten.length&&z!=='denkt'&&n-h.seit>900)return holoWeg();
  if(!h.karten.length&&n-h.aktiv>(h.jetzt.rest!=null?9e3:h.jetzt.rang?14e3:SACHLICH.test(h.jetzt.form)?10e3:4200))holoWeg()}
 /* Beim Denken erscheint, worum es geht (16-sache). Nur wo es keine Sache gibt, bleibt es beim Nachsehen bei der Weltkugel mit Suchstrahl. */
-const holoDenkt=text=>{const sucht=HOLO.sucht=/^(?:Ich sehe|Ich suche|Ich schlage)/.test(text||'');if(sacheZeigen())return;if(sucht&&HOLO.jetzt?.form!=='suche'){const o=/draußen/.test(text)?E.ort:WETTER.test(zug?.ich||'')?(zug.ich.match(/(?<!\p{L})in ([\p{L}-]+(?: am \p{L}+)?)/u)?.[1]||E.ort):'';if(holo('suche',{frage:zug?.ich,ort:o},1)){if(HOLO.zug!==zug)HOLO.basis=HOLO.davor;HOLO.zug=zug;HOLO.wort='';HOLO.fest=false}}};
+const holoDenkt=text=>{const sucht=HOLO.sucht=/^(?:Ich sehe|Ich suche|Ich schlage)/.test(text||'');if(sacheZeigen())return;if(sucht&&HOLO.jetzt?.form!=='suche'){const o=/draußen/.test(text)||WETTER.test(zug?.ich||'')?wetterOrtVon(zug?.ich):'';if(holo('suche',{frage:zug?.ich,ort:o},1)){if(HOLO.zug!==zug)HOLO.basis=HOLO.davor;HOLO.zug=zug;HOLO.wort='';HOLO.fest=false}}};
 beimStart(()=>setInterval(holoTakt,200));

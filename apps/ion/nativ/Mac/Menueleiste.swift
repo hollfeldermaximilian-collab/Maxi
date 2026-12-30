@@ -104,7 +104,6 @@ final class Menueleiste: NSObject, NSMenuDelegate {
         ecken.submenu = liste
         m.addItem(ecken)
         m.addItem(.separator())
-        punkt(ion.verbund.partner == nil ? "iPhone verbinden …" : "iPhone neu verbinden …", #selector(verbinde))
         if !ion.ohr.erlaubt { punkt("Mikrofon erlauben …", #selector(mikrofon)) }
         punkt("Mit dem Mac starten", #selector(starten), an: Anmeldung.an)
         punkt("Tastenkürzel …", #selector(kuerzelAendern))
@@ -117,7 +116,6 @@ final class Menueleiste: NSObject, NSMenuDelegate {
     @objc private func gross() { fenster.zeige(.gross) }
     @objc private func bleiben() { if fenster.bleibt { fenster.stelleBleibt(false) } else if fenster.form == .klein { fenster.stelleBleibt(true) } else { fenster.zeigeKleinUndBleib() } }
     @objc private func ecke(_ p: NSMenuItem) { if let t = p.representedObject as? String, let e = Platz.Ecke(rawValue: t) { fenster.stelleEcke(e) } }
-    @objc private func verbinde() { fenster.zeige(.gross); ion.verbund.beginneKopplung() }
     @objc private func mikrofon() { Task { if await ion.freigaben.stand("mikrofon") == "abgelehnt" { Freigaben.oeffne("mikrofon") } else { await ion.ohr.frage(); ion.ohr.richte() } } }
     @objc private func starten() {
         do { try Anmeldung.stelle(!Anmeldung.an) } catch { Hinweis.zeige("Start mit dem Mac", IonFehler.aus(error).satz) }

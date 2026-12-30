@@ -1,5 +1,6 @@
 /* Die eine Seite: alles auf einem Bildschirm, keine Leiste, keine Eckkanten, keine Striche um das Hologramm, Wellen nach Lautstärke.
-   node einseite.js <breit|handy|thema|schreiben|ton> [Bildordner] [-v]   vorher: python3 ../bau.py --pruefe */
+   node einseite.js <breit|schmal|thema|schreiben|ton> [Bildordner] [-v]   vorher: python3 ../bau.py --pruefe
+   Teile: breit schmal schreiben thema ton */
 process.env.TZ = 'Europe/Berlin';
 const { chromium } = require('playwright'), attrappe = require('./attrappe.js'), fs = require('fs'), os = require('os'), path = require('path');
 const [, , teil = 'breit', ordner = ''] = process.argv, seite = 'file://' + __dirname + '/seite.html', laut = process.argv.includes('-v'), mitBild = ordner && ordner[0] !== '-';

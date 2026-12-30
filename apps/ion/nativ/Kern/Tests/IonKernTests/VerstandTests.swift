@@ -135,7 +135,6 @@ final class SchluesselTests: XCTestCase {
     }
 }
 
-#if os(macOS) || os(Linux)
 final class ClaudeCodeTests: XCTestCase {
     private var ordner: URL!
     override func setUp() { ordner = FileManager.default.temporaryDirectory.appendingPathComponent("ion-cc-\(UUID().uuidString)"); try? FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true) }
@@ -307,4 +306,3 @@ final class ClaudeCodeTests: XCTestCase {
         q.schliesse()
     }
 }
-#endif

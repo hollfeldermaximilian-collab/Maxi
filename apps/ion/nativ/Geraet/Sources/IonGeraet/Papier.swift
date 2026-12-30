@@ -53,13 +53,8 @@ enum Papier {
         guard lang > 0 else { return nil }
         let k = min(3, 1700 / lang), quer = s.rotation % 180 != 0
         let b = s.thumbnail(of: CGSize(width: (quer ? r.height : r.width) * k, height: (quer ? r.width : r.height) * k), for: .cropBox)
-        #if os(macOS)
-        let c = b.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        #else
-        let c = b.cgImage
-        #endif
         let aus = NSMutableData()
-        guard let c, let z = CGImageDestinationCreateWithData(aus, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        guard let c = b.cgImage(forProposedRect: nil, context: nil, hints: nil), let z = CGImageDestinationCreateWithData(aus, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(z, c, [kCGImageDestinationLossyCompressionQuality: 0.85, kCGImageDestinationImageMaxPixelSize: 1700] as [CFString: Any] as CFDictionary)
         return CGImageDestinationFinalize(z) ? aus as Data : nil
     }

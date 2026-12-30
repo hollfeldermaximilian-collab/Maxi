@@ -1,4 +1,3 @@
-#if os(macOS) || os(Linux)
 import Foundation
 
 /// Verstand über das installierte Claude Code des Nutzers, mit dessen eigener Anmeldung.
@@ -476,4 +475,3 @@ public final class ClaudeCodeQuelle: Verstandsquelle, @unchecked Sendable {
     /// Beim Beenden der App.
     public func schliesse() { werk.sync { for v in [gespraech, reserve].compactMap({ $0 }) + Array(laeufe.values) { beende(v) } } }
 }
-#endif

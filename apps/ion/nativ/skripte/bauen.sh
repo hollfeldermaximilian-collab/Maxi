@@ -2,12 +2,10 @@
 # Baut Ion auf einem Mac mit Xcode: ohne Zusatzprogramme, ohne Administratorrechte. Alles Erzeugte bleibt in bau/ und fertig/.
 #
 #   bauen.sh kern         Logik übersetzen und prüfen
-#   bauen.sh geraet       gemeinsamen Teil für Mac, Simulator und iPhone übersetzen
+#   bauen.sh geraet       Teil mit Apples Bausteinen übersetzen
 #   bauen.sh mac          Ion für den Mac bauen, Ergebnis: fertig/Ion.app
-#   bauen.sh kurzbefehl   Kurzbefehl „Ion“ fürs iPhone erzeugen und von Apple unterschreiben lassen; braucht ein angemeldetes Apple-Konto
-#   bauen.sh iphone       Ion für Simulator und iPhone bauen, ohne Signatur
 #   bauen.sh selbsttest   eigene Prüffassung der Mac-App bauen und starten; sie fragt nichts, sendet nichts und beendet sich selbst
-#   bauen.sh alles        kern, geraet, mac, iphone, selbsttest
+#   bauen.sh alles        kern, geraet, mac, selbsttest
 #
 # Aus dem Netz holt dieses Skript nichts. Was fürs Repo zu groß ist, muss beiliegen; was fehlt, nennt bausteine.sh mit Größe und Herkunft.
 # Je Schritt eine Zeile, bei Fehlern die Fehlerzeilen. Das volle Protokoll steht in bau/protokoll.txt.
@@ -61,12 +59,9 @@ umgebung() {
 
 kern() { schritt "Kern: Prüfungen" paket test Kern }
 
-im_paket() { (cd Geraet && xc -scheme IonGeraet -destination $1 ARCHS=$2 CODE_SIGNING_ALLOWED=NO 'OTHER_SWIFT_FLAGS=$(inherited) -continue-building-after-errors' build) }
 geraet() {
   bausteine || return
-  schritt "Geräteteil: Mac" paket build Geraet -Xswiftc -continue-building-after-errors
-  schritt "Geräteteil: iPhone-Simulator" im_paket 'generic/platform=iOS Simulator' $(uname -m)
-  schritt "Geräteteil: iPhone" im_paket 'generic/platform=iOS' arm64
+  schritt "Geräteteil" paket build Geraet -Xswiftc -continue-building-after-errors
 }
 
 bausteine() { schritt "Bausteine" skripte/bausteine.sh }
@@ -98,21 +93,6 @@ mac() {
   print -r -- "        fertig/Ion.app ($(du -sh $fertig/Ion.app | cut -f1 | tr -d ' '))"
 }
 
-# Der Kurzbefehl enthält nichts Persönliches. Zum Unterschreiben schickt ihn „shortcuts“ an Apple.
-kurzbefehl() {
-  local wo=$bau/kurzbefehl
-  mkdir -p $wo
-  schritt "Kurzbefehl: erzeugen" /usr/bin/python3 -I kurzbefehl/erzeugen.py $wo/roh.shortcut || return
-  schritt "Kurzbefehl: Unterschrift" shortcuts sign --mode anyone --input $wo/roh.shortcut --output $wo/Ion.shortcut
-}
-
-xciphone() { xc -project Ion.xcodeproj -scheme Ion-iPhone "$@" build }
-iphone() {
-  bausteine || return
-  schritt "iPhone-App: Simulator" xciphone -configuration Debug -destination 'generic/platform=iOS Simulator' ARCHS=$(uname -m) ION_KENNUNG=$kennung
-  schritt "iPhone-App: Gerät, ohne Signatur" xciphone -configuration Release -destination 'generic/platform=iOS' ION_KENNUNG=$kennung CODE_SIGNING_ALLOWED=NO
-}
-
 # Startet die Prüffassung zweimal: wie frisch installiert und danach mit dem, was sie sich gemerkt hat. Sie ist eine eigene App mit eigenen Daten.
 selbsttest() {
   bausteine || return
@@ -138,11 +118,9 @@ case ${1:-} in
   kern) umgebung; kern ;;
   geraet) umgebung; geraet ;;
   mac) umgebung; mac ;;
-  kurzbefehl) kurzbefehl ;;
-  iphone) umgebung; iphone ;;
   selbsttest) umgebung; selbsttest ;;
-  alles) umgebung; kern; geraet; mac; iphone; selbsttest ;;
-  *) sed -n '2,16p' $0 | cut -c3-; exit 2 ;;
+  alles) umgebung; kern; geraet; mac; selbsttest ;;
+  *) sed -n '2,15p' $0 | cut -c3-; exit 2 ;;
 esac
 (( schlecht )) && print "Volles Protokoll: apps/ion/nativ/bau/protokoll.txt"
 exit $schlecht

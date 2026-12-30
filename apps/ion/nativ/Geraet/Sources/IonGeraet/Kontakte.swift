@@ -26,7 +26,7 @@ public final class Kontaktdienst {
         case .authorized: return "erlaubt"
         case .notDetermined: return "offen"
         case .denied, .restricted: return "abgelehnt"
-        // iOS 18: nur ausgewählte Kontakte. Damit lässt sich arbeiten.
+        // Nur ausgewählte Kontakte: Damit lässt sich arbeiten.
         default: return "erlaubt"
         }
     }
