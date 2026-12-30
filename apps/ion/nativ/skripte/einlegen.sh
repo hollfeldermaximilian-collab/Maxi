@@ -23,3 +23,12 @@ cp $hier/schrift/OFL.txt $ziel/Seite/Schrift-Lizenz.txt
 
 if [[ -f $hier/bau/bausteine/ruf/ruf.bin ]]; then cp $hier/bau/bausteine/ruf/ruf.bin $ziel/ruf.bin; else rm -f -- $ziel/ruf.bin; fi
 if [[ $PLATFORM_NAME != macosx && -f $hier/bau/kurzbefehl/Ion.shortcut ]]; then cp $hier/bau/kurzbefehl/Ion.shortcut $ziel/Ion.shortcut; fi
+
+# Die Aufnahme zum Hochfahren gehört nicht ins Repo. Liegt sie auf diesem Rechner, kommt sie mit: apps/ion/klang/auftakt.mp3 oder $ION_KLANG.
+rm -rf -- $ziel/Seite/klang
+for klang in ${ION_KLANG:-} $ion/klang/auftakt.mp3; do
+  [[ -s $klang ]] || continue
+  mkdir -p $ziel/Seite/klang
+  cp $klang $ziel/Seite/klang/auftakt.mp3
+  break
+done

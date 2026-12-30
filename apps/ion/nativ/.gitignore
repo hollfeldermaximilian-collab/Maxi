@@ -4,3 +4,5 @@ fertig/
 .build/
 .swiftpm/
 xcuserdata/
+# Aufnahmen, die nicht ins Repo dürfen
+klang/

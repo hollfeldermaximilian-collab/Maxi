@@ -43,6 +43,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>IonGruppe</key>
+	<string>group.$(ION_KENNUNG).iphone</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>whatsapp</string>
@@ -80,6 +82,8 @@
 	<string>Ion nennt Ihre Erinnerungen und legt auf Ihr Wort neue an.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Ihre Worte werden in Text verwandelt, wenn möglich direkt auf dem Gerät.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

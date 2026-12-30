@@ -58,6 +58,7 @@ struct IonAktionen: AppShortcutsProvider {
         AppShortcut(intent: IonAnrufen(), phrases: ["Mit \(.applicationName) anrufen", "\(.applicationName), rufe jemanden an"], shortTitle: "Anrufen", systemImageName: "phone")
         AppShortcut(intent: IonStumm(), phrases: ["\(.applicationName) stumm schalten", "\(.applicationName) stumm"], shortTitle: "Stumm", systemImageName: "mic.slash")
         AppShortcut(intent: TagesberichtAktion(), phrases: ["\(.applicationName) Tagesbericht", "Tagesbericht von \(.applicationName)"], shortTitle: "Tagesbericht", systemImageName: "sun.horizon")
+        AppShortcut(intent: BildschirmAnIon(), phrases: ["Zeig \(.applicationName) ein Bild", "Bild an \(.applicationName)"], shortTitle: "Bild zeigen", systemImageName: "photo.badge.magnifyingglass")
         AppShortcut(intent: IonFragen(), phrases: ["\(.applicationName) fragen", "Frag \(.applicationName)"], shortTitle: "Fragen", systemImageName: "text.bubble")
     }
 }

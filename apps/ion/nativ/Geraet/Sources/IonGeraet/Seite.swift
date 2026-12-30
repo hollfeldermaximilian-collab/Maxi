@@ -84,7 +84,7 @@ public final class Seite: NSObject {
             if wartend.count > 60 { wartend.removeFirst() }
             return
         }
-        if imHintergrund, ["ohr.ruf", "ohr.text", "ohr.pegel", "stimme.", "verstand.strom", "taste."].contains(where: name.hasPrefix) { bleibWach(25) }
+        if imHintergrund, ["ohr.ruf", "ohr.text", "ohr.pegel", "stimme.", "verstand.", "taste.", "bildschirm."].contains(where: name.hasPrefix) { bleibWach(25) }
         ansicht.evaluateJavaScript("self.__ionEreignis?.(\(Wert.text(name).json()),\(daten.json()))", completionHandler: nil)
     }
 
@@ -126,7 +126,8 @@ extension Seite: WKScriptMessageHandlerWithReply {
             return
         }
         nunLebt()
-        if imHintergrund, ["stimme.sprich", "verstand.", "ohr.auf"].contains(where: name.hasPrefix) { bleibWach(25) }
+        // Beim Nachdenken kann es lange still sein, etwa während einer Suche im Netz.
+        if imHintergrund, ["stimme.sprich", "verstand.", "ohr.auf"].contains(where: name.hasPrefix) { bleibWach(name.hasPrefix("verstand.") ? 90 : 25) }
         Task { @MainActor in
             do {
                 let r = try await huelle.tu(name, w[1])
@@ -180,14 +181,11 @@ private final class Lader: NSObject, WKURLSchemeHandler {
     init(_ o: URL) { ordner = o }
 
     func webView(_ w: WKWebView, start a: any WKURLSchemeTask) {
-        guard let u = a.request.url, u.host == "localhost", ["/", "/index.html"].contains(u.path()),
-              var seite = try? String(contentsOf: ordner.appending(path: "index.html"), encoding: .utf8) else {
-            a.didReceive(HTTPURLResponse(url: a.request.url ?? Seite.start, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!)
-            a.didFinish()
-            return
-        }
+        guard let u = a.request.url, u.host == "localhost" else { return fehlt(a) }
+        if u.path() == Self.klang { return liefereKlang(a, u) }
+        guard ["/", "/index.html"].contains(u.path()), var seite = try? String(contentsOf: ordner.appending(path: "index.html"), encoding: .utf8) else { return fehlt(a) }
         let zahl = (0..<4).map { _ in String(UInt32.random(in: .min ... .max), radix: 36) }.joined()
-        let regeln = "default-src 'none'; script-src 'nonce-\(zahl)' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob: https:; media-src data: blob:; font-src data:; connect-src https: data: blob:; base-uri 'none'; form-action 'none'"
+        let regeln = "default-src 'none'; script-src 'nonce-\(zahl)' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob: https:; media-src data: blob: ion:; font-src data:; connect-src https: data: blob: ion:; base-uri 'none'; form-action 'none'"
         seite = seite.replacingOccurrences(of: "<script>", with: "<script nonce=\"\(zahl)\">").replacingOccurrences(of: "<script type=\"module\">", with: "<script type=\"module\" nonce=\"\(zahl)\">")
         let d = Data(seite.utf8)
         a.didReceive(HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [
@@ -196,6 +194,26 @@ private final class Lader: NSObject, WKURLSchemeHandler {
         a.didFinish()
     }
     func webView(_ w: WKWebView, stop a: any WKURLSchemeTask) {}
+
+    private func fehlt(_ a: any WKURLSchemeTask, _ code: Int = 404) {
+        a.didReceive(HTTPURLResponse(url: a.request.url ?? Seite.start, statusCode: code, httpVersion: "HTTP/1.1", headerFields: nil)!)
+        a.didFinish()
+    }
+
+    /// Die Aufnahme zum Hochfahren. Sie liegt nur bei, wenn sie beim Bauen da war; ohne sie läuft der Auftakt stumm.
+    private static let klang = "/klang/auftakt.mp3"
+    private func liefereKlang(_ a: any WKURLSchemeTask, _ u: URL) {
+        guard let d = try? Data(contentsOf: ordner.appending(path: "klang/auftakt.mp3"), options: .mappedIfSafe) else { return fehlt(a) }
+        do {
+            // Als Musikstück geladen, holt der Browserkern erst ein kleines Teilstück und dann den Rest.
+            let teil = try Teilstueck.lies(a.request.value(forHTTPHeaderField: "Range"), von: d.count), inhalt = teil.map { d.subdata(in: $0) } ?? d
+            var kopf = ["Content-Type": "audio/mpeg", "Content-Length": String(inhalt.count), "Accept-Ranges": "bytes", "Cache-Control": "no-store"]
+            if let teil { kopf["Content-Range"] = "bytes \(teil.lowerBound)-\(teil.upperBound - 1)/\(d.count)" }
+            a.didReceive(HTTPURLResponse(url: u, statusCode: teil == nil ? 200 : 206, httpVersion: "HTTP/1.1", headerFields: kopf)!)
+            a.didReceive(inhalt)
+            a.didFinish()
+        } catch { fehlt(a, 416) }
+    }
 }
 
 /// WebView, die den letzten Mausdruck kennt (zum Verschieben des Fensters) und auch ohne vorherigen Klick reagiert.
