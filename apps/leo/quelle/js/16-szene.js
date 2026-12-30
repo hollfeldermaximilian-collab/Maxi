@@ -39,6 +39,9 @@ const SZENE=(()=>{let uhr1=0,laeuft=null,reg=null;
 #regler small{color:var(--matt);font-size:13px;font-variant-numeric:tabular-nums}
 #regler button{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:var(--ink);cursor:pointer}#regler button svg{width:15px;height:15px}#regler .o{grid-column:1}#regler:not(:has(button)) small:first-of-type{grid-column:1/3}
 @media(max-width:999px){#regler small{display:none}#regler input{grid-column:2/-1}#regler b{font-size:15px}}
+/* Handy hochkant: Das Bild ist die Hauptsache, die Tafel beginnt darunter und lässt sich schieben. Quer bleibt der Schieber zwischen den Spalten. */
+@media(max-width:559px),(max-width:999px) and (min-height:561px){body[data-h][data-wk=tafel] #app{--sk:clamp(190px,calc(43*var(--vh)),440px)}}
+@media(min-width:560px) and (max-width:999px) and (max-height:560px){body[data-ls] #regler{width:calc(100vw - 2*var(--sb) - 60px)}body[data-ls][data-wk=tafel] :is(#hwert,#hzeile){max-width:calc(100vw - 2*var(--sb) - 48px);overflow:hidden;text-overflow:ellipsis}}
 `}));
  function reglerWeg(){if(!reg)return;clearInterval(reg.uhr);reg.e.remove();reg=null}
  /* an(wert) wird beim Ziehen höchstens zehnmal je Sekunde gerufen. spielt: Sekunden für einen Durchlauf von selbst */
