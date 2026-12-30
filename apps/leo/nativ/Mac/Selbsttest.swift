@@ -35,11 +35,13 @@ enum Selbsttest {
     }
 
     private static var punkte: [Wert] = []
+    /// Hinter jedem Punkt steht, wie lange der Lauf schon dauert. So ist zu sehen, wo es hängt.
+    private static let beginn = Date()
     /// - Parameter streng: Sonst ist ein schlechtes Ergebnis nur ein Hinweis („hinw“), kein Fehler.
     private static func punkt(_ name: String, _ gut: Bool, _ wert: Any? = nil, streng: Bool = true) {
         let w = wert.map { "\($0)" } ?? ""
         punkte.append(["name": .text(name), "gut": .ja(gut || !streng), "hinweis": .ja(!gut && !streng), "wert": .text(String(w.prefix(400)))])
-        print("\(gut ? "gut " : streng ? "FEHL" : "hinw")  \(name)\(w.isEmpty ? "" : ": \(w.prefix(400))")")
+        print("\(gut ? "gut " : streng ? "FEHL" : "hinw")  \(name)\(w.isEmpty ? "" : ": \(w.prefix(400))") [\(Int(-beginn.timeIntervalSinceNow)) s]")
         fflush(stdout)
     }
     /// Die Rechner von GitHub sind geteilt und haben keinen Grafikkern. Was nur von der Geschwindigkeit abhängt, ist dort ein Hinweis; gemessen wird trotzdem.
@@ -48,6 +50,7 @@ enum Selbsttest {
     private static var wesentliches = false
 
     static func laufe(_ l: Leitung, _ s: Seite) {
+        _ = beginn
         // Was auch geschieht: Nach drei Minuten ist Schluss, auf langsamen Rechnern nach sechs. Hängen bleiben darf er auch dort nicht.
         Task {
             try? await Task.sleep(for: .seconds(langsam ? 360 : 180))

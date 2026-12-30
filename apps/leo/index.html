@@ -4741,7 +4741,11 @@ precision highp float;in vec4 c;out vec4 f;void main(){vec2 p=gl_PointCoord*2.-1
   g.disable(g.BLEND);g.bindFramebuffer(g.FRAMEBUFFER,ziel);g.viewport(0,0,sw,sh);gem(seide,v);flaeche(seide);g.bindTexture(g.TEXTURE_2D,bild);g.generateMipmap(g.TEXTURE_2D);
   g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,W*D,H*D);gem(glas,v);g.uniform1i(glas.u.S,0);flaeche(glas);
   if(t>=S[5]&&!warte){punkte??=punkteDa();const p=punkte;KERN.orte(p.z,p.n);g.enable(g.BLEND);g.blendFuncSeparate(g.ONE,g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA);gem(punkt,{...v,P:[t-S[5],1-weich(teil(t,8.72,8.92)),0,D]});[['a',2],['z',4],['w',4]].forEach(([k,w],i)=>{const l=g.getAttribLocation(punkt.p,k);g.bindBuffer(g.ARRAY_BUFFER,p.b[i]);if(i===1)g.bufferSubData(g.ARRAY_BUFFER,0,p.z);g.enableVertexAttribArray(l);g.vertexAttribPointer(l,w,g.FLOAT,false,0,0)});g.drawArrays(g.POINTS,0,p.n);for(const k of['a','z','w'])g.disableVertexAttribArray(g.getAttribLocation(punkt.p,k))}};
- mal(8);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4));zuvor=flug=tAlt=M.bilder=0;M.zeiten=[];mal(0);zuvor=M.bilder=0;M.zeiten=[];
+ /* Erst klein messen, was der Rechner schafft. Ohne Grafikchip hielte das große Bild alles an: Dann bleibt es gröber oder ganz weg, und der Name erscheint schlicht. */
+ const probe=anteil=>{if(anteil)setzeD(Math.min(devicePixelRatio||1,2)*anteil);const a=performance.now();mal(8);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4));return performance.now()-a};
+ messe();const voll=D;probe(.12);M.probe=[probe(),probe(.36)];if(fort||M.probe[0]>70||M.probe[1]>220){g.getExtension('WEBGL_lose_context')?.loseContext();AUF.mass=null;return null}
+ if(M.probe[1]>45)setzeD(voll*(grob=.44));else{setzeD(voll);probe()}
+ zuvor=flug=tAlt=M.bilder=0;M.zeiten=[];mal(0);zuvor=M.bilder=0;M.zeiten=[];
  return{mal,weg(){g.getExtension('WEBGL_lose_context')?.loseContext()}}}
 /* Auftakt: Bei jedem Öffnen fährt L.E.O. über den ganzen Bildschirm hoch, im Takt von klang/auftakt.mp3 (fehlt die Aufnahme, läuft alles stumm).
    Auch auf Zuruf („ich bin zurück“, „fahr hoch“). Danach stehen Kern und Felder da, und die Begrüßung spricht. Das Bild malt 20-auftakt-bild.

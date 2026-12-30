@@ -25,7 +25,8 @@ Grundsätze:
 | 13-rufwort | „Hey Leo“ im Browser auf dem Gerät erkennen (`quelle/rufwort`) |
 | 14-inhalte | Team, Beispielsätze |
 | 15-blaetter | Fenster: Kontakte, Verbindungen, Freigaben, Protokoll, Einstellungen und weitere |
-| 16-holo | Hologramme |
+| 16-holo, 16-koerper, 16-sache, 16-stand | Hologramme: Formen, Entwürfe von Claude, was gerade zu sehen ist |
+| 16-laender, 16-karten | Landkarten. `KARTENBILD` zeichnet Ebenen (Länder, Flüsse, Orte, eigene Zeilen) über den Kern, `KARTEN` kennt Namen und Umrisse aus `quelle/karten/daten.json` (erzeugt von `packen.js`) |
 | 17-verbindungen | was verbunden ist und wie man es verbindet |
 | 18-telefonat | L.E.O. spricht mit jemand anderem |
 | 19-befehle | Sofortbefehle für Verbindungen, Protokoll, Vorlieben, Entscheidungen |
