@@ -58,6 +58,10 @@ if [[ -f $kopf && ! ( -f $ruf/ruf.bin && $ruf/ruf.bin -nt $kopf ) ]] && hole emb
   /usr/bin/python3 -I ${kopf:h}/holen.py $ruf --netz $da > /dev/null || { print "FEHLT: Die Gewichte für „Hey Leo“ ließen sich nicht setzen."; exit 1 }
 fi
 
+# Auge: rechnet Hologramme aus Bildern. Es entsteht aus quelle/auge/hole.py (braucht numpy und onnx) und liegt danach als Ordner „auge“ in der Beilage.
+augenlicht=$(/usr/bin/python3 -I $PWD/../quelle/auge/pruefe.py $beilage/auge 2>&1) || fehlt+=("auge ($augenlicht), 57 MB, Hologramme aus Bildern
+          selbst bauen: python3 apps/leo/quelle/auge/hole.py apps/leo/nativ/beilage/auge")
+
 (( $#fehlt )) || exit 0
 print "FEHLT: Ich lade nichts von selbst. Diese Dateien gehören nach apps/leo/nativ/beilage:"
 printf 'FEHLT:   %s\n' $fehlt

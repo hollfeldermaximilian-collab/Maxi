@@ -1,13 +1,15 @@
 # Lizenzen und Vorbilder
 
-Leo ist eigener Code. Für Stimme, Gehör, Rufwort, Landkarten und Bilder wird Fremdes verwendet:
+Leo ist eigener Code. Für Stimme, Gehör, Auge, Rufwort, Landkarten und Bilder wird Fremdes verwendet:
 
 | Was | Lizenz | Wozu |
 |---|---|---|
 | [Supertonic 3](https://github.com/supertone-inc/supertonic), Sprachmodell (© 2026 Supertone Inc.) | Gewichte: OpenRAIL-M, Beispielcode: MIT | Leos eigene Stimme. Bezogen in der acht-Bit-Fassung aus den Freigaben von sherpa-onnx |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (k2-fsa) | Apache-2.0 | Vorbild für den Rechenweg; in den Apps für Mac und PC das Rechenwerk selbst |
 | [Kroko-ASR](https://github.com/kroko-ai/kroko-onnx), deutsches Hörmodell (Fassung vom 6. August 2025) | laut Projektseite „CC-BY-SA licensed community models“ | Versteht Gesprochenes im Browser und in der PC-App auf dem Gerät. Bezogen aus den Freigaben von sherpa-onnx, Gewichte unverändert |
-| [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 (© Microsoft Corporation) | MIT | Rechenwerk im Browser, unverändert (`ort.js` und der erste Abschnitt der Teile), für Stimme und Gehör |
+| [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 (© Microsoft Corporation) | MIT | Rechenwerk im Browser, unverändert (`ort.js` und der erste Abschnitt der Teile), für Stimme, Gehör und das Auge |
+| silueta, verkleinertes [U²-Net](https://github.com/xuebinqin/U-2-Net), aus den Freigaben von [rembg](https://github.com/danielgatis/rembg) | Apache-2.0 | Trennt die Sache vom Hintergrund, damit aus einem Foto ein Hologramm wird. Gewichte auf acht Bit gerechnet (`quelle/auge/hole.py`) |
+| [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) Small, ONNX-Fassung von [Depth-Anything-ONNX](https://github.com/fabio-sim/Depth-Anything-ONNX) | Apache-2.0 | Schätzt die Tiefe im Foto. Gewichte auf acht Bit gerechnet (`quelle/auge/hole.py`) |
 | Merkmalsnetz „speech embedding“ von Google, aus [openWakeWord](https://github.com/dscripka/openWakeWord) 0.5.1 | Apache-2.0 | erste Stufe von „Hey Leo“, steckt in `ruf.wasm` und in den Apps in `ruf.bin`; die zweite Stufe ist selbst gelernt |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) (© Microsoft Corporation) | MIT | Rechenwerk für Stimme und Gehör in den Apps |
 | [NAudio](https://github.com/naudio/NAudio) 2.2.1 (© Mark Heath) | MIT | Mikrofon und Lautsprecher in der PC-App |

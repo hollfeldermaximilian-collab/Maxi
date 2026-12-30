@@ -42,6 +42,8 @@
 	<string>Damit „Ruf Mama an“ die richtige Nummer findet. An das Sprachmodell gehen nur Treffer zu Ihrer Frage.</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>Nur wenn Sie L.E.O. bitten, dort eine Datei zu öffnen oder aufzuräumen. Vorher nennt er, was er täte.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Nur wenn du L.E.O. bittest, sich etwas anzusehen. Nach dem Foto ist die Kamera sofort wieder aus.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>Nur wenn Sie L.E.O. bitten, dort eine Datei zu öffnen oder aufzuräumen. Vorher nennt er, was er täte.</string>
 	<key>NSDownloadsFolderUsageDescription</key>

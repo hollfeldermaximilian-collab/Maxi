@@ -30,11 +30,18 @@ internal sealed class Seite
     }
     public static async Task<Seite> Baue(Huelle h, Form erst, string zusatz, Func<string?> lied)
     {
+        // Vor der Brücke: Sie sagt der Seite, was es hier gibt.
+        if (Seitenlader.Auge(Path.Combine(Orte.Teile, "Seite"))) h.Biete("auge", static _ => Wert.O(("da", true)));
+        h.Biete("kamera", static _ => { kameraBis = DateTime.UtcNow.AddSeconds(10); return Wert.Leer; });
         var u = await Umgebung();
         var s = new Seite(h, erst, u, await u.CreateCoreWebView2ControllerAsync(erst.Handle), lied);
         await s.kern.AddScriptToExecuteOnDocumentCreatedAsync(s.bruecke.Skript() + zusatz);
         return s;
     }
+
+    /// <summary>Die Kamera bekommt die Seite nur, wenn sie eben auf Zuruf darum gebeten hat, und nur für dieses eine Mal.</summary>
+    private static DateTime kameraBis = DateTime.MinValue;
+    private static bool KameraDarf() { var ja = DateTime.UtcNow < kameraBis; kameraBis = DateTime.MinValue; return ja; }
 
     private Seite(Huelle h, Form erst, CoreWebView2Environment u, CoreWebView2Controller r, Func<string?> lied)
     {
@@ -58,7 +65,7 @@ internal sealed class Seite
         };
     }
 
-    /// <summary>Gilt für jedes Fenster mit der Seite: Sie kommt nur aus der App, geht nirgendwohin, lädt nichts herunter und bekommt keine Freigaben.</summary>
+    /// <summary>Gilt für jedes Fenster mit der Seite: Sie kommt nur aus der App, geht nirgendwohin, lädt nichts herunter und bekommt keine Freigaben außer der Kamera auf Zuruf.</summary>
     /// <param name="fremd">bekommt Adressen, die ein Klick des Nutzers öffnen will, nie die eines Skripts</param>
     public static void Sichere(CoreWebView2Environment u, CoreWebView2 kern, Seitenlader lader, Action<string> fremd)
     {
@@ -78,8 +85,8 @@ internal sealed class Seite
         kern.NewWindowRequested += (_, a) => { a.Handled = true; if (a.IsUserInitiated) fremd(a.Uri); };
         kern.LaunchingExternalUriScheme += (_, a) => { a.Cancel = true; if (a.IsUserInitiated) fremd(a.Uri); };
         kern.DownloadStarting += (_, a) => a.Cancel = true;
-        // Mikrofon und Kamera laufen nicht über die Seite; auch sonst bekommt sie nichts.
-        kern.PermissionRequested += (_, a) => { a.State = CoreWebView2PermissionState.Deny; a.Handled = true; };
+        // Das Mikrofon läuft nicht über die Seite; die Kamera nur auf Zuruf, sonst bekommt sie nichts.
+        kern.PermissionRequested += (_, a) => { a.State = a.PermissionKind == CoreWebView2PermissionKind.Camera && Eigen(a.Uri) && KameraDarf() ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny; a.SavesInProfile = false; a.Handled = true; };
     }
     public static bool Eigen(string u) => u.StartsWith(Seitenlader.Herkunft + "/", StringComparison.Ordinal);
     private void Fremd(string u) { try { Oeffne(Adressen.AusKlick(u)); } catch (LeoFehler) { } }

@@ -15,6 +15,7 @@ public final class Seite: NSObject {
     /// Öffnet eine Adresse außerhalb der App.
     public var oeffne: (URL) -> Void = { _ in }
     public var beiLeben: () -> Void = {}
+    private var kameraBis = Date.distantPast
 
     static let start = URL(string: "ion://localhost/index.html")!
 
@@ -31,6 +32,9 @@ public final class Seite: NSObject {
         k.suppressesIncrementalRendering = true
         ansicht = LeoWebView(frame: CGRect(x: 0, y: 0, width: 420, height: 760), configuration: k)
         super.init()
+        // Vor der Brücke: Sie sagt der Seite, was es hier gibt.
+        if Lader.auge.keys.allSatisfy({ FileManager.default.fileExists(atPath: ordner.appending(path: "auge/" + $0).path) }) { huelle.biete("auge") { _ in ["da": true] } }
+        huelle.biete("kamera") { [weak self] _ in self?.kameraBis = .now + 10; return [:] }
         k.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "ion")
         k.userContentController.addUserScript(WKUserScript(source: bruecke() + zusatz, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         ansicht.navigationDelegate = self
@@ -123,8 +127,12 @@ extension Seite: WKNavigationDelegate, WKUIDelegate {
         lade()
     }
 
-    /// Mikrofon und Kamera laufen nativ, die Seite braucht sie nicht selbst.
-    public func webView(_ w: WKWebView, requestMediaCapturePermissionFor o: WKSecurityOrigin, initiatedByFrame f: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
+    /// Das Mikrofon läuft nativ. Die Kamera bekommt die Seite nur, wenn sie eben auf Zuruf darum gebeten hat, und nur für dieses eine Mal; beim ersten Mal fragt macOS selbst.
+    public func webView(_ w: WKWebView, requestMediaCapturePermissionFor o: WKSecurityOrigin, initiatedByFrame f: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) { 
+        let darf = type == .camera && Date.now < kameraBis
+        kameraBis = .distantPast
+        decisionHandler(darf ? .grant : .deny)
+    }
 
     public func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping @MainActor ([URL]?) -> Void) {
         let t = NSOpenPanel()
@@ -142,9 +150,10 @@ private final class Lader: NSObject, WKURLSchemeHandler {
     func webView(_ w: WKWebView, start a: any WKURLSchemeTask) {
         guard let u = a.request.url, u.host == "localhost" else { return fehlt(a) }
         if u.path() == Self.klang { return liefereKlang(a, u) }
+        if u.path().hasPrefix("/auge/") { return liefereAuge(a, u) }
         guard ["/", "/index.html"].contains(u.path()), var seite = try? String(contentsOf: ordner.appending(path: "index.html"), encoding: .utf8) else { return fehlt(a) }
         let zahl = (0..<4).map { _ in String(UInt32.random(in: .min ... .max), radix: 36) }.joined()
-        let regeln = "default-src 'none'; script-src 'nonce-\(zahl)' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob: https:; media-src data: blob: ion:; font-src data:; connect-src https: data: blob: ion:; base-uri 'none'; form-action 'none'"
+        let regeln = "default-src 'none'; script-src 'nonce-\(zahl)' 'wasm-unsafe-eval' blob:; worker-src blob: ion:; style-src 'unsafe-inline'; img-src data: blob: https:; media-src data: blob: ion:; font-src data:; connect-src https: data: blob: ion:; base-uri 'none'; form-action 'none'"
         seite = seite.replacingOccurrences(of: "<script>", with: "<script nonce=\"\(zahl)\">").replacingOccurrences(of: "<script type=\"module\">", with: "<script type=\"module\" nonce=\"\(zahl)\">")
         let d = Data(seite.utf8)
         a.didReceive(HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [
@@ -156,6 +165,16 @@ private final class Lader: NSObject, WKURLSchemeHandler {
 
     private func fehlt(_ a: any WKURLSchemeTask, _ code: Int = 404) {
         a.didReceive(HTTPURLResponse(url: a.request.url ?? Seite.start, statusCode: code, httpVersion: "HTTP/1.1", headerFields: nil)!)
+        a.didFinish()
+    }
+
+    /// Das Auge rechnet aus einem Bild die Punkte eines Hologramms. Es läuft in einem eigenen Arbeiter, der außer diesen Teilen nichts erreicht.
+    fileprivate static let auge = ["arbeiter.js": "text/javascript", "ort.js": "text/javascript", "inhalt.json": "application/json", "ort.wasm": "application/octet-stream", "frei.wasm": "application/octet-stream", "tiefe.wasm": "application/octet-stream"]
+    private func liefereAuge(_ a: any WKURLSchemeTask, _ u: URL) {
+        let name = u.lastPathComponent
+        guard u.path() == "/auge/" + name, let art = Self.auge[name], let d = try? Data(contentsOf: ordner.appending(path: "auge/" + name), options: .mappedIfSafe) else { return fehlt(a) }
+        a.didReceive(HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": art, "Content-Length": String(d.count), "Content-Security-Policy": "default-src 'none'; script-src ion: 'wasm-unsafe-eval'; connect-src ion: blob: data:", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"])!)
+        a.didReceive(d)
         a.didFinish()
     }
 

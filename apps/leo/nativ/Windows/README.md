@@ -48,7 +48,7 @@ skripte/pruefen.sh logik     # Regeln und Modelle, läuft überall
 skripte/pruefen.sh app       # Selbsttest, nur unter Windows; fragt nichts, sendet nichts, beendet sich
 ```
 
-Nichts wird ungefragt geladen. Stimme (129 MB), Gehör (58 MB) und das Netz für „Hey Leo“ (1,3 MB) gehören nach `beilage`; fehlt etwas, nennt das Skript Adresse und Größe. Nur mit `LEO_LADEN=ja` holt es die Dateien selbst, so läuft es auf GitHub. Jede wird an ihrer Prüfsumme erkannt.
+Nichts wird ungefragt geladen. Stimme (129 MB), Gehör (58 MB) und das Netz für „Hey Leo“ (1,3 MB) gehören nach `beilage`, dazu der Ordner `auge` (57 MB, Hologramme aus Bildern, entsteht mit `quelle/auge/hole.py`); fehlt etwas, nennt das Skript Adresse und Größe. Nur mit `LEO_LADEN=ja` holt es die Dateien selbst, so läuft es auf GitHub. Jede wird an ihrer Prüfsumme erkannt.
 
 | Ordner | Inhalt |
 | --- | --- |

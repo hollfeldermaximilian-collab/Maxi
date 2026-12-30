@@ -46,6 +46,8 @@ if [[ ! ( -s $teile/ruf.bin && $teile/ruf.bin -nt $rufwort/kopf.json ) ]] && hol
   "$py" -I $rufwort/holen.py bau/ruf --netz "$da" > /dev/null || halt "Die Gewichte für „Hey Leo“ ließen sich nicht setzen."
   cp bau/ruf/ruf.bin $teile/ruf.bin; touch $teile/ruf.bin
 fi
+# Auge: rechnet Hologramme aus Bildern. Es entsteht aus quelle/auge/hole.py (braucht numpy und onnx) und liegt danach als Ordner „auge“ in der Beilage.
+augenlicht=$("$py" -I ../../quelle/auge/pruefe.py "$beilage/auge" 2>&1) || fehlt+=("auge ($augenlicht), 57 MB, Hologramme aus Bildern; selbst bauen: python3 apps/leo/quelle/auge/hole.py apps/leo/nativ/Windows/beilage/auge")
 if (( ${#fehlt[@]} )); then
   echo "FEHLT: Ich lade nichts von selbst. Diese Dateien gehören nach apps/leo/nativ/Windows/beilage:"
   printf 'FEHLT:   %s\n' "${fehlt[@]}"
