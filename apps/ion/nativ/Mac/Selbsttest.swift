@@ -82,7 +82,7 @@ enum Selbsttest {
 
             // Brücke
             let kann = (await js("return [...__ionHuelle.kann]") as? [String]) ?? []
-            let soll = ["ablage.setze", "abgleich.stand", "adresse.oeffnen", "anmeldung.start", "bildschirm.sehen", "bildschirm.vorne", "datei.oeffnen", "datei.suchen", "erinnerungen.anlegen", "erinnerungen.erledigen", "erinnerungen.lesen", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "mail.entwurf", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "programm.fenster", "programm.offen", "programm.oeffnen", "programm.schliessen", "programm.vorn", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zwischenablage.lesen", "zwischenablage.schreiben"]
+            let soll = ["ablage.setze", "abgleich.stand", "adresse.oeffnen", "anmeldung.start", "auftakt.lied", "bildschirm.sehen", "bildschirm.vorne", "datei.oeffnen", "datei.suchen", "erinnerungen.anlegen", "erinnerungen.erledigen", "erinnerungen.lesen", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "mail.entwurf", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "papier.lesen", "programm.fenster", "programm.offen", "programm.oeffnen", "programm.schliessen", "programm.vorn", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zwischenablage.lesen", "zwischenablage.schreiben"]
             punkt("Alle Aufrufe der Absprachen sind da", soll.allSatisfy(kann.contains), soll.filter { !kann.contains($0) }.joined(separator: " "))
             punkt("Home fehlt auf dem Mac", !kann.contains { $0.hasPrefix("haus.") })
             punkt("Aufruf und Antwort", (await js("const s=await __ionHuelle.tu('system.stand');return typeof s.netz==='string'&&Array.isArray(s.kopfhoerer)")) as? Bool == true)
@@ -140,6 +140,7 @@ enum Selbsttest {
             await klicks(l, js, zahlen)
             if fotos { await leihgabe(l, s, js, warte) }
 
+            await papier(l)
             if CommandLine.arguments.contains("--netz") { await netz(js) }
 
             // Last in Ruhe
@@ -162,11 +163,49 @@ enum Selbsttest {
             if let p = await l.ion.stimme.probe("Guten Morgen. Heute wird es in Köln sonnig, bei höchstens achtzehn Grad. Um zehn Uhr haben Sie einen Termin.") {
                 punkt("Rechnet schneller, als gesprochen wird", p.dauer < Double(p.ton.count) / p.rate, String(format: "%.1f s Ton in %.1f s", Double(p.ton.count) / p.rate, p.dauer), streng: !langsam)
                 schreibe(p.ton, p.rate, ordner.appending(path: "stimme.wav"))
+                await lied(l, js)
             }
             if fotos { await skripte() }
             await fehler(js)
             schluss(l)
         }
+    }
+
+    /// PDF: Text kommt als Text, ein Scan als Bild, Kaputtes wird erkannt. Alles auf dem Gerät.
+    private static func papier(_ l: Leitung) async {
+        func lies(_ d: Data) async -> Wert { (try? await l.ion.huelle.tu("papier.lesen", ["id": .text(UUID().uuidString), "teil": .text(d.base64EncodedString()), "bilder": 2])) ?? .nichts }
+        let brief = await lies(pdf("Rechnung der Stadtwerke Beispielstadt über 84,20 Euro, zahlbar bis 15. Januar 2027")), text = brief["texte"][0].alsText ?? ""
+        punkt("PDF lesen", brief["seiten"].alsGanz == 1 && text.contains("84,20 Euro") && brief["bilder"].elemente.isEmpty, text)
+        let scan = await lies(pdf(nil)), b = scan["bilder"][0].alsText.flatMap { Data(base64Encoded: $0) }.flatMap { NSImage(data: $0) }
+        punkt("Scan kommt als Seitenbild", (b?.size.height ?? 0) > (b?.size.width ?? 0), b.map { "\(Int($0.size.width)) × \(Int($0.size.height))" })
+        let kaputt = await lies(Data("%PDF-1.4 kaputt".utf8))
+        punkt("Kaputtes PDF wird erkannt", kaputt["grund"].alsText == "kaputt", kaputt["grund"].alsText)
+    }
+    private static func pdf(_ text: String?) -> Data {
+        let d = NSMutableData()
+        var blatt = CGRect(x: 0, y: 0, width: 595, height: 842)
+        guard let ziel = CGDataConsumer(data: d), let c = CGContext(consumer: ziel, mediaBox: &blatt, nil) else { return Data() }
+        c.beginPDFPage(nil)
+        if let text {
+            c.textPosition = CGPoint(x: 40, y: 700)
+            CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 12)])), c)
+        } else { c.fill(CGRect(x: 100, y: 300, width: 200, height: 200)) }
+        c.endPDFPage()
+        c.closePDF()
+        return d as Data
+    }
+
+    /// Auftaktlied: ohne geht es auch, übernommen kommt es bei der Seite an und lässt sich entziffern, entfernt ist es wieder weg. Als Lied dient die eben gerechnete Probe.
+    private static func lied(_ l: Leitung, _ js: (String) async -> Any?) async {
+        let hole = "const r=await fetch('klang/auftakt.mp3');if(!r.ok)return 'keins';const b=await new OfflineAudioContext(2,1,44100).decodeAudioData(await r.arrayBuffer());return b.duration>1?'da':'leer'"
+        let ohne = await js(hole) as? String
+        punkt("Ohne Auftaktlied sagt er es, und alles läuft weiter", ohne == "keins", ohne)
+        do { try Auftaktlied.uebernimm(ordner.appending(path: "stimme.wav")) } catch { punkt("Auftaktlied übernehmen", false, IonFehler.aus(error).satz) }
+        let mit = await js(hole) as? String, stand = try? await l.ion.huelle.tu("auftakt.lied")
+        punkt("Gewähltes Auftaktlied kommt bei der Seite an", mit == "da" && stand?["eigenes"].alsJa == true, mit)
+        _ = try? await l.ion.huelle.tu("auftakt.lied", ["tun": "weg"])
+        let danach = await js(hole) as? String
+        punkt("und lässt sich wieder entfernen", danach == "keins", danach)
     }
 
     private static func fehler(_ js: (String) async -> Any?) async {

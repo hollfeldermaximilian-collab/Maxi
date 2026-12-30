@@ -27,6 +27,8 @@ public final class Ohr {
     private var pegeltakt: Task<Void, Never>?, spaeter: Task<Void, Never>?
     private var gemeldet: Wert = .nichts
     private var grund: String?
+    /// Das Mikrofon ist offen, aber niemand hier versteht die gewünschte Sprache. Das muss die Seite wissen, sonst wartet sie vergeblich.
+    private var ohneSprache = false
     /// iPhone: Im Hintergrund und bei gesperrtem Gerät hört Ion weiter auf „Hey Ion“, wenn `immer` gilt. Sonst nur, solange ein Gespräch läuft.
     public var imHintergrund = false { didSet { if imHintergrund != oldValue { richte() } } }
     public private(set) var immer = Merker.ja("immer", sonst: true)
@@ -180,6 +182,7 @@ public final class Ohr {
         let s = sprache, fern = nurFern.contains(s) && alles, was = nurFern.contains(s) ? "\(s)|\(fern)" : s
         guard erkennung != was else { return }
         erkennung = was
+        ohneSprache = false
         bau?.cancel()
         bau = Task { [weak self] in
             let e = await Erkennung.waehle(s, nurHier: !fern) { n, t, f in Task { @MainActor in self?.hoerte(n, t, f) } }
@@ -189,6 +192,7 @@ public final class Ohr {
                 protokoll.error("Keine Erkennung auf dem Gerät für \(s, privacy: .public)")
                 if self.alles { return self.holeErkennung() }
             }
+            self.ohneSprache = e == nil
             self.grund = e == nil ? "sprache" : nil
             self.meldeStand()
         }
@@ -285,7 +289,8 @@ public final class Ohr {
         let offen = werk.mikrofonOffen
         let zu = imHintergrund && lauschtImmer && modus != .stumm && erlaubt && !offen ? grund ?? "technik" : nil
         if zu != taub { taub = zu; beiTaub(zu) }
-        let g: Wert = offen ? .nichts : modus == .stumm ? "stumm" : !erlaubt ? "nicht_erlaubt" : grund.map { .text($0) } ?? .nichts
+        var g: Wert = .nichts
+        if offen { if ohneSprache { g = "sprache" } } else { g = modus == .stumm ? "stumm" : !erlaubt ? "nicht_erlaubt" : grund.map { .text($0) } ?? .nichts }
         let neu = Wert.aus(["offen": .ja(offen), "modus": .text(modus.rawValue), "alles": .ja(offen && alles), "grund": g])
         guard neu != gemeldet else { return }
         gemeldet = neu

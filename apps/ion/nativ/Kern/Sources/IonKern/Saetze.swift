@@ -47,6 +47,12 @@ public enum Saetze {
         while i < z.count {
             let c = z[i]
             if c == 0x0A { nimm(bis: i + 1, 0.32); i += 1; continue }
+            // Chinesisch und Japanisch: Nach dem Satzzeichen kommt kein Leerraum.
+            if ist(c, "。！？") {
+                var e = i + 1
+                while e < z.count, ist(z[e], "。！？」』”）") { e += 1 }
+                nimm(bis: e, 0.24); i = e; continue
+            }
             if ist(c, ".!?…"), i + 1 == z.count || leer(z[i + 1]) || ist(z[i + 1], "“”\"»)") {
                 var e = i + 1
                 while e < z.count, ist(z[e], ".!?…“”\"»)") { e += 1 }
@@ -55,7 +61,7 @@ public enum Saetze {
             // Zu langes Stück: am letzten Komma oder Leerraum trennen.
             if i - von >= hoechstens {
                 let fenster = (von + hoechstens / 3)..<i
-                let komma = fenster.last { ist(z[$0], ",;:–") && $0 + 1 < z.count && leer(z[$0 + 1]) }
+                let komma = fenster.last { ist(z[$0], ",;:–") && $0 + 1 < z.count && leer(z[$0 + 1]) || ist(z[$0], "，、；：") }
                 let platz = fenster.last { leer(z[$0]) }
                 if let t = komma.map({ $0 + 1 }) ?? platz { nimm(bis: t, komma == nil ? 0 : 0.12); continue }
             }

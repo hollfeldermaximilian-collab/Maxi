@@ -1,5 +1,6 @@
 import Foundation
 import IonKern
+import UniformTypeIdentifiers
 #if os(macOS)
 import AppKit
 #else
@@ -61,6 +62,16 @@ public enum Dialoge {
         try d.write(to: u, options: .atomic)
     }
 
+    static func waehle(_ arten: [UTType], _ satz: String) async throws -> URL {
+        let t = NSOpenPanel()
+        t.allowedContentTypes = arten
+        t.message = satz
+        t.prompt = "Wählen"
+        NSApp.activate()
+        guard await t.begin() == .OK, let u = t.url else { throw IonFehler.abgebrochen }
+        return u
+    }
+
     /// Fragt nach einem Geheimnis. Was getippt wird, bleibt verdeckt und kommt nie in die Seite.
     static func geheim(_ titel: String, _ text: String) async -> String? {
         let a = NSAlert()
@@ -96,14 +107,25 @@ public enum Dialoge {
         try d.write(to: u)
         let w = Dateiwahl(), p = UIDocumentPickerViewController(forExporting: [u], asCopy: true)
         p.delegate = w
-        let ok = await withCheckedContinuation { f in w.fertig = f; oben.present(p, animated: true) }
+        let ziel = await withCheckedContinuation { f in w.fertig = f; oben.present(p, animated: true) }
         withExtendedLifetime(w) {}
-        guard ok else { throw IonFehler.abgebrochen }
+        guard ziel != nil else { throw IonFehler.abgebrochen }
+    }
+
+    /// Das System legt eine Kopie an, auf die Ion zugreifen darf. Den Satz dazu zeigt die Auswahl auf dem iPhone nicht.
+    static func waehle(_ arten: [UTType], _ satz: String) async throws -> URL {
+        guard let oben = oben() else { throw IonFehler.nichtDa("Dafür muss Ion geöffnet sein.") }
+        let w = Dateiwahl(), p = UIDocumentPickerViewController(forOpeningContentTypes: arten, asCopy: true)
+        p.delegate = w
+        let u = await withCheckedContinuation { f in w.fertig = f; oben.present(p, animated: true) }
+        withExtendedLifetime(w) {}
+        guard let u else { throw IonFehler.abgebrochen }
+        return u
     }
     private final class Dateiwahl: NSObject, UIDocumentPickerDelegate {
-        var fertig: CheckedContinuation<Bool, Never>?
-        func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt u: [URL]) { fertig?.resume(returning: true); fertig = nil }
-        func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { fertig?.resume(returning: false); fertig = nil }
+        var fertig: CheckedContinuation<URL?, Never>?
+        func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt u: [URL]) { fertig?.resume(returning: u.first); fertig = nil }
+        func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { fertig?.resume(returning: nil); fertig = nil }
     }
 
     static func geheim(_ titel: String, _ text: String) async -> String? {

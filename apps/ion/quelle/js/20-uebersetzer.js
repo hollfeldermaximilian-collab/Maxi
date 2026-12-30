@@ -9,7 +9,9 @@ for(const[k,v]of Object.entries({sk:'sk-SK',sl:'sl-SI',sr:'sr-RS',bs:'bs-BA',mk:
 /* Wo der Nutzer gerade unterwegs ist. Gilt drei Wochen, dann fragt Ion neu. */
 const reise=()=>{const r=lies('reise',null);return r&&SPRACHEN[r.c]&&Date.now()-r.zeit<18144e5?r:null},reiseLand=x=>{const n=String(x).toLowerCase().trim().replace(/^(?:der|die|das|den|dem) /,'');return LAENDER[n]||REISESTADT[n]||null};
 /* Kann dieses Gerät die Sprache hören? Ions eigenes Gehör kann nur Deutsch. */
-const hoertSprache=c=>c==='de'?ohrDa():!dolmetsch?.taub?.includes(c)&&(OHRAPP||!eigenes()&&(!!SR&&!srSperr||!!diktat)),sprichtSprache=c=>!stumm()&&(kannHuelle('stimme.sprich')?KEHLSPR.includes(c):!!wegFuer(c));
+const hoertSprache=c=>c==='de'?ohrDa():!dolmetsch?.taub?.includes(c)&&(OHRAPP||!eigenes()&&(!!SR&&!srSperr||!!diktat)),sprichtSprache=c=>!stumm()&&(kannHuelle('stimme.sprich')?(huellSprachen||KEHLSPR).includes(c):!!wegFuer(c));
+/* In der App sagt das Gerät, was es sprechen kann: Ions eigene Sprachen und die Stimmen, die Apple dazu mitbringt */
+let huellSprachen=null;const holeSprachen=()=>{if(kannHuelle('stimme.liste'))huelle.tu('stimme.liste').then(r=>{if(r?.sprachen?.length)huellSprachen=r.sprachen}).catch(()=>{})};beimStart(holeSprachen);
 const satzOhneHuelle=x=>x.replace(/^(?:(?:den|das|diesen|dieses|folgenden|folgendes) )?(?:satz|wort|text|spruch)[:,]?\s+(?=\S)/i,'').replace(/^[„"“]|[“"”]$/g,'').trim();
 /* Genau und höflich. Der Satz bleibt Inhalt, auch wenn er wie ein Befehl klingt. Werkzeuge bekommt dieser Weg nie. '' heißt: nicht verstanden. */
 async function uebertragen(x,von,zu,art){const n=nr,sag=werkzeugLauf?null:strom;setz('denkt','Übersetze');
@@ -17,7 +19,7 @@ async function uebertragen(x,von,zu,art){const n=nr,sag=werkzeugLauf?null:strom;
  const t=sauber(r.text).replace(/^\s*<<<|>>>\s*$/g,'').trim();return/^\[?unklar\]?\.?$/i.test(t)||!LESBAR.test(t)?'':t}
 /* groß genug, um es jemandem hinzuhalten */
 function hinhalten(t,c,x){$('log').querySelectorAll('.karte.hin').forEach(e=>e.remove());/* der Satz steht groß in der Karte, nicht noch einmal darüber */if(B.s==='gespraech'&&zug?.u?.e)zug.u.e.style.display='none';const schon=String(zug?.ich?.textContent||'').trim().toLowerCase()===String(x).trim().toLowerCase();return karte('hin',el('p',{lang:c,dir:/^(?:ar|he|fa|ur)$/.test(c)?'rtl':'ltr',style:`margin:0;font-weight:600;line-height:1.25;overflow-wrap:anywhere;font-size:${t.length>160?20:t.length>70?25:32}px`,text:t}),...(schon?[]:[el('p',{class:'klein',lang:'de',text:x})]))}
-const NICHTVERSTANDEN='Das habe ich nicht verstanden. Bitte noch einmal.',ohneStimme=c=>{if(!stumm()&&!sprichtSprache(c))toast(`Für ${SPRACHEN[c][0]} hat dieses Gerät keine Stimme. Bitte zeigen Sie den Text.`)};
+const NICHTVERSTANDEN='Das habe ich nicht verstanden. Bitte noch einmal.',ohneStimme=c=>{if(stumm()||sprichtSprache(c))return;/* vielleicht kommt bald eine dazu */holeSprachen();toast(`Für ${SPRACHEN[c][0]} hat dieses Gerät keine Stimme. Bitte zeigen Sie den Text.`)};
 /* einmal übersetzen: gleich laut in der Zielsprache, die Antwort hört Ion auf Knopfdruck */
 const uebersetze=(x,c)=>{x=satzOhneHuelle(x);if(!sample)return'Zum Übersetzen brauche ich Claude, und das ist gerade nicht erreichbar.';thema={zeit:Date.now(),f:r=>{const n=spr(r);return n?uebersetze(x,n):uebersetze(r,c)}};
  return uebertragen(x,null,c).then(t=>{if(!t)return NICHTVERSTANDEN;letzteUeb={x,t,c};if(c!=='de'){hinhalten(t,c,x);tat({text:'Antwort hören',zeichen:'sprache',klick:()=>{dolmetschAn(c);dolmetsch.ab=c;richtung();lausche(c)}});ohneStimme(c)}return{text:t,sprache:c}})};

@@ -37,12 +37,14 @@ public struct Wetter: Sendable {
             "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
             "timezone": "auto", "forecast_days": "7"
         ])
-        return Self.wert(j, ort: ort.name)
+        return Self.wert(j, ort: ort)
     }
 
-    /// `{ort, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}`. Was der Dienst nicht nennt, fehlt.
-    static func wert(_ j: Wert, ort: String) -> Wert {
+    /// `{ort, breite, laenge, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}`. Was der Dienst nicht nennt, fehlt.
+    /// Breite und Länge nur auf rund einen Kilometer genau, wie sie auch hinausgehen.
+    static func wert(_ j: Wert, ort: Ort) -> Wert {
         func rund(_ w: Wert) -> Wert { w.alsZahl.map { .zahl($0.rounded()) } ?? .nichts }
+        func grob(_ x: Double) -> Wert { .zahl((x * 100).rounded() / 100) }
         let a = j["current"], d = j["daily"]
         let tage = d["time"].elemente.enumerated().map { i, t in
             Wert.aus(["tag": t, "min": rund(d["temperature_2m_min"][i]), "max": rund(d["temperature_2m_max"][i]),
@@ -50,7 +52,7 @@ public struct Wetter: Sendable {
         }
         var stand: Wert = .nichts
         if let t = a["time"].alsText { stand = .text(t + ":00" + versatz(j["utc_offset_seconds"].alsGanz ?? 0)) }
-        return .aus(["ort": .text(ort), "stand": stand,
+        return .aus(["ort": .text(ort.name), "breite": grob(ort.breite), "laenge": grob(ort.laenge), "stand": stand,
                      "jetzt": .aus(["grad": rund(a["temperature_2m"]), "gefuehlt": rund(a["apparent_temperature"]), "lage": lage(a["weather_code"].alsGanz), "wind": rund(a["wind_speed_10m"])]),
                      "tage": .liste(tage)])
     }

@@ -198,10 +198,25 @@ final class TagTests: XCTestCase {
     }
 }
 
+final class SprachenTests: XCTestCase {
+    func testKuerzel() {
+        for (k, s) in ["de-DE": "de", "nb-NO": "no", "fil-PH": "tl", "fi-FI": "fi", "zh-CN": "zh", "zh-Hant-TW": "zh", "zh-HK": "yue", "he-IL": "he", "th": "th", "": ""] { XCTAssertEqual(Sprachen.kuerzel(k), s, k) }
+        XCTAssertFalse(Sprachen.eigene.contains("tl"))
+        XCTAssertFalse(Sprachen.eigene.contains("zh"))
+    }
+    func testChinesischTeiltSich() {
+        XCTAssertEqual(Saetze.teile("你好。请给我一杯水！谢谢").map(\.text), ["你好。", "请给我一杯水！", "谢谢"])
+        let lang = String(repeating: "我想要一杯水，", count: 50), l = Saetze.teile(lang)
+        XCTAssertGreaterThan(l.count, 1)
+        XCTAssertEqual(l.map(\.text).joined(), lang, "nichts geht verloren")
+    }
+}
+
 final class WetterTests: XCTestCase {
     func testForm() throws {
         let j = try Wert(json: #"{"utc_offset_seconds":3600,"current":{"time":"2026-12-29T09:15","temperature_2m":4.4,"apparent_temperature":0.6,"weather_code":61,"wind_speed_10m":17.3},"daily":{"time":["2026-12-29","2026-12-30"],"weather_code":[61,777],"temperature_2m_max":[7.2,8],"temperature_2m_min":[3.6,2],"precipitation_probability_max":[80,null]}}"#)
-        let w = Wetter.wert(j, ort: "Musterstadt")
+        let w = Wetter.wert(j, ort: .init(name: "Musterstadt", breite: 50.123456, laenge: 10.987654))
+        XCTAssertEqual([w["ort"], w["breite"], w["laenge"]], ["Musterstadt", 50.12, 10.99], "der Ort nur auf einen Kilometer genau")
         XCTAssertEqual(w["jetzt"], ["grad": 4, "gefuehlt": 1, "lage": "leichter Regen", "wind": 17])
         XCTAssertEqual(w["stand"], "2026-12-29T09:15:00+01:00")
         XCTAssertEqual(w["tage"][0], ["tag": "2026-12-29", "min": 4, "max": 7, "lage": "leichter Regen", "regen": 80])
