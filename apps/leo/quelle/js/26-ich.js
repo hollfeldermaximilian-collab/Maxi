@@ -55,7 +55,7 @@ function geburtAus(s){const M=['januar','februar','märz','april','mai','juni','
   N=/^\d/.test(m[2])?parseInt(m[2]):1+M.findIndex(x=>x===m[2]||m[2].length>2&&x.startsWith(m[2])),heuer=jetzt().getFullYear();let J=m[3]?+m[3]:0;if(J&&J<100)J+=J>heuer%100?1900:2000;if(!T||!N||N>12||T>new Date(J||2024,N,0).getDate()||J&&(J<1900||J>heuer))return null;
  return{wert:(J?J+'-':'')+String(N).padStart(2,'0')+'-'+String(T).padStart(2,'0'),text:`${T}. ${gross(M[N-1])}${J?' '+J:''}`}}
 /* fragt nach etwas und nimmt nur, was darauf eine Antwort sein kann; alles andere gilt als neuer Satz */
-const ichFrag=(frage,passt,dann)=>{const f=fragText(frage,dann,1);Object.assign(dialog,{passt});return f};
+const ichFrag=(frage,passt,dann)=>{/* passt die Antwort nicht, war es eine neue Bitte */const f=fragText(frage,t=>passt(t)?dann(t):undefined,1);Object.assign(dialog,{passt});return f};
 const ichSchluessel=v=>v.ich||(v.sicher!==false&&!v.vorliebe&&!v.regeln&&!v.mensch&&ichAus(v.text)?.ich)||'',ichVon=k=>gedaechtnis.items.filter(v=>ichSchluessel(v)===k).at(-1),ichArt=a=>gedaechtnis.items.filter(v=>ichSchluessel(v).startsWith(a+':'));
 /* speichert die Tatsache. Älteres zum selben Schlüssel weicht, auch wenn es ohne Schlüssel im Gedächtnis stand. */
 function ichMerken(f){let r;try{r=MERKEN.lege(f)}catch(e){return e.message}if(r.da)return'Das weiß ich schon.';const{v,alt}=r;merkZuletzt('notiz',gedaechtnis,v);if(alt||r.gegen)zuletzt={art:'notiz',liste:gedaechtnis,v,zeit:Date.now(),rueck:()=>{r.rueck();return'Wieder wie zuvor.'}};
