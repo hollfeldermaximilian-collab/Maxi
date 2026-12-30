@@ -80,6 +80,7 @@ jobs:
           compression-level: 0
       - name: Prüfen
         if: ${{ !cancelled() && steps.ich.outputs.baue }}
+        # Ist die Mac-App schon gescheitert, zeigt dieser Schritt nur noch die Fehler der iPhone-App.
         run: TEILE=iphone ION_ZEILEN=250 AUS="$RUNNER_TEMP/bilder" apps/ion/nativ/skripte/pruefen.sh
       - uses: actions/upload-artifact@v4
         if: always() && steps.ich.outputs.baue

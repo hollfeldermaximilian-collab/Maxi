@@ -205,7 +205,9 @@ function gerufen({rest='',imLauf=false,quelle='',sicher=true}={}){if(ohrStumm)re
  /* undeutlich: still nachlesen, ob es im Text steht. Zu sehen und zu hören ist davon nichts. */
  if(quelle==='geraet'&&!sicher){if(hoert||phase()!=='ruhe')return rufOhr.pause(false);rufProbe=Date.now()+4500;return ohrPflege()}if(!hoert&&phase()!=='ruhe'){einmal=1;getippt=false;return insWort(rest)}if(hoert)return;
  if(!frei)einmal=1;getippt=false;stillen=0;blattWennNoetig();welle(0);hoert=true;live=vorspann='';setz('hoert');teil('');still(7000);if(rest){vorspann=rest.trim();letztesWort=Date.now();teil(vorspann);still(geduld(vorspann,false))}
- ohrPflege();if(imLauf)nochmalHoeren();const n=nr;setTimeout(()=>{if(hoert&&!live&&n===nr)klang(...TON.an)},650)}
+ ohrPflege();if(imLauf)nochmalHoeren();const n=nr,lang=Date.now()-rufAm>18e4;rufAm=Date.now();setTimeout(()=>{if(!hoert||live||n!==nr)return;klang(...TON.an);if(lang&&rufGrussDran())antworte(`${gruss()}${anrede()}. Wie kann ich helfen?`,true)},650)}
+/* „Hey Ion“ allein, nach einer Pause: Er meldet sich, und das Ohr geht danach von selbst wieder auf. Kurz hintereinander genügt der Ton. */
+let rufAm=0;const rufGrussDran=()=>E.rufgruss!==false&&!frei&&!dialog&&!telefonat&&!mitschrift&&!dolmetsch&&!stumm();
 
 /* ---- Eigenes Echo ---- Was Ion sagt, kommt über den Lautsprecher zurück und darf nie als Rede des Nutzers gelten. */
 const eigen=[];let echoDa=0,echoNein=0,echoMund='',redeAb=0,echoRest=[],echoRestZeit=0;

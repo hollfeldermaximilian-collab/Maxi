@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Wo die kleine Form liegt: Abstand zur nächsten Ecke des nutzbaren Bereichs. So passt derselbe Platz auf jeden Bildschirm.
 /// Gerechnet wird wie auf dem Mac, der Ursprung liegt unten links.
