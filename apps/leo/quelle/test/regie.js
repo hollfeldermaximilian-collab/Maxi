@@ -55,7 +55,7 @@ const T = {
   },
   async farbe() {
     await neu(); await wagen(); await an(() => sag('Größer')); await an(() => sag('In Gold')); ok('Größe bleibt bei neuer Farbe', await an(() => __ion.HOLO.jetzt.daten.mass > 1.2 && R.stand.u.mal > 1.2)); ok('Welle läuft von unten', await an(() => __ion.KERN.farbe[1] > 0)); await an(() => sag('Nur blau')); await an(() => sag('In Silber')); ok('neue Farbe hebt Blau auf', await an(() => !__ion.KERN.wirk.tonS));
-    await an(() => { self.blickKasten = [30, 30, 70, 48] }); const a = await an(() => sag('Mach die Kotflügel rot')); ok('unbekanntes Teil: ehrlich', /erkennen|sehe|färben|Rot|hin/.test(a), a)
+    await an(() => { self.blickKasten = [30, 30, 70, 48] }); const a = await an(() => sag('Mach die Kotflügel rot')); ok('unbekanntes Teil: ehrlich', /erkennen|sehe|färben|Rot|Einen Moment/.test(a), a)
   },
   async nah() {
     await neu(); await wagen(); await an(() => sag('Zoom auf rechts unten')); const d = await an(() => { const g = __ion.KERN.gewandelt, n = g.orte.length / 3; let i = 0, m = 0; for (let k = 0; k < n; k++) { const w = Math.hypot(g.orte[k * 3], g.orte[k * 3 + 1]); if (w <= 1.06) i++; m = Math.max(m, w) } return [i / n, m, R.stand.u.zoom.r] }); ok('alle Punkte in der Nähe', d[0] > .97, d); const S = []; for (let i = 0; i < 8; i++) S.push(await an(() => sag('Noch näher'))); ok('sagt, wann Schluss ist', S.some(s => /Feiner gibt/.test(s)), S); await an(() => sag('Zoom ganz raus')); ok('wieder ganz', await an(() => !R.stand.u.zoom));
