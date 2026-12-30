@@ -152,9 +152,12 @@ function ohrDiktat(){dranSein();still(12000);diktatFest='';B.o='';diktat.start(s
 function diktatDa(v){diktat=v;if(!v)return;delete B.k;const hier=()=>hoert&&!ohr;v.onPartial(({text})=>{if(hier()){const t=(diktatFest+' '+text).trim();teil(t);if(t)still(geduld(t,false)+500)}});v.onFinal(({text})=>{if(hier()){diktatFest=(diktatFest+' '+text).trim();teil(diktatFest);still(geduld(diktatFest,true)+150)}});v.onState(({state})=>{if(state!=='idle'||erkennung())return;delete B.o;if(hier())setTimeout(ohrZu,80)})}
 /* Kein Mikrofon in dieser Ansicht: Das Mikrofon der Tastatur springt ein */
 function ohneOhr(t){setzFrei(false);const erst=!('k'in B);B.k='';tippe(true);zeigListen();if(t)toast(t);else if(erst)toast(MOBIL?'Hier ist das Mikrofon gesperrt. Das der Tastatur geht.':'Das Mikrofon ist in dieser Ansicht gesperrt.')}
-function taste(){if(ohrHolt)return;if(!ohrDa()&&bereit&&!srDa()){ohneOhr();return}if(alarme.size&&!hoert){alarmAus();halt();return}if(ohrStumm)stummSchalten(false,1);
- if(hoert){if(mitschrift)mitschriftAus();else if(live.trim())ohrStopp();else{setzFrei(false);halt();if(!('a'in B)&&!$('log').children.length)geh('zentrale');klang(...TON.aus)}return}
- if(/denkt|spricht/.test(B.z)){const f=B.z==='spricht';if(f)unterbrich();halt();if(f){setzFrei(true);hoere()}else{setzFrei(false);klang(...TON.aus)}return}
+/* Der Mikrofonknopf: sprechen, und im Gespräch stummschalten. Dann ist Ion weg: Er hört auf zu reden, das Mikrofon ist zu. */
+function anruf(){if(!frei||mitschrift)return taste();if(dolmetsch){dolmetsch=null;tat()}halt();stummSchalten(true,1);klang(...TON.aus);if(!('a'in B))geh('zentrale');ohrZeile();insel()}
+/* mitte: auf das Hologramm getippt. Im Gespräch unterbricht das Ion, es legt nie auf. */
+function taste(mitte){mitte=mitte===true;if(ohrHolt)return;if(!ohrDa()&&bereit&&!srDa()){ohneOhr();return}if(alarme.size&&!hoert){alarmAus();halt();return}if(ohrStumm)stummSchalten(false,1);
+ if(hoert){if(mitschrift)mitschriftAus();else if(live.trim())ohrStopp();else if(mitte&&frei)return;else{setzFrei(false);halt();if(!('a'in B)&&!$('log').children.length)geh('zentrale');klang(...TON.aus)}return}
+ if(/denkt|spricht/.test(B.z)){const f=B.z==='spricht'||mitte&&frei;if(f)unterbrich();halt();if(f){setzFrei(true);hoere()}else{setzFrei(false);klang(...TON.aus)}return}
  getippt=false;tippe(false);setzFrei(true);hoere()}
 
 /* ---- Stumm, bereit, offen ---- */
@@ -287,7 +290,7 @@ setInterval(ohrTakt,100);new MutationObserver(ohrPflege).observe(document.body,{
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(hoert&&verdeckt()){setzFrei(false);einmal=0;ohrWeg();einwurfWeg();setz('ruhe')}}else{wachBleiben();ohrKurz=0;clearTimeout(ohrNach);ohrNach=0;tick()}ohrPflege()});
 if(huelle){huelle.an('ohr.text',({text,fertig}={})=>{const o=ohr;if(!o||!text)return;ohrOffen(o);const l=o.l,q={t:String(text),f:!!fertig};if(l.length&&!l.at(-1).f)l[l.length-1]=q;else l.push(q);if(l.length>40&&marke.i>20){l.splice(0,20);o.zeit.splice(0,20);marke.i-=20}hoerText(o,l)});
  huelle.an('ohr.stand',({offen,grund}={})=>{if(offen){if(ohr)ohrOffen(ohr);else if(rufAn)B.o='';return}if(!ohr)return void delete B.o;grund==='nicht_erlaubt'?ohrFehler(ohr,'not-allowed'):ohrEnde(ohr)});
- huelle.an('ohr.pegel',({wert}={})=>appPegel=[Date.now(),Math.max(0,Math.min(1,+wert||0))]);huelle.an('ohr.ruf',d=>gerufen(d||{}));huelle.an('taste.sprich',()=>taste());huelle.an('taste.stumm',()=>stummSchalten(!ohrStumm));huelle.an('system.wach',()=>{ohrKurz=0;clearTimeout(ohrNach);ohrNach=0;ohrPflege()})}
+ huelle.an('ohr.pegel',({wert}={})=>appPegel=[Date.now(),Math.max(0,Math.min(1,+wert||0))]);huelle.an('ohr.ruf',d=>gerufen(d||{}));huelle.an('taste.sprich',()=>anruf());huelle.an('taste.stumm',()=>stummSchalten(!ohrStumm));huelle.an('system.wach',()=>{ohrKurz=0;clearTimeout(ohrNach);ohrNach=0;ohrPflege()})}
 beimStart(()=>{if(OHRAPP)wach=true;mikPruefen();ohrPflege();
  /* Braucht es das eigene Gehör, lädt es am Rechner gleich im Hintergrund, damit das erste Gespräch nicht warten muss */
  ohrwerk.suche().then(da=>{if(!da)return;zeigSysteme();if((eigenes()||E.rufwort&&!MOBIL)&&!sparsam())setTimeout(()=>ohrwerk.laden().then(ja=>{if(ja&&E.rufwort&&!MOBIL)wach=true;ohrPflege()}),2500)})});
