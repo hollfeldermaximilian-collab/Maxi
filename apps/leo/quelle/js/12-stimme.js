@@ -76,7 +76,7 @@ const satzEnden=t=>{const l=[];for(const m of t.matchAll(/[.!?…]+["“”)]*(?
 /* ---------- Wer spricht? ---------- */
 /* Immer dieselbe Stimme: Leos eigene. Solange sie lädt oder das Ja zum Laden fehlt, wartet die Antwort kurz oder steht als Text da, eine andere springt nicht ein.
    Nur wenn sie auf diesem Gerät endgültig nicht geht, spricht eine andere, und dann bleibt es bei dieser einen. */
-let ersatzWeg='',huellFehl=0;const fremdeGewaehlt=()=>/^g:/.test(E.stimme),hofft=()=>!kannHuelle('stimme.sprich')&&/^(?:aus|sucht|laedt|wartet)$/.test(kehle.stand)&&!fremdeGewaehlt();
+let ersatzWeg='',huellFehl=0;const fremdeGewaehlt=()=>/^g:/.test(E.stimme),hofft=()=>!huelle&&/^(?:aus|sucht|laedt|wartet)$/.test(kehle.stand)&&!fremdeGewaehlt();
 function wegFuer(sp,nicht){const darf=w=>!nicht?.has(w),de=sp==='de',g=self.speechSynthesis&&(de||gStimmen(sp).length)&&darf('geraet')?'geraet':null;
  if(kannHuelle('stimme.sprich')&&huellFehl<3){if(darf('huelle'))return'huelle';if(de)return null}if(g&&de&&stimmen().some(v=>'g:'+v.name===E.stimme))return g;
  if(KEHLSPR.includes(sp)){if(hofft())return null;if(kehle.stand==='bereit')return darf('eigen')&&kehleBereit(sp)?'eigen':null}
@@ -264,7 +264,7 @@ const tiefeZeig=()=>{const w=wegFuer('de');$('tiefefeld').hidden=w==='claude';$(
 beimStart(()=>{auf('probe',probe);$('e-stimme').closest('label').after(el('button',{id:'stimmladen',type:'button',on:{click:()=>kehle.w&&kehle.stand==='langsam'?kehle.w.postMessage({art:'miss'}):kehleLaden(true)}}));kehleZeig();auf('e-stimme',()=>{if(/^ion/.test(E.stimme))kehleFrag(true)},'change');
  claudeDa('tts').then(async v=>{if(v){const p=el('span',{id:'tonplatz'});$('ton').append(p);v.onSound?.(({drawn,on})=>{if(!drawn&&!ttsTon)return;if(on&&!ttsTon?.on)ersatzWeg='';ttsTon={on:!!on,war:!!on||!!ttsTon?.war};zeigTon();if(!on&&rede?.weg==='claude')verstummt(rede)});const da=await v.soundButton?.(p).catch(()=>false);if(da)ttsTon??={on:false,war:false};else p.remove()}
   if(ttsTon&&lies('tonhinweis',0)<3){const w=setInterval(()=>{if(hofft())return;if(ttsTon.on||eigenerMund())return clearInterval(w);if(B.z==='ruhe'&&letzteAntwort&&!frei){clearInterval(w);leg('tonhinweis',lies('tonhinweis',0)+1);toast('Meine Stimme hören Sie, sobald oben rechts der Ton an ist.')}},1500)}ttsDa(v);stimmwahl();zeigTon();zeigSysteme()});
- if(!huelle&&!kehleMoeglich())kehle.stand='fehlt';else setTimeout(()=>(self.requestIdleCallback||setTimeout)(()=>kehleLaden()),1500)});
+ if(!huelle&&!kehleMoeglich())kehle.stand='fehlt';else /* spätestens nach zwei Sekunden, sonst käme sie auf einem ausgelasteten Gerät nie dran */setTimeout(()=>(self.requestIdleCallback||setTimeout)(()=>kehleLaden(),{timeout:2e3}),1500)});
 /* Safari gibt den Ton erst nach einer Berührung frei */
 let entsperrt=false;addEventListener('pointerdown',()=>{if(entsperrt)return;entsperrt=true;if(self.speechSynthesis&&E.vorlesen&&!speechSynthesis.speaking){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}},{capture:true});
 for(const e of['pointerup','touchend','keydown'])addEventListener(e,()=>{if(/laedt|bereit/.test(kehle.stand)&&ac?.state!=='running')try{tonwerk()}catch{}},{capture:true,passive:true});
