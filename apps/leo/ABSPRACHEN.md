@@ -30,7 +30,7 @@ Grundsätze:
 | 17-verbindungen | was verbunden ist und wie man es verbindet |
 | 18-telefonat | L.E.O. spricht mit jemand anderem |
 | 19-befehle | Sofortbefehle für Verbindungen, Protokoll, Vorlieben, Entscheidungen |
-| 20-auftakt | Hochfahren über den ganzen Bildschirm, bei jedem Öffnen; 20-auftakt-bild malt es |
+| 20-auftakt | Hochfahren über den ganzen Bildschirm, bei jedem Öffnen; 20-auftakt-bild malt es: Punkt, See, Schwarm, Name aus Glas, immer dieselben Lichtpunkte. Jeder Anschlag der Aufnahme (`AUFTAKTSCHLAG`) beginnt einen Abschnitt oder schickt eine Druckwelle, die Lautstärke (`AUFTAKTHUELLE`, bei Ton neu gemessen) hebt die See, ab `AUFTAKTZERFALL` wird alles zu den Punkten des Kerns. Vom Kern braucht es dafür nur `KERN.orte(z,n)`, `KERN.saat(i)`, `KERN.n` und `KERN.RUHE`. Ist der Rechner zu langsam, sinken Auflösung und Punktzahl in Stufen (`auftaktStufe`), zuletzt bleibt der schlichte Name |
 | 20-glas | Glas der Knöpfe und Felder |
 | 20-karten | was neben dem Hologramm erscheint: Karten zum Thema, Stichpunkte |
 | 21-akte | Profil, Projekte, Gewohnheiten, Schrägstrich-Befehle |

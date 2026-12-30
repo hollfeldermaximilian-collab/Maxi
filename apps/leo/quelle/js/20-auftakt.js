@@ -8,10 +8,10 @@ document.head.append(el('style',{id:'auftaktstil',text:`
 #auftakt>*{position:absolute;pointer-events:none}#auftakt>.grund{inset:0;background:#050506;transition:opacity .8s cubic-bezier(.4,0,.3,1)}#auftakt>canvas{left:0;top:0;width:100%;height:100%}
 #auftakt.offen{pointer-events:none}#auftakt.offen>.grund{opacity:0}#auftakt.weg{opacity:0;pointer-events:none}
 #auftakt>em{left:0;right:0;top:var(--unten,60%);text-align:center;font-style:normal;font-weight:500;font-size:clamp(17px,calc(var(--hoch,180px)*.135),40px);letter-spacing:-.01em;white-space:nowrap}
-#auftakt>em>span{display:inline-block;margin:0 .22em;opacity:0;filter:blur(12px);transform:translateY(.45em) scale(.97);transition:opacity .5s ease-out,filter .55s ease-out,transform .8s cubic-bezier(.16,1,.3,1)}#auftakt>em>span.da{opacity:.92;filter:none;transform:none}#auftakt>em.fort>span{opacity:0;filter:blur(14px);transform:translateY(-.2em) scale(1.04);transition-duration:.45s}
+/* alle drei Worte stehen gleich da, jedes leuchtet mit seinem Anschlag auf */#auftakt>em>span{display:inline-block;margin:0 .22em;opacity:0;transition:opacity .4s ease-out}#auftakt>em.an>span{opacity:.28}#auftakt>em>span.da{opacity:.96}#auftakt>em.fort>span{opacity:0;transition-duration:.3s}
 #auftakt>p{left:0;right:0;bottom:max(9vh,calc(env(safe-area-inset-bottom,0px) + 44px));margin:0;text-align:center;font-size:17px;color:#b9bac1;opacity:0;transition:opacity .6s}#auftakt.wartet>p{opacity:1;animation:auftaktruht 2.6s ease-in-out .6s infinite alternate}@keyframes auftaktruht{to{opacity:.45}}
 #auftakt>b{left:0;right:0;top:calc(var(--unten,60%) - var(--hoch,180px)*1.36);display:none;text-align:center;font-size:var(--hoch,180px);line-height:1.2;font-weight:650;letter-spacing:.02em;opacity:0;filter:blur(18px);transition:opacity .7s ease-out,filter .8s ease-out}#auftakt.schlicht>b{display:block}#auftakt.schlicht>b.da{opacity:1;filter:none}#auftakt.schlicht>b.fort{opacity:0;filter:blur(20px)}
-@media(prefers-reduced-motion:reduce){#auftakt>em>span,#auftakt>b{filter:none!important;transform:none!important}#auftakt.wartet>p{animation:none}}
+@media(prefers-reduced-motion:reduce){#auftakt>b{filter:none!important}#auftakt.wartet>p{animation:none}}
 `}));
 const AUF={stand:'',start:null,feld:null,lauf:null,maler:null,mass:null,vorher:lies('da',0)>0,lief:false,zuletzt:0,fort:0};
 /* schwarz: gleich entscheidet sich, wie es losgeht. wartet: Ruhebild, bis der Ton darf. laeuft: Bild und Klang. Danach leer. lief: seit dem Öffnen schon gezeigt. */
@@ -28,14 +28,16 @@ const auftaktKlang=(()=>{let da=null;return Object.assign(()=>da??=(async()=>{if
 const auftaktTonFrei=async()=>{if(huelle)return true;try{tonwerk();if(ac.state!=='running')await binnen(ac.resume(),navigator.userActivation?.hasBeenActive?1500:350);return ac.state==='running'}catch{return false}};
 /* gleich laut, ob die Aufnahme leise oder laut ausgesteuert ist */
 const auftaktLaut=b=>{let s=0;for(let k=0;k<b.numberOfChannels;k++){const d=b.getChannelData(k);for(let i=0;i<d.length;i+=3)s=Math.max(s,Math.abs(d[i]))}return klemm(.95/(s||1),.5,3)};
-const AUFTAKTENDE=8.95,AUFTAKTOFFEN=7.74,AUFTAKTKERN=8.5,AUFTAKTSATZ=8.35;
+const AUFTAKTENDE=8.95,AUFTAKTOFFEN=8.14,AUFTAKTKERN=8.5,AUFTAKTSATZ=8.35;
 /* wo der Name steht: Mitte und Versalhöhe in Bildschirmpunkten */
 const auftaktOrt=()=>{const w=innerWidth,h=innerHeight;return{x:w/2,y:h*.46,h:Math.min(w*.8/LEOFORM.breite,h*.26,w*.52/LEOFORM.breite+24)}};
 function auftaktFeld(wartet){AUF.feld?.remove();const f=AUF.feld=el('div',{id:'auftakt',role:'button',tabindex:'0','aria-label':wartet?'L.E.O. starten':'L.E.O. fährt hoch. Ein Klick überspringt.',class:wartet?'wartet':''},el('div',{class:'grund'}),el('canvas',{'aria-hidden':'true'}),el('b',{text:'L.E.O.','aria-hidden':'true'}),el('em',{'aria-hidden':'true'},...['Learn.','Evolve.','Optimize.'].map(text=>el('span',{text}))),el('p',{text:'Zum Starten tippen'}));f.addEventListener('click',()=>auftaktTipp());
  const lege=()=>{if(AUF.feld!==f)return removeEventListener('resize',lege);const o=auftaktOrt();f.style.setProperty('--hoch',o.h+'px');f.style.setProperty('--unten',o.y+o.h*.5+Math.max(20,o.h*.3)+'px')};lege();addEventListener('resize',lege);
- document.body.append(f);f.focus?.({preventScroll:true});AUF.maler=ruhig?null:auftaktMaler(f.querySelector('canvas'),auftaktOrt);if(!AUF.maler)f.classList.add('schlicht');{KERN.verdeckt=true;for(const id of['bild','schein'])if($(id))$(id).style.visibility='hidden'}return f}
+ document.body.append(f);f.focus?.({preventScroll:true});AUF.maler=ruhig?null:auftaktMaler(f.querySelector('canvas'),auftaktOrt);if(!AUF.maler)f.classList.add('schlicht');
+ /* der Kern malt einmal im Verborgenen: Sonst übersetzt die Karte seine Schattierer erst mitten im Übergang */
+ if(!ruhig&&!KERN.verdeckt){KERN.ort(0);KERN.male()}KERN.verdeckt=true;for(const id of['bild','schein'])if($(id))$(id).style.visibility='hidden';return f}
 /* solange er wartet, atmet das Licht */
-function auftaktWarte(){const f=AUF.feld||auftaktFeld();f.classList.add('wartet');f.setAttribute('aria-label','L.E.O. starten');AUF.stand='wartet';const t0=performance.now(),mal=()=>{if(AUF.stand!=='wartet'||AUF.feld!==f)return;requestAnimationFrame(mal);if(!document.hidden)AUF.maler?.mal((performance.now()-t0)/1e3,true)};mal();
+function auftaktWarte(){const f=AUF.feld||auftaktFeld();f.classList.add('wartet');f.setAttribute('aria-label','L.E.O. starten');AUF.stand='wartet';const t0=performance.now(),mal=()=>{if(AUF.stand!=='wartet'||AUF.feld!==f)return;requestAnimationFrame(mal);if(!document.hidden&&AUF.maler?.mal((performance.now()-t0)/1e3,true)===false){AUF.maler.weg();AUF.maler=null;f.classList.add('schlicht')}};mal();
  const u=setInterval(()=>{if(AUF.stand!=='wartet')return clearInterval(u);if(B.z!=='ruhe'||B.form==='klein')auftaktTipp('ab')},150)}
 /* wie: 'los' beginnt oder überspringt, 'ab' lässt ihn aus */
 function auftaktTipp(wie='los'){if(AUF.stand==='wartet'){if(wie==='ab'){AUF.lief=true;return auftaktRaus()}try{tonwerk()}catch{}auftaktStart()}else AUF.lauf?.weiter()}
@@ -55,12 +57,16 @@ function auftaktSpiel(karten){if(B.form==='klein'||AUF.lauf){karten?.();return P
   a.weiter=()=>{auf();frei('gut');ende(420,.35)};
   const wache=setInterval(()=>{if(!a.frei&&(nr!==n||B.z==='hoert')){a.auf=a.frei=true;ja('weg');ende(260,.2)}},80),um=(s,g)=>uhren.push(setTimeout(g,s*1e3));
   if(ruhig){f.querySelector('b').classList.add('da');worte.forEach(w=>w.classList.add('da'));um(1.1,auf);um(1.2,()=>frei('gut'));um(1.5,()=>ende(420,.2));return}
+  /* erst steht das erste Bild wirklich da, dann beginnt die Zeit */
+  await binnen(new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),600);if(zu)return;
   /* Bild und Ton beginnen zusammen. Braucht der Ton länger, setzt er später an der passenden Stelle ein. */
   let t0=0;a.ton=false;const tonAn=async()=>{if(auftaktStill())return;const ton=await auftaktKlang();if(!ton||zu)return;tonart(true);const w=tonwerk(),voll=auftaktLaut(ton);if(ac.state!=='running')await binnen(ac.resume(),3e3);const ab=t0?Math.max(0,(performance.now()-t0)/1e3):0;if(zu||a.frei||ab>6||ac.state!=='running')return;
    regler=w.ac.createGain();regler.gain.value=ab?0:voll;if(ab)blende(regler.gain,voll,.25);quelle=w.ac.createBufferSource();quelle.buffer=ton;quelle.connect(regler).connect(w.ac.destination);quelle.start(ac.currentTime+(ab?0:.03),ab,AUFTAKTENDE-ab);a.ton=true;a.tonAb=ab};
   await binnen(tonAn(),900);if(zu)return;a.t0=t0=performance.now()+30;const S=AUFTAKTSCHLAG,m=AUF.maler,name=f.querySelector('b');
-  if(m){const mal=()=>{bild=requestAnimationFrame(mal);m.mal((performance.now()-t0)/1e3)};mal()}else{um(S[1],()=>name.classList.add('da'));um(S[5],()=>name.classList.add('fort'))}
-  worte.forEach((w,i)=>um(S[2+i]-.04,()=>w.classList.add('da')));um(S[5]+.02,()=>f.querySelector('em').classList.add('fort'));
+  /* der schlichte Name, auch mitten im Lauf, wenn das Bild für diesen Rechner zu schwer ist */
+  const schlicht=t=>{f.classList.add('schlicht');um(Math.max(.02,S[1]-t),()=>name.classList.add('da'));um(AUFTAKTZERFALL-t,()=>name.classList.add('fort'))};
+  if(m){auftaktKlang().then(b=>b&&m.klang(b));const mal=()=>{const t=(performance.now()-t0)/1e3;if(m.mal(t)===false){AUF.maler=null;m.weg();return schlicht(t)}bild=requestAnimationFrame(mal)};mal()}else schlicht(0);
+  worte.forEach((w,i)=>um(S[3+i]-.04,()=>w.classList.add('da')));um(S[3]-.04,()=>f.querySelector('em').classList.add('an'));um(AUFTAKTZERFALL+.3,()=>f.querySelector('em').classList.add('fort'));
   um(AUFTAKTOFFEN,auf);um(AUFTAKTKERN,()=>auftaktKern());um(AUFTAKTSATZ,()=>frei('gut'));um(AUFTAKTENDE,()=>ende(300,.2))})}
 
 /* ---- Was danach gesagt und gezeigt wird ---- */
