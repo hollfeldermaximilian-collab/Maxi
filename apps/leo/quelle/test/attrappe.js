@@ -34,6 +34,14 @@ module.exports = opt => {
     if (/^Du baust Hologramme/.test(i) && !/^\s*\{/.test(self.antwort || '') && !self.bauEcht) { (self.baufragen ??= []).push(i); return { text: '{"art":"nichts"}' } }
     anfragen.push({ i, o: Object.keys(o), stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name), zeit: performance.now() });
     if (self.sampleFehler) throw self.sampleFehler;
+    if (self.sampleSperre) { const f = self.sampleSperre(i, o); if (f) throw f }
+    /* dieselben Regeln wie die echte Schnittstelle: Was dort abgewiesen wird, darf hier nicht durchgehen */
+    const bruch = (() => {
+      const laenge = s => new TextEncoder().encode(s).length, z = typeof i === 'string' ? [{ role: 'user', content: i }] : i; if (!Array.isArray(z) || !z.length) return 'Eingabe';
+      if (z[0].role !== 'user' || z.at(-1).role !== 'user') return 'Anfang und Ende müssen vom Nutzer sein'; const k = z.findIndex(v => !/^(?:user|assistant)$/.test(v.role) || typeof v.content !== 'string' || !v.content.trim()); if (k >= 0) return `Beitrag ${k} ist leer oder ungültig`;
+      if (z.reduce((a, v) => a + laenge(v.content), 0) > 262144) return 'zu lang'; if (o.effort && !/^(?:low|medium|high)$/.test(o.effort)) return 'effort'; if (o.modelTier && !/^(?:quick|default|complex|inherit)$/.test(o.modelTier)) return 'modelTier'; if (o.tools && (o.webSearch || o.cache)) return 'Werkzeuge mit Suche oder Zwischenspeicher';
+      const n = new Set; for (const t of o.tools || []) { if (!/^[\w-]{1,128}$/.test(t.name) || n.has(t.name)) return 'Werkzeugname ' + t.name; n.add(t.name); if (!t.description || laenge(t.description) > 1024) return 'Beschreibung ' + t.name; if (t.inputSchema && (t.inputSchema.type !== 'object' || laenge(JSON.stringify(t.inputSchema)) > 4096)) return 'Schema ' + t.name }
+    })(); if (bruch) { (self.regelbruch ??= []).push(bruch); throw { code: 'invalid_request', message: bruch } }
     const f = typeof i === 'string' ? i : i.at(-1).content, w = n => o.tools?.find(t => t.name === n);
     let t = self.antwort || 'Davon rate ich ab, Sir. Falls Sie darauf bestehen: das schwierigste Thema zuerst, solange Sie noch ansprechbar sind.';
     if (o.webSearch) t = self.netzAntwort || self.suchantwort || 'Heute 4 bis 7 Grad, ab dem Nachmittag Regen. Ein Schirm wäre kein Zeichen von Schwäche.';
