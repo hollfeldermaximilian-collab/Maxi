@@ -158,7 +158,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
   await karte({zeichen:'kern',titel:'Ich bin L.E.O.',text:`Ihr Assistent auf diesem ${RECHNER}. Auf „Hey L.E.O.“ erscheine ich unten rechts, egal was gerade offen ist, und verschwinde danach wieder. Damit ich da bin, wenn Sie ihn anschalten, starte ich mit dem ${RECHNER}. Noch ein paar kurze Fragen.`,mitte:an==null?null:schalter(`Mit dem ${RECHNER} starten`,an,v=>tu('anmeldung.start',{an:v}).catch(still)),tasten:[['Los geht’s',true]]})}
 
  /* Das Lied zum Hochfahren kommt vom Nutzer. Ohne läuft alles genauso, nur still. */
- async function lied(){const s=await tu('auftakt.lied').catch(()=>null);if(!s||s.da)return;return karte({zeichen:'musik',titel:'Ihr Lied zum Hochfahren',text:'Einmal am Tag fahre ich mit Bild und Klang hoch. Das Lied dazu wählen Sie. Ich behalte davon nur den Anfang, als Kopie auf diesem Gerät. Ohne Lied geht alles genauso, nur still.',tasten:[['Auftaktlied wählen …','',()=>tu('auftakt.lied',{tun:'waehlen'}).then(r=>r.da)],['Ohne Lied',false]]})}
+ async function lied(){const s=await tu('auftakt.lied').catch(()=>null);if(!s||s.da)return;return karte({zeichen:'musik',titel:'Ihr Lied zum Hochfahren',text:'Bei jedem Öffnen fahre ich mit Bild und Klang hoch. Das Lied dazu wählen Sie. Ich behalte davon nur den Anfang, als Kopie auf diesem Gerät. Ohne Lied geht alles genauso, nur still.',tasten:[['Auftaktlied wählen …','',()=>tu('auftakt.lied',{tun:'waehlen'}).then(r=>r.da)],['Ohne Lied',false]]})}
 
  /* Kurz anfangen: Was nicht jeder gleich braucht, erfrage ich, wenn es so weit ist. Wer mag, erledigt es hier. */
  const SPAETER={mitteilungen:()=>freigeben('mitteilungen'),kalender:()=>freigeben('kalender'),kontakte:()=>freigeben('kontakte'),daten:uebernehmen};
@@ -170,7 +170,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
    versuch(()=>typeof formSetzen==='function'?formSetzen('gross',true):tu('fenster.form',{form:'gross'}).catch(still));
    if(nur){punkte=[0,1];return await(nur==='verstand'?denken(true):nur==='mehr'?mehr(true):SCHRITTE[nur]?SCHRITTE[nur]():SPAETER[nur]?SPAETER[nur]():FREI[nur]?freigeben(nur):null)}
    const S=Object.values(SCHRITTE);punkte=[0,S.length+1];await willkommen();for(const s of S){punkte[0]++;await s()}
-   leg('eingerichtet',1);const hoert=(await tu('freigabe.stand').catch(()=>({}))).mikrofon==='erlaubt';versuch(()=>antworte(hoert?'Ich bin bereit. Sagen Sie „Hey L.E.O.“, wenn Sie mich brauchen.':'Ich bin bereit. Klicken Sie mich an, wenn Sie mich brauchen.'))}
+   leg('eingerichtet',1);const hoert=(await tu('freigabe.stand').catch(()=>({}))).mikrofon==='erlaubt';versuch(()=>auftaktErst(hoert?'Ich bin bereit. Sagen Sie „Hey L.E.O.“, wenn Sie mich brauchen.':'Ich bin bereit. Klicken Sie mich an, wenn Sie mich brauchen.'))}
   finally{zuKarte();laeuft=null;versuch(()=>zeigAlles())}})();
  /* Erst wenn die Seite steht */
  setTimeout(()=>{versuch(()=>{ortSpeicher='dieser '+RECHNER});setTimeout(waermen,900);if(kannHuelle('freigabe.stand')&&!lies('eingerichtet',0))einrichten().catch(still)},400);

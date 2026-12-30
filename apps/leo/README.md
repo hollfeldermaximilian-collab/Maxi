@@ -11,6 +11,7 @@ Mikrofon anklicken oder „Hey Leo“ sagen und reden.
 - **Dazwischenreden** geht jederzeit. „Nee, das ist nicht richtig“ lässt ihn sofort verstummen, eine Ergänzung nimmt er mit auf.
 - **Mithören:** Ist er bereit, reagiert er nur auf „Hey Leo“ am Satzanfang. Alles andere wird verworfen. Das Mikrofonzeichen schaltet ihn stumm.
 - **Die Seite:** Chat, Kalender, Heute wichtig, Ton und Mitteilungen auf einen Blick. Erklärt Leo etwas, stehen die Stichpunkte dazu im Feld „Heute wichtig“. Einstellungen: das Reglerzeichen oben links.
+- **Auftakt** bei jedem Öffnen: neun Sekunden Bild und Klang, der Name zerfällt zu den Punkten des Kerns. Ein Klick überspringt.
 - **Tagesbericht** einmal am Tag beim ersten Öffnen: Wetter, Pläne, Offenes.
 - **Drei Helfer:** Der Späher sammelt Zahlen mit Quelle und Stand („Späherbericht“), der Berater nennt höchstens drei nächste Schritte („Was empfiehlst du mir heute?“), der Bediener geht die Post durch und entwirft Antworten („Beantworte meine Mails“). Wörtliche Standardantworten stehen unter Einstellungen, Team.
 

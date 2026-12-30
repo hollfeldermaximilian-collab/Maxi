@@ -47,7 +47,7 @@ document.head.append(el('style',{id:'seitenstil',text:`
 /* Kopf */
 .s-uhr{text-align:right;white-space:nowrap;pointer-events:none}.s-zahn{position:absolute;z-index:21;width:44px;height:44px;color:var(--matt)}.s-uhr time{display:block;font-size:34px;font-weight:300;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}.s-uhr time small{font-size:19px;color:var(--akz);margin-left:4px}.s-uhr p{margin:6px 0 0;font-size:13px;color:var(--matt)}
 /* beim Start geht eine Karte nach der anderen an */
-body[data-lsaus] :is(.sk,.s-zahn,.s-uhr){opacity:0}body[data-lsan] :is(.sk,.s-zahn,.s-uhr){animation:s-an .8s var(--k) both;animation-delay:calc(var(--i,0)*.14s)}@keyframes s-an{from{opacity:0;transform:translateY(14px) scale(.985)}}
+body[data-lsaus] :is(.sk,.s-zahn,.s-uhr){opacity:0}body[data-lsan] :is(.sk,.s-zahn,.s-uhr){animation:s-an .8s var(--k) both;animation-delay:calc(var(--i,0)*.1s)}@keyframes s-an{from{opacity:0;transform:translateY(14px) scale(.985)}}
 @media(min-width:1000px),(min-width:560px) and (max-height:560px){
  #app{--sb:clamp(248px,25.4vw,430px);--so:94px;--sr:24px}
  .s-band{display:contents}
@@ -198,11 +198,13 @@ const SEITE=(()=>{
  /* schieben sich die Felder über das Hologramm, tritt es zurück, damit die Schrift lesbar bleibt */
  links.parentNode.addEventListener('scroll',e=>{const s=e.target.scrollTop;$('app').style.setProperty('--da',(1-.86*klemm(s/150)).toFixed(3))},{passive:true});for(const s of[links,rechts])s.addEventListener('scroll',()=>s.style.setProperty('--auf',Math.min(26,s.scrollTop)+'px'),{passive:true});
  /* sobald Leo antwortet, rücken Hologramm und Chat wieder ins Bild */
- let zugVor=null;function takt(){if(document.hidden||!seiteDa())return;if(zug!==zugVor){if(zug&&!offen&&Date.now()-hinZeit>1500)for(const x of[links.parentNode,links])if(x.scrollTop>4)x.scrollTo({top:0,behavior:ruhig?'auto':'smooth'});zugVor=zug}LAUT.pflege();chatZ();const n=jetzt(),t=n.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'});if(datum.textContent!==t)datum.textContent=t;}
+ let anUhr=0,zugVor=null;function takt(){if(document.hidden||!seiteDa())return;if(zug!==zugVor){if(zug&&!offen&&Date.now()-hinZeit>1500)for(const x of[links.parentNode,links])if(x.scrollTop>4)x.scrollTo({top:0,behavior:ruhig?'auto':'smooth'});zugVor=zug}LAUT.pflege();chatZ();const n=jetzt(),t=n.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'});if(datum.textContent!==t)datum.textContent=t;}
  function zeig(){if(!seiteDa())return;chatZ();kalZ();heuteZ();meldZ()}
  function schreib(){if(innerWidth<1000&&offen!=='chat')gross('chat');feld.focus({preventScroll:true})}
- function an(){B.ls='';B.lsaus='';mass();setTimeout(zeichne,40);zeig();unten();requestAnimationFrame(bild);setInterval(takt,250);setInterval(zeig,2e4);let n=0;const u=setInterval(()=>{if(auftaktOffen()&&++n<250)return;clearInterval(u);zeig();unten();delete B.lsaus;B.lsan='';setTimeout(()=>delete B.lsan,2400)},120)}
- return{an,bildF,thema:themaZeig,themaWeg,zeig,hin,tag,stelle,gross,zu,schreib,feld,IDS,karten:K,get offen(){return offen}}})();
+ function an(){B.ls='';B.lsaus='';mass();setTimeout(zeichne,40);zeig();unten();requestAnimationFrame(bild);setInterval(takt,250);setInterval(zeig,2e4);const u=setInterval(()=>{if((auftaktOffen()||AUF.feld)&&!AUF.lauf?.auf)return;clearInterval(u);unten();if('lsaus'in B)felderAn()},120)}
+ /* die Felder gehen an, eines nach dem anderen */
+ function felderAn(){zeig();delete B.lsaus;delete B.lsan;void document.body.offsetWidth;B.lsan='';clearTimeout(anUhr);anUhr=setTimeout(()=>delete B.lsan,2200)}
+ return{an,felderAn,bildF,thema:themaZeig,themaWeg,zeig,hin,tag,stelle,gross,zu,schreib,feld,IDS,karten:K,get offen(){return offen}}})();
 
 addEventListener('keydown',e=>{if(e.key==='Escape'&&seiteDa()&&!offenT()&&B.z==='ruhe'&&SEITE.zu())e.stopImmediatePropagation()},true);
 /* das Wetter als ein Feld: jetzt groß, heute mit Einzelheiten, jeder weitere Tag in einer Zeile, zuletzt die Quelle */

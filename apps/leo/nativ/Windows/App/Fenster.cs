@@ -282,11 +282,13 @@ internal sealed class Fenster : IDisposable
     public void Zeige(Gestalt f)
     {
         var neu = f != Form;
+        // Wer nur zu Besuch in der Ecke war, macht nichts auf: Dann läuft das Gespräch schon.
+        var auf = f == Gestalt.Gross && besuch is null && (neu || !Gross.Visible);
         EndeBesuch();
         Versteckt = false;
         if (neu) huelle.Melde("fenster.form", Wert.O(("form", f == Gestalt.Klein ? "klein" : "gross")));
         Stelle(f);
-        if (f == Gestalt.Gross) { NimmStandbild(); NachVorn(); } else if (!neu) { Lege(); Blende(true); }
+        if (f == Gestalt.Gross) { NimmStandbild(); NachVorn(); if (auf) huelle.Melde("fenster.auf"); } else if (!neu) { Lege(); Blende(true); }
         BeiWechsel();
     }
     /// <summary>Die kleine Form auf ausdrücklichen Wunsch: Sie bleibt liegen.</summary>

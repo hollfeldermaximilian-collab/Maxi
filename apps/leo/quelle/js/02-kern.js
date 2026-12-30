@@ -132,7 +132,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   /* Zeiger gibt Tiefe, ohne ihn schwebt das Bild von selbst ein wenig */
   const z=K.form?1.35:1;K.px.auf(K.zeiger[0]*.3*z+.16*Math.sin(K.t*.31)*(K.form?1.3:.5),dt);K.py.auf(K.zeiger[1]*.2*z+.05*Math.sin(K.t*.23+1),dt)};
  const roh=[new Float32Array(BAND*4),new Float32Array(BAND*4),new Float32Array(BAND*4)];
- K.male=()=>{const R=K.r;if(R<8||K.weg)return;const L=K.band,b0=glatt(klemm(K.boot*1.6-.5)),at=K.luft||0;
+ K.male=()=>{const R=K.r;if(R<8||K.weg||K.verdeckt)return;const L=K.band,b0=glatt(klemm(K.boot*1.6-.5)),at=K.luft||0;
   /* Um das Hologramm liegen keine Striche. Bögen zeigt nur eine Form, die daraus besteht (Umlaufbahn, ablaufende Zeit). */
   L.fill(null,0,7);
   if(K.bahnen&&K.form)for(let i=0;i<3;i++)L[i]=K.bahnen[i]||null;
@@ -147,6 +147,9 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
 
  /* wo ein Punkt der Form gerade auf dem Bildschirm steht: für Namen, die mitwandern */
  const wP=new Float32Array(4),wA=new Float32Array(3);K.wo=(p,art=12)=>{wP.set(p);wP[3]=1;wA[1]=art;bewege(wP,wA,0);dr(0,2,K.px.w);dr(1,2,K.py.w);const f=3.6/(3.6-q[2]);return[K.x+q[0]*f*K.r,K.y-q[1]*f*K.r,q[2],q[3]]};
+
+ /* wo jeder Punkt der Hülle gerade steht, in Bildschirmpunkten: x, y, Farbe und Helligkeit (vor und nach dem Komma), Größe. Der Auftakt lässt den Namen dorthin zerfallen. */
+ K.orte=(z,n)=>{const g=klemm(K.r/185,.46,1.5);for(let i=0;i<n;i++){const j=i*4;bewege(b,d,i,1);dr(0,2,K.px.w);dr(1,2,K.py.w);const f=3.6/(3.6-q[2]),k=Math.max(0,d[i*3+2]);z[j]=K.x+q[0]*f*K.r;z[j+1]=K.y-q[1]*f*K.r;z[j+2]=Math.floor(d[i*3])+Math.min(.98,Math.max(0,q[3]*(.2+.8*glatt(klemm((q[2]+1.05)/2)))*(1+k*.16)*1.22*.98));z[j+3]=(2.8+4.4*s[j+3]*s[j+3])*f*g*(1+k*.3)}};K.saat=i=>s[i*4+2];
 
  /* Ort und Größe folgen gefedert der Bühne, die Leinwand wandert als Ganzes mit */
  const fx=feder(0,48),fy=feder(0,48),fr=feder(0,48),schein=$('schein'),kegel=$('kegel');

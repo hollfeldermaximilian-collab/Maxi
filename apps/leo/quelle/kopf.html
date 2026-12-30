@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>L.E.O.</title>
-<meta name="claude:search" content="L.E.O. ist ein deutscher Sprachassistent: einmal klicken, reden, Antwort hören, weiterreden. Hunderte Bitten erledigt er sofort: Anrufe, WhatsApp und SMS vorbereiten, Termine, Wecker, Timer, Erinnerungen, Listen, Rechnen, Lagebericht, Spotify, eigene Server. Er fragt nach, lässt sich korrigieren, dolmetscht, schreibt Gespräche mit, sieht Fotos an und beantwortet alles Übrige mit Claude. Nachtblau, in der Mitte ein Kern aus Lichtpunkten, der zu Hologrammen wird: Weltkugel mit Quellen, Wetter, Kalender. Auch Sprachbot, Voice Assistant oder persönlicher Assistent genannt.">
+<meta name="claude:search" content="L.E.O. ist ein deutscher Sprachassistent: einmal klicken, reden, Antwort hören, weiterreden. Hunderte Bitten erledigt er sofort: Anrufe, WhatsApp und SMS vorbereiten, Termine, Wecker, Timer, Erinnerungen, Listen, Rechnen, Lagebericht, Spotify, eigene Server. Er fragt nach, lässt sich korrigieren, dolmetscht, schreibt Gespräche mit, sieht Fotos an und beantwortet alles Übrige mit Claude. Schwarz, in der Mitte ein Kern aus Lichtpunkten, der zu Hologrammen wird: Weltkugel mit Quellen, Wetter, Kalender. Auch Sprachbot, Voice Assistant oder persönlicher Assistent genannt.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#050506">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["overlay","shortcuts","notifications","menu-bar"]}</script>
@@ -21,6 +21,7 @@
 @supports(height:1dvh){:root{--vh:1dvh}}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
+/* bis das Programm steht, bleibt es schwarz: Der Auftakt soll nicht über eine halbfertige Seite kommen */@media(min-height:320px){body:not([data-da])::after{content:"";position:fixed;inset:0;z-index:899;background:#050506}}
 body{margin:0;background:var(--raum);color:var(--ink);font:400 17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;letter-spacing:-.011em;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}

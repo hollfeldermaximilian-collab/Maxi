@@ -225,6 +225,8 @@ final class Fenster: NSObject, NSWindowDelegate {
     /// Von der App aus: Menüleiste, Schließknopf, Dock. Die Seite erfährt es und zeichnet sich passend.
     func zeige(_ f: Form) {
         let neu = f != form
+        // Wer nur zu Besuch in der Ecke war, macht nichts auf: Dann läuft das Gespräch schon.
+        let auf = f == .gross && besuch == nil && (neu || !(gross.isVisible || gross.isMiniaturized))
         endeBesuch()
         klein.level = .floating
         versteckt = false
@@ -236,6 +238,7 @@ final class Fenster: NSObject, NSWindowDelegate {
             gross.deminiaturize(nil)
             gross.makeKeyAndOrderFront(nil)
             NSApp.activate()
+            if auf { huelle.melde("fenster.auf") }
         } else {
             klein.orderFrontRegardless()
             if !neu { blende() }

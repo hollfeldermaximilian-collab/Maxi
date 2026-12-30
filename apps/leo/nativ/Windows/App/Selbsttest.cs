@@ -157,6 +157,7 @@ internal static class Selbsttest
 
         f.Zeige(Fenster.Gestalt.Gross);
         Punkt("Großes Fenster kommt", await Warte(4, () => f.Gross.Visible && !f.Klein.Visible));
+        await Auftakt(s, js);
         await Task.Delay(1800);
         await Bild(s, "gross");
         await Leihgabe(f, s, grund, js);
@@ -171,6 +172,17 @@ internal static class Selbsttest
         await Reden(l, js, ereignisse);
         await Schreibtisch(l, f, js);
         await Seitenfehler(js);
+    }
+
+    /// <summary>Geht das große Fenster auf, fährt er hoch. Für die übrigen Prüfungen bleibt der Auftakt danach aus, ohne Begrüßung.</summary>
+    private static async Task Auftakt(Seite s, Func<string, Task<Wert>> js)
+    {
+        const string warten = "const w=ms=>new Promise(r=>setTimeout(r,ms));";
+        var da = (await js(warten + "for(let i=0;i<60&&!document.getElementById('auftakt');i++)await w(50);return !!document.getElementById('auftakt')")).Ja == true;
+        await Task.Delay(5000);
+        await Bild(s, "auftakt");
+        var weg = (await js(warten + "const b=document.body.dataset;b.z='hoert';await w(300);b.z='ruhe';document.getElementById('e-auftakt').click();for(let i=0;i<40&&document.getElementById('auftakt');i++)await w(50);return !document.getElementById('auftakt')")).Ja == true;
+        Punkt("Beim Öffnen fährt er hoch und räumt danach auf", da && weg, $"{da}, {weg}");
     }
 
     private static async Task Seitenfehler(Func<string, Task<Wert>> js)

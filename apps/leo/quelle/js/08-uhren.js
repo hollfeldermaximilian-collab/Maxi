@@ -199,10 +199,12 @@ async function tagesbericht({laut=true}={}){const{text,wetter:w}=await tagesText
 let berichtLauf=null;
 function tagBeginnt({leise}={}){if(auftaktDran(leise))return auftaktStart();if(auftaktOffen())return AUF.start||Promise.resolve();if(E.tagesbericht==='aus'||E.pause)return Promise.resolve();return berichtLauf??=Promise.all([mitteilungen,fristen,aufgaben,erinnerungen].map(l=>l.fertig)).then(()=>binnen(kalLauf,3e3)).then(()=>{if(berichtDa())return;
  const still=leise||E.tagesbericht!=='vorlesen'||!E.vorlesen||E.modus==='schlaf'||typeof istStumm==='function'&&istStumm()||belegt(jetzt(),new Date(Date.now()+6e4)).length>0;return tagesbericht({laut:!still})}).finally(()=>berichtLauf=null)}
+/* was in den nächsten zwei Stunden ansteht oder neu ist, in einem Satz */
+function kurzLage(){const n=eintraege(jetzt(),new Date(Date.now()+72e5)).find(e=>e.zeit&&e.art==='Termin'),m=mitteilungen.items.filter(v=>v.neu).length;return n?`${mitZeit(n)} steht als Nächstes an.`:m?m===1?'Eine Mitteilung ist neu.':`${m} Mitteilungen sind neu.`:''}
 /* nach längerer Abwesenheit kurz melden, mehr nicht */
 let zuletztDa=lies('da',Date.now());
-function wachGruss(){const weg=Date.now()-zuletztDa;zuletztDa=Date.now();leg('da',zuletztDa);vornLesen();kalLaden();if(!E.m.begruessung||weg<72e5||E.pause||E.modus==='schlaf'||berichtLauf||auftaktOffen()||!berichtDa()&&E.tagesbericht!=='aus'||typeof istStumm==='function'&&istStumm())return;const n=eintraege(jetzt(),new Date(Date.now()+72e5)).find(e=>e.zeit&&e.art==='Termin'),m=mitteilungen.items.filter(v=>v.neu).length;ansage(`${gruss()}${anrede()}. ${n?`${mitZeit(n)} steht als Nächstes an.`:m?m===1?'Eine Mitteilung ist neu.':`${m} Mitteilungen sind neu.`:'Alles ruhig, soweit ich sehe.'}`)}
+function wachGruss(){const weg=Date.now()-zuletztDa;zuletztDa=Date.now();leg('da',zuletztDa);vornLesen();kalLaden();if(!E.m.begruessung||weg<72e5||E.pause||E.modus==='schlaf'||berichtLauf||auftaktOffen()||!berichtDa()&&E.tagesbericht!=='aus'||typeof istStumm==='function'&&istStumm())return;ansage(`${gruss()}${anrede()}. ${kurzLage()||'Alles ruhig, soweit ich sehe.'}`)}
 beimStart(()=>{setTimeout(konflikteMelden,4500);setInterval(konflikteMelden,3e5);setInterval(()=>{zuletztDa=Date.now();leg('da',zuletztDa)},6e4);
- if(huelle)return huelle.an('tag.beginnt',d=>tagBeginnt(d||{}));
+ if(huelle)return huelle.an('tag.beginnt',d=>{if(!d?.leise)auftaktNeu(6e5);return tagBeginnt(d||{})});
  /* im Browser zählt das erste Öffnen des Tages, sobald Claude da ist */
  const los=()=>{let n=0;const u=setInterval(()=>{if(document.visibilityState==='hidden'||auftaktOffen()||!bereit&&++n<20)return;clearInterval(u);if(!zuege.length)tagBeginnt()},500)};los();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!berichtDa())los()})});

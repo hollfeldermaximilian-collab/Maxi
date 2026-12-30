@@ -1,10 +1,10 @@
 /* Nachgestellte Umgebung für die Browserprüfung: Claude, Stimme, Gehör, Dienste. Alles erfunden. */
 module.exports = opt => {
   const L = {}, H = {};
-  /* der Tagesbericht kommt in den Prüfungen nur, wenn opt.bericht gesetzt ist */
-  if (!opt.bericht) try { const e = localStorage.getItem('ion.einst'); if (e) { const v = JSON.parse(e); if (v.tagesbericht === undefined) localStorage.setItem('ion.einst', JSON.stringify({ ...v, tagesbericht: 'aus' })) } else localStorage.setItem('ion.einstellungen2', JSON.stringify({ ...JSON.parse(localStorage.getItem('ion.einstellungen2') || '{}'), tagesbericht: 'aus' })) } catch { }
-  /* ebenso der Auftakt: ohne opt.auftakt gilt er für heute als gezeigt */
-  if (!opt.auftakt) try { localStorage.setItem('ion.auftakt', '"9999-12-31"') } catch { }
+  /* Tagesbericht und Auftakt kommen in den Prüfungen nur mit opt.bericht und opt.auftakt */
+  { const zu = { ...(opt.bericht ? {} : { tagesbericht: 'aus' }), ...(opt.auftakt ? {} : { auftakt: false }) }; try { const e = localStorage.getItem('ion.einst'); if (e) localStorage.setItem('ion.einst', JSON.stringify({ ...zu, ...JSON.parse(e) })); else localStorage.setItem('ion.einstellungen2', JSON.stringify({ ...JSON.parse(localStorage.getItem('ion.einstellungen2') || '{}'), ...zu })) } catch { } }
+  /* tonZu: kein Ton, bevor jemand die Seite berührt hat, wie im echten Browser */
+  if (opt.tonZu) { const r = AudioContext.prototype.resume, s = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state'); let auf = false; for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => auf = true, true); AudioContext.prototype.resume = function () { return auf ? r.call(this) : new Promise(() => { }) }; Object.defineProperty(BaseAudioContext.prototype, 'state', { configurable: true, get() { return auf ? s.get.call(this) : 'suspended' } }); Object.defineProperty(navigator, 'userActivation', { get: () => ({ hasBeenActive: auf, isActive: auf }) }) }
   /* der offene Wetterdienst ist nachgestellt: ohne self.offenWetter(adresse) ist er nicht erreichbar */
   { const f = self.fetch; self.offenRufe = []; self.fetch = (u, o) => { if (!/open-meteo\.com/.test(u)) return f.call(self, u, o); offenRufe.push(String(u)); return self.offenWetter ? Promise.resolve(new Response(JSON.stringify(self.offenWetter(new URL(u))))) : Promise.reject(new TypeError('Failed to fetch')) } }
   /* Speicher im Konto: Dokumente, Abfragen und Abos wie im echten Betrachter */

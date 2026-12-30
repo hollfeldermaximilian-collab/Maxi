@@ -29,7 +29,7 @@ Grundsätze:
 | 17-verbindungen | was verbunden ist und wie man es verbindet |
 | 18-telefonat | Leo spricht mit jemand anderem |
 | 19-befehle | Sofortbefehle für Verbindungen, Protokoll, Vorlieben, Entscheidungen |
-| 20-auftakt | Hochfahren über den ganzen Bildschirm |
+| 20-auftakt | Hochfahren über den ganzen Bildschirm, bei jedem Öffnen; 20-auftakt-bild malt es |
 | 20-glas | Glas der Knöpfe und Felder |
 | 20-karten | was neben dem Hologramm erscheint: Karten zum Thema, Stichpunkte |
 | 21-akte | Profil, Projekte, Gewohnheiten, Schrägstrich-Befehle |
@@ -190,7 +190,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | hintergrund.sag (PC) | beliebiges Objekt | `{}`, geht an alle Hintergrundfenster |
 | tag.gemeldet | `{tag}` | `{ok}`, Tagesbericht für heute erledigt |
 
-Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}` (`grund:'sprache'` auch bei offenem Mikrofon: Die Sprache versteht das Gerät nicht), `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `ohr.ruf {rest?}` („Hey Leo“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `steuern.halt {grund:'esc'|'nutzer'}` (der Nutzer hat Maus oder Tastatur selbst benutzt, die Übernahme ist schon beendet), `ablage.neu {liste}`.
+Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}` (`grund:'sprache'` auch bei offenem Mikrofon: Die Sprache versteht das Gerät nicht), `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `fenster.auf` (das große Fenster geht neu auf, vorher war es zu oder klein: Der Auftakt läuft), `ohr.ruf {rest?}` („Hey Leo“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `steuern.halt {grund:'esc'|'nutzer'}` (der Nutzer hat Maus oder Tastatur selbst benutzt, die Übernahme ist schon beendet), `ablage.neu {liste}`.
 
 **Unterschiede auf dem PC** (`art:'windows'`, Quelltext in `nativ/Windows`). „(Mac)“ in der Tabelle heißt: nicht im Browser; alles davon außer `nachricht.lesen` und `telefon.auflegen` gibt es auch auf dem PC. Nicht angeboten, weil Windows es nicht hergibt oder es noch nicht gebaut ist: `kalender.*`, `kontakte.suchen`, `mail.*`, `nachricht.lesen`, `telefon.auflegen`, `kurzbefehl.starten`, `ort.lesen`, `papier.lesen` (PDF liest die Seite selbst) und `ohr.paket`. `telefon.anrufen` antwortet immer `tippen`, der Smartphone-Link will eine Bestätigung. `nachricht.senden` kennt nur `whatsapp`. Zusätzlich: `takt.warte {ms}`, `fenster.zieh`, `steuern.erlauben`.
 

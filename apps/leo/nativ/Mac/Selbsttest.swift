@@ -134,6 +134,7 @@ enum Selbsttest {
 
             l.fenster.zeige(.gross)
             punkt("Großes Fenster kommt", await warte(3) { l.fenster.gross.isVisible && !l.fenster.klein.isVisible })
+            await auftakt(l, s, js)
             try? await Task.sleep(for: .seconds(1.5))
             await bild(l, s, "gross")
             await klicks(l, js, zahlen)
@@ -169,6 +170,16 @@ enum Selbsttest {
             await fehler(js)
             schluss(l)
         }
+    }
+
+    /// Geht das große Fenster auf, fährt er hoch. Für die übrigen Prüfungen bleibt der Auftakt danach aus, ohne Begrüßung.
+    private static func auftakt(_ l: Leitung, _ s: Seite, _ js: (String) async -> Any?) async {
+        let warten = "const w=ms=>new Promise(r=>setTimeout(r,ms));"
+        let da = await js(warten + "for(let i=0;i<60&&!document.getElementById('auftakt');i++)await w(50);return !!document.getElementById('auftakt')") as? Bool == true
+        try? await Task.sleep(for: .seconds(5))
+        await bild(l, s, "auftakt")
+        let weg = await js(warten + "const b=document.body.dataset;b.z='hoert';await w(300);b.z='ruhe';document.getElementById('e-auftakt').click();for(let i=0;i<40&&document.getElementById('auftakt');i++)await w(50);return !document.getElementById('auftakt')") as? Bool == true
+        punkt("Beim Öffnen fährt er hoch und räumt danach auf", da && weg, "\(da), \(weg)")
     }
 
     /// PDF: Text kommt als Text, ein Scan als Bild, Kaputtes wird erkannt. Alles auf dem Gerät.
