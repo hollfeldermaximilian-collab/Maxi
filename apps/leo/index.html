@@ -6427,7 +6427,7 @@ ${l.map((m,i)=>`<mail nr="${i+1}" von="${m.name.replace(/["<>]/g,'')}" betreff="
  zuerst(new RegExp(`^(?:lösche?|streiche?|entferne?)(?: bitte)?(?: die| meine)? ?${VW} (?:zu |für |über |nach |zur |zum )*(.+)$`,'i'),m=>{const v=vorL.items.find(v=>fastGleich(v.frage,m[1])||v.frage.toLowerCase().includes(m[1].toLowerCase()));if(!v)return'Eine solche Antwortvorlage finde ich nicht.';merkGeloescht(vorL,v);vorL.loesche(v.id);notiere(v.frage,'Antwortvorlage','gelöscht');return`Gelöscht: „${v.frage}“.`});
  return{spaeher,berater,bediene,morgens,tafel,sammle,rate,vorlagen:vorL,rat:ratL,staende:spaehL,get post(){return P},set post(v){P=v}}})();
 /* Der lebendige Hintergrund auf dem PC: an, aus, Motive wechseln, dazu der Zustand von Leo für die Bilder. Gezeichnet wird er in wand.js. */
-const WAND=(()=>{
+{
  const da=()=>kannHuelle('hintergrund.setze'),MOTIV=[['das Hologramm',/hologramm|kern|kugel(?!n)/],['die Seide',/seide|wellen?|band|bänder|strom/],['die Erde',/erde|welt|globus|planet/],['das Gebirge',/gebirge|berge?|tal|landschaft/],['die Glaskugeln',/glas|kugeln|blasen/]];
  const nur=()=>huelle?.art==='mac'?'Den lebendigen Hintergrund gibt es bisher nur unter Windows.':`Den Bildschirmhintergrund ${ds('Ihres PCs','deines PCs')} kann nur meine eigene App für Windows ersetzen.`;
  let zuletzt='';const pegel=()=>B.z==='spricht'?stimmPegel()||0:B.z==='hoert'?ohrPegel()??0:0;
@@ -6447,8 +6447,7 @@ const WAND=(()=>{
   [new RegExp(`^(?:(?:mach|mache|schalte?|stelle?|dreh) ${BITTE})?${DER}${HG} ${BITTE}(an|ein|aus|ab|weg)(?:schalten|machen|stellen)?(?: bitte)?$|^(starte?|beende|stopp?e?|entferne?|zeige?|aktiviere?|deaktiviere?) ${BITTE}${DER}${HG}$`,'i'),m=>{const w=(m[1]||m[2]).toLowerCase();return stelle(!/^(?:aus|ab|weg|beende|stopp|entfern|deaktiv)/.test(w))}],
   [new RegExp(`^(?:(?:wechsle|wechsel|ändere?|tausche?|nimm|gib|mach|zeige?|ich (?:will|möchte|hätte gern)) ${BITTE})?(?:(?:den|die|das|einen?|ein|meinen?) )?(?:(?:nächste[rsn]?|andere[rsn]?|neue[rsn]?) )?${HG}(?: ${BITTE}(?:wechseln|ändern|tauschen|aus|haben))?(?: bitte)?$|^(?:nächstes|anderes|neues) motiv$|^(?:wechsle|wechsel|tausche?) ${BITTE}(?:das motiv|die motive)$`,'i'),(m,t)=>/wechs|änder|tausch|nächst|ander|neue/i.test(t)?wechsle():undefined],
   [new RegExp(`^(?:(?:mach|mache|nimm|stelle?|zeige?|leg|ich (?:will|möchte)) ${BITTE})?(?:(?:den|die|das) )?([a-zäöüß]+) (?:als|auf den|in den|im|auf dem) ${HG}(?: ${BITTE}(?:haben|sehen|legen))?$|^${HG} ([a-zäöüß]+)$`,'i'),m=>{const w=(m[1]||m[2]).toLowerCase(),a=ansichtWort(w);if(a&&/^(?:hell|weiß|dunkel|schwarz|blau)/.test(w)){E.ansicht=a;sichere();ansicht();if(da())sag(true);return'Erledigt.'}const n=MOTIV.findIndex(x=>x[1].test(w));return n<0?undefined:wechsle(n)}],
-  [new RegExp(`^(?:mach|mache|stelle?|färbe?) ${BITTE}(?:den )?${HG} ${BITTE}(hell|weiß|dunkel|schwarz|blau)$|^(?:einen? )?(hell|weiß|dunkl|schwarz|blau)er? ${HG}(?: bitte)?$`,'i'),m=>{E.ansicht=ansichtWort(m[1]||m[2]);sichere();ansicht();if(da())sag(true);return'Erledigt.'}]);
- return{da,stelle,wechsle,sag}})();
+  [new RegExp(`^(?:mach|mache|stelle?|färbe?) ${BITTE}(?:den )?${HG} ${BITTE}(hell|weiß|dunkel|schwarz|blau)$|^(?:einen? )?(hell|weiß|dunkl|schwarz|blau)er? ${HG}(?: bitte)?$`,'i'),m=>{E.ansicht=ansichtWort(m[1]||m[2]);sichere();ansicht();if(da())sag(true);return'Erledigt.'}]);}
 /* Bedienung */
 for(const[i,n]of Object.entries({zu:'weg2',rueck:'heim',kstumm:'stumm',kgross:'weit'}))$(i).append(icon(n));
 for(const[i,n]of Object.entries({foto:'kamerav',tippen:'tastaturv'}))$(i).firstElementChild.append(icon(n));

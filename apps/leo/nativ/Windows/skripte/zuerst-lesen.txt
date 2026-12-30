@@ -17,6 +17,9 @@ Beim ersten Start stellt Leo ein paar kurze Fragen: Start mit dem PC, Mikrofon, 
 API-Schlüssel) und Ihr Lied zum Hochfahren. Jede lässt sich überspringen. Stimme, Gehör und „Hey Leo“ liegen bei und arbeiten auf dem PC.
 Leo lädt nichts von selbst nach.
 
+Auf jedem Bildschirm läuft hinter den Symbolen ein eigenes bewegtes Motiv. „Wechsle den Hintergrund“ tauscht die Motive, „Hintergrund aus“
+schaltet sie ab, dann ist Ihr eigenes Bild wieder da. Beides steht auch in den Einstellungen.
+
 Hört Leo nichts: Windows-Einstellungen, „Datenschutz und Sicherheit“, „Mikrofon“, dort „Desktop-Apps den Zugriff erlauben“ einschalten.
 Entfernen: Windows-Einstellungen, „Apps“, „Installierte Apps“, Leo, „Deinstallieren“.
 Eine neue Testversion richten Sie genauso ein. Ihre Einstellungen bleiben.

@@ -49,7 +49,7 @@ public class ModellProben(ITestOutputHelper aus)
         }
     }
     [Fact]
-    public async Task HeyIonWecktUndDerBefehlKommtAn()
+    public async Task HeyLeoWecktUndDerBefehlKommtAn()
     {
         if (ordner is null) return;
         using var kern = Rufkern.Lade(Modellordner.Ruf(ordner));
