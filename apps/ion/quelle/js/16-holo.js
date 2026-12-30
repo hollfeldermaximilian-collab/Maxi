@@ -96,7 +96,7 @@ function holo(form,daten={},selbst){if(!holoDarf()||!FORM[form])return false;
  B.h=form;schildern(o);if(ruhig)zeichne();return true}
 function holoWeg(){const h=HOLO;kartenWeg();h.bau?.abort();h.bau=null;if(h.sache)h.sache={nr:h.sache.nr,form:''};if(!h.jetzt)return;h.jetzt=null;KERN.uhrBogen=null;KERN.bahnen=null;KERN.setze('',null);KERN.karte=[1,0,0,0];delete B.h;schildern();marken()}
 /* Drehung, Neigung und Nähe aus Grundhaltung und dem, was Finger oder Maus dazugetan haben */
-function haltung(o){const h=HOLO,K=KERN;if(o.karte){const e=h.nah*h.nah*(3-2*h.nah),g=Math.exp(Math.log(o.karte.zoom)*e);K.dreh=h.grund;K.neig=h.neig;K.karte=[g,g-(1-e),-klemm(o.karte.kipp+h.dy*.7,.05,1.25)*e,-h.dx*.8*e]}
+function haltung(o){const h=HOLO,K=KERN;if(o.karte){const e=h.nah*h.nah*(3-2*h.nah),g=Math.exp(Math.log(o.karte.zoom*(h.lupe||1))*e);K.dreh=h.grund;K.neig=h.neig;K.karte=[g,g-(1-e),-klemm(o.karte.kipp+h.dy*.7,.05,1.25)*e,-h.dx*.8*e]}
  else{K.dreh=h.grund+h.dx+(o.pendel?o.pendel*Math.sin(h.pz):0);K.neig=klemm(h.neig+h.dy,-1.45,1.45)}
  if(o.bahn)K.bahnen=o.bahn.map(([radius,nx,nz,v],i)=>({radius,nx:nx*T/360,nz:nz*T/360,ny:K.dreh,phase:K.t*v+i*2,laenge:Math.sign(v)*1.9,breite:7,hell:1.1*klemm(K.holo.w)*klemm(K.m*2-1),farbe:1}))}
 /* Namen, die an einem Punkt der Form hängen und mit ihr wandern */
