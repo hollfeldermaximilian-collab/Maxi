@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stellt die Dateien bereit, die „Hey Ion“ braucht. Braucht nur Python 3.8, kein Paket.
+"""Stellt die Dateien bereit, die „Hey Leo“ braucht. Braucht nur Python 3.8, kein Paket.
 
 python3 -I holen.py [Ziel] [--netz embedding_model.onnx]      Ziel: Vorgabe ist der Ordner aus/ neben dieser Datei
 
@@ -57,7 +57,7 @@ def summe(b):
 
 def packen(onnx, kopf):
     """Datei für ruf_laden(): Kennung, Fassung, Länge, Prüfsumme, Schwelle, Schwelle für unsichere Rufe, dann Netz und Kopf als 16-Bit-Kommazahlen"""
-    n = netz(onnx); neu = base64.b64decode(kopf.get('netz', '')); r = n[:len(n) - len(neu)] + neu + b''.join(base64.b64decode(kopf['werte'][k]) for k in TEILE)      # neu: die letzten Schichten, für „Hey Ion“ weitergelernt
+    n = netz(onnx); neu = base64.b64decode(kopf.get('netz', '')); r = n[:len(n) - len(neu)] + neu + b''.join(base64.b64decode(kopf['werte'][k]) for k in TEILE)      # neu: die letzten Schichten, für „Hey Leo“ weitergelernt
     return struct.pack('<4sIIIff', b'IONR', 3, len(r) + 24, summe(r), kopf['schwelle'], kopf['unsicher']) + r
 
 

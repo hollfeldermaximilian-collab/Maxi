@@ -22,11 +22,11 @@ public enum Rufwort {
         for i in z.indices.dropLast() where ".!?…".contains(z[i]) && z[i + 1].isWhitespace { if let r = rest(String(z[(i + 1)...])) { return r } }
         return nil
     }
-    /// Was sie noch daraus macht. Gilt nur, wenn der Baustein den Ruf schon gehört hat: „Hey Rio“ allein ist kein Ruf.
-    private static let verhoert = #"(?:\#(name)|lea|leah|leu|li|lee?|leh|lia|lyo|rio|neo|lilo|eo|io)"#
+    /// Was sie noch daraus macht. Gilt nur, wenn der Baustein den Ruf schon gehört hat: „Hey Lia“ allein ist kein Ruf.
+    private static let verhoert = #"(?:\#(name)|leu|li|lee?|leh|lia|lyo|eo|io)"#
     private static let irgendwo = try! NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}])(?:\(anrede)[\\s,.!]+\(verhoert)|\(kleb))(?![\\p{L}\\p{N}])[\\s,.!?:–-]*", options: [.caseInsensitive])
     /// So schreibt die Erkennung den Ruf, wenn sie ihn für ein einziges oder ein anderes Wort hält: „Heile, wie …“, „Helium …“.
-    private static let verklebt = try! NSRegularExpression(pattern: "^\\W*(?:\(name)|h(?:ei|e|ai)(?:le?|lle(?: er)?|li|lium|lia|lier|ligen|yo)|haile|tello|eyo|pilo|clio|kelia|(?:hey|hei|hej|hay)(?:[\\s,.!]+(?:lehn|leg|ja|du|oh?|theo|leon))?)(?![\\p{L}\\p{N}])[\\s,.!?:–-]*", options: [.caseInsensitive])
+    private static let verklebt = try! NSRegularExpression(pattern: "^\\W*(?:\(name)|h(?:ei|e|ai)(?:le?|lle(?: er)?|li|lium|lia|lier|ligen|yo)|haile|tello|eyo|pilo|clio|kelia|(?:hey|hei|hej|hay)(?:[\\s,.!]+(?:lehn|leg|ja|du|oh?))?)(?![\\p{L}\\p{N}])[\\s,.!?:–-]*", options: [.caseInsensitive])
 
     /// Steht der Ruf irgendwo im Text? Nur fragen, wenn schon feststeht, dass er gefallen ist oder sein könnte.
     public static func enthalten(_ text: String) -> Bool { irgendwo.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)) != nil }

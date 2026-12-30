@@ -1,7 +1,7 @@
-"""Künstliche Stimmen sprechen „Hey Ion“ und alles, was so ähnlich klingt.
-python -I erzeugen.py <Modellordner> <Zielordner> <ueben|wahl|pruefen> <positiv|anrede|hart|satz> <Stimme> <Anzahl> [Zufallszahl]
+"""Künstliche Stimmen sprechen „Hey Leo“ und alles, was so ähnlich klingt.
+python -I erzeugen.py <Modellordner> <Zielordner> <ueben|wahl|pruefen> <positiv|anrede|hart|nah|satz|wort> <Stimme> <Anzahl> [Zufallszahl]
 Ergebnis je Lauf: eine .npz mit Ton (16 kHz, 16 Bit, aneinandergehängt), Längen, Texten und Sprechern."""
-import sys, os, json, glob, random, numpy as np, onnxruntime as ort
+import sys, os, re, json, glob, random, numpy as np, onnxruntime as ort
 from scipy.signal import resample_poly
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import saetze as S
@@ -30,7 +30,7 @@ def ziehe(r, l):
 
 
 def rufwort(r):
-    return ziehe(r, S.HEY) + ziehe(r, S.TRENNER) + ziehe(r, S.ION)
+    return ziehe(r, S.HEY) + ziehe(r, S.TRENNER) + ziehe(r, S.LEO)
 
 
 FREMD = {'ç': 'ʃ', 'x': 'h', 'ʏ': 'ʊ', 'y': 'u', 'ø': 'ɜ', 'œ': 'ɜ', 'ʁ': 'ɹ', 'ɾ': 'ɹ', 'ɐ': 'ɚ', 'ɜ': 'ɚ'}
@@ -44,8 +44,10 @@ def laute(text, r):
             t = ziehe(r, S.HEY) + t[len(alt):]
     if 'John' in text or 'Johnny' in text:
         t = t.replace('dʒˈɔn', r.choice(['dʒˈɔn', 'dʒˈɒn', 'dʒˈɔn', 'ʒˈɔn', 'tʃˈɔn']))
-    if ' Ion' in ' ' + text:      # auch als falsches Beispiel alle Aussprachen von „Ion“
-        t = t.replace('ˈɪoːn', r.choice(['ˈɪoːn', 'ˈiːɔn', 'iˈoːn', 'ˈiːoːn', 'jˈoːn']), 1)
+    if re.search(r'\bLeo\b', text): t = t.replace('lˈeːoː', ziehe(r, S.LEO), 1)      # auch als falsches Beispiel alle Aussprachen von „Leo“, dazu die üblichen der Nachbarn
+    if re.search(r'\bLeon\b', text): t = t.replace('lˈeːɔn', r.choice(['lˈeːɔn', 'lˈeːɔn', 'lˈeːɔn', 'lˈeːoːn', 'lˈeɔn', 'leˈoːn', 'lˈeːən', 'lˈiːɔn']), 1)
+    if 'Leonie' in text: t = t.replace('lˈeːoːnˌiː', r.choice(['lˈeːoːnˌiː', 'leːoːnˈiː', 'lˈeːɔniː', 'leɔnˈiː', 'lˈeːoni']), 1)
+    if re.search(r'\b(Theo|Neo|Cleo|Deo|Rio|Mio)\b', text) and r.random() < .5: t = re.sub('(ˈeː|ˈɪ)oː', lambda m: r.choice(['ˈeːo', 'ˈeo', 'ˈiːoʊ'] if m[1] == 'ˈeː' else ['ˈiːo', 'ˈiːoː', 'ˈiːoʊ']), t, count=1)
     return t
 
 
@@ -53,11 +55,14 @@ class Piper:
     def __init__(self, ordner):
         p = [f for f in glob.glob(ordner + '/*.onnx')][0]
         self.c = json.load(open(p + '.json')); o = ort.SessionOptions(); o.intra_op_num_threads = 1; o.inter_op_num_threads = 1; o.log_severity_level = 3
-        self.n = ort.InferenceSession(p, o, providers=['CPUExecutionProvider']); self.rate = self.c['audio']['sample_rate']; self.englisch = self.c['espeak']['voice'].startswith('en')
+        self.n = ort.InferenceSession(p, o, providers=['CPUExecutionProvider']); self.rate = self.c['audio']['sample_rate']; v = self.c['espeak']['voice']; self.englisch, self.britisch = v.startswith('en'), v.startswith('en-gb')
 
     def __call__(self, t, sid, r, tempo):
         if self.englisch:
             for a, b in FREMD.items(): t = t.replace(a, b)
+            t = t.replace('oː', 'oʊ').replace('eː', 'eɪ' if self.britisch or r.random() < .7 else 'eː'); t = re.sub('ɔ(?=[ ,.!?]|$)', 'oʊ', t)      # langes o und e kennen sie nur als Zwielaut, sonst klingt „Leo“ wie „Lear“
+            if self.britisch: t = t.replace('oʊ', 'əʊ')
+        else: t = t.replace('heɪ', 'hɛɪ').replace('hˈeɪ', 'hˈɛɪ').replace('eɪ', 'eː')          # „eɪ“ kommt im Deutschen nicht vor: daraus machten diese Stimmen „hi“ oder „til“
         k = self.c['phoneme_id_map']; ids = [1, 0]
         for z in t:
             if z in k: ids += [k[z][0], 0]
@@ -88,6 +93,22 @@ class Sherpa:
         a = self.t.generate(text, g); return np.array(a.samples, np.float32), a.sample_rate
 
 
+TRAEGER = ['viː ɪst das vˈɛtɜ hˈɔøtə?', 'kˈanst duː miːɾ hˈɛlfən?', 'das ɪst ʃˈøːn.', 'nˈuːn ɡeːt ɛs vˈaɪtɜ.', 'dˈas vaːɾ ɡˈɛstɜn ˈaːbənt.']
+
+
+def im_satz(m, spr, sid, r, tempo):
+    """Kurze Rufe allein sprechen die deutschen Stimmen undeutlich, im Satz sauber. Deshalb folgt ein Satz, und an der Pause davor wird geschnitten; None, wenn keine zu finden ist."""
+    x, rate = m(spr.rstrip(' .,!?').replace(', ', ' ') + r.choice([', , , ', ', , , ', '. , . ', '! , , ']) + r.choice(TRAEGER), sid, r, tempo); k = rate // 100; n = len(x) // k
+    h = np.sqrt((x[:n * k].reshape(n, k) ** 2).mean(1)); leise = h < h.max() * .04; a = i = int(np.argmax(~leise)); i += 20
+    while i < min(n, a + 150):              # erste Pause ab 0,14 s (kürzere sind Verschlusslaute wie in „Leopold“), spätestens nach anderthalb Sekunden
+        if leise[i]:
+            j = i
+            while j < n and leise[j]: j += 1
+            if j - i >= 14: return x[max(0, a - 2) * k:(i + 2) * k], rate
+            i = j
+        i += 1
+
+
 def saeubern(x, rate):
     """auf 16 kHz, Stille an den Rändern weg, volle Lautstärke"""
     if rate != 16000:
@@ -103,8 +124,8 @@ def main(modelle, ziel, teil, art, name, zahl, samen=1):
     ordner, typ, ueben, pruefen, _ = STIMMEN[name]; sprecher = [s for s in ueben if wahlstimme(name, s)] if teil == 'wahl' else list(ueben if teil == 'ueben' else pruefen)
     if not sprecher: return print(name, 'hat hier keine Sprecher')
     r = random.Random(f'{samen}{teil}{art}{name}'); p = glob.glob(f'{modelle}/{ordner}/{ordner}')[0]; m = Piper(p) if typ == 'piper' else Sherpa(p, typ)
-    if teil != 'pruefen': hart, saetz, namen = S.HART, S.UNTERRICHT, S.NAMEN
-    else: hart, saetz, namen = S.HART_PRUEF + S.HART, S.UNTERRICHT_PRUEF, S.NAMEN_PRUEF + S.NAMEN
+    if teil != 'pruefen': hart, saetz, namen, nah = S.HART, S.UNTERRICHT, S.NAMEN, S.NAH
+    else: hart, saetz, namen, nah = S.HART_PRUEF + S.HART, S.UNTERRICHT_PRUEF, S.NAMEN_PRUEF + S.NAMEN, S.NAH_PRUEF
     ton, laenge, texte, wer, i = [], [], [], [], 0
     while len(ton) < zahl:
         sid = sprecher[i % len(sprecher)]; i += 1; tempo = r.uniform(.72, 1.35) if art == 'positiv' else r.uniform(.75, 1.25)
@@ -114,11 +135,11 @@ def main(modelle, ziel, teil, art, name, zahl, samen=1):
         elif art == 'anrede':         # Rufwort und Befehl in einem Atemzug
             b = r.choice(S.BEFEHLE); k = r.choice([', ', ', ', ' ', '. ', '! '])
             if typ != 'super': t = rufwort(r); spr = t + k + ipa(b) + '.'
-            else: t = r.choice(S.GESCHRIEBEN[:4] + S.GESCHRIEBEN[5:8]).rstrip('!?.'); spr = t + k + b
+            else: t = r.choice(S.GESCHRIEBEN[:6]).rstrip('!?.'); spr = t + k + b
         else:
-            t = r.choice(saetz) if art == 'satz' else 'hey ' + r.choice(namen) if r.random() < .42 else r.choice(hart)
+            z = r.random(); t = r.choice(saetz) if art == 'satz' else ('Leo' if z < .5 else r.choice(S.WORT) if z < .85 else r.choice(namen)) if art == 'wort' else ziehe(r, nah) if art == 'nah' or z < .33 else 'hey ' + r.choice(namen) if z < .6 else r.choice(hart)
             spr = laute(t, r) + r.choice(['', '.', '!', '?', ',']) if typ != 'super' else t[0].upper() + t[1:]
-        x = saeubern(*m(spr, sid, r, tempo))
+        kurz = typ == 'piper' and not m.englisch and art in ('positiv', 'hart', 'nah', 'wort') and (art == 'positiv' or not re.search('[,.!?] ', spr) and len(spr) < 26); q = im_satz(m, spr, sid, r, tempo) if kurz else m(spr, sid, r, tempo); x = saeubern(*q) if q else None
         if x is None or art == 'positiv' and not 4800 <= len(x) <= 28000: continue
         ton.append(x); laenge.append(len(x)); texte.append(t); wer.append(sid)
     os.makedirs(ziel, exist_ok=True); np.savez(f'{ziel}/{teil}-{art}-{name}-{samen}.npz', ton=np.concatenate(ton), laenge=np.array(laenge), texte=np.array(texte), wer=np.array(wer))

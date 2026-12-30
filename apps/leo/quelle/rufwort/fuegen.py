@@ -1,8 +1,12 @@
-"""Echte Stimmen: „Hey“ und „Ion“ (deutsch, dazu Esperanto „ion“, das genauso klingt) aus der freien Wortsammlung MSWC (CC BY 4.0)
-mit ähnlicher Tonhöhe zu einem Ruf fügen; „Hey“ + irgendein anderes Wort als Gegenprobe. Sprecher bleiben zwischen Üben und Prüfen getrennt.
+"""Echtes „Hey“ aus der freien Wortsammlung MSWC (CC BY 4.0) mit ähnlicher Tonhöhe vor ein zweites Wort fügen. „Leo“ kommt dort nur dreimal vor, zu wenig zum Üben:
+Rufe zum Üben sind echtes „Hey“ + künstliches „Leo“ (erzeugen.py, Art „wort“), Gegenproben ebenso echtes „Hey“ + künstliches „Leon“, „Theo“ … oder + irgendein echtes Wort.
+So kann das Modell nicht lernen, dass echte Stimmen nie rufen. Die drei echten „Leo“ dienen nur zum Prüfen. Sprecher bleiben zwischen Üben und Prüfen getrennt.
+Silben aus anderen Wörtern („Le“ aus „leben“ + „o“ aus „Otto“) und „Leon“ ohne n sind erprobt und verworfen: ein Hörer versteht dann nie oder fast nie „Leo“.
 python -I fuegen.py <Ordner daten>"""
-import sys, re, numpy as np
-R = 16000; D = sys.argv[1]
+import sys, os, re, numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+R = 16000; D = sys.argv[1] if len(sys.argv) > 1 else '.'
+NAH = '(leon|leonie|leone|leos|leonhard|theo|theos|neo|rio|galileo|mario|video|radio|studio|audio|ohio|lea|lion|leonardo|leopold)$'; MIT_L = '(le|lä|li|lo|la|lu|hal|heil|hel)'
 
 
 def lade(sprache):
@@ -15,6 +19,23 @@ def lade(sprache):
         if g is None or len(x) < R * .9: continue
         d = min(.95, g[1] - g[0]); m = len(x) / 2; a, b = int(max(0, m - d / 2 * R - .02 * R)), int(min(len(x), m + d / 2 * R + .02 * R)); aus.setdefault(w, []).append((x[a:b].astype(np.float32), int(z['wer'][i]) % 100, d))
     return aus
+
+
+def zufall():
+    """gesuchte Wörter der Zufallsauswahl, ohne die Stille drumherum: [(Ton, Sprecher, Wort)]"""
+    aus = []
+    for n in (0, 1):
+        z = np.load(f'{D}/mswc_dez-{n}.npz'); o = np.concatenate([[0], np.cumsum(z['laenge'])]); ton = z['ton']
+        for i, (w, s) in enumerate(zip(z['wort'], z['wer'])):
+            if re.match(f'{NAH}|{MIT_L}', str(w)):
+                x = ton[o[i]:o[i + 1]].astype(np.float32); l = np.nonzero(np.abs(x) > 40)[0]
+                if len(l) > 1600: aus.append((x[max(0, l[0] - 80):l[-1] + 80], int(s) % 100, str(w)))
+    return aus
+
+
+def kunst(teil):
+    """künstliche Einzelwörter: Rufname und andere"""
+    import reihen; L = [(x.astype(np.float32), t) for x, t, _ in reihen.kunst(D, teil, 'wort')]; return [x for x, t in L if t == 'Leo'], [(x, 0, t.lower()) for x, t in L if t != 'Leo']
 
 
 def f0(x):
@@ -50,22 +71,22 @@ def verbinden(r, a, b, fa, fb):
 
 
 def main():
-    r = np.random.default_rng(7); de, eo = lade('de'), lade('eo')
-    hey = [(x, s) for w in ('hei', 'hey') for x, s, d in de.get(w, []) if .12 < d < .8]
-    ion = [(x, s, 'ion') for x, s, d in de.get('ion', []) + eo.get('ion', []) if .15 < d] + [(x, s, 'jon') for x, s, d in de.get('jon', []) if d > .15]
-    andere = [(x, s, w) for w, l in de.items() if w not in ('hei', 'hey', 'ion', 'ionen', 'jon', 'ian', 'hallo') and not re.match('(ionen|ionis|iod|hei|hai)', w) for x, s, d in l]
-    namen = [(x, s, w) for x, s, w in andere if re.match('(john|jonas|johan|jan$|leon|marion|simon|jung|jeder|jemand|ihr|ein|er$|ich|in$|an$|und|ohne|schon|union|region|million|iron|neon|you|okay)', w)]
-    F = {}; hoehe = lambda x: F.setdefault(id(x), f0(x)); print('Hey', len(hey), 'Ion', len(ion), {w: sum(i[2] == w for i in ion) for w in set(i[2] for i in ion)}, 'andere', len(andere), 'ähnliche', len(namen))
-    for teil, von, bis, n, m in (('ueben', 0, 66, 3600, 4500), ('wahl', 66, 72, 200, 400), ('pruefen', 72, 100, 400, 800)):
-        h, i, a, b = ([e for e in L if von <= e[1] < bis] for L in (hey, ion, andere, namen)); print(teil, 'Hey', len(h), 'Ion', len(i), 'andere', len(a), len(b)); T, X = [], []
-        while len(T) < n:
-            p = h[r.integers(len(h))]; k = [i[j] for j in r.integers(0, len(i), 6)]; fp = hoehe(p[0]); q = min(k, key=lambda e: abs(np.log((hoehe(e[0]) or 1e3) / (fp or 150)))); T.append(verbinden(r, p[0], q[0], fp, hoehe(q[0]))); X.append('hey ' + q[2])
+    r = np.random.default_rng(7); de, eo = lade('de'), lade('eo'); Z = zufall(); F = {}; hoehe = lambda x: F.setdefault(id(x), f0(x)); hey = [(x, s) for w in ('hei', 'hey') for x, s, d in de.get(w, []) if .12 < d < .8]; echt = [x for x, _, w in Z if w == 'leo']
+    alle = [(x, s, w) for w, l in de.items() for x, s, d in l if not re.match('(hei|hey|hai|hallo)', w)] + Z + [(x, s, 'leon') for x, s, d in eo.get('leon', [])]
+    nah = [e for e in alle if re.match(NAH, e[2])]; mit_l = [e for e in alle if re.match(MIT_L, e[2]) and not re.match(NAH, e[2]) and e[2] != 'leo']; andere = [e for e in alle if e[2] in de and not re.match(NAH, e[2])]
+    for teil, von, bis, n, m in (('ueben', 0, 66, 3000, 4500), ('wahl', 66, 72, 200, 400), ('pruefen', 72, 100, 340, 800)):
+        h, A, W, B = ([e for e in L if von <= e[1] < bis] for L in (hey, nah, mit_l, andere)); leo, sonst = kunst(teil); print(teil, 'Hey', len(h), 'künstliche Leo', len(leo), 'künstliche andere', len(sonst), 'echte: nah', len(A), 'mit L', len(W), 'andere', len(B), flush=True); T, X = [], []
+
+        def passend(L, f, ton=lambda e: e):          # aus sechs das mit der ähnlichsten Höhe
+            return min((L[j] for j in r.integers(0, len(L), 6)), key=lambda e: abs(np.log((hoehe(ton(e)) or 1e3) / (f or 150))))
+        while len(T) < n: p = h[r.integers(len(h))][0]; f = hoehe(p); q = passend(leo, f); T.append(verbinden(r, p, q, f, hoehe(q))); X.append('hey leo')
+        for i in range(60 if teil == 'pruefen' else 0): p = h[r.integers(len(h))][0]; q = echt[i % len(echt)]; T.append(verbinden(r, p, q, hoehe(p), hoehe(q))); X.append('hey leo, beides echt')
         np.savez(f'{D}/echt-{teil}.npz', ton=np.concatenate(T), laenge=np.array([len(t) for t in T]), texte=np.array(X)); T, X = [], []
         while len(T) < m:
-            p = h[r.integers(len(h))]; L = b if r.random() < .75 else a; q = L[r.integers(len(L))]
-            if r.random() < .08: T.append((rand(eng(p[0])) / np.abs(p[0]).max() * 28000).astype(np.int16)); X.append('hey'); continue
-            T.append(verbinden(r, p[0], q[0], hoehe(p[0]), hoehe(q[0]))); X.append('hey ' + q[2])
+            p = h[r.integers(len(h))][0]; f = hoehe(p); z = r.random()
+            if z < .06: T.append((rand(eng(p)) / np.abs(p).max() * 28000).astype(np.int16)); X.append('hey'); continue
+            q = passend(sonst if z < .45 else A if z < .58 else W if z < .82 else B, f, lambda e: e[0]); T.append(verbinden(r, p, q[0], f, hoehe(q[0]))); X.append('hey ' + q[2] + ('' if z >= .45 else ' (künstlich)'))
         np.savez(f'{D}/hei-{teil}.npz', ton=np.concatenate(T), laenge=np.array([len(t) for t in T]), texte=np.array(X))
 
 
-main()
+if __name__ == '__main__': main()

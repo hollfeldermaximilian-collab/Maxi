@@ -1,4 +1,4 @@
-/* „Hey Ion“ im Browser. Dieselbe Datei läuft zweimal: im Tonfaden (nimmt das Mikrofon entgegen, hält die letzten Sekunden bereit)
+/* „Hey Leo“ im Browser. Dieselbe Datei läuft zweimal: im Tonfaden (nimmt das Mikrofon entgegen, hält die letzten Sekunden bereit)
    und als Arbeiter (rechnet mit ruf.wasm). Nichts davon verlässt das Gerät, nichts wird abgelegt. */
 if (typeof registerProcessor === 'function') registerProcessor('ion-ruf', class extends AudioWorkletProcessor {
   constructor() {

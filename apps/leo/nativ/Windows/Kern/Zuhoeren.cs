@@ -10,14 +10,14 @@ public static partial class Rufwort
     private const string name = @"(?:leo|lio|le[- ]o|leeo|leoh|léo|leos)";
     /// <summary>In einem Wort geschrieben: „Helio, wie spät …“</summary>
     private const string kleb = @"(?:(?:h(?:ey|ei|ay|ai|i|e|ä)|k(?:ey|ei|ay|e|a|y)|t(?:e|ay)|d(?:e|ay)|e|ei|ey|a|ä|ae|ay|pa)-?(?:leo|lio))";
-    /// <summary>Was sie noch daraus macht. Gilt nur, wenn der Baustein den Ruf schon gehört hat: „Hey Rio“ allein ist kein Ruf.</summary>
-    private const string verhoert = @"(?:" + name + @"|lea|leah|leu|li|lee?|leh|lia|lyo|rio|neo|lilo|eo|io)";
+    /// <summary>Was sie noch daraus macht. Gilt nur, wenn der Baustein den Ruf schon gehört hat: „Hey Lia“ allein ist kein Ruf.</summary>
+    private const string verhoert = @"(?:" + name + @"|leu|li|lee?|leh|lia|lyo|eo|io)";
     private const string ende = @"(?![\p{L}\p{N}])", danach = @"[\s,.!?:–-]*";
     private const RegexOptions wie = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
     [GeneratedRegex(@"^\W*(?:" + anrede + @"[\s,.!]+" + name + "|" + kleb + ")" + ende + danach, wie)] private static partial Regex Muster();
     [GeneratedRegex(@"(?<![\p{L}\p{N}])(?:" + anrede + @"[\s,.!]+" + verhoert + "|" + kleb + ")" + ende + danach, wie)] private static partial Regex Irgendwo();
     /// <summary>Hält sie den Ruf für ein einziges oder ein anderes Wort: „Heile, wie …“, „Helium …“.</summary>
-    [GeneratedRegex(@"^\W*(?:" + name + @"|h(?:ei|e|ai)(?:le?|lle(?: er)?|li|lium|lia|lier|ligen|yo)|haile|tello|eyo|pilo|clio|kelia|(?:hey|hei|hej|hay)(?:[\s,.!]+(?:lehn|leg|ja|du|oh?|theo|leon))?)" + ende + danach, wie)] private static partial Regex Verklebt();
+    [GeneratedRegex(@"^\W*(?:" + name + @"|h(?:ei|e|ai)(?:le?|lle(?: er)?|li|lium|lia|lier|ligen|yo)|haile|tello|eyo|pilo|clio|kelia|(?:hey|hei|hej|hay)(?:[\s,.!]+(?:lehn|leg|ja|du|oh?))?)" + ende + danach, wie)] private static partial Regex Verklebt();
     [GeneratedRegex(@"(?<![\p{L}\p{N}])(?:" + anrede + @"|ha+i?|he+[iy]?|hi+|" + verhoert + "|" + kleb + @")(?![\p{L}\p{N}])", wie)] private static partial Regex Anklang();
 
     /// <summary>Was nach dem Rufwort im selben Atemzug folgte (auch leer). <c>null</c>: Leo war nicht gemeint.</summary>

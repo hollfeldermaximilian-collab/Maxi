@@ -1,4 +1,4 @@
-"""Lernt den eigenen Kopf, der aus den Merkmalen von zwei Sekunden „Hey Ion“ heraushört, und misst ihn.
+"""Lernt den eigenen Kopf, der aus den Merkmalen von zwei Sekunden „Hey Leo“ heraushört, und misst ihn.
 python -I lernen.py <Arbeitsordner> lernen <Name> [Runden] [Samen]          Kopf allein, das Merkmalsnetz bleibt, wie es ist
 python -I lernen.py <Arbeitsordner> fein <Name> <Anfang> [Runden] [Samen]   Kopf und die letzten fünf Schichten des Merkmalsnetzes gemeinsam weiterlernen
 python -I lernen.py <Arbeitsordner> messen <Name,Name,…> <wahl|pruefen>     mehrere Namen: Mittel der Rohwerte
@@ -139,7 +139,7 @@ def zeile(th, ziel, m, ort, stimme, satz, art, nw, STR):
 
 
 def ausgeben(A, name, schwelle, unsicher, ziel):
-    z = np.load(f'{A}/daten/kopf-{name}.npz'); w = {k: np.asarray(z[k], np.float32) for k in TEILE}; w['ob'] = w['ob'] - float(schwelle); d = {'was': 'Kopf für „Hey Ion“, selbst gelernt mit lernen.py; Reihenfolge und Form siehe ruf.c', 'schwelle': .5, 'unsicher': round(1 / (1 + float(np.exp(float(schwelle) - float(unsicher)))), 4)}; roh = lambda v: np.asarray(v).astype('<f2').tobytes()
+    z = np.load(f'{A}/daten/kopf-{name}.npz'); w = {k: np.asarray(z[k], np.float32) for k in TEILE}; w['ob'] = w['ob'] - float(schwelle); d = {'was': 'Kopf für „Hey Leo“, selbst gelernt mit lernen.py; Reihenfolge und Form siehe ruf.c', 'schwelle': .5, 'unsicher': round(1 / (1 + float(np.exp(float(schwelle) - float(unsicher)))), 4)}; roh = lambda v: np.asarray(v).astype('<f2').tobytes()
     if 'c15' in z.files:                      # die mitgelernten Faltungen 15 bis 19 in der Reihenfolge der Datei: [Ausgang][Eingang][Nachbar], Versatz; der letzte Versatz steckt in mu
         w['mu'][:96] -= z['d19']; d['netz'] = base64.b64encode(b''.join(roh(z[f'c{l}'].reshape(3, 96, 96).transpose(2, 1, 0)) + (roh(z[f'd{l}']) if l < 19 else b'') for l in range(15, 20))).decode()
     d['werte'] = {k: base64.b64encode(roh(v)).decode() for k, v in w.items()}; json.dump(d, open(ziel, 'w', encoding='utf-8'), ensure_ascii=False, indent=0); print(os.path.getsize(ziel), 'Bytes')

@@ -16,9 +16,9 @@ public class HoerProben
         Assert.False(Rufwort.Enthalten("Die Aktion läuft, hey Leute"));
         Assert.False(Rufwort.Enthalten("Hey Leonie"));
         // Verhört zählt nur, wenn der Baustein den Ruf schon gehört hat.
-        Assert.True(Rufwort.Enthalten("Hey Rio, wie spät ist es"));
-        Assert.Null(Rufwort.ImText("Hey Rio, wie spät ist es"));
-        Assert.Equal("wie spät ist es", Rufwort.Ohne("Hey Rio, wie spät ist es"));
+        Assert.True(Rufwort.Enthalten("Hey Lia, wie spät ist es"));
+        Assert.Null(Rufwort.ImText("Hey Lia, wie spät ist es"));
+        Assert.Equal("wie spät ist es", Rufwort.Ohne("Hey Lia, wie spät ist es"));
     }
     [Fact]
     public void RufwortImText()

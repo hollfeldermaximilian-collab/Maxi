@@ -1,4 +1,4 @@
-/* Rechenkern für „Hey Ion“. Ablauf je 80 ms: Ton -> 8 Mel-Zeilen -> Merkmalsnetz (Google, Apache-2.0) -> 480 Zahlen -> eigener Kopf -> Wert.
+/* Rechenkern für „Hey Leo“. Ablauf je 80 ms: Ton -> 8 Mel-Zeilen -> Merkmalsnetz (Google, Apache-2.0) -> 480 Zahlen -> eigener Kopf -> Wert.
    Das Netz rechnet fortlaufend: jede Faltung merkt sich nur die letzten zwei Zeilen, nichts wird doppelt gerechnet. */
 #include "ruf.h"
 

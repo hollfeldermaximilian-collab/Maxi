@@ -9,7 +9,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import merkmale as M, mischen as Mi
 R = 16000; FENSTER = 16                       # so viele Merkmale (je 80 ms) sieht der Kopf auf einmal
 ORTE, ANTEIL = ['klar', 'zimmer', 'klasse', 'musik', 'laut'], [.3, .28, .16, .16, .10]
-ARTEN, GEWICHT = ['hart', 'hei', 'satz', 'worte', 'rede'], [.34, .26, .08, .16, .16]
+DEUTSCH = ('thorsten', 'gefuehle', 'eva', 'kerstin')
+ARTEN, GEWICHT = ['hart', 'hei', 'satz', 'worte', 'rede'], [.42, .26, .06, .12, .14]
 
 
 def stuecke(z):
@@ -44,7 +45,7 @@ def worte(D, teil, nr, gezielt=False):
     """echte Ausschnitte von je einer Sekunde, von vielen Leuten; harte Schnitte geglättet"""
     z = np.load(D + ('/mswc_de.npz' if gezielt else f'/mswc_dez-{nr % 2}.npz')); w = z['wer'] % 100; m = w >= 72 if teil == 'pruefen' else (w >= 66) & (w < 72) if teil == 'wahl' else w < 66; aus = []; k = np.linspace(0, 1, 400)
     for x, a, b in zip(stuecke(z), m, z['wort']):
-        if not a or str(b) in ('ion', 'jon', 'ian') or len(x) < 1600: continue
+        if not a or str(b) == 'leo' or len(x) < 1600: continue
         x = x.astype(np.float32); x[:400] *= k; x[-400:] *= k[::-1]; aus.append((x.astype(np.int16), str(b), 'echt'))
     return aus
 
@@ -52,8 +53,8 @@ def worte(D, teil, nr, gezielt=False):
 def gemisch(A, teil, gang, zahl=6000):
     D = A + '/daten'; g = int(gang); r = np.random.default_rng({'ueben': 100, 'wahl': 200, 'pruefen': 300}[teil] + g); t0 = time.time(); rede = reden(D, teil); ueben = teil == 'ueben'
     K = Mi.Klang(int(r.integers(1 << 30)), D + '/sc/_background_noise_', rede[:400], teil=teil == 'pruefen'); E = M.Merkmale(A + '/dl/embedding_model.onnx')
-    P = [e + (0,) for e in kunst(D, teil, 'positiv')] + [e + (1,) for e in kunst(D, teil, 'anrede')] + [e + (0,) for e in echte(D, teil)]; P = [P[i] for i in r.permutation(len(P))[:int(zahl)]]
-    N = {'hart': kunst(D, teil, 'hart'), 'hei': echte(D, teil, 'hei'), 'satz': kunst(D, teil, 'satz'), 'worte': worte(D, teil, g) + worte(D, teil, 0, True) * 2, 'rede': [(x, '', 'echt') for i, x in enumerate(rede) if teil == 'pruefen' or (i % 9 == 0) == (teil == 'wahl')]}
+    P = [e + (0,) for e in kunst(D, teil, 'positiv')] + [e + (1,) for e in kunst(D, teil, 'anrede')] + [e + (0,) for e in echte(D, teil)]; g_ = np.array([3. if s in DEUTSCH and z else 1. for _, _, s, z in P]) if ueben else np.ones(len(P)); P = [P[i] for i in np.argsort(r.exponential(size=len(P)) / g_)[:int(zahl)]]      # deutsche Stimmen mit angehängtem Befehl sind selten und der wichtigste Fall: dreifaches Gewicht
+    N = {'hart': kunst(D, teil, 'hart') + kunst(D, teil, 'nah'), 'hei': echte(D, teil, 'hei'), 'satz': kunst(D, teil, 'satz'), 'worte': worte(D, teil, g) + worte(D, teil, 0, True) * 2, 'rede': [(x, '', 'echt') for i, x in enumerate(rede) if teil == 'pruefen' or (i % 9 == 0) == (teil == 'wahl')]}
     ziel = np.array([w if N[a] else 0 for a, w in zip(ARTEN, GEWICHT)]); ziel /= ziel.sum(); stand = {a: 0 for a in ARTEN}; F = FENSTER + 20; X, G, V, O, L, strom, gut, neg, n = [], [], [], [], [], [], [], [], 0
 
     def naechstes(a):
@@ -69,7 +70,7 @@ def gemisch(A, teil, gang, zahl=6000):
             p = pause(); teile.append(np.zeros(p, np.float32)); pos += p; ruf = i < len(P) and not vorher and r.random() < .6; art = 'ruf' if ruf else ARTEN[r.choice(5, p=ziel)]
             if ruf: x, t, s, satz = P[i]; i += 1; x = x[:int(r.uniform(1.7, 3) * R)] if satz else x
             else: (x, t, s), satz = naechstes(art), 0
-            if ueben and r.random() < .45: x = Mi.verstimmen(r, x, r.uniform(.9, 1.22))
+            if ueben and r.random() < .6: x = Mi.verstimmen(r, x, r.uniform(.84, 1.26))      # wenige deutsche Stimmen, also mehr davon machen
             x = x.astype(np.float32); x *= 10 ** (r.uniform(-12, 0) / 20) * 8000 / (np.sqrt((x ** 2).mean()) + 1); teile.append(x); spanne.append((pos, pos + len(x), art, satz, t, s)); pos += len(x); vorher = ruf
         x = np.concatenate(teile); wo = np.zeros(len(x), bool)
         for a, b, *_ in spanne: wo[a:b] = True
