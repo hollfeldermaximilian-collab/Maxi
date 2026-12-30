@@ -20,6 +20,6 @@ if '--pruefe' in sys.argv:
              'hoere,taste,ohrPegel,stummSchalten,istStumm,bleibDran,gerufen,nurNutzer,bestenfrage,rangAus,sauber,merkEigen,get einmal(){return einmal},get einwurf(){return einwurf},get wach(){return wach},set wach(v){wach=v},'
              'get letzteUnterbrechung(){return letzteUnterbrechung},gesundMelden,get telefonat(){return telefonat},set telefonat(v){telefonat=v},get live(){return live},get leise(){return leise},setzFrei,rufOhr,ohrwerk,get ohr(){return ohr}};')
     # Oberflaeche (test/buehne.js)
-    innen += '\nObject.assign(self.__ion,{fensterZu,menue,holo,holoWeg,holoQuellen,HOLO,KERN,formSetzen,tagAnsicht,mitteilungen,toast,setz,geh,karte});'
+    innen += '\nObject.assign(self.__ion,{fensterZu,menue,holo,holoWeg,holoQuellen,HOLO,KERN,formSetzen,tagAnsicht,mitteilungen,toast,setz,geh,karte,neueAufgabe,fristen,WK,KK,seitenWeg,zeigTun,zeigTermine,zeigPost,zentrale});'
     (hier / 'test' / 'seite.html').write_text(seite(innen), encoding='utf-8')
 print(len((hier.parent / 'index.html').read_bytes()), 'Bytes')

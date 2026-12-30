@@ -179,7 +179,7 @@ function rufwortAn(){if(OHRAPP)return rufEin();if(!erkennung()||diktatLauf())ret
 function rufAngebot(){const n=lies('rufgefragt',0);if(OHRAPP||MOBIL||E.rufwort||ohrStumm||getippt||dialog||telefonat||mitschrift||n>1||Date.now()-lies('rufgefragtam',0)<864e5||!ohrwerk.da())return;leg('rufgefragt',n+1);leg('rufgefragtam',Date.now());
  setTimeout(()=>toast('Künftig genügt „Hey Ion“: Das Mikrofon bleibt offen, kein Ton verlässt das Gerät.','Einschalten',()=>{E.rufwort=true;sichere();zeigAlles();toast(rufEin())},2e4),900)}
 function rufwortAus(){if(OHRAPP)return stummSchalten(true,1);E.rufwort=false;wach=false;leg('einst',E);ohrPflege();zeigAlles();insel()}
-const blattWennNoetig=()=>{if('b'in B&&!['Aufgaben','Fristen','Finanzen','Heute'].includes(B.b))blatt()};
+const blattWennNoetig=()=>{if('b'in B&&!['Plan','Finanzen','Heute'].includes(B.b))blatt()};
 
 /* „Hey Ion“ am Satzanfang. Hinter „Hey“ großzügig bei Hörfehlern, sonst streng. */
 const RUFANLAUF='^(?:(?:äh+m*|hm+|ja|so|also|ach|na|gut|okay|ok|und)[,.!\\s]+){0,2}',RUFENDE='(?![\\wäöüß\'’-])[,.!?:\\s]*',RUFSTRENG='(?:iion|ion|i[- ]on|orion)';

@@ -85,7 +85,7 @@ const SACHLICH=/^(?:ding|land|wetterkarte|wirbel)$/;
 const holoDarf=()=>B.form!=='klein'&&!document.hidden&&E.modus!=='notfall';
 function schildern(o){const w=$('hwert'),z=$('hzeile'),r=$('hrang');w.textContent=o?.wert||'';z.textContent=o?.zeile||'';$('hschild').classList.toggle('mitte',!!o?.mitte);$('hschild').classList.toggle('lang',(o?.wert||'').length>12);r.replaceChildren();if(o?.rang){r.style.setProperty('--n',o.rang.length);r.append(...o.rang.map(p=>el('span',{},el('b',{text:(+p.wert).toLocaleString('de-DE',{maximumFractionDigits:2})}),el('small',{text:p.name}))));w.textContent=o.titel||'';$('hschild').classList.add('lang');z.textContent=[o.einheit,o.stand&&'Stand '+o.stand].filter(Boolean).join(', ')}}
 /* zeigt eine Form. „selbst“ heißt: aus der Antwort abgeleitet, nicht ausdrücklich gerufen */
-function holo(form,daten={},selbst){if(!holoDarf()||!FORM[form])return false;
+function holo(form,daten={},selbst){if(!holoDarf()||!FORM[form])return false;if(karteStatt(form,daten||{}))return true;
  /* steht die Sache schon da, um die es geht, bleibt sie auch beim Nachsehen stehen */
  if(form==='suche'&&HOLO.sache?.nr===nr&&HOLO.jetzt&&SACHLICH.test(HOLO.jetzt.form)){HOLO.aktiv=Date.now();return true}
  let o;try{o=FORM[form](daten||{})}catch(e){console.warn('Hologramm '+form+': '+e.message);return false}if(!o)return false;
@@ -166,7 +166,7 @@ function holoTakt(){const h=HOLO,z=B.z,n=Date.now();if(!holoDarf()){if(h.jetzt)h
  const m=buehneM,ta=h.jetzt?.greif?m&&m.scrollHeight>m.clientHeight+6?'pan-y':'none':'';if(h.ta!==ta)$('buehne').style.touchAction=h.ta=ta;
  /* was vor dieser Frage geschah, gehört nicht zu ihr */
  if(zug!==h.zug){h.zug=zug;h.basis=h.davor;h.wort='';h.fest=false;if(h.jetzt&&h.eigen!==nr&&h.sache?.nr!==nr)holoWeg();sacheZeigen()}h.davor=zuletzt?.zeit;
- if(zug&&!h.fest&&h.eigen!==nr&&z!=='denkt'&&!dolmetsch&&!mitschrift&&B.s==='gespraech'){const t=zug.u?.text||'';if(t&&t!==h.wort){h.wort=t;let a=holoZug(zug);if(a&&/^(?:zahl|liste|kalender|bild)$/.test(a[0])&&h.sache?.nr===nr&&h.sache.form)a=null;if(a){h.fest=true;h.bau?.abort();h.bau=null;holo(a[0],a[1],1)}else if(a===null)h.fest=true;if(h.fest&&!a)sacheZeigen()}}
+ if(zug&&!h.fest&&h.eigen!==nr&&z!=='denkt'&&!dolmetsch&&!mitschrift&&B.s==='gespraech'){const t=zug.u?.text||'';if(t&&t!==h.wort){h.wort=t;if(karteFuer(zug)){h.fest=true;h.bau?.abort();h.bau=null;if(h.jetzt&&!SACHLICH.test(h.jetzt.form))holoWeg();return}let a=holoZug(zug);if(a&&/^(?:zahl|liste|kalender|bild)$/.test(a[0])&&h.sache?.nr===nr&&h.sache.form)a=null;if(a){h.fest=true;h.bau?.abort();h.bau=null;holo(a[0],a[1],1)}else if(a===null)h.fest=true;if(h.fest&&!a)sacheZeigen()}}
  if(funde.length&&z!=='denkt'&&zug?.ich&&!h.karten.length&&h.quellNr!==nr&&zug.u?.text){h.quellNr=nr;holoQuellen(funde)}
  if(!h.jetzt)return;if(/denkt|spricht/.test(z)||h.fass!=null)h.aktiv=n;
  if(z==='hoert'&&live.trim()||B.s==='zentrale'&&n-h.aktiv>(SACHLICH.test(h.jetzt.form)?9e3:h.gerufen?6e3:1500))return holoWeg();
