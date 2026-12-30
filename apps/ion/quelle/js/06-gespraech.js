@@ -19,7 +19,7 @@ const person=(n,t)=>el('div',{class:'person'},n,el('small',{text:t}));
    FaceTime gehört nicht dazu, der Weg geht deshalb über den Chat. */
 const NACHR=/Macintosh/.test(UA);
 function rufKarte(k,weg,warten,o={}){const w=rufKlaeren(k,weg,warten,o);if(w.frage)return w.frage;k=w.k;/* ein neuer Anruf für sich hebt auf, was für den alten verabredet war */if(!o.reihe)rufReihe=null;if(!o.plan)rufPlan=null;letztePerson=k;letzterRuf={weg,zeit:Date.now(),k};leg('letzterRuf',{name:k.name,nummer:k.nummer,weg:weg||'',zeit:Date.now()});thema={zeit:Date.now(),f:r=>{const n=r.replace(/\s+auch$/i,'');return finde(n).length?mitPerson({name:n},x=>rufKarte(x,weg)):undefined}};
- /* der Notruf braucht immer Ihren eigenen Tipp */
+ /* der Notruf braucht immer einen eigenen Klick */
  if(/^11[02]$/.test(norm(k.nummer)))return rufTipp(k,weg,warten);if(teuer(k.nummer)){rufTipp(k,weg,1);return`${sagNummer(k.nummer)} ist eine kostenpflichtige Nummer. Geld gebe ich nicht aus, deshalb wähle ich sie nicht. Die Karte liegt bereit, falls Sie selbst tippen möchten.`}
  const los=()=>kannHuelle('telefon.anrufen')?rufApp(k,weg,o):rufTipp(k,weg,warten);return o.ok&&!imWerkzeug()&&stufe('anruf')!=='nie'?los():freigabe('anruf',{satz:`Soll ich ${k.name}${o.zusatz||''} anrufen?`,tun:los,nein:'Gut, kein Anruf.'})}
 function rufTipp(k,weg,warten){const n=norm(k.nummer),v=k.fest?null:vorgang('Anruf bei '+k.name,'Anruf'),u=()=>v?uebergib(v):notiere('Anruf bei '+k.name,'Anruf','übergeben, nicht bestätigt'),not=/^11[02]$/.test(n);holo('person',{name:k.name,art:'anruf'});
@@ -27,7 +27,7 @@ function rufTipp(k,weg,warten){const n=norm(k.nummer),v=k.fest?null:vorgang('Anr
  const w=/^facetime/.test(weg||'')?{text:NACHR?'Nachrichten öffnen':'WhatsApp öffnen',zeichen:'video',href:NACHR?'sms:'+n:'https://wa.me/'+wa(n)}:weg==='whatsapp'?{text:k.name+' in WhatsApp öffnen',zeichen:'rede',href:'https://wa.me/'+wa(n)}:{text:(not?n+' ':k.name+' ')+'anrufen',zeichen:'ruf',href:'tel:'+n};const auf=tat({...w,nach:u,sofort:!warten});
  if(not)return`${n} liegt bereit, bitte jetzt tippen. Sagen Sie, wo Sie sind, was passiert ist und wie viele Menschen betroffen sind. Legen Sie nicht zuerst auf.`;
  if(/^facetime/.test(weg||''))return NACHR?`FaceTime darf eine Webseite nicht selbst starten. Im Chat mit ${k.name} genügt oben das Kamerasymbol.`:`FaceTime gibt es auf diesem Gerät nicht. Im WhatsApp-Chat mit ${k.name} genügt oben das Kamerasymbol.`;
- if(weg==='whatsapp')return`WhatsApp-Anrufe lassen sich von außen nicht starten. Ich öffne den Chat mit ${k.name}, dort genügt ein Tipp auf den Hörer.`;
+ if(weg==='whatsapp')return`WhatsApp-Anrufe lassen sich von außen nicht starten. Ich öffne den Chat mit ${k.name}, dort genügt ein Klick auf den Hörer.`;
  return auf?`${k.name}. Ich öffne das Telefon, sonst genügt der Knopf unten.`:`${k.name} liegt bereit. Ein Klick genügt.`}
 /* findet die Person, fragt nach oder notiert die fehlende Nummer */
 function mitPerson(e,dann,ohne){if(e.nummer&&norm(e.nummer).length>2)return dann({name:e.name||sagNummer(e.nummer),nummer:e.nummer});if(/^(?:ihm|ihr|ihn|sie|er|ihnen|denen)$/i.test(e.name||'')&&letztePerson)return dann(letztePerson);const name=namen(ohneArtikel(e.name||''));if(!name)return fragText('An wen?',t=>mitPerson({name:t.replace(/^an\s+/i,'')},dann,ohne),1);
@@ -79,7 +79,7 @@ async function sichereDatei(name,daten){if(!ablage)return kopiere(daten);try{awa
 const utc=d=>d.toISOString().replace(/[-:]|\.\d+/g,'');
 const ics=l=>['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Ion//DE',...l.flatMap(e=>{const n=String(e.name).replace(/([\\,;])/g,'\\$1').replace(/\n/g,'\\n'),t=iso(e.d).replace(/-/g,'');return['BEGIN:VEVENT','UID:'+neueId()+'@ion','DTSTAMP:'+utc(new Date()),...(e.ganz?['DTSTART;VALUE=DATE:'+t]:['DTSTART:'+utc(e.d),'DTEND:'+utc(new Date(+e.d+(e.dauer||15)*6e4))]),'SUMMARY:'+n,...(e.ort?['LOCATION:'+String(e.ort).replace(/([\\,;])/g,'\\$1')]:[]),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+n,'TRIGGER:'+(e.ganz?'PT9H':`-PT${e.vor||0}M`),'END:VALARM','END:VEVENT']}),'END:VCALENDAR'].join('\r\n');
 const googleKal=e=>{const t=iso(e.d).replace(/-/g,''),b=e.ganz?`${t}/${iso(plusTage(e.d,1)).replace(/-/g,'')}`:`${utc(e.d)}/${utc(new Date(+e.d+(e.dauer||15)*6e4))}`;return`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(e.name)}&dates=${b}&location=${encodeURIComponent(e.ort||'')}`};
-/* legt den Weg in den Telefonkalender bereit: der klingelt auch, wenn Ion zu ist */
+/* legt den Weg in den Kalender bereit: der klingelt auch, wenn Ion zu ist */
 const kalenderTat=(e,text='In den Kalender')=>{const v=()=>notiere(e.name+' in den Kalender','Kalender','übergeben, nicht bestätigt');if(ablage)tat({text,zeichen:'kalender',klick:()=>{v();sichereDatei(dateiname(e.name)+'.ics',ics([e]))}});else tat({text:text.replace('den Kalender','Google Kalender'),zeichen:'kalender',href:googleKal(e),nach:v})};
 function terminAn(name,d,o={}){const zeit=o.zeit!==false,datum=iso(d)+(zeit?'T'+uhr(d):''),schon=fristen.items.find(v=>v.art==='Termin'&&v.datum===datum&&v.name.toLowerCase()===gross(name).toLowerCase());
  /* denselben Termin trägt er nicht doppelt ein, und zurücknehmen kann man nur, was eben erst entstand */

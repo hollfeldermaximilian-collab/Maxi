@@ -55,7 +55,7 @@ function zeigListen(){if(!B.z)return;kkNeu();SEITE.zeig();const t=offenT();if(!t
  const w={Modus:MODI[E.modus][0],Freigaben:'',Routinen:routinen.items.length||'',Team:TEAM.reduce((a,g)=>a+g[1].length,0)};for(const e of $('unter').querySelectorAll('[data-w]'))e.textContent=w[e.dataset.w]??'';
  $('ortsatz').textContent=`Gespeichert: ${ortSpeicher}. Ion legt nichts bei Dritten ab. Was Sie an WhatsApp, Mail oder Kalender übergeben, liegt danach dort.`}
 function zeigSysteme(){zeigZustand();if(offenT()!=='Verbindungen')return;
- /* erst was geht, dann was ein Tipp verbindet, dann was hier nicht geht */
+ /* erst was geht, dann was ein Klick verbindet, dann was hier nicht geht */
  const VL=verbindungsListe(),da=v=>/bereit|app/.test(v.stand),zV=v=>el('div',{class:da(v)||v.knopf?'':'fehlt'},el('span',{},v.name,v.text?el('small',{text:v.text}):null),v.knopf?el('button',{class:'taste'+(v.stand==='anmelden'?' haupt':''),text:v.knopf.text,on:{click:()=>v.knopf.tun()}}):el('span',{class:'wert'+(v.stand==='bereit'?' da2':''),text:da(v)?'Bereit':''}));
  $('l-systeme').replaceChildren(...[['Bereit',VL.filter(da)],['Verbinden',VL.filter(v=>!da(v)&&v.knopf)],[huelle?'Hier nicht möglich':'Nur in der App',VL.filter(v=>!da(v)&&!v.knopf)]].filter(g=>g[1].length).flatMap(([n,l])=>[h2(n),gr(...l.map(zV))]))}
 const exportiere=async()=>sichereDatei(`ion-daten-${iso(jetzt())}.json`,JSON.stringify({ion:await datenSicherung(),einstellungen:E},null,1));

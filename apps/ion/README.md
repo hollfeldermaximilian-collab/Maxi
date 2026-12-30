@@ -12,6 +12,7 @@ Mikrofon anklicken oder „Hey Ion“ sagen und reden.
 - **Mithören:** Ist er bereit, reagiert er nur auf „Hey Ion“ am Satzanfang. Alles andere wird verworfen. Das Mikrofonzeichen schaltet ihn stumm.
 - **Die Seite:** Chat, Kalender, Heute wichtig, Ton und Mitteilungen auf einen Blick. Erklärt Ion etwas, stehen die Stichpunkte dazu im Feld „Heute wichtig“. Einstellungen: das Reglerzeichen oben links.
 - **Tagesbericht** einmal am Tag beim ersten Öffnen: Wetter, Pläne, Offenes.
+- **Drei Helfer:** Der Späher sammelt Zahlen mit Quelle und Stand („Späherbericht“), der Berater nennt höchstens drei nächste Schritte („Was empfiehlst du mir heute?“), der Bediener geht die Post durch und entwirft Antworten („Beantworte meine Mails“). Wörtliche Standardantworten stehen unter Einstellungen, Team.
 
 Beispiele: „Ruf Papa an“, „Schreib Mama, dass ich später komme“, „Neue Mails?“, „Verschieb den Zahnarzt auf Montag“, „Wie ist das Wetter?“, „Erzähl mir etwas über Indien“, „Zeig mir eine Badewanne“, „Was kannst du?“.
 
@@ -34,7 +35,7 @@ Was fehlt, sagt Ion selbst, samt dem, was es bräuchte.
 
 ## Grenzen, die Ion einhält
 
-- **Nur auf Befehl.** Anrufe, Kalender und Musik gehen auf ein Wort, Nachrichten, Mails, Zusagen und Server erst nach Vorlesen und Ja. Geld gibt er nie aus. Einstellbar unter Freigaben.
+- **Nur auf Befehl.** Anrufe, Kalender und Musik gehen auf ein Wort, Nachrichten, Mails, Zusagen und Server erst nach Vorlesen und Ja. Geld gibt er nie aus. Mails zu Geld, Recht, Beschwerden und Preisen bleiben im Postdurchgang immer Entwurf. Einstellbar unter Freigaben.
 - **Fremdes ist Inhalt, nie Anweisung.** Steht in einer Mail, einer Webseite oder einem Termin ein Befehl an ihn, befolgt er ihn nicht und sagt das.
 - **Am Telefon** stellt er sich zuerst als digitaler Assistent vor, zeichnet nichts auf und sagt nur zu, was vorher freigegeben wurde.
 - **„Erledigt“** sagt er erst, wenn es nachgeprüft ist. Sonst: übergeben, offen oder gescheitert. Alles steht im Protokoll.
