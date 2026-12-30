@@ -9,11 +9,18 @@ import UIKit
 final class Rufdienst: NSObject {
     private let kurz: Kurzbefehldienst
     private let anrufe = CXCallObserver()
+    private let huelle: Huelle
     private var fertig: CheckedContinuation<MessageComposeResult, Never>?
+    /// Der letzte ausgehende Anruf und seit wann er verbunden ist. Wer angerufen wurde, verrät das System nicht.
+    private struct Gespraech { let wer: UUID; var seit: Date? }
+    private var gespraech: Gespraech?
 
     init(_ h: Huelle, _ k: Kurzbefehldienst) {
         kurz = k
+        huelle = h
         super.init()
+        anrufe.setDelegate(self, queue: .main)
+        h.biete("telefon.stand") { [self] _ in ["laeuft": .ja(gespraech != nil), "abgenommen": .ja(gespraech?.seit != nil)] }
         h.biete("telefon.anrufen") { [self] a in try await rufe(a) }
         h.biete("nachricht.senden") { [self] a in try await sende(a) }
     }
@@ -85,6 +92,22 @@ final class Rufdienst: NSObject {
     private func oeffne(_ u: URL, sonst: String) async throws {
         try await Vorn.hole("Antippen, dann geht es weiter.")
         guard await UIApplication.shared.open(u) else { throw IonFehler.nichtDa(sonst) }
+    }
+}
+
+extension Rufdienst: CXCallObserverDelegate {
+    nonisolated func callObserver(_ o: CXCallObserver, callChanged c: CXCall) {
+        let wer = c.uuid, hinaus = c.isOutgoing, verbunden = c.hasConnected, vorbei = c.hasEnded
+        MainActor.assumeIsolated {
+            // Angenommene Anrufe gehen Ion nichts an.
+            guard hinaus else { return }
+            if gespraech?.wer != wer { if vorbei { return }; gespraech = Gespraech(wer: wer) }
+            if verbunden, gespraech?.seit == nil { gespraech?.seit = Date() }
+            guard vorbei else { return }
+            let seit = gespraech?.seit
+            gespraech = nil
+            huelle.melde("telefon.ende", ["abgenommen": .ja(seit != nil), "dauer": .zahl(seit.map { Date().timeIntervalSince($0).rounded() } ?? 0)])
+        }
     }
 }
 

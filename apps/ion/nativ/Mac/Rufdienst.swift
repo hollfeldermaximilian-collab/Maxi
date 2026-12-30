@@ -11,6 +11,8 @@ final class Rufdienst {
     init(_ h: Huelle, _ f: Freigaben) {
         h.biete("telefon.anrufen") { a in try await Self.rufe(a) }
         h.biete("nachricht.senden") { a in try await Self.sende(a) }
+        h.biete("nachricht.lesen") { a in try await Self.lies(a) }
+        h.biete("telefon.auflegen") { _ in try await Self.legeAuf() }
         f.nimm("bedienung", stand: { Bedienung.erlaubt ? "erlaubt" : Merker.ja("gefragt.bedienung") ? "abgelehnt" : "offen" }, frage: {
             Merker.setze("gefragt.bedienung", true)
             Bedienung.frage()
@@ -44,29 +46,41 @@ final class Rufdienst {
 
     /// Das System fragt vor jedem Anruf nach. Ion drückt dort auf „Anrufen“ und prüft, ob danach ein Gespräch zum Auflegen da ist.
     private static func bestaetige() async -> Bool {
-        let wer = ["com.apple.FaceTime", "com.apple.mobilephone", "com.apple.FaceTime.FTConversationService", "com.apple.notificationcenterui", "com.apple.UserNotificationCenter"]
-        func knopf(_ namen: Set<String>) -> AXUIElement? {
-            for k in wer {
-                for p in NSRunningApplication.runningApplications(withBundleIdentifier: k) {
-                    if let e = Bedienung.finde(Bedienung.programm(p.processIdentifier), { e in
-                        Bedienung.text(e, kAXRoleAttribute) == kAXButtonRole && (namen.contains(Bedienung.text(e, kAXTitleAttribute).lowercased()) || namen.contains(Bedienung.text(e, kAXDescriptionAttribute).lowercased()))
-                    }) { return e }
-                }
-            }
-            return nil
-        }
         for _ in 0..<12 {
             try? await Task.sleep(for: .milliseconds(400))
             if let k = knopf(["anrufen", "call"]) {
                 guard Bedienung.druecke(k) else { return false }
                 for _ in 0..<10 {
                     try? await Task.sleep(for: .milliseconds(500))
-                    if knopf(["auflegen", "beenden", "anruf beenden", "end", "end call", "hang up"]) != nil { return true }
+                    if knopf(auflegen) != nil { return true }
                 }
                 return false
             }
         }
         return false
+    }
+
+    private static let auflegen: Set<String> = ["auflegen", "beenden", "anruf beenden", "end", "end call", "hang up"]
+    /// Ein Knopf in den Fenstern und Mitteilungen, mit denen macOS Anrufe zeigt.
+    private static func knopf(_ namen: Set<String>) -> AXUIElement? {
+        for k in ["com.apple.FaceTime", "com.apple.mobilephone", "com.apple.FaceTime.FTConversationService", "com.apple.notificationcenterui", "com.apple.UserNotificationCenter"] {
+            for p in NSRunningApplication.runningApplications(withBundleIdentifier: k) {
+                if let e = Bedienung.finde(Bedienung.programm(p.processIdentifier), { e in
+                    Bedienung.text(e, kAXRoleAttribute) == kAXButtonRole && (namen.contains(Bedienung.text(e, kAXTitleAttribute).lowercased()) || namen.contains(Bedienung.text(e, kAXDescriptionAttribute).lowercased()))
+                }) { return e }
+            }
+        }
+        return nil
+    }
+    /// „beendet“ gilt erst, wenn der Knopf zum Auflegen danach verschwunden ist.
+    private static func legeAuf() async throws -> Wert {
+        guard Bedienung.erlaubt else { throw IonFehler.nichtErlaubt("Dafür brauche ich die Bedienungshilfe.") }
+        guard let k = knopf(auflegen), Bedienung.druecke(k) else { throw IonFehler.nichtDa("Ich finde kein laufendes Gespräch.") }
+        for _ in 0..<6 {
+            try await Task.sleep(for: .milliseconds(400))
+            if knopf(auflegen) == nil { return ["stand": "beendet"] }
+        }
+        return ["stand": "offen"]
     }
 
     static let skripte = [("Nachrichten", nachrichten, anGespraech)]
@@ -146,6 +160,34 @@ final class Rufdienst {
         return "ja"
     end run
     """
+
+    // MARK: Lesen
+
+    private struct Zeile: Decodable { var nummer: String?, t: String?, b: String?, d: Double?, ich: Int? }
+    /// Eingegangene Nachrichten, nur auf Befehl und nur lesend. WhatsApp hat dafür keinen Weg.
+    private static func lies(_ a: Wert) async throws -> Wert {
+        let db = NSHomeDirectory() + "/Library/Messages/chat.db"
+        guard let h = FileHandle(forReadingAtPath: db) else {
+            throw IonFehler.nichtErlaubt("Dafür brauche ich den Festplattenvollzugriff. Er steht in den Systemeinstellungen unter Datenschutz und Sicherheit.")
+        }
+        try? h.close()
+        let anzahl = max(1, min(20, a["anzahl"].alsGanz ?? 5))
+        var wo = "m.is_from_me = 0 and m.associated_message_type = 0 and m.item_type = 0"
+        if let n = a.feld("nummer") {
+            let z = try Adressen.nummer(n).ziffern.filter(\.isNumber)
+            guard z.count > 3 else { throw IonFehler.fehler("Diese Nummer kenne ich nicht.") }
+            wo += " and h.id like '%\(z)'"
+        }
+        // Was seit zwei Wochen ungelesen liegt, ist keine Neuigkeit mehr.
+        if a["ungelesen"].alsJa == true { wo += " and m.is_read = 0 and m.date >= \(Int64((Date().timeIntervalSinceReferenceDate - 14 * 86400) * 1e9))" }
+        let frage = "select h.id as nummer, m.text as t, hex(m.attributedBody) as b, m.date as d, m.is_from_me as ich from message m left join handle h on h.ROWID = m.handle_id where \(wo) order by m.date desc limit \(anzahl);"
+        let aus = try await Programm.lauf("/usr/bin/sqlite3", ["-readonly", "-json", db, frage], frist: 8)
+        guard !aus.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return ["nachrichten": .liste([])] }
+        let l = try JSONDecoder().decode([Zeile].self, from: Data(aus.utf8))
+        return ["nachrichten": .liste(l.map { z in
+            ["nummer": .text(z.nummer ?? ""), "text": .text(String(Nachrichtentext.lesbar(z.t, z.b).prefix(600))), "zeit": .zahl(((z.d ?? 0) / 1e9 + Date.timeIntervalBetween1970AndReferenceDate) * 1000), "vonMir": .ja(z.ich == 1)]
+        })]
+    }
 
     /// Verlauf von Nachrichten, nur mit Festplattenvollzugriff lesbar; danach gefragt wird nicht. Liefert „verschickt|Fehler“, leer, solange nichts da ist, und nil ohne Zugriff.
     private static func verzeichnis(_ ziffern: String, _ seit: Date) async -> String? {

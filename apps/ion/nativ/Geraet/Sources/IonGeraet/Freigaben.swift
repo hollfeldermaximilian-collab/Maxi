@@ -33,7 +33,7 @@ public final class Freigaben {
     /// Öffnet die Einstellungen des Systems an der passenden Stelle.
     public static func oeffne(_ art: String) {
         #if os(macOS)
-        let schutz = ["mikrofon": "Microphone", "sprache": "SpeechRecognition", "kalender": "Calendars", "kontakte": "Contacts", "bildschirm": "ScreenCapture", "bedienung": "Accessibility", "standort": "LocationServices", "steuern": "Automation"]
+        let schutz = ["mikrofon": "Microphone", "sprache": "SpeechRecognition", "kalender": "Calendars", "kontakte": "Contacts", "bildschirm": "ScreenCapture", "bedienung": "Accessibility", "standort": "LocationServices", "steuern": "Automation", "festplatte": "AllFiles"]
         let t = art == "mitteilungen" ? "x-apple.systempreferences:com.apple.Notifications-Settings.extension" : "x-apple.systempreferences:com.apple.preference.security?Privacy_\(schutz[art] ?? "")"
         if let u = URL(string: t) { NSWorkspace.shared.open(u) }
         #else
