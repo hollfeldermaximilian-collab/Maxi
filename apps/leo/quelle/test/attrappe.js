@@ -30,6 +30,8 @@ module.exports = opt => {
   const sample = async (i, o = {}) => {
     /* bauPlan: dieser Text kommt Stück für Stück als Bauplan, alles andere antwortet wie gewohnt */
     if (/^Du entwirfst Hologramme/.test(i) && typeof self.bauEcht === 'function') return self.bauEcht(i, o);
+    /* kartenPlan: diese Zeilen zeichnet Claude auf die offene Karte */
+    if (/^Du zeichnest auf eine Landkarte/.test(i)) { if (self.kartenEcht) return self.kartenEcht(i, o); const t = self.kartenPlan || 'nichts', Z = t.split('\n'); (self.kartenfragen ??= []).push(i); for (let k = 1; k <= Z.length; k++) { if (o.signal?.aborted) throw { code: 'cancelled' }; o.onText?.({ text: Z.slice(0, k).join('\n') + '\n' }); await new Promise(r => setTimeout(r, 40)) } return { text: t } }
     if (/^Du entwirfst Hologramme/.test(i) && self.bauPlan) { (self.baufragen ??= []).push(i); const t = typeof self.bauPlan === 'function' ? self.bauPlan(i) : self.bauPlan, n = self.bauStueck || 12; for (let k = n; ; k += n) { if (o.signal?.aborted) throw { code: 'cancelled' }; o.onText?.({ text: t.slice(0, k) }); if (k >= t.length) break; await new Promise(r => setTimeout(r, self.bauTakt ?? 10)) } return { text: t } }
     /* der Blick aufs eigene Hologramm läuft ebenfalls nebenher: blickAntwort(n) sagt JA oder NEIN */
     if (/^Du prüfst ein Hologramm/.test(i)) { (self.blicke ??= []).push({ t: i.slice(0, 160), bild: o.images?.[0]?.size || 0 }); const n = self.blicke.length; if (self.blickDauer) await new Promise(r => setTimeout(r, self.blickDauer)); return { text: self.blickAntwort ? self.blickAntwort(n) : 'JA' } }

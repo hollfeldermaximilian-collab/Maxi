@@ -13,7 +13,8 @@ Leo ist eigener Code. Für Stimme, Gehör, Rufwort, Landkarten und Bilder wird F
 | [NAudio](https://github.com/naudio/NAudio) 2.2.1 (© Mark Heath) | MIT | Mikrofon und Lautsprecher in der PC-App |
 | [Interop.UIAutomationClient](https://www.nuget.org/packages/Interop.UIAutomationClient) 10.19041 (© 2019 Roman) | MIT | Beschreibung der Windows-Schnittstelle zum Ablesen von Fenstern, PC-App |
 | [WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2) und [.NET](https://github.com/dotnet/runtime) (© Microsoft Corporation) | WebView2: Lizenz im Paket (BSD-artig), .NET: MIT | zeigt die Seite und führt die PC-App aus |
-| [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), Landkarten | gemeinfrei | Umrisse und Hauptstädte der Länder (1:50 Mio.) und Grenzen der Bundesländer und Kantone von Deutschland, Österreich und der Schweiz (1:10 Mio.) für die Hologramme. Stark vereinfacht und eigens verpackt |
+| [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), Landkarten | gemeinfrei | Umrisse und Hauptstädte der Länder (1:50 Mio.) und Grenzen der Bundesländer und Kantone von Deutschland, Österreich und der Schweiz (1:10 Mio.) für die Hologramme. Dazu innere Grenzen von 194 Ländern, Flüsse, Seen, Orte, Gebirge, Gipfel und Fernstraßen Europas (1:10 Mio.) in `quelle/karten/daten.json`. Stark vereinfacht und eigens verpackt |
+| Landkreise in Deutschland: © GeoBasis-DE / [BKG](https://www.bkg.bund.de), Verwaltungsgebiete VG250 | [Datenlizenz Deutschland, Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0) | Grenzen und Namen der Kreise in `quelle/karten/daten.json`, vereinfacht und an den Rändern zusammengefügt |
 
 ## Bilder am Hologramm
 

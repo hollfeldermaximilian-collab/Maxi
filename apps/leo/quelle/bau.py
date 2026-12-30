@@ -13,8 +13,11 @@ assert '</script' not in js.lower()
 land = next(z for z in js.split('\n') if z.startswith('const LANDBOGEN='))
 js = js.replace(land + '\n', '', 1)
 wand = land + '\n' + lies('wand.js').strip()
+# Grenzen, Fluesse, Staedte: grosser Textblock am Ende der Seite, gelesen wird er erst, wenn eine Karte ihn braucht (js/16-karten.js).
+karten = lies('karten/daten.json').strip()
+assert '</' not in karten and '<!--' not in karten
 def seite(zusatz=''):
-    return lies('kopf.html').rstrip() + '\n<script>\n' + wand + '\n</script>\n<script>\nif(!self.__wand){\n' + js + zusatz + '\n}\n</script>' + '\n' + lies('hot.html').strip() + '\n'
+    return lies('kopf.html').rstrip() + '\n<script>\n' + wand + '\n</script>\n<script>\nif(!self.__wand){\n' + js + zusatz + '\n}\n</script>' + '\n<script type="application/json" id="kartendaten">' + karten + '</script>\n' + lies('hot.html').strip() + '\n'
 (hier.parent / 'index.html').write_text(seite(), encoding='utf-8')
 if '--pruefe' in sys.argv:
     innen = ('\nself.__ion={bord,bord1,klar,nachVorn,datumAus,dauerAus,frage,halt,LISTEN,E,B,sichere,hauptsatz,frageSatz,botschaft,sprechbar,satzEnden,geduld,'
