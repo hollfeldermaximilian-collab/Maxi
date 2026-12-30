@@ -6,7 +6,7 @@
    HAENDE.stelle()  worauf zuletzt gezeigt wurde · Flächen mit data-hand bekommen Griff und Bewegung der Hand als gewöhnliche Zeigerereignisse */
 Object.assign(PFADE,{hand:'M7.500 12.500V6.700a1.400 1.400 0 012.800 0V11M10.300 11V4.900a1.400 1.400 0 012.800 0V11M13.100 11V5.900a1.400 1.400 0 012.800 0v5.600M15.900 11.500V8.400a1.400 1.400 0 012.800 0V14c0 4-2.600 6.500-6.200 6.500-2.900 0-4.500-1.300-5.900-3.700l-2.300-4a1.400 1.400 0 012.300-1.500l.9 1.200',auge2:'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 14.800a2.800 2.800 0 100-5.600 2.800 2.800 0 000 5.600z'});
 const HAENDE=(()=>{
- const h=HOLO,K=KERN,regie=()=>h.hilf.REGIE;
+ const h=HOLO,K=KERN;
  const steht=()=>h.jetzt&&!h.karten.length&&K.form&&!/^(?:wirbel|suche|musik)$/.test(h.jetzt.form)&&B.form!=='klein'?h.jetzt:null;
  const gestalt=j=>K.gewandelt||(j?.form==='ding'?j.daten.gestalt:j?.form==='szene'?j.daten.g:null);
 
@@ -30,18 +30,10 @@ const HAENDE=(()=>{
   toast('Weggeworfen','Zurückholen',()=>hole(j));return true}
  function hole(j=h.letzte){if(!j)return false;clearTimeout(wurf);wurf=0;if(j.daten.haelt==='wurf')j.daten.haelt=false;const da=j.form==='szene'?SZENE.zeige(j.daten):holo(j.form,j.daten,1);if(da){h.zug=zug;h.basis=h.davor;h.fest=true;h.sache={nr,form:j.form}}return da}
 
- /* ---- Teile auseinander: Die Regie kennt die Teile einer Form und ihre Namen. Ohne sie wird nach Ort und Farbe getrennt, und das heißt dann auch so. ---- */
- let offen=null;
- function trenne(g,k=9){const n=g.orte.length/3,m=1400,P=[];for(let i=0;i<m;i++){const j=Math.floor((i+.5)*n/m)*3;P.push([g.orte[j],g.orte[j+1],g.orte[j+2],g.farben[j]*.9,g.farben[j+1]*.9,g.farben[j+2]*.9])}
-  const ab=(a,b)=>{let s=0;for(let i=0;i<6;i++)s+=(a[i]-b[i])**2;return s};let C=[P[0]];while(C.length<k){let b=P[0],w=-1;for(const p of P){const d=Math.min(...C.map(c=>ab(p,c)));if(d>w){w=d;b=p}}C.push([...b])}
-  for(let r=0;r<7;r++){const S=C.map(()=>[0,0,0,0,0,0,0]);for(const p of P){let b=0,w=9e9;C.forEach((c,i)=>{const d=ab(p,c);if(d<w){w=d;b=i}});for(let i=0;i<6;i++)S[b][i]+=p[i];S[b][6]++}C=C.map((c,i)=>S[i][6]?S[i].slice(0,6).map(v=>v/S[i][6]):c)}
-  const O=new Float32Array(g.orte);for(let i=0;i<n;i++){const j=i*3,p=[g.orte[j],g.orte[j+1],g.orte[j+2],g.farben[j]*.9,g.farben[j+1]*.9,g.farben[j+2]*.9];let b=0,w=9e9;for(let q=0;q<k;q++){const d=ab(p,C[q]);if(d<w){w=d;b=q}}for(let q=0;q<3;q++)O[j+q]=(g.orte[j+q]+C[b][q]*.8)*.68}
-  return{...g,orte:O}}
- const offenIst=()=>{const R=regie();return R?.stand?!!R.stand.u?.teile:!!offen&&offen.j===h.jetzt};
+ /* ---- Teile auseinander: Hand, Finger, Befehlsrad und Stimme gehen denselben Weg, die Regie kennt die Teile und ihre Namen ---- */
+ const offenIst=()=>!!REGIE.stand?.u?.teile;
  /* antwortet mit einem Satz oder '' */
- function teile(an=!offenIst()){const j=steht(),R=regie();if(!j)return'';h.aktiv=Date.now();if(R?.TU?.teile)return an===offenIst()?'':R.TU.teile(an)||'';
-  if(!an){if(offenIst()){K.nach(offen.g);if(j.daten.haelt==='teile')j.daten.haelt=false}offen=null;return'Wieder zusammengesetzt.'}
-  const g=gestalt(j);if(!g||j.karte)return'';if(offenIst())return'Es liegt schon auseinander.';if(j.form==='szene'&&!j.daten.haelt)j.daten.haelt='teile';offen={j,g};K.nach(trenne(g));return'Auseinandergezogen, getrennt nach Form und Farbe. Das sind nicht unbedingt die echten Bauteile.'}
+ function teile(an=!offenIst()){const j=steht();if(!j||j.karte||!gestalt(j)||an===offenIst())return'';h.aktiv=Date.now();return REGIE.TU.teile(an)||''}
 
  /* ---- Maus und Finger. Ziehen dreht schon (16-holo); hier kommen zwei Finger, Rad, Wurf und langes Drücken dazu. ---- */
  document.head.append(el('style',{text:`

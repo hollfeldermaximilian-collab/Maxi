@@ -31,7 +31,7 @@ internal sealed class Seite
     public static async Task<Seite> Baue(Huelle h, Form erst, string zusatz, Func<string?> lied)
     {
         // Vor der Brücke: Sie sagt der Seite, was es hier gibt.
-        if (Seitenlader.Auge(Path.Combine(Orte.Teile, "Seite"))) h.Biete("auge", static _ => Wert.O(("da", true)));
+        foreach (var was in new[] { "auge", "haende" }) if (Seitenlader.Liegt(Path.Combine(Orte.Teile, "Seite"), was)) h.Biete(was, static _ => Wert.O(("da", true)));
         h.Biete("kamera", static _ => { kameraBis = DateTime.UtcNow.AddSeconds(10); return Wert.Leer; });
         var u = await Umgebung();
         var s = new Seite(h, erst, u, await u.CreateCoreWebView2ControllerAsync(erst.Handle), lied);

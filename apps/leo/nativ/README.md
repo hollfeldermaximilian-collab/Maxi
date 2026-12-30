@@ -16,13 +16,14 @@ nativ/skripte/bauen.sh selbsttest    # eigene Prüffassung; sie fragt nichts, se
 
 Alles Erzeugte bleibt in `nativ/bau` und `nativ/fertig`.
 
-**Nichts wird ungefragt geladen.** Drei Dateien und der Ordner `auge` liegen nicht im Repo. Sie gehören nach `nativ/beilage` (oder in den Ordner, den `LEO_BEILAGE` nennt). Fehlt eine, nennt das Skript Adresse und Größe und hört auf. Nur mit `LEO_LADEN=ja` holt es sie selbst; so läuft es auf GitHub. Jede Datei wird an ihrer Prüfsumme erkannt.
+**Nichts wird ungefragt geladen.** Drei Dateien und die Ordner `auge` und `haende` liegen nicht im Repo. Sie gehören nach `nativ/beilage` (oder in den Ordner, den `LEO_BEILAGE` nennt). Fehlt eine, nennt das Skript Adresse und Größe und hört auf. Nur mit `LEO_LADEN=ja` holt es sie selbst; so läuft es auf GitHub. Jede Datei wird an ihrer Prüfsumme erkannt.
 
 | Datei | Größe | wofür |
 | --- | --- | --- |
 | `sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2` | 129 MB | Stimme |
 | `sherpa-onnx-v2.0.4-macos-shared-onnxruntime-static.xcframework.zip` | 20 MB | Rechenwerk der Stimme |
 | Ordner `auge` | 57 MB | Hologramme aus Bildern. Entsteht mit `python3 apps/leo/quelle/auge/hole.py apps/leo/nativ/beilage/auge` (braucht `numpy` und `onnx`, holt drei freie Bausteine) |
+| Ordner `haende` | 10 MB | Steuerung mit den Händen und dem Blick. Entsteht mit `python3 apps/leo/quelle/haende/hole.py apps/leo/nativ/beilage/haende` |
 | `embedding_model.onnx` | 1,3 MB | „Hey Leo“ |
 
 Vor dem ersten Öffnen in Xcode einmal `nativ/skripte/bausteine.sh` laufen lassen, sonst fehlt das Rechenwerk.

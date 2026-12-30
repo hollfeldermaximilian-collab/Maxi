@@ -18,7 +18,7 @@ halt() { print -r -- "FEHLER  $1"; ansage leo-testversion "Nicht geliefert: $1";
 
 # Liegt alles bei? Beim ersten Start soll nichts nachgeladen werden müssen.
 r=$app/Contents/Resources
-for f in Seite/index.html Seite/auge/{arbeiter.js,ort.js,inhalt.json,ort.wasm,frei.wasm,tiefe.wasm} Stimme/stimme.json Stimme/voice.bin Stimme/tts.json Stimme/unicode_indexer.bin Stimme/{duration_predictor,text_encoder,vector_estimator,vocoder}.int8.onnx ruf.bin; do
+for f in Seite/index.html Seite/auge/{arbeiter.js,ort.js,inhalt.json,ort.wasm,frei.wasm,tiefe.wasm} Seite/haende/{arbeiter.js,inhalt.json,werk.wasm,hand.wasm,kopf.wasm} Stimme/stimme.json Stimme/voice.bin Stimme/tts.json Stimme/unicode_indexer.bin Stimme/{duration_predictor,text_encoder,vector_estimator,vocoder}.int8.onnx ruf.bin; do
   [[ -s $r/$f ]] || halt "In der App fehlt $f."
 done
 bauarten=$(lipo -archs $app/Contents/MacOS/Leo)

@@ -78,7 +78,7 @@ const frage2=(text,f)=>frage(text,{f});
 function antworte(t,lauschen){if(t==null||t==='')return;wechsel();const n=nr;neueBitte('',{fertig:true});neuerZug('');tat();if(lauschen&&!frei)einmal=1;const M=strom=mundFuer(n,zug.u);letzteAntwort=t;$('ansage').textContent=t;M.ende(t)}
 
 /* Werkzeuge: Die Wirkung wartet, bis feststeht, dass der Satz zu Ende ist. Was einmal läuft, läuft zu Ende und wird nie zweimal angestoßen. */
-const NURLESEN=/^(?:im_netz_suchen|webseite_lesen|team_beauftragen|weiteres_werkzeug)$/;let waisen=0;const abgelegt=[];
+const NURLESEN=/^(?:im_netz_suchen|webseite_lesen|team_beauftragen|weiteres_(?:werkzeug|zeigen))$/;let waisen=0;const abgelegt=[];
 const hand=(w,L)=>NURLESEN.test(w.name)?w:{...w,async execute(i,c){
  while(L.nr===nr&&!L.zu&&(einwurf||!getippt&&Date.now()-letztesWort<900))await new Promise(r=>setTimeout(r,60));if(L.nr!==nr||L.zu)throw Error('Der Nutzer hat unterbrochen, das wurde nicht ausgeführt.');
  let r='';L.offen++;try{const roh=await w.execute(i,c);if(typeof roh==='string')r=roh;return roh}finally{L.offen--;const s=r.match(/„([\s\S]*)“/)?.[1]||r;

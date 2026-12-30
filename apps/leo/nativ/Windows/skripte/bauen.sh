@@ -12,7 +12,7 @@ cp -R ../../quelle bau/seite/quelle
 "$py" bau/seite/quelle/bau.py
 "$py" -I ../skripte/seite.py bau/seite/index.html ../schrift bau/Teile/Seite/index.html
 cp ../schrift/OFL.txt bau/Teile/Seite/Schrift-Lizenz.txt
-cp -R "${LEO_BEILAGE:-beilage}/auge" bau/Teile/Seite/auge
+for was in auge haende; do cp -R "${LEO_BEILAGE:-beilage}/$was" "bau/Teile/Seite/$was"; done
 cp ../../LIZENZEN.md bau/Teile/Lizenzen.txt
 # Die Aufnahme zum Hochfahren gehört nicht ins Repo. Liegt sie auf diesem Rechner, kommt sie mit.
 for klang in "${LEO_KLANG:-}" ../../klang/auftakt.mp3; do
@@ -29,7 +29,7 @@ for was; do
   cp bau/ruf.dll "$ziel/ruf.dll"
   cp -R bau/Teile "$ziel/Teile"
   rm -f -- "$ziel"/Teile/*/fertig
-  for f in Leo.exe ruf.dll sherpa-onnx-c-api.dll onnxruntime.dll WebView2Loader.dll Teile/{Seite/{index.html,auge/{arbeiter.js,ort.js,inhalt.json,ort.wasm,frei.wasm,tiefe.wasm}},Lizenzen.txt,ruf.bin,gehoer/{encoder,decoder,joiner}.onnx,gehoer/tokens.txt,stimme/{stimme.json,voice.bin,tts.json,unicode_indexer.bin,LICENSE,{duration_predictor,text_encoder,vector_estimator,vocoder}.int8.onnx}}; do
+  for f in Leo.exe ruf.dll sherpa-onnx-c-api.dll onnxruntime.dll WebView2Loader.dll Teile/{Seite/{index.html,auge/{arbeiter.js,ort.js,inhalt.json,ort.wasm,frei.wasm,tiefe.wasm},haende/{arbeiter.js,inhalt.json,werk.wasm,hand.wasm,kopf.wasm}},Lizenzen.txt,ruf.bin,gehoer/{encoder,decoder,joiner}.onnx,gehoer/tokens.txt,stimme/{stimme.json,voice.bin,tts.json,unicode_indexer.bin,LICENSE,{duration_predictor,text_encoder,vector_estimator,vocoder}.int8.onnx}}; do
     [[ -s $ziel/$f ]] || halt "In $ziel fehlt $f."
   done
   echo "gut     $ziel, $(du -sm "$ziel" | cut -f1) MB"

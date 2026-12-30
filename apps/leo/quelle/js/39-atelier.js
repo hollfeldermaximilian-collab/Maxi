@@ -80,7 +80,7 @@ const ATELIER=(()=>{const h=HOLO,K=KERN,LIN=Float32Array.from({length:256},(_,i)
  const wesenSatz=r=>r.gut?`${gross(r.name)}. Erfunden, aber aus echten Teilen.${r.aus.length?` ${gross(r.aus[0].name)} ließ sich nicht sauber formen.`:''}`:`Daraus wird nichts: ${r.aus.map(v=>`${v.name} (${v.grund})`).join(', ')}.`;
 
  /* ---- neue Bilder: nur Canva, nur nach Ja ---- */
- function canva(was){was=sauber(was,300);if(!verbunden('Canva'))return'Neue Bilder zeichnet hier nur Canva, und das ist nicht verbunden.';if(!was)return fragText('Was soll darauf zu sehen sein?',x=>canva(x));return fragJa('Canva zeichnet das neu, das kostet dort Guthaben. Soll ich?',()=>bildEntwurf(was+'. Keine echten Personen, keine Nachahmung bestehender Marken.'),'Dann nicht.',was)}
+ function canva(was){was=sauber(was,300);return was||!verbunden('Canva')?bildEntwurf(was+'. Keine echten Personen, keine Nachahmung bestehender Marken.'):fragText('Was soll darauf zu sehen sein?',x=>canva(x))}
 
  /* ---- Sätze ---- */
  const V='(?:(?:bitte|leo|und|jetzt|mal|kannst du|mir|zeig\\p{L}*|mach\\p{L}*|nimm|probier\\p{L}*|versuch\\p{L}*|färb\\p{L}*|es|das|ihn|sie|in|mit|den|die|eine?n?|davon|dazu|lieber)\\s+)*',re=s=>new RegExp(`^${V}${s}(?:\\s+(?:davon|dazu|bitte|an|aus|zeigen|probieren|ausprobieren|machen|haben|dafür))*$`,'iu');

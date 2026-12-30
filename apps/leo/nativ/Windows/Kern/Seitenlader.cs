@@ -9,10 +9,10 @@ public sealed class Seitenlader(string ordner, Func<string?> lied)
     /// <summary>Der Name führt nirgendwohin: Jede Anfrage dorthin beantwortet dieser Lader, ins Netz geht keine.</summary>
     public const string Herkunft = "https://ion.localhost", Start = Herkunft + "/index.html";
     private const string klang = "/klang/auftakt.mp3";
-    /// <summary>Das Auge rechnet aus einem Bild die Punkte eines Hologramms. Es läuft in einem eigenen Arbeiter und bekommt nur diese Dateien.</summary>
-    private static readonly Dictionary<string, string> auge = new() { ["arbeiter.js"] = "text/javascript", ["ort.js"] = "text/javascript", ["inhalt.json"] = "application/json", ["ort.wasm"] = "application/octet-stream", ["frei.wasm"] = "application/octet-stream", ["tiefe.wasm"] = "application/octet-stream" };
-    /// <summary>Nur wenn alle Teile beiliegen, bietet die Seite Hologramme aus Bildern an.</summary>
-    public static bool Auge(string ordner) => auge.Keys.All(n => File.Exists(Path.Combine(ordner, "auge", n)));
+    /// <summary>Was in eigenen Arbeitern rechnet, mit genau den Dateien, die es bekommt. Auge: Punkte eines Hologramms aus einem Bild. Haende: Hände und Kopf vor der Kamera.</summary>
+    private static readonly Dictionary<string, string[]> arbeiter = new() { ["auge"] = ["arbeiter.js", "ort.js", "inhalt.json", "ort.wasm", "frei.wasm", "tiefe.wasm"], ["haende"] = ["arbeiter.js", "inhalt.json", "werk.wasm", "hand.wasm", "kopf.wasm"] };
+    /// <summary>Nur wenn alle Teile beiliegen, bietet die Seite Hologramme aus Bildern oder die Steuerung mit den Händen an.</summary>
+    public static bool Liegt(string ordner, string was) => arbeiter[was].All(n => File.Exists(Path.Combine(ordner, was, n)));
 
     public sealed record Antwort(int Status, string Grund, byte[] Inhalt, IReadOnlyList<(string Name, string Wert)> Kopf)
     {
@@ -24,7 +24,7 @@ public sealed class Seitenlader(string ordner, Func<string?> lied)
     {
         if (!Uri.TryCreate(adresse, UriKind.Absolute, out var u) || u.GetLeftPart(UriPartial.Authority) != Herkunft) return Fehlt();
         if (u.AbsolutePath == klang) return Klang(range);
-        if (u.AbsolutePath.StartsWith("/auge/", StringComparison.Ordinal)) return Augenteil(u.AbsolutePath[6..]);
+        if (u.AbsolutePath.Split('/') is ["", var was, var teil] && arbeiter.TryGetValue(was, out var teile)) return Arbeiterteil(was, teil, teile);
         if (u.AbsolutePath is not ("/" or "/index.html")) return Fehlt();
         string seite;
         try { seite = File.ReadAllText(Path.Combine(ordner, "index.html"), Encoding.UTF8); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Fehlt(); }
@@ -36,11 +36,12 @@ public sealed class Seitenlader(string ordner, Func<string?> lied)
     }
 
     /// <summary>Der Arbeiter hat eigene, engere Regeln: Er rechnet nur und erreicht außer seinen Teilen nichts.</summary>
-    private Antwort Augenteil(string name)
+    private Antwort Arbeiterteil(string was, string name, string[] teile)
     {
-        if (!auge.TryGetValue(name, out var art)) return Fehlt();
+        if (!teile.Contains(name)) return Fehlt();
+        var art = Path.GetExtension(name) switch { ".js" => "text/javascript", ".json" => "application/json", _ => "application/octet-stream" };
         byte[] d;
-        try { d = File.ReadAllBytes(Path.Combine(ordner, "auge", name)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Fehlt(); }
+        try { d = File.ReadAllBytes(Path.Combine(ordner, was, name)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Fehlt(); }
         return new(200, "OK", d, [("Content-Type", art), ("Content-Length", d.Length.ToString()), ("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob: data:"), ("X-Content-Type-Options", "nosniff"), ("Cache-Control", "no-store")]);
     }
 

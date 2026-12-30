@@ -23,7 +23,7 @@ cp $hier/schrift/OFL.txt $ziel/Seite/Schrift-Lizenz.txt
 
 if [[ -f $hier/bau/bausteine/ruf/ruf.bin ]]; then cp $hier/bau/bausteine/ruf/ruf.bin $ziel/ruf.bin; else rm -f -- $ziel/ruf.bin; fi
 
-rsync -a --delete ${LEO_BEILAGE:-$hier/beilage}/auge/ $ziel/Seite/auge/
+for was in auge haende; do rsync -a --delete ${LEO_BEILAGE:-$hier/beilage}/$was/ $ziel/Seite/$was/; done
 
 # Die Aufnahme zum Hochfahren gehört nicht ins Repo. Liegt sie auf diesem Rechner, kommt sie mit: apps/leo/klang/auftakt.mp3 oder $LEO_KLANG.
 rm -rf -- $ziel/Seite/klang

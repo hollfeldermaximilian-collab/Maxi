@@ -17,7 +17,7 @@ async function neu(opt = {}, { frei, w = 1440, h = 900 } = {}) {
   await p.goto(seite); await pause(900)
 }
 const frage = (t, antwort, redet = 5000) => an(([t, a, r]) => { self.redet = r; self.langsam = 5; self.antwort = a; self.suchantwort = a; __ion.frage(t) }, [t, antwort, redet]);
-const letzte = () => an(() => { const a = anfragen.filter(a => Array.isArray(a.i)).at(-1); return a && { suche: a.suche, werkzeuge: a.werkzeuge || [], weitere: a.weitere, regeln: a.i[0].content } });
+const letzte = () => an(() => { const a = anfragen.filter(a => Array.isArray(a.i)).at(-1); return a && { suche: a.suche, werkzeuge: a.werkzeuge || [], weitere: a.weitere, zuGross: a.zuGross || [], regeln: a.i[0].content } });
 const PS = { verbunden: ['Parallel Search'] };
 const T = {
   /* wann Leo geradewegs nachsieht */
@@ -29,15 +29,16 @@ const T = {
   },
   /* höchstens so viele Werkzeuge, wie erlaubt sind, und keines geht verloren */
   async werkzeuge() {
-    await neu(PS); const muss = ['im_netz_suchen', 'hologramm', 'bilder_zeigen', 'webseite_lesen', 'weiteres_werkzeug'], alle = new Set;
+    await neu(PS); const muss = ['im_netz_suchen', 'hologramm', 'bilder_zeigen', 'webseite_lesen', 'weiteres_werkzeug', 'weiteres_zeigen'], alle = new Set;
     for (const [t, dabei] of [['Mir ist gerade langweilig, was hältst du vom Leben', []], ['Mir wäre etwas ruhige Musik recht, was meinst du', ['musik']], ['Es wäre schön, das Licht wäre gemütlicher und wärmer', ['haus']], ['Meine Stromrechnung ist bald fällig, denk bitte dran', ['frist_eintragen']], ['Hätte gern ein Logo für den Verein, entwirf mal eines', ['bild_entwerfen']], ['Wie steht es wohl um meinen Server Alpha', ['server_und_konten']]]) {
-      await an(() => { __ion.halt(); __ion.dialog = null; anfragen.length = 0 }); await frage(t, 'Gut.', 10); await pause(400); const l = await letzte(); if (!l) { ok('Anfrage: ' + t, false); continue } ok(`${l.werkzeuge.length} Werkzeuge: ${t}`, l.werkzeuge.length <= 16 && muss.every(n => l.werkzeuge.includes(n)), l.werkzeuge.join(', ')); ok('das passende ist dabei: ' + (dabei.join() || 'keines nötig'), dabei.every(n => l.werkzeuge.includes(n) || !l.weitere.includes(n)), l.weitere.join(', ')); [...l.werkzeuge, ...l.weitere].forEach(n => alle.add(n)); ok('nichts doppelt', !l.weitere.some(n => l.werkzeuge.includes(n)))
+      await an(() => { __ion.halt(); __ion.dialog = null; anfragen.length = 0 }); await frage(t, 'Gut.', 10); await pause(400); const l = await letzte(); if (!l) { ok('Anfrage: ' + t, false); continue } ok(`${l.werkzeuge.length} Werkzeuge: ${t}`, l.werkzeuge.length <= 16 && muss.every(n => l.werkzeuge.includes(n)), l.werkzeuge.join(', ')); ok('das passende ist dabei: ' + (dabei.join() || 'keines nötig'), dabei.every(n => l.werkzeuge.includes(n) || !l.weitere.includes(n)), l.weitere.join(', ')); [...l.werkzeuge, ...l.weitere].forEach(n => alle.add(n)); ok('nichts doppelt, nichts zu groß', !l.weitere.some(n => l.werkzeuge.includes(n)) && !l.zuGross.length, l.zuGross.join())
     }
     ok('alle Werkzeuge erreichbar', alle.size > 27, [...alle].join(', ')); ok('keine Regel verletzt', await an(() => !self.regelbruch), await an(() => String(self.regelbruch)));
     const l = await letzte(); ok('Regel: hat eine Websuche und sagt nie das Gegenteil', /Du hast eine Websuche/.test(l.regeln) && /Sag nie, du hättest keine/.test(l.regeln)); ok('Regel zum Satzbau', /SATZBAU: /.test(l.regeln)); ok('Regel zu rezeptfreien Mitteln', /Ibuprofen 400/.test(l.regeln) && /Packungsbeilage/.test(l.regeln)); ok('keine Zweifel am Hologramm', !/siehst du nicht/.test(l.regeln) && /HOLOGRAMM JETZT: /.test(l.regeln)); ok('Anweisung bleibt überschaubar', l.regeln.length < 12000, l.regeln.length);
     /* ein Werkzeug aus der zweiten Reihe wirkt genauso, und ein halber Aufruf bekommt gesagt, was fehlt */
     const W = async (n, e) => { await an(([n, e]) => { __ion.halt(); __ion.dialog = null; werkErgebnis = null; antwort = null; suchantwort = null; langsam = 1; redet = 10; werkzeug = [n, e]; __ion.frage('Bitte kümmere dich um diese Sache für mich, so wie besprochen') }, [n, e]); await warte(() => self.werkErgebnis != null, null, 5000); return an(() => String(werkErgebnis)) };
     let r = await W('weiteres_werkzeug', { werkzeug: 'projekt_gewohnheit', angaben: { art: 'projekt', name: 'Garten', naechster_schritt: 'Beete planen' } }); ok('zweite Reihe wirkt', /Garten/.test(r), r); r = await W('weiteres_werkzeug', { werkzeug: 'projekt_gewohnheit', angaben: '{"art":"projekt","name":"Zaun"}' }); ok('Angaben auch als Text', /Zaun/.test(r), r); r = await W('weiteres_werkzeug', { werkzeug: 'frist_eintragen', angaben: {} }); ok('sagt, was fehlt', /Es fehlt: .*Aufruf: frist_eintragen\{/.test(r), r); r = await W('weiteres_werkzeug', { werkzeug: 'gibt_es_nicht', angaben: {} }); ok('Unbekanntes wird abgewiesen', /gibt es nicht/.test(r), r);
+    /* Zahlen, Karten und Pläne haben ihr eigenes Sammelwerkzeug */ r = await W('weiteres_zeigen', { werkzeug: 'uhr_zeigen', angaben: { art: 'uhrzeit' } }); ok('auch das Zeigen aus der zweiten Reihe wirkt', r.length > 3 && !/Fehler|gibt es nicht/.test(r), r);
     await neu({ huelle: 'windows' }).catch(() => { }); await frage('Mir ist gerade langweilig, was hältst du vom Leben', 'Gut.', 10); await pause(500)
   },
   /* die Antwort kommt mit Quellen, und Bilder gehören dazu */

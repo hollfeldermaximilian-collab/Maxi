@@ -1,5 +1,5 @@
 /* Baukasten für alles, was in der Mitte steht und keine fotografierte Sache ist: Vergleich, Ablauf, Wissensnetz, Simulation, Zeitreise.
-   koennen({name,sagt,felder,pflicht,passt,da,tu})  eine neue Fähigkeit, die Claude rufen kann
+   koennen({name,sagt,felder,pflicht,passt,da,tu,alltag})  eine neue Fähigkeit, die Claude rufen kann; alltag: zeigt nichts in der Mitte
    zeigSzene({name,bau(N),lebt(t,dt,g),hz,schilder,tafel,regler,…})  Gestalt aus Daten oder Formeln, auf Wunsch bewegt
    punkteAuf(N,[{g,f,farbe,hell,normale}])  verteilt die Punkte auf Linien, Flächen und Körper
    tafel({titel,text,bilder,zeilen,punkte,legende,tabelle,quellen,stand,knoepfe})  das Feld rechts oben

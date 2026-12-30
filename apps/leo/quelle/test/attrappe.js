@@ -39,7 +39,7 @@ module.exports = opt => {
     if (/^(?:Der Ausschnitt|Das Bild) auf Schwarz soll/.test(i)) { (self.blicke ??= []).push({ t: i.slice(0, 160), bild: o.images?.[0]?.size || 0 }); const n = self.blicke.length; if (self.blickDauer) await new Promise(r => setTimeout(r, self.blickDauer)); return { text: self.blickAntwort ? self.blickAntwort(n) : '9: nichts' } }
     /* das Wahrzeichen eines Landes nennt sonst Claude */
     if (/^Das bekannteste Wahrzeichen von/.test(i)) return { text: self.wahrzeichen?.(i) ?? ({ Indien: 'Taj Mahal', Deutschland: 'Brandenburger Tor', Frankreich: 'Eiffelturm' }[i.match(/«(.*?)»/)?.[1]] || 'nichts') }
-    anfragen.push({ i, o: Object.keys(o), stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name), weitere: o.tools?.find(t => t.name === 'weiteres_werkzeug')?.inputSchema.properties.werkzeug.enum || [], suche: !!o.webSearch, zeit: performance.now() });
+    anfragen.push({ i, o: Object.keys(o), stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name), weitere: (o.tools || []).filter(t => /^weiteres_/.test(t.name)).flatMap(t => t.inputSchema.properties.werkzeug.enum), zuGross: (o.tools || []).filter(t => new TextEncoder().encode(JSON.stringify(t.inputSchema)).length > 4096 || t.description.length > 1024).map(t => t.name), suche: !!o.webSearch, zeit: performance.now() });
     if (self.sampleFehler) throw self.sampleFehler;
     if (self.sampleSperre) { const f = self.sampleSperre(i, o); if (f) throw f }
     /* dieselben Regeln wie die echte Schnittstelle: Was dort abgewiesen wird, darf hier nicht durchgehen */
@@ -52,7 +52,7 @@ module.exports = opt => {
     const f = typeof i === 'string' ? i : i.at(-1).content, w = n => o.tools?.find(t => t.name === n);
     let t = self.antwort || 'Davon rate ich ab, Sir. Falls Sie darauf bestehen: das schwierigste Thema zuerst, solange Sie noch ansprechbar sind.';
     if (o.webSearch) t = self.netzAntwort || self.suchantwort || 'Heute 4 bis 7 Grad, ab dem Nachmittag Regen. Ein Schirm wäre kein Zeichen von Schwäche.';
-    if (self.werkzeug && o.tools) { const [n, e] = self.werkzeug; self.werkzeug = null; try { self.werkErgebnis = await (w(n) ? w(n).execute(e, { signal: o.signal }) : w('weiteres_werkzeug').execute({ werkzeug: n, angaben: e }, { signal: o.signal })) } catch (q) { self.werkErgebnis = 'Fehler an Claude: ' + q.message } if (typeof self.werkErgebnis === 'string' && self.antwort == null) t = self.werkErgebnis }
+    if (self.werkzeug && o.tools) { const [n, e] = self.werkzeug; self.werkzeug = null; try { self.werkErgebnis = await (w(n) ? w(n).execute(e, { signal: o.signal }) : (o.tools.find(t => /^weiteres_/.test(t.name) && t.inputSchema.properties.werkzeug.enum.includes(n)) || w('weiteres_werkzeug')).execute({ werkzeug: n, angaben: e }, { signal: o.signal })) } catch (q) { self.werkErgebnis = 'Fehler an Claude: ' + q.message } if (typeof self.werkErgebnis === 'string' && self.antwort == null) t = self.werkErgebnis }
     if (/Übersetz|übersetz/.test(f) && self.uebersetzung) t = self.uebersetzung;
     if (o.webSearch && self.suchantwort) t = self.suchantwort; if (self.denkzeit) await new Promise(r => setTimeout(r, self.denkzeit)); let v = '';
     for (const s of self.inZeichen ? t.match(/[\s\S]{1,3}/g) : t.split(/(?<= )/)) { if (o.signal?.aborted) throw { code: 'cancelled' }; v += s; o.onText?.({ text: v, delta: s }); await new Promise(r => setTimeout(r, self.langsam ?? 6)) }

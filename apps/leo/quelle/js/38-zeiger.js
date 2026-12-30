@@ -57,19 +57,19 @@ text: die Wörter, wie sie dastehen. name: was die Zeichnung darstellt, höchste
  zuerst(/^(?:(?:lösch\p{L}*|mach|wisch\p{L}*) (?:es |das |alles )?(?:weg|leer|ab)?|leeren|noch ?mal(?: von vorn)?)$/iu,()=>{if(!S)return;S.Z.length=0;S.male();return'Leer.'});
 
  /* ---- Befehlsrad ---- */
- let R=null;const regie=()=>h.hilf.REGIE,/* eine neue Antwort räumt sonst die Form weg, um die es gerade ging */sagt=t=>t?.then?t.then(sagt):t&&(h.jetzt?holoSag(t):antworte(t));
- /* text, zeichen, da: geht das gerade mit dieser Form?, tu */
+ let R=null;const /* eine neue Antwort räumt sonst die Form weg, um die es gerade ging */sagt=t=>t?.then?t.then(sagt):t&&(h.jetzt?holoSag(t):antworte(t));
+ /* text, zeichen, da: geht das gerade mit dieser Form?, tu, breit: nur wo Platz ist */
  const WAHL=[
   {text:'Was ist das?',zeichen:'suche',da:()=>kannSehen()||!!h.jetzt?.karte,tu:(x,y)=>wasIst(x,y).then(sagt)},
   {text:()=>H.offen()?'Zusammen':'Auseinander',zeichen:'teile1',da:j=>!j.karte&&!!H.gestalt(j),tu:()=>sagt(H.teile())},
   {text:()=>H.mass>1.05?'Wieder normal':'Größer',zeichen:'plus1',da:()=>true,tu:()=>{H.groesse(H.mass>1.05?1:h.jetzt.karte?2:1.5)}},
-  {text:'Röntgenblick',zeichen:'auge2',da:j=>!!regie()?.befehl&&!j.karte&&!!H.gestalt(j),tu:()=>sagt(regie().befehl('Röntgenblick'))},
+  {text:'Röntgenblick',zeichen:'auge2',da:j=>!j.karte&&!!H.gestalt(j),tu:()=>sagt(REGIE.befehl('Röntgenblick'))},
   {text:'Farben',zeichen:'palette1',da:j=>!!h.hilf.ATELIER?.farbenGehen(j),tu:()=>sagt(h.hilf.ATELIER.palette())},
-  {text:'Clip',zeichen:'video',da:()=>typeof MediaRecorder==='function'&&!WERFER.clipLauf&&(!huelle||kannHuelle('datei.binaer')),tu:()=>sagt(WERFER.clip())},
+  {text:'Clip',zeichen:'video',breit:1,da:()=>typeof MediaRecorder==='function'&&!WERFER.clipLauf&&(!huelle||kannHuelle('datei.binaer')),tu:()=>sagt(WERFER.clip())},
   {text:'Zweites Fenster',zeichen:'fenster2',da:()=>!huelle&&!MOBIL&&innerWidth>=1000&&!WERFER.offen,tu:()=>sagt(WERFER.auf('normal'))},
-  {text:'An den Rand',zeichen:'rand1',da:j=>!!regie()?.befehl&&!j.karte&&!!H.gestalt(j),tu:()=>sagt(regie().befehl('Stell es an den Rand'))},
+  {text:'An den Rand',zeichen:'rand1',breit:1,da:j=>!j.karte&&!!H.gestalt(j),tu:()=>sagt(REGIE.befehl('Stell es an den Rand'))},
   {text:'Wegwerfen',zeichen:'weg2',da:()=>true,tu:()=>H.wirf(1,-.2)}];
- function rad(x=K.x,y=K.y){const j=H.steht();if(!j||S)return false;radWeg();const L=WAHL.filter(w=>w.da(j)).slice(0,8),n=L.length,eng=innerWidth<1000,b=eng&&innerHeight<560?78:88,ho=b*.95,rx=klemm(K.r*1.16,96,Math.max(96,innerWidth/2-b/2-6)),ry=klemm(K.r*1.16,92,Math.max(92,innerHeight/2-ho/2-10)),cx=klemm(K.x,rx+b/2+4,innerWidth-rx-b/2-4),cy=klemm(K.y,ry+ho/2+6,innerHeight-ry-ho/2-6),e=el('div',{id:'hrad','data-hand':'',role:'menu','aria-label':'Was tun damit?',style:`--rx:${cx}px;--ry:${cy}px`}),vorher=document.activeElement,seit=Date.now();
+ function rad(x=K.x,y=K.y){const j=H.steht();if(!j||S)return false;radWeg();const eng=innerWidth<1000,L=WAHL.filter(w=>!(eng&&w.breit)&&w.da(j)).slice(0,8),n=L.length,b=eng&&innerHeight<560?78:88,ho=b*.95,rx=klemm(K.r*1.16,96,Math.max(96,innerWidth/2-b/2-6)),ry=klemm(K.r*1.16,92,Math.max(92,innerHeight/2-ho/2-10)),cx=klemm(K.x,rx+b/2+4,innerWidth-rx-b/2-4),cy=klemm(K.y,ry+ho/2+6,innerHeight-ry-ho/2-6),e=el('div',{id:'hrad','data-hand':'',role:'menu','aria-label':'Was tun damit?',style:`--rx:${cx}px;--ry:${cy}px`}),vorher=document.activeElement,seit=Date.now();
   L.forEach((w,i)=>{const a=-Math.PI/2+i/n*T,t=typeof w.text==='function'?w.text():w.text,k=el('button',{type:'button',role:'menuitem',style:`transform:translate(${Math.round(cx-b/2)}px,${Math.round(cy-ho/2)}px);--tx:${Math.round(Math.cos(a)*rx)}px;--ty:${Math.round(Math.sin(a)*ry)}px`},el('i',{},icon(w.zeichen)),el('span',{text:t}));k.addEventListener('click',()=>{radWeg();if(h.jetzt===j)w.tu(x,y)});e.append(k)});
   const K1=[...e.children],taste1=ev=>{const i=K1.indexOf(document.activeElement),s={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[ev.key];if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();radWeg()}else if(s){ev.preventDefault();ev.stopPropagation();K1[(i+s+n)%n].focus()}else if(ev.key==='Tab')radWeg()},
   /* gedrückt halten, zum Feld ziehen, loslassen geht auch */los=ev=>{const z=document.elementFromPoint(ev.clientX,ev.clientY)?.closest?.('#hrad button');if(Date.now()-seit<350&&!z)return;if(z&&R?.erst){z.click()}R&&(R.erst=false)};
