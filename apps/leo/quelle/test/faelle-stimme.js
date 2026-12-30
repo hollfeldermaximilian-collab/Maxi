@@ -70,7 +70,7 @@ module.exports = [
   ['Das Kfz und zwei Lkw stehen dort.', 'Das Kah-Eff-Zett und zwei Ell-Kah-Weh stehen dort.'],
   ['Die MP3 dauert 3:20 Minuten.', 'Die Emm-Peh drei dauert drei Minuten und zwanzig Sekunden.', 'Die MP3 dauert 3 Minuten und 20 Sekunden.'],
   ['Ist das OK?', 'Ist das Okay?'],
-  ['Wen soll ich anrufen?', 'Wehn darf ich anrufen?'],
+  ['Wen soll ich anrufen?', 'Wehn soll ich anrufen?'],
   ['WhatsApp, Spotify und iCloud laufen.', 'WhatsApp, Spotify und iCloud laufen.'],
   ['Schreiben Sie an info@beispiel.de.', 'Schreiben Sie an info ät beispiel Punkt de.', 'Schreiben Sie an info ät beispiel Punkt de.'],
   ['Mehr unter https://www.beispiel.de/seite?x=1 im Netz.', 'Mehr unter beispiel Punkt de im Netz.', 'Mehr unter beispiel Punkt de im Netz.'],
