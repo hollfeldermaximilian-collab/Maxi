@@ -2,7 +2,7 @@
    koennen({name,sagt,felder,pflicht,passt,da,tu})  eine neue Fähigkeit, die Claude rufen kann
    zeigSzene({name,bau(N),lebt(t,dt,g),hz,schilder,tafel,regler,…})  Gestalt aus Daten oder Formeln, auf Wunsch bewegt
    punkteAuf(N,[{g,f,farbe,hell,normale}])  verteilt die Punkte auf Linien, Flächen und Körper
-   tafel({titel,text,zeilen,punkte,legende,tabelle,quellen,stand,knoepfe})  das Feld rechts oben
+   tafel({titel,text,bilder,zeilen,punkte,legende,tabelle,quellen,stand,knoepfe})  das Feld rechts oben
    regler({name,von,bis,wert,an,…})  ein Schieber unter dem Hologramm
    Alles davon räumt sich selbst weg, sobald etwas anderes in der Mitte steht. */
 const KOENNEN=[];
@@ -46,10 +46,10 @@ const SZENE=(()=>{let uhr1=0,laeuft=null,reg=null;
 `}));
  function reglerWeg(){if(!reg)return;clearInterval(reg.uhr);reg.e.remove();reg=null}
  /* an(wert) wird beim Ziehen höchstens zehnmal je Sekunde gerufen. spielt: Sekunden für einen Durchlauf von selbst */
- function regler({name,von=0,bis=100,wert=von,schritt=1,text=v=>String(v),an,spielt=0,fuer}){reglerWeg();const b=el('b',{'aria-live':'polite'}),e=el('div',{id:'regler'}),i=el('input',{type:'range',min:von,max:bis,step:schritt,value:wert,'aria-label':name}),R=reg={e,fuer:fuer||HOLO.jetzt?.daten,wert,uhr:0};let vor=0,spaet=0;
+ function regler({name,von=0,bis=100,wert=von,schritt=1,text=v=>String(v),an,spielt=0,fuer}){reglerWeg();const b=el('b',{'aria-live':'polite'}),e=el('div',{id:'regler'}),i=el('input',{type:'range',min:von,max:bis,step:schritt,value:wert,'aria-label':name}),R=reg={e,fuer:fuer||HOLO.jetzt?.daten,von,wert,uhr:0,mal:1,spielt};let vor=0,spaet=0;
   const zeig=()=>{b.textContent=text(R.wert);i.setAttribute('aria-valuetext',b.textContent);i.style.setProperty('--voll',(bis>von?(R.wert-von)/(bis-von)*100:0)+'%')},sag=()=>{clearTimeout(spaet);const n=Date.now();if(n-vor<100){spaet=setTimeout(sag,100-(n-vor));return}vor=n;HOLO.aktiv=n;if(reg===R)an?.(R.wert)};
   R.setze=v=>{R.wert=klemm(+v,Math.min(von,bis),Math.max(von,bis));i.value=R.wert;zeig();sag()};i.addEventListener('input',()=>{halt();R.wert=+i.value;zeig();sag()});
-  const bildT=(z,n)=>{if(!taste)return;taste.replaceChildren(icon(z));taste.setAttribute('aria-label',n)},taste=spielt?el('button',{type:'button','aria-label':'Abspielen'},icon('spiel')):null,halt=()=>{clearInterval(R.uhr);R.uhr=0;bildT('spiel','Abspielen')};R.halt=halt;R.spiel=()=>{if(R.uhr||!spielt)return;if(R.wert>=bis)R.setze(von);bildT('halt2','Anhalten');let z=R.wert;R.uhr=setInterval(()=>{z+=(bis-von)/spielt/10;if(z>=bis){R.setze(bis);return halt()}R.setze(Math.round((z-von)/schritt)*schritt+von)},100)};taste?.addEventListener('click',()=>R.uhr?halt():R.spiel());
+  const bildT=(z,n)=>{if(!taste)return;taste.replaceChildren(icon(z));taste.setAttribute('aria-label',n)},taste=spielt?el('button',{type:'button','aria-label':'Abspielen'},icon('spiel')):null,halt=()=>{clearInterval(R.uhr);R.uhr=0;bildT('spiel','Abspielen')};R.halt=halt;R.spiel=()=>{if(R.uhr||!spielt)return;if(R.wert>=bis)R.setze(von);bildT('halt2','Anhalten');let z=R.wert;R.uhr=setInterval(()=>{z+=(bis-von)/spielt/10*R.mal;if(z>=bis){R.setze(bis);return halt()}R.setze(Math.round((z-von)/schritt)*schritt+von)},100)};taste?.addEventListener('click',()=>R.uhr?halt():R.spiel());
   e.append(b,...(taste?[taste]:[]),el('small',{text:text(von)}),i,el('small',{text:text(bis)}));$('app').append(e);zeig();stelle();return R}
  function stelle(){if(!reg)return;const K=KERN,j=HOLO.jetzt;if(!j||j.daten!==reg.fuer)return reglerWeg();const w=reg.e.offsetWidth,h=reg.e.offsetHeight,unten=$('buehne').offsetTop+$('buehne').offsetHeight-h-4;reg.e.style.transform=`translate(${Math.round(K.x-w/2)}px,${Math.round(Math.min(unten,K.y+K.r*(innerWidth<1000?1.04:1.22)))}px)`;reg.e.style.left=reg.e.style.top='0'}
 
@@ -57,11 +57,12 @@ const SZENE=(()=>{let uhr1=0,laeuft=null,reg=null;
  document.head.append(el('style',{text:`
 .ta-text{margin:4px 0 0;line-height:1.42}.ta-karte dl{margin-top:8px}.ta-leg{list-style:none;margin:9px 0 0;padding:0;display:grid;gap:6px}.ta-leg li{display:flex;align-items:center;gap:9px;font-size:14px}.ta-leg i{flex:none;width:11px;height:11px;border-radius:50%}
 .ta-tab{width:100%;margin-top:9px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.ta-tab th,.ta-tab td{padding:6px 8px 6px 0;text-align:left;vertical-align:top;border-top:1px solid rgba(255,255,255,.08)}.ta-tab tr:first-child>*{border-top:0;color:var(--matt);font-weight:600}.ta-tab td+td,.ta-tab th+th{text-align:right;padding-right:0;padding-left:8px}
+.ta-fo{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;align-items:end;margin:4px 0 12px}.ta-fo figure{margin:0}.ta-fo img{display:block;width:100%;max-height:190px;object-fit:cover;border-radius:12px}.ta-fo figcaption{margin-top:6px;font-weight:600}
 .ta-kn{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}.ta-kn button{min-height:34px;padding:0 14px;border:0;border-radius:17px;background:rgba(255,255,255,.1);color:var(--ink);font:600 14px/1.1 inherit;font-family:inherit;cursor:pointer}
 `}));
  let tafelFuer=null;
- function tafel({titel='',zeichen,text,zeilen,punkte,legende,tabelle,quellen,stand,knoepfe}={}){const da=l=>Array.isArray(l)&&l.length,Q=(quellen||[]).filter(q=>/^https:\/\//.test(q?.url||'')).slice(0,3),k=wkKarte(titel,zeichen,
-   text?el('p',{class:'ta-text',text}):null,da(zeilen)?el('dl',{},...zeilen.filter(z=>z[1]!=null&&z[1]!=='').flatMap(([n,v])=>[el('dt',{text:n}),el('dd',{text:String(v)})])):null,
+ function tafel({titel='',zeichen,text,bilder,zeilen,punkte,legende,tabelle,quellen,stand,knoepfe}={}){const da=l=>Array.isArray(l)&&l.length,Q=(quellen||[]).filter(q=>/^https:\/\//.test(q?.url||'')).slice(0,3),k=wkKarte(titel,zeichen,
+   text?el('p',{class:'ta-text',text}):null,da(bilder)?el('div',{class:'ta-fo'},...bilder.slice(0,5).map(b=>el('figure',{},el('img',{src:/^(?:blob:|data:image\/)/.test(b.src)?b.src:'',alt:b.name}),el('figcaption',{text:b.name})))):null,da(zeilen)?el('dl',{},...zeilen.filter(z=>z[1]!=null&&z[1]!=='').flatMap(([n,v])=>[el('dt',{text:n}),el('dd',{text:String(v)})])):null,
    da(punkte)?el('ul',{class:'wk-liste'},...punkte.slice(0,8).map(p=>el('li',{},el('span',{text:p})))):null,
    da(legende)?el('ul',{class:'ta-leg'},...legende.slice(0,10).map(l=>el('li',{},el('i',{style:`background:${/^#[\da-f]{3,8}$|^rgb\([\d ,.]+\)$/i.test(l.farbe)?l.farbe:'#72d0ff'}`}),el('span',{text:l.text})))):null,
    da(tabelle)?el('table',{class:'ta-tab'},...tabelle.slice(0,12).map((r,i)=>el('tr',{},...r.map(z=>el(i?'td':'th',{text:z==null?'nicht verfügbar':String(z)}))))):null,
