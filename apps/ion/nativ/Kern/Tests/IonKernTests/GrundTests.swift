@@ -382,16 +382,37 @@ final class RufImTextTests: XCTestCase {
 final class NachrichtentextTests: XCTestCase {
     /// Aufbau wie in der Ablage von Nachrichten, Inhalt erfunden.
     private func eintrag(_ text: String, _ art: [UInt8] = [0x01, 0x94, 0x84, 0x01, 0x2B]) -> [UInt8] {
-        let t = Array(text.utf8), n = t.count
-        let l: [UInt8] = n < 0x80 ? [UInt8(n)] : n < 0x8000 ? [0x81, UInt8(n & 255), UInt8(n >> 8)] : [0x82, UInt8(n & 255), UInt8(n >> 8 & 255), UInt8(n >> 16 & 255), 0]
-        return [0x04, 0x0B] + Array("streamtyped".utf8) + [0x81, 0xE8, 0x03, 0x84, 0x01, 0x40, 0x84, 0x84, 0x84, 0x12] + Array("NSAttributedString".utf8) + [0x00, 0x84, 0x84, 0x08] + Array("NSObject".utf8) + [0x00, 0x85, 0x92, 0x84, 0x84, 0x84, 0x08] + Array("NSString".utf8) + art + l + t + [0x86, 0x84, 0x02, 0x69, 0x49, 0x01]
+        let t: [UInt8] = Array(text.utf8)
+        let n: Int = t.count
+        // Schritt für Schritt: Eine lange Kette mit „+“ schafft der Übersetzer auf Linux nicht in vertretbarer Zeit.
+        var l: [UInt8] = []
+        if n < 0x80 { l = [UInt8(n)] }
+        else if n < 0x8000 { l = [0x81, UInt8(n & 255), UInt8(n >> 8)] }
+        else { l = [0x82, UInt8(n & 255), UInt8((n >> 8) & 255), UInt8((n >> 16) & 255), 0] }
+        var d: [UInt8] = [0x04, 0x0B]
+        d += Array("streamtyped".utf8)
+        d += [0x81, 0xE8, 0x03, 0x84, 0x01, 0x40, 0x84, 0x84, 0x84, 0x12] as [UInt8]
+        d += Array("NSAttributedString".utf8)
+        d += [0x00, 0x84, 0x84, 0x08] as [UInt8]
+        d += Array("NSObject".utf8)
+        d += [0x00, 0x85, 0x92, 0x84, 0x84, 0x84, 0x08] as [UInt8]
+        d += Array("NSString".utf8)
+        d += art
+        d += l
+        d += t
+        d += [0x86, 0x84, 0x02, 0x69, 0x49, 0x01] as [UInt8]
+        return d
     }
     func testLaengen() {
         for t in ["Bin gleich da.", "Kommst du? 😀 Größe passt", String(repeating: "ä", count: 90), String(repeating: "lang ", count: 9000)] { XCTAssertEqual(Nachrichtentext.aus(eintrag(t)), t) }
         XCTAssertEqual(Nachrichtentext.aus(eintrag("Hallo", [0x01, 0x95, 0x84, 0x01, 0x2B])), "Hallo")
     }
     func testKaputt() {
-        for d: [UInt8] in [[], [1, 2, 3], Array("NSString".utf8), Array("NSString".utf8) + [0x2B], Array("NSString".utf8) + [0x2B, 0x40, 65], Array("NSString".utf8) + [0x2B, 0x81, 0xFF], Array("NSString".utf8) + [0x2B, 0x82, 0xFF, 0xFF, 0xFF, 0xFF], Array("NSString".utf8) + [0x2B, 0x90, 65]] { XCTAssertNil(Nachrichtentext.aus(d)) }
+        XCTAssertNil(Nachrichtentext.aus([]))
+        XCTAssertNil(Nachrichtentext.aus([1, 2, 3]))
+        let marke: [UInt8] = Array("NSString".utf8)
+        let rest: [[UInt8]] = [[], [0x2B], [0x2B, 0x40, 65], [0x2B, 0x81, 0xFF], [0x2B, 0x82, 0xFF, 0xFF, 0xFF, 0xFF], [0x2B, 0x90, 65]]
+        for r in rest { XCTAssertNil(Nachrichtentext.aus(marke + r)) }
         XCTAssertNil(Nachrichtentext.ausHex("0g")); XCTAssertNil(Nachrichtentext.ausHex("abc")); XCTAssertNil(Nachrichtentext.ausHex(""))
     }
     func testLesbar() {
