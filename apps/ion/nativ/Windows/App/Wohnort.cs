@@ -16,7 +16,8 @@ internal static class Wohnort
     public static bool AmPlatz => string.Equals(Path.GetDirectoryName(Orte.Programm), Platz, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Fragt einmal, ob Ion hier wohnen darf, und zieht dann um. Wahr: Die neue Fassung läuft schon, diese hier ist fertig.</summary>
-    public static bool Beziehe()
+    /// <param name="schliesse">Beendet eine Fassung, die noch läuft. Ihre Dateien wären sonst gesperrt.</param>
+    public static bool Beziehe(Action schliesse)
     {
         if (AmPlatz) { Trage(); return false; }
         var neu = File.Exists(Ziel);
@@ -27,6 +28,7 @@ internal static class Wohnort
         try
         {
             Kopiere(AppContext.BaseDirectory, Platz + ".neu");
+            schliesse();
             if (Directory.Exists(Platz + ".alt")) Directory.Delete(Platz + ".alt", true);
             if (Directory.Exists(Platz)) Directory.Move(Platz, Platz + ".alt");
             Directory.Move(Platz + ".neu", Platz);

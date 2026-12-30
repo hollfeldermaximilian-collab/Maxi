@@ -28,12 +28,9 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="[10.0.0]" />
   </ItemGroup>
   <!-- Das Paket bringt auch Teile für WPF mit. Ion braucht sie nicht. -->
-  <Target Name="OhneWpf" AfterTargets="ResolvePackageAssets;ResolveAssemblyReferences" BeforeTargets="CoreCompile">
+  <Target Name="OhneWpf" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>
-      <ResolvedCompileFileDefinitions Remove="@(ResolvedCompileFileDefinitions)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
-      <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
-      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
-      <Reference Remove="Microsoft.Web.WebView2.Wpf" />
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
     </ItemGroup>
   </Target>
 </Project>

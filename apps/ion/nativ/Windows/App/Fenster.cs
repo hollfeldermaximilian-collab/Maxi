@@ -6,7 +6,7 @@ namespace Ion;
 /// <summary>Die kleine Form: rahmenlos, durchsichtig, über allem, nimmt anderen Programmen nicht die Tastatur weg.</summary>
 internal sealed class Kleinfenster : Form
 {
-    public Action BeiHingelegt { get; set; } = static () => { };
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public Action BeiHingelegt { get; set; } = static () => { };
     public Kleinfenster()
     {
         Text = "Ion";
@@ -47,7 +47,7 @@ internal sealed class Grossfenster : Form
 {
     public static readonly Color Dunkel = Color.FromArgb(3, 6, 12);
     /// <summary>Schließen heißt klein werden. Ion bleibt da.</summary>
-    public Action BeiSchliessen { get; set; } = static () => { };
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public Action BeiSchliessen { get; set; } = static () => { };
     public Grossfenster()
     {
         Text = "Ion";

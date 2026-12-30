@@ -28,12 +28,12 @@ internal sealed class Seite
         CoreWebView2Environment u;
         try { u = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Orte.Eigene, "Browser"), o); }
         catch (WebView2RuntimeNotFoundException) { throw IonFehler.NichtDa("Windows fehlt hier ein Baustein: die „WebView2-Runtime“ von Microsoft. Sie ist kostenlos und auf neueren Rechnern schon dabei."); }
-        var s = new Seite(h, u, await u.CreateCoreWebView2ControllerAsync(erst.Handle), lied);
+        var s = new Seite(h, erst, u, await u.CreateCoreWebView2ControllerAsync(erst.Handle), lied);
         await s.kern.AddScriptToExecuteOnDocumentCreatedAsync(s.bruecke.Skript() + zusatz);
         return s;
     }
 
-    private Seite(Huelle h, CoreWebView2Environment u, CoreWebView2Controller r, Func<string?> lied)
+    private Seite(Huelle h, Form erst, CoreWebView2Environment u, CoreWebView2Controller r, Func<string?> lied)
     {
         (regler, kern) = (r, r.CoreWebView2);
         lader = new Seitenlader(Path.Combine(Orte.Teile, "Seite"), lied);
@@ -49,7 +49,13 @@ internal sealed class Seite
             var w = lader.Liefere(a.Request.Uri, a.Request.Headers.Contains("Range") ? a.Request.Headers.GetHeader("Range") : null);
             a.Response = u.CreateWebResourceResponse(new MemoryStream(w.Inhalt), w.Status, w.Grund, w.Kopfzeilen);
         };
-        kern.WebMessageReceived += (_, a) => { if (!Eigen(a.Source)) return; var t = a.TryGetWebMessageAsString(); if (t is "blase" or "keine-blase") BeiZeichen(t); else bruecke.Nimm(t); };
+        kern.WebMessageReceived += (_, a) =>
+        {
+            if (!Eigen(a.Source)) return;
+            var t = a.TryGetWebMessageAsString();
+            // Einen Takt später: Ein Fenster zum Auswählen darf nie offen sein, solange der Browserkern auf uns wartet.
+            erst.BeginInvoke(() => { if (t is "blase" or "keine-blase") BeiZeichen(t); else bruecke.Nimm(t); });
+        };
         // Nur ein Klick des Nutzers öffnet etwas, nie ein Skript von selbst.
         kern.NavigationStarting += (_, a) => { if (Eigen(a.Uri)) return; a.Cancel = true; if (a.IsUserInitiated) Fremd(a.Uri); };
         kern.FrameNavigationStarting += (_, a) => a.Cancel = !(a.Uri.StartsWith("about:", StringComparison.Ordinal) || a.Uri.StartsWith("blob:", StringComparison.Ordinal));

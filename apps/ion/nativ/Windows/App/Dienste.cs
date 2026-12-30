@@ -16,7 +16,7 @@ internal static class Ablagedienst
 {
     public static void Biete(Huelle h, Ablage a)
     {
-        h.Biete("ablage.alles", _ => Wert.O(("listen", new Dictionary<string, Wert>(a.Namen.Where(n => n != Ablage.Verdraengt).Select(n => KeyValuePair.Create(n, Wert.Liste(a.Lies(n))))))));
+        h.Biete("ablage.alles", _ => Wert.O(("listen", new Dictionary<string, Wert>(a.Namen.Select(n => KeyValuePair.Create(n, Wert.Liste(a.Lies(n))))))));
         h.Biete("ablage.lies", w => Wert.Liste(a.Lies(w.Pflicht("liste", "die Liste"))));
         h.Biete("ablage.setze", w => { var id = w.Pflicht("id", "eine Kennung"); a.Setze(w.Pflicht("liste", "die Liste"), id, w["daten"]); return Wert.O(("id", id)); });
         h.Biete("ablage.loesche", w => { var id = w.Pflicht("id", "eine Kennung"); a.Loesche(w.Pflicht("liste", "die Liste"), id); return Wert.O(("id", id)); });
