@@ -108,15 +108,19 @@ function rauschen(n, saat) {
 }
 const saatVon = t => { let h = 2166136261; for (let i = 0; i < t.length; i++)h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0 };
 const TAUSCH = { '–': '-', '‑': '-', '—': '-', '_': ' ', '“': '"', '”': '"', '„': '"', '‘': "'", '’': "'", '´': "'", '`': "'", '[': ' ', ']': ' ', '|': ' ', '/': ' ', '#': ' ', '→': ' ', '←': ' ' };
-/* Anteil Englisch, wo ein Wort zwischen beiden Sprachen klingen soll. Alles andere ganz englisch. */
-const MISCHUNG = { Sir: .5 };
 function zeichen(t, lang) {
   t = t.normalize('NFKD').replace(/[–‑—_“”„‘’´`[\]|/#→←]/g, c => TAUSCH[c]).replace(/[\u2600-\u27bf♥☆♡©\\]|[\ud800-\udfff]/g, '').replace(/ ([,.!?;:'])/g, '$1').replace(/\s+/g, ' ').trim();
   if (!/[.!?;:,'")\]}…]›?$/.test(t)) t += '.';
   /* fremd: welche Zeichen englisch klingen sollen. Beide Fassungen sind gleich lang, nur das Sprachkürzel ist ein anderes. */
-  const fremd = []; let z = '', von = -1; for (const c of t) { if (c === '‹') von = lang !== 'en' ? z.length : -1; else if (c === '›') { const w = MISCHUNG[z.slice(von)] ?? 1; for (let i = von; von >= 0 && i < z.length; i++)fremd.push([i + lang.length + 2, w]); von = -1 } else z += c }
+  const fremd = []; let z = '', von = -1; for (const c of t) { if (c === '‹') von = lang !== 'en' ? z.length : -1; else if (c === '›') { for (let i = von; von >= 0 && i < z.length; i++)fremd.push(i + lang.length + 2); von = -1 } else z += c }
   const ids = l => { const u = `<${l}>${z}</${l}>`; return BigInt64Array.from({ length: u.length }, (_, i) => BigInt(tafel[u.charCodeAt(i)] || 0)) };
   return { ids: ids(lang), fremd, englisch: fremd.length && lang.length === 2 ? ids('en') : null };
+}
+/* Gleiches Tempo über alle Stücke: Der Taktgeber des Modells streut je Satz um acht Prozent, mal gehetzt, mal gedehnt. Aus Buchstaben und
+   Kommas folgt, wie lange ein deutscher Satz dieser Stimmen im Mittel dauert; davon weicht er danach nur noch um drei ab. */
+function takt(d, t, lang) {
+  if (lang !== 'de') return d; const w = t.normalize('NFC').replace(/[‹›]/g, ''), soll = .786 + .0656 * (w.match(/[\p{L}\p{N}]/gu) || []).length + .134 * (w.match(/[,;:]\s/g) || []).length;
+  return d * Math.max(.88, Math.min(1.15, (soll / d) ** .6));
 }
 /* eine Richtung des Schätzers; ohne Text und Klang ist es die Rechnung ohne Vorgabe */
 async function richtung(x, t, text, klang, z) {
@@ -137,10 +141,10 @@ async function rechne(j) {
   const r = runde, v0 = inhalt.stimmen[j.stil] || inhalt.stimmen[0], st = stile[j.stil] || stile[0], hoehe = j.hoehe * (v0.hoehe || 1), start = performance.now(), z1 = { voll: 0, halb: 0, ton: 0, text: 0 }, noch = () => { if (!j.probe && (r !== runde || j.vor && schlange.length)) throw abbruch };
   const { ids, fremd, englisch } = zeichen(j.text, j.lang), z = ids.length, it = new ort.Tensor('int64', ids, [1, z]), tm = T(eins(z), [1, 1, z]);
   /* kurze Sätze bekommen bis zu einer Viertelsekunde mehr Raum: gemessen deutlicher und natürlicher */
-  const d = (await dauer.run({ text_ids: it, style_dp: T(st.takt, [1, 8, 16]), text_mask: tm })).duration.data[0], s = Math.max(.1, (d + .25 * Math.max(0, Math.min(1, 2.4 - d))) / j.tempo * hoehe);
+  const d = takt((await dauer.run({ text_ids: it, style_dp: T(st.takt, [1, 8, 16]), text_mask: tm })).duration.data[0], j.text, j.lang), s = Math.max(.1, (d + .25 * Math.max(0, Math.min(1, 2.4 - d))) / j.tempo * hoehe);
   const lies = async t => (await textwerk.run({ text_ids: t, style_ttl: T(st.klang, [1, 50, 256]), text_mask: tm })).text_emb.data, text = await lies(it);
   /* englische Wörter: derselbe Satz noch einmal englisch gelesen, übernommen werden nur ihre Stellen. So bleibt die Satzmelodie deutsch und ungeteilt. */
-  if (englisch) { const e = await lies(new ort.Tensor('int64', englisch, [1, z])); for (let c = 0; c < 256; c++) for (const [i, w] of fremd) text[c * z + i] += w * (e[c * z + i] - text[c * z + i]) }
+  if (englisch) { const e = await lies(new ort.Tensor('int64', englisch, [1, z])); for (let c = 0; c < 256; c++) for (const i of fremd) text[c * z + i] = e[c * z + i] }
   z1.text = performance.now() - start;
   const n = Math.floor(s * HZ), l = Math.ceil(n / BLOCK), frei = bis - performance.now(), p = plan(j.plan || (j.probe ? 'schnell' : j.vor || kosten(plan('gut'), s) < Math.max(frei * .8, kosten(plan('schnell'), s) + 150) ? 'gut' : frei > -200 && kosten(plan('schnell'), s) > frei + 500 ? 'eilig' : 'schnell')), g = new Set(p.fuehrung);
   const x = Float32Array.from(rauschen(TIEF * l, j.saat ?? inhalt.saaten?.[j.text] ?? saatVon(j.text))), punkt = i => { const u = i / p.schritte; return u + p.kurve * (Math.cos(Math.PI / 2 * u) - 1 + u) };

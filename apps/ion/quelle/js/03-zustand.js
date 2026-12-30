@@ -1,5 +1,6 @@
 /* Töne */
-let ac;const klang=(...n)=>{if(!E.toene||E.modus==='schlaf'&&!laut)return;try{ac??=new(self.AudioContext||self.webkitAudioContext)();ac.resume();let t=ac.currentTime+.01;for(const[a,b,d,p]of n){if(a){const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+d);g.gain.setValueAtTime(.0005,t);g.gain.exponentialRampToValueAtTime(p||.045,t+.014);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}t+=d*.7}}catch{}};
+/* ein Tonwerk für alles; 40 ms Puffer, sonst knackt die Stimme, wenn der Rechner nebenher rechnet */
+let ac;const tonAuf=()=>ac??=new(self.AudioContext||self.webkitAudioContext)({latencyHint:.04}),klang=(...n)=>{if(!E.toene||E.modus==='schlaf'&&!laut)return;try{tonAuf();ac.resume();let t=ac.currentTime+.01;for(const[a,b,d,p]of n){if(a){const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+d);g.gain.setValueAtTime(.0005,t);g.gain.exponentialRampToValueAtTime(p||.045,t+.014);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}t+=d*.7}}catch{}};
 let laut=false;
 const TON={an:[[587,587,.1],[880,880,.17]],aus:[[784,784,.1],[523,523,.18]],fertig:[[988,988,.15]],alarm:[[880,880,.16,.12],[1109,1109,.16,.12],[1319,1319,.34,.12],[0,0,.3],[880,880,.16,.12],[1109,1109,.16,.12],[1319,1319,.4,.12]]};
 
