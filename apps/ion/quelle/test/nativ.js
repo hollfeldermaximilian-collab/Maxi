@@ -13,7 +13,7 @@ const bild = async n => { if (ordner) { fs.mkdirSync(ordner, { recursive: true }
 /* Läuft in der Seite: stellt die App nach, samt Modell, Ablage und Freigaben */
 const app = opt => {
   const art = opt.art || 'mac', wartet = {}, laeufe = {}, ruhe = ms => new Promise(r => setTimeout(r, ms)), kopie = v => JSON.parse(JSON.stringify(v ?? null));
-  self.rufe = []; self.ablage = opt.listen || {}; self.frei = { mikrofon: 'offen', mitteilungen: 'offen', kalender: 'offen', kontakte: 'offen', ...(art === 'iphone' ? { gesundheit: 'offen' } : { bildschirm: 'offen', bedienung: 'offen' }), ...opt.frei };
+  self.rufe = []; self.ablage = opt.listen || {}; self.frei = { mikrofon: 'offen', mitteilungen: 'offen', kalender: 'offen', kontakte: 'offen', bildschirm: 'offen', bedienung: 'offen', ...opt.frei };
   self.verstand = opt.verstand || { art: 'claude-code', name: 'Claude über Claude Code', bereit: true, hinweis: '' };
   self.ereignis = (n, d) => self.__ionEreignis?.(n, kopie(d));
   self.appRufe = n => rufe.filter(r => r[0] === n).map(r => r[1]);
@@ -44,11 +44,9 @@ const app = opt => {
     'ablage.setze': ({ liste: n, id, daten }) => { (ablage[n] ??= {})[id] = { ...daten, geaendert: Date.now() }; return { id } }, 'ablage.loesche': ({ liste: n, id }) => { delete ablage[n]?.[id]; return { id } },
     'ablage.uebernimm': ({ daten }) => { const w = daten.ion || daten.orion; if (!w) nein('fehler', 'Diese Datei ist keine Sicherung von mir.'); let n = 0; for (const k in w) for (const v of w[k]) { (ablage[k] ??= {})[v.id] = v; n++ } setTimeout(() => Object.keys(w).forEach(k => ereignis('ablage.neu', { liste: k })), 0); return { eintraege: n, listen: Object.keys(w).length } },
     'freigabe.stand': () => frei, 'freigabe.frage': async ({ art }) => { await ruhe(40); return { stand: frei[art] = self.sage?.[art] || 'erlaubt' } }, 'freigabe.oeffne': () => ({}),
-    'anmeldung.start': ({ an }) => { if (an != null) self.startAn = an; return { an: self.startAn ??= true } }, 'kurzbefehl.einrichten': () => ({ stand: 'geoeffnet' }), 'adresse.oeffnen': () => ({}),
+    'anmeldung.start': ({ an }) => { if (an != null) self.startAn = an; return { an: self.startAn ??= true } }, 'adresse.oeffnen': () => ({}),
     'auftakt.lied': a => { if (a?.tun === 'waehlen') { if (self.liedNein) nein('fehler', 'Diese Datei kann ich nicht abspielen.'); self.liedDa = true } if (a?.tun === 'weg') self.liedDa = false; return { da: !!self.liedDa, eigenes: !!self.liedDa } },
     'datei.sichern': ({ name }) => self.sichernNein ? nein('abgebrochen', 'Nicht gesichert.') : { pfad: name },
-    'kopplung.beginne': () => { setTimeout(() => ereignis('kopplung.neu', { stand: 'sucht' }), 10); return {} }, 'kopplung.bestaetige': ({ ja }) => { if (ja) setTimeout(() => ereignis('kopplung.neu', { stand: 'gekoppelt', name: 'Testgerät' }), 60) },
-    ...(art === 'iphone' ? { 'ohr.immer': ({ an }) => { if (an != null) self.ohrImmer = an; return { an: self.ohrImmer ??= true } } } : {}),
     ...opt.mehr
   };
   self.__ionHuelle = { art, kann: [...Object.keys(T), ...(opt.kann || [])], tu: async (name, args) => { rufe.push([name, kopie(args)]); await ruhe(1); if (!T[name]) nein('nicht_da', `${name} fehlt`); return kopie(await T[name](kopie(args))) } };
@@ -56,7 +54,7 @@ const app = opt => {
   if (!opt.neu) { localStorage.setItem('ion.eingerichtet', '1') }
 };
 async function neu(opt = {}, art = {}) {
-  await c?.close(); const iphone = opt.art === 'iphone'; c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', ...(iphone ? { ...devices['iPhone 14'], viewport: { width: 390, height: 844 } } : { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 }), ...art }); p = await c.newPage();
+  await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: 1280, height: 800 }, deviceScaleFactor: ordner ? 2 : 1, ...art }); p = await c.newPage();
   p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); p.on('console', m => m.type() === 'error' && !/Failed to load|ERR_FAILED|net::/.test(m.text()) && ok('Konsole', false, m.text()));
   await c.route(/^https?:/, x => x.abort()); await p.addInitScript(app, opt); if (opt.vorher) await p.addInitScript(opt.vorher); await p.goto(seite); await pause(opt.ruhe ?? 700)
 }
@@ -132,32 +130,12 @@ const T = {
     const wahl2 = p.waitForEvent('filechooser'); await p.click('#einr .eins'); await (await wahl2).setFiles({ name: 'ion.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ion: { aufgaben: [{ id: 'u1', text: 'Übernommen', zeit: 1 }], kontakte: [{ id: 'u2', name: 'Lena', nummer: '+491715550125', zeit: 1 }] }, einstellungen: { ort: 'Musterstadt', anrede: 'Chef', unbekannt: 1 } })) }); ok('Übernahme meldet, was da ist', await warte(() => /2 Einträge/.test(document.querySelector('#einr p')?.textContent)));
     await p.click('#einr .eins'); ok('schließt am Ende', await warte(() => !document.querySelector('#einr'))); gleich('Daten und Einstellungen sind da', await p.evaluate(() => [__ion.aufgaben.items.map(v => v.text), __ion.E.ort, __ion.E.anrede, 'unbekannt' in __ion.E]), [['Übernommen'], 'Musterstadt', 'Chef', false]); ok('und Ion meldet sich', await warte(() => /Hey Ion/.test([...document.querySelectorAll('.er')].at(-1)?.textContent || '')));
     ok('Verstand gilt ab sofort ohne Neuladen', await p.evaluate(async () => { __ion.frage('Erklär mir bitte kurz die Photosynthese'); return true }) && await antwortDa('aus der App'));
-    await neu({ art: 'iphone', neu: true, verstand: { art: 'geraet', name: 'Apple', bereit: true, hinweis: '' }, frei: { mikrofon: 'erlaubt' } }); await warte(() => document.querySelector('#einr h2')); await pause(600); await bild('einrichtung-iphone-1'); const wege = [await titel()]; await weiter('Los geht'); wege.push(await titel()); await pause(400); await bild('einrichtung-iphone-2'); for (const t of ['Später', 'Später', 'Auftaktlied wählen', 'Jetzt erledigen', 'Später', 'Später', 'Später', 'Später', 'Nein, danke']) { await weiter(t); if (await p.$('#einr h2')) wege.push(await titel()); if (/Auftaktlied/.test(t)) { ok('das gewählte Lied ist da', await p.evaluate(() => self.liedDa === true)); await pause(400); await bild('einrichtung-iphone-3') } }
-    gleich('Reihenfolge auf dem iPhone, Erlaubtes fehlt', wege, ['Ich bin Ion', 'Mit Claude verbinden', 'Wirklich anrufen und schreiben', 'Ihr Lied zum Hochfahren', 'Das Wichtigste steht', 'Mitteilungen', 'Kalender und Erinnerungen', 'Kontakte', 'Gesundheit', 'Daten mitnehmen']); ok('kein Knopf ragt hinaus', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await p.reload(); await pause(900); ok('kommt nicht noch einmal', !await p.$('#einr'));
-  },
-  /* iPhone: „Hey Ion“ auch im Hintergrund, erklärt, abschaltbar und mit der Stimme zu ändern */
-  async immer() {
-    const titel = () => p.textContent('#einr h2');
-    await neu({ art: 'iphone', neu: true, verstand: { art: 'schluessel', name: 'Claude', bereit: true, hinweis: '' } }); await warte(() => document.querySelector('#einr h2')); await pause(500);
-    for (let i = 0; i < 4 && await titel() !== 'Zuhören'; i++) { await p.click('#einr button:last-of-type'); await pause(350) }
-    ok('Einrichtung erklärt das Zuhören im Hintergrund', /gesperrt.*orange Punkt/.test(await p.textContent('#einr p')), await p.textContent('#einr p')); ok('mit Schalter, eingeschaltet', await p.isChecked('#einr input')); await bild('immer-iphone-1');
-    await p.uncheck('#einr input'); ok('abwählen wirkt sofort', await warte(() => self.ohrImmer === false)); await p.check('#einr input'); ok('wieder an', await warte(() => self.ohrImmer === true));
-    await neu({ art: 'iphone' }); await pause(400); const sagt = async t => { await p.evaluate(t => __ion.frage(t), t); await pause(500) };
-    await sagt('Hör nicht mehr im Hintergrund zu'); ok('mit der Stimme aus', await p.evaluate(() => self.ohrImmer === false && !document.getElementById('e-immer').checked)); await sagt('Hör immer zu'); ok('und wieder an', await p.evaluate(() => self.ohrImmer === true && document.getElementById('e-immer').checked));
-    ok('Schalter steht in den Einstellungen', await p.evaluate(() => !document.getElementById('immerfeld').hidden && document.getElementById('ruffeld').hidden));
-    await neu({}); await pause(300); ok('am Mac gibt es ihn nicht', await p.evaluate(() => document.getElementById('immerfeld').hidden));
-  },
-  async koppeln() {
-    await neu({ art: 'iphone', verstand: { art: '', name: '', bereit: false, hinweis: '' } }); await p.evaluate(() => { ereignis('kopplung.neu', { stand: 'sucht' }) }); ok('öffnet sich, wenn das Gerät danach fragt', await warte(() => /Mit dem Mac verbinden/.test(document.querySelector('#einr h2')?.textContent))); await pause(300);
-    await p.evaluate(() => ereignis('kopplung.neu', { stand: 'zahl', zahl: '042917', name: 'Mein Mac' })); ok('zeigt die Zahl groß', await warte(() => document.querySelector('#einr .zahl')?.textContent === '042 917')); await pause(500); await bild('koppeln-iphone'); await p.click('#einr .eins'); ok('bestätigt', await warte(() => appRufe('kopplung.bestaetige').at(-1)?.ja === true)); ok('verbunden', await warte(() => document.querySelector('#einr h2')?.textContent === 'Verbunden')); await p.click('#einr .eins'); ok('schließt', await warte(() => !document.querySelector('#einr')));
-    await p.evaluate(() => ereignis('kopplung.neu', { stand: 'zahl', zahl: '111222', name: 'Fremd' })); await warte(() => document.querySelector('#einr .zahl')); await p.click('#einr .leise'); ok('Nein bricht ab', await warte(() => appRufe('kopplung.bestaetige').at(-1)?.ja === false && !document.querySelector('#einr')));
-    await p.evaluate(() => ereignis('kopplung.neu', { stand: 'sucht' })); await warte(() => document.querySelector('#einr')); await p.evaluate(() => ereignis('kopplung.neu', { stand: 'gescheitert', satz: 'Kein Mac gefunden.' })); ok('Scheitern wird gesagt', await warte(() => /Kein Mac gefunden/.test(document.querySelector('#einr p')?.textContent)));
   },
   async ohne() {
     await neu({ verstand: { art: '', name: '', bereit: false, hinweis: 'Noch kein Verstand eingerichtet.' } }); await p.evaluate(() => { __ion.frage('Wie viel ist 12 mal 12') }); ok('feste Befehle gehen ohne Verstand', await antwortDa('144')); gleich('nichts wurde gesendet', await p.evaluate(() => appRufe('verstand.senden').length), 0);
     await p.evaluate(() => { verstand = { art: 'schluessel', name: 'Claude', bereit: true, hinweis: '' }; ereignis('verstand.neu', {}) }); await pause(200); await p.evaluate(() => { __ion.frage('Erklär mir bitte kurz die Photosynthese') }); ok('kommt er dazu, denkt Ion sofort mit', await antwortDa('aus der App')); ok('und wärmt vor', await p.evaluate(() => appRufe('verstand.vorwaermen').length === 1));
-    await neu({ art: 'iphone', verstand: { art: 'geraet', name: 'Modell auf dem iPhone', bereit: true, hinweis: '' } }); await p.evaluate(() => { __ion.frage('Erklär mir bitte kurz die Photosynthese') }); await antwortDa('aus der App'); const [a] = await gesendet(); ok('das kleine Modell bekommt weder Werkzeuge noch Websuche', a && !a.tools.length && !a.websuche && await p.evaluate(() => document.getElementById('foto').hidden), a && [a.tools.length, a.websuche]);
+    await neu({ art: 'windows', neu: true, verstand: { art: 'claude-code', name: '', bereit: false, hinweis: '' } }); await warte(() => document.querySelector('#einr h2')); ok('am PC heißt es PC', /auf diesem PC.*mit dem PC/.test(await p.textContent('#einr p')) && !/Mac/.test(await p.textContent('#einr')), await p.textContent('#einr'))
   }
 };
 (async () => { b = await chromium.launch(); try { if (!T[teil]) throw Error('Unbekannter Teil ' + teil); await T[teil]() } catch (e) { ok('Ablauf', false, e.stack) } await b.close(); console.log(`${gut} gut, ${schlecht} schlecht`); process.exit(schlecht ? 1 : 0) })();

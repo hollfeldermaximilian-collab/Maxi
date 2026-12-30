@@ -1,8 +1,8 @@
 /* Den Bildschirm bedienen: nachgestellter Mac mit erfundenen Fenstern und ein Verstand, der seine Schritte vorgesagt bekommt. Kein echter Klick, kein echter Dienst.
    node steuern.js <Teil> [-v]   vorher: python3 ../bau.py --pruefe */
-/* Teile: sofort schleife bestaetigen sperren halt grenzen freigabe fern browser werkzeug */
+/* Teile: sofort schleife bestaetigen sperren halt grenzen freigabe browser werkzeug */
 process.env.TZ = 'Europe/Berlin';
-const { chromium, devices } = require('playwright');
+const { chromium } = require('playwright');
 const [, , teil = 'sofort'] = process.argv.filter(a => a !== '-v'), laut = process.argv.includes('-v'), seite = 'file://' + __dirname + '/seite.html';
 let gut = 0, schlecht = 0, b, c, p;
 const ok = (n, w, info = '') => { w ? gut++ : schlecht++; if (!w || laut) console.log(`${w ? 'ok' : 'XX'} ${n}${info === '' ? '' : '\n      ' + String(typeof info === 'string' ? info : JSON.stringify(info)).slice(0, 700)}`) };
@@ -57,10 +57,8 @@ const app = opt => {
   localStorage.setItem('ion.eingerichtet', '1')
 };
 async function neu(opt = {}) {
-  await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', ...(opt.art === 'iphone' ? { ...devices['iPhone 14'], viewport: { width: 390, height: 844 } } : { viewport: { width: 1180, height: 780 } }) }); p = await c.newPage();
+  await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: 1180, height: 780 } }); p = await c.newPage();
   p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); await c.route(/^https?:/, x => x.abort()); await p.addInitScript(app, opt);
-  /* Der Fernruf legt fest, was auf dem anderen Gerät liegt: huelle.fern */
-  if (opt.fern) { const html = require('fs').readFileSync(__dirname + '/seite.html', 'utf8'), stelle = 'const kannHuelle=n=>!!huelle?.kann.has(n);'; if (!html.includes(stelle)) throw Error('Stelle für huelle.fern nicht gefunden'); await p.route(seite, r => r.fulfill({ body: html.replace(stelle, `${stelle}huelle.fern=new Set(['steuern.stand','steuern.erlauben','steuern.sehen','steuern.tu','steuern.ende']);`), contentType: 'text/html; charset=utf-8' })) }
   await p.goto(seite); await pause(600)
 }
 const er = () => p.evaluate(() => [...document.querySelectorAll('.er')].at(-1)?.textContent || ''), rufe = n => p.evaluate(n => appRufe(n), n), getan = () => p.evaluate(() => self.getan || []), protokoll = () => p.evaluate(() => __ion.protokollListe(40).map(z => `${z.text} [${z.art}] ${z.stand}`)), bitten = () => p.evaluate(() => bitten);
@@ -140,19 +138,13 @@ const T = {
     await neu({ recht: { bildschirm: false } }); t = await sag('Klick auf Anmelden'); ok('ein einfacher Klick braucht kein Foto', t === 'Geklickt.', t);
     await neu(); await p.evaluate(() => { __ion.E.freigaben.steuern = 'fragen' }); t = await sag('Klick auf Anmelden'); ok('Stufe „fragen“', /übernehmen\?/.test(t) && !(await rufe('steuern.sehen')).length, t); t = await sag('Ja'); ok('nach dem Ja', t === 'Geklickt.', t); await p.evaluate(() => { __ion.E.freigaben.steuern = 'nie' }); t = await sag('Klick auf Anmelden'); ok('Stufe „nie“', /untersagt/.test(t) && (await getan()).length === 1, t); t = await sag('Frag vorher nach: Bildschirm bedienen'); ok('der genannte Satz stellt es um', await p.evaluate(() => __ion.E.freigaben.steuern === 'fragen'), t)
   },
-  async fern() {
-    await neu({ art: 'iphone', fern: true }); let t = await sag('Klick auf Anmelden'); ok('vom iPhone aus auf dem Mac', (await getan()).length === 1 && t === 'Geklickt, auf Ihrem Mac.', t); await plan([{ tun: 'klick', nr: 1 }, { tun: 'fertig', satz: 'Die Anmeldung ist offen.' }], "()=>{mac.titel='Anmeldung'}"); await p.evaluate(() => { self.denkzeit = 250; __ion.frage('Übernimm meinen Bildschirm und öffne die Anmeldung') }); await warte(() => !document.getElementById('meldung').hidden); ok('auf dem iPhone steht ein Knopf zum Anhalten', /ION bedient den Mac/.test(await p.locator('#meldung').innerText()) && /Anhalten/.test(await p.locator('#meldung').innerText()), await p.locator('#meldung').innerText()); await warte(() => document.body.dataset.z !== 'denkt'); await pause(150); t = await er(); ok('und sagt, wo', /auf Ihrem Mac/.test(t), t); ok('der Knopf ist danach weg', await p.locator('#meldung').isHidden());
-    await plan([{ tun: 'klick', nr: 1 }], "()=>{mac.titel='x'+Math.random()}"); await p.evaluate(() => { __ion.frage('Übernimm meinen Mac und sieh dich um') }); await warte(() => (self.getan || []).length > 0); await p.locator('#meldung button').click(); await pause(700); ok('der Knopf hält den Mac an', (await getan()).length < 4 && !(await p.evaluate(() => mac.sitzung)), (await getan()).length);
-    await plan([]); await sag('Tipp da rein: Bis morgen'); t = await sag('Klick auf Senden'); ok('Rückfrage nennt den Mac', /auf Ihrem Mac in Safari wirklich auf „Senden“/.test(t), t); await sag('Nein'); await p.evaluate(() => { recht.bedienung = false }); t = await sag('Klick auf Anmelden'); ok('fehlende Erlaubnis am Mac', /Auf Ihrem Mac fehlt mir noch eine Erlaubnis: Bedienungshilfen/.test(t), t); t = await sag('Ja'); ok('öffnet dort die Abfrage und sagt, dass nur er sie bestätigen kann', (await rufe('steuern.erlauben')).length === 1 && /nur dort/.test(t), t);
-    await neu({ art: 'iphone', ohne: true }); t = await sag('Übernimm meinen Bildschirm und öffne Bluetooth'); ok('iPhone ohne Mac: ehrlich', /iPhones darf keine App bedienen/.test(t), t); ok('kein Werkzeug ohne Mac', await p.evaluate(() => !__ion.werkzeuge().some(w => w.name === 'bildschirm_bedienen')))
-  },
   async browser() {
-    await neu({ browser: true }); for (const s of ['Übernimm meinen Bildschirm', 'Klick auf Anmelden', 'Scroll runter', 'Tipp da rein: Hallo', 'Füll das Formular aus', 'Übernimm meinen Mac und öffne Bluetooth']) { const t = await sag(s); ok(`„${s}“: ehrlich im Browser`, /nur meine Mac-App/.test(t), t) } ok('kein Werkzeug im Browser', await p.evaluate(() => !__ion.werkzeuge().some(w => w.name === 'bildschirm_bedienen'))); ok('keine Beispiele, die nicht gehen', await p.evaluate(() => !__ion.SAGEN.flat(2).some(t => /Übernimm meinen/.test(t))))
+    await neu({ browser: true }); for (const s of ['Übernimm meinen Bildschirm', 'Klick auf Anmelden', 'Scroll runter', 'Tipp da rein: Hallo', 'Füll das Formular aus', 'Übernimm meinen Mac und öffne Bluetooth']) { const t = await sag(s); ok(`„${s}“: ehrlich im Browser`, /nur meine eigene App/.test(t), t) } ok('kein Werkzeug im Browser', await p.evaluate(() => !__ion.werkzeuge().some(w => w.name === 'bildschirm_bedienen'))); ok('keine Beispiele, die nicht gehen', await p.evaluate(() => !__ion.SAGEN.flat(2).some(t => /Übernimm meinen/.test(t))))
   },
   async werkzeug() {
     await neu(); await p.evaluate(() => { self.werkzeug = ['bildschirm_bedienen', { auftrag: 'Bluetooth einschalten' }] }); await plan([{ tun: 'klick', nr: 1 }, { tun: 'fertig', satz: 'Bluetooth ist an.' }], "()=>{mac.titel='Bluetooth'}"); let t = await sag('Mach das bitte für mich'); ok('„Mach das für mich“ läuft über das Gespräch', (await getan()).length === 1 && /Bluetooth ist an/.test(t), t); ok('mit dem Wortlaut des Nutzers', /Sein Wortlaut: „Mach das bitte für mich“/.test((await bitten())[0]), (await bitten())[0]?.slice(0, 500));
     await plan([{ tun: 'fertig', satz: 'Fertig.' }]); t = await sag('Warum ist der Himmel eigentlich blau und das Meer auch?'); ok('ohne Befehl des Nutzers nur nach einem Ja', !(await bitten()).length && /übernehmen\? Vorhaben: Bluetooth/.test(t), t); await sag('Nein'); await p.evaluate(() => { self.werkzeug = ['bildschirm_bedienen', { auftrag: 'Kopfhörer kaufen' }] }); t = await sag('Mach das für mich'); ok('auch hier kein Kauf', !(await getan()).length && /Geld gebe ich nie aus/.test(t), t);
-    ok('nur auf dem Mac dabei', await p.evaluate(() => __ion.werkzeuge().some(w => w.name === 'bildschirm_bedienen')))
+    ok('in der App dabei', await p.evaluate(() => __ion.werkzeuge().some(w => w.name === 'bildschirm_bedienen')))
   }
 };
 (async () => { b = await chromium.launch(); try { for (const t of teil === 'alle' ? Object.keys(T) : [teil]) await T[t]() } catch (e) { ok('Ablauf', false, e.stack) } await b.close(); console.log(`${teil}: ${gut} gut, ${schlecht} schlecht`); process.exit(schlecht ? 1 : 0) })();

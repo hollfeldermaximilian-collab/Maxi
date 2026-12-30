@@ -19,7 +19,7 @@ function zeigZustand(){const z=$('zustand'),t={hoert:'Hört zu',denkt:'Denkt nac
 function ohrZeile(){const o=B.ohr,k=$('kstumm'),p=String(o==='stumm'),m=frei||mitschrift||B.z==='hoert'||o==='offen'?'an':o!=='stumm'&&(o==='bereit'||'o'in B||wach)?'wartet':'aus';if(B.mik!==m)B.mik=m;if(k.getAttribute('aria-pressed')!==p)k.setAttribute('aria-pressed',p);knopf()}
 let uhrMeldung=0;function toast(t,knopf,f,dauer){if(B.w==='Mitteilungen'&&knopf==='Ansehen')return;const m=$('meldung'),b=m.lastElementChild;m.firstElementChild.textContent=t;b.textContent=knopf||'';b.hidden=!knopf;b.onclick=()=>{m.hidden=true;f?.()};m.hidden=true;void m.offsetWidth;m.hidden=false;clearTimeout(uhrMeldung);uhrMeldung=setTimeout(()=>m.hidden=true,dauer||(knopf?7000:4500))}
 
-/* Die Insel oben zeigt, was gerade läuft. Antippen beendet oder öffnet es. */
+/* Die Insel oben zeigt, was gerade läuft. Ein Klick beendet oder öffnet es. */
 const kurzZeit=ms=>{const s=Math.max(0,Math.ceil(ms/1e3)),h=Math.floor(s/3600);return(h?h+':'+String(Math.floor(s/60)%60).padStart(2,'0'):Math.floor(s/60))+':'+String(s%60).padStart(2,'0')};
 let inselTun=null;
 function insel(){ohrZeile();const i=$('insel'),n=Date.now(),t=laufende()[0];let a=null;
@@ -34,7 +34,7 @@ function insel(){ohrZeile();const i=$('insel'),n=Date.now(),t=laufende()[0];let 
  inselTun=a?.[3]||null;if(!a){if(!i.hidden)i.hidden=true;return}
  const k=a[0]+a[1];if(i.dataset.k!==k){i.dataset.k=k;i.replaceChildren(icon(a[0]),el('span',{text:a[1]}),el('b'))}i.classList.toggle('ruft',!!a[4]);if(i.lastChild.textContent!==a[2])i.lastChild.textContent=a[2];if(i.hidden)i.hidden=false}
 
-/* Der blaue Knopf: wenn etwas Ihren Fingertipp braucht */
+/* Der blaue Knopf: wenn etwas Ihren Klick braucht */
 let tatVor=null;
 function tat(o){const t=$('tat'),l=$('log').lastElementChild,neueKarte=l?.classList.contains('karte')&&l!==tatVor?.karte?l:null;if(!o){delete B.a;t.replaceChildren();tatVor=null;return}if('w'in B&&!breit())fensterZu();
  if(tatVor?.nr===nr&&tatVor.k.isConnected&&tatVor.name!==o.text+(o.fuer||'')){tatVor.k.removeAttribute('id');tatVor.k.classList.replace('haupt','breit');if(tatVor.karte?.isConnected)tatVor.karte.append(tatVor.k);else{const w=el('div',{class:'karte'},tatVor.k);neueKarte?neueKarte.before(w):$('log').append(w)}}

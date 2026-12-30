@@ -3,14 +3,14 @@
    node papier.js <dolmetscher|papier|befehle|app> [Bildordner] [-v]
    Der PDF-Leser liegt nicht im Repo. Für die PDF-Fälle: PDFJS=<Ordner mit pdf.min.js und pdf.worker.min.js, Version 3.11.174>, sonst entfallen sie. */
 process.env.TZ = 'Europe/Berlin';
-const { chromium, devices } = require('playwright'), attrappe = require('./attrappe.js'), fs = require('fs'), pfad = require('path');
+const { chromium } = require('playwright'), attrappe = require('./attrappe.js'), fs = require('fs'), pfad = require('path');
 const roh = process.argv.slice(2), viel = roh.includes('-v'), [teil = 'dolmetscher', ordner = ''] = roh.filter(a => a[0] !== '-'), seite = 'https://ion.test/', PDFJS = process.env.PDFJS || '';
 let gut = 0, schlecht = 0, b, c, p, netz = true;
 const ok = (n, w, info = '') => { w ? gut++ : schlecht++; if (!w || viel) console.log(`${w ? 'ok' : 'XX'} ${n}${info !== '' ? '\n      ' + String(typeof info === 'string' ? info : JSON.stringify(info)).slice(0, 500) : ''}`) };
 const pause = ms => new Promise(r => setTimeout(r, ms)), warte = (f, a, ms = 8000) => p.waitForFunction(f, a, { timeout: ms, polling: 30 }).then(() => true, () => false), er = () => p.evaluate(() => document.querySelector('.er')?.textContent || '');
 const bild = async n => { if (ordner) { fs.mkdirSync(ordner, { recursive: true }); await p.screenshot({ path: `${ordner}/${n}.png` }) } }, setze = o => p.evaluate(o => Object.assign(self, o), o);
 async function neu(opt = {}) {
-  await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', ...devices['iPhone 14'], viewport: { width: 390, height: 844 } }); p = await c.newPage();
+  await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: 1280, height: 800 } }); p = await c.newPage();
   p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | ')));
   await c.route(/^https?:/, x => { const u = x.request().url(), d = u.match(/pdfjs-dist@3\.11\.174\/build\/(pdf(?:\.worker)?\.min\.js)$/); if (u === seite) return x.fulfill({ path: __dirname + '/seite.html', contentType: 'text/html; charset=utf-8' }); if (d && PDFJS && netz) return x.fulfill({ path: pfad.join(PDFJS, d[1]), contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }); return x.abort() });
   await p.addInitScript(attrappe, opt); await p.goto(seite); await pause(900)
@@ -20,8 +20,8 @@ async function rede(s) {
   await warte(s => !satz.includes(s), s); await warte(n => gesagt.length > n, n); return ruhig()
 }
 const ruhig = async () => { await warte(() => document.body.dataset.z !== 'denkt', null, 15000); await warte(() => { const e = document.querySelector('.er'); return !e || ![...e.querySelectorAll('.w')].some(w => !w.classList.contains('an')) || document.body.dataset.z === 'ruhe' }); return er() };
-/* wie getippt: der Text geht über die Eingabezeile */
-async function tippe(s) { const n = await p.evaluate(() => __ion.zuege.length + anfragen.length); await p.evaluate(s => { const e = document.getElementById('eingabe'); e.value = s; document.getElementById('befehl').requestSubmit() }, s); await warte(n => __ion.zuege.length + anfragen.length > n, n, 4000); await pause(150); return ruhig() }
+/* wie getippt: der Text geht über das Schreibfeld im Chat */
+async function tippe(s) { const n = await p.evaluate(() => __ion.zuege.length + anfragen.length); await p.evaluate(s => { const e = document.getElementById('nachricht'); e.value = s; e.form.requestSubmit() }, s); await warte(n => __ion.zuege.length + anfragen.length > n, n, 4000); await pause(150); return ruhig() }
 const sprache = () => p.evaluate(() => ttsAttrappe.opt?.language), ohr = l => warte(l => ohrLang === l, l, 6000);
 
 /* Die eigene App, so knapp wie möglich: Verstand über Claude Code, Ablage, Ohr und Stimme. Die Sicherheitsvorgaben der Seite sind die aus Seite.swift. */
@@ -123,7 +123,7 @@ const T = {
     await setze({ werkzeug: ['projekt_gewohnheit', { art: 'projekt', name: 'Umzug', ziel: 'Graz', frist: '2027-03-01', naechster_schritt: 'Kartons kaufen' }] }); await tippe('mein umzug ist jetzt ein richtiges vorhaben mit frist erster märz'); ok('Claude legt ein Projekt an', await p.evaluate(() => __ion.projekte.items.some(v => v.name === 'Umzug' && v.frist === '2027-03-01')), await p.evaluate(() => werkErgebnis)); await setze({ werkzeug: ['eintrag_aendern', { liste: 'projekte', nummer: 1, aktion: 'erledigen' }] }); await tippe('der umzug wäre dann geschafft denke ich'); ok('und schließt es ab', await p.evaluate(() => /erledigt/.test(__ion.projekte.items[0].status)), await p.evaluate(() => werkErgebnis));
     ok('Projekt liegt im Speicher des Kontos', await p.evaluate(() => Object.values(speicher['data/users/u_test/lists/projekte'] || {}).some(v => v.name === 'Umzug' && /erledigt/.test(v.status))));
     await setze({ antwort: 'The capital of Austria is Vienna. It has about two million people and is on the Danube.' }); await rede('what is the capital of austria and how many people live in it'); ok('englische Frage, englische Stimme', await sprache() === 'en', await sprache()); await setze({ antwort: 'Wien ist die Hauptstadt. Die Stadt liegt an der Donau und hat rund zwei Millionen Einwohner.' }); await rede('und was ist mit der donau los'); ok('danach wieder Deutsch', await sprache() === 'de', await sprache());
-    a = await tippe('/hilfe'); await bild('5-hilfe'); await p.click('.karte button:has-text("/akte")'); await pause(500); ok('Antippen führt den Befehl aus', /ION-AKTE · Stand/.test(await p.evaluate(() => document.querySelector('#log').textContent)), await er()); await bild('6-akte')
+    a = await tippe('/hilfe'); await bild('5-hilfe'); await p.click('.karte button:has-text("/akte")'); await pause(500); ok('Anklicken führt den Befehl aus', /ION-AKTE · Stand/.test(await p.evaluate(() => document.querySelector('#log').textContent)), await er()); await bild('6-akte')
   }
 };
 (async () => { b = await chromium.launch(); try { await T[teil]() } catch (e) { ok('ABBRUCH', false, e.stack.slice(0, 900)) } await b.close(); console.log(`${teil}: ${gut} richtig, ${schlecht} falsch`); process.exit(schlecht ? 1 : 0) })();

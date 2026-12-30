@@ -27,7 +27,7 @@ const gross=s=>String(s).replace(/^\s*./,c=>c.toUpperCase()),wahl=(...a)=>a[Math
 const zuletztGesagt={};const reihum=(k,l)=>{const alt=zuletztGesagt[k]??=lies('dran.'+k,[]),frisch=l.filter((_,i)=>!alt.includes(i)),i=l.indexOf(wahl(...(frisch.length?frisch:l)));alt.push(i);if(alt.length>l.length*.6)alt.splice(0,alt.length-Math.floor(l.length*.6));leg('dran.'+k,alt);return l[i]};
 const claudeDa=self.claude?.use?n=>Promise.race([claude.use(n).catch(()=>null),new Promise(r=>setTimeout(r,20000,null))]):()=>Promise.resolve(null);
 let frei=false,sample=null,mcp=null,ablage=null,bereit=false;
-/* „frei“ ist das laufende Gespräch: einmal antippen, dann reden, bis jemand stummschaltet */
+/* „frei“ ist das laufende Gespräch: einmal klicken, dann reden, bis jemand stummschaltet */
 const setzFrei=v=>{frei=!!v;if(frei)B.f='';else delete B.f;wachBleiben();ohrZeile()};
 
 /* Speicher: privat im eigenen Konto, sonst auf diesem Gerät. Gelöschtes bleibt 90 Tage als Marke stehen, damit ein zweites Gerät es nicht zurückbringt. */
