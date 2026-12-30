@@ -156,7 +156,8 @@ class DiktatOhr{lang='de-DE';fest=[];teil='';
  stop(){const z=()=>this.ende();Promise.resolve(diktat?.stop?.()).then(z,z)}abort(){this.stop()}}
 function diktatDa(v){diktat=v;if(!v)return;delete B.k;v.onPartial(({text})=>{const o=DiktatOhr.da;if(o){o.teil=text||'';o.zeig()}});v.onFinal(({text})=>{const o=DiktatOhr.da;if(o){o.teil='';if(text)o.fest.push(text);o.zeig()}});v.onState(({state})=>{const o=DiktatOhr.da;if(o&&state==='idle')setTimeout(()=>o.ende(),80)})}
 /* Kein Mikrofon in dieser Ansicht: Das Mikrofon der Tastatur springt ein */
-function ohneOhr(t){setzFrei(false);const erst=!('k'in B);B.k='';tippe(true);zeigListen();if(t)toast(t);else if(erst)toast(MOBIL?'Hier ist das Mikrofon gesperrt. Das der Tastatur geht.':'Das Mikrofon ist in dieser Ansicht gesperrt.')}
+function ohneOhr(t){setzFrei(false);const erst=!('k'in B);B.k='';tippe(true);zeigListen();if(t)toast(t);else if(erst)toast(OHNEOHR,0,0,9e3)}
+const OHNEOHR=MOBIL?'Die Claude-App gibt Seiten kein Mikrofon. Nehmen Sie das der Tastatur, oder öffnen Sie ION in Safari.':'Das Mikrofon ist in dieser Ansicht gesperrt. Schreiben geht immer.';
 /* Der Mikrofonknopf: sprechen, und im Gespräch stummschalten. Dann ist Ion weg: Er hört auf zu reden, das Mikrofon ist zu. */
 function anruf(){if(!frei||mitschrift)return taste();if(dolmetsch){dolmetsch=null;tat()}halt();stummSchalten(true,1);klang(...TON.aus);if(!('a'in B))geh('zentrale');ohrZeile();insel()}
 /* mitte: auf das Hologramm getippt. Im Gespräch unterbricht das Ion, es legt nie auf. */

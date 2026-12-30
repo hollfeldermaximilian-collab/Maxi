@@ -21,7 +21,7 @@ const KERN=(()=>{
   px:feder(0,22),py:feder(0,22),zeiger:[0,0],band:[...Array(BAND)].map(()=>null)};
 
  /* die Ruheform: Hülle, wenige Punkte darunter, ein heller Kern und etwas Staub */
- const huelleP=i=>{const u=(i*.7548776662)%1,v=(i*.5698402910)%1,z=1-2*u,q=Math.sqrt(1-z*z),w=v*T,k=s[i*4+1],r=k<.62?1+(s[i*4+3]-.5)*.03:k<.76?.8+.18*s[i*4+3]:k<.91?.05+.36*s[i*4+3]**1.6:1.08+.62*s[i*4+3]**2;
+ const huelleP=i=>{const u=(i*.7548776662)%1,v=(i*.5698402910)%1,z=1-2*u,q=Math.sqrt(1-z*z),w=v*T,k=s[i*4+1],r=k<.62?1+(s[i*4+3]-.5)*.03:k<.76?.8+.18*s[i*4+3]:k<.91?.05+.36*s[i*4+3]**1.6:1.03+.13*s[i*4+3]**2;
   return[q*Math.cos(w)*r,z*r,q*Math.sin(w)*r,i>=RUHE?0:k<.62?.5+.5*s[i*4+2]:k<.76?.34:k<.91?.95-.8*s[i*4+3]:.3-.22*s[i*4+3],k>.76&&k<.91?1:s[i*4+2]>.93?1:0,0,1]};
  const fuelle=f=>{for(let i=0;i<N;i++){const p=f(i,s[i*4],s[i*4+1],s[i*4+2],s[i*4+3]);b[i*4]=p[0];b[i*4+1]=p[1];b[i*4+2]=p[2];b[i*4+3]=p[3];d[i*3]=p[4]||0;d[i*3+1]=p[5]||0;d[i*3+2]=p[6]||0}};
 
