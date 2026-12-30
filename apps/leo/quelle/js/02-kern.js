@@ -126,6 +126,8 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   if(!Z.length)throw Error('Rechnen in Bildern fehlt');ziel=[0,1,2].map(()=>bild(null,g.RGBA32F));wer=0;K.leer=g.createVertexArray();
   const l=[];for(let n=0;n<BAND;n++)for(let i=0;i<TEILE;i++)for(const[t,q]of[[i,-1],[i,1],[i+1,-1],[i+1,-1],[i,1],[i+1,1]])l.push(t/TEILE,q,n);K.bandfeld=g.createVertexArray();g.bindVertexArray(K.bandfeld);const v=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,v);g.bufferData(g.ARRAY_BUFFER,new Float32Array(l),g.STATIC_DRAW);const o=baender.o('b');g.enableVertexAttribArray(o);g.vertexAttribPointer(o,3,g.FLOAT,false,0,0);g.bindVertexArray(null);g.bindFramebuffer(g.FRAMEBUFFER,null)}
  /* Zielpunkte auf den Grafikchip legen. Die Belichtung richtet sich nach der Fläche: Kleine, dichte Formen brennen sonst weiß aus. */
+ /* dieselbe Form mit neuen Zielpunkten: Der Schwarm folgt, ohne dass der Aufbau von vorn beginnt */
+ K.nach=g=>{if(!K.form||K.weg)return;fuelle(g);if(gl)ziele(g);if(ruhig)zeichne()};
  const L=[0,1,2].map(()=>null);function ziele(G,f){const g=gl,S=K.seite,n=S*S;L.forEach((v,i)=>L[i]??=new Float32Array(n*4));const[A,B,C]=L;let karte=false;
   /* Eine Formel wird höchstens VIEL-mal gefragt, sonst stockt die Seite. Weitere Punkte legen sich dicht daneben. */
   if(f){const viel=Math.min(n,36e3);for(let i=0;i<viel;i++){const p=f(i,Math.random(),Math.random(),Math.random(),Math.random()),j=i*4,w=p[4]||0,e=Math.min(1,w|0),k=w-e,u=FARBE[e],v=FARBE[Math.min(2,e+1)];A[j]=p[0];A[j+1]=p[1];A[j+2]=p[2];A[j+3]=p[3];for(let h=0;h<3;h++){B[j+h]=u[h]+(v[h]-u[h])*k;C[j+h]=0}B[j+3]=0;C[j+3]=p[5]||0;if(p[5]>10)karte=true}

@@ -61,7 +61,7 @@ const FORM=(()=>{
 /* ---- Ablauf ---- */
 const HOLO={jetzt:null,gerufen:false,seit:0,aktiv:0,zug:null,wort:'',eigen:0,karten:[],w:0,v:.12,fass:null,quelle:'',sache:null,dx:0,dy:0,vx:0,zx:0,zy:0,grund:0,woran:'',neig:.42,pz:0,fahrt:0,nah:0,frei:0,marken:[]};
 /* bleibt nach der Antwort länger stehen als die kleinen Bilder */
-const SACHLICH=/^(?:ding|land|wetterkarte|wirbel)$/;
+const SACHLICH=/^(?:ding|szene|land|wetterkarte|wirbel)$/;
 const holoDarf=()=>B.form!=='klein'&&!document.hidden&&E.modus!=='notfall';
 function schildern(o){const w=$('hwert'),z=$('hzeile'),r=$('hrang');w.textContent=o?.wert||'';z.textContent=o?.zeile||'';$('hschild').classList.toggle('mitte',!!o?.mitte);$('hschild').classList.toggle('lang',(o?.wert||'').length>12);r.replaceChildren();if(o?.rang){r.style.setProperty('--n',o.rang.length);r.append(...o.rang.map(p=>el('span',{},el('b',{text:(+p.wert).toLocaleString('de-DE',{maximumFractionDigits:2})}),el('small',{text:p.name}))));w.textContent=o.titel||'';$('hschild').classList.add('lang');z.textContent=[o.einheit,o.stand&&'Stand '+o.stand].filter(Boolean).join(', ')}}
 /* zeigt eine Form. „selbst“ heißt: aus der Antwort abgeleitet, nicht ausdrücklich gerufen */
@@ -154,7 +154,7 @@ function holoTakt(){const h=HOLO,z=B.z,n=Date.now();if(!holoDarf()){if(h.jetzt)h
  if(funde.length&&z!=='denkt'&&zug?.ich&&!h.karten.length&&h.quellNr!==nr&&zug.u?.text){h.quellNr=nr;holoQuellen(funde)}
  if(!h.jetzt)return;if(/denkt|spricht/.test(z)||h.fass!=null)h.aktiv=n;
   /* Eine Sache oder Karte bleibt stehen, auch während der Nutzer weiterspricht: „Größer“, „In Gold“ und „Von hinten“ meinen genau sie */
-  const steht=/^(?:ding|land|wetterkarte)$/.test(h.jetzt.form),lang=steht&&h.sache?.nr===nr&&h.sache.form?12e4:1e4;
+  const steht=/^(?:ding|szene|land|wetterkarte)$/.test(h.jetzt.form),lang=steht&&h.sache?.nr===nr&&h.sache.form?12e4:1e4;
   if(z==='hoert'&&live.trim()&&!steht&&h.jetzt.form!=='wirbel'||B.s==='zentrale'&&n-h.aktiv>(steht?Math.min(lang,45e3):h.gerufen?6e3:1500))return holoWeg();
  if(h.jetzt.form==='wirbel'){if(!h.bau||n-h.seit>6e4)holoWeg();return}
  if(h.jetzt.form==='suche'&&!h.karten.length&&z!=='denkt'&&n-h.seit>900)return holoWeg();

@@ -26,6 +26,8 @@ Grundsätze:
 | 14-inhalte | Team, Beispielsätze |
 | 15-blaetter | Fenster: Kontakte, Verbindungen, Freigaben, Protokoll, Einstellungen und weitere |
 | 16-holo, 16-sache, 16-stand | Hologramme: Ablauf, welche Sache gemeint ist, bauen, prüfen, ändern |
+| 16-szene | Baukasten für neue Fähigkeiten: `koennen`, `zeigSzene`, `punkteAuf`, `tafel`, `regler` |
+| 3x-… | je eine Fähigkeit oder ein Feld von Fähigkeiten, hängt sich nur über den Baukasten ein |
 | 22-fund, 22-auge | das echte Bild zu einer Sache suchen und wählen; daraus eine Gestalt rechnen (auge/arbeiter.js) |
 | 16-laender, 16-karten | Landkarten. `KARTENBILD` zeichnet Ebenen (Länder, Flüsse, Orte, eigene Zeilen) über den Kern, `KARTEN` kennt Namen und Umrisse aus `quelle/karten/daten.json` (erzeugt von `packen.js`) |
 | 17-verbindungen | was verbunden ist und wie man es verbindet |
@@ -87,22 +89,41 @@ Vorgabe in den Apps ist `bereit`, auf der Webseite erst nach einmaligem Einschal
 
 | form | daten |
 |---|---|
+| ding | eine sichtbare Sache, immer aus einem echten Bild: nur über `holoZeige(name)` (16-stand), nie von Hand |
+| szene | alles andere in der Mitte: nur über `zeigSzene` (16-szene) |
+| land, globus, wetterkarte | Karten, siehe 16-laender und 16-karten |
 | suche | `{frage}`; danach `holoQuellen` |
-| globus | `{ort?}` |
-| wetter | `{lage:'sonne'\|'wolken'\|'regen'\|'schnee'\|'gewitter'\|'nebel', grad?, ort?}` |
-| kalender | `{datum:Date, titel?}` |
-| person | `{name, art:'anruf'\|'nachricht'\|'kontakt'}` |
-| brief | `{an?, stand:'entwurf'\|'gesendet'}` |
 | musik | `{titel, von, laeuft}` |
 | uhr | `{rest?, dauer?}` in Millisekunden |
-| liste | `{punkte:[…], fertig?}` |
 | zahl | `{text}` |
-| herz | `{schritte?, ziel?}` |
 | rang | `{titel, einheit, stand, plaetze:[{name, wert}]}`, höchstens fünf, Längen im wahren Verhältnis |
-| haus | `{raum?, geraet?, an?}` |
-| server, bild, schild, haken | `{text?}` |
 
-Nur wirkliche Werte. Fehlt einer, fehlt er auch im Bild.
+Nur wirkliche Werte. Fehlt einer, fehlt er auch im Bild. Sauber oder gar nicht: Was nicht sauber wird, zeigt das echte Foto rechts oben.
+
+## Baukasten für neue Fähigkeiten (16-szene)
+
+So wächst L.E.O., ohne dass zwei Teile sich stören. Jede Fähigkeit lebt in einer eigenen Datei `quelle/js/3x-name.js` und hängt sich hier ein:
+
+```js
+koennen({name:'was_es_tut', sagt:'Ein bis zwei Sätze für Claude: wann nehmen, was kommt heraus.', felder:{…JSON-Schema…}, pflicht:['…'], passt:/worte|der|frage/iu,
+  da:()=>true,                      // nur anbieten, wenn es hier wirklich geht
+  tu:async(eingabe,umgebung)=>'Satz über das, was wirklich geschehen ist'});   // Fehler werfen, wenn nicht
+
+zeigSzene({name:'die Welle', stand:{hoch:.3}, bau:(N,stand)=>punkteAuf(N,[{g:3,f:(u,v,w)=>[x,y,z],farbe:[r,g,b],hell:1}]),
+  lebt:(t,dt,g,stand)=>{…g.orte verändern…}, hz:12,          // nur, was sich bewegt
+  schilder:[{text:'Kamm',p:[0,.3,0]}],                       // auch als Funktion der Zeit
+  tafel:{titel,text,zeilen,punkte,legende,tabelle,quellen,stand,knoepfe}, regler:{name,von,bis,wert,schritt,text,an,spielt}})
+SZENE.anders(szene,{hoch:.8})       // andere Werte derselben Szene, ohne neuen Aufbau
+```
+
+- Maße: Die Form liegt etwa in −1…1, y zeigt nach oben, z zum Betrachter. `N` ist im echten Betrieb rund 147 000: `bau` und `lebt` müssen je Aufruf unter 15 ms bleiben.
+- Ein Schwarm, eine Mitte: Es steht immer nur eine Sache da. Rechts oben liegt höchstens ein Feld (Foto oder Tafel). Was geht, räumt sich selbst weg.
+- Sofort-Befehle, die ohne Claude gehen, kommen mit `regel`/`zuerst` dazu. Jede Regel gibt `undefined` zurück, wenn sie nicht gemeint ist, und fängt keine Alltagssätze ab.
+- Farben mit Bedeutung haben eine Legende. Punkte #65B7FF, Kontur #DBF4FF, Fokus Weiß, früher Bernstein #EFB75B, Politik Türkis #39D6C1, Wasser #4E9DFF.
+- Zahlen und Tatsachen kommen aus einer Quelle mit Stand, oder es heißt „nicht verfügbar“. Lehrmodelle und Schätzungen heißen auch so, auf der Tafel und im Satz.
+- Kein Code für einzelne Gegenstände, keine Liste erlaubter Dinge: Eine Fähigkeit kann mit allem umgehen, was der Nutzer nennt, oder sie sagt, was fehlt.
+- Neue Namen auf oberster Ebene dürfen noch nirgends vorkommen (`grep` in `quelle/js`). Gemeinsame Dateien ändert nur, wer muss, und dann in möglichst wenigen Zeilen.
+- Prüfungen: eigene Datei `quelle/test/name.js` nach dem Muster von `test/szene.js`, in Teilen unter einer Minute. `__ion.sieh('NAME')` reicht jeden Namen der Seite herein.
 
 ## Dienste bieten den Fenstern
 
