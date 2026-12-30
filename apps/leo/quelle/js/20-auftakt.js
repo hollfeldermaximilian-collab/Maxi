@@ -13,13 +13,15 @@ document.head.append(el('style',{id:'auftaktstil',text:`
 #auftakt>b{left:0;right:0;top:calc(var(--unten,60%) - var(--hoch,180px)*1.36);display:none;text-align:center;font-size:var(--hoch,180px);line-height:1.2;font-weight:650;letter-spacing:.02em;opacity:0;filter:blur(18px);transition:opacity .7s ease-out,filter .8s ease-out}#auftakt.schlicht>b{display:block}#auftakt.schlicht>b.da{opacity:1;filter:none}#auftakt.schlicht>b.fort{opacity:0;filter:blur(20px)}
 @media(prefers-reduced-motion:reduce){#auftakt>em>span,#auftakt>b{filter:none!important;transform:none!important}#auftakt.wartet>p{animation:none}}
 `}));
-const AUF={stand:'',start:null,feld:null,lauf:null,maler:null,mass:null,vorher:lies('da',0)>0,lief:false,zuletzt:0};
+const AUF={stand:'',start:null,feld:null,lauf:null,maler:null,mass:null,vorher:lies('da',0)>0,lief:false,zuletzt:0,fort:0};
 /* schwarz: gleich entscheidet sich, wie es losgeht. wartet: Ruhebild, bis der Ton darf. laeuft: Bild und Klang. Danach leer. lief: seit dem Öffnen schon gezeigt. */
 const auftaktOffen=()=>!!(AUF.stand||AUF.start);
 /* gleich: die Größe steht noch nicht fest, das Fenster geht eben erst auf */
-function auftaktDran(leise,gleich){return!!E.auftakt&&!leise&&(gleich||innerHeight>=320)&&(!kannHuelle('freigabe.stand')||!!lies('eingerichtet',0))&&!AUF.lief&&!auftaktOffen()&&!E.pause&&!/schlaf|notfall/.test(E.modus)&&B.form!=='klein'&&B.z==='ruhe'&&!telefonat&&!istStumm()}
-/* das Fenster geht neu auf, oder ein neuer Tag beginnt: Dann darf er wieder, außer es ist eben erst gewesen */
-const auftaktNeu=(ms=15e3)=>{if(!auftaktOffen()&&Date.now()-AUF.zuletzt>ms)AUF.lief=false};
+function auftaktDran(leise,gleich){return!!E.auftakt&&!leise&&(gleich||innerHeight>=320)&&(!kannHuelle('freigabe.stand')||!!lies('eingerichtet',0))&&!AUF.lief&&!auftaktOffen()&&E.modus!=='notfall'&&B.form!=='klein'&&B.z==='ruhe'&&!telefonat}
+/* in Pause und Schlafmodus nur das Bild: kein Lied, keine Begrüßung */
+const auftaktStill=()=>!!E.pause||E.modus==='schlaf';
+/* jedes Öffnen zählt, auch das zehnte am selben Tag. Nur der Tagesbeginn wartet ab, ob er eben erst gewesen ist. */
+const auftaktNeu=(ms=0)=>{if(!auftaktOffen()&&Date.now()-AUF.zuletzt>=ms)AUF.lief=false};
 /* die Aufnahme, höchstens die ersten neun Sekunden */
 const auftaktKlang=(()=>{let da=null;return Object.assign(()=>da??=(async()=>{if(/^file:/.test(document.baseURI))return null;const r=await fetch(new URL('klang/auftakt.mp3',document.baseURI).href);if(!r.ok||/html/.test(r.headers.get('content-type')||''))return null;return new(self.OfflineAudioContext||self.webkitOfflineAudioContext)(2,1,44100).decodeAudioData(await r.arrayBuffer())})().catch(()=>null).then(b=>b||(da=null)),{/* in der App ein anderes Lied gewählt */neu(){da=null}})})();
 /* darf ohne Berührung Ton kommen? */
@@ -54,7 +56,7 @@ function auftaktSpiel(karten){if(B.form==='klein'||AUF.lauf){karten?.();return P
   const wache=setInterval(()=>{if(!a.frei&&(nr!==n||B.z==='hoert')){a.auf=a.frei=true;ja('weg');ende(260,.2)}},80),um=(s,g)=>uhren.push(setTimeout(g,s*1e3));
   if(ruhig){f.querySelector('b').classList.add('da');worte.forEach(w=>w.classList.add('da'));um(1.1,auf);um(1.2,()=>frei('gut'));um(1.5,()=>ende(420,.2));return}
   /* Bild und Ton beginnen zusammen. Braucht der Ton länger, setzt er später an der passenden Stelle ein. */
-  let t0=0;a.ton=false;const tonAn=async()=>{const ton=await auftaktKlang();if(!ton||zu)return;tonart(true);const w=tonwerk(),voll=auftaktLaut(ton);if(ac.state!=='running')await binnen(ac.resume(),3e3);const ab=t0?Math.max(0,(performance.now()-t0)/1e3):0;if(zu||a.frei||ab>6||ac.state!=='running')return;
+  let t0=0;a.ton=false;const tonAn=async()=>{if(auftaktStill())return;const ton=await auftaktKlang();if(!ton||zu)return;tonart(true);const w=tonwerk(),voll=auftaktLaut(ton);if(ac.state!=='running')await binnen(ac.resume(),3e3);const ab=t0?Math.max(0,(performance.now()-t0)/1e3):0;if(zu||a.frei||ab>6||ac.state!=='running')return;
    regler=w.ac.createGain();regler.gain.value=ab?0:voll;if(ab)blende(regler.gain,voll,.25);quelle=w.ac.createBufferSource();quelle.buffer=ton;quelle.connect(regler).connect(w.ac.destination);quelle.start(ac.currentTime+(ab?0:.03),ab,AUFTAKTENDE-ab);a.ton=true;a.tonAb=ab};
   await binnen(tonAn(),900);if(zu)return;a.t0=t0=performance.now()+30;const S=AUFTAKTSCHLAG,m=AUF.maler,name=f.querySelector('b');
   if(m){const mal=()=>{bild=requestAnimationFrame(mal);m.mal((performance.now()-t0)/1e3)};mal()}else{um(S[1],()=>name.classList.add('da'));um(S[5],()=>name.classList.add('fort'))}
@@ -71,7 +73,7 @@ function auftaktVorab(ruf){const listen=Promise.all([mitteilungen,fristen,aufgab
 /* wie antworte(), nur kommt der Rest nach, während der Gruß schon spricht */
 async function sprichNach(kopf,nach){wechsel();const n=nr;neueBitte('',{fertig:true});neuerZug('');tat();WK.zug=zug;const M=strom=mundFuer(n,zug.u);letzteAntwort=kopf;M.setz(kopf+' ');const w=await Promise.resolve(nach()).catch(()=>'');if(n!==nr)return'';const t=w?kopf+' '+w:kopf;letzteAntwort=t;$('ansage').textContent=t;M.ende(t);return t}
 /* beim Öffnen: Auftakt, Gruß und, einmal am Tag, der Tagesbericht dazu; sonst nur, was gleich ansteht */
-function auftaktStart(){return AUF.start??=(async()=>{const v=auftaktVorab(),wie=await auftaktSpiel(v.karten);if(wie!=='gut')return;const kopf=auftaktKopf();let o='';const t=await sprichNach(kopf,async()=>{const r=await v.rest(kopf);o=ortFrage();return[r,o].filter(Boolean).join(' ')});if(!t)return;chat.merke({t:Date.now(),i:'',e:t});if(o)ortAntwort()})().catch(e=>console.error(e)).finally(()=>AUF.start=null)}
+function auftaktStart(){return AUF.start??=(async()=>{const v=auftaktVorab(),wie=await auftaktSpiel(v.karten);if(wie!=='gut'||auftaktStill())return;const kopf=auftaktKopf();let o='';const t=await sprichNach(kopf,async()=>{const r=await v.rest(kopf);o=ortFrage();return[r,o].filter(Boolean).join(' ')});if(!t)return;chat.merke({t:Date.now(),i:'',e:t});if(o)ortAntwort()})().catch(e=>console.error(e)).finally(()=>AUF.start=null)}
 /* nach der Einrichtung zum ersten Mal, gleich mit dem gewählten Lied */
 const auftaktErst=satz=>{if(!auftaktDran())return antworte(satz);return auftaktSpiel().then(w=>w==='gut'?antworte(satz):'')};
 /* auf Zuruf, so oft man mag */
@@ -88,4 +90,6 @@ beimStart(()=>{
  /* Schwarz, bis feststeht, wie es losgeht: In der App sagt das Fenster, ob es klein ist, im Browser entscheidet, ob Ton sein darf. */
  const los=async ms=>{auftaktFeld();AUF.stand='schwarz';auftaktKlang();if(document.visibilityState==='hidden')await new Promise(r=>{const g=()=>{if(document.visibilityState==='hidden')return;document.removeEventListener('visibilitychange',g);r()};document.addEventListener('visibilitychange',g)});
   if(huelle)await schlafe(ms);const ton=await auftaktTonFrei();if(AUF.stand!=='schwarz')return;AUF.stand='';if(!auftaktDran())return auftaktRaus(200);if(ton)auftaktStart();else auftaktWarte()};
- if(auftaktDran())los(450);B.da='1';huelle?.an('fenster.auf',()=>{auftaktNeu();if(auftaktDran(false,true))los(150)})});
+ if(auftaktDran())los(450);B.da='1';huelle?.an('fenster.auf',()=>{auftaktNeu();if(auftaktDran(false,true))los(150)});
+ /* Im Browser und auf dem Handy lebt die Seite im Hintergrund weiter. Kommt sie nach vorn, ist das für den Nutzer dasselbe wie Öffnen; ein kurzer Blick woandershin zählt nicht. */
+ if(!huelle){const vorn=e=>{if(document.visibilityState==='hidden'){AUF.fort=Date.now();return}const f=AUF.fort;AUF.fort=0;if(!e?.persisted&&(!f||Date.now()-f<1e4))return;auftaktNeu();if(auftaktDran())los(0)};document.addEventListener('visibilitychange',vorn,true);addEventListener('pageshow',e=>{if(e.persisted)vorn(e)})}});
