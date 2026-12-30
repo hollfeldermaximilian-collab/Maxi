@@ -27,7 +27,7 @@ const T = {
     await neu(); a = await sag('Späherbericht'); ok('ohne Postfach heißt es so', /Nicht verfügbar: Mails, Umsatz/.test(a), a); ok('ohne Einträge kein Alarm', !/Dringend/.test(a), a); ok('keine Fehler', !p.fehler.length, p.fehler)
   },
   async berater() {
-    await neu(); let a = await sag('Was empfiehlst du mir heute?'); ok('leerer Tag: Routine', /Der Tag sieht nach Routine aus/.test(a), a);
+    await neu(); let a = await sag('Was empfiehlst du mir heute?'); ok('leerer Tag: Routine', /Heute drängt nichts/.test(a), a);
     await listen(); a = await sag('Was empfiehlst du mir heute?'); let f = await feld(); ok('genau drei, gereiht', /^Erstens: Stromrechnung bezahlen, 84,00\s€\..*Zweitens: Hausarbeit abgeben\..*Drittens: „Quellen prüfen“ erledigen\./.test(a) && !/Viertens/.test(a), a); ok('jede mit Beleg und Folge', /Seit 2 Tagen überfällig, sonst droht eine Mahnung/.test(a) && /Morgen fällig, danach ist die Frist vorbei/.test(a) && /Seit gestern überfällig, dahinter wartet eine weitere Aufgabe aus Hausarbeit/.test(a), a); ok('Karte zeigt dasselbe', /Empfehlungen/.test(f) && (f.match(/Stromrechnung|Hausarbeit abgeben|Quellen prüfen/g) || []).length === 3, f); await bild('berater');
     a = await sag('Warum die zweite?'); ok('begründet auf Nachfrage', /danach ist die Frist vorbei/.test(a), a); a = await sag('Mach die erste'); ok('bezahlt nichts', /Bezahlen kann ich nicht/.test(a), a);
     a = await sag('Die erste ist erledigt'); ok('abgehakt, Rechnung ist weg', /Abgehakt/.test(a) && await an(() => !__ion.fristen.items.some(f => f.name === 'Stromrechnung')), a); a = await sag('Verwirf die zweite Empfehlung'); ok('verworfen', /Gestrichen/.test(a), a);
@@ -55,7 +55,7 @@ const T = {
     await sag('stopp'); await an(t => { antwort = t }, PLAN([{ nr: 1, art: 'geld', antwort: 'Ihre Nachricht ist angekommen.' }])); a = await sag('Geh meine Mails durch'); ok('Geld wartet auch bei „auf Befehl“ auf ein Ja', /Soll ich senden\?/.test(a) && !(await gesandt()).length, a);
     /* Standardantworten auf Befehl: Wörtliches geht sofort, Geld nicht */
     await neu({ verbunden: ['Gmail'] }); await an(MAILS); await an(() => { self.mails = mails.slice(0, 1); __ion.setzStufe('standard', 'befehl'); __ion.HELFER.vorlagen.setze({ frage: 'Wann haben Sie geöffnet', antwort: 'Montag bis Freitag von 9 bis 17 Uhr.' }) }); await an(t => { antwort = t }, PLAN([{ nr: 1, art: 'vorlage', vorlage: 'V1' }])); a = await sag('Beantworte meine Mails'); ok('freigegebene Standardantwort geht sofort', (await gesandt()).length === 1 && /Gesendet an Lena Berger\. Post: 1 gesendet\./.test(a), [a, await gesandt()]);
-    await an(() => { antwort = 'Ich denke, alles gut.' }); a = await sag('Beantworte meine Mails'); ok('unleserliche Einordnung: nichts gesendet', /unleserlich/.test(a) && (await gesandt()).length === 1, a); await an(() => { mails.forEach(m => m.ungelesen = false) }); a = await sag('Beantworte meine Mails'); ok('nichts Neues', /Keine neuen Mails/.test(a), a);
+    await an(() => { antwort = 'Ich denke, alles gut.' }); a = await sag('Beantworte meine Mails'); ok('unleserliche Einordnung: nichts gesendet', /Sortieren hat nicht geklappt/.test(a) && (await gesandt()).length === 1, a); await an(() => { mails.forEach(m => m.ungelesen = false) }); a = await sag('Beantworte meine Mails'); ok('nichts Neues', /Keine neuen Mails/.test(a), a);
     await neu(); a = await sag('Beantworte meine Mails'); ok('ohne Postfach ehrlich', /Postfach|verbunden/.test(a), a); ok('keine Fehler', !p.fehler.length, p.fehler)
   },
   async vorlagen() {
