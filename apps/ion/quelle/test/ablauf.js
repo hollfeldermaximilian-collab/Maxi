@@ -45,6 +45,8 @@ const T = {
     await neu(); await p.evaluate(() => satz.push('!not-allowed', '!not-allowed')); await p.click('#sprich'); await pause(500); await p.click('#sprich'); ok('zweimal abgelehnt: Tastatur springt ein', await warte(() => 'k' in document.body.dataset)); await bild('ohne-mikrofon'); await p.fill('#nachricht', 'ruf papa an'); await p.press('#nachricht', 'Enter'); ok('Tippen geht', await warte(() => /Papa/.test(document.querySelector('.er')?.textContent || '')), await er());
     await neu(); await p.evaluate(() => satz.push('!network')); await p.click('#sprich'); ok('ohne Verbindung gemeldet', await warte(() => /keine Verbindung/.test(document.getElementById('meldung').textContent)));
     await neu({ erlaubnis: 'unavailable' }); await pause(1200); ok('Claude-App: gleich das Tastatur-Mikrofon', await p.evaluate(() => 'k' in document.body.dataset && document.body.dataset.mik === 'aus'), await p.evaluate(() => document.body.dataset.mik)); await bild('claude-app');
+    await p.click('#nachricht'); await p.evaluate(() => { const e = document.getElementById('nachricht'); e.value = 'Wie viel sind 17 Prozent von 349'; e.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'Wie viel sind 17 Prozent von 349' })) }); ok('Diktiertes schickt sich selbst ab', await warte(() => /59,33/.test(document.querySelector('.er')?.textContent || ''), null, 5000), await er());
+    await p.fill('#nachricht', ''); await p.type('#nachricht', 'wie viel sind neun mal neun', { delay: 30 }); await pause(2600); ok('Getipptes wartet auf „Senden“', await p.inputValue('#nachricht') === 'wie viel sind neun mal neun' && !/81/.test(await er()), await er());
   },
   async dialoge() {
     await neu(); let a;

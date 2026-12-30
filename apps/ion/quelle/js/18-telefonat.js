@@ -43,10 +43,12 @@ const telGrenzen=(T,frage='In welchem Zeitraum darf ich zusagen? Zum Beispiel: D
 function telFrage(T){if(T.g&&!angebote(T.g,T.dauer).length)return telGrenzen(T,`${gross(grenzSatz(T.g))}: Da ist bei Ihnen nichts frei. Welcher andere Zeitraum darf es sein?`);
  const los=()=>telVerbinden(T),dabei=T.g?`Zusagen darf ich ${grenzSatz(T.g)}, sofern Ihr Kalender es erlaubt, sonst nichts und keine Kosten.`:'Zusagen mache ich keine, ich frage nur und berichte Ihnen.',plan=`${T.k.name}: Ich möchte ${T.zweck.replace(/^(?:und )?/,'')}. ${dabei}`;
  const p=T.g?plan:`${T.k.name}: Ich rufe an und sage: „${T.satz}“ ${dabei}`;
- return T.g&&stufe('zusage')==='befehl'&&stufe('anruf')==='befehl'&&ausBefehl('anruf')?los():fragJa(p+' Einverstanden?',los,'Gut, kein Anruf.')}
+ /* ein Handy, das selbst telefoniert, gibt der Seite kein Mikrofon */
+ const zweit=()=>MOBIL&&!T.zweit?fragJa('Auf diesem Gerät kann ich nicht mithören, solange es selbst telefoniert. Rufen Sie mit einem zweiten Telefon an und legen es auf Lautsprecher daneben?',()=>{T.zweit=true;return los()},'Dann am besten am Rechner, dort geht es ohne zweites Gerät.'):los();
+ return T.g&&stufe('zusage')==='befehl'&&stufe('anruf')==='befehl'&&ausBefehl('anruf')?zweit():fragJa(p+' Einverstanden?',zweit,'Gut, kein Anruf.')}
 
 /* 2. Verbinden, dann auf „Los“ oder die erste Stimme warten */
-async function telVerbinden(T){if(!ohrDa())return'Zum Mithören brauche ich das Mikrofon, und das ist hier gerade nicht frei.';const a=await(kannHuelle('telefon.anrufen')?rufApp(T.k):rufTipp(T.k,undefined,1));
+async function telVerbinden(T){if(!ohrDa())return'Zum Mithören brauche ich das Mikrofon, und das ist hier gerade nicht frei.';const a=await(kannHuelle('telefon.anrufen')&&!T.zweit?rufApp(T.k):rufTipp(T.k,undefined,1));
  telefonat={...T,name:T.k.name,phase:'warten',zeilen:[],mal:0,abgelehnt:[],gehoert:telGehoert,uebergib:()=>telEnde('übergeben'),ende:()=>telEnde('abgebrochen')};telefonat.uhr=setTimeout(()=>telefonat&&telEnde('abgebrochen','Damit möchte ich Ihre Zeit nicht länger beanspruchen. Auf Wiederhören.'),9e5);
  setzFrei(true);telKnopf();const app=/wird angerufen/.test(a);return`${app?a:'Bitte anrufen und das Telefon auf Lautsprecher neben mich legen.'} Sobald sich jemand meldet, spreche ich. Sagt niemand etwas, genügt Ihr „Los“. Mit „Ion, übergib“ übernehmen Sie jederzeit.`}
 function telKnopf(){const T=telefonat;if(!T)return;const k=$('tat').firstChild;if(T.phase==='warten'&&k)return;tat(T.phase==='warten'?{text:'Los, jemand ist dran',zeichen:'rede',klick:()=>telVorstellen()}:{text:'Ich übernehme',zeichen:'ruf',klick:()=>telEnde('übergeben')})}

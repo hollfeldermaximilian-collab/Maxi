@@ -113,7 +113,7 @@ module.exports = opt => {
   Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { if (opt.schirm === false) throw new DOMException('Verboten', 'NotAllowedError'); return { addEventListener() { }, release: async () => { } } } } });
   /* Gehör: ein Lauf mit wachsender Ergebnisliste wie im Browser. Was ohne offenes Mikrofon gesagt wird, ist verloren.
      satz: ein höflicher Nutzer wartet, bis Ion zuhört; „!not-allowed“ löst einen Fehler aus. raum(text): jemand spricht einfach, auch dazwischen.
-     echo(wort): so hört das Mikrofon Ions eigene Stimme. artig: 'safari' endet nach jeder Pause. */
+     echo(wort): so hört das Mikrofon Ions eigene Stimme. artig: 'safari' endet nach jeder Pause, 'android' liefert wachsende Mehrfachtexte. */
   self.satz = []; self.ohren = 0; self.doppel = 0; self.verloren = []; self.gehoertes = []; let ohr = null;
   self.raum = async (t, wort = 90) => { for (const w of t.split(' ')) { self.wortZuletzt = performance.now(); if (ohr?.offen) ohr.wort(w); else verloren.push(w); await new Promise(r => setTimeout(r, wort)) } };
   tts.hall = (text, d) => { if (!self.echo) return; const w = text.split(' '); w.forEach((x, i) => setTimeout(() => { if ((tts.an || performance.now() - self.stoppZeit < 60) && ohr?.offen) { const h = self.echo(x, i); if (h) ohr.wort(h) } }, d / w.length * i + 60)) };
@@ -125,7 +125,7 @@ module.exports = opt => {
       const w = s.split(' '); let i = 0; const teil = () => { const f = ++i >= w.length; if (f) self.ohrFertig = performance.now(); this.wort(w[i - 1], f); if (this.an) this.t = setTimeout(f ? () => this.hoeflich() : teil, f ? self.pause ?? 200 : self.wortpause ?? 40) }; teil()
     }
     wort(w, f) { clearTimeout(this.s); if (this.zu) { this.l.push([]); this.zu = false } this.l.at(-1).push(w); gehoertes.push(w); if (f) this.zu = true; else this.s = setTimeout(() => { this.zu = true; this.melde(); if (self.artig === 'safari') this.aus() }, self.nachklang ?? 350); this.melde() }
-    melde() { const g = (t, f) => Object.assign([{ transcript: t }], { isFinal: f }), l = this.l; this.onresult?.({ results: l.map((w, i) => g(w.join(' '), i < l.length - 1 || this.zu)) }) }
+    melde() { const g = (t, f) => Object.assign([{ transcript: t }], { isFinal: f }), l = this.l; this.onresult?.({ results: self.artig === 'android' ? l.flatMap(w => w.map((_, i) => g(w.slice(0, i + 1).join(' '), true))) : l.map((w, i) => g(w.join(' '), i < l.length - 1 || this.zu)) }) }
     aus() { if (!this.an) return; this.an = this.offen = false; clearTimeout(this.t); clearTimeout(this.s); if (ohr === this) ohr = null; this.onend?.() }
     stop() { setTimeout(() => this.aus(), 20) } abort() { clearTimeout(this.t); this.offen = false; setTimeout(() => this.aus(), 8) }
   }
