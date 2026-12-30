@@ -125,7 +125,7 @@ function unterbrich(){const L=laufend;if(!L||L.nr!==nr)return null;const G=saube
  if(L.eintrag){if(zuege.includes(L.eintrag)){const war=L.eintrag.content;L.eintrag.content=kurz;zugKuerzen(war,kurz)}}else if(!L.fertig&&L.text&&gehoert){merkZug(L.text,kurz);L.eintrag=zuege.at(-1)}
  return u({gehoert,rest:G.slice(ab).trim()})}
 /* der gespeicherte Verlauf zieht nach, im einen Chat wie in den früheren Gesprächen */
-function zugKuerzen(war,kurz){try{const b=chat.items.find(b=>b.z?.some(z=>z.e===war));if(b)chat.setze({...b,z:b.z.map(z=>z.e===war?{...z,e:kurz}:z)});return}catch{}try{const a=verlauf.items.find(v=>v.id===gid);if(a)verlauf.setze({...a,zuege})}catch{}}
+function zugKuerzen(war,kurz){const b=chat.items.find(b=>b.z?.some(z=>z.e===war));if(b)chat.setze({...b,z:b.z.map(z=>z.e===war?{...z,e:kurz}:z)})}
 /* was Claude über die Unterbrechung wissen muss, genau einmal */
 function hinweis(u){const l=letzteUnterbrechung,neu=!u;u||=l&&!l.gesagt&&Date.now()-l.zeit<18e4?l:null;if(!u)return'';u.gesagt=true;const kurz=(t,n)=>t.length>n?'… '+t.slice(-n):t,
   war=`${u.gehoert?`Gehört hat er: „${kurz(u.gehoert,900)}“`:'Gehört hat er davon nichts.'}${u.rest&&u.rest!==u.gehoert?` Nicht mehr oder nur halb gehört: „${u.rest.slice(0,900)}“`:''}${u.unvollstaendig?' Die Antwort war noch nicht fertig.':''}${u.getan.length?` Schon ausgeführt, auf keinen Fall noch einmal tun: ${u.getan.join(' ')}`:''}`,wo=u.frage?` auf „${u.frage}“`:'';

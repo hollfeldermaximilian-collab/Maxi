@@ -1,6 +1,6 @@
 /* Die Seite in der eigenen App: nachgestellte native Seite, kein echter Dienst, keine Freigabe des Geräts.
    node nativ.js <Teil> [Bildordner] [-v]   vorher: python3 ../bau.py --pruefe */
-/* Teile: gespraech schleife quellen ablage einrichtung immer koppeln ohne */
+/* Teile: gespraech schleife quellen ablage einrichtung ohne */
 process.env.TZ = 'Europe/Berlin'; /* wie die Seite, sonst stimmt nach Mitternacht der Tag nicht */
 const { chromium, devices } = require('playwright'), fs = require('fs');
 const [, , teil = 'gespraech', ordner = ''] = process.argv.filter(a => a !== '-v'), laut = process.argv.includes('-v'), seite = 'file://' + __dirname + '/seite.html';
