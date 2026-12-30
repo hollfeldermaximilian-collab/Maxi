@@ -67,6 +67,7 @@ public final class Ion {
     public func oeffneSeite(zusatz: String = "") -> Seite {
         let ordner = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appending(path: "Seite", directoryHint: .isDirectory)
         Auftaktlied.melde(huelle, seite: ordner)
+        Papier.melde(huelle)
         let s = Seite(huelle, ordner: ordner, zusatz: zusatz)
         seite = s
         s.lade()

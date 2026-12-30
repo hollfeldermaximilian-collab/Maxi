@@ -64,17 +64,20 @@ final class Sprecher: @unchecked Sendable {
     }
 }
 
-/// Rückfall ohne Modell: die beste männliche Stimme, die Apple für diese Sprache mitbringt.
+/// Ohne Modell und für Sprachen, die es nicht kann: die beste männliche Stimme, die Apple für diese Sprache mitbringt.
 @MainActor
 final class Apfelstimme {
     private let s = AVSpeechSynthesizer()
 
+    /// Spaßstimmen wie Glocken oder Roboter zählen nicht.
+    private static var alle: [AVSpeechSynthesisVoice] { AVSpeechSynthesisVoice.speechVoices().filter { !$0.voiceTraits.contains(.isNoveltyVoice) } }
+    static var sprachen: Set<String> { Set(alle.map { Sprachen.kuerzel($0.language) }) }
+
     static func wahl(_ sprache: String) -> AVSpeechSynthesisVoice? {
-        let l = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix(sprache) }
-        return l.max { a, b in
+        alle.filter { Sprachen.kuerzel($0.language) == sprache }.max { a, b in
             func p(_ v: AVSpeechSynthesisVoice) -> Int { (v.gender == .male ? 10 : 0) + v.quality.rawValue * 2 + (v.language == "de-DE" ? 1 : 0) }
             return p(a) < p(b)
-        } ?? AVSpeechSynthesisVoice(language: sprache)
+        }
     }
 
     func rede(_ text: String, tempo: Double, hoehe: Double, sprache: String) async -> [Float] {

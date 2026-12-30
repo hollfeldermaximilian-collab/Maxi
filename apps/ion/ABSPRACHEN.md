@@ -152,15 +152,27 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | haus.szene | `{name}` | `{stand}` |
 | abgleich.stand | | `{gekoppelt, geraet?, zuletzt?}` |
 | fenster.form | `{form,breite?,hoehe?}` | `{form}` |
+| fenster.ecke (nur Mac) | `{ecke?, bleibt?}` | `{ecke, bleibt}`, wo die kleine Form auf „Hey Ion“ erscheint und ob sie danach bleibt |
+| fenster.lage | `{z, dabei, wartet}` | sagt der App, ob das Gespräch noch läuft; danach verschwindet die kleine Form wieder |
+| fenster.schweben (nur iPhone) | `{an?}` | `{an, moeglich, laeuft}`, Bild-in-Bild beim Verlassen der App |
+| aktivitaet.stand (nur iPhone) | `{an?}` | `{an, erlaubt}`, Sperrbildschirm und Dynamic Island |
+| bildschirm.stand, bildschirm.teilen (nur iPhone) | | `{laeuft}`, Bildschirmübertragung, vom Nutzer bestätigt |
+| programm.offen, .vorn, .schliessen, .fenster (nur Mac) | `{name?, platz?}` | Liste oder `{name}` |
+| zwischenablage.lesen, .schreiben (nur Mac) | `{text?}` | `{text}` |
+| ordnen.vorschau, .tu, .zurueck (nur Mac) | `{ordner?, nach?, papierkorb?, plan?}` | erst ein Plan mit Satz, dann nach einem Ja die Ausführung; nie endgültig löschen |
+| papier.lesen | `{id, teil, mehr?, seiten?, zeichen?, bilder?}`, `teil` ist ein Stück der Datei in Base64 | `{seiten, texte, bilder}` oder `{grund:'kennwort'\|'kaputt'}`; fremder Inhalt, nur Auskunft |
+| auftakt.lied | `{tun?:'waehlen'\|'weg'}` | `{da, eigenes}`; abgespielt wird immer `klang/auftakt.mp3` |
 | stimme.sprich, .stopp, .leise, .halt, .weiter | `{id,text,tempo,sprecher}` | |
 | ohr.auf, ohr.zu | `{sprache}` | |
 | ohr.modus | `{modus:'stumm'\|'bereit'\|'offen'}` | `{modus}` |
+| ohr.paket | `{sprache?, laden?}`, `laden` nur nach einem Ja des Nutzers | `{stand:'da'\|'fehlt'\|'laedt'\|'keins'}`, Sprachpaket von Apple |
+| stimme.liste | | `{stimmen, art, sprachen}`, `sprachen` sind alle, die das Gerät sprechen kann |
 | ohr.immer (nur iPhone) | `{an?}` auch im Hintergrund auf „Hey Ion“ hören; ohne `an` nur lesen | `{an}` |
-| wetter.lesen | `{ort?}` | `{ort, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}` |
+| wetter.lesen | `{ort?}` | `{ort, breite, laenge, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}`, Breite und Länge auf zwei Stellen |
 | anmeldung.start | `{an?}` | `{an}`, Start mit dem Mac, Vorgabe an |
 | tag.gemeldet | `{tag}` | `{ok}`, Tagesbericht für heute erledigt, auch für das gekoppelte Gerät |
 
-Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}`, `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `ohr.ruf {rest?}` („Hey Ion“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `musik.neu`, `ablage.neu {liste}` (Änderung vom gekoppelten Gerät).
+Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}` (`grund:'sprache'` auch bei offenem Mikrofon: Die Sprache versteht das Gerät nicht), `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `ohr.ruf {rest?}` („Hey Ion“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `musik.neu`, `ablage.neu {liste}` (Änderung vom gekoppelten Gerät).
 
 Einträge aller Listen tragen `id` und `geaendert` (Millisekunden); Gelöschtes bleibt 90 Tage als `{id, weg:true, geaendert}` stehen, damit Mac und iPhone dasselbe wissen. Die Ablage der App schreibt `weg` nur über `ablage.loesche`; `00-huelle` übersetzt ein `set` mit `weg:true` dorthin.
 

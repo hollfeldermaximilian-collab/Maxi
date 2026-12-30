@@ -33,7 +33,7 @@ public final class Stimme {
         w.knoten = { [band] in band.knoten() }
         if let modell { lade(modell) }
         h.biete("stimme.sprich") { [self] a in
-            try sprich(a.feld("id") ?? "", a["text"].alsText ?? "", tempo: a["tempo"].alsZahl ?? 1, hoehe: a["hoehe"].alsZahl ?? 1, stimme: a["sprecher"], sprache: String((a.feld("sprache") ?? "de").prefix(2)))
+            try sprich(a.feld("id") ?? "", a["text"].alsText ?? "", tempo: a["tempo"].alsZahl ?? 1, hoehe: a["hoehe"].alsZahl ?? 1, stimme: a["sprecher"], sprache: Sprachen.kuerzel(a.feld("sprache") ?? "de"))
             return ["id": a["id"]]
         }
         h.biete("stimme.stopp") { [self] _ in stopp(); return [:] }
@@ -42,7 +42,8 @@ public final class Stimme {
         h.biete("stimme.weiter") { [self] _ in weiter(); return [:] }
         h.biete("stimme.liste") { [self] _ in
             let s = await laden?.value
-            return .aus(["stimmen": .liste(s?.wahl.stimmen.map { .text($0.name) } ?? []), "art": s == nil ? "geraet" : "ion"])
+            let sprachen = Apfelstimme.sprachen.union(s == nil ? [] : Sprachen.eigene)
+            return .aus(["stimmen": .liste(s?.wahl.stimmen.map { .text($0.name) } ?? []), "art": s == nil ? "geraet" : "ion", "sprachen": .liste(sprachen.sorted().map { .text($0) })])
         }
     }
 
@@ -92,6 +93,9 @@ public final class Stimme {
     // MARK: Befehle
 
     func sprich(_ id: String, _ text: String, tempo: Double = 1, hoehe: Double = 1, stimme: Wert = .nichts, sprache: String = "de") throws {
+        // Lieber sagen, dass es nicht geht, als Thailändisch mit einer deutschen Stimme vorzulesen.
+        let selbst = Sprachen.eigene.contains(sprache) && (sprecher != nil || laedt)
+        guard selbst || sprache == "de" || Apfelstimme.wahl(sprache) != nil else { throw IonFehler.nichtDa("Für diese Sprache hat dieses Gerät keine Stimme.") }
         // Das allererste Stück kurz halten: Dann klingt es, bevor der Rest gerechnet ist.
         let erst = offen.isEmpty && spuren.isEmpty
         var s = Saetze.teile(text)
@@ -158,7 +162,8 @@ public final class Stimme {
     private func ton(_ s: Saetze.Stueck, _ a: Auftrag) async -> [Float] {
         // Beim Start höchstens vier Sekunden auf das Modell warten.
         for _ in 0..<80 where laedt { try? await Task.sleep(for: .milliseconds(50)) }
-        guard let sprecher else { return await apfel.rede(s.text, tempo: a.tempo, hoehe: a.hoehe, sprache: a.sprache) }
+        // Was das eigene Modell nicht kann, etwa Chinesisch, Norwegisch oder Thai, spricht eine Stimme von Apple.
+        guard let sprecher, Sprachen.eigene.contains(a.sprache) else { return await apfel.rede(s.text, tempo: a.tempo, hoehe: a.hoehe, sprache: a.sprache) }
         let nr = sprecher.wahl.nummer(a.stimme)
         return await withCheckedContinuation { f in rechner.async { f.resume(returning: sprecher.rede(s.text, stimme: nr, tempo: a.tempo, hoehe: a.hoehe, sprache: a.sprache)) } }
     }
