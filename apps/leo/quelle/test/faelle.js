@@ -3,7 +3,7 @@
 const claude = '^null$', nix = '^$';
 module.exports = [
   // Gespräch
-  ['Hallo', 'Guten Tag'], ['Guten Morgen', 'Guten|Tag'], ['hallo ion', 'Guten Tag'], ['wie geht es dir', '.'], ['danke', '.'], ['danke ion', '.'], ['wer bist du', 'Leo'], ['was kannst du', '.'], ['wofür steht ion', 'Intelligent'], ['ich mach die nacht durch', 'Davon rate ich ab'], ['bist du ein mensch', 'nein|Assistent|Programm|Software|Maschine'], ['erzähl mir einen witz', '.'],
+  ['Hallo', 'Guten Tag'], ['Guten Morgen', 'Guten|Tag'], ['hallo leo', 'Guten Tag'], ['wie geht es dir', '.'], ['danke', '.'], ['danke leo', '.'], ['wer bist du', 'Leo'], ['was kannst du', '.'], ['wofür steht leo', 'Learn, Evolve, Optimize'], ['ich mach die nacht durch', 'Davon rate ich ab'], ['bist du ein mensch', 'nein|Assistent|Programm|Software|Maschine'], ['erzähl mir einen witz', '.'],
   // Zeit und Datum
   ['wie spät ist es', '14 Uhr'], ['wie viel uhr ist es', '14 Uhr'], ['wieviel uhr haben wir', '14 Uhr'], ['welcher tag ist heute', 'Mittwoch'], ['den wievielten haben wir heute', '30\\. Dezember'], ['welche kalenderwoche haben wir', '53'], ['wie spät ist es in tokio', '22 Uhr'], ['wie viel uhr ist es in new york', '8 Uhr'], ['wie viele tage sind es bis ostern', '88|28\\. März'], ['wann ist ostern', '28\\. März'], ['wie lange noch bis weihnachten', '35\\d|360'], ['welcher wochentag ist der 24. dezember 2027', 'Freitag'], ['ist 2028 ein schaltjahr', 'Ja'], ['wann ist der nächste feiertag', 'Neujahr'], ['was ist morgen für ein tag', 'Donnerstag'], ['wie viele tage hat der februar', '28'],
   // Timer, Wecker, Stoppuhr

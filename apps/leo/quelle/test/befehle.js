@@ -13,7 +13,7 @@ const { chromium } = require('playwright'), attrappe = require('./attrappe.js'),
     const text = v => v == null ? String(v) : typeof v === 'string' ? v : v.text ?? JSON.stringify(v);
     for (const f of F) {
       const [s, soll, wirk] = f; if (nur && !s.toLowerCase().includes(nur.toLowerCase())) continue;
-      f.ist = ''; if (f[3]) (0, eval)(f[3]); for (let satz of s.split(' ⏎ ')) { if (art && satz !== '#neu') satz = (satz.length > 14 ? 'Leo, ' : '') + satz[0].toUpperCase() + satz.slice(1) + (/^(?:was|wie|wo|wer|wann|warum|kannst|soll|bin|ist|hast|gibt)\b/i.test(satz) ? '?' : '.');
+      f.ist = ''; if (f[3]) (0, eval)(f[3]); for (let satz of s.split(' ⏎ ')) { if (art && satz !== '#neu') satz = (satz.length > 14 && !/^(?:hey )?leo\b/i.test(satz) ? 'Leo, ' : '') + satz[0].toUpperCase() + satz.slice(1) + (/^(?:was|wie|wo|wer|wann|warum|kannst|soll|bin|ist|hast|gibt)\b/i.test(satz) ? '?' : '.');
         if (satz === '#neu') { O.neuesGespraech(); O.thema = null; O.rest = ''; continue }
         let v; try { v = O.bord(satz); if (v?.then) v = await v } catch (e) { v = 'FEHLER ' + (e?.stack || JSON.stringify(e)).split('\n').slice(0, 3).join(' | ') }
         f.ist = text(v) + (v?.sprache ? ` [${v.sprache}]` : ''); if (mitNach && v?.nach) { const n = await Promise.race([Promise.resolve(v.nach()).catch(e => 'FEHLER ' + e.message), new Promise(r => setTimeout(r, 6000, 'HAENGT'))]); if (n) f.ist += ' ' + text(n) }
