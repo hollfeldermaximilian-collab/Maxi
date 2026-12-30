@@ -1,8 +1,9 @@
-# Ion für den Mac: Logik auf Linux prüfen, die App auf einem Mac bauen, starten und fotografieren.
-# Nichts davon geht an Apple oder einen echten Dienst. Anleitung: apps/ion/nativ/README.md
+# Ion für Mac und PC: Logik auf Linux prüfen, die Apps auf einem Mac und einem Windows-Rechner bauen, starten und fotografieren.
+# Nichts davon geht an Apple, Microsoft oder einen echten Dienst. Anleitung: apps/ion/nativ/README.md und apps/ion/nativ/Windows/README.md
 #
 # Die Mac-App hängt als „Ion-Testversion“ am Lauf: ein mit AES-256 verschlüsseltes Abbild, denn Anhänge eines öffentlichen Repos kann jeder laden.
 # Das Kennwort steht nur verschlüsselt in den Anmerkungen (apps/ion/nativ/skripte/liefern.sh).
+# Die PC-App hängt genauso als „Ion-Testversion-PC“ daran (apps/ion/nativ/Windows/skripte/liefern.sh).
 name: Ion
 
 on:
@@ -86,4 +87,52 @@ jobs:
         with:
           name: ion-bilder
           path: ${{ runner.temp }}/bilder
+          if-no-files-found: ignore
+
+  pc:
+    name: PC-App bauen
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/ion/nativ/Windows
+    env:
+      # Wie beim Mac: Große Bausteine holt nur dieser Rechner, und er wird danach weggeworfen.
+      ION_LADEN: ja
+    steps:
+      # Sonst bekämen die Skripte Zeilenenden, mit denen die Bash nichts anfangen kann.
+      - run: git config --global core.autocrlf false
+        working-directory: .
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Bauen
+        id: bau
+        run: skripte/bauen.sh fertig pruefung
+      - name: Testversion verpacken
+        id: lieferung
+        run: skripte/liefern.sh "$RUNNER_TEMP/lieferung"
+      - uses: actions/upload-artifact@v4
+        if: steps.lieferung.outcome == 'success'
+        with:
+          name: Ion-Testversion-PC
+          path: ${{ runner.temp }}/lieferung/Ion-Testversion-PC.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Logik prüfen
+        if: ${{ !cancelled() && steps.bau.outcome == 'success' }}
+        run: skripte/pruefen.sh logik
+      - name: App prüfen
+        if: ${{ !cancelled() && steps.bau.outcome == 'success' }}
+        run: AUS=bau/bilder skripte/pruefen.sh app
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.bau.outcome == 'success' }}
+        with:
+          name: ion-bilder-pc
+          path: apps/ion/nativ/Windows/bau/bilder
           if-no-files-found: ignore

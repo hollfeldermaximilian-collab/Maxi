@@ -1,5 +1,7 @@
 # Ion für den Mac
 
+Die Fassung für den PC steht in [Windows](Windows/README.md).
+
 Die App zeigt dieselbe Seite wie der Browser. Was nur der Mac kann, liefert sie dazu: Mikrofon, „Hey Ion“, Stimme, Anrufe, Nachrichten, Kalender, Bildschirm.
 
 Mindestens macOS 15, zum Bauen ein Mac mit Xcode 26 oder neuer.

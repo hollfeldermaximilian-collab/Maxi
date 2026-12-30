@@ -183,11 +183,11 @@ async function rechnungenMelden(){if(!E.m.rechnungen||E.pause)return;const h=iso
 
 /* ---- Überblick für „Verbindungen“ und den Systemtext ---- */
 function verbindungsListe(){const L=[],mac=huelle?.art==='mac',app=(id,name,k,da,fehlt,web)=>L.push(kannHuelle(k)?{id,name,stand:'app',text:da}:{id,name,stand:web?'bereit':'fehlt',text:web||fehlt});
- app('telefon','Telefon','telefon.anrufen',mac?'Anrufe über Ihr iPhone oder FaceTime':'Anrufe über das verbundene Telefon','','Mit einem Klick. Ganz ohne geht es in der App.');
- app('nachrichten','SMS und WhatsApp','nachricht.senden','Ion liest vor, Ihr Ja genügt','','Vorbereitet, Sie senden mit einem Klick');
- app('kalender','Kalender des Geräts','kalender.lesen','Lesen und eintragen','Nur in der App. Im Browser geht Google Kalender.');app('kontakte','Kontakte des Geräts','kontakte.suchen','Namen und Nummern','Nur in der App. Hier gelten Ihre eigenen Kontakte.');
- app('mail','Mail-Programm','mail.lesen','Lesen und senden','Nur in der App. Im Browser geht Gmail.');
- app('haus','Licht, Heizung, Schlösser','kurzbefehl.starten','Über den Kurzbefehl „Ion Haus“','Nur in der Mac-App');app('bildschirm','Bildschirm und Programme','bildschirm.sehen','Nur wenn Sie es sagen','Nur in der App');app('kurzbefehle','Kurzbefehle','kurzbefehl.starten','Starten auf Zuruf','Nur in der Mac-App');
+ app('telefon','Telefon','telefon.anrufen',mac?'Anrufe über Ihr iPhone oder FaceTime':'Über den Smartphone-Link, Sie bestätigen dort','','Mit einem Klick. Ganz ohne geht es in der App.');
+ app('nachrichten',WIN?'WhatsApp':'SMS und WhatsApp','nachricht.senden','Ion liest vor, Ihr Ja genügt','','Vorbereitet, Sie senden mit einem Klick');
+ app('kalender','Kalender des Geräts','kalender.lesen','Lesen und eintragen',WIN?'Auf dem PC nicht. Ihre Termine führe ich selbst.':'Nur in der App. Im Browser geht Google Kalender.');app('kontakte','Kontakte des Geräts','kontakte.suchen','Namen und Nummern',WIN?'Auf dem PC nicht. Hier gelten Ihre eigenen Kontakte.':'Nur in der App. Hier gelten Ihre eigenen Kontakte.');
+ app('mail','Mail-Programm','mail.lesen','Lesen und senden',WIN?'Lesen geht auf dem PC nicht. Entwürfe öffne ich im Mailprogramm.':'Nur in der App. Im Browser geht Gmail.');
+ app('haus','Licht, Heizung, Schlösser','kurzbefehl.starten','Über den Kurzbefehl „Ion Haus“','Nur in der Mac-App');app('bildschirm','Bildschirm und Programme','bildschirm.sehen','Nur wenn Sie es sagen','Nur in der App');if(!WIN)app('kurzbefehle','Kurzbefehle','kurzbefehl.starten','Starten auf Zuruf','Nur in der Mac-App');
  if(kannHuelle('musik.tu'))L.push({id:'musik',name:'Musik',stand:'app',text:'Spielen und steuern'});
  for(const[s,[name,text]]of Object.entries(SERVER)){const z=mcp?verbZ[s]||'anmelden':'fehlt';L.push({id:s,name,stand:z,text:z==='fehlt'?mcp?'Im Claude-Konto noch nicht verbunden':huelle?'Nur im Browser, über das Claude-Konto':'In dieser Ansicht nicht erreichbar':text,...(mcp&&z!=='bereit'?{knopf:{text:'Verbinden',tun:()=>frage2(`${name} verbinden`,()=>verbindeDienst(s))}}:{})})}
  /* Konnektoren im Claude-Konto des Nutzers. Claude Code läuft in der App ohne fremde Dienste, dorthin reichen sie also nicht. */

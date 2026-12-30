@@ -51,7 +51,7 @@ Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Star
 
 | data-ohr | Mikrofon | Ion reagiert |
 |---|---|---|
-| stumm | wirklich aus und freigegeben | auf nichts. Ende nur über Knopf, Tastenkürzel oder Menüleiste. Gilt auch nach einem Neustart. |
+| stumm | wirklich aus und freigegeben | auf nichts. Ende nur über Knopf, Tastenkürzel, Menüleiste oder Infobereich. Gilt auch nach einem Neustart. |
 | bereit | offen | nur auf „Hey Ion …“ am Satzanfang. Alles andere wird sofort verworfen: nicht gezeigt, nicht gespeichert, nicht gesendet, nicht beantwortet. |
 | offen | offen | auf alles, wie am Telefon. Beginnt mit einem Klick aufs Mikrofon oder „Hey Ion, bleib dran“, endet mit „Das war's“, einem Klick oder längerer Stille. |
 
@@ -185,9 +185,21 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | wetter.lesen | `{ort?}` | `{ort, region?, breite, laenge, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}`, Breite und Länge auf zwei Stellen; ohne `ort` der Standort des Geräts; `region` nur bei mehreren Orten gleichen Namens |
 | ort.lesen | | `{ort, breite, laenge, text, karte}`, wo das Gerät ist, auf zwei Stellen; ohne Freigabe `nicht_da` |
 | anmeldung.start | `{an?}` | `{an}`, Start mit dem Rechner, Vorgabe an |
+| hintergrund.stand (PC) | | `{an, zeigt, grund?, schirme:[{nr, name, breite, hoehe, haupt}]}`. `zeigt` ist die Zahl der Bildschirme, auf denen er wirklich hängt, `grund` sagt, warum es keiner ist |
+| hintergrund.setze (PC) | `{an}` | wie `hintergrund.stand`; bleibt gespeichert, Vorgabe an. Fehler mit Satz, wenn er nicht erscheint |
+| hintergrund.sag (PC) | beliebiges Objekt | `{}`, geht an alle Hintergrundfenster |
 | tag.gemeldet | `{tag}` | `{ok}`, Tagesbericht für heute erledigt |
 
 Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}` (`grund:'sprache'` auch bei offenem Mikrofon: Die Sprache versteht das Gerät nicht), `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `ohr.ruf {rest?}` („Hey Ion“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `steuern.halt {grund:'esc'|'nutzer'}` (der Nutzer hat Maus oder Tastatur selbst benutzt, die Übernahme ist schon beendet), `ablage.neu {liste}`.
+
+**Unterschiede auf dem PC** (`art:'windows'`, Quelltext in `nativ/Windows`). „(Mac)“ in der Tabelle heißt: nicht im Browser; alles davon außer `nachricht.lesen` und `telefon.auflegen` gibt es auch auf dem PC. Nicht angeboten, weil Windows es nicht hergibt oder es noch nicht gebaut ist: `kalender.*`, `kontakte.suchen`, `mail.*`, `nachricht.lesen`, `telefon.auflegen`, `kurzbefehl.starten`, `ort.lesen`, `papier.lesen` (PDF liest die Seite selbst) und `ohr.paket`. `telefon.anrufen` antwortet immer `tippen`, der Smartphone-Link will eine Bestätigung. `nachricht.senden` kennt nur `whatsapp`. Zusätzlich: `takt.warte {ms}`, `fenster.zieh`, `steuern.erlauben`.
+
+In der Seite sagt `RECHNER` „PC“ oder „Mac“, und `WIN` ist auf dem PC wahr. Neue Texte, die Menüleiste, Dock, Kurzbefehle, FaceTime oder SMS nennen, brauchen deshalb eine zweite Fassung; `test/pc.js` sucht danach und liest die Liste der Aufrufe aus dem Quelltext der App.
+
+**Hintergrund auf dem PC.** Je Bildschirm läuft die Seite noch einmal, mit `?hintergrund=<Nummer ab 0>&von=<Anzahl>&haupt=<0|1>`, gezählt von links nach rechts, dann von oben nach unten. Dort ist sie stumm, bekommt weder Maus noch Tastatur, und `kann` enthält nur `hintergrund.bereit` (`{nr, von, name, breite, hoehe, haupt, ruhe}`). `localStorage` ist dasselbe wie in der Hauptseite. Zwei Ereignisse kommen an:
+
+- `hintergrund.sag`: was die Hauptseite geschickt hat. Ein neues Fenster bekommt zuerst den letzten Stand je Art. Dieselbe Art sind Nachrichten mit denselben Feldern und demselben `art`.
+- `hintergrund.ruhe {ruhe}`: Ein maximiertes Fenster oder ein Vollbild verdeckt den Bildschirm, der PC ist gesperrt, der Bildschirm ist aus oder der Stromsparmodus läuft. Dann keine Bewegung mehr, das letzte Bild bleibt stehen, denn im Sparmodus sieht man es. Ist gar nichts zu sehen, hält die App die Seite eine halbe Sekunde später ganz an; Verpasstes kommt danach je Art einmal nach.
 
 Einträge aller Listen tragen `id` und `geaendert` (Millisekunden); Gelöschtes bleibt 90 Tage als `{id, weg:true, geaendert}` stehen, damit eine eingelesene Sicherung es nicht zurückholt. Die Ablage der App schreibt `weg` nur über `ablage.loesche`; `00-huelle` übersetzt ein `set` mit `weg:true` dorthin.
 
