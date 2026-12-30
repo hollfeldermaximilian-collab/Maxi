@@ -28,6 +28,8 @@ module.exports = opt => {
   }
   self.anfragen = []; self.zeiten = []; self.sampleEnde = 0; self.mcpRufe = []; self.gesagt = []; self.speicher = L; self.fehler = {};
   const sample = async (i, o = {}) => {
+    /* bauPlan: dieser Text kommt Stück für Stück als Bauplan, alles andere antwortet wie gewohnt */
+    if (/^Du baust Hologramme/.test(i) && self.bauPlan) { (self.baufragen ??= []).push(i); const t = typeof self.bauPlan === 'function' ? self.bauPlan(i) : self.bauPlan, n = self.bauStueck || 12; for (let k = n; ; k += n) { if (o.signal?.aborted) throw { code: 'cancelled' }; o.onText?.({ text: t.slice(0, k) }); if (k >= t.length) break; await new Promise(r => setTimeout(r, self.bauTakt ?? 10)) } return { text: t } }
     /* Baupläne fürs Hologramm laufen nebenher und zählen nicht als Frage. Wer einen prüfen will, gibt ihn als antwort vor. */
     if (/^Du baust Hologramme/.test(i) && !/^\s*\{/.test(self.antwort || '') && !self.bauEcht) { (self.baufragen ??= []).push(i); return { text: '{"art":"nichts"}' } }
     anfragen.push({ i, o: Object.keys(o), stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name), zeit: performance.now() });
