@@ -30,6 +30,8 @@ Grundsätze:
 | 18-telefonat | Ion spricht mit jemand anderem |
 | 19-befehle | Sofortbefehle für Verbindungen, Protokoll, Vorlieben, Entscheidungen |
 | 99-start | Bedienung und Start, immer zuletzt |
+| 23-leute | Anrufen und Schreiben: Personen, Wege, Reihen, Gruppen, Vorlagen, Zeitpunkt, Firmennummern |
+| 24-alltag | Alltagshilfen: Parkplatz, Erinnern im Takt, Küche, Vorrat, Teilen, Sonne, Zeitumstellung |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
 
@@ -171,6 +173,8 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | wetter.lesen | `{ort?}` | `{ort, breite, laenge, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}`, Breite und Länge auf zwei Stellen |
 | anmeldung.start | `{an?}` | `{an}`, Start mit dem Mac, Vorgabe an |
 | tag.gemeldet | `{tag}` | `{ok}`, Tagesbericht für heute erledigt, auch für das gekoppelte Gerät |
+
+Diese Befehle bietet die Hülle noch nicht. `23-leute` nutzt sie, sobald es sie gibt, und sagt bis dahin, dass es nicht geht: `telefon.stand` und das Ereignis `telefon.ende`, `telefon.auflegen`, `telefon.verlauf`, `nachricht.lesen`, `ort.lesen`.
 
 Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}` (`grund:'sprache'` auch bei offenem Mikrofon: Die Sprache versteht das Gerät nicht), `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `ohr.ruf {rest?}` („Hey Ion“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `musik.neu`, `ablage.neu {liste}` (Änderung vom gekoppelten Gerät).
 

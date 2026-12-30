@@ -25,4 +25,5 @@ module.exports = [
   ['#neu ⏎ wie lange muss ein ei kochen', 'hart zehn'], ['#neu ⏎ wie lange muss ein ei kochen ⏎ hart', '^Ei, 10 Minuten'], ['#neu ⏎ wie lange kochen kartoffeln', 'zwanzig Minuten'], ['#neu ⏎ wie lange braucht ein brief nach berlin', '^null$'],
   ['#neu ⏎ erinner mich an mama anrufen wenn ich zuhause bin', 'Standort verfolge ich nicht'], ['#neu ⏎ erinner mich an die wäsche wenn ich zuhause bin ⏎ um sechs', 'Wäsche|wäsche'],
   ['#neu ⏎ wann beginnt die sommerzeit', '28. März 2027.*von zwei auf drei'], ['#neu ⏎ wann ist die nächste zeitumstellung', '28. März 2027'], ['#neu ⏎ wann beginnt die winterzeit', '31. Oktober 2027.*zurück'], ['#neu ⏎ hörst du mir zu', 'Jedes Wort|bin da|deutlich'], ['#neu ⏎ kopfrechnen 17 mal 23', '391'], ['#neu ⏎ mach dich mal kürzer', 'Kürzer|Kurz'],
+  ['#neu ⏎ erinner mich jeden montag an den müll ⏎ ich muss in einer stunde los', '^(?!.*um ich muss)'], ['#neu ⏎ erinner mich jeden montag an den müll ⏎ um sieben', 'ontag.*7 Uhr'],
 ];
