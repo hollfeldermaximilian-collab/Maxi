@@ -135,7 +135,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
   bildschirm:['bild','Bildschirm','Damit ich auf Ihr Wort hinsehe. Nie von selbst, und Sie sehen es jedes Mal. macOS verlangt danach einen Neustart von mir.'],
   bedienung:['tastatur','Bedienungshilfe','Damit ich auf Ihr Wort Fenster anordne und eine WhatsApp nicht nur aufsetze, sondern auch abschicke. Von selbst rühre ich nichts an.'],
   haus:['haus','Zuhause','Damit ich auf Ihr Wort Licht, Heizung und Szenen schalte.'],
-  standort:['weg','Standort','Nur für das Wetter und auf einen Kilometer gerundet. Ohne ihn nehme ich den Ort aus den Einstellungen.']};
+  standort:['weg','Standort','Für das Wetter dort, wo Sie sind, auf einen Kilometer gerundet. Ohne ihn nehme ich Ihren Wohnort.']};
  async function freigeben(art){const[zeichen,titel,text]=FREI[art],spaeter=['Später',false];
   const s=(await tu('freigabe.stand').catch(()=>({})))[art];if(!s||s==='erlaubt'||s==='fehlt')return s==='erlaubt';
   const r=s==='abgelehnt'?'abgelehnt':await karte({zeichen,titel,text,mitte:art==='mikrofon'&&kannHuelle('ohr.immer')?schalter('Immer zuhören',(await tu('ohr.immer').catch(()=>({an:true}))).an,an=>tu('ohr.immer',{an}).catch(still)):null,tasten:[['Erlauben','',async()=>(await tu('freigabe.frage',{art})).stand],spaeter]});
