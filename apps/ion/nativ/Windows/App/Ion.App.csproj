@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Die App selbst: Fenster mit der Seite, Infobereich, Ton, Programme. Übersetzt auch unter Linux, läuft nur unter Windows 10 (2004) und neuer. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>Ion</AssemblyName>
+    <RootNamespace>Ion</RootNamespace>
+    <AssemblyTitle>Ion</AssemblyTitle>
+    <ApplicationIcon>ion.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType>embedded</DebugType>
+    <!-- WFO0003: Die Bildschirmschärfe steht zusätzlich im Manifest, damit sie auch vor dem ersten Fenster gilt. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <DefineConstants Condition="'$(Pruefung)' == 'ja'">$(DefineConstants);PRUEFUNG</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ion.Proben" />
+    <EmbeddedResource Include="ion.ico" LogicalName="ion.ico" />
+    <ProjectReference Include="../Kern/Ion.Kern.csproj" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="[1.0.4443.33]" />
+    <PackageReference Include="NAudio.Wasapi" Version="[2.2.1]" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="[10.0.0]" />
+  </ItemGroup>
+  <!-- Das Paket bringt auch Teile für WPF mit. Ion braucht sie nicht. -->
+  <Target Name="OhneWpf" AfterTargets="ResolvePackageAssets;ResolveAssemblyReferences" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <ResolvedCompileFileDefinitions Remove="@(ResolvedCompileFileDefinitions)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+      <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+      <Reference Remove="Microsoft.Web.WebView2.Wpf" />
+    </ItemGroup>
+  </Target>
+</Project>
