@@ -47,7 +47,7 @@ async function musikTun({aktion,suche,wert}){if(!mcp&&kannHuelle('musik.tu'))ret
 let dienstCache=null;
 const meineDienste=async()=>{if(dienstCache&&Date.now()-dienstCache.z<6e5)return dienstCache.l;const l=(await dienst(NX,'list_services'))?.services||[];dienstCache={z:Date.now(),l};return l};
 async function serverLage(){const[l,k]=await Promise.all([dienst(NX,'list_services'),dienst(NX,'get_account_overview')]);const d=[...(l?.services||[]),...(l?.domains||[])].map(s=>({name:s.name,art:s.kind,status:s.status,bis:s.expires_at?.slice(0,10)}));
- holo('server');return{dienste:d,offene_rechnungen:k?.open_invoices?.count,warnungen:k?.warnings,laeuft_ab:k?.expiring_soon}}
+ return{dienste:d,offene_rechnungen:k?.open_invoices?.count,warnungen:k?.warnings,laeuft_ab:k?.expiring_soon}}
 const serverSatz=s=>{const n=s.dienste.length,a=s.dienste.filter(d=>d.status!=='active');return(a.length?`${a.length} von ${n} Diensten sind nicht aktiv: ${aufzaehl(a.map(d=>d.name))}.`:n===1?'Ihr Dienst ist aktiv.':`Alle ${n} Dienste sind aktiv.`)+(s.offene_rechnungen?` ${s.offene_rechnungen===1?'Eine Rechnung ist':s.offene_rechnungen+' Rechnungen sind'} offen.`:' Offene Rechnungen gibt es keine.')};
 const SART={gameserver:/game|spiel|minecraft|garry|gmod|rust|ark|cs|valheim|discord|bot/i,vps:/vps|v-?server|root|virtuell/i};
 /* wählt den gemeinten Server, fragt bei mehreren nach */

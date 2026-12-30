@@ -1,0 +1,14 @@
+/* Auge auf der Seite: hält den Arbeiter (auge/arbeiter.js), der aus einem echten Bild eine Gestalt für den Schwarm macht. Alles rechnet auf diesem Gerät.
+   AUGE.geht(), AUGE.laden(), AUGE.gestalt(bild,{kasten,streng,sig}) → {g,guete,sorte,schnitt} oder {mangel,guete}, AUGE.netz(teile,{sig}) → {g} */
+const AUGE=(()=>{const A={stand:'aus',womit:'',da:0,ganz:0,tote:0};let w=null,bereit=null,nr=0;const offen=new Map;
+ const geht=()=>A.tote<3&&typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof DecompressionStream==='function'&&(huelle?kannHuelle('auge'):/^https?:$/.test(location.protocol)||!!self.AUGE_WO),
+  fehler=t=>Object.assign(Error(t),{auge:true}),weg=t=>{w?.terminate();w=null;bereit=null;A.stand='aus';A.tote++;for(const o of offen.values())o.x(fehler(t));offen.clear()};
+ /* Stirbt der Arbeiter, startet er beim nächsten Wunsch neu, höchstens dreimal */
+ function laden(){if(bereit)return bereit;if(!geht())return Promise.reject(fehler('Dieses Gerät kann aus Bildern keine Hologramme rechnen'));A.stand='laedt';return bereit=new Promise((f,x)=>{const wo=self.AUGE_WO||new URL('auge/',document.baseURI).href,aus=t=>{x(fehler(t));if(w===a)weg(t)};let a;try{a=w=new Worker(wo+'arbeiter.js',{type:'module'})}catch{return aus('Das Auge startet hier nicht')}
+  a.onerror=e=>{e.preventDefault?.();aus('Das Auge ist ausgestiegen')};a.onmessage=({data:d})=>{if(w!==a)return;if(d.art==='stand'){A.da=d.da;A.ganz=d.ganz;return}if(d.art==='bereit'){A.stand='bereit';A.womit=d.womit;return f(A)}const o=offen.get(d.id);if(d.art==='fehler'&&!o)return aus(d.text);if(!o)return;if(d.art==='schritt')return o.schritt?.(d.was);offen.delete(d.id);d.art==='gestalt'?o.f(d):d.art==='unsauber'?o.f({mangel:d.guete.mangel,guete:d.guete}):o.f({mangel:d.text||'das Bild ließ sich nicht lesen',guete:{}})};
+  a.postMessage({art:'laden',wo,jeder:!!self.AUGE_JEDER})})}
+ const frage=async(o,sig,schritt)=>{await laden();if(sig?.aborted)throw new DOMException('Abbruch','AbortError');const id=++nr;return new Promise((f,x)=>{offen.set(id,{f,x,schritt});sig?.addEventListener('abort',()=>{if(!offen.delete(id))return;w?.postMessage({art:'halt',id});x(new DOMException('Abbruch','AbortError'))},{once:true});w.postMessage({...o,id})})};
+ const gestalt=(bild,{kasten=null,streng=false,sig,schritt}={})=>frage({art:'bild',bild,kasten,streng,n:KERN.seite**2},sig,schritt),netz=(teile,{sig}={})=>frage({art:'netz',teile,n:KERN.seite**2},sig);
+ /* in Ruhe vorab holen, nach der Stimme: Beim ersten Wunsch soll es sofort losgehen */
+ beimStart(()=>{if(!geht()||sparsam())return;const u=setInterval(()=>{if(A.stand!=='aus')return clearInterval(u);if(/sucht|laedt/.test(kehle.stand)||B.z!=='ruhe'||document.hidden||document.querySelector('#auftakt'))return;clearInterval(u);laden().catch(()=>{})},2500)});
+ return Object.assign(A,{geht,laden,gestalt,netz})})();
