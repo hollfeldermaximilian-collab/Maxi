@@ -74,7 +74,9 @@ public enum Saetze {
             let grenze = aus.isEmpty ? zuerst ?? hoechstens : hoechstens
             if i - von >= grenze {
                 let fenster = (von + grenze / 3)..<i
-                let komma = fenster.last { ist(z[$0], ",;:–") && $0 + 1 < z.count && leer(z[$0 + 1]) || ist(z[$0], "，、；：") }
+                // Ein einzelnes Wort zwischen zwei Kommas, etwa die Anrede, bleibt am Satzteil davor.
+                func allein(_ p: Int) -> Bool { let w = z[(p + 1)...].drop { leer($0) }.prefix { !leer($0) }; return w.last.map { ist($0, ",;.!?") } ?? true }
+                let komma = fenster.last { ist(z[$0], ",;:–") && $0 + 1 < z.count && leer(z[$0 + 1]) && !allein($0) || ist(z[$0], "，、；：") }
                 func wort(_ p: Int) -> String { String(decoding: z[(p + 1)..<i].prefix { !leer($0) }, as: UTF16.self) }
                 func davor(_ p: Int) -> String { String(decoding: z[von..<p].reversed().prefix { !leer($0) }.reversed(), as: UTF16.self) }
                 // „und danach“ bleibt zusammen.

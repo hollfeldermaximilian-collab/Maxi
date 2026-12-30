@@ -84,10 +84,10 @@ let ionNr=lies('ionstimme',1);const ionStimme=()=>{const m=/^ion:([123])$/.exec(
 const stimmhoehe=()=>Math.round(Math.max(.88,Math.min(1.16,1+(E.tiefe-.75)*.3))*1e3)/1e3;
 let tempoC=lies('takt',{claude:14.5,geraet:15});
 
-/* „mund“ nimmt wachsenden Text entgegen und spricht fertige Sätze sofort. Rechnet das Gerät langsam und geht der Vorrat aus, rechnet die eigene Stimme schon am ersten Teilsatz; zu hören ist er erst, wenn der Rest feststeht (offenerSatz). */
+/* „mund“ nimmt wachsenden Text entgegen und spricht fertige Sätze sofort. Rechnet das Gerät langsam und geht der Vorrat aus, rechnet die eigene Stimme schon am ersten Teilsatz; zu hören ist er erst, wenn der Rest feststeht (satzDa). Ein einzelnes Wort zwischen zwei Kommas, etwa die Anrede, bleibt am Satzteil davor. */
 function mund(n,u,sp='de'){let voll='',da=0;const r=rede=vorige={nr:n,u,sp,zeilen:[],offen:0,zu:false,weg:null,leer:true,voll:'',bis:0};angehalten=null;mundLeise(false);
  const los=(...enden)=>{const l=[];for(const b of enden){const t=voll.slice(da,b);if(LESBAR.test(t))l.push([t,da]);da=b}if(l.length)sprich(r,l)};
- return{sprache(c){r.sp=c;u.e.lang=c},setz(t){r.voll=voll=sauber(t);u.setz(voll);if(stumm()){u.alles();return}const w=r.weg||wegFuer(r.sp),e=satzEnden(voll.slice(da)).map(i=>i+da),l=e.at(-1);if(l&&(r.leer||w!=='claude'||l-da>220))los(r.leer&&!da?e[0]:l);else if(!l&&w==='eigen'&&last2()>.35){const m=/^[^]{14,90}?[,;](?=\s+\S)/.exec(voll.slice(da));if(m&&kehleRest(r)<rechnet((voll.length-da)/15)+.6)los(da+m[0].length)}},
+ return{sprache(c){r.sp=c;u.e.lang=c},setz(t){r.voll=voll=sauber(t);u.setz(voll);if(stumm()){u.alles();return}const w=r.weg||wegFuer(r.sp),e=satzEnden(voll.slice(da)).map(i=>i+da),l=e.at(-1);if(l&&(r.leer||w!=='claude'||l-da>220))los(r.leer&&!da?e[0]:l);else if(!l&&w==='eigen'&&last2()>.35){const m=/^[^]{14,90}?[,;](?=\s+\S*[^\s,;.!?]\s)/.exec(voll.slice(da));if(m&&kehleRest(r)<rechnet((voll.length-da)/15)+.6)los(da+m[0].length)}},
   zwischen(t){if(!stumm()&&r.leer)sprich(r,[[t,-1]])},
   ende(t){r.voll=voll=sauber(t);u.setz(voll);r.zu=true;if(stumm()){u.alles();redeAus(r,Math.min(1500,300+voll.length*6));return}const l=[];for(let a=da;a<voll.length;){const e=satzEnden(voll.slice(a)).map(i=>i+a).filter(i=>i-a<=420);l.push(a=voll.length-a<=420||!e.length?Math.min(voll.length,a+1900):e.at(-1))}los(...l);if(r.offen<=0)redeAus(r)}}}
 const sagt=(r,l)=>{if(r.weg==='eigen')kehleSagt(r,l);else if(r.weg==='huelle')huelleSagt(r,l);else if(r.weg==='claude')claudeSagt(r,l);else if(r.weg==='geraet')l.forEach(geraetSagt);else verstummt(r)};
@@ -143,7 +143,7 @@ function kehleTeile(t,vor,sp){const zps=15*E.tempo,l=[],S=[...new Set([...satzEn
  for(let a=0;a<t.length;){const saetze=S.filter(i=>i>a);let b=saetze[0];
   /* ein fertiger kurzer Satz vorneweg überbrückt die Rechenzeit, sonst so viele ganze Sätze, wie ohne Warten fertig werden */
   if(l.length||vor>0||b-a>45||!kehle.hat.has(lautschrift(sprechbar(t.slice(a,b)),sp,true)))for(const i of saetze.slice(1))if(i-a<=190&&stille(i-a)<=(vor>0?-.2*vor:.45))b=i;
-  if(stille(b-a)>HOECHSTENS){const teil=t.slice(a,b),passt=re=>[...teil.matchAll(re)].map(m=>m.index+(/[,;–—]/.test(m[0])?1:0)).filter(i=>i>=24&&teil.length-i>=16&&!/\s(?:und|aber|oder|denn|doch|sondern)$/.test(teil.slice(0,i))),K=passt(/[,;–—](?=\s)/g),gut=(M,g)=>M.filter(i=>stille(i)<=g).at(-1);
+  if(stille(b-a)>HOECHSTENS){const teil=t.slice(a,b),passt=re=>[...teil.matchAll(re)].map(m=>m.index+(/[,;–—]/.test(m[0])?1:0)).filter(i=>i>=24&&teil.length-i>=16&&!/\s(?:und|aber|oder|denn|doch|sondern)$/.test(teil.slice(0,i))),K=passt(/[,;–—](?=\s+\S*[^\s,;.!?]\s)/g),gut=(M,g)=>M.filter(i=>stille(i)<=g).at(-1);
    const i=gut(K,HOECHSTENS)??(K[0]<=80?K[0]:undefined)??gut(passt(BINDEWORT),HOECHSTENS)??(stille(b-a)>2.4*HOECHSTENS?K[0]??passt(BINDEWORT)[0]:undefined);if(i)b=a+i}
   const d=(b-a)/zps;vor=Math.max(0,vor-rechnet(d))+d;l.push([a,b]);a=b}return l}
 /* So lange rechnet das Gerät an diesem Stück: Zum hörbaren Teil kommt fast eine halbe Sekunde Rand, der abgeschnitten wird */

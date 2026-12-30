@@ -134,6 +134,7 @@ final class FlussTests: XCTestCase {
         let lang = Saetze.teile("Wir fahren am Morgen los, damit wir den Zug noch erreichen, der um halb neun am Gleis vier abfährt.", hoechstens: 60)
         XCTAssertEqual(lang.map(\.text), ["Wir fahren am Morgen los, damit wir den Zug noch erreichen,", "der um halb neun am Gleis vier abfährt."])
         XCTAssertEqual(lang[0].pause, 0.07)
+        XCTAssertEqual(Saetze.teile("Das Wetter ist heute wirklich schön, Sörr, aber am Abend ziehen Wolken auf und es regnet.", hoechstens: 45).first?.text, "Das Wetter ist heute wirklich schön, Sörr,", "die Anrede steht nie allein")
         // Ohne Komma trennt ein Bindewort, und die Ränder greifen ineinander.
         let ohne = Saetze.teile("Der Techniker prüft heute die Heizung im Keller und danach schaut er sich noch die Lüftung an.", hoechstens: 70)
         XCTAssertEqual(ohne.map(\.text), ["Der Techniker prüft heute die Heizung im Keller", "und danach schaut er sich noch die Lüftung an."])
