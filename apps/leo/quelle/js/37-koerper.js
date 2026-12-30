@@ -59,7 +59,8 @@ skilanglauf,langlauf=ruecken oberschenkelvorn|trizeps gesaess waden`,UEB=U0.spli
  /* Fläche aus waagerechten Streifen: gilt für jede Form, auch mit Einbuchtung */
  function streifen(L,h=.5){const Z=[];for(const P of L){const y0=Math.min(...P.map(p=>p[1])),y1=Math.max(...P.map(p=>p[1]));for(let y=y0+h/2;y<y1;y+=h){const X=[];for(let i=0;i<P.length-1;i++){const[a,b]=[P[i],P[i+1]];if((a[1]<=y)!==(b[1]<=y))X.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]))}X.sort((a,b)=>a-b);for(let i=0;i+1<X.length;i+=2)if(X[i+1]>X[i])Z.push([X[i],X[i+1],y])}}const S=[0];for(const z of Z)S.push(S.at(-1)+z[1]-z[0]);return{Z,S,h,fl:S.at(-1)*h}}
  const FL={r:streifen([rumpf])};for(const s of['v','h'])for(const g in FORMEN[s])FL[s+g]=streifen(FORMEN[s][g]);
- const fuell=(f,ort,k,o)=>{const n=f.Z.length,G=f.S[n],wo=new Uint16Array(1025);for(let i=0,j=0;i<=1024;i++){while(j<n-1&&f.S[j+1]<i/1024*G)j++;wo[i]=j}return wolke(f.fl*k*k,(a,b)=>{const s=a*G;let j=wo[a*1024|0];while(j<n-1&&f.S[j+1]<s)j++;const z=f.Z[j];return ort(z[0]+Math.min(z[1]-z[0],s-f.S[j]),z[2]+(b-.5)*f.h)},o)};
+ /* ort(x,y) ist eine reine Verschiebung mit Maßstab k; wolke liest jeden Ort sofort aus, darum genügt ein gemeinsamer Zettel */
+ const zettel=[0,0,0],fuell=(f,ort,k,o)=>{const n=f.Z.length,G=f.S[n],[ox,oy]=ort(0,0),x0=Float64Array.from(f.Z,z=>z[0]),b0=Float64Array.from(f.Z,z=>z[1]-z[0]),y0=Float64Array.from(f.Z,z=>z[2]),S1=Float64Array.from(f.S),h=f.h,wo=new Uint16Array(1025);for(let i=0,j=0;i<=1024;i++){while(j<n-1&&f.S[j+1]<i/1024*G)j++;wo[i]=j}return wolke(f.fl*k*k,(a,b)=>{const s=a*G;let j=wo[a*1024|0];while(j<n-1&&S1[j+1]<s)j++;const d=s-S1[j];zettel[0]=ox+(x0[j]+(d<b0[j]?d:b0[j]))*k;zettel[1]=oy-(y0[j]+(b-.5)*h)*k;return zettel},o)};
 
  /* ---- Szene ---- */
  /* werte: Gruppe → 0…1 (Helligkeit), farbe optional je Gruppe; zeilen(g) füllt die Tafel beim Antippen */

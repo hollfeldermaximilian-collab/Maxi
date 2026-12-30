@@ -18,11 +18,14 @@ const DIAGRAMM=(()=>{
  /* an: l beginnt bei x, r endet bei x, m mittig */
  const schrift=(M,x,y,text,{an='m',g='klein',...o}={})=>{const b=mess(text,gr(M,g))/M.r;return{text:String(text),p:[an==='l'?x+b/2:an==='r'?x-b/2:x,y,0],mitte:1,...(g==='voll'?{}:{[g]:1}),...o}};
  /* ---- Formen ---- */
+ /* wolke liest jeden Ort sofort aus: ein gemeinsamer Zettel statt 147 000 kleiner Felder je Aufbau */
+ const zettel=[0,0,0],hier=(x,y)=>{zettel[0]=x;zettel[1]=y;return zettel};
  /* Säule oder Balken: am Wert abgerundet, am Fuß gerade, zum Wert hin heller, mit klarer Kante */
  function balken(x0,x1,y0,y1,{farbe=F.blau,hell=1,rund:k=0,quer=false,fuss=.5,rand=.2}={}){const X=Math.min(x0,x1),b=Math.abs(x1-x0),Y=Math.min(y0,y1),h=Math.abs(y1-y0);if(!(b>0&&h>0))return wolke(1e-6,()=>[X,Y,0],{hell:0});const r=Math.min(k,quer?h/2:b/2,quer?b:h),l=(quer?h:b),w=(quer?b:h),
-   kante=u=>{const d=Math.min(u,l-u);return d<r?r-Math.sqrt(Math.max(0,r*r-(r-d)**2)):0},ort=(u,v)=>quer?[X+v,Y+u,0]:[X+u,Y+v,0];
+   kante=u=>{const d=Math.min(u,l-u);return d<r?r-Math.sqrt(Math.max(0,r*r-(r-d)**2)):0},ort=(u,v)=>quer?hier(X+v,Y+u):hier(X+u,Y+v);
    return wolke(b*h,(a,c,e)=>{if(e<rand){/* Umriss */const q=a*(2*w+l);if(q<w)return ort(0,q*(1-r/w));if(q<2*w)return ort(l,(q-w)*(1-r/w));const u=q-2*w;return ort(u,w-kante(u))}const u=a*l;return ort(u,c*(w-kante(u)))},{farbe,dicht:2.2,hell:(a,x,y)=>hell*(fuss+(1-fuss)*(quer?(x-X)/b:(y-Y)/h))})}
- const ring=(x,y,r0,r1,w0,w1,{farbe=F.blau,hell=1}={})=>wolke(Math.abs(w1-w0)/2*(r1*r1-r0*r0),(a,b,c)=>{const r=c<.22?(c<.11?r1:r0):Math.sqrt(r0*r0+b*(r1*r1-r0*r0)),w=w0+(w1-w0)*a;return[x+r*Math.sin(w),y+r*Math.cos(w),0]},{farbe,dicht:2.2,hell});
+ /* Sinus und Kosinus aus einer Tafel mit Zwischenwerten: auf den Bildpunkt gleich, halb so teuer */
+ const ring=(x,y,r0,r1,w0,w1,{farbe=F.blau,hell=1}={})=>{const n=512,sn=new Float64Array(n+2),cs=new Float64Array(n+2),q0=r0*r0,q1=r1*r1-q0;for(let i=0;i<n+2;i++){const w=w0+(w1-w0)*i/n;sn[i]=Math.sin(w);cs[i]=Math.cos(w)}return wolke(Math.abs(w1-w0)/2*q1,(a,b,c)=>{const r=c<.22?(c<.11?r1:r0):Math.sqrt(q0+b*q1),u=a*n,i=u|0,t=u-i;return hier(x+r*(sn[i]+(sn[i+1]-sn[i])*t),y+r*(cs[i]+(cs[i+1]-cs[i])*t))},{farbe,dicht:2.2,hell})};
  const gitter=(M,x0,x1,Y)=>linie(Y.map(y=>[[x0,y,0],[x1,y,0]]),{b:.5,farbe:F.grau,hell:.13,dicht:5}),grund=(M,x0,x1,y)=>linie([[x0,y,0],[x1,y,0]],{b:.7,farbe:F.grau,hell:.5,dicht:6});
  /* runde Teilung der Achse */
  function teilung(a,b,n=4){if(a===b){b=a+Math.abs(a||1)}const roh=(b-a)/n,p=10**Math.floor(Math.log10(roh)),s=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=roh-1e-12),v0=Math.floor(a/s+1e-9)*s,v1=Math.ceil(b/s-1e-9)*s,T=[];for(let v=v0;v<=v1+s*1e-6;v+=s)T.push(Math.abs(v)<s*1e-6?0:v);return{v0,v1:T.at(-1),T}}
