@@ -136,7 +136,7 @@ function gehoert(t,e){if(mitschrift){if(t){stillen=0;mitGehoert(t)}else stillen+
  if(telefonat){if(e&&(!t||ZUSTIMMUNG.test(t)&&!rueckfrage()))return weiterReden(e);const u=e?unterbrich():null;letzteUnterbrechung=null;if(e){einwurfWeg();mundZu();setz('ruhe')}return t?telefonat.gehoert(t,u):duplex()?undefined:hoere(true)}
  if(e)return einordnen(t,e);
  if(!t){if(!duplex()&&(frei||dialog)&&++stillen<2)return hoere(true);setzFrei(false);einmal=0;if(dialog?.art==='ja'||dialog?.art==='text')melde(wach?'„Hey Ion“, um zu antworten':'Antippen, um zu antworten');if(!('a'in B)&&!$('log').children.length)geh('zentrale');return ansagen()}
- stillen=0;getippt=false;const k=t.replace(/[.!?,]+$/,'');if(frei&&!dialog&&anAndere(k))return hoere(true);if(!dialog&&SCHLUSS.test(k)){setzFrei(false);if(dolmetsch)return void dolmetschAus()}frage(t)}
+ stillen=0;getippt=false;const k=t.replace(/[.!?,]+$/,'');if(frei&&!dialog&&anAndere(k))return hoere(true);if(!dialog&&SCHLUSS.test(k)&&!(dolmetsch&&!/^(?:stopp?|ende|das war|schluss)/i.test(k))){setzFrei(false);if(dolmetsch)return void dolmetschAus()}frage(t)}
 
 /* öffnet das Ohr für den Nutzer; auto heißt: ohne Antippen, nach einer Antwort oder Rückfrage */
 function hoere(auto){if(hoert)return;
