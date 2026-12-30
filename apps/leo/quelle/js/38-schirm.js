@@ -68,5 +68,5 @@ const WERFER=(()=>{const h=HOLO,K=KERN,ARTEN={normal:'Normal',scheibe:'Scheibe',
  re('(?:das )?(?:zweite |andere |hologramm-?)(?:fenster|bildschirm) (?:zu|weg|aus|schließen)|(?:schließe?|beende) (?:das |den )?(?:zweiten? |anderen? |hologramm-?)(?:fenster|bildschirm)',()=>zuF()?'Zu.':undefined);
  re('(?:(?:ein |einen |kurzen |kurzes |kleinen |kleines )*(?:clip|video)(?: von (?:zehn|10) sekunden)?(?: (?:davon|vom hologramm|daraus|von der form))?(?: auf)?|(?:es|das) als (?:video|clip)|film(?:e|en)? (?:es|das)|zehn sekunden (?:video|clip))',(m,t)=>{if(/^(?:zeig|öffne|(?:ein |kurzes )*video$)/i.test(t)||!h.jetzt)return/clip/i.test(t)&&!/^zeig/i.test(t)?clip():undefined;return clip()});
  SAGEN.splice(-1,0,['Hologramm woanders',['Zeig es auf dem zweiten Bildschirm','Für eine durchsichtige Scheibe','Für die Hologramm-Pyramide','Nimm einen Clip auf']]);
- return{foto,male,form,auf,nur,fenster,clip,zu:zuF,redet,ANDERS,get offen(){return F},get schueler(){return schueler},get clipLauf(){return C},letzterClip:null}})();
+ return{foto,passt,male,form,auf,nur,fenster,clip,zu:zuF,redet,ANDERS,get offen(){return F},get schueler(){return schueler},get clipLauf(){return C},letzterClip:null}})();
 Object.assign(HOLO.hilf,{WERFER});
