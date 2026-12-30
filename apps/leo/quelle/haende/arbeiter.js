@@ -4,7 +4,7 @@
    heraus   stand {da,ganz} · bereit {was} · funde {haende:[{seite,sicher,p,w}],kopf,zeit,ms} · fehler {text}
             p: 21 Stellen x,y,z in Anteilen des Bildes, w: dieselben in Metern um die Handmitte; kopf: {x,y,b,h,augen} in Anteilen, Mitte des Gesichts
    Gebaut wird die Datei von hole.py: Zwischen die Zeichen kommen MediaPipe Tasks Vision und sein Lader (Apache 2.0), ohne deren Meldungen an fremde Server. */
-const TUER = self.fetch.bind(self), EIGEN = u => { try { const a = new URL(u, self.location.href); return a.protocol === 'blob:' || a.protocol === 'data:' || a.origin === self.location.origin && a.host === self.location.host } catch { return false } };
+const TUER = self.fetch.bind(self), EIGEN = u => { try { const a = new URL(u, self.location.href); return a.protocol === 'blob:' || a.protocol === 'data:' || a.protocol === self.location.protocol && a.host === self.location.host /* nicht origin: Das ist bei eigenen Schemata wie in der Mac-App null */ } catch { return false } };
 /* Nichts verlässt das Gerät: Dieser Arbeiter spricht nur mit seinem eigenen Ordner. */
 self.fetch = (u, o) => EIGEN(u?.url || u) && !o?.body ? TUER(u, o) : Promise.reject(new TypeError('gesperrt'));
 for (const k of ['XMLHttpRequest', 'WebSocket', 'EventSource', 'WebTransport']) try { self[k] = undefined } catch { }
