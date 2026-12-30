@@ -360,7 +360,8 @@ internal sealed class Fenster : IDisposable
 
     // ---- Lage
 
-    private static bool Ruhig => !SystemInformation.UIEffectsEnabled;
+    /// <summary>Der Nutzer möchte keine Bewegung auf dem Bildschirm.</summary>
+    public static bool Ruhig => !SystemInformation.UIEffectsEnabled;
     private async Task Spaeter(int ms, Action f) { await Task.Delay(ms); if (!Klein.IsDisposed) f(); }
 
     private void Rechne()

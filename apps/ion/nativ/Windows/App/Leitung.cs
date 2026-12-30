@@ -64,6 +64,13 @@ internal sealed class Leitung : ApplicationContext
         // Verdeckte Seiten bekommen vom Browserkern kaum noch Zeit für ihre Uhren. Diese hier geht genau.
         h.Biete("takt.warte", async a => { await Task.Delay((int)Math.Clamp(a["ms"].Zahl ?? 0, 0, 60_000)); return Wert.Leer; });
         Auftaktlied.Biete(h);
+        _ = new Programmdienst(h);
+        _ = new Dateidienst(h);
+        dienste.Add(new Musikdienst(h));
+        Kontaktwege.Biete(h, Freigaben);
+        var sicht = new Bildschirm(h, Freigaben, () => Fenster);
+        dienste.Add(new Steuerdienst(h, sicht, Freigaben));
+        Fremdes.Beginne();
         Anmeldung.Biete(h);
         Ion.Fenster.Biete(h, () => Fenster);
         Ablage.BeiAenderung = (liste, fremd) => Hauptfaden(() =>

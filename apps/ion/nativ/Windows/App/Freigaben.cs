@@ -24,6 +24,13 @@ internal sealed class Freigaben
     public void Nimm(string art, string? windows = null, Action? danach = null) => Nimm(art,
         () => windows is not null && Gesperrt(windows) ? "abgelehnt" : Orte.Merker.Ja("darf." + art) ? "erlaubt" : "offen",
         () => { if (windows is null || !Gesperrt(windows)) { Orte.Merker.Setze("darf." + art, true); danach?.Invoke(); } return Task.FromResult(Stand(art)); });
+    /// <summary>Fragt beim ersten Befehl, der es braucht. Ohne Ja geschieht nichts.</summary>
+    public void Erbitte(string art, string titel, string text)
+    {
+        if (Stand(art) == "erlaubt") return;
+        if (!Dialoge.Frage(titel, text, "Erlauben", "Nicht jetzt")) throw IonFehler.NichtErlaubt("Gut, dann lasse ich es.");
+        Orte.Merker.Setze("darf." + art, true);
+    }
     public string Stand(string art) => arten.TryGetValue(art, out var e) ? e.Stand() : "fehlt";
 
     private const string speicher = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\";

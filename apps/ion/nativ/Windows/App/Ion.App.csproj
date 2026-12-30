@@ -23,6 +23,7 @@
     <InternalsVisibleTo Include="Ion.Proben" />
     <EmbeddedResource Include="ion.ico" LogicalName="ion.ico" />
     <ProjectReference Include="../Kern/Ion.Kern.csproj" />
+    <PackageReference Include="Interop.UIAutomationClient" Version="[10.19041.0]" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="[1.0.4443.33]" />
     <PackageReference Include="NAudio.Wasapi" Version="[2.2.1]" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="[10.0.0]" />
