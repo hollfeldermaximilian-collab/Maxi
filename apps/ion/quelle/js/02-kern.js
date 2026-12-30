@@ -161,8 +161,8 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   const f=flaeche();f.width=Math.round(K.W*K.D);f.height=Math.round(K.H*K.D);f.style.width=K.W+'px';f.style.height=K.H+'px';const g=(k?.45:1)*STUFEN[K.mess.stufe][0];K.n=Math.round((x2?2300:RUHE)*g);K.mehr=x2||k?0:Math.round((N-RUHE)*g)};
  /* Dauert ein Bild zu lange, werden Punkte und Auflösung stufenweise weniger. Hilft das nicht, drosselt das Gerät selbst
     (Stromsparen): dann zurück zum schönen Bild und eine Weile Ruhe geben. */
- let lang=0,zahl=0,summe=0,davor=0,pause=0;K.miss=(js,takt)=>{const m=K.mess;m.js+=(js-m.js)*.08;m.takt+=(takt-m.takt)*.08;m.bilder++;if(m.bilder<20)return;zahl++;summe+=takt;if(js>12||takt>24)lang++;if(zahl<45)return;
-  const s=summe/zahl;if(davor&&s>davor*.86&&m.js<12){m.stufe--;davor=0;pause=90;K.masse()}else if(pause)pause--;else if(lang>27&&m.stufe<STUFEN.length-1){davor=s;m.stufe++;K.masse()}else davor=0;zahl=lang=summe=0};
+ /* eine neue Größe leert die Fläche: im selben Bild wieder füllen, sonst ist einen Augenblick lang nichts zu sehen */const neu=()=>{K.masse();K.male()};let lang=0,zahl=0,summe=0,davor=0,pause=0;K.miss=(js,takt)=>{const m=K.mess;m.js+=(js-m.js)*.08;m.takt+=(takt-m.takt)*.08;m.bilder++;if(m.bilder<20)return;zahl++;summe+=takt;if(js>12||takt>24)lang++;if(zahl<45)return;
+  const s=summe/zahl;if(davor&&s>davor*.86&&m.js<12){m.stufe--;davor=0;pause=90;neu()}else if(pause)pause--;else if(lang>27&&m.stufe<STUFEN.length-1){davor=s;m.stufe++;neu()}else davor=0;zahl=lang=summe=0};
  K.start=()=>{fuelle(huelleP);for(let i=0;i<N;i++){const j=i*4;a[j]=b[j]*(1.9+1.6*s[j]);a[j+1]=b[j+1]*(1.9+1.6*s[j+1]);a[j+2]=b[j+2]*(1.6+s[j+2]);a[j+3]=0;c[i*3]=d[i*3];c[i*3+1]=0;c[i*3+2]=1}K.m=ruhig?1:0;K.tempo=1/1.9;K.neu=true};K.start();
  K.zuf=zuf;return K})();
 const welle=()=>KERN.welle(),mass=()=>KERN.masse();
