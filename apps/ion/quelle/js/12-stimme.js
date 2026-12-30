@@ -132,6 +132,8 @@ function kehleFrag(immer){if(kehle.stand!=='wartet'||/^g:/.test(E.stimme)||!imme
 /* Tonwerk: je Antwort ein Regler, dahinter einer zum Absenken und ein Messgerät */
 /* 40 Millisekunden Puffer statt der üblichen fünf: Ist das Gerät kurz beschäftigt, etwa mit dem Hologramm, knackt und hakt der Ton dann nicht. Zu spüren ist das nicht. */
 const tonAuf=()=>ac??=new(self.AudioContext||self.webkitAudioContext)({latencyHint:.04});
+/* vor dem ersten Hinweiston, sonst legte der das Tonwerk mit dem kleinen Puffer an */
+addEventListener('pointerdown',e=>{if(!ac&&e.target?.closest?.('#mikro,#kern,#sprich,#bmikro,#insel'))try{tonAuf()}catch{}},{capture:true});
 let tonw=null;function tonwerk(){tonAuf();if(tonw?.ac!==ac){const l=ac.createGain(),m=ac.createAnalyser();l.gain.value=E.lautheit;m.fftSize=1024;l.connect(m).connect(ac.destination);tonw={ac,l,m,d:new Float32Array(1024),hz:ac.sampleRate}}if(ac.state!=='running')ac.resume().catch(()=>{});return tonw}
 const blende=(p,z,s)=>{const t=ac.currentTime;p.cancelScheduledValues(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(z,t+s)};
 /* iPhone: auch bei Stummschalter sprechen; ist das Mikrofon offen, beides zugleich */
@@ -252,7 +254,7 @@ beimStart(()=>{auf('probe',probe);$('e-stimme').closest('label').after(el('butto
   if(ttsTon&&lies('tonhinweis',0)<3){const w=setInterval(()=>{if(ttsTon.on||eigenerMund())return clearInterval(w);if(B.z==='ruhe'&&letzteAntwort&&!frei){clearInterval(w);leg('tonhinweis',lies('tonhinweis',0)+1);toast('Meine Stimme hören Sie, sobald oben rechts der Ton an ist.')}},1500)}ttsDa(v);stimmwahl();zeigTon();zeigSysteme()});
  setTimeout(()=>(self.requestIdleCallback||setTimeout)(()=>kehleLaden()),1500)});
 /* Safari gibt den Ton erst nach einer Berührung frei */
-let entsperrt=false;addEventListener('pointerdown',()=>{if(entsperrt)return;entsperrt=true;try{tonAuf()}catch{}if(self.speechSynthesis&&E.vorlesen&&!speechSynthesis.speaking){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}},{capture:true});
+let entsperrt=false;addEventListener('pointerdown',()=>{if(entsperrt)return;entsperrt=true;if(self.speechSynthesis&&E.vorlesen&&!speechSynthesis.speaking){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}},{capture:true});
 for(const e of['pointerup','touchend','keydown'])addEventListener(e,()=>{if(/laedt|bereit/.test(kehle.stand)&&ac?.state!=='running')try{tonwerk()}catch{}},{capture:true,passive:true});
 /* Bildschirm wach halten, solange gesprochen, mitgeschrieben oder gezählt wird */
 let sperre=null,wachWunsch=false,wachNein=!navigator.wakeLock||document.featurePolicy?.allowsFeature?.('screen-wake-lock')===false;
