@@ -20,7 +20,7 @@ public enum Auftaktlied {
         h.biete("auftakt.lied") { a in
             switch a.feld("tun") {
             case "waehlen":
-                let u = try await Dialoge.waehle(arten, "Ein Lied zum Hochfahren. Leo behält davon nur den Anfang.")
+                let u = try await Dialoge.waehle(arten, "Ein Lied zum Hochfahren. L.E.O. behält davon nur den Anfang.")
                 try await Task.detached(priority: .userInitiated) { try uebernimm(u) }.value
             case "weg":
                 // Nur die eigene Kopie, nie das Lied selbst.

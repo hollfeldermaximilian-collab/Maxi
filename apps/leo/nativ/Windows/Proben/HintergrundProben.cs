@@ -68,8 +68,8 @@ public sealed class HintergrundProben
     public void VerpasstesKommtJeArtEinmalNach()
     {
         var v = new Verpasst();
-        foreach (var j in new[] { """{"pegel":0.1}""", """{"motiv":[1,2]}""", """{"pegel":0.7}""", """{"art":"ansicht","wert":"blau"}""", """{"art":"zustand","wert":"denkt"}""", """{"art":"ansicht","wert":"weiss"}""" }) v.Merke(Wert.Lies(j));
-        Assert.Equal(["""{"motiv":[1,2]}""", """{"pegel":0.7}""", """{"art":"zustand","wert":"denkt"}""", """{"art":"ansicht","wert":"weiss"}"""], v.Alle.Select(w => w.Json()));
+        foreach (var j in new[] { """{"pegel":0.1}""", """{"motiv":[1,2]}""", """{"pegel":0.7}""", """{"art":"motiv","wert":"seide"}""", """{"art":"zustand","wert":"denkt"}""", """{"art":"motiv","wert":"erde"}""" }) v.Merke(Wert.Lies(j));
+        Assert.Equal(["""{"motiv":[1,2]}""", """{"pegel":0.7}""", """{"art":"zustand","wert":"denkt"}""", """{"art":"motiv","wert":"erde"}"""], v.Alle.Select(w => w.Json()));
         Assert.Equal(4, v.Nimm().Count);
         Assert.Empty(v.Nimm());
         for (var i = 0; i < 60; i++) v.Merke(Wert.O(("f" + i, i)));

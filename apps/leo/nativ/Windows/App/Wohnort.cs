@@ -11,7 +11,7 @@ internal static class Wohnort
 {
     public static readonly string Platz = Path.Combine(Orte.Lokal, "Programs", "Leo");
     private static string Ziel => Path.Combine(Platz, "Leo.exe");
-    private static string Verknuepfung => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Leo.lnk");
+    private static string Verknuepfung => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "L.E.O..lnk");
     private const string eintrag = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Leo", rufname = @"Software\Classes\leo-pc";
     public static bool AmPlatz => string.Equals(Path.GetDirectoryName(Orte.Programm), Platz, StringComparison.OrdinalIgnoreCase);
 
@@ -21,7 +21,7 @@ internal static class Wohnort
     {
         if (AmPlatz) { Trage(); return false; }
         var neu = File.Exists(Ziel);
-        if (!Dialoge.Frage(neu ? "Leo aktualisieren" : "Leo einrichten", neu
+        if (!Dialoge.Frage(neu ? "L.E.O. aktualisieren" : "L.E.O. einrichten", neu
                 ? "Ich ersetze die bisherige Fassung durch diese. Ihre Einstellungen und alles, was ich mir gemerkt habe, bleiben."
                 : "Darf ich mich in Ihrem Benutzerordner einrichten? Dann stehe ich im Startmenü und kann mit dem PC starten. Administratorrechte brauche ich dafür nicht, und Sie können mich jederzeit unter „Installierte Apps“ entfernen.",
                 neu ? "Aktualisieren" : "Einrichten", "Nur öffnen")) return false;
@@ -63,18 +63,18 @@ internal static class Wohnort
         {
             using (var k = Registry.CurrentUser.CreateSubKey(eintrag))
             {
-                foreach (var (n, w) in new[] { ("DisplayName", "Leo"), ("DisplayIcon", Ziel), ("InstallLocation", Platz), ("UninstallString", $"\"{Ziel}\" --entfernen"), ("DisplayVersion", typeof(Wohnort).Assembly.GetName().Version?.ToString(3) ?? "1.0.0"), ("Publisher", "Leo") }) k.SetValue(n, w);
+                foreach (var (n, w) in new[] { ("DisplayName", "L.E.O."), ("DisplayIcon", Ziel), ("InstallLocation", Platz), ("UninstallString", $"\"{Ziel}\" --entfernen"), ("DisplayVersion", typeof(Wohnort).Assembly.GetName().Version?.ToString(3) ?? "1.0.0"), ("Publisher", "L.E.O.") }) k.SetValue(n, w);
                 k.SetValue("NoModify", 1);
                 k.SetValue("NoRepair", 1);
             }
             // Öffnet nur das Fenster. Was hinter dem Doppelpunkt steht, wird nicht gelesen.
-            using (var k = Registry.CurrentUser.CreateSubKey(rufname)) { k.SetValue("", "URL:Leo"); k.SetValue("URL Protocol", ""); using var b = k.CreateSubKey(@"shell\open\command"); b.SetValue("", $"\"{Ziel}\" --zeige"); }
+            using (var k = Registry.CurrentUser.CreateSubKey(rufname)) { k.SetValue("", "URL:L.E.O."); k.SetValue("URL Protocol", ""); using var b = k.CreateSubKey(@"shell\open\command"); b.SetValue("", $"\"{Ziel}\" --zeige"); }
             if (File.Exists(Verknuepfung)) return;
             dynamic s = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
             var l = s.CreateShortcut(Verknuepfung);
             l.TargetPath = Ziel;
             l.WorkingDirectory = Platz;
-            l.Description = "Leo öffnen";
+            l.Description = "L.E.O. öffnen";
             l.Save();
         }
         catch (Exception e) { Protokoll.Fehler("Eintragen", e); }
@@ -83,7 +83,7 @@ internal static class Wohnort
     /// <summary>Aus „Installierte Apps“ aufgerufen. Entfernt alles, was Leo angelegt hat; die eigenen Daten nur auf ausdrücklichen Wunsch.</summary>
     public static void Entferne()
     {
-        if (!Dialoge.Frage("Leo entfernen", "Ich entferne mich von diesem PC, auch aus dem Startmenü und dem Autostart.", "Entfernen", "Abbrechen")) return;
+        if (!Dialoge.Frage("L.E.O. entfernen", "Ich entferne mich von diesem PC, auch aus dem Startmenü und dem Autostart.", "Entfernen", "Abbrechen")) return;
         var alles = Dialoge.Frage("Und was ich mir gemerkt habe?", "Aufgaben, Termine, Gespräche, Einstellungen und ein hinterlegter API-Schlüssel liegen nur auf diesem PC. Soll ich sie auch löschen? Das lässt sich nicht zurücknehmen.", "Auch löschen", "Behalten");
         void versuche(Action f) { try { f(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { } }
         versuche(() => { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true); k?.DeleteValue("Leo", false); });

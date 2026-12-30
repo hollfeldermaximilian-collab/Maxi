@@ -31,7 +31,7 @@ const bestenfrage=t=>{t=ohneAnrede(String(t||'')).replace(/^(?:(?:und|ach|also|m
 let bestVor=null;const bestFolge=t=>!!bestVor&&!dialog&&Date.now()-bestVor.zeit<18e4&&!AUFTRAG.test(t)&&!/(?<![\wäöüß])(?:minuten?|stunden?|uhr|timer|wecker)(?![\wäöüß])/i.test(t)&&(/^(?:(?:und|aber|nein|eher|nur|also|ach)[,\s]+)*(?:für|fürs|zum|zur|beim|unter|was ist mit|wie ist es mit)\s+\S/i.test(t)&&t.split(/\s+/).length<13||bestVor.offen&&t.split(/\s+/).length<9&&!NEUEBITTE.test(t)&&![STOPP,WEITER,ZUSTIMMUNG,SCHLUSS,EINZELN].some(r=>r.test(t)));
 REGELN.unshift([/./,(m,t)=>bestenfrage(t)||bestFolge(t)?null:undefined]);
 let verstandName='Claude von Anthropic';beimStart(()=>{if(kannHuelle('verstand.stand'))huelle.tu('verstand.stand').then(v=>{if(v?.name)verstandName=v.name},()=>{})});
-const bestenRegel=()=>`Du bist Leo, ein deutscher Sprachassistent. Heute ist ${lang(jetzt())}. Du beantwortest eine Frage nach dem Besten oder einen Vergleich, und zwar nur mit dem, was du jetzt im Netz nachschlägst.
+const bestenRegel=()=>`Du bist L.E.O., ein deutscher Sprachassistent. Heute ist ${lang(jetzt())}. Du beantwortest eine Frage nach dem Besten oder einen Vergleich, und zwar nur mit dem, was du jetzt im Netz nachschlägst.
 SUCHE: unabhängige Bestenlisten, Prüfstände und Tests, bei KI etwa Ranglisten nach Nutzerurteil und veröffentlichte Prüfungen, bei Geräten Testinstitute und Fachmagazine. Keine Werbe-, Partner- oder Händlerseiten. Mindestens zwei voneinander unabhängige Quellen. Was ein Hersteller über sich selbst sagt, nur wenn nichts anderes da ist, und dann so benannt.
 ZWECK: Ist ein Zweck genannt, antworte genau dafür. Fehlt er und hängt die Antwort davon ab, nenne höchstens drei übliche Zwecke mit dem jeweils Besten und frage einmal, wofür es gebraucht wird.
 SAG: zuerst das Ergebnis, dann Zahl, Einheit und Stand mit Monat und wer es gemessen hat. Sind die Quellen uneinig oder liegen die Ersten fast gleichauf, sag es. Findest du nichts Belastbares, sag das. Erfinde nichts und runde nichts schön.
@@ -53,9 +53,9 @@ function mundFuer(n,u,sp){const M=mund(n,u,sp),zu=()=>einwurf&&n===nr,merk=o=>{s
 const stauLos=s=>{if(s)s.ende!=null?s.M.ende(s.ende):s.setz!=null&&s.M.setz(s.setz)},wasLaeuft=()=>!!laufend&&laufend.nr===nr&&!laufend.fertig,neueBitte=(text,o)=>laufend={nr,text,getan:[],danach:[],offen:0,fertig:false,...o};
 
 /* Ein Wortwechsel: erst das Bordwissen, dann Claude. o.f: eigener Weg statt Bordwissen, o.direkt: gleich zu Claude, o.einwurf: Damit wurde Leo unterbrochen. */
-async function frage(text,o={}){text=String(text||'').trim();const bild=bildDatei;if(!text&&!bild)return;if(telefonat&&!bild&&!o.f)return telefonat.gehoert(text);if(dolmetsch&&!bild&&!o.f&&!o.direkt&&!/^\s*\/|^(?:notruf|112)[.!]?$/i.test(text))return uebertrage(text);
+async function frage(text,o={}){const wie=String(text||'').trim();text=nameRein(wie);const bild=bildDatei;if(!text&&!bild)return;if(telefonat&&!bild&&!o.f)return telefonat.gehoert(text);if(dolmetsch&&!bild&&!o.f&&!o.direkt&&!/^\s*\/|^(?:notruf|112)[.!]?$/i.test(text))return uebertrage(text);
  if(getippt)einmal=0;wechsel();const n=nr;bildDatei=null;$('foto').classList.remove('an');befehlDazu=null;const pdf=istPdf(bild);text=text||(pdf?`Dokument „${String(bild.name||'PDF').replace(/\.pdf$/i,'')}“`:'Was ist auf diesem Bild zu sehen?');
- const d0=dialog,buehne=[...$('log').childNodes],k0=buehne.filter(k=>k.classList?.contains('karte')),t0=$('tat').firstChild,L=neueBitte(text,{zurueck:[buehne,zug,t0]});uhrAnzeige=null;neuerZug(text,bild&&!pdf&&URL.createObjectURL(bild));funde=[];offenerRest='';
+ const d0=dialog,buehne=[...$('log').childNodes],k0=buehne.filter(k=>k.classList?.contains('karte')),t0=$('tat').firstChild,L=neueBitte(text,{zurueck:[buehne,zug,t0]});uhrAnzeige=null;neuerZug(text&&nameRein(wie)===text?wie:text,bild&&!pdf&&URL.createObjectURL(bild));funde=[];offenerRest='';
  const M=strom=mundFuer(n,zug.u),da=()=>n===nr;let P=null;const aufraeumen=()=>{const bleibt=dialog&&dialog===d0;if($('tat').firstChild===t0&&t0){if(bleibt){if(!$('log').querySelector('.karte'))$('log').append(...k0)}else tat()}};
  try{if(bild){if(!sample)return await denke(n,text,M,null,'',text);satzJetzt=text;fremdGelesen();P=await papierVon(bild);if(!da())return;aufraeumen();if(P.foto)fotoKnopf();if(P.satz)return await liefere(n,text,P.satz,M);papier=P}
   let r=bild||o.direkt?null:(o.f||(()=>bord(text)))();if(r?.then){if(B.z!=='denkt')setz('denkt');L.bord=true;try{r=await r}finally{L.bord=false}}
@@ -79,17 +79,17 @@ const frage2=(text,f)=>frage(text,{f});
 function antworte(t,lauschen){if(t==null||t==='')return;wechsel();const n=nr;neueBitte('',{fertig:true});neuerZug('');tat();if(lauschen&&!frei)einmal=1;const M=strom=mundFuer(n,zug.u);letzteAntwort=t;$('ansage').textContent=t;M.ende(t)}
 
 /* Werkzeuge: Die Wirkung wartet, bis feststeht, dass der Satz zu Ende ist. Was einmal läuft, läuft zu Ende und wird nie zweimal angestoßen. */
-const NURLESEN=/^(?:im_netz_suchen|team_beauftragen)$/;let waisen=0;const abgelegt=[];
-const mitHand=L=>werkzeuge().slice(0,grenzen.tools.maxCount||32).map(w=>NURLESEN.test(w.name)?w:{...w,async execute(i,c){
+const NURLESEN=/^(?:im_netz_suchen|webseite_lesen|team_beauftragen|weiteres_werkzeug)$/;let waisen=0;const abgelegt=[];
+const hand=(w,L)=>NURLESEN.test(w.name)?w:{...w,async execute(i,c){
  while(L.nr===nr&&!L.zu&&(einwurf||!getippt&&Date.now()-letztesWort<900))await new Promise(r=>setTimeout(r,60));if(L.nr!==nr||L.zu)throw Error('Der Nutzer hat unterbrochen, das wurde nicht ausgeführt.');
  let r='';L.offen++;try{const roh=await w.execute(i,c);if(typeof roh==='string')r=roh;return roh}finally{L.offen--;const s=r.match(/„([\s\S]*)“/)?.[1]||r;
-  if(L.verwaist){waisen--;const k=abgelegt.findIndex(t=>r.includes(t));if(k>=0)abgelegt.splice(k,1);if(s)toast(s)}else{const k=abgelegt.findIndex(t=>r.includes(t));if(k>=0)L.sagt?.(abgelegt.splice(k,1)[0]);if(s)L.getan.push(/^Gemerkt|^Geöffnet|^Fest/.test(s)?`${w.name}: ${s}`:s);if(!L.offen&&L.danach.length)setTimeout(()=>L.schluss?.(),0)}}}});
+  if(L.verwaist){waisen--;const k=abgelegt.findIndex(t=>r.includes(t));if(k>=0)abgelegt.splice(k,1);if(s)toast(s)}else{const k=abgelegt.findIndex(t=>r.includes(t));if(k>=0)L.sagt?.(abgelegt.splice(k,1)[0]);if(s)L.getan.push(/^Gemerkt|^Geöffnet|^Fest/.test(s)?`${w.name}: ${s}`:s);if(!L.offen&&L.danach.length)setTimeout(()=>L.schluss?.(),0)}}}};
 /* Nach dem gelernten Tempo: Ein „Einen Moment“ soll die Antwort nicht aufhalten, wenn sie ohnehin gleich da ist */
 const fuellAb=()=>{const e=lies('erst',1500);return e>2200?1300:Math.max(1300,Math.min(2400,1.35*e))};
 
 /* P: ein Dokument oder Bild, um das es geht. Dann gibt es Werkzeuge nur, wenn der Nutzer selbst etwas zu tun verlangt. */
 /* Die App hängt an ein Gespräch immer alle Werkzeuge. Fremdes Papier und Vergleiche gehen dort deshalb als einzelner Auftrag hinaus: ohne Werkzeuge, und das laufende Gespräch bekommt nur die Antwort zu sehen. */
-const alsEins=(f,ohne)=>{const v=f.slice(1,-1).slice(-6).map(z=>`${z.role==='user'?'Nutzer':'Leo'}: ${String(z.content).slice(0,900)}`).join('\n');return`${f[0].content.replaceAll('im_netz_suchen','Websuche')}\n\n${v?`BISHER:\n${v}\n\n`:''}${ohne?'Für diese Antwort hast du keine Werkzeuge und kein Netz. Behaupte nicht, etwas getan zu haben.\n\n':''}JETZT:\n${f.at(-1).content}`};
+const alsEins=(f,ohne)=>{const v=f.slice(1,-1).slice(-6).map(z=>`${z.role==='user'?'Nutzer':'L.E.O.'}: ${String(z.content).slice(0,900)}`).join('\n');return`${f[0].content.replaceAll('im_netz_suchen','Websuche')}\n\n${v?`BISHER:\n${v}\n\n`:''}${ohne?'Für diese Antwort hast du keine Werkzeuge und kein Netz. Behaupte nicht, etwas getan zu haben.\n\n':''}JETZT:\n${f.at(-1).content}`};
 async function denke(n,text,M,P,vorher,ganz,u){const da=()=>n===nr,L=laufend,bild=P?.bilder,Z=befehlDazu;befehlDazu=null;if(Z)text=Z.text;
  if(!sample)return liefere(n,ganz,(vorher?vorher+' ':'')+(bereit||!self.claude?.use?'Dafür brauche ich Claude, und das ist in dieser Ansicht nicht erreichbar. Anrufe, Nachrichten, Termine, Listen, Timer und Rechnen beherrsche ich auch so.':'Ich fahre noch hoch. Einen Augenblick, dann bitte noch einmal.'),M);
  const best=!P&&!Z&&(bestenfrage(text)||bestFolge(text));if(best&&!grenzen.webSearch)return liefere(n,ganz,(vorher?vorher+' ':'')+'Das beantworte ich nur mit aktuellen Vergleichen, und nachsehen kann ich gerade nicht. Aus dem Kopf wäre es geraten.',M);
@@ -99,7 +99,7 @@ async function denke(n,text,M,P,vorher,ganz,u){const da=()=>n===nr,L=laufend,bil
  L.sagt=t=>{if(!da())return;werk++;const r=rest().trim();fest+=(r?r+' ':'')+t.trim()+' ';ab=alt.length;zeig()};dazu=t=>waisen?void abgelegt.push(String(t)):L.sagt(t);
  /* Ein Werkzeug lief noch, als der Nutzer dazwischenredete: erst sagen, was getan ist, dann auf ihn eingehen */
  L.schluss=()=>{if(!da()||L.fertig)return;const t=stand().trim(),f=L.danach.splice(0).join(', ');c.abort();liefere(n,ganz,t||'Das ist erledigt.',M);danach(L,f,{direkt:!dialog,einwurf:{frage:ganz,gehoert:t,rest:'',getan:L.getan,unvollstaendig:true,zeit:Date.now()}})};
- const netz=!P&&!best&&Z?.art!=='plan'&&grenzen.webSearch&&AKTUELL.test(text)&&!TUT.test(text);
+ const netz=!P&&!best&&Z?.art!=='plan'&&grenzen.webSearch&&(AKTUELL.test(text)||brauchtNetz(text)&&!(seitenName(text)&&NETZ.liest()))&&!TUT.test(text);
  clearTimeout(fuell);if(!getippt&&!vorher)fuell=setTimeout(()=>{if(da()&&!kam&&!einwurf)M.zwischen(best?reihum('fuellbest',['Ich sehe mir die Vergleiche an.','Dazu frage ich die Tests.','Ich vergleiche kurz.']):reihum('fuell',['Einen Moment.','Ich denke nach.','Augenblick.','Moment, bitte.','Dazu gleich.']))},fuellAb());
  const o={cache:false,effort:'low',signal:c.signal,onText:({text:t})=>{if(!da()||L.fertig)return;if(t.length<alt.length||!t.startsWith(alt)){const r=rest().trim();if(r)fest+=r+' ';ab=0}alt=t;zeig()}};
  let ohneHand=false;if(best||netz){setz('denkt','Ich sehe nach');o.webSearch=true}else if(P&&!TUT.test(text))ohneHand=true;else if(grenzen.tools){o.tools=mitHand(L);if(!P&&!Z&&!u&&KNAPP.test(text)&&text.split(' ').length<26&&stufeDa('quick')){o.modelTier='quick';delete o.effort}}else if(grenzen.webSearch&&!P)o.webSearch=true;if(bild)o.images=bild;if(Z?.art==='tief')o.effort='medium';
@@ -113,6 +113,7 @@ async function denke(n,text,M,P,vorher,ganz,u){const da=()=>n===nr,L=laufend,bil
   if(!t&&frei&&!getippt&&!bild&&/^[\s.…]+$/.test(r.text||''))return schweigen(n,L,u);
   if(best&&t){bestVor={frage:ganz,antwort:t,zeit:Date.now(),offen:/\?["“”]?$/.test(t)};const g=rangAus(r.text);if(g){const d={...g,quellen:(r.sources||[]).slice(0,5)};try{if(typeof rangKarte==='function')rangKarte(d)}catch(e){console.error(e)}holo('rang',d)}}
   if(!best&&t&&!P){const k=karteAus(r.text);if(k)try{antwortKarte(k)}catch(e){console.error(e)}}
+  if(t&&!P&&funde.length)BILDER.zurSuche(text,L.gesucht||'');
   if(t)sprachWahl(t,1);await liefere(n,ganz,(P&&t?papierNach(t,r.text,P):t)||FEHLER.empty_completion,M);zeigSysteme()}
  catch(e){if(!da()||L.fertig||e.code==='cancelled')return;notiere('Frage an Claude','Störung',`${e.code||'fehler'}: ${String(e.message||'').slice(0,200)}`);if(/not_granted|sampling_disabled/.test(e.code)){sample=null;zeigSysteme()}if(/rate_limited|not_granted|session/.test(e.code||'')){setzFrei(false);einmal=0}await liefere(n,ganz,(sauber(stand()).trim()?sauber(stand()).trim()+' ':e.text&&sauber(e.text).trim()?sauber(e.text).trim()+' ':'')+fehlerSatz(e),M)}
  finally{if(da())dazu=null}}

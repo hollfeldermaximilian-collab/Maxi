@@ -5,7 +5,7 @@ namespace Leo;
 /// <summary>Leos Zeichen im Infobereich neben der Uhr. Es zeigt, ob das Mikrofon an ist, und führt zu allem, was auch ohne Fenster gehen muss.</summary>
 internal sealed class Infobereich : IDisposable
 {
-    private readonly NotifyIcon platz = new() { Text = "Leo" };
+    private readonly NotifyIcon platz = new() { Text = "L.E.O." };
     private readonly Ohr ohr;
     private readonly Fenster fenster;
     private readonly Kuerzel kuerzel;
@@ -30,7 +30,7 @@ internal sealed class Infobereich : IDisposable
     {
         Zeichen.Lage.Stumm => "Stumm, das Mikrofon ist aus",
         Zeichen.Lage.Zu => ohr.Erlaubt ? "Das Mikrofon ist gerade nicht offen" : "Das Mikrofon ist noch nicht erlaubt",
-        Zeichen.Lage.Bereit => "Reagiert nur auf „Hey Leo“",
+        Zeichen.Lage.Bereit => "Reagiert nur auf „Hey L.E.O.“",
         _ => "Hört Ihnen zu"
     };
     private void Zeichne()
@@ -39,7 +39,7 @@ internal sealed class Infobereich : IDisposable
         var hell = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0) is 1;
         var alt = platz.Icon;
         platz.Icon = Zeichen.Bild(Lage, hell);
-        platz.Text = "Leo. " + Satz;
+        platz.Text = "L.E.O.: " + Satz;
         alt?.Dispose();
     }
 
@@ -55,7 +55,7 @@ internal sealed class Infobereich : IDisposable
         void strich() => m.Add(new ToolStripSeparator());
         m.Add(punkt(Satz, null));
         strich();
-        m.Add(punkt("Mit Leo sprechen", leitung.Sprich, taste: kuerzel.Gilt(Kuerzel.Sprich)));
+        m.Add(punkt("Mit L.E.O. sprechen", leitung.Sprich, taste: kuerzel.Gilt(Kuerzel.Sprich)));
         m.Add(punkt("Stumm", ohr.SchalteStumm, ohr.Modus == Ohr.Stumm, kuerzel.Gilt(Kuerzel.Stumm)));
         strich();
         if (fenster.Form == Fenster.Gestalt.Klein || fenster.Versteckt) m.Add(punkt("Großes Fenster", () => fenster.Zeige(Fenster.Gestalt.Gross)));
@@ -69,7 +69,7 @@ internal sealed class Infobereich : IDisposable
         m.Add(punkt("Mit dem PC starten", () => { try { Anmeldung.Stelle(!Anmeldung.An); } catch (LeoFehler e) { Dialoge.Hinweis("Start mit dem PC", e.Satz); } }, Anmeldung.An));
         m.Add(punkt("Tastenkürzel …", kuerzel.Zeige));
         strich();
-        m.Add(punkt("Leo beenden", leitung.Ende));
+        m.Add(punkt("L.E.O. beenden", leitung.Ende));
     }
     public void Dispose() { SystemEvents.UserPreferenceChanged -= Farbe; platz.Visible = false; platz.Icon?.Dispose(); platz.Dispose(); }
 }

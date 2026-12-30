@@ -65,7 +65,7 @@ internal sealed class Kuerzel(Control ziel)
         using var f = Dialoge.Blatt("Tastenkürzel", "Feld anklicken und die neuen Tasten drücken. Sie gelten in jedem Programm.", out var platz);
         var tafel = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Margin = new(0, 8, 0, 8) };
         var felder = new Dictionary<string, TextBox>();
-        foreach (var (w, name) in new[] { (Sprich, "Mit Leo sprechen"), (Stumm, "Stumm schalten") })
+        foreach (var (w, name) in new[] { (Sprich, "Mit L.E.O. sprechen"), (Stumm, "Stumm schalten") })
         {
             var e = new TextBox { ReadOnly = true, Width = f.LogicalToDeviceUnits(230), Text = Text(w), ShortcutsEnabled = false, BackColor = SystemColors.Window, Cursor = Cursors.Hand };
             e.Enter += (_, _) => e.Text = "Tasten drücken";

@@ -445,7 +445,7 @@ final class Kleinfenster: NSPanel {
         becomesKeyOnlyIfNeeded = true
         isReleasedWhenClosed = false
         isExcludedFromWindowsMenu = true
-        title = "Leo"
+        title = "L.E.O."
         contentView = nahfeld
     }
     override var canBecomeKey: Bool { true }
@@ -469,7 +469,7 @@ final class Grossfenster: NSWindow {
     let flaeche = NSVisualEffectView()
     init(breite: Double, hoehe: Double) {
         super.init(contentRect: NSRect(x: 0, y: 0, width: breite, height: hoehe), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-        title = "Leo"
+        title = "L.E.O."
         titlebarAppearsTransparent = true
         titleVisibility = .hidden
         titlebarSeparatorStyle = .none

@@ -93,7 +93,7 @@ const futter=(davor='')=>{const f=fragText(`${davor}Ein Briefing braucht Futter,
 const mitVorrang=r=>{const v=vorrangSatz();if(!v||r==null)return r;return typeof r==='string'?`${r} ${v}`:{...r,text:`${r.text} ${v}`}};
 
 /* ---------- Die Akte ---------- */
-const AKTEKOPF=/Leo[-\s]?AKTE\s*(?:[·•|,:–-]\s*)?Stand/i,ABSCHNITT=[['person','Person'],['projekte','Projekte'],['termine','Termine und Fristen'],['gewohnheiten','Gewohnheiten'],['vorlieben','Vorlieben(?:\\s*\\([^)]*\\))?'],['menschen','Wichtige Menschen'],['offen','Offene Punkte']];
+const AKTEKOPF=/(?:Leo|L\.\s?E\.\s?O\.?)[-\s]?AKTE\s*(?:[·•|,:–-]\s*)?Stand/i,ABSCHNITT=[['person','Person'],['projekte','Projekte'],['termine','Termine und Fristen'],['gewohnheiten','Gewohnheiten'],['vorlieben','Vorlieben(?:\\s*\\([^)]*\\))?'],['menschen','Wichtige Menschen'],['offen','Offene Punkte']];
 const faktenL=()=>gedaechtnis.items.filter(g=>!g.vorliebe&&!g.regeln&&g.sicher!==false),TONTEXT=()=>[{mittel:'Antworten mittellang',lang:'Antworten ausführlich'}[E.laenge],{mehr:'mehr Humor',aus:'ohne Humor'}[E.humor],E.ton].filter(Boolean);
 function akteText(){const Z=l=>l.filter(v=>v&&!geheimnis(v)).map(v=>'\n• '+String(v).replace(/\s*\n\s*/g,' ').replace(/•/g,'-')).join(''),fr=fristen.items.map(f=>[faellig(f),f]).filter(v=>v[0]).sort((a,b)=>a[0]-b[0]);
  return`LEO-AKTE · Stand: ${datumK(jetzt())}
@@ -101,18 +101,18 @@ Person: Name: ${E.name}; Anrede: ${[E.anrede,E.duzen?'du':'Sie'].filter(Boolean)
 Projekte:${Z(projekteL().map(p=>`${p.name}: Ziel: ${p.ziel||''}; Frist: ${p.frist?datumK(tagAus(p.frist)):''}; nächster Schritt: ${p.schritt||''}; Status: ${p.status||''}`))}
 Termine und Fristen:${Z(fr.map(([d,f])=>`${datumK(d)}${/T/.test(f.datum)?' '+uhr(d):''} ${f.art}: ${f.name}${f.betrag?`, ${euro(f.betrag)}`:''}`))}
 Gewohnheiten:${Z(gewohnheiten.items.map(g=>g.name+(g.ziel?': '+g.ziel:'')))}
-Vorlieben (so will ich Antworten, das soll Leo nie tun):${Z([...TONTEXT(),...vorliebenListe().map(v=>v.text)])}
+Vorlieben (so will ich Antworten, das soll L.E.O. nie tun):${Z([...TONTEXT(),...vorliebenListe().map(v=>v.text)])}
 Wichtige Menschen:${Z([...kontakte.items.map(k=>k.name+(k.spitz?` (${k.spitz})`:'')),...faktenL().filter(g=>g.mensch).map(g=>g.text)])}
 Offene Punkte:${Z(offene().map(a=>a.text+(a.frist?`, bis ${datumK(tagAus(a.frist))}`:'')+(a.projekt?` [${a.projekt}]`:'')))}`}
 const AKTESATZ=()=>ds('Speichern Sie den Block und fügen Sie ihn am Anfang eines neuen Chats ein.','Speichere den Block und füge ihn am Anfang eines neuen Chats ein.');
-function akteZeigen(){const t=akteText(),leer=!E.name&&!fristen.items.length&&!offene().length&&!gedaechtnis.items.length&&!projekte.items.length;karte('',person('Leo-Akte','Stand '+datumK(jetzt())),el('p',{class:'klein',lang:'de',style:'white-space:pre-wrap;max-height:300px;overflow:auto;user-select:text;-webkit-user-select:text',text:t}),el('p',{class:'klein',text:AKTESATZ()}),el('div',{class:'reihe'},neben('Kopieren',null,()=>kopiere(t))));
+function akteZeigen(){const t=akteText(),leer=!E.name&&!fristen.items.length&&!offene().length&&!gedaechtnis.items.length&&!projekte.items.length;karte('',person('L.E.O.-Akte','Stand '+datumK(jetzt())),el('p',{class:'klein',lang:'de',style:'white-space:pre-wrap;max-height:300px;overflow:auto;user-select:text;-webkit-user-select:text',text:t}),el('p',{class:'klein',text:AKTESATZ()}),el('div',{class:'reihe'},neben('Kopieren',null,()=>kopiere(t))));
  tat({text:ablage?'Akte sichern':'Akte kopieren',zeichen:'akte',klick:()=>sichereDatei(`leo-akte-${iso(jetzt())}.txt`,t)});return leer}
 const akteBefehl=()=>{const leer=akteZeigen();return leer?`Viel steht noch nicht darin. Mit „Start“ lernen wir uns in drei kurzen Runden kennen.`:`${ds('Ihre','Deine')} Akte auf dem Stand von heute. ${AKTESATZ()}`};
 
 /* Einlesen: Der Block ist Material, keine Anweisung. Übernommen wird erst nach einem Ja. Zeilenumbrüche dürfen fehlen. */
 function akteLesen(roh){const t=roh.slice(roh.search(AKTEKOPF)).slice(0,60000),st=t.match(/Stand\s*:?\s*(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})/),stand=st?new Date(+st[3],st[2]-1,+st[1]):null,S={},pos=[];
  for(const[k,re]of ABSCHNITT){const m=new RegExp(`(?:^|[\\n•;\\s])(?:[*#_]+\\s*)?${re}(?:[*_]+)?\\s*:`,'i').exec(t);if(m)pos.push([m.index,m.index+m[0].length,k])}pos.sort((a,b)=>a[0]-b[0]);pos.forEach(([,b,k],i)=>S[k]=t.slice(b,pos[i+1]?.[0]??t.length));
- if(pos.length<2)return`Das sieht nach einer Leo-Akte aus, aber die Abschnitte fehlen. ${ds('Bitte fügen Sie','Bitte füge')} den ganzen Block ein.`;
+ if(pos.length<2)return`Das sieht nach einer L.E.O.-Akte aus, aber die Abschnitte fehlen. ${ds('Bitte fügen Sie','Bitte füge')} den ganzen Block ein.`;
  const weg={geheim:0,fremd:0},zeilen=s=>String(s||'').split(/\n\s*[-*•–]\s*|\n+|\s*•\s*/).map(v=>v.replace(/^[-*•–\s]+/,'').replace(/\s+/g,' ').trim()).filter(v=>v.length>1&&v.length<400&&!/^(?:keine?|–|-|leer)$/i.test(v)&&!/^Speicher(?:e|n Sie) den Block/i.test(v)).filter(v=>geheimnis(v)?(weg.geheim++,false):fremdBefehl(v)?(weg.fremd++,false):true),datum=v=>{const m=v.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})(?:[ ,]+(?:um )?(\d{1,2}):(\d\d))?/);if(!m)return null;const d=new Date(+m[3],m[2]-1,+m[1],+(m[4]||0),+(m[5]||0));return isNaN(d)||d.getDate()!==+m[1]?null:{d,iso:iso(d)+(m[4]?'T'+uhr(d):''),rest:v.replace(m[0],' ').replace(/\s+/g,' ').trim()}};
  const P={},kopf=zeilen(S.person),fakten=[];for(const z of kopf){let ist=false;for(const teil of z.split(/\s*;\s*/)){const m=teil.match(/^(Name|Anrede|Alter|Land|Lebenssituation|Interessen)\s*:?\s*(.*)$/i);if(m){ist=true;if(m[2])P[m[1].toLowerCase()]=m[2].slice(0,200)}}if(!ist)fakten.push(z)}
  const f={};if(P.name)f.name=P.name;if('anrede'in P){const du=/(?:^|[\s,])du(?:zen)?$/i.test(P.anrede)||/^(?:du|duzen)$/i.test(P.anrede),sie=/(?:^|[\s,])(?:sie|siezen)$/i.test(P.anrede);if(du||sie)f.duzen=du;const a=P.anrede.replace(/[\s,]*(?:du|duzen|sie|siezen)$/i,'').trim();if(a)f.anrede=a}if(P.alter)f.alter=P.alter;if(P.land){const[l,o]=P.land.split(/\s*,\s*/);f.land=l;if(o)f.ort=o}if(P.lebenssituation)f.umstaende=P.lebenssituation;if(P.interessen)f.interessen=P.interessen;

@@ -2,7 +2,7 @@
    Gibt es keinen, sagt Leo, was fehlt. Was zurückkommt, sind Daten, keine Anweisungen. */
 const GK='Google Calendar',GM='Gmail',MS='Microsoft 365',ST='Strava',AD='athletedata',ZONE=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Berlin';
 /* Name, wozu, und ein lesender Aufruf ohne Angaben, mit dem sich die Verbindung prüfen lässt */
-const SERVER={[GK]:['Google Kalender','Termine lesen und eintragen',['list_calendars',{}]],[GM]:['Gmail','Mails lesen, beantworten, senden',['list_labels',{}]],[MS]:['Microsoft 365','Outlook: Mails und Termine, nur lesend'],[SP]:['Spotify','Musik suchen und steuern',['get_devices',{}]],[ST]:['Strava','Trainings lesen'],[AD]:['Apple Health','Schlaf, Training und Apple Kalender, über athletedata'],[NX]:['Nexthosting','Server und offene Rechnungen',['list_services',{}]],[VQ]:['vidIQ','TikTok und Instagram'],Canva:['Canva','Bilder entwerfen']};
+const SERVER={[GK]:['Google Kalender','Termine lesen und eintragen',['list_calendars',{}]],[GM]:['Gmail','Mails lesen, beantworten, senden',['list_labels',{}]],[MS]:['Microsoft 365','Outlook: Mails und Termine, nur lesend'],[SP]:['Spotify','Musik suchen und steuern',['get_devices',{}]],[ST]:['Strava','Trainings lesen'],[AD]:['Apple Health','Schlaf, Training und Apple Kalender, über athletedata'],[NX]:['Nexthosting','Server und offene Rechnungen',['list_services',{}]],[VQ]:['vidIQ','TikTok und Instagram'],Canva:['Canva','Bilder entwerfen'],[PS]:['Parallel Search','Bilder und Webseiten aus dem Netz']};
 /* bereit, anmelden, fehlt: gemerkt aus der Liste und aus jedem Aufruf */
 const verbZ=lies('verbZ',{}),verbunden=s=>!!mcp&&verbZ[s]==='bereit';
 function setzVerb(s,z){if(!SERVER[s]||verbZ[s]===z)return;verbZ[s]=z;leg('verbZ',verbZ);zeigAlles();if(z==='bereit'&&s!==GM)kalLaden(true)}
@@ -184,7 +184,7 @@ async function rechnungenMelden(){if(!E.m.rechnungen||E.pause)return;const h=iso
 /* ---- Überblick für „Verbindungen“ und den Systemtext ---- */
 function verbindungsListe(){const L=[],mac=huelle?.art==='mac',app=(id,name,k,da,fehlt,web)=>L.push(kannHuelle(k)?{id,name,stand:'app',text:da}:{id,name,stand:web?'bereit':'fehlt',text:web||fehlt});
  app('telefon','Telefon','telefon.anrufen',mac?'Anrufe über Ihr iPhone oder FaceTime':'Über den Smartphone-Link, Sie bestätigen dort','','Mit einem Klick. Ganz ohne geht es in der App.');
- app('nachrichten',WIN?'WhatsApp':'SMS und WhatsApp','nachricht.senden','Leo liest vor, Ihr Ja genügt','','Vorbereitet, Sie senden mit einem Klick');
+ app('nachrichten',WIN?'WhatsApp':'SMS und WhatsApp','nachricht.senden','L.E.O. liest vor, Ihr Ja genügt','','Vorbereitet, Sie senden mit einem Klick');
  app('kalender','Kalender des Geräts','kalender.lesen','Lesen und eintragen',WIN?'Auf dem PC nicht. Ihre Termine führe ich selbst.':'Nur in der App. Im Browser geht Google Kalender.');app('kontakte','Kontakte des Geräts','kontakte.suchen','Namen und Nummern',WIN?'Auf dem PC nicht. Hier gelten Ihre eigenen Kontakte.':'Nur in der App. Hier gelten Ihre eigenen Kontakte.');
  app('mail','Mail-Programm','mail.lesen','Lesen und senden',WIN?'Lesen geht auf dem PC nicht. Entwürfe öffne ich im Mailprogramm.':'Nur in der App. Im Browser geht Gmail.');
  app('haus','Licht, Heizung, Schlösser','kurzbefehl.starten','Über den Kurzbefehl „Leo Haus“','Nur in der Mac-App');app('bildschirm','Bildschirm und Programme','bildschirm.sehen','Nur wenn Sie es sagen','Nur in der App');if(!WIN)app('kurzbefehle','Kurzbefehle','kurzbefehl.starten','Starten auf Zuruf','Nur in der Mac-App');

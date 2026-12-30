@@ -89,7 +89,7 @@ public sealed partial class Ablage : IDisposable
     public (int Eintraege, int Listen) Uebernimm(Wert sicherung)
     {
         var quelle = sicherung["leo"].IstObjekt ? sicherung["leo"] : sicherung["ion"];
-        if (!quelle.IstObjekt) throw LeoFehler.Fehler("Das ist keine Sicherung von Leo.");
+        if (!quelle.IstObjekt) throw LeoFehler.Fehler("Das ist keine Sicherung von L.E.O.");
         var n = 0;
         HashSet<string> betroffen = [];
         lock (sperre)

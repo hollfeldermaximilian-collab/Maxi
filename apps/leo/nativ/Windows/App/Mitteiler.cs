@@ -21,7 +21,7 @@ internal sealed class Mitteiler
             {
                 var bild = Path.Combine(Orte.Eigene, "ion.png");
                 if (!File.Exists(bild)) { Directory.CreateDirectory(Orte.Eigene); using var i = new Icon(Zeichen.App, 256, 256); using var b = i.ToBitmap(); b.Save(bild, System.Drawing.Imaging.ImageFormat.Png); }
-                k.SetValue("DisplayName", "Leo");
+                k.SetValue("DisplayName", "L.E.O.");
                 k.SetValue("IconUri", bild);
             }
             amt = ToastNotificationManager.CreateToastNotifier(Kennung);
@@ -30,7 +30,7 @@ internal sealed class Mitteiler
         h.Biete("mitteilung.planen", a =>
         {
             var id = a.Pflicht("id", "eine Kennung");
-            Plane(id, a["titel"].Wort ?? "Leo", a["text"].Wort ?? "", Zeit.Lies(a["zeit"]));
+            Plane(id, a["titel"].Wort ?? "L.E.O.", a["text"].Wort ?? "", Zeit.Lies(a["zeit"]));
             return Wert.O(("id", id));
         });
         h.Biete("mitteilung.loeschen", a => { var id = a.Pflicht("id", "eine Kennung"); Loesche(id); return Wert.O(("id", id)); });

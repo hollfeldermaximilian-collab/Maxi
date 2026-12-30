@@ -12,7 +12,7 @@ public final class Leo {
     public private(set) var seite: Seite?
     private var plant: Task<Void, Never>?
     /// Hält das System davon ab, Leo ohne sichtbares Fenster einzuschläfern. Der Mac selbst darf schlafen.
-    private let wach = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Leo hört auf seinen Namen und hält Uhren ein")
+    private let wach = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "L.E.O. hört auf seinen Namen und hält Uhren ein")
 
     /// - Parameter ordner: wo Leo seine Listen ablegt
     public init(ordner: URL = Dateien.eigene) {

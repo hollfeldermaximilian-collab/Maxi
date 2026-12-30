@@ -17,7 +17,7 @@
 		<string>de</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>Leo</string>
+	<string>L.E.O.</string>
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
@@ -28,28 +28,30 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
+	<key>LSHasLocalizedDisplayName</key>
+	<true/>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Auf Ihr Wort liest und schreibt Leo Mails, schickt Nachrichten und steuert die Musik.</string>
+	<string>Auf Ihr Wort liest und schreibt L.E.O. Mails, schickt Nachrichten und steuert die Musik.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Leo nennt Ihre Termine und trägt auf Ihr Wort neue ein.</string>
+	<string>L.E.O. nennt Ihre Termine und trägt auf Ihr Wort neue ein.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Damit „Ruf Mama an“ die richtige Nummer findet. An das Sprachmodell gehen nur Treffer zu Ihrer Frage.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Nur wenn Sie Leo bitten, dort eine Datei zu öffnen oder aufzuräumen. Vorher nennt er, was er täte.</string>
+	<string>Nur wenn Sie L.E.O. bitten, dort eine Datei zu öffnen oder aufzuräumen. Vorher nennt er, was er täte.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Nur wenn Sie Leo bitten, dort eine Datei zu öffnen oder aufzuräumen. Vorher nennt er, was er täte.</string>
+	<string>Nur wenn Sie L.E.O. bitten, dort eine Datei zu öffnen oder aufzuräumen. Vorher nennt er, was er täte.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Nur wenn Sie Leo bitten, dort eine Datei zu öffnen oder aufzuräumen. Vorher nennt er, was er täte.</string>
+	<string>Nur wenn Sie L.E.O. bitten, dort eine Datei zu öffnen oder aufzuräumen. Vorher nennt er, was er täte.</string>
 	<key>NSLocationUsageDescription</key>
 	<string>Für das Wetter dort, wo Sie sind, und wenn Sie fragen, wo das ist. Auf etwa einen Kilometer gerundet.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Für das Wetter dort, wo Sie sind, und wenn Sie fragen, wo das ist. Auf etwa einen Kilometer gerundet.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Leo hört auf „Hey Leo“. Was sonst gesagt wird, bleibt auf diesem Gerät und wird sofort verworfen.</string>
+	<string>L.E.O. hört auf „Hey L.E.O.“. Was sonst gesagt wird, bleibt auf diesem Gerät und wird sofort verworfen.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

@@ -128,8 +128,8 @@ internal sealed class Leitung : ApplicationContext
         {
             Protokoll.Fehler("Start", e);
             var satz = LeoFehler.Aus(e);
-            if (satz.Code == "nicht_da") { if (Dialoge.Frage("Leo kann nicht starten", satz.Satz, "Seite von Microsoft öffnen", "Schließen")) Oeffne(new("https://developer.microsoft.com/microsoft-edge/webview2/")); }
-            else Dialoge.Hinweis("Leo kann nicht starten", satz.Satz);
+            if (satz.Code == "nicht_da") { if (Dialoge.Frage("L.E.O. kann nicht starten", satz.Satz, "Seite von Microsoft öffnen", "Schließen")) Oeffne(new("https://developer.microsoft.com/microsoft-edge/webview2/")); }
+            else Dialoge.Hinweis("L.E.O. kann nicht starten", satz.Satz);
             Ende();
         }
     }
@@ -145,7 +145,7 @@ internal sealed class Leitung : ApplicationContext
 
     private Task FrageMikrofon()
     {
-        if (Dialoge.Frage("Darf ich zuhören?", "Damit Sie mit mir sprechen können, brauche ich Ihr Mikrofon. Ich reagiere nur auf „Hey Leo“. Was sonst gesagt wird, bleibt auf diesem PC und wird sofort verworfen.", "Erlauben", "Nicht jetzt")) Orte.Merker.Setze("darf.mikrofon", true);
+        if (Dialoge.Frage("Darf ich zuhören?", "Damit Sie mit mir sprechen können, brauche ich Ihr Mikrofon. Ich reagiere nur auf „Hey L.E.O.“. Was sonst gesagt wird, bleibt auf diesem PC und wird sofort verworfen.", "Erlauben", "Nicht jetzt")) Orte.Merker.Setze("darf.mikrofon", true);
         return Task.CompletedTask;
     }
     public async void ErlaubeMikrofon()

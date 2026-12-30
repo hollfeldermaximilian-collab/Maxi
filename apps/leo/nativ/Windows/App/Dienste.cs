@@ -230,7 +230,7 @@ internal static class Auftaktlied
     public static string? Datei => new[] { Orte.Lied, Path.Combine(Orte.Teile, "Seite", "klang", "auftakt.mp3") }.FirstOrDefault(File.Exists);
     public static void Biete(Huelle h) => h.Biete("auftakt.lied", async a =>
     {
-        if (a["tun"].Wort == "waehlen") { var u = Dialoge.Waehle("Musik|*.mp3;*.m4a;*.wav;*.wma;*.flac;*.aac", "Ein Lied zum Hochfahren. Leo behält davon nur den Anfang."); await Task.Run(() => Uebernimm(u)); }
+        if (a["tun"].Wort == "waehlen") { var u = Dialoge.Waehle("Musik|*.mp3;*.m4a;*.wav;*.wma;*.flac;*.aac", "Ein Lied zum Hochfahren. L.E.O. behält davon nur den Anfang."); await Task.Run(() => Uebernimm(u)); }
         // Nur die eigene Kopie, nie das Lied selbst.
         else if (a["tun"].Wort == "weg") File.Delete(Orte.Lied);
         return Wert.O(("da", Datei is not null), ("eigenes", Datei == Orte.Lied));

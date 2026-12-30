@@ -82,7 +82,7 @@ internal sealed class Leuchtrahmen : IDisposable
     /// <summary>Ein Stück Bild ohne Fenster darum.</summary>
     private sealed class Blatt : Form
     {
-        public Blatt() { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None; Text = "Leo"; }
+        public Blatt() { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None; Text = "L.E.O."; }
         // geschichtet, durchlässig, immer oben, nicht in der Taskleiste, wird nie aktiv
         protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x080800A8; return p; } }
         protected override bool ShowWithoutActivation => true;
@@ -188,7 +188,7 @@ internal sealed class Leuchtrahmen : IDisposable
     {
         if (ende is not null) return;
         angehalten = true;
-        if (schild is not null) { blaetter.Remove(schild); schild.Dispose(); Schild("Leo hat angehalten."); }
+        if (schild is not null) { blaetter.Remove(schild); schild.Dispose(); Schild("L.E.O. hat angehalten."); }
         Dispose();
     }
 }

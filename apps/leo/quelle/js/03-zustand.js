@@ -6,7 +6,7 @@ const TON={an:[[587,587,.1],[880,880,.17]],aus:[[784,784,.1],[523,523,.18]],fert
 
 /* Zustand: ruhe, hoert, denkt, spricht */
 let live='';
-const LAGE={ruhe:'',hoert:'',denkt:'',spricht:''},TASTE={stopp:['Stopp','Unterbrechen'],hoch:['Fertig','Fertig gesprochen'],mikro:['Sprechen','Mit Leo sprechen'],leise:['Stummschalten','Stummschalten'],stumm:['Stumm','Stumm aufheben und sprechen']};
+const LAGE={ruhe:'',hoert:'',denkt:'',spricht:''},TASTE={stopp:['Stopp','Unterbrechen'],hoch:['Fertig','Fertig gesprochen'],mikro:['Sprechen','Mit L.E.O. sprechen'],leise:['Stummschalten','Stummschalten'],stumm:['Stumm','Stumm aufheben und sprechen']};
 /* Das Mikrofon ist der einzige Schalter: sprechen, und im Gespräch stummschalten. Nur ohne laufendes Gespräch heißt es auch einmal „Stopp“ oder „Fertig“. */
 function knopf(){const s=frei&&!mitschrift?'leise':B.z==='hoert'?(live.trim()?'hoch':'mikro'):/denkt|spricht/.test(B.z)?'stopp':B.ohr==='stumm'?'stumm':'mikro';const k=s+B.mik;if(k===knopf.s)return;knopf.s=k;const z={leise:'mikrov',mikro:B.mik==='aus'?'stummv':'mikrov',stumm:'stummv'}[s]||s;$('sprich').firstElementChild.replaceChildren(icon(z));$('sprich').lastElementChild.textContent=TASTE[s][0];$('bmikro').replaceChildren(icon(z));for(const i of['sprich','bmikro'])$(i).setAttribute('aria-label',TASTE[s][1])}
 function melde(t){const l=$('lage');l.textContent=t||'';l.hidden=!t;ohrZeile()}
@@ -30,7 +30,7 @@ function insel(){ohrZeile();const i=$('insel'),n=Date.now(),t=laufende()[0];let 
  else if(mitschrift)a=['notiz','Mitschrift läuft','Fertig',()=>mitschriftAus()];
  else if(t)a=['uhr',t.text==='Timer'?'':t.text,t.pausiert?'Pause':kurzZeit(t.faellig-n),()=>uhrKarte()];
  else if(stoppuhr.an||stoppuhr.summe)a=['uhr','Stoppuhr',kurzZeit(stoppuhr.summe+(stoppuhr.an?n-stoppuhr.an:0)-999),()=>antworte(stoppuhrTun('stand'))];
- else if(wach&&!B.ohr)a=['ohr','Hört auf „Leo“','Aus',()=>{rufwortAus();toast('Rufwort ausgeschaltet')}];
+ else if(wach&&!B.ohr)a=['ohr','Hört auf „L.E.O.“','Aus',()=>{rufwortAus();toast('Rufwort ausgeschaltet')}];
  else if(E.modus!=='normal')a=['modus',MODI[E.modus][0],'Beenden',()=>{setzModus();toast('Wie gewohnt.')}];
  inselTun=a?.[3]||null;if(!a){if(!i.hidden)i.hidden=true;return}
  const k=a[0]+a[1];if(i.dataset.k!==k){i.dataset.k=k;i.replaceChildren(icon(a[0]),el('span',{text:a[1]}),el('b'))}i.classList.toggle('ruft',!!a[4]);if(i.lastChild.textContent!==a[2])i.lastChild.textContent=a[2];if(i.hidden)i.hidden=false}

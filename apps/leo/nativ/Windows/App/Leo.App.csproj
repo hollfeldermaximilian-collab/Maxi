@@ -10,7 +10,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>Leo</AssemblyName>
     <RootNamespace>Leo</RootNamespace>
-    <AssemblyTitle>Leo</AssemblyTitle>
+    <AssemblyTitle>L.E.O.</AssemblyTitle>
     <ApplicationIcon>leo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

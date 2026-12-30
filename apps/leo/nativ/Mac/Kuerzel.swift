@@ -95,7 +95,7 @@ enum Kuerzelfenster {
         a.informativeText = "Feld anklicken und die neuen Tasten drücken. Sie gelten in jedem Programm."
         a.addButton(withTitle: "Fertig")
         a.addButton(withTitle: "Vorgabe")
-        let stapel = NSStackView(views: [zeile("Mit Leo sprechen", Tastenfeld(k, .sprich)), zeile("Stumm schalten", Tastenfeld(k, .stumm))])
+        let stapel = NSStackView(views: [zeile("Mit L.E.O. sprechen", Tastenfeld(k, .sprich)), zeile("Stumm schalten", Tastenfeld(k, .stumm))])
         stapel.orientation = .vertical
         stapel.alignment = .trailing
         stapel.spacing = 10

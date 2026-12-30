@@ -82,7 +82,7 @@ internal static class Selbsttest
         {
             await Task.Delay(3000);
             await Bild(s, "einrichtung");
-            Punkt("Erster Start zeigt die Einrichtung im großen Fenster", f.Form == Fenster.Gestalt.Gross && f.Gross.Visible && (await js("return document.body.innerText")).Text?.Contains("Leo") == true);
+            Punkt("Erster Start zeigt die Einrichtung im großen Fenster", f.Form == Fenster.Gestalt.Gross && f.Gross.Visible && (await js("return document.body.innerText")).Text?.Contains("L.E.O.") == true);
             Punkt("Die Seite spricht vom PC, nicht vom Mac", (await js("return document.body.innerText")).Text is { } t && t.Contains("PC") && !t.Contains("Mac"));
             await js("localStorage.setItem('ion.eingerichtet','1');localStorage.setItem('ion.probe','7')");
             await Seitenfehler(js);
@@ -389,7 +389,7 @@ internal static class Selbsttest
         rot.Show();
         await Task.Delay(300);
         var s = Screen.FromHandle(rot.Handle);
-        var rahmen = new Leuchtrahmen(s, "Leo bedient den Bildschirm. Esc hält an.");
+        var rahmen = new Leuchtrahmen(s, "L.E.O. bedient den Bildschirm. Esc hält an.");
         await Task.Delay(500);
         if (schirm) { using var g = new Bitmap(s.Bounds.Width, s.Bounds.Height); using (var z = Graphics.FromImage(g)) z.CopyFromScreen(s.Bounds.Location, Point.Empty, s.Bounds.Size); Lege("schirm-bedient", g); }
         using var b = await new Bildschirm(new("windows"), new(new("windows")), () => f).Foto(s);
@@ -427,14 +427,14 @@ internal static class Selbsttest
         Punkt("Gewähltes Auftaktlied kommt an und lässt sich entfernen", ohne == "keins" && mit == "da" && (await js(hole)).Text == "keins", $"{ohne}, {mit}");
     }
 
-    /// <summary>Bild der eigenen Seite, auf Nachtblau gelegt, weil sie durchsichtig ist.</summary>
+    /// <summary>Bild der eigenen Seite, auf Schwarz gelegt, weil sie durchsichtig ist.</summary>
     private static async Task Bild(Seite s, string name)
     {
         using var b = await s.Bild();
         Punkt("Bild " + name, b is not null, b is null ? "" : $"{b.Width} × {b.Height}");
         if (b is null) return;
         using var g = new Bitmap(b.Width, b.Height);
-        using (var z = Graphics.FromImage(g)) { z.Clear(Color.FromArgb(8, 15, 31)); z.DrawImage(b, 0, 0, b.Width, b.Height); }
+        using (var z = Graphics.FromImage(g)) { z.Clear(Color.FromArgb(5, 5, 6)); z.DrawImage(b, 0, 0, b.Width, b.Height); }
         Lege("seite-" + name, g);
     }
     /// <summary>Dazu eine kleine Fassung fürs Protokoll, damit man sie auch ohne Herunterladen ansehen kann.</summary>

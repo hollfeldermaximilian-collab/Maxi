@@ -1,0 +1,34 @@
+/* Welche Werkzeuge eine Frage mitbekommt, und wann sie geradewegs ins Netz geht.
+   Die Claude-Umgebung nimmt je Frage nur eine feste Zahl an: auf der Seite 16, in der App 64. Was nicht hineinpasst, fällt nicht weg,
+   sondern bleibt über „weiteres_werkzeug“ erreichbar. Websuche, Hologramm und Bilder sind immer dabei. */
+const IMMER=['im_netz_suchen','befehl_ausfuehren','hologramm','bilder_zeigen','webseite_lesen','kalender','erinnerung_stellen','aufgaben_anlegen','eintrag_aendern','merken','nachricht_schreiben','anrufen'],
+ PASST={telefonat:/termin (?:aus)?mach|vereinbar|ausricht|ruf\p{L}* .+ an und|tisch|reservier|praxis|friseur/iu,email_schreiben:/e-?mail|(?<!\p{L})mail|betreff/iu,schreiben_aufsetzen:/kündig|reklam|bewerb|antrag|brief|rede(?!\p{L})|bericht|lernplan|schreiben|aufsatz|lebenslauf/iu,
+  frist_eintragen:/vertrag|rechnung|versicher|tüv|ausweis|garantie|rückgabe|mitglied|geburtstag|abgabe|frist|läuft ab/iu,routine_anlegen:/jeden|täglich|immer (?:um|wenn)|wöchentlich|werktags|routine|regelmäßig/iu,kontakt_speichern:/kontakt|nummer|adresse/iu,projekt_gewohnheit:/projekt|gewohnheit|angewöhn/iu,
+  chat_durchsuchen:/früher|neulich|letztens|letzte woche|damals|hatten wir|hab(?:e|en)? (?:ich|wir) .*(?:gesagt|besprochen|erzählt)|verlauf/iu,vergleich_zeigen:/vergleich|besser|beste|unterschied|rangliste|diagramm/iu,team_beauftragen:/gründlich|durchdenk|fachleute|experten|team|strategie/iu,
+  musik:/musik|lied|song|playlist|spotify|album|lauter|leiser|spiel/iu,server_und_konten:/server|nexthosting|vps|domain|tik ?tok|insta|follower|aufrufe/iu,bild_entwerfen:/entw[iu]rf|zeichne|male?(?!\p{L})|logo|plakat|canva|bild (?:von|mit) .+ (?:machen|erstellen)|gestalte/iu,post:/postfach|posteingang|e-?mails?|(?<!\p{L})mails?|gmail|outlook|geschrieben/iu,
+  gesundheit:/schlaf|geschlafen|training|schritte|puls|gelaufen|workout|gesundheit/iu,haus:/licht|lampe|heizung|rollo|steckdose|szene|jalousie|grad (?:im|in)/iu,geraet:/bildschirm|programm|fenster|zwischenablage|datei|ordner|akku|lautstärke|kurzbefehl|öffne/iu,bildschirm_bedienen:/bildschirm|klick|übernimm|tipp|scroll|formular|programm/iu,
+  dienst_oeffnen:/öffne|youtube|maps|karte|route|amazon|netflix/iu,datei_speichern:/datei|tabelle|csv|speicher|sicher|herunter|export/iu,einstellung_aendern:/einstell|modus|schneller|langsamer|tempo|siez|duz|nenn mich|anrede|humor|kürzer|länger/iu,ansicht_zeigen:/zeig|öffne|übersicht|protokoll|einstellungen|verbindungen|kontakte|gedächtnis/iu};
+const kurzTyp=v=>v.enum?v.enum.join('|'):/^(?:integer|number)$/.test(v.type)?'Zahl':v.type==='boolean'?'true|false':v.type==='array'?`[${v.items?.properties?`{${Object.keys(v.items.properties).join(', ')}}`:'Text'}]`:'Text',
+ rufForm=(w,voll=99)=>{const P=w.inputSchema?.properties||{},R=w.inputSchema?.required||[];return`${w.name}{${Object.entries(P).map(([k,v])=>`${k}${R.includes(k)?'':'?'}: ${v.enum&&v.enum.length>voll?v.enum.slice(0,voll).join('|')+'|…':kurzTyp(v)}`).join('; ')}}`},
+ inBytes=t=>new TextEncoder().encode(t).length;
+/* ein Schritt mehr statt gar nicht: nennt alles Übrige mit seinen Angaben und reicht den Aufruf weiter */
+function restWerkzeug(R,L){const bau=(satz,voll)=>({type:'object',properties:{werkzeug:{type:'string',enum:R.map(w=>w.name)},angaben:{type:'object',description:R.map(w=>`${rufForm(w,voll)}${satz?' '+w.description.split(/(?<=[.:])\s/)[0].slice(0,satz):''}`).join('\n')}},required:['werkzeug','angaben']});
+ let schema;for(const[satz,voll]of[[90,40],[60,20],[40,12],[0,12],[0,5]]){schema=bau(satz,voll);if(inBytes(JSON.stringify(schema))<=3900)break}
+ return{name:'weiteres_werkzeug',description:'Führt eines deiner übrigen Werkzeuge aus. Welche es gibt und welche Angaben sie brauchen, steht bei „angaben“ (mit ? ist freiwillig). Sag nie, etwas davon gehe nicht, ohne es hier versucht zu haben.',inputSchema:schema,
+  async execute(i,c){const{werkzeug,angaben,...neben}=i||{},w=R.find(v=>v.name===werkzeug);if(!w)throw Error('Dieses Werkzeug gibt es nicht. Es gibt: '+R.map(v=>v.name).join(', '));let e=angaben;if(typeof e==='string')try{e=JSON.parse(e)}catch{e=null}e={...neben,...(e&&typeof e==='object'?e:{})};
+   const fehlt=(w.inputSchema?.required||[]).filter(k=>e[k]==null);if(fehlt.length)throw Error(`Es fehlt: ${fehlt.join(', ')}. Aufruf: ${rufForm(w)}`);return hand(w,L).execute(e,c)}}}
+function werkzeugeFuer(text,L){const W=werkzeuge(),max=Math.max(2,grenzen.tools?.maxCount||16);if(W.length<=max)return{W,R:[]};
+ const jetztT=String(text||''),davor=zuege.slice(-2).map(z=>String(z.content||'').slice(0,400)).join(' '),rang=w=>{const i=IMMER.indexOf(w.name),r=PASST[w.name];return i>=0?i:r?.test(jetztT)?100:r?.test(davor)?200:300},
+  O=W.map((w,i)=>[rang(w),i,w]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(v=>v[2]);return{W:O.slice(0,max-1),R:O.slice(max-1)}}
+const mitHand=L=>{const{W,R}=werkzeugeFuer(L.text,L);return[...W.map(w=>hand(w,L)),...(R.length?[restWerkzeug(R,L)]:[])]};
+
+/* ---- Geradewegs ins Netz ---- */
+/* Wer ausdrücklich nachsehen lässt, eine Webseite nennt oder nach einer Firma fragt, bekommt eine Suche, keine Vermutung. */
+const NETZWORT=/(?<!\p{L})(?:recherchier\p{L}*|recherche|googel\p{L}*|google|websuche|internetsuche|webseiten?|websites?|homepages?|internetseiten?|internetauftritt|impressum)(?!\p{L})|(?<!\p{L})(?:im|aus dem|übers?|ins) (?:internet|netz|web)(?!\p{L})|(?<!\p{L})online (?:nach|such|find|schau)|https?:\/\/|(?<!\p{L})www\./iu,
+ SEITENNAME=/(?<![@\p{L}\d._-])((?:[\p{L}\d](?:[\p{L}\d-]{0,60}[\p{L}\d])?\.)+(?:de|com|net|org|at|ch|eu|io|info|shop|app|ai|tv|dev|gg|biz|online|store|berlin|bayern)(?:\/[^\s„“”"<>]*)?)(?![\p{L}\d@])/iu,
+ SUCHBITTE=/^(?:(?:bitte|leo|hey|ok|okay|und|dann|ja|kannst du|könntest du|können sie|mal)[\s,]+)*(?:such\p{L}*|finde?(?=.*(?<!\p{L})(?:heraus|raus)(?!\p{L}))|(?:schaue?|sieh|gucke?|schlage?)(?=.*(?<!\p{L})nach(?!\p{L}))|informiere? dich)(?!\p{L})/iu,
+ EIGENES=/(?<!\p{L})(?:chat|verlauf|postfach|mails?|e-?mails?|dateie?n?|ordner|kontakte?n?|kalender|termine?|notizen|aufgaben?|gedächtnis|erinnerungen|schlüssel|handy|dokumente?)(?!\p{L})/iu,
+ FIRMA=/(?<!\p{L})(?:gmbh|mbh|ag|ug|kg|ohg|gbr|e\. ?k\.|e\. ?v\.|inc|ltd|llc|firma|unternehmen|konzern|agentur|hersteller|start-?up|anbieter|kanzlei|restaurant|hotel)(?!\p{L})/iu,
+ FRAGT=/^(?:(?:bitte|leo|hey|ok|okay|und|sag mal|weißt du|wissen sie|kannst du mir sagen)[\s,]+)*(?:was|wer|wo|wie|wann|welch\p{L}*|kennst|kennen sie|gibt es|erzähl\p{L}*|sag mir|infos?|informationen|zeig\p{L}*|hat|haben|ist|sind|macht|gehört|seit wann)(?!\p{L})/iu;
+const seitenName=t=>{t=String(t||'');const m=t.match(/https?:\/\/([^\s„“”"<>]+\.[^\s„“”"<>]+)/i)||t.match(SEITENNAME);return m?m[1].replace(/[.,;:!?]+$/,''):''},
+ brauchtNetz=t=>{t=String(t||'').trim();return NETZWORT.test(t)||!!seitenName(t)||SUCHBITTE.test(t)&&!EIGENES.test(t)||FIRMA.test(t)&&FRAGT.test(t)&&!/(?<!\p{L})(?:mein|unser)e?[nrms]?(?!\p{L})/iu.test(t)};

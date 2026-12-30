@@ -42,7 +42,7 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then
   "$platz/Leo.exe" --leise & 
   sleep 25
   if tasklist //fi "imagename eq Leo.exe" | grep -qi "Leo.exe"; then lebt="ausgepackt, eingerichtet und gestartet, läuft nach 25 s"; else cat "$(cygpath -u "$LOCALAPPDATA")/Leo/protokoll.txt" 2> /dev/null || true; halt "Die ausgepackte App ist nach 25 s nicht mehr da."; fi
-  [[ -s $(cygpath -u "$APPDATA")/Microsoft/Windows/Start\ Menu/Programs/Leo.lnk ]] && lebt+=", steht im Startmenü"
+  [[ -s $(cygpath -u "$APPDATA")/Microsoft/Windows/Start\ Menu/Programs/L.E.O..lnk ]] && lebt+=", steht im Startmenü"
   taskkill //f //im Leo.exe > /dev/null 2>&1 || true
 fi
 

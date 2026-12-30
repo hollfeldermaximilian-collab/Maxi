@@ -13,10 +13,10 @@ public static class Saetze
     private static readonly HashSet<string> kurz = ["z", "b", "u", "a", "d", "h", "o", "s", "ä", "dr", "prof", "nr", "st", "bzw", "ca", "etc", "evtl", "ggf", "inkl", "usw", "vgl", "zzgl", "mr", "mrs", "str", "tel", "min", "max", "mio", "mrd", "abs", "art", "jh", "geb", "ing"];
     private static readonly HashSet<string> bindewort = ["und", "aber", "oder", "denn", "sondern", "dass", "weil", "wenn", "damit", "sobald", "bis", "während", "obwohl", "sodass", "doch", "danach", "dann", "falls", "nachdem", "bevor"];
     private static readonly string[] monate = ["januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"];
-    private const double absatz = 0.42;
+    private const double absatz = 0.8;
     private static double Pause(string t) => t.LastOrDefault(c => !"“”\"»)』」）".Contains(c)) switch
     {
-        '?' or '？' => 0.34, '.' or '!' or '…' or '。' or '！' => 0.26, ':' or '：' => 0.2, ',' or ';' or '–' or '—' or '，' or '、' or '；' => 0.07, _ => -0.055
+        '?' or '？' => 0.58, '.' or '!' or '…' or '。' or '！' => 0.5, ':' or '：' => 0.34, ',' or ';' or '–' or '—' or '，' or '、' or '；' => 0.12, _ => -0.055
     };
     private static bool Leer(char c) => c is ' ' or '\n' or '\r' or '\t' or '\u00A0';
 

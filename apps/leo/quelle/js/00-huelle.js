@@ -109,7 +109,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
 
  /* Einrichtung: ein Schritt nach dem anderen, jede Freigabe einzeln und mit Grund. Alles lässt sich überspringen und später nachholen. */
  const STIL=`#einr{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:24px max(20px,env(safe-area-inset-left,0px)) calc(24px + env(safe-area-inset-bottom,0px));background:radial-gradient(120% 90% at 50% 40%,color-mix(in srgb,var(--bg) 82%,transparent),var(--bg));animation:einr-an .5s both;font-size:17px;outline:0}#einr.zu{animation:einr-an .35s reverse both}@keyframes einr-an{from{opacity:0}}
-#einr>div{width:min(100%,400px);padding:34px 28px 20px;border-radius:32px;text-align:center;background:var(--fenster,linear-gradient(168deg,#182743,#0c1528 46%,#080e1c));box-shadow:var(--tiefe,0 24px 60px rgba(0,0,0,.5));animation:einr-karte .5s var(--k,ease) both}@keyframes einr-karte{from{opacity:0;transform:translateY(14px) scale(.985)}}
+#einr>div{width:min(100%,400px);padding:34px 28px 20px;border-radius:32px;text-align:center;background:var(--fenster,linear-gradient(168deg,#2a2a2e,#19191c 46%,#111113));box-shadow:var(--tiefe,0 24px 60px rgba(0,0,0,.5));animation:einr-karte .5s var(--k,ease) both}@keyframes einr-karte{from{opacity:0;transform:translateY(14px) scale(.985)}}
 #einr .z{width:64px;height:64px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;color:var(--akz);background:var(--f3,var(--f2));box-shadow:var(--kante,none)}#einr .z svg.i{width:28px;height:28px}
 #einr h2{margin:0 0 8px;font-size:24px;font-weight:600;letter-spacing:-.02em;text-wrap:balance}#einr p{margin:0 auto 22px;max-width:32ch;color:var(--matt);line-height:1.42;text-wrap:pretty}#einr .zahl{margin:0 0 20px;font-size:44px;font-weight:600;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:var(--ink)}
 #einr button{display:block;width:100%;min-height:50px;border-radius:25px;font-weight:600;transition:transform .3s var(--k,ease),opacity .3s}#einr button:active{transform:scale(.97)}#einr button+button{margin-top:10px}#einr .eins{color:#fff;background:linear-gradient(var(--blau1,#2b7bf2),var(--blau2,#1559cf))}#einr .zwei{background:var(--f3,var(--f2))}#einr .leise{min-height:44px;font-weight:400;color:var(--matt)}#einr button[disabled]{opacity:.55}
@@ -126,7 +126,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
  const schalter=(text,an,f)=>{const e=el('input',{type:'checkbox',role:'switch',checked:an});e.addEventListener('change',()=>f(e.checked));return el('label',{},text,e)};
  const zuKarte=()=>{const f=feld;feld=null;if(!f)return;f.classList.add('zu');setTimeout(()=>f.remove(),340)};
 
- const FREI={mikrofon:['mikro','Zuhören','Damit Sie mit mir sprechen können. Ich reagiere nur auf „Hey Leo“. Was sonst gesagt wird, bleibt auf dem Gerät und wird sofort verworfen.'],
+ const FREI={mikrofon:['mikro','Zuhören','Damit Sie mit mir sprechen können. Ich reagiere nur auf „Hey L.E.O.“. Was sonst gesagt wird, bleibt auf dem Gerät und wird sofort verworfen.'],
   mitteilungen:['glocke','Mitteilungen','Für Wecker, Timer und Fristen, auch wenn ich gerade nicht zu sehen bin.'],
   kalender:['kalender','Kalender','Damit ich Ihre Termine kenne und auf Ihr Wort neue eintrage.'],
   kontakte:['akte','Kontakte','Damit „Ruf Mama an“ die richtige Nummer findet.'],
@@ -155,7 +155,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
  async function paket(){const s=await tu('ohr.paket').catch(()=>null);if(s?.stand!=='fehlt')return;return karte({zeichen:'mikro',titel:'Genauer zuhören',text:'Ich verstehe Sie auch so. Genauer geht es mit einem Sprachpaket von Apple, das dieses Gerät einmal lädt. Wie groß es ist, nennt Apple vorher nicht. Ohne Ihr Ja lade ich nichts.',tasten:[['Ja, laden','',()=>tu('ohr.paket',{laden:true}).then(r=>r.stand==='da')],['Nicht laden',false]]})}
 
  async function willkommen(){const an=await tu('anmeldung.start').then(r=>r.an,()=>null);
-  await karte({zeichen:'kern',titel:'Ich bin Leo',text:`Ihr Assistent auf diesem ${RECHNER}. Auf „Hey Leo“ erscheine ich unten rechts, egal was gerade offen ist, und verschwinde danach wieder. Damit ich da bin, wenn Sie ihn anschalten, starte ich mit dem ${RECHNER}. Noch ein paar kurze Fragen.`,mitte:an==null?null:schalter(`Mit dem ${RECHNER} starten`,an,v=>tu('anmeldung.start',{an:v}).catch(still)),tasten:[['Los geht’s',true]]})}
+  await karte({zeichen:'kern',titel:'Ich bin L.E.O.',text:`Ihr Assistent auf diesem ${RECHNER}. Auf „Hey L.E.O.“ erscheine ich unten rechts, egal was gerade offen ist, und verschwinde danach wieder. Damit ich da bin, wenn Sie ihn anschalten, starte ich mit dem ${RECHNER}. Noch ein paar kurze Fragen.`,mitte:an==null?null:schalter(`Mit dem ${RECHNER} starten`,an,v=>tu('anmeldung.start',{an:v}).catch(still)),tasten:[['Los geht’s',true]]})}
 
  /* Das Lied zum Hochfahren kommt vom Nutzer. Ohne läuft alles genauso, nur still. */
  async function lied(){const s=await tu('auftakt.lied').catch(()=>null);if(!s||s.da)return;return karte({zeichen:'musik',titel:'Ihr Lied zum Hochfahren',text:'Einmal am Tag fahre ich mit Bild und Klang hoch. Das Lied dazu wählen Sie. Ich behalte davon nur den Anfang, als Kopie auf diesem Gerät. Ohne Lied geht alles genauso, nur still.',tasten:[['Auftaktlied wählen …','',()=>tu('auftakt.lied',{tun:'waehlen'}).then(r=>r.da)],['Ohne Lied',false]]})}
@@ -170,7 +170,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
    versuch(()=>typeof formSetzen==='function'?formSetzen('gross',true):tu('fenster.form',{form:'gross'}).catch(still));
    if(nur){punkte=[0,1];return await(nur==='verstand'?denken(true):nur==='mehr'?mehr(true):SCHRITTE[nur]?SCHRITTE[nur]():SPAETER[nur]?SPAETER[nur]():FREI[nur]?freigeben(nur):null)}
    const S=Object.values(SCHRITTE);punkte=[0,S.length+1];await willkommen();for(const s of S){punkte[0]++;await s()}
-   leg('eingerichtet',1);const hoert=(await tu('freigabe.stand').catch(()=>({}))).mikrofon==='erlaubt';versuch(()=>antworte(hoert?'Ich bin bereit. Sagen Sie „Hey Leo“, wenn Sie mich brauchen.':'Ich bin bereit. Klicken Sie mich an, wenn Sie mich brauchen.'))}
+   leg('eingerichtet',1);const hoert=(await tu('freigabe.stand').catch(()=>({}))).mikrofon==='erlaubt';versuch(()=>antworte(hoert?'Ich bin bereit. Sagen Sie „Hey L.E.O.“, wenn Sie mich brauchen.':'Ich bin bereit. Klicken Sie mich an, wenn Sie mich brauchen.'))}
   finally{zuKarte();laeuft=null;versuch(()=>zeigAlles())}})();
  /* Erst wenn die Seite steht */
  setTimeout(()=>{versuch(()=>{ortSpeicher='dieser '+RECHNER});setTimeout(waermen,900);if(kannHuelle('freigabe.stand')&&!lies('eingerichtet',0))einrichten().catch(still)},400);

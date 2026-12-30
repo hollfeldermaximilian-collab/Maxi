@@ -1,0 +1,3 @@
+/* Die Datei heißt Leo.app. Finder, Dock und Systemdialoge zeigen den Namen so, wie er geschrieben wird. */
+"CFBundleDisplayName" = "L.E.O.";
+"CFBundleName" = "L.E.O.";

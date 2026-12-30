@@ -9,7 +9,7 @@ internal sealed class Kleinfenster : Form
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public Action BeiHingelegt { get; set; } = static () => { };
     public Kleinfenster()
     {
-        Text = "Leo";
+        Text = "L.E.O.";
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
@@ -45,12 +45,12 @@ internal sealed class Kleinfenster : Form
 /// <summary>Die große Form: ein gewöhnliches Fenster in der Farbe der Seite.</summary>
 internal sealed class Grossfenster : Form
 {
-    public static readonly Color Dunkel = Color.FromArgb(3, 6, 12);
+    public static readonly Color Dunkel = Color.FromArgb(5, 5, 6);
     /// <summary>Schließen heißt klein werden. Leo bleibt da.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public Action BeiSchliessen { get; set; } = static () => { };
     public Grossfenster()
     {
-        Text = "Leo";
+        Text = "L.E.O.";
         Icon = Zeichen.App;
         BackColor = Dunkel;
         StartPosition = FormStartPosition.Manual;

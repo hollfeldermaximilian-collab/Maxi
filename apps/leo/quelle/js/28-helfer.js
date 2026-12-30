@@ -16,9 +16,9 @@ const HELFER=(()=>{
  async function sammle(still){const J=jetzt(),T=tagNull(),W=[],D=[],N=[],F=[],w=(k,name,n,text,satz,quelle,stand)=>W.push({k,name,n,text:text??String(n),satz,quelle,stand:+(stand||J)});
   if(!still)await binnen(kalLaden(),2500);
   const L=lage(),R=rechnungen(),termine=eintraege(T,plusTage(T,1)).filter(e=>e.art==='Termin').length,spaet=L.filter(e=>e.t<0),offen=offene().filter(a=>!/^einkauf$/i.test(a.projekt||'')).length,summe=R.reduce((a,[,f])=>a+(+f.betrag||0),0);
-  w('termine','Termine heute',termine,null,zaehl(termine,'Termin','Termine')+' heute',KALQ[kalWeg()]||'Leo',kalWeg()&&kalZeit||J);
-  w('spaet','Überfällig',spaet.length,null,spaet.length===1?'ein überfälliger Eintrag':`${spaet.length} überfällige Einträge`,'Leo');w('offen','Offene Aufgaben',offen,null,zaehl(offen,'offene Aufgabe','offene Aufgaben'),'Leo');
-  w('rechnungen','Offene Rechnungen',R.length,R.length?`${R.length}${summe?' über '+euro(summe):''}`:'0',zaehl(R.length,'offene Rechnung','offene Rechnungen')+(summe?` über ${euro(summe)}`:''),'Leo');
+  w('termine','Termine heute',termine,null,zaehl(termine,'Termin','Termine')+' heute',KALQ[kalWeg()]||'L.E.O.',kalWeg()&&kalZeit||J);
+  w('spaet','Überfällig',spaet.length,null,spaet.length===1?'ein überfälliger Eintrag':`${spaet.length} überfällige Einträge`,'L.E.O.');w('offen','Offene Aufgaben',offen,null,zaehl(offen,'offene Aufgabe','offene Aufgaben'),'L.E.O.');
+  w('rechnungen','Offene Rechnungen',R.length,R.length?`${R.length}${summe?' über '+euro(summe):''}`:'0',zaehl(R.length,'offene Rechnung','offene Rechnungen')+(summe?` über ${euro(summe)}`:''),'L.E.O.');
   for(const[d,f]of R)if(inTagen(d)<=0)D.push(`${f.name}${f.betrag?`, ${euro(+f.betrag)}`:''}, ${inTagen(d)?spaetS(d):'heute fällig'}`);
   for(const[a,b]of ueberschneidungen(J,plusTage(T,2)).slice(0,2))D.push(`${a.name} und ${b.name} überschneiden sich ${amTag(b.d)}`);for(const e of spaet.filter(e=>e.art!=='Rechnung').slice(0,2))D.push(`${e.text}, ${spaetS(e.d)}`);
   /* Post: von selbst nur, wenn die Erlaubnis schon da ist */

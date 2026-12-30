@@ -30,9 +30,11 @@ module.exports = opt => {
   const sample = async (i, o = {}) => {
     /* bauPlan: dieser Text kommt Stück für Stück als Bauplan, alles andere antwortet wie gewohnt */
     if (/^Du baust Hologramme/.test(i) && self.bauPlan) { (self.baufragen ??= []).push(i); const t = typeof self.bauPlan === 'function' ? self.bauPlan(i) : self.bauPlan, n = self.bauStueck || 12; for (let k = n; ; k += n) { if (o.signal?.aborted) throw { code: 'cancelled' }; o.onText?.({ text: t.slice(0, k) }); if (k >= t.length) break; await new Promise(r => setTimeout(r, self.bauTakt ?? 10)) } return { text: t } }
+    /* der Blick aufs eigene Hologramm läuft ebenfalls nebenher: blickAntwort(n) sagt JA oder NEIN */
+    if (/^Du prüfst ein Hologramm/.test(i)) { (self.blicke ??= []).push({ t: i.slice(0, 160), bild: o.images?.[0]?.size || 0 }); const n = self.blicke.length; if (self.blickDauer) await new Promise(r => setTimeout(r, self.blickDauer)); return { text: self.blickAntwort ? self.blickAntwort(n) : 'JA' } }
     /* Baupläne fürs Hologramm laufen nebenher und zählen nicht als Frage. Wer einen prüfen will, gibt ihn als antwort vor. */
     if (/^Du baust Hologramme/.test(i) && !/^\s*\{/.test(self.antwort || '') && !self.bauEcht) { (self.baufragen ??= []).push(i); return { text: '{"art":"nichts"}' } }
-    anfragen.push({ i, o: Object.keys(o), stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name), zeit: performance.now() });
+    anfragen.push({ i, o: Object.keys(o), stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name), weitere: o.tools?.find(t => t.name === 'weiteres_werkzeug')?.inputSchema.properties.werkzeug.enum || [], suche: !!o.webSearch, zeit: performance.now() });
     if (self.sampleFehler) throw self.sampleFehler;
     if (self.sampleSperre) { const f = self.sampleSperre(i, o); if (f) throw f }
     /* dieselben Regeln wie die echte Schnittstelle: Was dort abgewiesen wird, darf hier nicht durchgehen */
@@ -40,19 +42,19 @@ module.exports = opt => {
       const laenge = s => new TextEncoder().encode(s).length, z = typeof i === 'string' ? [{ role: 'user', content: i }] : i; if (!Array.isArray(z) || !z.length) return 'Eingabe';
       if (z[0].role !== 'user' || z.at(-1).role !== 'user') return 'Anfang und Ende müssen vom Nutzer sein'; const k = z.findIndex(v => !/^(?:user|assistant)$/.test(v.role) || typeof v.content !== 'string' || !v.content.trim()); if (k >= 0) return `Beitrag ${k} ist leer oder ungültig`;
       if (z.reduce((a, v) => a + laenge(v.content), 0) > 262144) return 'zu lang'; if (o.effort && !/^(?:low|medium|high)$/.test(o.effort)) return 'effort'; if (o.modelTier && !/^(?:quick|default|complex|inherit)$/.test(o.modelTier)) return 'modelTier'; if (o.tools && (o.webSearch || o.cache)) return 'Werkzeuge mit Suche oder Zwischenspeicher';
-      const n = new Set; for (const t of o.tools || []) { if (!/^[\w-]{1,128}$/.test(t.name) || n.has(t.name)) return 'Werkzeugname ' + t.name; n.add(t.name); if (!t.description || laenge(t.description) > 1024) return 'Beschreibung ' + t.name; if (t.inputSchema && (t.inputSchema.type !== 'object' || laenge(JSON.stringify(t.inputSchema)) > 4096)) return 'Schema ' + t.name }
+      if (o.tools?.length > (opt.werkzeuge || (opt.huelle ? 64 : 16))) return 'zu viele Werkzeuge: ' + o.tools.length; const n = new Set; for (const t of o.tools || []) { if (!/^[\w-]{1,128}$/.test(t.name) || n.has(t.name)) return 'Werkzeugname ' + t.name; n.add(t.name); if (!t.description || laenge(t.description) > 1024) return 'Beschreibung ' + t.name; if (t.inputSchema && (t.inputSchema.type !== 'object' || laenge(JSON.stringify(t.inputSchema)) > 4096)) return 'Schema ' + t.name }
     })(); if (bruch) { (self.regelbruch ??= []).push(bruch); throw { code: 'invalid_request', message: bruch } }
     const f = typeof i === 'string' ? i : i.at(-1).content, w = n => o.tools?.find(t => t.name === n);
     let t = self.antwort || 'Davon rate ich ab, Sir. Falls Sie darauf bestehen: das schwierigste Thema zuerst, solange Sie noch ansprechbar sind.';
     if (o.webSearch) t = self.netzAntwort || self.suchantwort || 'Heute 4 bis 7 Grad, ab dem Nachmittag Regen. Ein Schirm wäre kein Zeichen von Schwäche.';
-    if (self.werkzeug && o.tools) { const [n, e] = self.werkzeug; self.werkzeug = null; try { self.werkErgebnis = await w(n).execute(e, { signal: o.signal }) } catch (q) { self.werkErgebnis = 'Fehler an Claude: ' + q.message } if (typeof self.werkErgebnis === 'string' && self.antwort == null) t = self.werkErgebnis }
+    if (self.werkzeug && o.tools) { const [n, e] = self.werkzeug; self.werkzeug = null; try { self.werkErgebnis = await (w(n) ? w(n).execute(e, { signal: o.signal }) : w('weiteres_werkzeug').execute({ werkzeug: n, angaben: e }, { signal: o.signal })) } catch (q) { self.werkErgebnis = 'Fehler an Claude: ' + q.message } if (typeof self.werkErgebnis === 'string' && self.antwort == null) t = self.werkErgebnis }
     if (/Übersetz|übersetz/.test(f) && self.uebersetzung) t = self.uebersetzung;
     if (o.webSearch && self.suchantwort) t = self.suchantwort; if (self.denkzeit) await new Promise(r => setTimeout(r, self.denkzeit)); let v = '';
     for (const s of self.inZeichen ? t.match(/[\s\S]{1,3}/g) : t.split(/(?<= )/)) { if (o.signal?.aborted) throw { code: 'cancelled' }; v += s; o.onText?.({ text: v, delta: s }); await new Promise(r => setTimeout(r, self.langsam ?? 6)) }
     self.sampleEnde = performance.now(); return { text: t, sources: o.webSearch ? [{ url: 'https://www.dwd.de/', title: 'DWD' }] : [] };
   };
   sample.json = async (i, o) => { const r = await sample(i, o); return JSON.parse(r.text) };
-  sample.limits = async () => ({ maxPromptBytes: 2e5, tools: { maxCount: 32 }, webSearch: { maxSearches: 5 }, images: { maxCount: 4, mediaTypes: ['image/jpeg', 'image/png'] } });
+  sample.limits = async () => ({ maxPromptBytes: 2e5, tools: { maxCount: opt.werkzeuge || (opt.huelle ? 64 : 16) }, webSearch: { maxSearches: 5 }, images: { maxCount: 4, mediaTypes: ['image/jpeg', 'image/png'] } });
   const daten = {
     vidiq_tiktok_my_post_analytics: { posts: [{ id: '1', title: 'Erster Beitrag', create_time: 2, view_count: 1840, like_count: 96, comment_count: 7 }, { id: '2', title: 'Zweiter Beitrag', create_time: 1, view_count: 920, like_count: 51, comment_count: 3 }], _credits: { used: 5 } },
     search: { entities: [{ name: 'Back In Black', uri: 'spotify:track:x', entity_type: 'MUSIC', creators: [{ name: 'AC/DC' }], url: 'https://open.spotify.com/track/x', playback: { status: 'PLAYABLE', play_uri: 'spotify:nl:x' } }] },
@@ -81,6 +83,15 @@ module.exports = opt => {
     Strava: { list_activities: S({ after: RFC, before: RFC, per_page: N }) },
     athletedata: { apple_calendar_get_events: S({ start_date: { type: 'string', format: 'date' }, end_date: { type: 'string', format: 'date' } }), apple_health_get_sleep: S({ start_date: { type: 'string', format: 'date' }, end_date: { type: 'string', format: 'date' } }), apple_health_get_workouts: S({ start_date: { type: 'string', format: 'date' }, end_date: { type: 'string', format: 'date' } }) }
   };
+  /* Bilderdienst: opt.bildform bestimmt, wie er antwortet: block, nurAdresse, blob, leer, daten */
+  if (opt.verbunden?.includes('Parallel Search')) SCHEMA['Parallel Search'] = { image_search: S({ objective: T, search_queries: { type: 'array', items: T } }, ['objective', 'search_queries']), web_fetch: S({ urls: { type: 'array', items: T }, objective: T }, ['urls']), web_search: S({ objective: T, search_queries: { type: 'array', items: T } }, ['search_queries']) };
+  const pixel = farbe => { const c = document.createElement('canvas'); c.width = 320; c.height = 200; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 320, 200); g.addColorStop(0, farbe); g.addColorStop(1, '#122'); x.fillStyle = g; x.fillRect(0, 0, 320, 200); for (let i = 0; i < 60; i++) { x.fillStyle = `hsl(${i * 37} 60% 50%)`; x.fillRect(i * 53 % 320, i * 31 % 200, 14, 9) } return c.toDataURL('image/jpeg', .9).split(',')[1] };
+  const SUCHE = {
+    image_search: e => { const q = e.search_queries[0], F = self.bildform || opt.bildform || 'block', E = [1, 2].map(i => ({ image_url: `https://bilder.beispiel.test/${encodeURIComponent(q)}-${i}.jpg`, source_page_url: `https://www.beispiel.test/seite/${i}`, title: `${q}, Ansicht ${i}`, width: 1200, height: 800 })); if (F === 'leer') return { content: [{ type: 'text', text: '{"results":[]}' }] }; if (F === 'daten') return { content: [{ type: 'text', text: JSON.stringify({ results: E.map((v, i) => ({ ...v, mime_type: 'image/jpeg', data: pixel(i ? '#a63' : '#39c') })) }) }] };
+      const text = { type: 'text', text: JSON.stringify({ results: E }) }; return { content: F === 'block' ? [text, { type: 'image', mimeType: 'image/jpeg', data: pixel('#39c') }, { type: 'image', mimeType: 'image/jpeg', data: pixel('#a63') }] : F === 'boese' ? [{ type: 'text', text: JSON.stringify({ results: [{ image_url: 'javascript:alert(1)', source_page_url: 'javascript:alert(2)', title: '<img src=x onerror="self.geknackt=1">' }] }) }, { type: 'image', mimeType: 'image/jpeg', data: pixel('#39c') }, { type: 'image', mimeType: 'text/html', data: btoa('<b>x</b>') }] : [text] } },
+    web_fetch: e => { const u = e.urls[0]; if (/\.jpe?g$/.test(u)) return (self.bildform || opt.bildform) === 'blob' ? { content: [{ type: 'resource', resource: { uri: u, mimeType: 'image/jpeg', blob: pixel('#39c') } }] } : { content: [{ type: 'text', text: 'Kein Text auf dieser Seite' }] }; return { content: [{ type: 'text', text: JSON.stringify({ results: [{ url: u, title: 'Beispiel', excerpts: [self.seitentext || 'Die Beispiel GmbH baut seit 1998 Fahrräder in Ulm und hat 40 Beschäftigte.'] }] }) }] } },
+    web_search: () => ({ content: [{ type: 'text', text: '{"results":[]}' }] })
+  };
   if (opt.felder === 'anders') Object.assign(SCHEMA['Google Calendar'], { list_events: S({ start_time: RFC, end_time: RFC, limit: N }), create_event: S({ title: T, start_time: RFC, end_time: RFC, time_zone: T }, ['title', 'start_time']) });
   if (opt.felder === 'unklar') SCHEMA['Google Calendar'].create_event = S({ summary: T, start: ZEIT, end: ZEIT, workspace_ref: T }, ['summary', 'start', 'workspace_ref']);
   const googleT = t => opt.felder === 'anders' ? { event_id: t.id, title: t.titel, start_time: iz(t.d), end_time: iz(t.ende) } : { id: t.id, status: 'confirmed', summary: t.titel, location: t.ort, start: t.ganz ? { date: iz(t.d).slice(0, 10) } : { dateTime: iz(t.d) }, end: t.ganz ? { date: iz(t.ende).slice(0, 10) } : { dateTime: iz(t.ende) } };
@@ -101,6 +112,7 @@ module.exports = opt => {
     callTool: async (s, w, e) => {
     mcpRufe.push([s, w, e]); if (self.mcpLangsam) await new Promise(r => setTimeout(r, self.mcpLangsam));
     if (fehler[w]) throw fehler[w];
+    if (s === 'Parallel Search' && SCHEMA[s]) { const f = (SCHEMA[s][w]?.required || ['Werkzeug']).find(k => !(k in e)); if (f) throw { code: 'tool_error', message: 'missing ' + f }; return SUCHE[w](e) }
     if (SCHEMA[s]) { if (!VERB.includes(s)) throw { code: 'server_not_connected' }; const f = (SCHEMA[s][w].required || []).find(k => !(k in e)); if (f) throw { code: 'tool_error', message: 'missing ' + f }; return { payload: NEU[w](e) } }
     /* wie in echt: ein Künstlername liefert zuerst den Künstler, dann seine Titel */
     if (w === 'search' && /^nirvana$/i.test(e.prompt)) return { payload: { entities: [{ name: 'Nirvana', uri: 'spotify:artist:n', entity_type: 'PERSON', playback: { status: 'PLAYABLE', play_uri: 'spotify:nl:kuenstler' } }, { name: 'Lithium', uri: 'spotify:track:l', entity_type: 'MUSIC', creators: [{ name: 'Nirvana' }], playback: { status: 'PLAYABLE', play_uri: 'spotify:nl:titel' } }] } };

@@ -13,7 +13,7 @@ final class Menueleiste: NSObject, NSMenuDelegate {
         (ion, fenster, kuerzel) = (i, f, k)
         super.init()
         platz.autosaveName = "ion"
-        platz.button?.toolTip = "Leo"
+        platz.button?.toolTip = "L.E.O."
         let m = NSMenu()
         m.delegate = self
         m.autoenablesItems = false
@@ -39,7 +39,7 @@ final class Menueleiste: NSObject, NSMenuDelegate {
         switch zeichen {
         case .stumm: return "Stumm, das Mikrofon ist aus"
         case .zu: return ion.ohr.erlaubt ? "Das Mikrofon ist gerade nicht offen" : "Das Mikrofon ist noch nicht erlaubt"
-        case .bereit: return "Reagiert nur auf „Hey Leo“"
+        case .bereit: return "Reagiert nur auf „Hey L.E.O.“"
         case .hoert: return "Hört Ihnen zu"
         }
     }
@@ -88,7 +88,7 @@ final class Menueleiste: NSObject, NSMenuDelegate {
         let stumm = ion.ohr.modus == .stumm
         punkt(lage, nil)
         m.addItem(.separator())
-        punkt("Mit Leo sprechen", #selector(sprich), taste: kuerzel.taste(.sprich))
+        punkt("Mit L.E.O. sprechen", #selector(sprich), taste: kuerzel.taste(.sprich))
         punkt("Stumm", #selector(stummSchalten), an: stumm, taste: kuerzel.taste(.stumm))
         m.addItem(.separator())
         if fenster.form == .klein || fenster.versteckt { punkt("Großes Fenster", #selector(gross)) }
@@ -108,7 +108,7 @@ final class Menueleiste: NSObject, NSMenuDelegate {
         punkt("Mit dem Mac starten", #selector(starten), an: Anmeldung.an)
         punkt("Tastenkürzel …", #selector(kuerzelAendern))
         m.addItem(.separator())
-        punkt("Leo beenden", #selector(NSApplication.terminate(_:)), NSApp)
+        punkt("L.E.O. beenden", #selector(NSApplication.terminate(_:)), NSApp)
     }
 
     @objc private func sprich() { fenster.rufe(); ion.huelle.melde("taste.sprich") }

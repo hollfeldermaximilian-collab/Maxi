@@ -22,7 +22,7 @@ final class Steuerdienst {
     private var geoeffnet: Set<pid_t> = []
     private lazy var hand = Hand { [weak self] in try self?.wach() }
 
-    static let fehlt = "Bedienen darf ich andere Programme erst, wenn Sie es erlauben: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort Leo einschalten."
+    static let fehlt = "Bedienen darf ich andere Programme erst, wenn Sie es erlauben: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort L.E.O. einschalten."
 
     init(_ h: Huelle) {
         huelle = h
@@ -632,7 +632,7 @@ enum Abtaster {
 @MainActor
 private final class Anzeige {
     let schirm: NSRect
-    private let f: NSWindow, satz = NSTextField(labelWithString: "Leo bedient den Bildschirm. Esc hält an."), rahmen = CALayer(), seit = Date()
+    private let f: NSWindow, satz = NSTextField(labelWithString: "L.E.O. bedient den Bildschirm. Esc hält an."), rahmen = CALayer(), seit = Date()
 
     init(_ s: NSScreen) {
         schirm = s.frame
@@ -690,7 +690,7 @@ private final class Anzeige {
     /// Mindestens eine knappe Sekunde, damit man es auch bei einem einzelnen Klick wahrnimmt.
     func weg(angehalten: Bool) {
         let f = self.f
-        if angehalten { satz.stringValue = "Leo hat angehalten."; satz.alignment = .center }
+        if angehalten { satz.stringValue = "L.E.O. hat angehalten."; satz.alignment = .center }
         let rest = angehalten ? 1.1 : max(0, 0.9 + seit.timeIntervalSinceNow)
         DispatchQueue.main.asyncAfter(deadline: .now() + rest) {
             NSAnimationContext.runAnimationGroup({ $0.duration = 0.3; f.animator().alphaValue = 0 }, completionHandler: { MainActor.assumeIsolated { f.orderOut(nil) } })

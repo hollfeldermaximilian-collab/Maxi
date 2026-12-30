@@ -18,7 +18,7 @@ form('rform',()=>{if(!nötig('rtext'))return false;const a=$('rart').value;routi
 $('fart').append(...Object.keys(ARTEN).map(a=>el('option',{text:a})));$('rtage').append(...Object.entries(RTAGE).map(([v,t])=>el('option',{value:v,text:t})));
 auf('export',exportiere);auf('chatweg',chatLeeren);auf('allesweg',()=>toast('Alles unwiderruflich löschen?','Löschen',()=>{allesWeg();neuesGespraech();toast('Gelöscht')}));
 $('tagfeld').hidden=!('tagesbericht'in E);const FELDER=['vorlesen','lautheit','name','anrede','ort','wa','tempo','tiefe','toene','laenge','humor','duzen','rufgruss','alter','land','umstaende','interessen','ton',...('tagesbericht'in E?['tagesbericht']:[])];
-$('e-ansicht').addEventListener('change',e=>{E.ansicht=e.target.value;sichere();ansicht()});ansicht();for(const k of[...FELDER,'stimme']){const e=$('e-'+k);if(e.type==='checkbox')e.checked=E[k];else e.value=E[k];e.addEventListener('change',()=>{E[k]=e.type==='checkbox'?e.checked:e.type==='range'?+e.value:k==='wa'?norm(e.value):e.value.trim();sichere();if(/stimme|tempo|tiefe/.test(k)){tiefeZeig();probe()}if(k==='toene')klang(...TON.fertig)})}
+for(const k of[...FELDER,'stimme']){const e=$('e-'+k);if(e.type==='checkbox')e.checked=E[k];else e.value=E[k];e.addEventListener('change',()=>{E[k]=e.type==='checkbox'?e.checked:e.type==='range'?+e.value:k==='wa'?norm(e.value):e.value.trim();sichere();if(/stimme|tempo|tiefe/.test(k)){tiefeZeig();probe()}if(k==='toene')klang(...TON.fertig)})}
 /* Was über die Tastatur diktiert ist, geht nach kurzer Pause von selbst ab: am Stück eingesetzte Wörter ohne echten Tastendruck. Getipptes wartet auf „Senden“. */
 {const f=SEITE.feld;let u=0,echt=0,tasten=0,d=false;const neu=()=>{clearTimeout(u);d=false;tasten=0};
 f.addEventListener('keydown',e=>{tasten++;if(e.key!=='Unidentified'&&e.keyCode!==229)echt=Date.now()});f.addEventListener('paste',()=>{echt=Date.now()});f.form.addEventListener('submit',()=>{neu();if(MOBIL&&!('k'in B))f.blur()});
@@ -30,7 +30,7 @@ auf('e-hier',()=>{E.gehoer=$('e-hier').checked?'hier':'';sichere();zeigSysteme()
 for(const c of document.querySelectorAll('[data-m]')){c.closest('label').hidden=!(c.dataset.m in E.m);c.checked=!!E.m[c.dataset.m];c.addEventListener('change',()=>{const k=c.dataset.m,an=()=>{E.m[k]=c.checked;leg('einst',E);notiere(`Mitteilungen ${k}: ${c.checked?'ein':'aus'}`);if(c.checked){fristenMelden();akkuMelden();if(STAND[k])standHolen(k,true).then(()=>toast('Eingeschaltet. Erste Meldung liegt bereit.'),e=>toast(e.message))}};if(c.checked&&/tiktok|instagram/.test(k)&&!E.credits){c.checked=false;toast('Jeder Abruf kostet 5 vidIQ-Credits.','Einverstanden',()=>{E.credits=true;c.checked=true;an()})}else an()})}
 /* Einstellungen, die per Stimme geändert wurden, auch in den Feldern zeigen */
 const felderNach=()=>{for(const k of FELDER){const e=$('e-'+k);if(document.activeElement===e)continue;if(e.type==='checkbox')e.checked=E[k];else e.value=E[k]}$('e-rufwort').checked=E.rufwort;$('ruffeld').hidden=!erkennung()||MOBIL||diktatLauf();gehoerFeld();for(const c of document.querySelectorAll('[data-m]'))c.checked=!!E.m[c.dataset.m]};
-einstNeu=()=>{farben();zeigLaut();stimmwahl();felderNach();zeigAlles()};
+einstNeu=()=>{zeigLaut();stimmwahl();felderNach();zeigAlles()};
 new MutationObserver(()=>{if(offenT())felderNach()}).observe(document.body,{attributes:true,attributeFilter:['data-b','data-w']});
 
 /* Das Fenster lässt sich am Kopf verschieben, ist das Programm schmal, zieht man es nach unten weg. */
@@ -39,10 +39,10 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){if('b'in B||$('app').inert||
  else if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&!/INPUT|TEXTAREA|SELECT|BUTTON|^A$/.test(e.target.tagName)&&!('b'in B)){if(e.code==='Space'){e.preventDefault();if(!e.repeat)frei?taste(true):taste()}else if(e.key.length===1)tippe(true)}});
 /* rückt die Bühne, gleiten die Worte hinterher statt zu springen */
 if(!ruhig&&self.ResizeObserver){const m=document.querySelector('main');let o=0,b=0;new ResizeObserver(()=>{const n=m.offsetTop,d=o-n;if(o&&b===innerWidth&&Math.abs(d)>3&&Math.abs(d)<600)m.animate([{translate:`0 ${d}px`},{translate:'0 0'}],{duration:520,easing:'cubic-bezier(.32,.72,0,1)'});o=n;b=innerWidth}).observe(m)}
-addEventListener('online',zeigSysteme);addEventListener('offline',zeigSysteme);self.speechSynthesis?.addEventListener?.('voiceschanged',stimmwahl);matchMedia('(prefers-color-scheme:light)').addEventListener?.('change',()=>E.ansicht==='auto'&&farben());
+addEventListener('online',zeigSysteme);addEventListener('offline',zeigSysteme);self.speechSynthesis?.addEventListener?.('voiceschanged',stimmwahl);
 
 /* Start */
-Object.values(LISTEN).forEach(l=>l.start());zeigLaut();stimmwahl();knopf();zeigListen();setz('ruhe');mass();farben();insel();if(!ruhig)requestAnimationFrame(lauf);
+Object.values(LISTEN).forEach(l=>l.start());zeigLaut();stimmwahl();knopf();zeigListen();setz('ruhe');mass();zeichne();insel();if(!ruhig)requestAnimationFrame(lauf);
 konto.then(zeigAlles);setInterval(tick,1000);tick();
 /* nach der Freigabe lädt die Seite neu: dann sagen, wie es weitergeht */
 if(Date.now()-lies('mikfrage',0)<12e4)melde('Das Mikrofon ist frei. Anklicken und sprechen.');

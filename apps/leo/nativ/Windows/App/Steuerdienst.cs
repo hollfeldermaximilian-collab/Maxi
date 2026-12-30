@@ -113,7 +113,7 @@ internal sealed class Steuerdienst : IDisposable
         Wach();
         var p = await NachVorn();
         var s = Bildschirm.Schirm(p.F);
-        if (anzeige?.Schirm.DeviceName != s.DeviceName) { anzeige?.Dispose(); anzeige = new(s, "Leo bedient den Bildschirm. Esc hält an."); }
+        if (anzeige?.Schirm.DeviceName != s.DeviceName) { anzeige?.Dispose(); anzeige = new(s, "L.E.O. bedient den Bildschirm. Esc hält an."); }
         var w = Wert.O(("sitzung", lauf?.Id ?? ""), ("programm", p.Name));
         // Was gesperrt ist, sieht er sich gar nicht erst an.
         if ((Steuern.Gesperrt(p.Kennung, p.Name, p.Titel) ?? Rechte(p)) is { } satz) return w.Mit("gesperrt", satz);

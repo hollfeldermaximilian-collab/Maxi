@@ -158,7 +158,8 @@ async function rechne(j) {
   await luft(); noch(); const v = performance.now(), roh = (await tonwerk.run({ latent: T(x, [1, TIEF, l]) })).wav_tts.data.subarray(0, n); z1.ton = performance.now() - v;
   if (!Number.isFinite(roh[n >> 1])) throw Error('Rechenfehler');
   const rechen = performance.now() - start; if (!j.probe) last = last * .6 + .4 * Math.min(5, Math.max(.3, rechen * last / kosten(p, s)));
-  return { ...schliff(roh, hoehe, j.hz, v0.waerme), rechen: Math.round(rechen), schritte: p.schritte, ...(j.probe && { zeiten: z1, dauer: s }) };
+  const fertig = schliff(roh, hoehe, j.hz, v0.waerme);
+  return { ...dehne(fertig.ton, j.hz, fertig.pausen, satzRuhe(j.text, j.tempo)), hz: fertig.hz, rechen: Math.round(rechen), schritte: p.schritte, ...(j.probe && { zeiten: z1, dauer: s }) };
 }
 
 /* ---------- Schliff: Stille ab, Lautstärke angleichen, auf die Abtastrate des Geräts bringen ---------- */
@@ -188,6 +189,24 @@ function schliff(roh, hoehe, hz, waerme) {
   /* Atempausen im Satz: daran richtet sich der Untertitel aus */
   const pausen = [], zeit = i => (i * f - a) / HZ / hoehe; for (let i = Math.ceil(a / f) + 20, v = -1, ende = Math.floor(b / f) - 20; i < ende; i++) { if (e[i] < still) { if (v < 0) v = i } else if (v >= 0) { if (i - v >= 14) pausen.push([zeit(v), zeit(i)]); v = -1 } }
   return { ton: aus, hz, pausen };
+}
+
+/* Zwischen zwei Sätzen in einem Stück lässt das Modell oft kaum Luft. Dort wird die Stille so lang wie zwischen zwei Stücken (kehlePause in 12-stimme.js).
+   Die längsten Pausen sind die Satzgrenzen; findet sich nicht zu jeder Grenze eine, bleibt der Rest, wie er ist. */
+function satzRuhe(text, tempo = 1) { return [...text.trim().matchAll(/([.!?…:])[›"“”)\]]*\s+(?=\S)/g)].map(m => (m[1] === '?' ? .68 : m[1] === ':' ? .44 : .6) / tempo) }
+function dehne(ton, hz, pausen, soll) {
+  if (!soll.length || !pausen.length) return { ton, pausen };
+  const wahl = pausen.map((p, i) => [p[1] - p[0], i]).sort((a, b) => b[0] - a[0]).slice(0, soll.length).map(x => x[1]).sort((a, b) => a - b), mehr = new Map();
+  wahl.forEach((i, k) => { const p = pausen[i], fehlt = Math.round((soll[k] - (p[1] - p[0])) * hz); if (fehlt > 0) mehr.set(i, fehlt) });
+  let n = 0; for (const v of mehr.values()) n += v; if (!n) return { ton, pausen };
+  const aus = new Float32Array(ton.length + n), neu = [], weich = Math.round(hz * .008); let von = 0, dazu = 0;
+  pausen.forEach(([a, b], i) => {
+    const v = mehr.get(i); if (!v) { neu.push([a + dazu / hz, b + dazu / hz]); return }
+    const m = Math.min(ton.length, Math.round((a + b) / 2 * hz)); aus.set(ton.subarray(von, m), von + dazu);
+    for (let k = 0; k < weich; k++) { if (m - 1 - k >= von) aus[m - 1 - k + dazu] *= k / weich }
+    neu.push([a + dazu / hz, b + (dazu + v) / hz]); dazu += v; von = m;
+  });
+  aus.set(ton.subarray(von), von + dazu); return { ton: aus, pausen: neu };
 }
 
 /* ---------- Reihenfolge ---------- */

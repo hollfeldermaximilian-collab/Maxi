@@ -19,7 +19,7 @@ public final class Mitteiler: NSObject {
             let id = try a.pflicht("id", "eine Kennung")
             // Der erste Wecker oder Timer ist der Augenblick, in dem die Frage einen Sinn hat. Nur solange Leo zu sehen ist.
             if sichtbar(), await stand() == "offen" { _ = await frage() }
-            try await plane(id, a.feld("titel") ?? "Leo", a.feld("text") ?? "", a.zeit("zeit"))
+            try await plane(id, a.feld("titel") ?? "L.E.O.", a.feld("text") ?? "", a.zeit("zeit"))
             return ["id": .text(id)]
         }
         h.biete("mitteilung.loeschen") { [self] a in

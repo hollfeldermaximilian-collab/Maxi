@@ -113,10 +113,10 @@ public class HoerProben
     [Fact]
     public void PausenPassenZumSatzzeichen()
     {
-        Assert.Equal([0.26, 0.34, 0.26, 0.42, 0.1], Saetze.Teile("Guten Abend. Wie geht es? „Gut!“ Ein Absatz\nund Schluss").Select(x => x.Pause));
+        Assert.Equal([0.5, 0.58, 0.5, 0.8, 0.1], Saetze.Teile("Guten Abend. Wie geht es? „Gut!“ Ein Absatz\nund Schluss").Select(x => x.Pause));
         var lang = Saetze.Teile("Wir fahren am Morgen los, damit wir den Zug noch erreichen, der um halb neun am Gleis vier abfährt.", 60);
         Assert.Equal(["Wir fahren am Morgen los, damit wir den Zug noch erreichen,", "der um halb neun am Gleis vier abfährt."], Texte(lang));
-        Assert.Equal(0.07, lang[0].Pause);
+        Assert.Equal(0.12, lang[0].Pause);
         // Die Anrede steht nie allein.
         Assert.Equal("Das Wetter ist heute wirklich schön, Sörr,", Saetze.Teile("Das Wetter ist heute wirklich schön, Sörr, aber am Abend ziehen Wolken auf und es regnet.", 45)[0].Text);
         // Ohne Komma trennt ein Bindewort, und die Ränder greifen ineinander.

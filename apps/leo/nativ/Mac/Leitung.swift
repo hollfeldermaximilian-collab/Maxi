@@ -94,11 +94,11 @@ enum Hauptmenue {
             p.target = ziel
             return p
         }
-        menue("Leo", [
-            punkt("Über Leo", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(),
-            punkt("Leo ausblenden", #selector(NSApplication.hide(_:)), "h"),
+        menue("L.E.O.", [
+            punkt("Über L.E.O.", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(),
+            punkt("L.E.O. ausblenden", #selector(NSApplication.hide(_:)), "h"),
             punkt("Andere ausblenden", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(),
-            punkt("Leo beenden", #selector(NSApplication.terminate(_:)), "q")])
+            punkt("L.E.O. beenden", #selector(NSApplication.terminate(_:)), "q")])
         menue("Bearbeiten", [
             punkt("Widerrufen", Selector(("undo:")), "z"), punkt("Wiederholen", Selector(("redo:")), "z", [.command, .shift]), .separator(),
             punkt("Ausschneiden", #selector(NSText.cut(_:)), "x"), punkt("Kopieren", #selector(NSText.copy(_:)), "c"),

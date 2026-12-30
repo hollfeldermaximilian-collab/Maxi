@@ -346,12 +346,12 @@ enum Selbsttest {
 
     // MARK: Bilder
 
-    /// Bild der eigenen Seite, auf Nachtblau gelegt, weil sie durchsichtig ist. Mit `--fotos` wartet der Lauf, bis draußen der ganze Schirm fotografiert ist.
+    /// Bild der eigenen Seite, auf Schwarz gelegt, weil sie durchsichtig ist. Mit `--fotos` wartet der Lauf, bis draußen der ganze Schirm fotografiert ist.
     private static func bild(_ l: Leitung, _ s: Seite, _ name: String) async {
         let k = WKSnapshotConfiguration()
         k.afterScreenUpdates = true
         if let b = try? await s.ansicht.takeSnapshot(configuration: k) {
-            let g = NSImage(size: b.size, flipped: false) { r in NSColor(srgbRed: 0.03, green: 0.06, blue: 0.12, alpha: 1).set(); r.fill(); b.draw(in: r); return true }
+            let g = NSImage(size: b.size, flipped: false) { r in NSColor(srgbRed: 0.02, green: 0.02, blue: 0.024, alpha: 1).set(); r.fill(); b.draw(in: r); return true }
             if let t = g.tiffRepresentation, let d = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { try? d.write(to: ordner.appending(path: "seite-\(name).png")) }
             punkt("Bild \(name)", true, "\(Int(b.size.width)) × \(Int(b.size.height))")
         } else { punkt("Bild \(name)", false) }

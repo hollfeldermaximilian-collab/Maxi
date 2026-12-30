@@ -1,0 +1,43 @@
+/* Leo weiß, was sein Hologramm zeigt, und sieht selbst nach, ob es gelungen ist. Misslingt eines, sagt er es, sucht den Fehler und baut es
+   mit diesem Wissen genau einmal neu.
+   holoName() was zu sehen ist, holoStand() dasselbe für die Anweisung, holoMangel() was an den Punkten nicht stimmt, holoBlick(wort) der Blick auf das Bild,
+   holoZeige(was) wechselt das Hologramm und meldet, was wirklich daraus wurde */
+const HOLONAME={globus:'die Weltkugel',suche:'die Weltkugel mit Suchstrahl',uhr:'eine Uhr',kalender:'ein Kalenderblatt',liste:'eine Liste',zahl:'eine Zahl',rang:'ein Vergleich mit Säulen',person:'eine Person',brief:'ein Brief',musik:'eine Klangwelle',wetter:'ein Wetterzeichen',server:'ein Serverschrank',schild:'ein Schild',herz:'ein Herz',haus:'ein Haus',haken:'ein Haken',bild:'ein Bilderrahmen'};
+function holoName(j=HOLO.jetzt){const d=j?.daten||{};if(!j||j.form==='wirbel')return'';if(j.form==='ding'){const n=d.name?[d.name,d.etikett].filter(Boolean).join(' '):j.zeile;return n?`das Motiv „${gross(n)}“`:'ein Gegenstand'}
+ if(j.form==='land')return j.land?`die Karte von ${j.land.name}${d.ort?`, herangeholt auf ${namen(d.ort)}`:''}${j.laender?' mit den Bundesländern':''}`:'eine Karte';if(j.form==='wetterkarte')return`die Wetterkarte${d.ort?' für '+namen(d.ort):''}`;
+ return(HOLONAME[j.form]||'eine Form')+([j.wert,j.zeile].some(Boolean)?` (${[j.wert,j.zeile].filter(Boolean).join(', ')})`:'')}
+function holoStand(){const h=HOLO,n=holoName(),f=h.fehl&&Date.now()-h.fehl.zeit<3e5?` Zuletzt misslungen: ${h.fehl.name} (${h.fehl.grund}).`:'';if(h.jetzt?.form==='wirbel'||h.bau&&h.baut)return`Es formt sich gerade: ${h.baut||'etwas Neues'}. Ob es gelingt, prüfst du selbst.${f}`;return(n?`Zu sehen ist ${n}${h.jetzt.form==='ding'?', geprüft und gelungen':''}.`:'Zu sehen ist nur der Kern in Ruhe.')+f}
+
+/* ---- Nachsehen ---- */
+/* erstens die Punkte selbst: Sind sie da, wo sie hingehören, genug, groß genug und im Bild? */
+function holoMangel(j=HOLO.jetzt){const K=KERN,Z=K.ziel;if(!j)return'es ist nichts zu sehen';if(K.form!==j.form)return'die Punkte sind nicht angekommen';let n=0,da=0,krumm=0,x0=9,x1=-9,y0=9,y1=-9;const nimm=(a,b)=>{for(let i=a;i<b;i++){const k=i*4,x=Z[k],y=Z[k+1];n++;if(!isFinite(x+y+Z[k+2]+Z[k+3])){krumm++;continue}if(Z[k+3]<.05)continue;da++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}};nimm(0,Math.min(K.n,K.RUHE));if(K.mehr)nimm(K.RUHE,K.RUHE+K.mehr);
+ if(krumm>n*.01)return'ein Teil der Punkte ging verloren';if(da<n*.18)return'es sind zu wenige Punkte zu sehen';if(j.koerper){if(Math.max(x1-x0,y1-y0)<.5)return'es ist viel zu klein';if(Math.max(x1,-x0,y1,-y0)>2)return'es ragt aus dem Bild'}return''}
+/* zweitens der Blick darauf: dasselbe Bild, das der Nutzer sieht. Er verlässt das Gespräch nur zu Claude und wird nicht aufbewahrt. */
+async function holoFoto(){const K=KERN,c=$('bild');if(!c?.width||document.hidden)return null;const g=el('canvas',{width:480,height:480}),x=g.getContext('2d'),r=K.r*1.45,k=c.width/(c.clientWidth||K.W||1);x.fillStyle='#04060a';x.fillRect(0,0,480,480);try{K.male();x.drawImage(c,(K.x-r)*k,(K.y-r)*k,2*r*k,2*r*k,0,0,480,480)}catch{return null}return new Promise(f=>g.toBlob(f,'image/jpeg',.86))}
+let blickPause=0;async function holoBlick(wort,sig){const m=holoMangel();if(m)return m;if(typeof sample!=='function'||!sample||!grenzen.images||Date.now()<blickPause||HOLO.jetzt?.form!=='ding')return'';const b=await holoFoto();if(!b||sig?.aborted)return'';
+ try{const r=await sample(`Du prüfst ein Hologramm aus Lichtpunkten auf dunklem Grund. Es soll «${String(wort).replace(/[«»]/g,'').slice(0,80)}» darstellen, schlicht und stilisiert. Erkennt man es, wenn man weiß, was es sein soll? Antworte in einer Zeile: JA oder NEIN: und in höchstens zwölf Wörtern, was fehlt oder falsch sitzt. NEIN nur, wenn die Form wirklich etwas anderes zeigt oder zerfällt.`,{images:[b],cache:false,signal:sig,...(stufeDa('quick')?{modelTier:'quick'}:{effort:'low'})});const v=String(r?.text||'').trim().match(/^\W*NEIN(?!\p{L})[\s:,.–-]*([^\n]*)/iu);return v?(v[1].replace(/[.\s]+$/,'').slice(0,120)||'man erkennt es nicht'):''}
+ catch(e){if(/rate_limited|not_granted|sampling_disabled|session/.test(e?.code||''))blickPause=Date.now()+6e5;return''}}
+const geformt=async(j,ms=4500)=>{const ab=Date.now();while(HOLO.jetzt===j&&KERN.m<.97&&Date.now()-ab<ms)await schlafe(60);return HOLO.jetzt===j};
+/* sagt es, sobald Leo ausgeredet hat. Hat der Nutzer inzwischen etwas anderes gefragt, bleibt er still. Das Hologramm bleibt dabei stehen. */
+async function holoSag(t,n=nr){for(let i=0;i<260&&nr===n&&(/spricht|denkt/.test(B.z)||live.trim());i++)await schlafe(60);if(nr!==n||!holoDarf())return false;const h=HOLO,s=h.sache;antworte(t);h.zug=zug;h.basis=h.davor;h.wort=t;h.fest=true;h.sache={...s,nr};h.aktiv=Date.now();return true}
+
+/* ---- Bauen, prüfen, bessern ---- */
+/* laut: Leo meldet sich von selbst. Sonst bekommt nur der Aufrufer das Ergebnis: {gut,name,grund} */
+async function holoBaue(a,frage,{laut,sig,fehler=''}={}){const h=HOLO,raus=grund=>({gut:false,name:gross(a.bauen),grund});
+ for(let lauf=0;lauf<2;lauf++){const n=nr,r=await baueSache(a,frage,fehler,sig);if(!r||r.grund==='abbruch'||sig?.aborted)return raus('abgebrochen');if(r.ersatz)return{gut:true,name:holoName()};
+  if(/^(?:nichts|pause)$/.test(r.grund)){const w=r.grund==='nichts'?'es hat keine sichtbare Gestalt':'Claude ist gerade ausgelastet';if(laut&&/(?<!\p{L})(?:zeig\p{L}*|hologramm|form\p{L}*|projizier\p{L}*)(?!\p{L})/iu.test(frage))await holoSag(`Daraus wird kein Hologramm, denn ${w}.`,n);return raus(w)}
+  const j=h.jetzt;let m=r.da?'':'der Bauplan blieb unvollständig';if(!m){if(!await geformt(j))return{gut:true,name:holoName(j)};m=await holoBlick(a.bauen,sig);if(h.jetzt!==j)return{gut:!m,name:gross(a.bauen),grund:m}}
+  if(!m){h.fehl=null;notiere('Hologramm: '+holoName(j),'Hologramm',lauf?'im zweiten Anlauf gelungen':'gelungen');if(lauf&&laut)await holoSag('Jetzt steht es richtig.');return{gut:true,name:holoName(j)}}
+  h.fehl={name:gross(a.bauen),grund:m,zeit:Date.now()};vergissForm(a.bauen);notiere('Hologramm: '+gross(a.bauen),'Hologramm','misslungen: '+m);fehler=m;
+  if(!lauf&&laut&&!await holoSag('Das Hologramm hat nicht funktioniert. Ich suche den Fehler und versuche es gleich noch einmal.',n))return raus(m);if(lauf&&laut)await holoSag(`Auch der zweite Versuch ist nicht gelungen. ${gross(a.bauen)} bekomme ich gerade nicht sauber geformt.`)}
+ return raus(fehler)}
+/* fertige Formen und Karten: Stehen die Punkte nicht, wird dieselbe Form noch einmal frisch gesetzt */
+async function holoFertig(form,daten,laut){for(let lauf=0;lauf<2;lauf++){const j=HOLO.jetzt;if(!j||!await geformt(j))return true;const m=holoMangel(j);if(!m)return true;notiere('Hologramm: '+holoName(j),'Hologramm','misslungen: '+m);if(lauf||!holo(form,daten,1)){HOLO.fehl={name:holoName(j),grund:m,zeit:Date.now()};if(laut)holoSag('Das Hologramm hat nicht funktioniert.');return false}}}
+/* wechselt auf Wunsch, auch mitten im Gespräch */
+async function holoZeige(was,sig){const h=HOLO,name=String(was||'').replace(/\s+/g,' ').trim().slice(0,80);if(!name)throw Error('Es fehlt, was zu sehen sein soll');if(!holoDarf())throw Error('Im kleinen Fenster gibt es kein Hologramm');let a=null;try{a=sacheVon('zeig mir '+name)}catch{}
+ a??={bauen:schlicht(name)};h.bau?.abort();h.bau=null;h.zug=zug;h.basis=h.davor;h.fest=true;
+ if(!a.bauen){if(!holo(a.form,a.daten,1))return{gut:false,name,grund:'die Form entstand nicht'};h.sache={nr,form:a.form};h.letzte={form:a.form,daten:a.daten,zeit:Date.now()};const gut=await holoFertig(a.form,a.daten);return{gut,name:holoName(),grund:gut?'':h.fehl?.grund}}
+ if(typeof sample!=='function'||!sample)return{gut:false,name,grund:'zum Bauen fehlt die Verbindung zu Claude'};return holoBaue(a,'Zeig mir '+name,{sig})}
+const holoSatz=r=>r.gut?`Zu sehen ist jetzt ${r.name}.`:`Das hat nicht funktioniert: ${r.name}, ${r.grund}.`,
+ holoWerkzeug=(wz,s)=>wz('hologramm','Dein Hologramm in der Mitte: nachsehen, was es zeigt, es wechseln oder ausblenden. Es formt jede sichtbare Sache, jedes Land, jede Stadt.',{aktion:s('Was',['nachsehen','zeigen','weg']),was:s('Bei zeigen: genau eine Sache, z. B. „Wasserflasche“, „Indien“, „Eiffelturm“')},['aktion'],async(i,c)=>{if(i.aktion==='weg'){holoWeg();return'Ausgeblendet.'}if(i.aktion==='zeigen'){const r=await holoZeige(i.was,c?.signal);return holoSatz(r)+(r.gut?'':' Sag das offen und schlag etwas vor, das sicher geht.')}const j=HOLO.jetzt,m=j&&j.form!=='wirbel'?holoMangel(j):'';return holoStand()+(m?` Es stimmt aber etwas nicht: ${m}.`:'')});
+Object.assign(HOLO.hilf,{holoMangel,holoName,holoStand,holoZeige});

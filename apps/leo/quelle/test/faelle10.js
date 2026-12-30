@@ -1,7 +1,7 @@
 /* Leo heißen auch Menschen: Hier steht einer im Adressbuch. [Satz, soll, Wirkung, Vorbereitung] */
 const da = "self.__ion.kontakte.items.some(k=>k.name==='Leo Brandt')||self.__ion.kontakte.setze({name:'Leo Brandt',spitz:'',nummer:'+491715550190'})";
 module.exports = [
-  ['#neu ⏎ wofür steht leo', 'Learn, Evolve, Optimize', '', da], ['#neu ⏎ was bedeutet dein name', 'Learn, Evolve, Optimize'], ['#neu ⏎ wer bist du', '^Leo'],
+  ['#neu ⏎ wofür steht leo', 'Learn, Evolve, Optimize', '', da], ['#neu ⏎ wofür steht L.E.O.', '^L\\.E\\.O\\. steht für Learn, Evolve, Optimize'], ['#neu ⏎ was bedeutet dein name', 'Learn, Evolve, Optimize'], ['#neu ⏎ wer bist du', '^L\\.E\\.O\\.'],
   /* er selbst */
   ['#neu ⏎ hallo leo', 'Guten Tag'], ['#neu ⏎ danke leo', '.'], ['#neu ⏎ hey leo, wie spät ist es', '14 Uhr|14:00'], ['#neu ⏎ leo, wie spät ist es', '14 Uhr|14:00'], ['#neu ⏎ leo wie spät ist es', '14 Uhr|14:00'], ['#neu ⏎ wie spät ist es leo', '14 Uhr|14:00'],
   ['#neu ⏎ leo, ruf papa an', 'Papa'], ['#neu ⏎ leo ruf papa an', 'Papa'], ['#neu ⏎ hey leo, papa anrufen', 'Papa'], ['#neu ⏎ leo, papa anrufen', 'Papa'], ['#neu ⏎ hey leo, erinnere mich morgen um acht an den müll', 'Müll'],

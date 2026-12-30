@@ -53,14 +53,13 @@ function zeigListen(){if(!B.z)return;kkNeu();SEITE.zeig();const t=offenT();if(!t
  if(t==='Team')HELFER.tafel();
  if(t==='Protokoll'){const p=protokollListe();$('l-protokoll').replaceChildren(...(p.length?p.slice(0,80).map(v=>el('div',{},el('span',{},v.text,v.stand||v.art?el('small',{text:[v.art,VSTAND[v.stand]||v.stand].filter(Boolean).map(gross).join(', ')}):null),el('span',{class:'wert',text:wannMit(v.zeit)}))):[el('div',{},el('span',{text:'Noch keine Einträge'}))]))}
  const w={Modus:MODI[E.modus][0],Freigaben:'',Routinen:routinen.items.length||'',Team:TEAM.reduce((a,g)=>a+g[1].length,0)};for(const e of $('unter').querySelectorAll('[data-w]'))e.textContent=w[e.dataset.w]??'';
- $('ortsatz').textContent=`Gespeichert: ${ortSpeicher}. Leo legt nichts bei Dritten ab. Was Sie an WhatsApp, Mail oder Kalender übergeben, liegt danach dort.`}
+ $('ortsatz').textContent=`Gespeichert: ${ortSpeicher}. L.E.O. legt nichts bei Dritten ab. Was Sie an WhatsApp, Mail oder Kalender übergeben, liegt danach dort.`}
 function zeigSysteme(){zeigZustand();if(offenT()!=='Verbindungen')return;
  /* erst was geht, dann was ein Klick verbindet, dann was hier nicht geht */
  const VL=verbindungsListe(),da=v=>/bereit|app/.test(v.stand),zV=v=>el('div',{class:da(v)||v.knopf?'':'fehlt'},el('span',{},v.name,v.text?el('small',{text:v.text}):null),v.knopf?el('button',{class:'taste'+(v.stand==='anmelden'?' haupt':''),text:v.knopf.text,on:{click:()=>v.knopf.tun()}}):el('span',{class:'wert'+(v.stand==='bereit'?' da2':''),text:da(v)?'Bereit':''}));
  $('l-systeme').replaceChildren(...[['Bereit',VL.filter(da)],['Verbinden',VL.filter(v=>!da(v)&&v.knopf)],[huelle?'Hier nicht möglich':'Nur in der App',VL.filter(v=>!da(v)&&!v.knopf)]].filter(g=>g[1].length).flatMap(([n,l])=>[h2(n),gr(...l.map(zV))]))}
 const exportiere=async()=>sichereDatei(`leo-daten-${iso(jetzt())}.json`,JSON.stringify({leo:await datenSicherung(),einstellungen:E},null,1));
 function allesWeg(){speicherLeeren();Object.assign(E,{name:'',ort:'',wa:'',freigaben:{}});sichere();leg('mgesehen',[]);zuege=[];zuletzt=null;zug=null;letzteAntwort='';zeigAlles()}
-const ansicht=()=>{farben();document.querySelector(`#e-ansicht [value=${E.ansicht==='auto'?'auto':ansichtJetzt()}]`).checked=true};
 
 /* Kleine Schwebeform der eigenen App: Kern, zwei Knöpfe, bei Bedarf eine Sprechblase. Die Fenstergröße bestimmt die Hülle. */
 let blaseWeg=0;

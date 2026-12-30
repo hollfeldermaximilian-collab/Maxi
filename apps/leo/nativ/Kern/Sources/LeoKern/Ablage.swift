@@ -73,7 +73,7 @@ public final class Ablage: @unchecked Sendable {
     /// Liest eine Sicherung der Webseite (`{ion:{liste:[…]}, einstellungen:{…}}`, ältere heißen `orion` oder `jarvis`).
     /// Vorhandenes bleibt, wenn es dieselbe Kennung trägt und jünger ist.
     public func uebernimm(_ sicherung: Wert) throws -> (eintraege: Int, listen: Int) {
-        guard let quelle = ["leo", "ion", "orion", "jarvis"].map({ sicherung[$0] }).first(where: { $0.istObjekt }) else { throw LeoFehler.fehler("Das ist keine Sicherung von Leo.") }
+        guard let quelle = ["leo", "ion", "orion", "jarvis"].map({ sicherung[$0] }).first(where: { $0.istObjekt }) else { throw LeoFehler.fehler("Das ist keine Sicherung von L.E.O.") }
         var n = 0, betroffen: Set<String> = []
         mit {
             for (l, w) in quelle.felder where Ablage.erlaubt(l) {
