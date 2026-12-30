@@ -11,7 +11,7 @@ async function neu(opt = {}, art = {}) {
   await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', ...(art.breit ? { viewport: art.breit, deviceScaleFactor: ordner ? 2 : 1 } : RECHNER), ...art.mehr }); p = await c.newPage();
   p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); p.on('console', m => m.type() === 'error' && !/Failed to load|ERR_FAILED|net::/.test(m.text()) && ok('Konsole', false, m.text()));
   await c.route(/^https?:/, x => x.request().url() === seite ? x.fulfill({ path: __dirname + '/seite.html', contentType: 'text/html; charset=utf-8' }) : ordner && /fonts\.g/.test(x.request().url()) ? x.continue() : x.abort()); if (art.uhr) await p.clock.install({ time: new Date(art.uhr) });
-  await p.addInitScript(attrappe, opt); if (art.vorher) await p.addInitScript(art.vorher); await p.goto(seite); if (art.uhr) await p.clock.runFor(1500); else await pause(art.ruhe ?? 900)
+  await p.addInitScript(attrappe, opt); /* die Bildersuche nebenher ist kein Gespräch und zählt hier nicht */ await p.addInitScript(() => { anfragen.push = function (a) { return typeof a.i === 'string' && /^Such im Netz nach YouTube/.test(a.i) ? this.length : Array.prototype.push.call(this, a) } }); if (art.vorher) await p.addInitScript(art.vorher); await p.goto(seite); if (art.uhr) await p.clock.runFor(1500); else await pause(art.ruhe ?? 900)
 }
 /* Sätze nacheinander sprechen: der erste per Klick, danach hört Leo von selbst zu */
 async function rede(...saetze) {
