@@ -1,14 +1,26 @@
 # Lizenzen und Vorbilder
 
-Ion ist eigener Code. Für Stimme, Gehör und Landkarten wird Fremdes verwendet:
+Ion ist eigener Code. Für Stimme, Gehör, Rufwort, Landkarten und Bilder wird Fremdes verwendet:
 
 | Was | Lizenz | Wozu |
 |---|---|---|
 | [Supertonic 3](https://github.com/supertone-inc/supertonic), Sprachmodell (© 2026 Supertone Inc.) | Gewichte: OpenRAIL-M, Beispielcode: MIT | Ions eigene Stimme. Bezogen in der acht-Bit-Fassung aus den Freigaben von sherpa-onnx |
-| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (k2-fsa) | Apache-2.0 | Vorbild für den Rechenweg; in der App auf Mac und iPhone das Rechenwerk selbst |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (k2-fsa) | Apache-2.0 | Vorbild für den Rechenweg; in den Apps für Mac und PC das Rechenwerk selbst |
 | [Kroko-ASR](https://github.com/kroko-ai/kroko-onnx), deutsches Hörmodell (Fassung vom 6. August 2025) | laut Projektseite „CC-BY-SA licensed community models“ | Versteht Gesprochenes im Browser auf dem Gerät. Bezogen aus den Freigaben von sherpa-onnx, Gewichte unverändert |
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 (© Microsoft Corporation) | MIT | Rechenwerk im Browser, unverändert (`ort.js` und der erste Abschnitt der Teile), für Stimme und Gehör |
+| Merkmalsnetz „speech embedding“ von Google, aus [openWakeWord](https://github.com/dscripka/openWakeWord) 0.5.1 | Apache-2.0 | erste Stufe von „Hey Ion“, steckt in `ruf.wasm`; die zweite Stufe ist selbst gelernt |
 | [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), Landkarten | gemeinfrei | Umrisse und Hauptstädte der Länder (1:50 Mio.) und Grenzen der Bundesländer und Kantone von Deutschland, Österreich und der Schweiz (1:10 Mio.) für die Hologramme. Stark vereinfacht und eigens verpackt |
+
+## Bilder am Hologramm
+
+Fotos und Flaggen liegen nicht im Repo, nur im privaten Artefakt. Jedes Bild trägt dort Urheber, Lizenz und Fundstelle bei sich, ION zeigt sie neben dem Bild.
+
+| Was | Lizenz |
+|---|---|
+| Fotos aus [Open Images](https://storage.googleapis.com/openimages/web/index.html) (Urheber je Bild genannt) | CC BY 2.0 |
+| Bilder der NASA | gemeinfrei, das NASA-Zeichen gehört nicht dazu |
+| Planetenbilder von [Solar System Scope](https://www.solarsystemscope.com/textures/) | CC BY 4.0 |
+| Flaggen aus [svg-country-flags](https://github.com/hampusborgos/country-flags) | gemeinfrei |
 
 ## Was am Sprachmodell geändert wurde
 
@@ -39,7 +51,6 @@ Nutzungsbeschränkungen. Sie gelten also auch für Ion und für jede Kopie. Kurz
   (Ion sagt am Telefon zu Beginn, dass eine KI spricht)
 - bei Weitergabe Lizenz und Beschränkungen mitgeben und Änderungen kenntlich machen, so wie hier
 
-## Vorbilder ohne übernommenen Code
+## Vorbild ohne übernommenen Code
 
 [OpenJarvis](https://github.com/open-jarvis/OpenJarvis) (Stanford, Hazy Research, Apache-2.0): Aufbau aus Gehirn, Werkzeugen und Gedächtnis.
-„Jarvis“ und „Iron Man“ sind Marken von Marvel. Ion benutzt weder den Namen noch die Filmstimme.

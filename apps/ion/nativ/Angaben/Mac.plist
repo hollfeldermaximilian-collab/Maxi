@@ -52,8 +52,6 @@
 	<string>Ion hört auf „Hey Ion“. Was sonst gesagt wird, bleibt auf diesem Gerät und wird sofort verworfen.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
-	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Ion nennt Ihre Erinnerungen und legt auf Ihr Wort neue an.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Ihre Worte werden in Text verwandelt, wenn möglich direkt auf dem Gerät.</string>
 </dict>

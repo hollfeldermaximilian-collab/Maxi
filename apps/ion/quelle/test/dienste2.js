@@ -33,7 +33,7 @@ const T = {
     const vor = (await rufe('nachricht.senden')).length; await pause(400); ok('kein zweiter Versuch von selbst', (await rufe('nachricht.senden')).length === vor);
     /* auf Wunsch ohne Nachfrage, zurücknehmbar */
     await werte(() => huelleFehler = {}); await sag('Sende ab jetzt ohne Nachfrage', 'Ja'); a = await sag('Schreib Papa, dass der Zug pünktlich ist'); ok('gelockert: sofort auf Befehl', /^Gesendet an Papa/.test(a), a); a = await sag('Frag vor Nachrichten wieder nach', 'Schreib Papa, dass ich da bin'); ok('wieder mit Nachfrage', /\?/.test(a), a);
-    /* im Browser bleibt ein Fingertipp, und nichts wird behauptet */
+    /* im Browser bleibt ein Klick, und nichts wird behauptet */
     await neu({}, {}); a = await sag('Schreib Papa, dass ich später komme'); ok('Web: ein Klick', /ein(?:mal)? .*[Kk]lick/i.test(a) && !/Gesendet/i.test(a), a); ok('Web: Knopf führt zu WhatsApp mit Text', /^https:\/\/(?:api\.whatsapp\.com|wa\.me)\/.*(?:491715550123).*sp%C3%A4ter/.test(await knopf()), await knopf()); l = await prot(); ok('Web: Protokoll sagt liegt bereit', /Papa.*liegt bereit/.test(l[0]), l[0])
   },
   async anruf() {

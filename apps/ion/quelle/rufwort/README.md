@@ -11,7 +11,6 @@ Das Modell schlägt nur vor. Erst wenn auch der Text der Spracherkennung mit „
 | `ruf.c`, `ruf.h` | Rechenkern: Ton hinein, Ruf heraus |
 | `ruf.wasm` | derselbe Kern für den Browser, gebaut mit `bauen.sh` |
 | `ruf-arbeiter.js` | Tonfaden und Arbeiter für den Browser, Baustein dazu: `../js/13-rufwort.js` |
-| `Rufwort.swift` | Baustein für Mac und iPhone |
 | `kopf.json` | die selbst gelernten Gewichte und die beiden Schwellen |
 | `holen.py` | lädt Googles Merkmalsnetz, prüft es und legt alles zum Ausliefern bereit |
 | `lernen.py` und die übrigen `.py` | Lernen und Messen, nur nötig, wenn das Modell neu entstehen soll |
@@ -23,7 +22,7 @@ python3 -I holen.py          # schreibt nach aus/, braucht nur Python 3.8
 ```
 
 - **Webseite:** `aus/rufwort/ruf.wasm` und `aus/rufwort/ruf-arbeiter.js` als `rufwort/…` neben `index.html` ausliefern. Die Gewichte stecken in `ruf.wasm`, weil der Seitendienst die Endung `.bin` ablehnt. Die Seite braucht die Fähigkeiten `microphone` und `speech`.
-- **Apps:** `aus/ruf.bin` ins Bündel, `ruf.c`, `ruf.h` und `Rufwort.swift` übersetzen. Aufruf und Beispiel stehen im Kopf der Swift-Datei.
+- **Apps:** `aus/ruf.bin` ins Bündel, `ruf.c` und `ruf.h` übersetzen. Auf dem Mac geschieht das in [`nativ/Geraet`](../../nativ/README.md) (`IonRuf`, `Aufnahme.swift`).
 
 `holen.py` nennt die Prüfsummen und vergleicht `ruf.bin` mit dem Eintrag in `kopf.json`.
 

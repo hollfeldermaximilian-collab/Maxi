@@ -4,7 +4,7 @@
 python3 -I holen.py [Ziel] [--netz embedding_model.onnx]      Ziel: Vorgabe ist der Ordner aus/ neben dieser Datei
 
   Ziel/rufwort/ruf-arbeiter.js, Ziel/rufwort/ruf.wasm    Webseite: so neben index.html ausliefern (Rechnung und Gewichte in einer Datei)
-  Ziel/ruf.bin                                           Apps: ins Bündel, dazu ruf.c, ruf.h und Rufwort.swift übersetzen
+  Ziel/ruf.bin                                           Apps: ins Bündel, dazu ruf.c und ruf.h übersetzen
 
 Die Gewichte haben zwei Teile: das Merkmalsnetz von Google (Apache-2.0, wird hier geladen und an seiner Prüfsumme erkannt) und den
 eigenen Kopf aus kopf.json (selbst gelernt, liegt bei)."""

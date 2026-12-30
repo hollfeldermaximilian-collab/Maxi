@@ -1,36 +1,34 @@
 # Ion
 
-*Intelligent Operations Node.* Persönlicher Sprachassistent auf Deutsch, für den Browser (als Claude-Artefakt), den Mac und das iPhone. Alle drei zeigen dieselbe Oberfläche: in der Mitte ein Kern aus Lichtpunkten, der zuhört, denkt und spricht und zu Hologrammen wird, ringsum Glasfenster. Hologramme zeigen nur wirkliche Werte.
+*Intelligent Operations Node.* Persönlicher Sprachassistent auf Deutsch für Mac und PC, dazu im Browser als privates Claude-Artefakt. Alle zeigen dieselbe eine Seite: in der Mitte ein Hologramm aus Lichtpunkten, das zuhört, denkt, spricht und jede genannte Sache nachbildet, ringsum Glasfelder. Gezeigt werden nur wirkliche Werte.
 
 `index.html` ist die fertige Oberfläche, gebaut aus [`quelle`](quelle). Die Apps liegen in [`nativ`](nativ/README.md). Wer womit spricht, steht in [`ABSPRACHEN.md`](ABSPRACHEN.md), Fremdes in [`LIZENZEN.md`](LIZENZEN.md).
 
 ## Bedienung
 
-Antippen oder „Hey Ion“ sagen und reden.
+Mikrofon anklicken oder „Hey Ion“ sagen und reden.
 
 - **Dazwischenreden** geht jederzeit. „Nee, das ist nicht richtig“ lässt ihn sofort verstummen, eine Ergänzung nimmt er mit auf.
 - **Mithören:** Ist er bereit, reagiert er nur auf „Hey Ion“ am Satzanfang. Alles andere wird verworfen. Das Mikrofonzeichen schaltet ihn stumm.
-- **Ein Chat**, der sich alles merkt. Fenster: Mitteilungen, Heute, Aufgaben, Termine, Kontakte, Gedächtnis, Chat, Einstellungen.
+- **Die Seite:** Chat, Kalender, Heute wichtig, Ton und Mitteilungen auf einen Blick. Erklärt Ion etwas, stehen die Stichpunkte dazu im Feld „Heute wichtig“. Einstellungen: das Reglerzeichen oben links.
 - **Tagesbericht** einmal am Tag beim ersten Öffnen: Wetter, Pläne, Offenes.
 
-Beispiele: „Ruf Papa an“, „Schreib Mama, dass ich später komme“, „Mach bei der Praxis einen Termin, Dienstag bis Donnerstag zwischen acht und zwölf“, „Neue Mails?“, „Verschieb den Zahnarzt auf Montag“, „Was ist die beste KI zum Programmieren?“, „Was kannst du?“.
+Beispiele: „Ruf Papa an“, „Schreib Mama, dass ich später komme“, „Neue Mails?“, „Verschieb den Zahnarzt auf Montag“, „Wie ist das Wetter?“, „Erzähl mir etwas über Indien“, „Zeig mir eine Badewanne“, „Was kannst du?“.
 
 ## Was wo geht
 
-| | Browser | Mac | iPhone |
-| --- | --- | --- | --- |
-| Anruf | mit einem Fingertipp | über iPhone oder FaceTime | ja, iOS lässt die letzte Bestätigung beim Nutzer |
-| WhatsApp, SMS | vorbereitet, ein Tipp zum Senden | ja, nach Vorlesen und Ja | vorbereitet, ein Tipp zum Senden |
-| Selbst telefonieren und Termin vereinbaren | über Lautsprecher daneben | im laufenden Anruf | über ein zweites Telefon |
-| Mail | Gmail, Microsoft 365 nur lesend | Mail-Programm | Entwurf |
-| Kalender | Google Kalender | Kalender des Geräts | Kalender des Geräts |
-| Gesundheit | Strava | über das iPhone | Apple Health, nur lesend |
-| Licht und Geräte | – | Kurzbefehl „Ion Haus“ | Apple Home |
-| Bildschirm sehen | – | nur auf Befehl | – |
-| „Hey Ion“ | solange die Seite offen ist, auch in einem anderen Tab | immer, ab der Anmeldung | immer, auch gesperrt; nach einem Neustart einmal öffnen |
-| Musik | Spotify | Spotify, Musik | Musik |
-
-Am PC gibt es Ion auch als eigenes Programm: in der Claude-App für Windows, Mac oder Linux öffnen, „Als App installieren“ wählen. Dann hat er ein eigenes Fenster, ein Zeichen in der Leiste, `Alt+Umschalt+I` von überall und eine kleine Form, die im Vordergrund bleibt („Mach dich klein“). Dieses Fenster ist bisher nur nachgestellt geprüft (`quelle/test/fenster.js`), nicht auf einem echten Windows-Rechner.
+| | Browser | Mac |
+| --- | --- | --- |
+| Anruf | mit einem Klick | über FaceTime oder ein iPhone als Leitung |
+| WhatsApp, SMS | vorbereitet, ein Klick zum Senden | ja, nach Vorlesen und Ja |
+| Selbst telefonieren und Termin vereinbaren | über Lautsprecher daneben | im laufenden Anruf |
+| Mail | Gmail, Microsoft 365 nur lesend | Mail-Programm |
+| Kalender | Google Kalender | Kalender des Geräts |
+| Training und Schlaf | Strava, athletedata | – |
+| Licht und Geräte | – | Kurzbefehl „Ion Haus“ |
+| Bildschirm sehen und bedienen | – | nur auf Befehl |
+| „Hey Ion“ | solange die Seite offen ist, auch in einem anderen Tab | immer, ab der Anmeldung |
+| Musik | Spotify | Spotify, Musik |
 
 Was fehlt, sagt Ion selbst, samt dem, was es bräuchte.
 
@@ -52,6 +50,6 @@ python3 quelle/stimme/hole.py       # lädt und baut die Stimme (rund 88 MB, geh
 python3 quelle/gehoer/hole.py       # lädt und packt das deutsche Gehör (rund 60 MB, gehört nicht ins Repo)
 ```
 
-- Speicher: `data/users/<id>/lists/<liste>` in der Artefakt-Datenbank, in den Apps auf dem Gerät, sonst `localStorage`.
+- Speicher: `data/users/<id>/lists/<liste>` in der Artefakt-Datenbank, in den Apps auf dem Rechner, sonst `localStorage`.
 - Fähigkeiten des Artefakts: `sample` (Bilder, Websuche), `mcp`, `db`, `user`, `tts`, `speech`, `dictation`, `microphone`, `downloads`, `ui`.
 - Ein vidIQ-Abruf für TikTok kostet Credits. Ion fragt vorher.

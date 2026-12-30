@@ -24,7 +24,6 @@ const app = opt => {
   const gilt = s => { if (!mac.sitzung || s !== mac.sitzung) nein('abgebrochen', 'Die Übernahme ist beendet.') };
   const steuern = {
     'steuern.stand': () => ({ ...recht, laeuft: !!mac.sitzung, ...(!recht.bedienung ? { fehlt: 'Bedienen darf ich andere Programme erst, wenn Sie es erlauben: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort Ion einschalten.' } : !recht.bildschirm ? { fehlt: 'Den Bildschirm darf ich noch nicht sehen. Bitte erlauben Sie es in den Systemeinstellungen unter Datenschutz & Sicherheit, Bildschirmaufnahme, und starten Sie mich dann neu.' } : {}) }),
-    'steuern.erlauben': () => steuern['steuern.stand'](),
     'steuern.sehen': async a => { if (a.neu) mac.sitzung = 's' + ++mac.zahl; else gilt(a.sitzung); const sitzung = mac.sitzung; await ruhe(self.traege || 0); return { sitzung, programm: mac.programm, ...(mac.gesperrt ? { gesperrt: mac.gesperrt } : { titel: mac.titel, adresse: mac.adresse, breite: 1280, hoehe: 800, elemente: mac.elemente, ...(a.bild === false ? {} : { bild: PUNKT }) }) } },
     'steuern.tu': async a => {
       gilt(a.sitzung); const e = mac.elemente.find(e => e.nr === a.nr); if (a.nr != null && !e) nein('nicht_da', 'Dieses Element gibt es nicht mehr.');
