@@ -1,9 +1,10 @@
 /* Auge: rechnet im Hintergrund auf diesem Gerät, kein Bild verlässt es. Aus einem beliebigen Bild wird eine Gestalt für den Schwarm.
-   herein   laden {wo}                 Bausteine holen, prüfen, behalten
-            bild {id,bild,n}           bild: Blob oder ImageBitmap, n: Zahl der Punkte
+   herein   laden {wo,jeder}           Bausteine holen, prüfen, behalten; jeder: auch ein nachgeahmter Grafikchip ist recht (nur zum Prüfen)
+            bild {id,bild,n,kasten}    bild: Blob oder ImageBitmap, n: Zahl der Punkte, kasten: wo die Sache sitzt [links,oben,rechts,unten], Anteile 0 bis 1
             netz {id,teile,n}          volles 3D: Dreiecksnetz abtasten
             halt {id}                  dieses Ergebnis wird nicht mehr gebraucht
-   heraus   stand {da,ganz} · bereit {womit} · schritt {id,was} · gestalt {id,g,mass,art,zeit} · fehler {id?,text} */
+            streng (bei bild): Wird es nicht sauber, kommt keine Gestalt, sondern unsauber {id,guete}
+   heraus   stand {da,ganz} · bereit {womit} · schritt {id,was} · gestalt {id,g,mass,sorte,guete,schnitt,zeit} · fehler {id?,text} */
 import * as ort from './ort.js';
 /*GESTALT*/
 const melde = (art, o = {}, t = []) => postMessage({ art, ...o }, t), weg = new Set();
@@ -11,7 +12,7 @@ let teile = null, womit = '', S = {}, reihe = Promise.resolve();
 
 /* ---------- Laden: jeder Baustein liegt unter seiner Prüfsumme im Lager ---------- */
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-async function laden(wo) {
+async function laden(wo, jeder) {
   const inhalt = await fetch(wo + 'inhalt.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error('Das Auge fehlt'); return r.json() });
   const L = await caches.open('leo-auge').catch(() => null), fach = t => new URL('/leo-auge/' + t.sha256, location.origin === 'null' ? 'https://leo.invalid' : location.origin).href, soll = new Set(inhalt.teile.map(fach));
   for (const q of await L?.keys().catch(() => []) || []) if (!soll.has(q.url)) await L.delete(q).catch(() => { });
@@ -30,13 +31,17 @@ async function laden(wo) {
   }));
   ort.env.wasm.wasmBinary = B['ort.wasm']; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) >> 1)) : 1; ort.env.logLevel = 'error';
   let chip = null; try { chip = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }) } catch { }
-  if (chip?.info?.isFallbackAdapter || chip?.isFallbackAdapter) chip = null;
+  if (!jeder && (chip?.info?.isFallbackAdapter || chip?.isFallbackAdapter)) chip = null;
   const auf = async p => { const s = {}; for (const n of ['frei', 'tiefe']) s[n] = await ort.InferenceSession.create(B[n + '.wasm'], { executionProviders: p, graphOptimizationLevel: 'all' }); return s };
   try { if (!chip) throw 0; S = await auf(['webgpu', 'wasm']); womit = 'webgpu'; await probe() } catch (e) { if (chip) console.warn('Auge ohne Grafikchip: ' + (e.message || e)); S = await auf(['wasm']); womit = 'wasm' }
   teile = 1; melde('bereit', { womit })
 }
 /* ein leerer Durchgang: Der erste ist immer der langsamste und zeigt, ob der Chip richtig rechnet */
-async function probe() { const n = leinwand(64, 64); n[1].fillStyle = '#fff'; n[1].fillRect(16, 16, 32, 32); const a = await rechne('frei', n[0], 320, 320, 1); if (!(a.max > a.min)) throw Error('falsches Ergebnis'); await rechne('tiefe', n[0], 252, 252) }
+async function probe() {
+  const n = leinwand(320, 320), x = n[1]; x.fillStyle = '#3b6ea5'; x.fillRect(0, 0, 320, 320); x.fillStyle = '#e8b23a'; x.beginPath(); x.arc(160, 160, 80, 0, 7); x.fill();
+  await rechne('frei', n[0], 320, 320, 1); const t = performance.now(), a = await rechne('frei', n[0], 320, 320, 1), dauer = performance.now() - t, m = (a.max + a.min) / 2, b = await rechne('tiefe', n[0], 518, 518);
+  if (!(a.v[160 * 320 + 160] > m && a.v[9 * 320 + 9] < m && b.max > b.min)) throw Error('falsches Ergebnis'); if (dauer > 2500) throw Error('zu langsam')
+}
 
 /* ---------- Rechnen ---------- */
 const leinwand = (w, h) => { const c = new OffscreenCanvas(w, h); return [c, c.getContext('2d', { willReadFrequently: true })] };
@@ -53,36 +58,61 @@ function dehnen({ v, w, h }, W, H) { const o = new Float32Array(W * H); for (let
 const tiefenmass = (w, h) => { const l = womit === 'webgpu' ? 518 : 322, s = l / Math.max(w, h), r = v => Math.max(14, Math.round(v * s / 14) * 14); return [r(w), r(h)] };
 async function tiefe(bild) { const [w, h] = tiefenmass(bild.width, bild.height); return dehnen(await rechne('tiefe', bild, w, h), bild.width, bild.height) }
 
-/* Freistellen. Bilder mit durchsichtigem Grund gelten schon als freigestellt. Ergibt sich kein klarer Gegenstand, etwa bei einer Landschaft, zählt alles, was nicht weit hinten liegt. */
-async function freistellen(quelle) {
-  const b = quelle instanceof Blob ? await createImageBitmap(quelle, { imageOrientation: 'from-image' }) : quelle, s = Math.min(1, 640 / Math.max(b.width, b.height)), w = Math.max(8, Math.round(b.width * s)), h = Math.max(8, Math.round(b.height * s)), [c, x] = leinwand(w, h);
-  x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, w, h); b.close?.(); const D = x.getImageData(0, 0, w, h), n = w * h; let leer = 0, art = 'gegenstand', d = null; for (let i = 3; i < D.data.length; i += 4) if (D.data[i] < 128) leer++;
+/* Den groben Umriss an die echten Kanten des Bildes legen (geführter Filter über die drei Farben): Streben, Ohren und Räder werden scharf statt rundgelutscht */
+function anlegen(g, D, w, h, r, eps = 4e-4) {
+  const n = w * h, neu = () => new Float32Array(n), zeile = new Float64Array(Math.max(w, h) + 1);
+  const mittel = q => { const a = neu(), o = neu(); for (let y = 0; y < h; y++) { const k = y * w; for (let x = 0; x < w; x++) zeile[x + 1] = zeile[x] + q[k + x]; for (let x = 0; x < w; x++) { const l = x > r ? x - r : 0, e = x + r < w ? x + r + 1 : w; a[k + x] = (zeile[e] - zeile[l]) / (e - l) } } for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) zeile[y + 1] = zeile[y] + a[y * w + x]; for (let y = 0; y < h; y++) { const l = y > r ? y - r : 0, e = y + r < h ? y + r + 1 : h; o[y * w + x] = (zeile[e] - zeile[l]) / (e - l) } } return o };
+  const I = [0, 1, 2].map(c => { const o = neu(); for (let i = 0; i < n; i++) o[i] = D[i * 4 + c] / 255; return o }), mal = (a, b) => { const o = neu(); for (let i = 0; i < n; i++) o[i] = a[i] * b[i]; return o };
+  const m = I.map(mittel), mp = mittel(g), ip = I.map(c => mittel(mal(c, g))), P = [[0, 0], [0, 1], [0, 2], [1, 1], [1, 2], [2, 2]].map(([a, b]) => mittel(mal(I[a], I[b]))), A = [neu(), neu(), neu()], B = neu();
+  for (let i = 0; i < n; i++) {
+    const [x, y, z] = [m[0][i], m[1][i], m[2][i]], a = P[0][i] - x * x + eps, b = P[1][i] - x * y, c = P[2][i] - x * z, d = P[3][i] - y * y + eps, e = P[4][i] - y * z, f = P[5][i] - z * z + eps, u = ip[0][i] - x * mp[i], v = ip[1][i] - y * mp[i], q = ip[2][i] - z * mp[i];
+    const k = d * f - e * e, l = c * e - b * f, o = b * e - c * d, t = 1 / (a * k + b * l + c * o); A[0][i] = (k * u + l * v + o * q) * t; A[1][i] = (l * u + (a * f - c * c) * v + (b * c - a * e) * q) * t; A[2][i] = (o * u + (b * c - a * e) * v + (a * d - b * b) * q) * t; B[i] = mp[i] - A[0][i] * x - A[1][i] * y - A[2][i] * z
+  }
+  const a = A.map(mittel), b = mittel(B), o = neu(); for (let i = 0; i < n; i++) o[i] = Math.min(1, Math.max(0, a[0][i] * I[0][i] + a[1][i] * I[1][i] + a[2][i] * I[2][i] + b[i])); return o
+}
+/* Freistellen. Bilder mit durchsichtigem Grund gelten schon als freigestellt. Ergibt sich kein klarer Gegenstand, etwa bei einer Landschaft, zählt alles, was nicht weit hinten liegt.
+   guete sagt, wie sauber es wurde: weich (wie breit der unentschiedene Saum ist, in Punkten), rand (wie viel der Sache am Bildrand abgeschnitten ist), stuecke, klein (Punkte der längsten Seite im Original), mangel (Satz oder leer), zweifel (lieber noch einmal hinsehen) */
+async function freistellen(quelle, kasten) {
+  const b = quelle instanceof Blob ? await createImageBitmap(quelle, { imageOrientation: 'from-image' }) : quelle; let X = 0, Y = 0, W = b.width, H = b.height, seiten = [1, 1, 1, 1];
+  if (kasten?.length === 4 && kasten.every(isFinite)) {
+    const [l, o, r, u] = kasten.map(v => Math.min(1, Math.max(0, v))), m = .07 * Math.max((r - l) * W, (u - o) * H), x0 = Math.max(0, l * W - m), y0 = Math.max(0, o * H - m), x1 = Math.min(W, r * W + m), y1 = Math.min(H, u * H + m);
+    if (x1 - x0 > 60 && y1 - y0 > 60) { seiten = [x0 < 2, y0 < 2, x1 > W - 2, y1 > H - 2].map(Number); X = x0; Y = y0; W = x1 - x0; H = y1 - y0 }
+  }
+  /* Kleine Vorlagen werden vergrößert, sonst sieht man ihre Bildzeilen im Schwarm */ const s = Math.min(2.6, 720 / Math.max(W, H)), w = Math.max(8, Math.round(W * s)), h = Math.max(8, Math.round(H * s)), [c, x] = leinwand(w, h);
+  x.imageSmoothingQuality = 'high'; x.drawImage(b, X, Y, W, H, 0, 0, w, h); b.close?.(); const D = x.getImageData(0, 0, w, h), n = w * h; let leer = 0, sorte = 'gegenstand', d = null, weich = 0, stuecke = 1; for (let i = 3; i < D.data.length; i += 4) if (D.data[i] < 128) leer++;
   if (leer < n * .02) {
-    const m = await rechne('frei', c, 320, 320, 1), g = dehnen(m, w, h), k = m.max - m.min || 1; let da = 0; for (let i = 0; i < n; i++) { g[i] = Math.min(1, Math.max(0, (g[i] - m.min) / k)); if (g[i] > .5) da++ }
-    if (m.max < .3 || da < n * .02) { art = 'szene'; d = await tiefe(c); let a = 1 / 0, e = -1 / 0; for (const v of d) { if (v < a) a = v; if (v > e) e = v } for (let i = 0; i < n; i++) g[i] = (d[i] - a) / (e - a || 1) > .08 ? 1 : 0 }
-    else haupt(g, w, h);
+    const m = await rechne('frei', c, 320, 320, 1); let g = dehnen(m, w, h); const k = m.max - m.min || 1; let da = 0, halb = 0; for (let i = 0; i < n; i++) { const v = g[i] = Math.min(1, Math.max(0, (g[i] - m.min) / k)); if (v > .5) da++; if (v > .2 && v < .8) halb++ }
+    if (m.max < .3 || da < n * .02) { sorte = 'szene'; d = await tiefe(c); let a = 1 / 0, e = -1 / 0; for (const v of d) { if (v < a) a = v; if (v > e) e = v } for (let i = 0; i < n; i++) g[i] = (d[i] - a) / (e - a || 1) > .08 ? 1 : 0 }
+    else { let um = 0; for (let y = 1; y < h - 1; y++) for (let q = 1; q < w - 1; q++) { const i = y * w + q; if (g[i] > .5 && (g[i - 1] <= .5 || g[i + 1] <= .5 || g[i - w] <= .5 || g[i + w] <= .5)) um++ } weich = halb / (um || 1) * 720 / Math.max(w, h); g = anlegen(g, D.data, w, h, Math.max(2, Math.round(Math.max(w, h) / 100))); stuecke = haupt(g, w, h); /* der Saum wird schmal, Schleier fallen weg */ for (let i = 0; i < n; i++) { const v = Math.min(1, Math.max(0, (g[i] - .38) / .3)); g[i] = v * v * (3 - 2 * v) } }
     for (let i = 0; i < n; i++) D.data[i * 4 + 3] = 255 * g[i]
   }
-  let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) if (D.data[(y * w + q) * 4 + 3] > 127) { if (q < x0) x0 = q; if (q > x1) x1 = q; if (y < y0) y0 = y; if (y > y1) y1 = y }
-  if (x1 - x0 < 6 || y1 - y0 < 6) throw Error('Auf dem Bild ist kein Gegenstand zu erkennen'); x0 = Math.max(0, x0 - 4); y0 = Math.max(0, y0 - 4); x1 = Math.min(w - 1, x1 + 4); y1 = Math.min(h - 1, y1 + 4); x.putImageData(D, 0, 0); return { bild: x.getImageData(x0, y0, x1 - x0 + 1, y1 - y0 + 1), art }
+  let x0 = w, y0 = h, x1 = -1, y1 = -1; const an = [0, 0, 0, 0]; for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) if (D.data[(y * w + q) * 4 + 3] > 127) { if (q < x0) x0 = q; if (q > x1) x1 = q; if (y < y0) y0 = y; if (y > y1) y1 = y; if (q < 2) an[0]++; if (y < 2) an[1]++; if (q > w - 3) an[2]++; if (y > h - 3) an[3]++ }
+  if (x1 - x0 < 6 || y1 - y0 < 6) throw Error('Auf dem Bild ist kein Gegenstand zu erkennen');
+  const breit = x1 - x0 + 1, hoch = y1 - y0 + 1, rand = Math.max(...an.map((v, i) => v / 2 / (i % 2 ? breit : hoch) * (seiten[i] ? 1 : .6))), klein = Math.round(Math.max(breit, hoch) / s), rund = v => Math.round(v * 1e3) / 1e3,
+    mangel = sorte === 'szene' ? 'es steht nicht frei' : klein < 150 ? 'es ist zu klein im Bild' : rand > .3 ? 'es ist angeschnitten' : weich > 12 ? 'der Umriss ist unklar' : stuecke > 4 ? 'es zerfällt in Teile' : '', zweifel = weich > 6 || rand > .12 || stuecke > 2;
+  x0 = Math.max(0, x0 - 4); y0 = Math.max(0, y0 - 4); x1 = Math.min(w - 1, x1 + 4); y1 = Math.min(h - 1, y1 + 4); x.putImageData(D, 0, 0); return { bild: x.getImageData(x0, y0, x1 - x0 + 1, y1 - y0 + 1), sorte, guete: { weich: rund(weich), rand: rund(rand), stuecke, klein, mangel, zweifel } }
 }
 /* lose Reste neben dem Gegenstand fallen weg: Es bleibt, was mindestens ein Achtel so groß ist wie das größte Stück */
-function haupt(g, w, h) { const n = w * h, F = new Int32Array(n), K = [0], Q = new Int32Array(n); for (let i = 0; i < n; i++) { if (g[i] < .5 || F[i]) continue; const f = K.length; let a = 0, e = 0; Q[e++] = i; F[i] = f; while (a < e) { const j = Q[a++], x = j % w; for (const k of [x ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) if (k >= 0 && k < n && !F[k] && g[k] >= .5) { F[k] = f; Q[e++] = k } } K.push(e) } const m = Math.max(...K) / 8; for (let i = 0; i < n; i++) if (F[i] && K[F[i]] < m) g[i] = 0 }
+function haupt(g, w, h) { const n = w * h, F = new Int32Array(n), K = [0], Q = new Int32Array(n); for (let i = 0; i < n; i++) { if (g[i] < .5 || F[i]) continue; const f = K.length; let a = 0, e = 0; Q[e++] = i; F[i] = f; while (a < e) { const j = Q[a++], x = j % w; for (const k of [x ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) if (k >= 0 && k < n && !F[k] && g[k] >= .5) { F[k] = f; Q[e++] = k } } K.push(e) } const m = Math.max(...K) / 8; for (let i = 0; i < n; i++) if (F[i] && K[F[i]] < m) g[i] = 0; return K.filter(v => v && v >= m).length }
 
-async function ausBild({ id, bild, n }) {
-  const t0 = performance.now(), { bild: B, art } = await freistellen(bild), t1 = performance.now(); if (weg.has(id)) return; melde('schritt', { id, was: 'frei' });
+async function ausBild({ id, bild, n, kasten, streng }) {
+  const t0 = performance.now(), { bild: B, sorte, guete } = await freistellen(bild, kasten), t1 = performance.now(); if (weg.has(id)) return; melde('schritt', { id, was: 'frei', guete });
+  if (streng && guete.mangel) { melde('unsauber', { id, guete }); return }
   /* grauer Grund: So verwirrt das alte Umfeld die Tiefe nicht */
   const [r, x] = leinwand(B.width, B.height), [c, y] = leinwand(B.width, B.height); x.putImageData(B, 0, 0); y.fillStyle = '#808080'; y.fillRect(0, 0, c.width, c.height); y.drawImage(r, 0, 0);
   let d; try { d = await tiefe(c); const q = []; for (let i = 0; i < d.length; i += 3) if (B.data[i * 4 + 3] > 200) q.push(d[i]); q.sort((a, b) => a - b); const a = q[q.length * .005 | 0], e = q[q.length * .995 | 0]; if (!(e > a)) throw 0; d = d.map(v => Math.min(1, Math.max(0, (v - a) / (e - a)))) } catch { d = GESTALT.woelben(B) }
   const t2 = performance.now(); if (weg.has(id)) return; melde('schritt', { id, was: 'tiefe' });
-  /* flache Dinge (Bilder, Schilder) nicht aufblasen */
-  const g = GESTALT.ausBild(B, d, n, { tief: art === 'szene' ? .7 : .55 }), mass = GESTALT.rahmen(g.orte).mass;
-  melde('gestalt', { id, g, mass, art, zeit: [t1 - t0, t2 - t1, performance.now() - t2].map(Math.round) }, [g.orte.buffer, g.farben.buffer, g.normalen.buffer])
+  /* Türme und Häuser stehen gerade: Was die Kamera von unten nach oben an Schräge hineinrechnet, kommt wieder heraus. Schmales wird nicht tiefer als breit. */
+  if (sorte !== 'szene') { const w = B.width, h = B.height; let z = 0, y1 = 0, d1 = 0, yy = 0, yd = 0; for (let i = 0; i < d.length; i += 2) if (B.data[i * 4 + 3] > 200) { const y = (i / w | 0) / h; z++; y1 += y; d1 += d[i]; yy += y * y; yd += y * d[i] } const s = (yd - y1 * d1 / z) / (yy - y1 * y1 / z || 1), m = y1 / z; for (let i = 0; i < d.length; i++) d[i] -= .9 * s * ((i / w | 0) / h - m) }
+  const g = GESTALT.ausBild(B, d, n, { tief: sorte === 'szene' ? .7 : Math.min(.55, .9 * Math.min(B.width, B.height) / Math.max(B.width, B.height)) }), mass = GESTALT.rahmen(g.orte).mass;
+  /* der Ausschnitt auf Schwarz, damit Claude das Ergebnis beurteilen kann */
+  const [v, z] = leinwand(...[B.width, B.height].map(q => Math.max(1, Math.round(q * Math.min(1, 512 / Math.max(B.width, B.height)))))); z.fillStyle = '#000'; z.fillRect(0, 0, v.width, v.height); z.drawImage(r, 0, 0, v.width, v.height);
+  melde('gestalt', { id, g, mass, sorte, guete, schnitt: await v.convertToBlob({ type: 'image/jpeg', quality: .85 }), zeit: [t1 - t0, t2 - t1, performance.now() - t2].map(Math.round) }, [g.orte.buffer, g.farben.buffer, g.normalen.buffer])
 }
 
 onmessage = ({ data: d }) => {
   if (d.art === 'halt') { weg.add(d.id); return }
-  if (d.art === 'laden') { laden(d.wo).catch(e => melde('fehler', { text: e.message || String(e) })); return }
-  const f = d.art === 'bild' ? ausBild : ({ id, teile, n }) => { const g = GESTALT.ausNetz(teile, n); melde('gestalt', { id, g, mass: GESTALT.rahmen(g.orte).mass, art: 'netz', zeit: [] }, [g.orte.buffer, g.farben.buffer, g.normalen.buffer]) };
+  if (d.art === 'laden') { laden(d.wo, d.jeder).catch(e => melde('fehler', { text: e.message || String(e) })); return }
+  const f = d.art === 'bild' ? ausBild : ({ id, teile, n }) => { const g = GESTALT.ausNetz(teile, n); melde('gestalt', { id, g, mass: GESTALT.rahmen(g.orte).mass, sorte: 'netz', guete: { mangel: '' }, zeit: [] }, [g.orte.buffer, g.farben.buffer, g.normalen.buffer]) };
   reihe = reihe.then(() => weg.has(d.id) ? 0 : f(d)).catch(e => melde('fehler', { id: d.id, text: e.message || String(e) })).then(() => weg.delete(d.id))
 };
