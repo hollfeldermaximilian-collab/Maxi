@@ -94,7 +94,7 @@ const speicherLeeren=async()=>{for(const k in LISTEN)if(!/^(?:chat|protokoll|ein
 function neuesGespraech(){setzFrei(false);halt();dialog=null;zuletzt=null;entwurf=null;offeneFrage=null;letzterRuf=null;erwaehnt=null;geb=null;gelesen=null;letztePerson=null;spaeter=null;zuege=[];tat();$('log').replaceChildren();tippe(false);geh('zentrale')}
 
 /* Protokoll: Zeit, was, Art, Ergebnis. Ein Schlüssel k hält mehrere Stände derselben Sache auf einer Zeile. */
-const notiere=(x,a='',s='',k)=>protokoll.merke({t:Date.now(),x,...(a?{a}:{}),...(s?{s}:{}),...(k?{k}:{})});
+const notiere=(x,a='',s='',k,m)=>protokoll.merke({t:Date.now(),x,...(a?{a}:{}),...(s?{s}:{}),...(k?{k}:{}),...(m?{m}:{})});
 const protokollListe=(anzahl=80)=>{const a=protokoll.zeilen();if(a.length<anzahl)protokoll.mehr();return a.slice(-anzahl).reverse().map(z=>({zeit:z.t,text:z.x,art:z.a||'',stand:z.s||''}))};
 
 /* Freigaben: Der Befehl des Nutzers ist immer Voraussetzung. „befehl“ führt ihn sofort aus, „fragen“ wartet auf ein Ja, „nie“ lässt es. */

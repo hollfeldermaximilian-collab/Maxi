@@ -603,7 +603,7 @@ const speicherLeeren=async()=>{for(const k in LISTEN)if(!/^(?:chat|protokoll|ein
 function neuesGespraech(){setzFrei(false);halt();dialog=null;zuletzt=null;entwurf=null;offeneFrage=null;letzterRuf=null;erwaehnt=null;geb=null;gelesen=null;letztePerson=null;spaeter=null;zuege=[];tat();$('log').replaceChildren();tippe(false);geh('zentrale')}
 
 /* Protokoll: Zeit, was, Art, Ergebnis. Ein Schlüssel k hält mehrere Stände derselben Sache auf einer Zeile. */
-const notiere=(x,a='',s='',k)=>protokoll.merke({t:Date.now(),x,...(a?{a}:{}),...(s?{s}:{}),...(k?{k}:{})});
+const notiere=(x,a='',s='',k,m)=>protokoll.merke({t:Date.now(),x,...(a?{a}:{}),...(s?{s}:{}),...(k?{k}:{}),...(m?{m}:{})});
 const protokollListe=(anzahl=80)=>{const a=protokoll.zeilen();if(a.length<anzahl)protokoll.mehr();return a.slice(-anzahl).reverse().map(z=>({zeit:z.t,text:z.x,art:z.a||'',stand:z.s||''}))};
 
 /* Freigaben: Der Befehl des Nutzers ist immer Voraussetzung. „befehl“ führt ihn sofort aus, „fragen“ wartet auf ein Ja, „nie“ lässt es. */
@@ -3946,18 +3946,18 @@ async function holoBaue(a,{laut,sig,wunsch='',ab=0}={}){const h=HOLO,n=nr,name=g
  const fehlt=FUND.warum();if(fehlt){h.sache={nr:n,form:''};if(laut)holoSag(`${was} zeige ich dir gern, aber ${fehlt}.`,n);return raus(fehlt)}
  const c=h.bau=new AbortController,meins=()=>h.bau===c&&!c.signal.aborted,ende=()=>raus('abgebrochen');sig?.addEventListener('abort',()=>c.abort(),{once:true});
  if(!bleibt&&!holo('wirbel',{},1)){fertig();return raus('dafür ist gerade kein Platz')}h.sache={nr:n,form:bleibt?'ding':'wirbel'};h.baut=was;h.aktiv=Date.now();
- let F=null,grund='',stoert='',foto=null;try{F=await FUND.suche(a.bauen,{wunsch,sig:c.signal});if(!meins())return ende();
+ let F=null,grund='',stoert='',foto=null;const t1=Date.now(),mess=()=>[...(F?.mess||[]),`zusammen ${((Date.now()-t1)/1e3).toFixed(1)} s`,AUGE.womit].filter(Boolean).join(' · ');try{F=await FUND.suche(a.bauen,{wunsch,sig:c.signal});if(!meins())return ende();
   if(F.ort&&landBei(F.ort)){fertig();const d={ort:name,lage:F.ort};if(holo('land',d,1)){h.sache={nr:n,form:'land'};h.letzte={form:'land',daten:d,zeit:Date.now()};return{gut:true,name:holoName()}}}
   if(F.nichts){nichts.set(a.bauen,1);if(nichts.size>200)nichts.delete(nichts.keys().next().value)}
   /* Das echte Foto kommt zuerst, oben rechts. Das Hologramm formt sich danach. */
   if(F.foto)foto=BILDER.foto(F.foto,was);grund=F.grund||'keine Aufnahme zeigt es ganz und frei';
   const t0=Date.now();for(let i=ab;;i++){if(i>=F.L.length&&(Date.now()-t0>4e4||!await FUND.mehr(F,c.signal)||i>=F.L.length))break;if(!meins())return ende();const r=await FUND.form(F,i,c.signal);if(!meins())return ende();if(r.grund){grund=r.grund;notiere('Hologramm: '+was,'Hologramm',`Bild ${i+1} taugt nicht: ${grund}`);continue}
    const v=F.L[i].v,d={name,bauen:a.bauen,wunsch,gestalt:r.g,nummer:i,foto:F.foto||v,seite:v.seite,wo:v.wo,ganz:r.g};if(!holo('ding',d,1))return ende();h.sache={nr:n,form:'ding'};const j=h.jetzt;if(!await geformt(j))return ende();
-   const m=holoMangel(j);if(!m){fertig();steht(d);merkSache(k,d);notiere('Hologramm: '+holoName(j),'Hologramm','gelungen');return{gut:true,name:holoName(j)}}
+   const m=holoMangel(j);if(!m){fertig();steht(d);merkSache(k,d);notiere('Hologramm: '+holoName(j),'Hologramm','gelungen',0,mess());return{gut:true,name:holoName(j)}}
    grund=m;notiere('Hologramm: '+was,'Hologramm','misslungen: '+m);holo('wirbel',{},1)}}
- catch(e){if(!meins())return ende();grund=stoert=FUND.warum()||(e?.auge?e.message:'der Bilderdienst antwortet gerade nicht');notiere('Hologramm: '+was,'Hologramm','abgebrochen: '+String(e?.message||e).slice(0,160))}
+ catch(e){if(!meins())return ende();grund=stoert=FUND.warum()||(e?.auge?e.message:'der Bilderdienst antwortet gerade nicht');notiere('Hologramm: '+was,'Hologramm','abgebrochen: '+String(e?.message||e).slice(0,160),0,mess())}
  /* gar nicht: der Kern kommt zur Ruhe, das echte Foto wird groß */
- if(!foto&&F?.foto)foto=BILDER.foto(F.foto,was);fertig();h.fehl={name:was,grund,zeit:Date.now()};if(bleibt&&h.jetzt!==bleibt)holo('ding',bleibt.daten,1);else if(!bleibt)holoWeg();h.sache={nr:n,form:bleibt?'ding':''};let da=foto&&await foto.catch(()=>false);if(!da&&!F?.nichts&&nr===n)da=await BILDER.notfoto(name);if(da)BILDER.gross();
+ if(!foto&&F?.foto)foto=BILDER.foto(F.foto,was);fertig();h.fehl={name:was,grund,zeit:Date.now()};if(!stoert)notiere('Hologramm: '+was,'Hologramm','bleibt beim Foto: '+grund,0,mess());if(bleibt&&h.jetzt!==bleibt)holo('ding',bleibt.daten,1);else if(!bleibt)holoWeg();h.sache={nr:n,form:bleibt?'ding':''};let da=foto&&await foto.catch(()=>false);if(!da&&!F?.nichts&&nr===n)da=await BILDER.notfoto(name);if(da)BILDER.gross();
  if(laut)await holoSag(da?reihum('nurfoto',[`Als Hologramm wird das nicht sauber. Hier ist dafür ein echtes Foto.`,`Sauber geformt bekomme ich das nicht, deshalb siehst du das echte Foto.`]):F?.nichts?'Das hat keine sichtbare Gestalt.':stoert?`${was} zeige ich dir gern, aber ${stoert}.`:`Davon finde ich gerade kein brauchbares Bild. Zieh mir gern ein Foto herein, dann forme ich es.`,n);return raus(grund,da)}
 /* Karten und Tafeln: Stehen die Punkte nicht, wird dieselbe Form noch einmal frisch gesetzt */
 async function holoFertig(form,daten,laut){for(let lauf=0;lauf<2;lauf++){const j=HOLO.jetzt;if(!j||!await geformt(j))return true;const m=holoMangel(j);if(!m)return true;notiere('Hologramm: '+holoName(j),'Hologramm','misslungen: '+m);if(lauf||!holo(form,daten,1)){HOLO.fehl={name:holoName(j),grund:m,zeit:Date.now()};if(laut)holoSag('Das Hologramm hat nicht funktioniert.');return false}}}
@@ -5546,20 +5546,22 @@ Antworte nur mit JSON: {"form":0,"kasten":[0,0,0,0],"foto":0,"weitere":[{"form":
  const rahmen=k=>{if(!Array.isArray(k)||k.length!==4||!k.every(v=>typeof v==='number'&&isFinite(v)))return null;const m=Math.max(...k)<=1.01&&Math.min(...k)>=0?1:100,[l,o,r,u]=k.map(v=>klemm(v/m,0,1));return r-l>.06&&u-o>.06?[l,o,r,u]:null};
  /* R sind die Bilder der ersten Runde: Die zweite nimmt, was davon übrig ist, und sucht sonst mit anderen Worten weiter */
  const REIHE=16;
- async function dienste(q,wunsch,sig,R){const mit=n=>wunsch?`${n} ${wunsch}`:n,neu=L=>L.filter(v=>!R?.alle.has(v.id));let A=R?R.rest:await adressen(mit(q),sig);if(R&&A.length<10)A=A.concat(neu(await adressen(mit(q),sig,{en:R.en&&mit(R.en)})));A=A.slice(0,REIHE+12);
+ /* wie lange jeder Schritt gedauert hat: steht im Protokoll, damit man sieht, woran es liegt */
+ const uhr=()=>{const t=performance.now();return()=>((performance.now()-t)/1e3).toFixed(1)+' s'};
+ async function dienste(q,wunsch,sig,R){const u1=uhr(),mit=n=>wunsch?`${n} ${wunsch}`:n,neu=L=>L.filter(v=>!R?.alle.has(v.id));let A=R?R.rest:await adressen(mit(q),sig);if(R&&A.length<10)A=A.concat(neu(await adressen(mit(q),sig,{en:R.en&&mit(R.en)})));A=A.slice(0,REIHE+12);const mess=[`${A.length} Adressen ${u1()}`],u2=uhr();
   /* zehn Bilder je Aufruf, beide zugleich; was fehlt, füllen die nächsten auf */
   const hole=async L=>(await Promise.all([L.slice(0,10),L.slice(10)].map((l,i)=>l.length?bilder(l).catch(e=>{if(!i)throw e;return[]}):[]))).flat();let n=REIHE,V=await hole(A.slice(0,n));abbruch(sig);if(V.length<6&&A.length>n){V=V.concat(await hole(A.slice(n)).catch(()=>[]));n=A.length;abbruch(sig)}
-  return{alle:new Set([...(R?.alle||[]),...A.map(v=>v.id)]),rest:A.slice(n),V:(await Promise.all(V.slice(0,REIHE).map(async v=>{try{return{...v,bild:await createImageBitmap(v.blob)}}catch{return null}}))).filter(Boolean)}}
- async function wahl(q,wunsch,sig,R){const{V,rest,alle}=await(mcp?dienste(q,wunsch,sig,R):wiki(q,wunsch,R));abbruch(sig);if(!V.length)return{V,rest,alle,grund:'dazu finde ich kein Bild'};
-  const t=await frage(WAHL(q,wunsch,V),{images:[await bogen(V)],signal:sig});abbruch(sig);let o=null;try{o=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}catch{}if(!o)return{V,rest,alle,grund:'die Auswahl kam nicht an'};
+  mess.push(`${V.length} Bilder ${u2()}`);return{mess,alle:new Set([...(R?.alle||[]),...A.map(v=>v.id)]),rest:A.slice(n),V:(await Promise.all(V.slice(0,REIHE).map(async v=>{try{return{...v,bild:await createImageBitmap(v.blob)}}catch{return null}}))).filter(Boolean)}}
+ async function wahl(q,wunsch,sig,R){const{V,rest,alle,mess=[]}=await(mcp?dienste(q,wunsch,sig,R):wiki(q,wunsch,R)),u=uhr();abbruch(sig);if(!V.length)return{V,rest,alle,mess,grund:'dazu finde ich kein Bild'};
+  const t=await frage(WAHL(q,wunsch,V),{images:[await bogen(V)],signal:sig});abbruch(sig);let o=null;try{o=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}catch{}mess.push(`Wahl ${o?`Bild ${o.form||0}, Foto ${o.foto||0}`:'unlesbar'} ${u()}`);if(!o)return{V,rest,alle,mess,grund:'die Auswahl kam nicht an'};
   const nr=v=>Number.isInteger(v)&&v>0&&v<=V.length?V[v-1]:null,L=[{form:o.form,kasten:o.kasten},...(Array.isArray(o.weitere)?o.weitere:[])].map(v=>({v:nr(v?.form),kasten:rahmen(v?.kasten)})).filter((v,i,a)=>v.v&&a.findIndex(w=>w.v===v.v)===i).slice(0,4),
-   ort=Array.isArray(o.ort)&&o.ort.length===2&&o.ort.every(v=>typeof v==='number'&&isFinite(v))&&Math.abs(o.ort[0])<=90&&Math.abs(o.ort[1])<=180?o.ort:null;return{V,rest,alle,en:klar(o.englisch).slice(0,60),L:ort?[]:L,foto:nr(o.foto)||L[0]?.v||null,ort,nichts:o.sichtbar===false&&!L.length,grund:L.length?'':'keine Aufnahme zeigt es ganz und frei'}}
+   ort=Array.isArray(o.ort)&&o.ort.length===2&&o.ort.every(v=>typeof v==='number'&&isFinite(v))&&Math.abs(o.ort[0])<=90&&Math.abs(o.ort[1])<=180?o.ort:null;return{V,rest,alle,mess,en:klar(o.englisch).slice(0,60),L:ort?[]:L,foto:nr(o.foto)||L[0]?.v||null,ort,nichts:o.sichtbar===false&&!L.length,grund:L.length?'':'keine Aufnahme zeigt es ganz und frei'}}
  /* dieselbe Sache wird nur einmal gesucht, auch wenn Hologramm und Bildtafel sie zugleich brauchen */
  function gefunden(q,wunsch,sig){const k=schlicht(`${q}|${wunsch}`);let e=merk.get(k);if(!e){const c=new AbortController;e={c,p:wahl(q,wunsch,c.signal),n:0};merk.set(k,e);e.p.then(r=>{e.fertig=1;if(!r.V.length||!r.L)merk.delete(k)},()=>merk.delete(k));if(merk.size>14)merk.delete(merk.keys().next().value)}
   e.n++;return new Promise((f,x)=>{const ab=()=>{x(new DOMException('Abbruch','AbortError'));if(!--e.n&&!e.fertig){e.c.abort();merk.delete(k)}};if(sig?.aborted)return ab();sig?.addEventListener('abort',ab,{once:true});e.p.then(f,x)})}
- async function suche(name,{wunsch='',sig}={}){const q=klar(name).slice(0,90),w=klar(wunsch).slice(0,120),r=await gefunden(q,w,sig);return{...r,q,w,r,L:r.L||[]}}
+ async function suche(name,{wunsch='',sig}={}){const q=klar(name).slice(0,90),w=klar(wunsch).slice(0,120),r=await gefunden(q,w,sig);return{...r,q,w,r,L:r.L||[],mess:[...(r.mess||[])]}}
  /* noch einmal suchen, wenn aus der ersten Runde nichts sauber wurde: hängt neue Bilder an F.L an und sagt, wie viele */
- async function mehr(F,sig){if(F.r.noch||F.nichts||F.ort||!F.L)return 0;F.r.noch=1;const r=await wahl(F.q,F.w,sig,F.r);F.foto||=r.foto;if(!r.L?.length)return 0;F.L.push(...r.L);return r.L.length}
+ async function mehr(F,sig){if(F.r.noch||F.nichts||F.ort||!F.L)return 0;F.r.noch=1;const r=await wahl(F.q,F.w,sig,F.r);F.foto||=r.foto;F.mess.push('zweite Runde',...(r.mess||[]));if(!r.L?.length)return 0;F.L.push(...r.L);return r.L.length}
 
  /* ---- Schwarze Balken am Rand gehören nicht zum Foto ---- */
  async function stutzen(b){const w=Math.min(320,b.width),h=Math.round(b.height*w/b.width),c=el('canvas',{width:w,height:h}).getContext('2d',{willReadFrequently:true});c.drawImage(b,0,0,w,h);const D=c.getImageData(0,0,w,h).data,schwarz=(x,y)=>{const i=(y*w+x)*4;return D[i]+D[i+1]+D[i+2]<48},voll=(n,f)=>{let s=0;for(let i=0;i<n;i++)if(f(i))s++;return s>n*.985};
@@ -5571,10 +5573,10 @@ Antworte nur mit JSON: {"form":0,"kasten":[0,0,0,0],"foto":0,"weitere":[{"form":
  /* ---- Prüfen: Ist der Ausschnitt wirklich die Sache, ganz und ohne Fremdes? ---- */
  const NOTE=n=>`Der Ausschnitt auf Schwarz soll «${klar(n).slice(0,120)}» zeigen und wird als Hologramm geformt. Gib eine Note von 1 bis 10, wie sauber er ist. 10: genau diese Sache, vollständig, scharfer Umriss, nichts Fremdes. 8: kaum sichtbare Mängel. 6: ausgefranste Kante, matschige Einzelheiten oder ein kleines fremdes Stück. 3: ein Teil fehlt, etwas Fremdes hängt daran oder steht daneben (Hand, Schrift, anderes Ding, Hintergrund). 1: etwas anderes. Zwei gleiche Sachen, wo eine verlangt ist: höchstens 5. Antworte in einer Zeile: die Zahl, dann ein Doppelpunkt und in höchstens zehn Wörtern, was am meisten stört.`;
  /* ab Note 8 ist es sauber, darunter bleibt es beim Foto. Kommt keine Note, zählt allein, was das Auge gemessen hat. */
- async function sauber(name,bild,zweifel,sig){let t='';try{t=await frage(NOTE(name),{images:[bild],signal:sig})}catch{abbruch(sig)}const m=t.match(/(?:^|\D)(10|[1-9])(?!\d)\s*(?:\/\s*10)?[\s:,.–-]*([^\n]*)/);return!m?zweifel?'ob es sauber ist, ließ sich nicht prüfen':'':+m[1]>=8?'':m[2].replace(/[.\s]+$/,'').slice(0,120)||'es ist nicht sauber'}
- /* Ausschneiden läuft voraus: Während Claude einen zweifelhaften Ausschnitt ansieht, entsteht schon der nächste */
+ async function sauber(name,bild,zweifel,sig,mess){const u=uhr();let t='';try{t=await frage(NOTE(name),{images:[bild],signal:sig})}catch{abbruch(sig)}const m=t.match(/(?:^|\D)(10|[1-9])(?!\d)\s*(?:\/\s*10)?[\s:,.–-]*([^\n]*)/);mess?.push(`Note ${m?m[1]:'keine'} ${u()}`);return!m?zweifel?'ob es sauber ist, ließ sich nicht prüfen':'':+m[1]>=8?'':m[2].replace(/[.\s]+$/,'').slice(0,120)||'es ist nicht sauber'}
+ /* Ausschneiden läuft voraus: Während Claude einen Ausschnitt ansieht, entsteht schon der nächste */
  const schneide=(F,i,sig)=>{const e=F.L[i];return e.p||=(async()=>{try{return await AUGE.gestalt((await grossVon(e.v)).blob,{kasten:e.kasten,streng:true,sig})}catch(x){e.p=null;throw x}})()};
- async function form(F,i,sig){const r=await schneide(F,i,sig);F.L[i].p=null;abbruch(sig);if(F.L[i+1]&&(r.mangel||r.guete.zweifel))schneide(F,i+1,sig).catch(()=>{});if(r.mangel)return{grund:r.mangel};const m=await sauber(F.w?`${F.q}, ${F.w}`:F.q,r.schnitt,r.guete.zweifel,sig);return m?{grund:m}:r}
+ async function form(F,i,sig){const u=uhr(),r=await schneide(F,i,sig);F.L[i].p=null;F.mess.push(`Schnitt ${u()}`);abbruch(sig);if(F.L[i+1])schneide(F,i+1,sig).catch(()=>{});if(r.mangel)return{grund:r.mangel};const m=await sauber(F.w?`${F.q}, ${F.w}`:F.q,r.schnitt,r.guete.zweifel,sig,F.mess);return m?{grund:m}:r}
  /* fürs Erklären: nur Fotos, ohne Hologramm */
  async function fotos(name,n=1){const r=await suche(name);if(!r.foto)return[];const L=[r.foto,...r.L.map(v=>v.v)].filter((v,i,a)=>a.indexOf(v)===i).slice(0,n);return Promise.all(L.map(fotoVon))}
  return{da,warum,suche,mehr,form,fotos,fotoVon,vergiss:()=>merk.clear(),hilf:{kennung,sammeln,rahmen,stutzen,bilder,adressen}}})();

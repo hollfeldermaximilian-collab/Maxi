@@ -27,18 +27,18 @@ async function holoBaue(a,{laut,sig,wunsch='',ab=0}={}){const h=HOLO,n=nr,name=g
  const fehlt=FUND.warum();if(fehlt){h.sache={nr:n,form:''};if(laut)holoSag(`${was} zeige ich dir gern, aber ${fehlt}.`,n);return raus(fehlt)}
  const c=h.bau=new AbortController,meins=()=>h.bau===c&&!c.signal.aborted,ende=()=>raus('abgebrochen');sig?.addEventListener('abort',()=>c.abort(),{once:true});
  if(!bleibt&&!holo('wirbel',{},1)){fertig();return raus('dafür ist gerade kein Platz')}h.sache={nr:n,form:bleibt?'ding':'wirbel'};h.baut=was;h.aktiv=Date.now();
- let F=null,grund='',stoert='',foto=null;try{F=await FUND.suche(a.bauen,{wunsch,sig:c.signal});if(!meins())return ende();
+ let F=null,grund='',stoert='',foto=null;const t1=Date.now(),mess=()=>[...(F?.mess||[]),`zusammen ${((Date.now()-t1)/1e3).toFixed(1)} s`,AUGE.womit].filter(Boolean).join(' · ');try{F=await FUND.suche(a.bauen,{wunsch,sig:c.signal});if(!meins())return ende();
   if(F.ort&&landBei(F.ort)){fertig();const d={ort:name,lage:F.ort};if(holo('land',d,1)){h.sache={nr:n,form:'land'};h.letzte={form:'land',daten:d,zeit:Date.now()};return{gut:true,name:holoName()}}}
   if(F.nichts){nichts.set(a.bauen,1);if(nichts.size>200)nichts.delete(nichts.keys().next().value)}
   /* Das echte Foto kommt zuerst, oben rechts. Das Hologramm formt sich danach. */
   if(F.foto)foto=BILDER.foto(F.foto,was);grund=F.grund||'keine Aufnahme zeigt es ganz und frei';
   const t0=Date.now();for(let i=ab;;i++){if(i>=F.L.length&&(Date.now()-t0>4e4||!await FUND.mehr(F,c.signal)||i>=F.L.length))break;if(!meins())return ende();const r=await FUND.form(F,i,c.signal);if(!meins())return ende();if(r.grund){grund=r.grund;notiere('Hologramm: '+was,'Hologramm',`Bild ${i+1} taugt nicht: ${grund}`);continue}
    const v=F.L[i].v,d={name,bauen:a.bauen,wunsch,gestalt:r.g,nummer:i,foto:F.foto||v,seite:v.seite,wo:v.wo,ganz:r.g};if(!holo('ding',d,1))return ende();h.sache={nr:n,form:'ding'};const j=h.jetzt;if(!await geformt(j))return ende();
-   const m=holoMangel(j);if(!m){fertig();steht(d);merkSache(k,d);notiere('Hologramm: '+holoName(j),'Hologramm','gelungen');return{gut:true,name:holoName(j)}}
+   const m=holoMangel(j);if(!m){fertig();steht(d);merkSache(k,d);notiere('Hologramm: '+holoName(j),'Hologramm','gelungen',0,mess());return{gut:true,name:holoName(j)}}
    grund=m;notiere('Hologramm: '+was,'Hologramm','misslungen: '+m);holo('wirbel',{},1)}}
- catch(e){if(!meins())return ende();grund=stoert=FUND.warum()||(e?.auge?e.message:'der Bilderdienst antwortet gerade nicht');notiere('Hologramm: '+was,'Hologramm','abgebrochen: '+String(e?.message||e).slice(0,160))}
+ catch(e){if(!meins())return ende();grund=stoert=FUND.warum()||(e?.auge?e.message:'der Bilderdienst antwortet gerade nicht');notiere('Hologramm: '+was,'Hologramm','abgebrochen: '+String(e?.message||e).slice(0,160),0,mess())}
  /* gar nicht: der Kern kommt zur Ruhe, das echte Foto wird groß */
- if(!foto&&F?.foto)foto=BILDER.foto(F.foto,was);fertig();h.fehl={name:was,grund,zeit:Date.now()};if(bleibt&&h.jetzt!==bleibt)holo('ding',bleibt.daten,1);else if(!bleibt)holoWeg();h.sache={nr:n,form:bleibt?'ding':''};let da=foto&&await foto.catch(()=>false);if(!da&&!F?.nichts&&nr===n)da=await BILDER.notfoto(name);if(da)BILDER.gross();
+ if(!foto&&F?.foto)foto=BILDER.foto(F.foto,was);fertig();h.fehl={name:was,grund,zeit:Date.now()};if(!stoert)notiere('Hologramm: '+was,'Hologramm','bleibt beim Foto: '+grund,0,mess());if(bleibt&&h.jetzt!==bleibt)holo('ding',bleibt.daten,1);else if(!bleibt)holoWeg();h.sache={nr:n,form:bleibt?'ding':''};let da=foto&&await foto.catch(()=>false);if(!da&&!F?.nichts&&nr===n)da=await BILDER.notfoto(name);if(da)BILDER.gross();
  if(laut)await holoSag(da?reihum('nurfoto',[`Als Hologramm wird das nicht sauber. Hier ist dafür ein echtes Foto.`,`Sauber geformt bekomme ich das nicht, deshalb siehst du das echte Foto.`]):F?.nichts?'Das hat keine sichtbare Gestalt.':stoert?`${was} zeige ich dir gern, aber ${stoert}.`:`Davon finde ich gerade kein brauchbares Bild. Zieh mir gern ein Foto herein, dann forme ich es.`,n);return raus(grund,da)}
 /* Karten und Tafeln: Stehen die Punkte nicht, wird dieselbe Form noch einmal frisch gesetzt */
 async function holoFertig(form,daten,laut){for(let lauf=0;lauf<2;lauf++){const j=HOLO.jetzt;if(!j||!await geformt(j))return true;const m=holoMangel(j);if(!m)return true;notiere('Hologramm: '+holoName(j),'Hologramm','misslungen: '+m);if(lauf||!holo(form,daten,1)){HOLO.fehl={name:holoName(j),grund:m,zeit:Date.now()};if(laut)holoSag('Das Hologramm hat nicht funktioniert.');return false}}}
