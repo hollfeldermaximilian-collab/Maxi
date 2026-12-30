@@ -133,7 +133,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
   kontakte:['akte','Kontakte','Damit „Ruf Mama an“ die richtige Nummer findet.'],
   gesundheit:['herz','Gesundheit','Schritte, Training, Schlaf und Ruhepuls. Ich lese nur. Was für eine Antwort nötig ist, geht dabei an Claude.'],
   bildschirm:['bild','Bildschirm','Damit ich auf Ihr Wort hinsehe. Nie von selbst, und Sie sehen es jedes Mal. macOS verlangt danach einen Neustart von mir.'],
-  bedienung:['tastatur','Bedienungshilfe','Damit ich auf Ihr Wort Fenster anordne und eine WhatsApp nicht nur aufsetze, sondern auch abschicke. Von selbst rühre ich nichts an.'],
+  bedienung:['tastatur','Bedienungshilfe','Damit ich auf Ihr Wort Fenster anordne, für Sie klicke und tippe und eine WhatsApp nicht nur aufsetze, sondern auch abschicke. Von selbst rühre ich nichts an.'],
   haus:['haus','Zuhause','Damit ich auf Ihr Wort Licht, Heizung und Szenen schalte.'],
   standort:['weg','Standort','Nur für das Wetter und auf einen Kilometer gerundet. Ohne ihn nehme ich den Ort aus den Einstellungen.']};
  async function freigeben(art){const[zeichen,titel,text]=FREI[art],spaeter=['Später',false];

@@ -28,7 +28,7 @@ final class Leitung: NSObject, NSApplicationDelegate {
         self.ion = ion
         fenster = Fenster(h)
         kuerzel = Kuerzel()
-        dienste = [Bildschirm(h, ion.freigaben), Programmdienst(h), Bediendienst(h, ordner), Postdienst(h), Musikdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h)]
+        dienste = [Bildschirm(h, ion.freigaben), Programmdienst(h), Bediendienst(h, ordner), Steuerdienst(h), Postdienst(h), Musikdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h)]
         #if PRUEFUNG
         Selbsttest.sperre(h)
         #endif

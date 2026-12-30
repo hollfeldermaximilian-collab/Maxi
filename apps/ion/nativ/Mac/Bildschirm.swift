@@ -14,12 +14,12 @@ final class Bildschirm {
         h.biete("bildschirm.sehen") { [self] _ in
             guard CGPreflightScreenCaptureAccess() else {
                 CGRequestScreenCaptureAccess()
-                throw IonFehler.nichtErlaubt("Den Bildschirm darf ich noch nicht sehen. Bitte erlauben Sie es in den Systemeinstellungen unter Datenschutz & Sicherheit, Bildschirmaufnahme, und starten Sie mich dann neu.")
+                throw IonFehler.nichtErlaubt(Self.fehlt)
             }
-            let v = vorne(), b = try await bild()
-            guard let d = NSBitmapImageRep(cgImage: b).representation(using: .jpeg, properties: [.compressionFactor: 0.74]) else { throw IonFehler.fehler("Das Bild ließ sich nicht lesen.") }
+            let v = vorne(), s = Self.schirm(Vordergrund.eins.programm?.processIdentifier), rahmen = s.map { Rahmen($0) }
+            defer { rahmen?.weg() }
             var w = Self.wert(v)
-            w["bild"] = .text("data:image/jpeg;base64," + d.base64EncodedString())
+            w["bild"] = .text(try Self.jpeg(try await Self.foto(s).bild))
             return w
         }
         // Ob schon einmal gefragt wurde, verrät das System nicht. Deshalb gilt „nein“ erst nach der ersten Frage als abgelehnt.
@@ -28,6 +28,8 @@ final class Bildschirm {
             return CGRequestScreenCaptureAccess() ? "erlaubt" : "offen"
         })
     }
+
+    static let fehlt = "Den Bildschirm darf ich noch nicht sehen. Bitte erlauben Sie es in den Systemeinstellungen unter Datenschutz & Sicherheit, Bildschirmaufnahme, und starten Sie mich dann neu."
 
     private static func wert(_ v: (programm: String, titel: String)) -> Wert { ["programm": .text(v.programm), "titel": .text(v.titel)] }
 
@@ -46,7 +48,7 @@ final class Bildschirm {
     }
 
     /// Der Bildschirm, auf dem gearbeitet wird: der mit dem vorderen Fenster, sonst der mit dem Mauszeiger.
-    private static func schirm(_ pid: pid_t?) -> NSScreen? {
+    static func schirm(_ pid: pid_t?) -> NSScreen? {
         if let pid, let l = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
            let f = l.first(where: { $0[kCGWindowOwnerPID as String] as? pid_t == pid && $0[kCGWindowLayer as String] as? Int == 0 }),
            let r = (f[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0 as CFDictionary) }), let h = NSScreen.screens.first?.frame.height {
@@ -57,18 +59,21 @@ final class Bildschirm {
         return NSScreen.screens.first { $0.frame.contains(m) } ?? NSScreen.main
     }
 
-    private func bild() async throws -> CGImage {
-        let s = Self.schirm(Vordergrund.eins.programm?.processIdentifier), nummer = s?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-        let rahmen = s.map { Rahmen($0) }
-        defer { rahmen?.weg() }
+    /// Ein Foto des Bildschirms und seine Lage auf dem Schreibtisch, gezählt von oben links. Ion selbst ist nie darauf, `ohne` lässt weitere Programme weg.
+    static func foto(_ s: NSScreen?, ohne: (SCRunningApplication) -> Bool = { _ in false }) async throws -> (bild: CGImage, rahmen: CGRect) {
+        let nummer = s?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
         let inhalt = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let d = inhalt.displays.first(where: { $0.displayID == nummer }) ?? inhalt.displays.first else { throw IonFehler.nichtDa("Ich finde keinen Bildschirm.") }
-        let ich = getpid(), filter = SCContentFilter(display: d, excludingApplications: inhalt.applications.filter { $0.processID == ich }, exceptingWindows: [])
+        let ich = getpid(), filter = SCContentFilter(display: d, excludingApplications: inhalt.applications.filter { $0.processID == ich || ohne($0) }, exceptingWindows: [])
         let k = SCStreamConfiguration(), echt = Double(max(d.width, d.height)) * Double(filter.pointPixelScale), lang = min(1568, echt), m = lang / Double(max(d.width, d.height))
         k.width = Int(Double(d.width) * m)
         k.height = Int(Double(d.height) * m)
         k.showsCursor = false
-        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: k)
+        return (try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: k), CGDisplayBounds(d.displayID))
+    }
+    static func jpeg(_ b: CGImage) throws -> String {
+        guard let d = NSBitmapImageRep(cgImage: b).representation(using: .jpeg, properties: [.compressionFactor: 0.74]) else { throw IonFehler.fehler("Das Bild ließ sich nicht lesen.") }
+        return "data:image/jpeg;base64," + d.base64EncodedString()
     }
 
     /// Zeigt, dass Ion gerade hinsieht.

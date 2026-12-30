@@ -22,6 +22,6 @@ if '--pruefe' in sys.argv:
     # Oberflaeche (test/buehne.js)
     innen += '\nObject.assign(self.__ion,{fensterZu,menue,holo,holoWeg,holoQuellen,HOLO,KERN,formSetzen,tagAnsicht,mitteilungen,toast,setz,geh,karte,neueAufgabe,fristen,WK,KK,seitenWeg,zeigTun,zeigTermine,zeigPost,zentrale,karteAus,antwortKarte});'
     # Befehle, Akte, Uebersetzer, Papier (test/faelle8.js, test/papier.js)
-    innen += '\nObject.defineProperties(self.__ion,Object.getOwnPropertyDescriptors({projekte,gewohnheiten,geheimnis,fremdBefehl,akteText,akteLesen,prioritaeten,spracheVon,landVon:reiseLand,werTippt,briefAus,betragSteht,datumSteht,pdfLesen,zugBefehl:()=>befehlDazu,dolmetschAus,werkzeuge,get dolmetsch(){return dolmetsch},set dolmetsch(v){dolmetsch=v},get papier(){return papier},set papier(v){papier=v}}));'
+    innen += '\nObject.defineProperties(self.__ion,Object.getOwnPropertyDescriptors({projekte,gewohnheiten,geheimnis,fremdBefehl,akteText,akteLesen,prioritaeten,spracheVon,landVon:reiseLand,werTippt,briefAus,betragSteht,datumSteht,pdfLesen,zugBefehl:()=>befehlDazu,dolmetschAus,werkzeuge,get dolmetsch(){return dolmetsch},set dolmetsch(v){dolmetsch=v},get papier(){return papier},set papier(v){papier=v},STEUER,get nr(){return nr}}));'
     (hier / 'test' / 'seite.html').write_text(seite(innen), encoding='utf-8')
 print(len((hier.parent / 'index.html').read_bytes()), 'Bytes')

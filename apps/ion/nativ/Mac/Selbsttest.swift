@@ -28,7 +28,7 @@ enum Selbsttest {
 
     /// Sperrt alles, was außerhalb dieses Programms etwas bewirkt.
     static func sperre(_ h: Huelle) {
-        for n in h.kann where ["telefon.", "nachricht.", "mail.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "kurzbefehl.", "anmeldung.", "musik.tu", "system.lautstaerke", "verstand.senden", "verstand.einrichten", "kopplung."].contains(where: n.hasPrefix) {
+        for n in h.kann where ["telefon.", "nachricht.", "mail.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "steuern.erlauben", "steuern.sehen", "steuern.tu", "kurzbefehl.", "anmeldung.", "musik.tu", "system.lautstaerke", "verstand.senden", "verstand.einrichten", "kopplung."].contains(where: n.hasPrefix) {
             h.biete(n) { _ in throw IonFehler.nichtErlaubt("Im Selbsttest gesperrt.") }
         }
         h.biete("verstand.vorwaermen") { _ in [:] }
@@ -82,7 +82,7 @@ enum Selbsttest {
 
             // Brücke
             let kann = (await js("return [...__ionHuelle.kann]") as? [String]) ?? []
-            let soll = ["ablage.setze", "abgleich.stand", "adresse.oeffnen", "anmeldung.start", "auftakt.lied", "bildschirm.sehen", "bildschirm.vorne", "datei.oeffnen", "datei.suchen", "erinnerungen.anlegen", "erinnerungen.erledigen", "erinnerungen.lesen", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "mail.entwurf", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "papier.lesen", "programm.fenster", "programm.offen", "programm.oeffnen", "programm.schliessen", "programm.vorn", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zwischenablage.lesen", "zwischenablage.schreiben"]
+            let soll = ["ablage.setze", "abgleich.stand", "adresse.oeffnen", "anmeldung.start", "auftakt.lied", "bildschirm.sehen", "bildschirm.vorne", "datei.oeffnen", "datei.suchen", "erinnerungen.anlegen", "erinnerungen.erledigen", "erinnerungen.lesen", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "mail.entwurf", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "papier.lesen", "programm.fenster", "programm.offen", "programm.oeffnen", "programm.schliessen", "programm.vorn", "steuern.ende", "steuern.erlauben", "steuern.sehen", "steuern.stand", "steuern.tu", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zwischenablage.lesen", "zwischenablage.schreiben"]
             punkt("Alle Aufrufe der Absprachen sind da", soll.allSatisfy(kann.contains), soll.filter { !kann.contains($0) }.joined(separator: " "))
             punkt("Home fehlt auf dem Mac", !kann.contains { $0.hasPrefix("haus.") })
             punkt("Aufruf und Antwort", (await js("const s=await __ionHuelle.tu('system.stand');return typeof s.netz==='string'&&Array.isArray(s.kopfhoerer)")) as? Bool == true)
@@ -138,6 +138,7 @@ enum Selbsttest {
             try? await Task.sleep(for: .seconds(1.5))
             await bild(l, s, "gross")
             await klicks(l, js, zahlen)
+            await steuerung(l)
             if fotos { await leihgabe(l, s, js, warte) }
 
             await papier(l)
@@ -229,6 +230,55 @@ enum Selbsttest {
         guard let zu = f.standardWindowButton(.closeButton), let rahmen = f.contentView?.superview else { return punkt("Fensterknöpfe", false) }
         let m = zu.convert(NSPoint(x: zu.bounds.midX, y: zu.bounds.midY), to: nil)
         punkt("Fensterknöpfe sitzen in der Kopfzeile und sind klickbar", rahmen.hitTest(rahmen.convert(m, from: nil)) === zu && abs(h - m.y - 41) < 3, "\(Int(m.x)), \(Int(h - m.y)) von oben")
+    }
+
+    private final class Zaehler: NSObject {
+        var zahl = 0
+        @objc func klick() { zahl += 1 }
+    }
+    /// Bildschirm bedienen, ungefährlich: den Stand lesen und, wo die Freigabe da ist, im eigenen Prüffenster klicken und tippen. Fremde Fenster fasst er nicht an, gefragt wird nichts.
+    private static func steuerung(_ l: Leitung) async {
+        let s = try? await l.ion.huelle.tu("steuern.stand"), fehlt = s?["fehlt"].alsText
+        punkt("Steuerung sagt, was erlaubt ist und was fehlt", s?["bedienung"].alsJa == Bedienung.erlaubt && s?["laeuft"].alsJa == false && (fehlt == nil) == (Bedienung.erlaubt && s?["bildschirm"].alsJa == true), fehlt ?? "alles da")
+        let z = Hand.nummer("z")
+        punkt("Tastenkürzel kennen die eingestellte Tastatur", z != nil, z.map { "z liegt auf \($0.nummer)" })
+        guard Bedienung.erlaubt else { return punkt("Klicken und Tippen nicht geprüft", true, "Die Bedienungshilfen sind hier nicht erlaubt.") }
+
+        let f = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 150), styleMask: [.titled], backing: .buffered, defer: false), zaehler = Zaehler()
+        f.title = "Prüffenster"
+        f.isReleasedWhenClosed = false
+        f.level = .floating
+        let knopf = NSButton(title: "Prüfen", target: zaehler, action: #selector(Zaehler.klick)), feld = NSTextField(frame: NSRect(x: 30, y: 30, width: 300, height: 24))
+        knopf.frame = NSRect(x: 120, y: 90, width: 120, height: 32)
+        f.contentView?.addSubview(knopf)
+        f.contentView?.addSubview(feld)
+        f.center()
+        NSApp.activate()
+        f.makeKeyAndOrderFront(nil)
+        defer { f.close() }
+        try? await Task.sleep(for: .milliseconds(700))
+        guard NSApp.isActive, f.isKeyWindow, let hoehe = NSScreen.screens.first?.frame.height else { return punkt("Klicken und Tippen nicht geprüft", true, "Das Prüffenster kam nicht nach vorn.") }
+        func mitte(_ v: NSView) -> CGPoint { let r = f.convertToScreen(v.convert(v.bounds, to: nil)); return CGPoint(x: r.midX, y: hoehe - r.midY) }
+        let w = Waechter { _ in }
+        punkt("Ein Eingriff des Nutzers würde bemerkt", w != nil)
+        defer { w?.schluss() }
+        // Sobald jemand anders vorn ist, hört die Hand auf.
+        let hand = Hand { guard NSApp.isActive, f.isVisible else { throw IonFehler.abgebrochen } }
+        do {
+            try await Task.sleep(for: .milliseconds(800))
+            try await hand.klick(mitte(knopf), .einfach)
+            try await Task.sleep(for: .milliseconds(250))
+            punkt("Klick trifft den Knopf", zaehler.zahl == 1, zaehler.zahl)
+            try await hand.klick(mitte(feld), .einfach)
+            try await hand.tippe("Grüße, 3 € und ß")
+            try await Task.sleep(for: .milliseconds(250))
+            punkt("Getipptes kommt unverändert an", feld.stringValue == "Grüße, 3 € und ß", feld.stringValue)
+            try await hand.taste(Tastendruck(zeichen: "a", [.befehl]))
+            try await hand.tippe("neu")
+            try await Task.sleep(for: .milliseconds(250))
+            punkt("Befehl A wählt alles", feld.stringValue == "neu", feld.stringValue)
+            punkt("Eigene Bewegungen gelten nicht als Eingriff", w?.ruhig == true, streng: false)
+        } catch { punkt("Klicken und Tippen", false, IonFehler.aus(error).satz, streng: false) }
     }
 
     /// Das große Fenster liegt hinter einem anderen Programm. Auf Zuruf kommt er trotzdem in die Ecke, und das Fenster bleibt, wo es ist. Nur auf GitHub, denn dafür kommt der Finder nach vorn.
