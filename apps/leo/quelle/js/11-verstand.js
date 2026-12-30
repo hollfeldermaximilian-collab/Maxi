@@ -100,6 +100,7 @@ const alsEins=(f,ohne)=>{const v=f.slice(1,-1).slice(-6).map(z=>`${z.role==='use
 async function denke(n,text,M,P,vorher,ganz,u){const da=()=>n===nr,L=laufend,bild=P?.bilder,Z=befehlDazu||(!P&&WAGNIS.test(text)?{art:'wagnis',regel:WAGNISREGEL,text}:null);befehlDazu=null;if(Z)text=Z.text;
  if(!sample)return liefere(n,ganz,(vorher?vorher+' ':'')+(bereit||!self.claude?.use?'Dafür brauche ich Claude, und das ist in dieser Ansicht nicht erreichbar. Anrufe, Nachrichten, Termine, Listen, Timer und Rechnen gehen auch so.':'Ich starte noch. Gleich noch einmal, bitte.'),M);
  const best=!P&&!Z&&(bestenfrage(text)||bestFolge(text));if(best&&!grenzen.webSearch)return liefere(n,ganz,(vorher?vorher+' ':'')+'Das beantworte ich nur mit aktuellen Vergleichen, und nachsehen kann ich gerade nicht. Aus dem Kopf wäre es geraten.',M);
+ {const o=HAKEN.ohneNetz(ganz,P);if(o)return liefere(n,ganz,(vorher?vorher+' ':'')+o,M)}
  setz('denkt');const t0=performance.now(),c=ctl=new AbortController();let fest=vorher?vorher.trim()+' ':'',alt='',ab=0,kam=false,werk=0;if(vorher)L.getan.push(vorher.trim());
  const rest=()=>{const r=alt.slice(ab);return LESBAR.test(r)?r:''},stand=()=>fest+rest(),zeig=()=>{const t=stand();if(LESBAR.test(t)){kam=true;clearTimeout(fuell);if(sprachWahl(t))M.setz(t)}};
  if(vorher)M.setz(fest);
@@ -121,7 +122,7 @@ async function denke(n,text,M,P,vorher,ganz,u){const da=()=>n===nr,L=laufend,bil
   if(best&&t){bestVor={frage:ganz,antwort:t,zeit:Date.now(),offen:/\?["“”]?$/.test(t)};const g=rangAus(r.text);if(g){const d={...g,quellen:(r.sources||[]).slice(0,5)};try{if(typeof rangKarte==='function')rangKarte(d)}catch(e){console.error(e)}holo('rang',d)}}
   if(!best&&t&&!P){const k=karteAus(r.text);if(k)try{antwortKarte(k)}catch(e){console.error(e)}}
   if(t&&!P&&funde.length)BILDER.zurSuche(text,L.gesucht||'');
-  if(t)sprachWahl(t,1);await liefere(n,ganz,(P&&t?papierNach(t,r.text,P):t)||FEHLER.empty_completion,M);zeigSysteme()}
+  if(t)sprachWahl(t,1);/* Zahlen, Tage und Termine sofort gegenrechnen; was schon gesprochen ist, wird offen berichtigt */const b=t&&!best&&(!fs||fs==='de')?HAKEN.pruefe(t,ganz):'';await liefere(n,ganz,(P&&t?papierNach(t,r.text,P):b?t+' '+b:t)||FEHLER.empty_completion,M);zeigSysteme()}
  catch(e){if(!da()||L.fertig||e.code==='cancelled')return;notiere('Frage an Claude','Störung',`${e.code||'fehler'}: ${String(e.message||'').slice(0,200)}`);if(/not_granted|sampling_disabled/.test(e.code)){sample=null;zeigSysteme()}if(/rate_limited|not_granted|session/.test(e.code||'')){setzFrei(false);einmal=0}await liefere(n,ganz,(sauber(stand()).trim()?sauber(stand()).trim()+' ':e.text&&sauber(e.text).trim()?sauber(e.text).trim()+' ':'')+fehlerSatz(e),M)}
  finally{if(da())dazu=null}}
 /* Alles Laufende endet. Was ein Werkzeug schon begonnen hat, holt niemand zurück; das Ergebnis erscheint dann als Meldung. */
@@ -144,7 +145,7 @@ function hinweis(u){const l=letzteUnterbrechung,neu=!u;u||=l&&!l.gesagt&&Date.no
  if(neu&&!u.dran)return`(Vorhin hat dich der Nutzer mitten in deiner Antwort${wo} unterbrochen. ${war} Will er, dass du weitermachst, setz genau dort fort. Geht es ihm um etwas anderes, antworte nur darauf.)`;
  return`(Der Nutzer hat dich mitten in deiner Antwort${wo} unterbrochen. ${war} Was jetzt folgt, ist sein Einwurf. Geh genau darauf ein und wiederhole nichts, was er schon gehört hat. Hat er recht, ändere dein Ergebnis wirklich, auch in Listen, Terminen und Entwürfen, und sag kurz das neue. Hat er nicht recht, sag höflich, warum. Ist von der ursprünglichen Bitte noch etwas offen und gewollt, erledige es mit.)`}
 /* „Nee, das ist nicht richtig“: still sein, fragen, zuhören */
-function nachgefragt(t){const u=unterbrich(),d=dialog;if(u)u.dran=true;frage(t,{einwurf:u,f:()=>fragText(reihum('falsch',['Was stimmt nicht?','Was genau ist falsch?','Wie ist es richtig?']),x=>{if(d?.art==='entwurf'){dialog=d;const r=dialogAntwort(x);if(r!==undefined)return r}x=ohneAnrede(x);return korrektur('nein, '+x.replace(/^(?:nein|nee|nö)[,\s]+/i,''))??bord1(klar(x),x)})})}
+function nachgefragt(t){const u=unterbrich(),d=dialog;if(u)u.dran=true;frage(t,{einwurf:u,f:()=>fragText(reihum('falsch',['Was stimmt nicht?','Was genau ist falsch?','Wie ist es richtig?']),x=>{if(u&&!d)HAKEN.falsch(x,u);if(d?.art==='entwurf'){dialog=d;const r=dialogAntwort(x);if(r!==undefined)return r}x=ohneAnrede(x);return korrektur('nein, '+x.replace(/^(?:nein|nee|nö)[,\s]+/i,''))??bord1(klar(x),x)})})}
 /* In der Runde war etwas nicht an Leo gerichtet: alles bleibt, wie es war */
 function schweigen(n,L,u){L.fertig=true;mundZu();if(u?.rest&&!u.unvollstaendig){letzteUnterbrechung=null;neueBitte(u.frage,{fertig:true});strom=mundFuer(n,neuerZug(u.frage).u);return strom.ende(u.rest)}const[b,z,t]=L.zurueck;$('log').replaceChildren(...b);zug=z;if(t&&!$('tat').firstChild){$('tat').replaceChildren(t);B.a=''}if(!b.length)geh('zentrale');setz('ruhe');nachRede(n)}
 /* Der Einwurf ist mehr als ein Halt oder ein Nicken */
@@ -164,12 +165,16 @@ function einwurfFragen(t,e){const L=laufend,s=stau,offen=wasLaeuft(),nichts=!LES
  const u=unterbrich(),f=[...(L?.danach||[]),...(nachher&&L?.wartet||[]),t].join(', ');frage(f,{einwurf:u,direkt:!!u?.unvollstaendig&&u.getan.length>0&&!dialog})}
 
 
-/* Dolmetscher: siehe 20-uebersetzer. b: die andere Sprache, ab: wer gerade dran ist */
+/* Wo 36-sprache einhakt: nur Text statt Stimme, leiser, Zeilen für die Anweisung, Gegenprobe der fertigen Antwort, laufender Auftrag für die Insel, Untertitel */
+const HAKEN={nurText:()=>false,laut:()=>1,zeilen:()=>'',pruefe:()=>'',laeuft:()=>null,falsch:()=>{},ohneNetz:()=>null,darfMit:null,ut:null};
+/* Dolmetscher: siehe 20-uebersetzer. b: die andere Sprache, ab: wer gerade dran ist, live: nur Untertitel */
 let dolmetsch=null;
 
 /* Mitschrift: hört durchgehend zu, fasst am Ende zusammen */
 let mitschrift=null;const MENDE=/[\s,.]*\b(?:(?:und )?(?:die |das |unsere )?(?:mitschrift|protokoll|aufnahme|diktat) (?:beenden|beendet|ende|stopp?en|stopp|aus|fertig)|(?:beende|stoppe?) (?:bitte )?(?:die |das )?(?:mitschrift|protokoll|aufnahme|diktat))[.!]?\s*$/i;
-function mitschriftAn(){if(!ohrDa())return'Zum Mitschreiben brauche ich das Mikrofon, und das ist in dieser Ansicht nicht frei.';mitschrift={teile:[],seit:Date.now()};setzFrei(true);insel();return'Ich schreibe mit. Ton zeichne ich nicht auf. Am Ende genügt: „Mitschrift beenden“.'}
+function mitschriftAn(allein){if(!ohrDa())return'Zum Mitschreiben brauche ich das Mikrofon, und das ist in dieser Ansicht nicht frei.';
+ /* Ein Gespräch wird nur festgehalten, wenn alle davon wissen. Das eigene Diktat braucht das nicht. */
+ if(!allein)return fragJa('Sind alle Anwesenden einverstanden, dass ich mitschreibe?',()=>{notiere('Mitschrift mit Einwilligung aller','Freigabe','bestätigt');return mitschriftAn(1)},'Dann schreibe ich nichts mit.');mitschrift={teile:[],seit:Date.now()};setzFrei(true);insel();return'Ich schreibe mit. Ton zeichne ich nicht auf. Am Ende genügt: „Mitschrift beenden“.'}
 function mitGehoert(t){const m=t.match(MENDE),x=m?t.slice(0,m.index).trim():t.trim();if(x){mitschrift.teile.push(gross(x));zeigMit()}if(m)mitschriftAus()}
 function zeigMit(live=''){if(B.s!=='gespraech'||!zug?.mit){neuerZug('');zug.mit=true}const f=mitschrift.teile.slice(-6).join('. ');zug.u.setz((f?f+'. ':'')+(live?gross(live):''));zug.u.alles();buehneM.scrollTop=1e6}
 function mitschriftAus(){if(!mitschrift)return'Es läuft keine Mitschrift.';const text=mitschrift.teile.join('.\n'),min=Math.max(1,Math.round((Date.now()-mitschrift.seit)/6e4));mitschrift=null;setzFrei(false);insel();frage2('Mitschrift beenden',async()=>{if(!text)return'Es war nichts zu hören.';

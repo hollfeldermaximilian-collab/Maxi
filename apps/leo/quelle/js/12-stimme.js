@@ -84,7 +84,7 @@ function wegFuer(sp,nicht){const darf=w=>!nicht?.has(w),de=sp==='de',g=self.spee
  if(KEHLSPR.includes(sp)){if(hofft())return null;if(kehle.stand==='bereit')return darf('eigen')&&kehleBereit(sp)?'eigen':null}
  const c=darf('claude')&&tts&&(!ttsTon||ttsTon.on)&&(de||!ttsSpr||ttsSpr.includes(sp))?'claude':null,w={geraet:g,claude:c}[de?ersatzWeg:'']||(de&&ersatzWeg&&nicht?.has(ersatzWeg)?null:g&&de&&mann()?g:c||g);
  return w==='claude'&&Date.now()<=ttsPause?de?null:g:w}
-const SELBST=/^(?:huelle|eigen)$/,eigenerMund=()=>SELBST.test(wegFuer('de')||'')||hofft()||kehle.stand==='bereit'&&!fremdeGewaehlt(),stumm=()=>!E.vorlesen||!eigenerMund()&&(ttsNein||!!ttsTon&&ttsTon.war&&!ttsTon.on);
+const SELBST=/^(?:huelle|eigen)$/,eigenerMund=()=>SELBST.test(wegFuer('de')||'')||hofft()||kehle.stand==='bereit'&&!fremdeGewaehlt(),stumm=()=>!E.vorlesen||HAKEN.nurText()||!eigenerMund()&&(ttsNein||!!ttsTon&&ttsTon.war&&!ttsTon.on);
 /* alte Werte und „tiefer“ nennen noch eine Claude-Stimme: Dann gilt die zuletzt gewählte eigene weiter */
 let ionNr=lies('ionstimme',1);const ionStimme=()=>{const m=/^ion:([123])$/.exec(E.stimme);if(m&&+m[1]!==ionNr)leg('ionstimme',ionNr=+m[1]);return ionNr};
 const stimmhoehe=()=>Math.round(Math.max(.88,Math.min(1.16,1+(E.tiefe-.75)*.3))*1e3)/1e3;
@@ -150,7 +150,7 @@ function kehleFrag(immer){if(kehle.stand!=='wartet'||/^g:/.test(E.stimme)||!imme
 addEventListener('pointerdown',e=>{if(!ac&&e.target?.closest?.('#mikro,#kern,#sprich,#bmikro,#insel'))try{tonAuf()}catch{}},{capture:true});
 /* iPhone: auch bei Stummschalter sprechen; ist das Mikrofon offen, beides zugleich */
 const tonart=an=>{if(IOS&&navigator.audioSession)try{navigator.audioSession.type=!an?'auto':'o'in B||hoert?'play-and-record':'playback'}catch{}};
-let tonw=null;function tonwerk(){tonAuf();if(tonw?.ac!==ac){const l=ac.createGain(),m=ac.createAnalyser();l.gain.value=E.lautheit;m.fftSize=1024;l.connect(m).connect(ac.destination);tonw={ac,l,m,d:new Float32Array(1024),hz:ac.sampleRate}}if(ac.state!=='running')ac.resume().catch(()=>{});return tonw}
+let tonw=null;function tonwerk(){tonAuf();if(tonw?.ac!==ac){const l=ac.createGain(),m=ac.createAnalyser();l.gain.value=E.lautheit*HAKEN.laut();m.fftSize=1024;l.connect(m).connect(ac.destination);tonw={ac,l,m,d:new Float32Array(1024),hz:ac.sampleRate}}if(ac.state!=='running')ac.resume().catch(()=>{});return tonw}
 const blende=(p,z,s)=>{const t=ac.currentTime;p.cancelScheduledValues(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(z,t+s)};
 /* Schneidet nur zwischen Sätzen: Jedes Stück bekommt eine eigene Satzmelodie, ein zerteilter Satz klingt abgehackt.
    Mitten im Satz nur, wenn sonst länger als HOECHSTENS Sekunden Stille wäre, dann am Komma, und an einem Bindewort nur im Notfall. */
@@ -221,13 +221,13 @@ function verstummt(r){clearTimeout(r.wacht);const w=r.weg;r.weg=null;if(SELBST.t
 /* ein Weg fällt aus: der Rest wird neu angesetzt, ohne ganz gehörte Sätze zu wiederholen */
 function ausweichen(r){clearTimeout(r.wacht);const l=r.zeilen.filter(z=>!z.aus);if(r.weg==='eigen')for(const z of l){const k=z.start&&z.von>=0?satzEnden(z.roh).filter(i=>z.von+i<=r.bis&&LESBAR.test(z.roh.slice(i))).at(-1):0;if(k){z.roh=z.roh.slice(k);z.von+=k;z.len-=k;z.text=sprechbar(z.roh)}}verstumme(r.weg,r);if(r.weg!=='eigen')(r.nicht??=new Set()).add(r.weg);else if((r.neu=(r.neu||0)+1)>2){r.weg=null;kehleAus('kaputt')}r.st=r.g=null;angehalten=null;r.weg=wegFuer(r.sp,r.nicht);r.dran=null;for(const z of l)z.start=0;if(l.length)sagt(r,l);else verstummt(r)}
 const haelt=new Set();
-function geraetSagt(z){const r=z.r,u=new SpeechSynthesisUtterance(z.text),v=r.sp==='de'?beste():gStimmen(r.sp)[0];if(v)u.voice=v;u.lang=v?.lang||LOKAL[r.sp]||'de-DE';u.rate=E.tempo;u.pitch=r.sp==='de'?E.tiefe:1;haelt.add(u);
+function geraetSagt(z){const r=z.r,u=new SpeechSynthesisUtterance(z.text),v=r.sp==='de'?beste():gStimmen(r.sp)[0];if(v)u.voice=v;u.lang=v?.lang||LOKAL[r.sp]||'de-DE';u.rate=E.tempo;u.volume=klemm(HAKEN.laut());u.pitch=r.sp==='de'?E.tiefe:1;haelt.add(u);
  const aus=()=>{haelt.delete(u);clearTimeout(z.wacht);if(r.weg==='geraet')zeileAus(z)};u.onstart=()=>beginnt(z);u.onboundary=e=>{if(r.nr!==nr||z.von<0)return;z.genau=true;stoss=Math.max(stoss,.35);hoerbar(r,z.von+(e.charIndex+1)/z.text.length*z.len)};u.onend=u.onerror=aus;
  speechSynthesis.speak(u);const warte=()=>{z.wacht=setTimeout(()=>{if(z.aus||r.nr!==nr)return;if(!z.start&&r.zeilen.find(q=>!q.aus)===z){speechSynthesis.cancel();verstummt(r)}else if(z.start&&performance.now()-z.start>z.text.length/6*1e3+4e3)aus();else warte()},4500)};warte()}
 
 /* ---------- Für das Dazwischenreden: absenken, anhalten, an der Stelle weiterreden, und was war schon zu hören ---------- */
 let vorige=null,angehalten=null;const gesagtes=[],hoerbar=(r,k)=>{r.bis=Math.max(r.bis,Math.min(r.voll.length,Math.ceil(k)+1));r.u.bis(k)};
-function mundLeise(an){if(rede?.weg==='huelle'&&kannHuelle('stimme.leise'))huelle.tu('stimme.leise',{an:!!an}).catch(()=>{});if(tonw)tonw.l.gain.setTargetAtTime((an?.25:1)*E.lautheit,ac.currentTime,.03)}
+function mundLeise(an){if(rede?.weg==='huelle'&&kannHuelle('stimme.leise'))huelle.tu('stimme.leise',{an:!!an||HAKEN.laut()<1}).catch(()=>{});if(tonw)tonw.l.gain.setTargetAtTime((an?.25:1)*E.lautheit*HAKEN.laut(),ac.currentTime,.03)}
 /* 0 bis 1: bei der eigenen Stimme und in der App gemessen, sonst geschätzt, weil Claude und das Gerät keinen Ton herausgeben */
 function stimmPegel(){const w=rede?.weg;if(w==='huelle')return huellPegel;if(w==='eigen'&&tonw){tonw.m.getFloatTimeDomainData(tonw.d);let q=0;for(const v of tonw.d)q+=v*v;return Math.min(1,(Math.sqrt(q/tonw.d.length)/.26)**.75)}return B.z==='spricht'?.35+stoss*.6:0}
 const gesprochen=()=>{if(rede?.weg==='eigen')takt();return{ganz:vorige?.voll||'',bis:vorige?.bis||0,satz:rede?.dran?.text||'',letzte:gesagtes.filter(([z])=>Date.now()-z<12e3)}};

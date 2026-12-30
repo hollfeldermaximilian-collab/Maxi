@@ -29,6 +29,7 @@ function insel(){ohrZeile();const i=$('insel'),n=Date.now(),t=laufende()[0];let 
  else if(dolmetsch)a=['sprache',`Deutsch, ${SPRACHEN[dolmetsch.b][0]}`,'Ende',()=>dolmetschAus()];
  else if(mitschrift)a=['notiz','Mitschrift läuft','Fertig',()=>mitschriftAus()];
  else if(t)a=['uhr',t.text==='Timer'?'':t.text,t.pausiert?'Pause':kurzZeit(t.faellig-n),()=>uhrKarte()];
+ else if(HAKEN.laeuft())a=HAKEN.laeuft();
  else if(stoppuhr.an||stoppuhr.summe)a=['uhr','Stoppuhr',kurzZeit(stoppuhr.summe+(stoppuhr.an?n-stoppuhr.an:0)-999),()=>antworte(stoppuhrTun('stand'))];
  else if(wach&&!B.ohr)a=['ohr','Hört auf „L.E.O.“','Aus',()=>{rufwortAus();toast('Rufwort ausgeschaltet')}];
  else if(E.modus!=='normal')a=['modus',MODI[E.modus][0],'Beenden',()=>{setzModus();toast('Wie gewohnt.')}];
