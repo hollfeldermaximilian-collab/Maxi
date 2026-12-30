@@ -6,7 +6,7 @@ auf('kstumm',()=>{stummSchalten(!istStumm());ohrZeile()});auf('kgross',()=>formS
 auf('sprich',anruf);auf('bmikro',anruf);auf('insel',()=>inselTun?.());
 auf('kern',e=>{if(HOLO.gezogen)return;if(e.detail)welle();taste(true)});
 auf('e-vorlesen',()=>{if(E.vorlesen)ttsNein=false;else{const r=rede;mundZu();if(B.z==='spricht'){setz('ruhe');r&&nachRede(nr)}}zeigLaut();toast(E.vorlesen?'Ich spreche.':'Ich antworte schriftlich.')},'change');auf('e-lautheit',()=>{mundLeise(false);probe()},'change');
-auf('tippen',()=>tippe(true));auf('foto',()=>$('datei').click());auf('datei',e=>{bildDatei=e.target.files[0]||null;e.target.value='';if(!bildDatei)return;tat();if(ohrDa()&&!('k'in B)){getippt=false;setzFrei(true);frage('')}else{tippe(true);toast('Bild beigefügt. Ihre Frage dazu?')}},'change');
+auf('tippen',()=>tippe(true));auf('foto',()=>$('datei').click());auf('datei',e=>{bildDatei=e.target.files[0]||null;e.target.value='';if(!bildDatei)return;FOTOS.nimm(bildDatei);tat();if(ohrDa()&&!('k'in B)){getippt=false;setzFrei(true);frage('')}else{tippe(true);toast('Bild beigefügt. Ihre Frage dazu?')}},'change');
 auf('zu',fensterZu);auf('decke',fensterZu);auf('rueck',()=>blatt('Einstellungen'));
 for(const b of document.querySelectorAll('.hand'))b.addEventListener('click',()=>{const f=b.nextElementSibling;f.hidden=!f.hidden;b.setAttribute('aria-expanded',String(!f.hidden));if(!f.hidden)f.querySelector('input,select')?.focus()});
 auf('notaus',()=>{if(E.pause){weitermachen();toast('Es geht weiter.')}else{notaus();toast('Alles angehalten')}});
