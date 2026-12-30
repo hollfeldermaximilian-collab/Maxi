@@ -12,7 +12,8 @@ function holoStand(){const h=HOLO,n=holoName(),f=h.fehl&&Date.now()-h.fehl.zeit<
 /* Sind die Punkte da, wo sie hingehören, genug, groß genug und im Bild? */
 function holoMangel(j=HOLO.jetzt){const K=KERN,Z=K.ziel;if(!j)return'es ist nichts zu sehen';if(K.form!==j.form)return'die Punkte sind nicht angekommen';let n=0,da=0,krumm=0,x0=9,x1=-9,y0=9,y1=-9;const nimm=(a,b)=>{for(let i=a;i<b;i++){const k=i*4,x=Z[k],y=Z[k+1];n++;if(!isFinite(x+y+Z[k+2]+Z[k+3])){krumm++;continue}if(Z[k+3]<.05)continue;da++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}};nimm(0,Math.min(K.n,K.RUHE));if(K.mehr)nimm(K.RUHE,K.RUHE+K.mehr);
  if(krumm>n*.01)return'ein Teil der Punkte ging verloren';if(da<n*.18)return'es sind zu wenige Punkte zu sehen';if(j.koerper){if(Math.max(x1-x0,y1-y0)<.5)return'es ist viel zu klein';if(Math.max(x1,-x0,y1,-y0)>2)return'es ragt aus dem Bild'}return''}
-const geformt=async(j,ms=4500)=>{const ab=Date.now();while(HOLO.jetzt===j&&KERN.m<.97&&Date.now()-ab<ms)await schlafe(60);return HOLO.jetzt===j};
+/* steht erst, wenn auch die obersten Punkte angekommen sind: Vorher sieht jede Form nach Wolke aus */
+const geformt=async(j,ms=6000)=>{const ab=Date.now();while(HOLO.jetzt===j&&(KERN.m<.97||KERN.morph<2.6)&&Date.now()-ab<ms)await schlafe(60);return HOLO.jetzt===j};
 /* sagt es, sobald Leo ausgeredet hat. Hat der Nutzer inzwischen etwas anderes gefragt, bleibt er still. Das Hologramm bleibt dabei stehen. */
 async function holoSag(t,n=nr){for(let i=0;i<260&&nr===n&&(/spricht|denkt/.test(B.z)||live.trim());i++)await schlafe(60);if(nr!==n||!holoDarf())return false;/* eine offene Rückfrage redet das Hologramm nicht weg */if(dialog)return true;const h=HOLO,s=h.sache;antworte(t);h.zug=zug;h.basis=h.davor;h.wort=t;h.fest=true;h.sache={...s,nr};h.aktiv=Date.now();return true}
 
