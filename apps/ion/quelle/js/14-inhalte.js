@@ -15,6 +15,7 @@ const SAGEN=[['Menschen',['Ruf Papa an','Schreib Mama, dass ich später komme','
 ['Wissen',['Wie wird das Wetter morgen?','Was gibt es für Nachrichten?','Was sind 17 Prozent von 349?','Wie spät ist es in Tokio?','Schau dir das an','Lies diesen Brief','Erklär mir einfach, wie eine Wärmepumpe funktioniert','Welche KI ist am besten für Bilder?']],
 ['Zusammen',['Schreib mit','Setz eine Kündigung für meinen Handyvertrag auf','Entscheide zwischen Pizza und Pasta','Fokus für 25 Minuten','Atemübung','Erzähl mir einen Witz']],
 ['Musik und Dienste',['Spiel etwas Ruhiges','Was läuft gerade?','Musik leiser','Erstelle eine Playlist zum Lernen','Schlaftimer auf 30 Minuten','Route nach Hause','Wie geht es den Servern?','Wer ist auf dem Server online?','Starte den Gameserver neu','Wie läuft TikTok?']],
+['Helfer',['Was empfiehlst du mir heute?','Späherbericht','Beantworte meine Mails','Zeig mir meine Antwortvorlagen']],
 ['Nach dem Verbinden',['Womit bist du verbunden?','Neue Mails?','Lies die von Lena','Wie habe ich geschlafen?','Wann war mein letztes Training?']],
 ...(kannHuelle('bildschirm.sehen')?[['Dieser '+RECHNER,['Schau auf meinen Bildschirm','Woran arbeite ich gerade?','Finde die Datei Mathe','Öffne Notizen','Lautstärke auf 30 Prozent']]]:[]),
 ...(kannHuelle('steuern.tu')?[['Für Sie bedienen',['Übernimm meinen Bildschirm und öffne Bluetooth','Klick auf Anmelden','Scroll runter','Tipp da rein: Guten Tag','Füll das Formular aus']]]:[]),
