@@ -5,7 +5,7 @@ module.exports = [
   ['#neu ⏎ ich habe in der goethestraße geparkt', 'Das Auto steht in der goethestraße'], ['wo ist mein auto', '^In der goethestraße', "O.gedaechtnis.items.filter(g=>/^Auto: /.test(g.text)).length===1"], ['#neu ⏎ mein auto steht hinter dem bahnhof', 'steht hinter dem bahnhof'],
   ['#neu ⏎ ich stehe auf rockmusik', '^null$'], ['#neu ⏎ ich stehe im stau', '^null$'], ['#neu ⏎ mein auto muss morgen in die werkstatt', '^null$'],
   /* im Takt */
-  ['#neu ⏎ erinner mich alle zwei stunden ans trinken', 'Trinken: Ich erinnere Sie alle 2 Stunden, zwischen 8 und 22 Uhr\\. Zum ersten Mal um 16 Uhr', "O.erinnerungen.items.some(r=>r.takt===72e5)"],
+  ['#neu ⏎ erinner mich alle zwei stunden ans trinken', 'Trinken: Ich erinnere dich alle 2 Stunden, zwischen 8 und 22 Uhr\\. Zum ersten Mal um 16 Uhr', "O.erinnerungen.items.some(r=>r.takt===72e5)"],
   ['#neu ⏎ erinnere mich jede stunde daran aufzustehen', 'jede Stunde.*um 15 Uhr'], ['#neu ⏎ erinner mich jede halbe stunde ans lüften', 'jede halbe Stunde'], ['#neu ⏎ erinner mich alle fünf minuten ans atmen', 'Ab fünfzehn Minuten'],
   ['#neu ⏎ hör auf mich ans trinken zu erinnern', 'erinnere ich nicht mehr', "!O.erinnerungen.items.some(r=>r.takt&&/trinken/i.test(r.text))"], ['#neu ⏎ erinner mich jeden tag um acht an meine tabletten', 'Täglich um 8 Uhr|kommt täglich'],
   /* Trinkgeld und Teilen */

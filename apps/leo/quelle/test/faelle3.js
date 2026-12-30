@@ -215,5 +215,5 @@ wie weit ist der mond weg
 wie weit ist es nach münchen
 wie lange brauche ich nach münchen`;
 /* Hier ist eine örtliche Antwort die richtige */
-const DOCH = { 'was heißt server auf deutsch': '\\[de\\]', 'hast du gefühle': 'digitaler Assistent', 'wo ist das nächste krankenhaus': 'Karten', 'übersetze das ins englische': 'Welchen Satz', 'wie sagt man guten tag auf türkisch': '\\[tr\\]', 'was heißt danke auf polnisch': '\\[pl\\]', 'welche nummer hat der ärztliche notdienst': '1 1 6 1 1 7', 'buchstabiere rhythmus und erklär das wort': '^Rhythmus: R, H' };
+const DOCH = { 'was heißt server auf deutsch': '\\[de\\]', 'hast du gefühle': 'Ich bin ein Programm', 'wo ist das nächste krankenhaus': 'Karten', 'übersetze das ins englische': 'Welchen Satz', 'wie sagt man guten tag auf türkisch': '\\[tr\\]', 'was heißt danke auf polnisch': '\\[pl\\]', 'welche nummer hat der ärztliche notdienst': '1 1 6 1 1 7', 'buchstabiere rhythmus und erklär das wort': '^Rhythmus: R, H' };
 module.exports = S.split('\n').map(s => ['#neu ⏎ ' + s, DOCH[s] || N]);
