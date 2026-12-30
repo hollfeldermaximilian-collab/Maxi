@@ -9,8 +9,12 @@ hier = pathlib.Path(__file__).parent
 lies = lambda p: (hier / p).read_text(encoding='utf-8')
 js = '\n'.join(p.read_text(encoding='utf-8').strip() for p in sorted((hier / 'js').glob('*.js')))
 assert '</script' not in js.lower()
+# Der lebendige Hintergrund (wand.js) laeuft ohne die uebrige Seite und braucht nur die Umrisse der Laender. Darum stehen beide in einem eigenen Teil davor.
+land = next(z for z in js.split('\n') if z.startswith('const LANDBOGEN='))
+js = js.replace(land + '\n', '', 1)
+wand = land + '\n' + lies('wand.js').strip()
 def seite(zusatz=''):
-    return lies('kopf.html').rstrip() + '\n<script>\n{\n' + js + zusatz + '\n}\n</script>' + '\n' + lies('hot.html').strip() + '\n'
+    return lies('kopf.html').rstrip() + '\n<script>\n' + wand + '\n</script>\n<script>\nif(!self.__wand){\n' + js + zusatz + '\n}\n</script>' + '\n' + lies('hot.html').strip() + '\n'
 (hier.parent / 'index.html').write_text(seite(), encoding='utf-8')
 if '--pruefe' in sys.argv:
     innen = ('\nself.__ion={bord,bord1,klar,nachVorn,datumAus,dauerAus,frage,halt,LISTEN,E,B,sichere,hauptsatz,frageSatz,botschaft,sprechbar,satzEnden,geduld,'
