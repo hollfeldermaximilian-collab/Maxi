@@ -34,7 +34,7 @@ public struct Verstandsstand: Equatable, Sendable {
     public static let keiner = Verstandsstand(art: "", name: "", bereit: false, hinweis: "Noch kein Verstand eingerichtet. Feste Befehle gehen auch so.")
 }
 
-/// Eine Quelle für Antworten: Claude Code, der eigene Schlüssel, der gekoppelte Mac, das Modell auf dem Gerät.
+/// Eine Quelle für Antworten: Claude Code oder der eigene Schlüssel.
 public protocol Verstandsquelle: AnyObject, Sendable {
     var art: String { get }
     /// `true`: Die Seite führt Werkzeuge aus und fragt selbst weiter. `false`: Die Quelle führt die Schleife und meldet Werkzeugrufe.

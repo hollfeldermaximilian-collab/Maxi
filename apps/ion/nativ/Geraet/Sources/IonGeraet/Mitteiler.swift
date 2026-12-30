@@ -39,14 +39,12 @@ public final class Mitteiler: NSObject {
     }
     public func frage() async -> String { _ = try? await amt.requestAuthorization(options: [.alert, .sound, .badge]); return await stand() }
 
-    /// - Parameter leise: nur in der Liste, ohne Ton und ohne den Bildschirm zu wecken.
-    public func plane(_ id: String, _ titel: String, _ text: String, _ zeit: Date?, leise: Bool = false) async throws {
+    private func plane(_ id: String, _ titel: String, _ text: String, _ zeit: Date?) async throws {
         guard await stand() == "erlaubt" else { throw IonFehler.nichtErlaubt("Mitteilungen darf ich noch nicht schicken.") }
         let i = UNMutableNotificationContent()
         i.title = titel
         i.body = text
-        i.sound = leise ? nil : .default
-        if leise { i.interruptionLevel = .passive }
+        i.sound = .default
         i.threadIdentifier = "ion"
         var ausloeser: UNNotificationTrigger?
         if let zeit, zeit.timeIntervalSinceNow > 1 {
@@ -61,7 +59,7 @@ public final class Mitteiler: NSObject {
         amt.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
-    /// Stellt die geplanten Mitteilungen aus der Ablage auf den heutigen Stand, ohne die Seite. Läuft nach jeder Änderung und im Hintergrund.
+    /// Stellt die geplanten Mitteilungen aus der Ablage auf den heutigen Stand, ohne die Seite. Läuft nach jeder Änderung.
     public func planeAus(_ ablage: Ablage) async {
         guard await stand() == "erlaubt" else { return }
         let soll = Planung.aus(ablage)

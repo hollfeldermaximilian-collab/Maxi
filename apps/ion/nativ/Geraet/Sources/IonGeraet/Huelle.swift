@@ -10,13 +10,12 @@ public let protokoll = Logger(subsystem: "app.ion", category: "ion")
 public final class Huelle {
     public typealias Handlung = @MainActor (Wert) async throws -> Wert
 
-    /// `mac` oder `iphone`
-    public let art: String
+    /// Woran die Seite erkennt, in welcher App sie läuft.
+    public let art = "mac"
     private var handlungen: [String: Handlung] = [:]
-    private var hoerer: [Int: (String, Wert) -> Void] = [:]
-    private var zaehler = 0
+    private var hoerer: [(String, Wert) -> Void] = []
 
-    public init(art: String) { self.art = art }
+    public init() {}
 
     public func biete(_ name: String, _ f: @escaping Handlung) { handlungen[name] = f }
     public var kann: [String] { handlungen.keys.sorted() }
@@ -27,11 +26,9 @@ public final class Huelle {
     }
 
     /// Ruft alle Zuhörer in der Reihenfolge ihrer Anmeldung.
-    public func melde(_ name: String, _ daten: Wert = [:]) { for k in hoerer.keys.sorted() { hoerer[k]?(name, daten) } }
+    public func melde(_ name: String, _ daten: Wert = [:]) { for f in hoerer { f(name, daten) } }
 
-    @discardableResult
-    public func hoere(_ f: @escaping (String, Wert) -> Void) -> Int { zaehler += 1; hoerer[zaehler] = f; return zaehler }
-    public func hoereNicht(_ nummer: Int) { hoerer[nummer] = nil }
+    public func hoere(_ f: @escaping (String, Wert) -> Void) { hoerer.append(f) }
 
     /// Für Bausteine auf anderen Fäden.
     nonisolated public func meldeSpaeter(_ name: String, _ daten: Wert = [:]) { Task { @MainActor in self.melde(name, daten) } }
@@ -41,7 +38,7 @@ public final class Huelle {
 public enum Merker {
     nonisolated(unsafe) static let lager = UserDefaults.standard
     public static func text(_ k: String) -> String? { lager.string(forKey: "ion.\(k)") }
-    public static func ja(_ k: String, sonst: Bool = false) -> Bool { lager.object(forKey: "ion.\(k)") as? Bool ?? sonst }
+    public static func ja(_ k: String) -> Bool { lager.bool(forKey: "ion.\(k)") }
     public static func zahl(_ k: String) -> Double? { lager.object(forKey: "ion.\(k)") as? Double }
     public static func setze(_ k: String, _ v: Any?) { lager.set(v, forKey: "ion.\(k)") }
 }

@@ -19,18 +19,18 @@ enum Erkennung {
     ///   - nurHier: nichts darf das Gerät verlassen; geht das nicht, gibt es keine Erkennung.
     /// Fehlt der neuen Erkennung das Sprachpaket, arbeitet die ältere. Geladen wird es nur auf ein Ja hin, siehe `lade`.
     static func waehle(_ sprache: String, nurHier: Bool, _ melde: @escaping Melder) async -> (any Erkenner)? {
-        if #available(macOS 26, iOS 26, *), let e = await Satzerkenner.baue(sprache, melde) { return e }
+        if #available(macOS 26, *), let e = await Satzerkenner.baue(sprache, melde) { return e }
         return Alterkenner(sprache, nurHier: nurHier, melde)
     }
 
     /// `da`, `fehlt` oder `keins`: Gibt es für diese Sprache ein Sprachpaket von Apple, und liegt es auf dem Gerät?
     static func paket(_ sprache: String) async -> String {
-        if #available(macOS 26, iOS 26, *) { return await Satzerkenner.paket(sprache) }
+        if #available(macOS 26, *) { return await Satzerkenner.paket(sprache) }
         return "keins"
     }
     /// Lädt das Sprachpaket von Apple. Nur rufen, wenn der Nutzer gerade Ja gesagt hat.
     static func lade(_ sprache: String) async throws {
-        guard #available(macOS 26, iOS 26, *) else { throw IonFehler.nichtDa("Dieses System kennt das Sprachpaket nicht.") }
+        guard #available(macOS 26, *) else { throw IonFehler.nichtDa("Dieses System kennt das Sprachpaket nicht.") }
         try await Satzerkenner.lade(sprache)
     }
 }
@@ -90,8 +90,8 @@ final class Alterkenner: Erkenner, @unchecked Sendable {
     }
 }
 
-/// Apples Erkennung ab macOS 26 und iOS 26: immer auf dem Gerät. Je Satz ein eigener Lauf, der nächste steht schon bereit.
-@available(macOS 26, iOS 26, *)
+/// Apples Erkennung ab macOS 26: immer auf dem Gerät. Je Satz ein eigener Lauf, der nächste steht schon bereit.
+@available(macOS 26, *)
 final class Satzerkenner: Erkenner, @unchecked Sendable {
     private struct Lauf: @unchecked Sendable {
         let analyst: SpeechAnalyzer, schreiber: SpeechTranscriber, ein: AsyncStream<AnalyzerInput>.Continuation

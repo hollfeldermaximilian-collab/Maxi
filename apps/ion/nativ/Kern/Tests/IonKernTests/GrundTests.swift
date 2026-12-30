@@ -88,14 +88,6 @@ final class RufnummernTests: XCTestCase {
         for t in ["file:///etc/passwd", "javascript:alert(1)", "https://", "vbscript:x"] { XCTAssertThrowsError(try Adressen.oeffenbar(t), t) }
         XCTAssertEqual(try Adressen.oeffenbar("example.org/a").absoluteString, "https://example.org/a")
     }
-    func testKurzbefehlHinUndZurueck() throws {
-        let u = Adressen.kurzbefehl("Ion", eingabe: #"{"tun":"anrufen"}"#, schema: "ion", kennung: "7")
-        XCTAssertTrue(u.absoluteString.hasPrefix("shortcuts://x-callback-url/run-shortcut?name=Ion&input=text&text=%7B%22tun%22"))
-        XCTAssertTrue(u.absoluteString.contains("x-success=ion%3A%2F%2Fkurzbefehl%2Ffertig%3Flauf%3D7"))
-        let r = Adressen.rueckkehr(URL(string: "ion://kurzbefehl/fertig?lauf=7&result=gesendet")!)
-        XCTAssertEqual(r?.lauf, "7"); XCTAssertEqual(r?.ende, "fertig"); XCTAssertEqual(r?.ergebnis, "gesendet")
-        XCTAssertNil(Adressen.rueckkehr(URL(string: "ion://anderes/fertig")!))
-    }
 }
 
 final class SaetzeTests: XCTestCase {
@@ -174,7 +166,7 @@ final class TagTests: XCTestCase {
         XCTAssertFalse(w.beginnt(d("2026-12-29T18:00"), kalender: k) { _ in false })
         XCTAssertFalse(w.beginnt(d("2026-12-30T00:30"), kalender: k) { _ in false }, "wer noch wach ist, bekommt ihn erst morgens")
         XCTAssertTrue(w.beginnt(d("2026-12-30T06:00"), kalender: k) { _ in false })
-        XCTAssertFalse(w.beginnt(d("2026-12-31T06:00"), kalender: k) { $0 == "2026-12-31" }, "das andere Gerät war schneller")
+        XCTAssertFalse(w.beginnt(d("2026-12-31T06:00"), kalender: k) { $0 == "2026-12-31" }, "die Seite war schneller")
     }
     func testGruende() {
         XCTAssertNil(Tagwaechter.grund(fokus: nil, tonAus: false, mikrofonBelegt: nil, termin: nil))

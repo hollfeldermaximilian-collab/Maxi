@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Stellt bereit, was fürs Repo zu groß ist: das Sprachmodell, die Gewichte für „Hey Ion“ und das Rechenwerk für beide Apps.
+# Stellt bereit, was fürs Repo zu groß ist: das Sprachmodell, die Gewichte für „Hey Ion“ und das Rechenwerk der Stimme.
 #
 # Dieses Skript lädt nichts ungefragt. Es nimmt die Dateien aus dem Ordner nativ/beilage (oder $ION_BEILAGE), prüft ihre Summe und packt sie aus.
 # Fehlt etwas, sagt es, was, wie groß und woher. Laden darf es nur mit ION_LADEN=ja; das setzt sonst nur die Prüfung auf GitHub.
@@ -50,8 +50,7 @@ rahmenwerk() { # Ziel, Name, Datei, Summe, Größe, wofür
   mkdir -p $rahmen/$1
   mv $frisch/$1/$2 $rahmen/$1/$2
 }
-rahmenwerk mac sherpa-onnx.xcframework sherpa-onnx-v2.0.4-macos-shared-onnxruntime-static.xcframework.zip cbd9bcae9fdb40bae1ed1420ac5d51ee22f1a6c8a472cfe3ed75d41aa9e3a075 "20 MB" "Rechenwerk der Stimme, Mac"
-rahmenwerk iphone SherpaOnnxC.xcframework sherpa-onnx-v2.0.4-ios-shared-onnxruntime-static.xcframework.zip 0b32e79eb69e2bca443ec173a84045e91415293eb772abc64822097f0d5d5c15 "34 MB" "Rechenwerk der Stimme, iPhone"
+rahmenwerk mac sherpa-onnx.xcframework sherpa-onnx-v2.0.4-macos-shared-onnxruntime-static.xcframework.zip cbd9bcae9fdb40bae1ed1420ac5d51ee22f1a6c8a472cfe3ed75d41aa9e3a075 "20 MB" "Rechenwerk der Stimme"
 
 # „Hey Ion“: neu setzen, sobald sich der eigene Kopf ändert. Ohne diese Gewichte ginge es weiter, dann sucht die Spracherkennung den Ruf im Text.
 ruf=$bau/ruf kopf=$PWD/../quelle/rufwort/kopf.json

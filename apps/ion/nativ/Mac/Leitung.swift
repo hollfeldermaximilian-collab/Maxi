@@ -24,7 +24,7 @@ final class Leitung: NSObject, NSApplicationDelegate {
         }
         let ordner = Dateien.eigene
         #endif
-        let ion = Ion(art: "mac", ordner: ordner), h = ion.huelle
+        let ion = Ion(ordner: ordner), h = ion.huelle
         self.ion = ion
         fenster = Fenster(h)
         kuerzel = Kuerzel()
@@ -68,7 +68,6 @@ final class Leitung: NSObject, NSApplicationDelegate {
     func applicationSupportsSecureRestorableState(_ a: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ n: Notification) { ion?.beende() }
 
-    @objc func grossesFenster() { fenster.zeige(.gross) }
     @objc func kleinesFenster() { fenster.zeigeKleinUndBleib() }
 
     #if PRUEFUNG
