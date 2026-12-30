@@ -1,0 +1,188 @@
+namespace Ion;
+
+/// <summary>
+/// Räumt einen Ordner auf, in drei getrennten Schritten: planen (ändert nichts), ausführen (nur den vorgelesenen Plan), zurücknehmen.
+/// Gelöscht wird nie. Überschrieben auch nicht: Liegt am Ziel schon etwas, bekommt die Datei eine Nummer. Regeln wie in <c>Ordnen.swift</c>.
+/// </summary>
+public static class Ordnen
+{
+    public sealed record Datei(string Name, DateTime Geaendert, bool Ordner = false, bool Verborgen = false);
+    /// <summary>Ein Schritt: volle Pfade, damit er sich genau so zurücknehmen lässt.</summary>
+    public sealed record Zug(string Von, string Nach);
+
+    private static readonly (string Name, HashSet<string> Endungen)[] arten = [
+        ("Bilder", ["jpg", "jpeg", "jfif", "png", "gif", "heic", "heif", "webp", "tif", "tiff", "bmp", "svg", "raw", "dng", "cr2", "nef", "arw", "psd", "ai", "avif", "icns", "ico"]),
+        ("Dokumente", ["pdf", "doc", "docx", "odt", "rtf", "txt", "md", "pages", "epub", "tex", "eml", "msg", "vcf", "ics", "xps"]),
+        ("Tabellen", ["xls", "xlsx", "csv", "tsv", "ods", "numbers"]),
+        ("Präsentationen", ["ppt", "pptx", "key", "odp"]),
+        ("Videos", ["mp4", "mov", "m4v", "avi", "mkv", "webm", "mpg", "mpeg", "3gp", "wmv"]),
+        ("Musik", ["mp3", "m4a", "wav", "aac", "flac", "aiff", "aif", "ogg", "opus", "mid", "midi", "m4b", "wma"]),
+        ("Archive", ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "cab"]),
+        ("Installer", ["dmg", "pkg", "mpkg", "iso", "ipa", "exe", "msi", "msix", "appx", "appinstaller"]),
+        ("Schriften", ["ttf", "otf", "woff", "woff2", "ttc"]),
+        ("Programmierung", ["py", "js", "ts", "html", "css", "json", "xml", "yml", "yaml", "swift", "java", "c", "h", "cpp", "cs", "rb", "php", "sh", "ps1", "bat", "sql", "ipynb"])];
+
+    private static string Endung(string n) => n.LastIndexOf('.') is > 0 and var p ? n[(p + 1)..].ToLowerInvariant() : "";
+    public static string Gruppe(string name) { var e = Endung(name); return arten.FirstOrDefault(a => a.Endungen.Contains(e)).Name ?? "Sonstiges"; }
+
+    /// <summary>Warum eine Datei liegen bleibt. <c>null</c>: Sie darf mit.</summary>
+    private static string? Bleibt(Datei d, DateTime jetzt) =>
+        d.Verborgen || d.Name[0] == '.' || d.Name.StartsWith("~$", StringComparison.Ordinal) || d.Name.ToLowerInvariant() is "desktop.ini" or "thumbs.db" ? "verborgen"
+        // Verknüpfungen liegen dort, damit man sie anklickt.
+        : d.Ordner || Endung(d.Name) is "lnk" or "url" ? "ordner"
+        : Endung(d.Name) is "crdownload" or "download" or "part" or "partial" or "tmp" or "opdownload" ? "laedt"
+        // Daran wird vielleicht gerade gearbeitet.
+        : (jetzt - d.Geaendert).TotalSeconds < 600 ? "frisch" : null;
+
+    /// <summary>Ein freier Name in einem Ordner: „Plan.pdf“, „Plan 2.pdf“, „Plan 3.pdf“.</summary>
+    internal static string Frei(string name, Func<string, bool> belegt)
+    {
+        if (!belegt(name)) return name;
+        var e = Endung(name);
+        string roh = e.Length == 0 ? name : name[..^(e.Length + 1)], rest = e.Length == 0 ? "" : name[^(e.Length + 1)..];
+        for (var i = 2; i < 10_000; i++) if ($"{roh} {i}{rest}" is var n && !belegt(n)) return n;
+        return $"{roh} {Guid.NewGuid():N}{rest}";
+    }
+
+    /// <param name="da">Liegt unter diesem Pfad schon etwas?</param>
+    public static Plan Plane(IEnumerable<Datei> dateien, string ordner, bool nachMonat, DateTime jetzt, Func<string, bool> da)
+    {
+        List<Zug> zuege = [];
+        Dictionary<string, int> bleiben = [];
+        HashSet<string> vergeben = new(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in dateien.OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            if (Bleibt(d, jetzt) is { } g) { if (g != "verborgen") bleiben[g] = bleiben.GetValueOrDefault(g) + 1; continue; }
+            var ziel = Path.Combine(ordner, nachMonat ? d.Geaendert.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture) : Gruppe(d.Name));
+            var n = Frei(d.Name, x => vergeben.Contains(Path.Combine(ziel, x)) || da(Path.Combine(ziel, x)));
+            vergeben.Add(Path.Combine(ziel, n));
+            zuege.Add(new(Path.Combine(ordner, d.Name), Path.Combine(ziel, n)));
+        }
+        return new(ordner, zuege, bleiben);
+    }
+}
+
+/// <summary>Was geschehen würde. Der Plan ändert nichts, er wird gezeigt und vorgelesen.</summary>
+/// <param name="Bleiben">Was liegen bleibt, je Grund: <c>ordner</c>, <c>laedt</c>, <c>frisch</c>.</param>
+/// <param name="Papierkorb">In den Papierkorb statt in einen Ordner.</param>
+public sealed record Plan(string Ordner, IReadOnlyList<Ordnen.Zug> Zuege, IReadOnlyDictionary<string, int> Bleiben, bool Papierkorb = false)
+{
+    /// <summary>Zielordner mit Anzahl, der größte zuerst.</summary>
+    public IReadOnlyList<(string Name, int Zahl, string[] Beispiele)> Gruppen =>
+        [.. Zuege.GroupBy(z => Path.GetFileName(Path.GetDirectoryName(z.Nach)) ?? "").Select(g => (g.Key, g.Count(), g.Take(3).Select(z => Path.GetFileName(z.Von)).ToArray())).OrderByDescending(g => g.Item2).ThenBy(g => g.Key, StringComparer.CurrentCulture)];
+    /// <summary>Zum Vorlesen, ohne Ja oder Nein.</summary>
+    public string Satz
+    {
+        get
+        {
+            var z = Zuege.Count;
+            if (Papierkorb) return z == 0 ? "Dazu finde ich nichts." : z == 1 ? $"„{Path.GetFileName(Zuege[0].Von)}“ käme in den Papierkorb." : $"{z} Dateien kämen in den Papierkorb.";
+            var n = Path.GetFileName(Ordner);
+            if (z == 0) return $"In „{n}“ gibt es nichts einzuräumen.";
+            var g = Gruppen;
+            string[] t = [.. g.Take(4).Select(x => $"{x.Zahl} nach {x.Name}")];
+            return $"In „{n}“ würde ich {(z == 1 ? "eine Datei" : $"{z} Dateien")} einräumen: " + (t.Length > 1 ? string.Join(", ", t[..^1]) + " und " + t[^1] : t[0]) + (g.Count > 4 ? $", dazu {g.Count - 4} weitere Ordner." : ".") + " Gelöscht wird nichts.";
+        }
+    }
+}
+
+/// <summary>Führt Pläne aus und nimmt sie zurück. Jeder Schritt steht im Tagebuch, bevor der nächste beginnt: Auch nach einem Absturz lässt sich alles zurücknehmen.</summary>
+/// <param name="papierkorb">Legt etwas in den Papierkorb. Liefert, womit <paramref name="ausPapierkorb"/> es wiederfindet.</param>
+/// <param name="ausPapierkorb">Holt es an seinen alten Platz zurück; falsch, wenn es dort nicht mehr liegt.</param>
+public sealed class Ordnungswerk(string tagebuch, Func<string, string> papierkorb, Func<string, string, bool> ausPapierkorb)
+{
+    public static bool Da(string pfad) => File.Exists(pfad) || Directory.Exists(pfad);
+
+    /// <summary>Alles, was unmittelbar in diesem Ordner liegt. In Unterordner sieht er nicht hinein.</summary>
+    public static List<Ordnen.Datei> Lies(string ordner) => [.. new DirectoryInfo(ordner).EnumerateFileSystemInfos().Select(i => new Ordnen.Datei(i.Name, i.LastWriteTimeUtc,
+        // Verweise zählen als Ordner: Sie bleiben, wo sie sind. Ebenso, was nur in der Cloud liegt; es zu verschieben hieße, es zu laden.
+        i is DirectoryInfo || i.Attributes.HasFlag(FileAttributes.ReparsePoint) && i.LinkTarget is not null || i.Attributes.HasFlag(FileAttributes.Offline),
+        i.Attributes.HasFlag(FileAttributes.Hidden) || i.Attributes.HasFlag(FileAttributes.System)))];
+    public static Plan Plane(string ordner, bool nachMonat, DateTime? jetzt = null)
+    {
+        var o = Path.TrimEndingDirectorySeparator(Path.GetFullPath(ordner));
+        return Ordnen.Plane(Lies(o), o, nachMonat, jetzt ?? DateTime.UtcNow, Da);
+    }
+
+    /// <summary>Verschiebt genau das, was im Plan steht. Was inzwischen fehlt oder nicht geht, bleibt liegen und wird gezählt.</summary>
+    public (int Getan, int Geblieben) FuehreAus(Plan p)
+    {
+        List<Ordnen.Zug> getan = [];
+        List<string> ordner = [];
+        var fehl = 0;
+        foreach (var z in p.Zuege)
+        {
+            if (!File.Exists(z.Von) || !p.Papierkorb && Da(z.Nach)) { fehl++; continue; }
+            try
+            {
+                if (p.Papierkorb) getan.Add(z with { Nach = papierkorb(z.Von) });
+                else
+                {
+                    var o = Path.GetDirectoryName(z.Nach)!;
+                    if (!Da(o)) { Directory.CreateDirectory(o); ordner.Add(o); }
+                    // Überschreibt nie, sondern scheitert.
+                    File.Move(z.Von, z.Nach, false);
+                    getan.Add(z);
+                }
+                Merke(getan, ordner, p.Papierkorb);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or IonFehler) { fehl++; }
+        }
+        return (getan.Count, fehl);
+    }
+
+    /// <summary>Nimmt den letzten Lauf zurück. Liegt am alten Platz inzwischen etwas anderes, bleibt die Datei, wo sie ist.</summary>
+    public (int Getan, int Geblieben) NimmZurueck()
+    {
+        Wert l = default;
+        try { l = Wert.Versuche(File.ReadAllBytes(tagebuch)) ?? default; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        List<Ordnen.Zug> zuege = [.. l["zuege"].Elemente.Select(z => new Ordnen.Zug(z["von"].Text ?? "", z["nach"].Text ?? ""))];
+        List<string> ordner = [.. l["ordner"].Elemente.Select(o => o.Text ?? "")];
+        if (zuege.Count == 0) throw IonFehler.NichtDa("Es gibt nichts zurückzunehmen.");
+        var korb = l["papierkorb"].Ja == true;
+        var n = 0;
+        foreach (var z in Enumerable.Reverse(zuege).ToList())
+        {
+            if (Da(z.Von)) continue;
+            try { if (korb) { if (!ausPapierkorb(z.Nach, z.Von)) continue; } else { if (!File.Exists(z.Nach)) continue; File.Move(z.Nach, z.Von, false); } }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+            zuege.Remove(z);
+            n++;
+            Merke(zuege, ordner, korb);
+        }
+        // Nur Ordner, die er selbst angelegt hat und die wieder leer sind.
+        foreach (var o in Enumerable.Reverse(ordner)) try { if (Directory.Exists(o) && !Directory.EnumerateFileSystemEntries(o).Any()) Directory.Delete(o); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        try { File.Delete(tagebuch); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return (n, zuege.Count);
+    }
+
+    private void Merke(List<Ordnen.Zug> zuege, List<string> ordner, bool korb) =>
+        Dateien.Schreibe(tagebuch, Wert.O(("zeit", Zeit.Ms()), ("papierkorb", korb), ("zuege", Wert.Liste(zuege.Select(z => Wert.O(("von", z.Von), ("nach", z.Nach))))), ("ordner", Wert.Liste(ordner.Select(o => (Wert)o)))).Daten());
+}
+
+/// <summary>Welche Ordner Ion aufräumen darf und wie man sie nennt.</summary>
+public static class Ordnerwahl
+{
+    /// <summary><c>Downloads</c>, <c>Desktop</c> oder <c>Documents</c>. Wo sie liegen, weiß das System.</summary>
+    public static string? Name(string t)
+    {
+        var w = Namenssuche.Woerter(t).ToHashSet();
+        return w.Overlaps(["downloads", "download", "heruntergeladenes", "ladeordner"]) ? "Downloads" : w.Overlaps(["schreibtisch", "desktop"]) ? "Desktop" : w.Overlaps(["dokumente", "documents", "dokumentenordner"]) ? "Documents" : null;
+    }
+    /// <summary>Nur eigene Ordner, nie Programmdaten, nie Verborgenes, nie das ganze Benutzerverzeichnis.</summary>
+    /// <param name="eigene">Ordner des Nutzers, die woanders liegen, etwa Downloads auf einem zweiten Laufwerk.</param>
+    public static bool Erlaubt(string pfad, string zuhause, IEnumerable<string>? eigene = null)
+    {
+        static string voll(string p) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p));
+        var art = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        string p = voll(pfad), z = voll(zuhause);
+        // Netzfreigaben und Gerätepfade bleiben außen vor.
+        if (p.StartsWith(@"\\", StringComparison.Ordinal)) return false;
+        string? rest = null;
+        if (p.StartsWith(z + Path.DirectorySeparatorChar, art)) rest = p[(z.Length + 1)..];
+        else foreach (var e in eigene ?? []) if (voll(e) is var o && Path.GetPathRoot(o) != o && (p.Equals(o, art) || p.StartsWith(o + Path.DirectorySeparatorChar, art))) { rest = Path.GetFileName(o) + p[o.Length..]; break; }
+        if (rest is null) return false;
+        var t = rest.Split(Path.DirectorySeparatorChar);
+        return !t[0].Equals("AppData", StringComparison.OrdinalIgnoreCase) && !t[0].StartsWith("NTUSER", StringComparison.OrdinalIgnoreCase) && !t.Any(x => x.StartsWith('.') || x.StartsWith('$'));
+    }
+}
