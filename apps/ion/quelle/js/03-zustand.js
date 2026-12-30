@@ -5,16 +5,19 @@ const TON={an:[[587,587,.1],[880,880,.17]],aus:[[784,784,.1],[523,523,.18]],fert
 
 /* Zustand: ruhe, hoert, denkt, spricht */
 let live='';
-const LAGE={ruhe:'',hoert:'',denkt:'Einen Moment',spricht:''},TASTE={stopp:'Unterbrechen',hoch:'Fertig gesprochen',mikro:'Sprechen'};
-function knopf(){const s=B.z==='hoert'?(live.trim()?'hoch':'stopp'):/denkt|spricht/.test(B.z)?'stopp':'mikro',st=s==='mikro'&&B.ohr==='stumm';if(s+st===knopf.s)return;knopf.s=s+st;for(const i of['sprich','bmikro']){$(i).replaceChildren(icon(s));$(i).setAttribute('aria-label',st?'Stumm aufheben und sprechen':TASTE[s])}}
+const LAGE={ruhe:'',hoert:'',denkt:'Einen Moment',spricht:''},TASTE={stopp:['Stopp','Unterbrechen'],hoch:['Fertig','Fertig gesprochen'],mikro:['Sprechen','Mit Ion sprechen'],leise:['Stummschalten','Stummschalten'],stumm:['Stumm','Stumm aufheben und sprechen']};
+/* Das Mikrofon ist der einzige Schalter: sprechen, und im Gespräch stummschalten. Nur ohne laufendes Gespräch heißt es auch einmal „Stopp“ oder „Fertig“. */
+function knopf(){const s=frei&&!mitschrift?'leise':B.z==='hoert'?(live.trim()?'hoch':'mikro'):/denkt|spricht/.test(B.z)?'stopp':B.ohr==='stumm'?'stumm':'mikro';if(s===knopf.s)return;knopf.s=s;const z={leise:'mikrov',mikro:'mikrov',stumm:'stummv'}[s]||s;$('sprich').firstElementChild.replaceChildren(icon(z));$('sprich').lastElementChild.textContent=TASTE[s][0];$('bmikro').replaceChildren(icon(z));for(const i of['sprich','bmikro'])$(i).setAttribute('aria-label',TASTE[s][1])}
 function melde(t){const l=$('lage');l.textContent=t||'';l.hidden=!t;ohrZeile()}
-let seitZ=Date.now();function setz(z,text){if(z!==B.z&&z==='hoert')welle(T/2);seitZ=Date.now();B.z=z;melde(text||LAGE[z]);if(z==='denkt')holoDenkt(text);if(z!=='hoert'){$('mitschrift').textContent='';delete B.l}if('b'in B)blattZeile();knopf();zeigZustand();zeichne()}
+let seitZ=Date.now();function setz(z,text){if(z!==B.z&&z==='hoert')welle(T/2);seitZ=Date.now();B.z=z;wortZeig();melde(text||LAGE[z]);if(z==='denkt')holoDenkt(text);if(z!=='hoert'){$('mitschrift').textContent='';delete B.l}if('b'in B)blattZeile();knopf();zeigZustand();zeichne()}
+/* Müssen Worte auf der Bühne stehen? Sonst gehören sie in den Chat. */
+const wortZeig=()=>{const z=stumm()||!wegFuer('de')||'k'in B||!!mitschrift||!!telefonat||!!dolmetsch;if(z!==('wort'in B)){if(z)B.wort='';else delete B.wort;setTimeout(zeichne,40)}};
 function geh(s){if(B.s!==s){B.s=s;setTimeout(zeichne,40)}}
-/* Kopf: was Ion gerade wirklich tut, dazu Uhr und Datum */
-function zeigZustand(){const z=$('zustand'),t=!navigator.onLine?'Ohne Netz':{hoert:'Hört zu',denkt:'Denkt nach',spricht:'Spricht'}[B.z]||(B.ohr==='stumm'?'Stumm':E.pause?'Angehalten':!bereit?'Startet':sample?'Bereit':'Nur feste Befehle');if(z.textContent!==t)z.textContent=t}
-function zeigZeit(){const n=jetzt(),[b,s]=$('zeit').children,t=uhr(n);if(b.textContent!==t){b.textContent=t;s.textContent=n.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}}
-/* unter dem Mikrofon: ob Ion mithört. Der Punkt daneben leuchtet nur, wenn das Mikrofon wirklich offen ist. */
-function ohrZeile(){const o=B.ohr,s=$('ohrtext'),t=!$('lage').hidden?'':B.z==='hoert'?'Ich höre':B.z!=='ruhe'?'o'in B?'Mikrofon offen':'':o==='stumm'?'Stumm':o==='bereit'?'Sagen Sie „Hey Ion“':o==='offen'?'Ich höre':'o'in B?'Mikrofon offen':'';if(s.textContent!==t)s.textContent=t;for(const i of['stumm','kstumm'])$(i).setAttribute('aria-pressed',String(o==='stumm'));knopf()}
+/* Für Vorleseprogramme: was Ion gerade wirklich tut. Zu sehen sind oben nur Uhr und Datum. */
+function zeigZustand(){const z=$('zustand'),t={hoert:'Hört zu',denkt:'Denkt nach',spricht:'Spricht'}[B.z]||(B.ohr==='stumm'?'Stumm':E.pause?'Angehalten':!bereit?'Startet':'Bereit');if(z.textContent!==t)z.textContent=t}
+function zeigZeit(){const n=jetzt(),[b,s]=$('zeit').children,t=uhr(n);if(b.textContent!==t){b.textContent=t;s.textContent=n.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}wortZeig()}
+/* unter den Knöpfen: ob Ion mithört. Der Punkt leuchtet nur, wenn das Mikrofon wirklich offen ist. */
+function ohrZeile(){const o=B.ohr,s=$('ohrtext'),k=$('kstumm'),p=String(o==='stumm'),t=!$('lage').hidden?'':B.z==='hoert'?'Ich höre':B.z!=='ruhe'?'o'in B?'Mikrofon offen':'':o==='stumm'?'Das Mikrofon ist aus':o==='bereit'?'Sagen Sie „Hey Ion“':o==='offen'?'Ich höre':'o'in B?'Mikrofon offen':'';if(s.textContent!==t)s.textContent=t;if(k.getAttribute('aria-pressed')!==p)k.setAttribute('aria-pressed',p);knopf()}
 let uhrMeldung=0;function toast(t,knopf,f,dauer){if(B.w==='Mitteilungen'&&knopf==='Ansehen')return;const m=$('meldung'),b=m.lastElementChild;m.firstElementChild.textContent=t;b.textContent=knopf||'';b.hidden=!knopf;b.onclick=()=>{m.hidden=true;f?.()};m.hidden=true;void m.offsetWidth;m.hidden=false;clearTimeout(uhrMeldung);uhrMeldung=setTimeout(()=>m.hidden=true,dauer||(knopf?7000:4500))}
 
 /* Die Insel oben zeigt, was gerade läuft. Antippen beendet oder öffnet es. */

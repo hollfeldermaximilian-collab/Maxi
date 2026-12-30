@@ -1,6 +1,6 @@
 # Lizenzen und Vorbilder
 
-Ion ist eigener Code. Für Stimme und Gehör wird Fremdes verwendet:
+Ion ist eigener Code. Für Stimme, Gehör und Landkarten wird Fremdes verwendet:
 
 | Was | Lizenz | Wozu |
 |---|---|---|
@@ -8,6 +8,7 @@ Ion ist eigener Code. Für Stimme und Gehör wird Fremdes verwendet:
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (k2-fsa) | Apache-2.0 | Vorbild für den Rechenweg; in der App auf Mac und iPhone das Rechenwerk selbst |
 | [Kroko-ASR](https://github.com/kroko-ai/kroko-onnx), deutsches Hörmodell (Fassung vom 6. August 2025) | laut Projektseite „CC-BY-SA licensed community models“ | Versteht Gesprochenes im Browser auf dem Gerät. Bezogen aus den Freigaben von sherpa-onnx, Gewichte unverändert |
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1 (© Microsoft Corporation) | MIT | Rechenwerk im Browser, unverändert (`ort.js` und der erste Abschnitt der Teile), für Stimme und Gehör |
+| [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), Landkarten | gemeinfrei | Umrisse und Hauptstädte der Länder (1:50 Mio.) und Grenzen der Bundesländer und Kantone von Deutschland, Österreich und der Schweiz (1:10 Mio.) für die Hologramme. Stark vereinfacht und eigens verpackt |
 
 ## Was am Sprachmodell geändert wurde
 
