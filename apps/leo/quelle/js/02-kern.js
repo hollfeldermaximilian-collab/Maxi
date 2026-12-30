@@ -111,7 +111,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
  /* ---- Ausweichform ---- */
  const stern=f=>{const k=el('canvas',{width:24,height:24}),x=k.getContext('2d'),g=x.createRadialGradient(12,12,0,12,12,12);g.addColorStop(0,`rgba(${f},1)`);g.addColorStop(.34,`rgba(${f},.8)`);g.addColorStop(.62,`rgba(${f},.2)`);g.addColorStop(1,`rgba(${f},0)`);x.fillStyle=g;x.fillRect(0,0,24,24);return k};
  function male2(w){const D=K.D,R=K.r*D,X=K.W*D/2,Y=K.H*D/2;leucht??={};const F=leucht[K.stumm.w>.5]??=(K.stumm.w>.5?['62,112,190','112,160,224','112,160,224']:['72,160,255','206,238,255','255,180,92']).map(stern);
-  x2.setTransform(1,0,0,1,0,0);x2.clearRect(0,0,K.W*D,K.H*D);x2.globalCompositeOperation=l?'source-over':'screen';const g=[Math.cos(w[0]),Math.sin(w[0]),Math.cos(w[1]),Math.sin(w[1])];
+  x2.setTransform(1,0,0,1,0,0);x2.clearRect(0,0,K.W*D,K.H*D);x2.globalCompositeOperation='screen';const g=[Math.cos(w[0]),Math.sin(w[0]),Math.cos(w[1]),Math.sin(w[1])];
   const lage=(p,x,y,z)=>{const u=g[0]*x-g[1]*z,o=g[1]*x+g[0]*z,v=g[2]*y-g[3]*o,t=g[3]*y+g[2]*o,f=3.6/(3.6-t);p[0]=X+u*R*f;p[1]=Y-v*R*f;p[2]=t;p[3]=f;return p},P=[0,0,0,0];
   for(let i=0;i<K.n;i++){const e=anteil(i),j=i*4,k=i*3;bewege(a,c,i,1);const x=q[0],y=q[1],z=q[2],h=q[3];if(e>0){bewege(b,d,i,1)}else{q[0]=x;q[1]=y;q[2]=z;q[3]=h}
    const u=Math.sin(Math.PI*e)*.55,H=(h+(q[3]-h)*e)*w[2];lage(P,x+(q[0]-x)*e+(s[j+1]-.5)*1.5*u,y+(q[1]-y)*e+(s[j+2]-.5)*1.2*u,z+(q[2]-z)*e+(s[j+3]-.5)*1.5*u);const al=klemm(H*(.24+.76*klemm((P[2]+1.05)/2))*(K.stumm.w>.5?.6:1));if(al<.02)continue;
