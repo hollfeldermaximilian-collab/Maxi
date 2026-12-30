@@ -268,6 +268,10 @@ enum Selbsttest {
         """) as? [[String]] ?? []
         punkt("Netz: Abrufe liefen", l.count >= 5, l.count)
         for z in l where z.count == 3 { punkt("Netz: \(z[0])", z[1] == "gut", "\(z[1]), \(z[2])", streng: z[1] == "fehl") }
+        // Der Weg der Seite selbst: Name, Artikel, Bild. Ein leeres Ergebnis ist ein Hinweis, kein Fehler.
+        let namen = "['Indien','Berlin','Eiffelturm','Albert Einstein']"
+        let b = await js("return await new Promise(f=>{setTimeout(f,40000,[]);dispatchEvent(new CustomEvent('ion:bildprobe',{detail:{namen:\(namen),fertig:f}}))})") as? [String] ?? []
+        punkt("Netz: Bilder am Hologramm", b.count == 4 && b.allSatisfy { $0.hasPrefix("gut") }, b.joined(separator: " | "), streng: false)
     }
 
     private static func verbrauch(_ s: Seite) async -> String {

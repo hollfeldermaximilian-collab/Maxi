@@ -27,7 +27,7 @@ const ORTNICHT=/^(?:essen|male|victoria|kingston|hamilton|georgetown|san jose|is
 function ortIn(s){const w=s.split(' ');for(let n=3;n;n--)for(let i=0;i+n<=w.length;i++){const o=w.slice(i,i+n).join(' ');if(o.length<3||LAND.istLand(o)||ORTNICHT.test(o)&&!/^(?:in|nach|aus|von)$/.test(w[i-1]||''))continue;const l=ORTE[o]||LAND.hauptstadtLage(o);if(l)return{ort:o,lage:l}}return null}
 const LANDSINN=/hauptstadt|einwohner|bevölkerung|leben in|liegt|(?<!\p{L})land(?!\p{L})|länder|präsident|kanzler|könig|flagge|währung|sprache|fläche|grenz|nachbar|kontinent|regier|urlaub|reise/u;
 /* die Sache einer Frage: {form,daten}, {bauen:Wort} oder null */
-function sacheVon(text){const s=schlicht(text);if(!s||BEFEHL_SATZ.test(s)||ZEITFRAGE.test(s)||WETTER.test(s)&&!/was ist ein|regenschirm/.test(s))return null;const frage=FRAGWORT.test(s),l=landVon(s),d=dingSuche(text);
+function sacheVon(text){const s=schlicht(text);if(!s||BEFEHL_SATZ.test(s)||ZEITFRAGE.test(s)||WETTER.test(s)&&!/was ist ein|regenschirm/.test(s))return null;/* „Wer ist Lena Berger?“ fragt nach einem Menschen, nicht nach einem Berg */const frage=FRAGWORT.test(s),l=landVon(s),d=/^(?:und )?wer (?:ist|war|sind|waren)(?: denn| eigentlich)* (?!(?:der|die|das|den|dem|ein|eine|einer)(?!\p{L}))/u.test(s)?null:dingSuche(text);
  if(l&&(frage||s.split(' ').length<4)&&(!d||LANDSINN.test(s))){const o=ortIn(s.replace(schlicht(l.name),' '));return{form:'land',daten:{name:l.name,...(o?{ort:o.ort,lage:o.lage}:{})}}}
  if(d)return{form:'ding',daten:d};const o=(frage||s.split(' ').length<3)&&ortIn(s);if(o)return{form:'land',daten:{ort:o.ort,lage:o.lage}};
  const w=frage&&bauWort(s);if(!w)return null;const g=gemerkt(w);return g?g.art==='nichts'?null:g:{bauen:w}}
