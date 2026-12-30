@@ -1,5 +1,7 @@
 <Project>
   <PropertyGroup>
+    <!-- Pakete nur von nuget.org: Manche Linux-Fassung des SDK bringt eigene mit anderer Prüfsumme mit, die in der Sperrdatei nichts zu suchen hat. -->
+    <DisableImplicitLibraryPacksFolder>true</DisableImplicitLibraryPacksFolder>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
