@@ -18,4 +18,11 @@ module.exports = [
   ['#neu ⏎ wann geht die sonne in berlin unter', 'Heute geht die Sonne in Berlin um 16:0\\d Uhr unter'], ['#neu ⏎ wann geht die sonne in münchen morgen auf', 'Morgen geht die Sonne in München um 8:0\\d Uhr auf'], ['#neu ⏎ wann ist sonnenuntergang in hamburg', 'in Hamburg um 16:\\d\\d|in Hamburg um 16'],
   /* Fokus, Notizen */
   ['#neu ⏎ starte eine fokuszeit von 25 minuten', '25 Minuten Fokus'], ['#neu ⏎ ich brauche eine lernzeit von einer stunde', 'Eine Stunde Fokus|1 Stunde Fokus'], ['#neu ⏎ notiz reifen wechseln lassen ⏎ lies meine notizen vor', 'eifen wechseln'],
+  /* so redet man wirklich */
+  ['#neu ⏎ mach nen timer auf 7 minuten für die nudeln', '^Nudeln, 7 Minuten'], ['#neu ⏎ stell mir ne erinnerung um sechs an den müll', 'Müll'], ['#neu ⏎ sag mir in 20 minuten bescheid', 'Timer, 20 Minuten', "O.erinnerungen.items.some(r=>r.art==='timer'&&r.dauer===12e5)"], ['#neu ⏎ sag mir um acht bescheid dass die sendung anfängt', 'Sendung anfängt|sendung anfängt'],
+  ['#neu ⏎ erinner mich um acht ⏎ wann ist eigentlich ostern 2027', 'Ostern ist am Sonntag, 28'], ['#neu ⏎ erinner mich um acht ⏎ an den müll', 'Müll'], ['#neu ⏎ such mir eine pizzeria in der nähe', 'Karten.*„pizzeria'], ['#neu ⏎ gibt es eine apotheke in meiner nähe', '„apotheke'],
+  ['#neu ⏎ ich habe keine milch mehr', 'Milch steht auf der Einkaufsliste|Milch .*drauf'], ['#neu ⏎ wir haben kein waschmittel mehr', 'aschmittel'], ['#neu ⏎ ich habe keine lust mehr', '^null$'], ['#neu ⏎ ich habe keine zeit mehr', '^null$'],
+  ['#neu ⏎ wie lange muss ein ei kochen', 'hart zehn'], ['#neu ⏎ wie lange muss ein ei kochen ⏎ hart', '^Ei, 10 Minuten'], ['#neu ⏎ wie lange kochen kartoffeln', 'zwanzig Minuten'], ['#neu ⏎ wie lange braucht ein brief nach berlin', '^null$'],
+  ['#neu ⏎ erinner mich an mama anrufen wenn ich zuhause bin', 'Standort verfolge ich nicht'], ['#neu ⏎ erinner mich an die wäsche wenn ich zuhause bin ⏎ um sechs', 'Wäsche|wäsche'],
+  ['#neu ⏎ wann beginnt die sommerzeit', '28. März 2027.*von zwei auf drei'], ['#neu ⏎ wann ist die nächste zeitumstellung', '28. März 2027'], ['#neu ⏎ wann beginnt die winterzeit', '31. Oktober 2027.*zurück'], ['#neu ⏎ hörst du mir zu', 'Jedes Wort|bin da|deutlich'], ['#neu ⏎ kopfrechnen 17 mal 23', '391'], ['#neu ⏎ mach dich mal kürzer', 'Kürzer|Kurz'],
 ];

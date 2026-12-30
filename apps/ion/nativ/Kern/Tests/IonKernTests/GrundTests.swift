@@ -373,5 +373,8 @@ final class RufImTextTests: XCTestCase {
         XCTAssertEqual(Rufwort.ohne("Hey"), "")
         XCTAssertEqual(Rufwort.ohne("Wie spät ist es?"), "Wie spät ist es?")
         XCTAssertEqual(Rufwort.ohne("Ihr Termin um neun"), "Ihr Termin um neun")
+        // Der Baustein allein genügt nur, wenn nicht gerade ein anderer Satz läuft.
+        for w in ["und dann sind wir gestern noch", "Die Regierung hat heute beschlossen dass"] { XCTAssertTrue(Rufwort.mitten(w), w) }
+        for w in ["", "Hey", "Hey Ion", "wie bitte", "und so weiter hey Ion", "ich komme gleich hey", "ja gut bis dann hei jon"] { XCTAssertFalse(Rufwort.mitten(w), w) }
     }
 }

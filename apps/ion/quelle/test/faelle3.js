@@ -11,7 +11,6 @@ wie werde ich besser in mathe
 hilf mir bei einer bewerbung
 was soll ich mama zum geburtstag schenken
 wie koche ich nudeln
-wie lange kocht man eier
 wie viel kostet ein döner in berlin
 was ist der unterschied zwischen aktien und etfs
 erzähl mir etwas über rom

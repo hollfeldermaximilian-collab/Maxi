@@ -29,7 +29,20 @@ python3 -I holen.py          # schreibt nach aus/, braucht nur Python 3.8
 
 ## Messwerte
 
-**Zwischenstand.** Das Lernen läuft noch, die Messung an unberührten Stimmen und Aufnahmen steht aus. Am Einstellteil (925 Rufe, 2,5 Stunden echte Sprache, 1531 Verwechslungen) erkennt dieser Kopf 91 % der Rufe in klarer Umgebung und 62 % über alle Umgebungen; bei 7 bis 9 % der absichtlich ähnlichen Rufe („Hey Leon“) schlägt er falsch an. Deshalb gilt die Gegenprobe am Text.
+Gemessen mit Stimmen und Aufnahmen, die beim Lernen nicht vorkamen: 2930 Rufe von 9 Stimmquellen, 3620 gemeine Sätze, 14,6 Stunden Sprache.
+
+| | Schwelle 0,5 | Schwelle 0,12 |
+|---|---|---|
+| „Hey Ion“ in ruhiger Umgebung (künstliche Stimmen) | 81 % | 84 % |
+| dasselbe im Zimmer mit Hall | 57 % | 62 % |
+| dasselbe zu lauter Musik | 46 % | 54 % |
+| aus echten Aufnahmen zusammengesetzt, ruhig | 68 % | 72 % |
+| absichtlich ähnliche Rufe („Hey Jan“, „Hey Leon“) lösen aus | 6,7 % | 8,2 % |
+| gelesene Sätze, falsche Auslöser je Stunde | 1,5 | 1,7 |
+| dieselben Sätze im Zimmer mit Hall, je Stunde | 3,5 | 5,9 |
+| Ausschnitte vieler Sprecher (4,2 h), je Stunde | 0 | 0 |
+
+Für sich allein reicht das nicht. Deshalb liest die Spracherkennung jeden Auslöser gegen, bevor Ion sich meldet, und wer nicht gehört wurde, wiederholt den Ruf. Eine Stimme (ramona) wird mit 36 % deutlich schlechter verstanden als die übrigen (75 bis 90 %).
 
 ## Herkunft und Lizenzen
 

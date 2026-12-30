@@ -9,6 +9,8 @@ const merkVorher=(liste,alt,v)=>{vermerk(liste,v,'geändert');zuletzt={art:v.art
 const fragJa=(frage,ja,nein,zusatz)=>{dialog={art:'ja',frage,ja,nein,zeit:Date.now()};if(zusatz)karte('',el('p',{class:'klein',text:zusatz}));return frage};
 /* Klingt die Antwort nach einer neuen Bitte, gilt sie als solche. kurz=1: erwartet wird ein Name oder ein Ort, kurz=2: auch Längeres. */
 const fragText=(frage,dann,kurz)=>{dialog={art:'text',frage,dann,kurz,zeit:Date.now()};return frage};
+/* Wer auf „Woran?“ mit einer ganzen Frage kommt, meint etwas Neues. */
+const fragWoran=dann=>{const f=fragText('Woran?',dann);Object.assign(dialog,{passt:t=>!/^(?:wann|wie|was|wer|wo|warum|wieso|weshalb|welche[rsn]?)\s.*\s/i.test(t),ur:f,worum:'die Erinnerung'});return f};
 const NEUEBITTE=/^(?:(?:bitte|dann|nein|ach|okay|ok)[,\s]+)*(?:(?:kannst|könntest|würdest|willst|magst) du\s+\S|(?:(?:ruf|schreib|schick|send|stell|setz|mach|spiel|weck|zeig|start|stopp|lösch|streich|merk|such|pack|sag|frag|erzähl|erklär|erinner|übersetz|notier|trag|navigier|rechn|öffn)e?|lies|google|wie|was|wann|wo|wer|warum|wieso|welche[rsn]?|wieviel)\s+\S|(?:termin|timer|wecker|erinnerung|aufgabe|lagebericht|briefing|einkaufsliste|route)(?:\s|$))/i;
 const nameAus=t=>gross(t.replace(/^(?:(?:einfach|bitte|na|also|gern|du (?:kannst|darfst) mich|sie (?:können|dürfen) mich|ich heiße|mein name ist|ich bin(?: der| die)?|nenne?n?(?: sie)? mich|im namen von|in|von|für|sag(?:en sie)?)\s+)+/i,'').replace(/\s+(?:nennen|zu mir|bitte|heiße ich|ist mein name)$/i,'')).split(' ').map(gross).join(' ');
 /* versteht Ion die Antwort nicht, fragt er mit einem Beispiel noch einmal */

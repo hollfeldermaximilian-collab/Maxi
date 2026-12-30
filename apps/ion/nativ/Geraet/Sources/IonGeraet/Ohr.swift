@@ -212,7 +212,8 @@ public final class Ohr {
         guard modus == .bereit, !auf else { return }
         // Sagt Ion selbst gerade „Hey Ion“, war niemand sonst gemeint.
         if stimme.spricht, Rufwort.enthalten(stimme.zuletztGesagt) { return }
-        if sicher { rufe(n) } else { saetze[n, default: Satz()].vielleicht = true }
+        // Mitten in fremder Rede genügt der Baustein nicht, dann muss es auch im Text stehen.
+        if sicher, !Rufwort.mitten(saetze[n]?.letzter ?? "") { rufe(n) } else { saetze[n, default: Satz()].vielleicht = true }
     }
 
     private func hoerte(_ n: Int, _ roh: String, _ fertig: Bool) {

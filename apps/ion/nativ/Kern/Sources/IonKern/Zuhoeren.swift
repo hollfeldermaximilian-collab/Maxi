@@ -29,6 +29,16 @@ public enum Rufwort {
     /// Steht der Ruf irgendwo im Text? Nur fragen, wenn schon feststeht, dass er gefallen ist oder sein könnte.
     public static func enthalten(_ text: String) -> Bool { irgendwo.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)) != nil }
 
+    private static let anklang = try! NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}])(?:\(anrede)|h[aei]+[a-zäöü]?|\(verhoert))(?![\\p{L}\\p{N}])", options: [.caseInsensitive])
+    /// Läuft gerade ein anderer Satz, etwa im Fernsehen, und klingt nichts am Ende nach einem Ruf? Dann hat sich der Baustein wohl verhört.
+    /// Gerufen wird fast immer nach einer Pause, also am Anfang; dort und bei zwei, drei Wörtern gilt der Baustein allein.
+    public static func mitten(_ text: String) -> Bool {
+        let w = text.split(whereSeparator: \.isWhitespace)
+        guard w.count > 3 else { return false }
+        let ende = w.suffix(4).joined(separator: " ")
+        return anklang.firstMatch(in: ende, range: NSRange(location: 0, length: (ende as NSString).length)) == nil
+    }
+
     /// Was nach dem Rufwort kam, wenn schon feststeht, dass es gefallen ist, gleich wie die Erkennung es geschrieben hat.
     public static func ohne(_ text: String) -> String {
         if let r = imText(text) { return r }
