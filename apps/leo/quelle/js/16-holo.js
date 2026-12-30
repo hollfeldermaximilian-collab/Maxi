@@ -49,8 +49,6 @@ const FORM=(()=>{
   globus:d=>({greif:1,f:globus(ortsLage(d.ort)),wert:d.wert||'',zeile:d.ort?namen(d.ort):'',ziel:d.hin||ortsLage(d.ort),dreht:d.hin||ortsLage(d.ort)?0:.14}),
   kalender:d=>{const t=new Date(d.datum);if(isNaN(t))return null;const v=ecke(0,-.02,1.62,1.72,.2,.1),h=tief(v,-.12),tag=String(t.getDate());return{f:misch([.2,linien(kette(v,1),{hell:1})],[.07,linien(kette(h,1),{hell:.4,farbe:0})],[.05,linien(kette([[-.81,.42,.1],[.81,.42,.1]]),{hell:.9})],[.04,linien([[-.42,.76,.1,-.42,.98,.1],[.42,.76,.1,.42,.98,.1]],{hell:1.2,farbe:1,dick:.018})],[.1,flaeche([[-.8,.42,.1],[.8,.42,.1],[.8,.8,.1],[-.8,.8,.1]],{hell:.36})],[.12,schrift(MON[t.getMonth()],{b:.7,h:.2,y:.61,z:.02,farbe:1})],[.42,schrift(tag,{b:1.12,h:.8,y:-.2,z:.13})]),wert:'',zeile:[t.toLocaleDateString('de-DE',{weekday:'long'}),d.titel].filter(Boolean).join(': ')+(/T/.test(d.zeit||'')||d.uhr?`, ${uhrS(t)}`:''),still:.6}},
   musik:d=>{const n=34;return{f:misch([.9,(u,u2,r1,r2,r3)=>{const i=Math.floor(u*n),x=(i/(n-1)-.5)*2.15,h=.95*Math.cos(x*1.18)**1.3,y=(u2-.5)*2*h;return[x+(r1-.5)*.026,y,(r2-.5)*.16,.55+.6*Math.abs(y/h)**2,Math.abs(y/h)>.72?1:.1,4]}],[.1,linien(kette([[-1.15,0,0],[1.15,0,0]]),{hell:.4,farbe:0})]),wert:d.titel||'',zeile:[d.von,d.laeuft===false?'angehalten':''].filter(Boolean).join(', '),spielt:d.laeuft!==false?1:0}},
-  uhr:d=>{const st=[];for(let i=0;i<60;i++){const w=i/60*T,a=i%5?.93:.85;st.push([Math.sin(w)*a,Math.cos(w)*a,0,Math.sin(w)*.99,Math.cos(w)*.99,0])}const rest=d.rest!=null,z=rest?null:new Date(d.zeit||Date.now()),zg=(w,l,q)=>[-Math.sin(w)*.12,-Math.cos(w)*.12,q,Math.sin(w)*l,Math.cos(w)*l,q];
-   return{f:misch([.34,linien(st.filter((_,i)=>i%5===0),{hell:1.1,farbe:.8,dick:.013})],[.26,linien(st.filter((_,i)=>i%5),{hell:.6,farbe:0,dick:.007})],[.22,linien(kette(kreis(1.08,{z:-.06}),1),{hell:.55,farbe:0})],...(rest?[]:[[.12,linien([zg(z.getHours()%12/12*T+z.getMinutes()/720*T,.5,.05)],{hell:1.4,farbe:1,dick:.022})],[.13,linien([zg(z.getMinutes()/60*T,.78,.08)],{hell:1.4,farbe:1,dick:.016})],[.03,kugel(0,0,.08,.04,{hell:1.4,farbe:1})]])),wert:rest?'':uhrS(z).replace(/ Uhr$/,'')+(/Uhr/.test(uhrS(z))?' Uhr':''),mitte:rest,zeile:d.text||'',rest:d.rest,dauer:d.dauer,bis:rest?Date.now()+d.rest:0,still:.5}},
   liste:d=>{const P=(d.punkte||[]).slice(0,5),n=P.length;if(!n)return null;const fe=d.fertig===true?n:+d.fertig||0,h=Math.min(.42,1.7/n),T0=[];P.forEach((p,i)=>{const y=(n-1)/2*h-i*h,g=i<fe;T0.push([.5,linien(kette(kreis(.11,{x:-.86,y,z:.05,n:20}),1),{hell:g?1.3:.95,farbe:g?1:.5})],[.55,flaeche(ecke(-.58+.76*klemm(.42+String(p).length/46,.42,1),y,1.52*klemm(.42+String(p).length/46,.42,1),.1,.05,.05),{hell:g?.3:.75,farbe:.35,tiefe:.05})]);if(g)T0.push([.2,linien(kette([[-.91,y,.09],[-.87,y-.05,.09],[-.8,y+.06,.09]]),{hell:1.4,farbe:1})])});return{f:misch(...T0),wert:'',zeile:P.slice(0,3).map(gross).join(', ')+((d.punkte.length>3)?' …':'')}},
   zahl:d=>{const t=String(d.text??'').trim();return t?{f:misch([1,schrift(t,{b:2.35,h:1.02,z:.17})]),wert:'',zeile:d.zeile||''}:null},
   /* Vergleich: Höhe der Säulen im wahren Verhältnis, Nullpunkt ist die Grundlinie */
@@ -74,7 +72,7 @@ function holo(form,daten={},selbst){if(!holoDarf()||!FORM[form])return false;if(
  h.vx=h.zx=h.zy=h.pz=0;if(!dort){h.dx=h.dy=0;if(!sanft){h.fahrt=h.nah=0;h.zo=null}}if(!sanft){h.neig=K.neig;h.grund=K.dreh}else if((o.um||alt.um)&&!dort)LAND.werk.anfahrt(h,alt,o);if(o.koerper){h.grund=o.start??-.35;h.neig=o.neig??.2}if(!o.bahn)K.bahnen=null;if(!o.karte||!dort&&h.nah===0)K.karte=[1,0,0,0];
  if(ruhig){if(o.ziel)h.grund=K.zielDreh;h.neig=K.zielNeig;h.nah=1;h.zo=null}haltung(o);marken(o.marken);KARTENBILD.setze(o.bild||null,dort);
  B.h=form;schildern(o);if(ruhig)zeichne();return true}
-function holoWeg(){const h=HOLO;kartenWeg();h.bau?.abort();h.bau=null;if(h.sache)h.sache={nr:h.sache.nr,form:''};if(!h.jetzt)return;h.jetzt=null;KERN.uhrBogen=null;KERN.bahnen=null;KERN.setze('',null);KERN.karte=[1,0,0,0];delete B.h;schildern();marken();KARTENBILD.setze(null)}
+function holoWeg(){const h=HOLO;kartenWeg();h.bau?.abort();h.bau=null;if(h.sache)h.sache={nr:h.sache.nr,form:''};if(!h.jetzt)return;h.jetzt=null;KERN.bahnen=null;KERN.setze('',null);KERN.karte=[1,0,0,0];delete B.h;schildern();marken();KARTENBILD.setze(null)}
 /* Drehung, Neigung und Nähe aus Grundhaltung und dem, was Finger oder Maus dazugetan haben */
 function haltung(o){const h=HOLO,K=KERN;if(o.karte){const e=h.nah*h.nah*(3-2*h.nah),g=Math.exp((h.zo??Math.log(o.karte.zoom*(h.lupe||1)))*e);K.dreh=h.grund;K.neig=h.neig;K.karte=[g,g-(1-e),-klemm(o.karte.kipp+h.dy*.7,.05,1.25)*e,-h.dx*.8*e]}
  else{K.dreh=h.grund+h.dx+(o.pendel?o.pendel*Math.sin(h.pz):0);K.neig=klemm(h.neig+h.dy,-1.45,1.45)}
@@ -93,14 +91,12 @@ KERN.nachForm=dt=>{const o=HOLO.jetzt,K=KERN;K.suche.auf(o?.suche&&!HOLO.karten.
  if(o&&(o.koerper||o.karte||/suche|globus/.test(o.form))){const fest=h.fass!=null&&!h.karten.length;
   /* ziehen, mit Schwung loslassen, nach einer Weile zurück in die Grundhaltung */
   if(fest){h.dx+=h.zx;h.dy=klemm(h.dy+h.zy,-1.3,1.3);h.vx=h.vx*.6+h.zx/Math.max(dt,.004)*.4;h.frei=0}else{h.frei+=dt;h.dx+=h.vx*dt;h.vx*=Math.exp(-dt*1.7);const z=Math.min(1,dt*klemm(h.frei-1.2,0,1)*1.6);h.dy-=h.dy*z;if(o.karte||o.pendel||K.zielDreh!=null){h.dx=((h.dx%T)+T*1.5)%T-T/2;h.dx-=h.dx*z}}h.zx=h.zy=0;
-  if(o.koerper){if(!fest)o.pendel?h.pz+=dt*.5:h.grund+=dt*(o.dreht??.34)}
+  if(o.koerper){if(!fest&&!K.eis&&!h.still)o.pendel?h.pz+=dt*.5:h.grund+=dt*(o.dreht??.34)}
   else if(K.zielDreh!=null){const u=((K.zielDreh-h.grund)%T+T*1.5)%T-T/2;h.grund+=u*Math.min(1,dt*(o.karte?4.2:3));if(o.karte){h.fahrt+=dt;if(h.fahrt>1.3||h.fahrt>.7&&Math.abs(u)<.09)h.nah=Math.min(1,h.nah+dt/1.7)}}
   else h.grund+=dt*(o.dreht||0)+(h.karten.length&&(h.fass!=null||Math.abs(h.v)>.3)?h.v*dt*.8:0);
   if(o.karte){const z=Math.log(o.karte.zoom*(h.lupe||1));h.zo=h.zo==null||h.nah<.02||ruhig?z:h.zo+(z-h.zo)*Math.min(1,dt*3)}
   h.neig+=((K.zielNeig??.42)-h.neig)*Math.min(1,dt*(o.karte?4.2:3));if(h.karten.length&&o.koerper)h.dx+=(h.fass!=null||Math.abs(h.v)>.3?h.v*dt*.6:0);haltung(o)}
  if(h.marken.length)stelleMarken();
- if(o?.bis!==undefined&&o.rest!=null){const r=Math.max(0,o.bis-Date.now()),a=o.dauer?klemm(r/o.dauer):1;$('hwert').textContent=kurzZeit(r);K.uhrBogen={radius:1.08,nx:0,nz:0,phase:T/4,laenge:-T*Math.max(.002,a),breite:7,hell:.95*klemm(K.holo.w),voll:1,farbe:.8}}
- else if(o?.anteil!=null)K.uhrBogen={radius:1.2,nx:0,nz:0,phase:T/4,laenge:-T*Math.max(.002,o.anteil),breite:7,hell:.9*klemm(K.holo.w),voll:1,farbe:.8};
  /* Namen und Werte stehen genau unter ihren Säulen */
  if(o?.rang){const r=$('hrang'),b=Math.round(K.r*2.8);if(HOLO.breit!==b)r.style.width=(HOLO.breit=b)+'px';r.style.transform=`translate(${(K.x-b/2).toFixed(1)}px,${(K.y+K.r*.66+6).toFixed(1)}px)`}
  stelleKarten(dt)};
@@ -133,7 +129,7 @@ const gradAus=t=>{const m=t.match(/(?:(minus)\s+)?(-?\d{1,2}|[a-zäöüß]{2,16}
 function holoZug(z){const f=(z.ich||'').toLowerCase(),a=(z.u?.text||'').trim(),h=$('tatk')?.getAttribute('href')||'',Z=zuletzt&&zuletzt.zeit!==HOLO.basis?zuletzt:null,v=Z?.v||{};
  if(dialog?.art==='alarm'||/^tel:\+?(?:49)?11[02]$/.test(h)||/\b11[02]\b/.test(a.slice(0,60)))return null;
  if(/^tel:|wa\.me|^sms:|^mailto:|mail\.google/.test(h)||dialog?.art==='entwurf')return null;
- if(Z?.art==='timer')return['uhr',{rest:restVon(v),dauer:v.dauer,text:v.text==='Timer'?'':gross(v.text)}];if(Z?.art==='wecker')return['uhr',{zeit:v.faellig,text:'Wecker'}];
+ if(Z?.art==='timer')return['uhr',ZEITBILD.timerDaten(v)];if(Z?.art==='wecker')return['uhr',{zeit:v.faellig,text:'Wecker'}];
  if(Z?.art==='erinnerung')return['kalender',{datum:v.faellig,titel:gross(v.text||''),uhr:1}];if(Z?.art==='termin'&&v.datum)return['kalender',{datum:tagAus(v.datum),titel:v.name,uhr:/T/.test(v.datum)}];
  if(Z?.art==='aufgabe'){const l=offene(v.projekt||'').map(q=>q.text);return['liste',{punkte:v.erledigt?[v.text,...l]:l.length?l.slice(-5):[v.text],fertig:v.erledigt?1:0}]}if(Z)return null;
  if(WETTER.test(f)&&!/erinner|aufgabe/.test(f)){const l=lageAus(a),ort=wetterOrtVon(z.ich),wo=ortsLage(ort);return!l?undefined:wo?['wetterkarte',{ort,lage:wo,lageJetzt:l,grad:gradAus(a)}]:gradAus(a)!=null?['zahl',{text:gradAus(a)+'°',zeile:[gross(l),ort].filter(Boolean).join(', ')}]:null}
@@ -150,10 +146,10 @@ function holoTakt(){const h=HOLO,z=B.z,n=Date.now();if(!holoDarf()){if(h.jetzt)h
  /* drehen mit dem Finger, ohne dass die Seite mitrutscht; scrollen geht weiter, wo es etwas zu scrollen gibt */
  const m=buehneM,ta=h.jetzt?.greif?m&&m.scrollHeight>m.clientHeight+6?'pan-y':'none':'';if(h.ta!==ta)$('buehne').style.touchAction=h.ta=ta;
  /* was vor dieser Frage geschah, gehört nicht zu ihr */
- if(zug!==h.zug){h.zug=zug;h.basis=h.davor;h.wort='';h.fest=false;if(h.jetzt&&h.eigen!==nr&&h.sache?.nr!==nr&&!(h.jetzt.daten===h.letzte?.daten&&meintNoch(zug?.ich||'')))holoWeg();sacheZeigen()}h.davor=zuletzt?.zeit;
+ if(zug!==h.zug){h.zug=zug;h.basis=h.davor;h.wort='';h.fest=false;if(h.jetzt&&h.eigen!==nr&&h.sache?.nr!==nr&&!h.jetzt.daten?.bleibt?.()&&!(h.jetzt.daten===h.letzte?.daten&&meintNoch(zug?.ich||'')))holoWeg();sacheZeigen()}h.davor=zuletzt?.zeit;
  if(zug&&!h.fest&&h.eigen!==nr&&z!=='denkt'&&!dolmetsch&&!mitschrift&&B.s==='gespraech'){const t=zug.u?.text||'';if(t&&t!==h.wort){h.wort=t;if(karteFuer(zug)){h.fest=true;h.bau?.abort();h.bau=null;if(h.jetzt&&!SACHLICH.test(h.jetzt.form))holoWeg();return}let a=holoZug(zug);if(a&&/^(?:zahl|liste|kalender)$/.test(a[0])&&h.sache?.nr===nr&&h.sache.form)a=null;if(a){h.fest=true;h.bau?.abort();h.bau=null;holo(a[0],a[1],1)}else if(a===null)h.fest=true;if(h.fest&&!a&&!sacheZeigen())sacheNach()}}
  if(funde.length&&z!=='denkt'&&zug?.ich&&!h.karten.length&&h.quellNr!==nr&&zug.u?.text){h.quellNr=nr;holoQuellen(funde)}
- if(!h.jetzt)return;if(/denkt|spricht/.test(z)||h.fass!=null)h.aktiv=n;
+ if(!h.jetzt)return;if(/denkt|spricht/.test(z)||h.fass!=null||h.jetzt.daten?.bleibt?.())h.aktiv=n;
   /* Eine Sache oder Karte bleibt stehen, auch während der Nutzer weiterspricht: „Größer“, „In Gold“ und „Von hinten“ meinen genau sie */
   const steht=/^(?:ding|szene|land|wetterkarte)$/.test(h.jetzt.form)||!!h.jetzt.daten?.ebenen?.welt,lang=steht&&h.sache?.nr===nr&&h.sache.form?12e4:1e4;
   if(z==='hoert'&&live.trim()&&!steht&&h.jetzt.form!=='wirbel'||B.s==='zentrale'&&n-h.aktiv>(steht?Math.min(lang,45e3):h.gerufen?6e3:1500))return holoWeg();

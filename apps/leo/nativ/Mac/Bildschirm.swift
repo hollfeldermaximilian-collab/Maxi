@@ -29,7 +29,7 @@ final class Bildschirm {
         })
     }
 
-    static let fehlt = "Den Bildschirm darf ich noch nicht sehen. Bitte erlauben Sie es in den Systemeinstellungen unter Datenschutz & Sicherheit, Bildschirmaufnahme, und starten Sie mich dann neu."
+    static let fehlt = "Den Bildschirm darf ich noch nicht sehen. Bitte erlaub es in den Systemeinstellungen unter Datenschutz & Sicherheit, Bildschirmaufnahme, und starte mich dann neu."
 
     private static func wert(_ v: (programm: String, titel: String)) -> Wert { ["programm": .text(v.programm), "titel": .text(v.titel)] }
 

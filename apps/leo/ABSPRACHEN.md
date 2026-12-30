@@ -45,6 +45,9 @@ Grundsätze:
 | 24-alltag | Alltagshilfen: Parkplatz, Erinnern im Takt, Küche, Vorrat, Teilen, Sonne, Zeitumstellung |
 | 25-steuern | Bildschirm bedienen: `STEUER.uebernimm(auftrag)`, Klicken, Tippen, Scrollen auf Wort, Schleife mit höchstens 25 Schritten |
 | 27-seite | die eine Seite: Chat, Kalender, Heute wichtig, Ton, Mitteilungen, Uhr |
+| 30-regie | das stehende Hologramm verändern: Röntgen, Schnitt, Zerlegen, Teile färben, Material, Stile, Lupe, Licht, Einfrieren, Schritt zurück, Regal, Museum, Mini. `REGIE.befehl/hand/lage` |
+| 31 bis 39 | je eine Fähigkeit nach dem Baukasten unten |
+| 40-uhr | Uhrzeit, Timer und Stoppuhr als Ziffern aus Lichtpunkten: `ZEITBILD.zeige(art)`, `ZEITBILD.klingelt(timer)` |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
@@ -96,9 +99,13 @@ Vorgabe in den Apps ist `bereit`, auf der Webseite erst nach einmaligem Einschal
 | land, globus, wetterkarte | Karten, siehe 16-laender und 16-karten |
 | suche | `{frage}`; danach `holoQuellen` |
 | musik | `{titel, von, laeuft}` |
-| uhr | `{rest?, dauer?}` in Millisekunden |
+| uhr | `{}` jetzt, `{zeit}` fester Zeitpunkt, `{rest, dauer, id?, text?}` Timer in Millisekunden, `{art:'stoppuhr'}` |
 | zahl | `{text}` |
 | rang | `{titel, einheit, stand, plaetze:[{name, wert}]}`, höchstens fünf, Längen im wahren Verhältnis |
+
+Gibt `daten.bleibt()` wahr zurück, bleibt die Form stehen, auch wenn eine neue Frage kommt (klingelnder Timer).
+
+Bühne: Unter jeder Form liegen zwei gegenläufige Ringe aus Lichtpunkten, eine schwache Spiegelung und ein paar steigende Punkte. Das ist ein zweiter, dünner Durchgang desselben Schwarms (`Sp` in 02-kern). Er entfällt auf Karten, in der kleinen Form und auf langsamen Rechnern.
 
 Nur wirkliche Werte. Fehlt einer, fehlt er auch im Bild. Sauber oder gar nicht: Was nicht sauber wird, zeigt das echte Foto rechts oben.
 

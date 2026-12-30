@@ -406,7 +406,7 @@ public final class ClaudeCodeQuelle: Verstandsquelle, @unchecked Sendable {
         switch status {
         case 401, 403:
             anmeldung = (false, "Claude Code ist installiert, aber noch nicht angemeldet.", Date())
-            return Lauffehler("", "Claude Code ist nicht angemeldet. Bitte melden Sie sich in der Einrichtung einmal an.")
+            return Lauffehler("", "Claude Code ist nicht angemeldet. Bitte melde dich in der Einrichtung einmal an.")
         case 402: return Lauffehler("", "Das Guthaben für Claude Code ist aufgebraucht. Feste Befehle gehen weiterhin.")
         case 404: return Lauffehler("modell", "Das Modell ist für dieses Konto nicht freigeschaltet.")
         case 429: return .kontingent

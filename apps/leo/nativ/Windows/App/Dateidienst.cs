@@ -113,7 +113,7 @@ internal sealed class Dateidienst
             foreach (var q in pfade)
             {
                 if (!Ordnungswerk.Da(q)) throw LeoFehler.NichtDa("Diese Datei gibt es nicht mehr.");
-                if (!File.Exists(q) || !Ordnerwahl.Erlaubt(q, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("In den Papierkorb lege ich nur einzelne Dateien aus Ihren eigenen Ordnern.");
+                if (!File.Exists(q) || !Ordnerwahl.Erlaubt(q, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("In den Papierkorb lege ich nur einzelne Dateien aus deinen eigenen Ordnern.");
                 if (Korb(q) is null) throw LeoFehler.NichtErlaubt("Für dieses Laufwerk ist der Papierkorb abgeschaltet. Dann wäre die Datei endgültig weg, und das mache ich nicht.");
             }
             p = new(Path.GetDirectoryName(pfade[0])!, [.. pfade.Select(q => new Ordnen.Zug(q, ""))], new Dictionary<string, int>(), true);
@@ -123,7 +123,7 @@ internal sealed class Dateidienst
             var gesagt = a.Pflicht("ordner", "welcher Ordner");
             var ort = Ordnerwahl.Name(gesagt) is { } n ? Orte.Bekannt(n) : Path.IsPathFullyQualified(gesagt) ? Path.GetFullPath(gesagt) : null;
             if (ort is null || !Directory.Exists(ort)) throw LeoFehler.NichtDa($"Den Ordner „{gesagt}“ kenne ich nicht. Aufräumen kann ich Downloads, Schreibtisch und Dokumente.");
-            if (!Ordnerwahl.Erlaubt(ort, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Dort räume ich nicht auf, nur in Ihren eigenen Ordnern.");
+            if (!Ordnerwahl.Erlaubt(ort, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Dort räume ich nicht auf, nur in deinen eigenen Ordnern.");
             p = await Nebenbei.Tu(() => Ordnungswerk.Plane(ort, a["nach"].Wort == "monat"));
         }
         foreach (var alt in plaene.Where(e => (DateTime.UtcNow - e.Value.Zeit).TotalMinutes > 10).Select(e => e.Key).ToList()) plaene.Remove(alt);

@@ -14,11 +14,11 @@ kasten: die Hauptsache eng umrahmt, in Prozent der Breite und Höhe des Bildes. 
  async function forme(b,{sig}={}){const h=HOLO,n=nr,raus=(grund,x={})=>({gut:false,name:x.name||'dein Foto',grund,...x});if(!gehtHier())return raus('dieses Gerät kann aus Bildern keine Hologramme rechnen');
   h.bau?.abort();h.zug=zug;h.basis=h.davor;h.fest=true;const c=h.bau=new AbortController,meins=()=>h.bau===c&&!c.signal.aborted,ende=()=>raus('abgebrochen',{ab:1}),fertig=()=>{if(h.bau===c){h.bau=null;h.baut=''}};sig?.addEventListener('abort',()=>c.abort(),{once:true});
   let bild;try{bild=await createImageBitmap(b,{imageOrientation:'from-image'})}catch{fertig();return raus('das Bild ließ sich nicht öffnen')}if(!meins())return ende();
-  if(!holo('wirbel',{},1)){fertig();return raus('dafür ist gerade kein Platz')}h.sache={nr:n,form:'wirbel'};h.baut='dein Foto';h.aktiv=Date.now();const v={kind:'eigen',id:'eigen'+ ++nummer,blob:b,bild,titel:'',seite:null,wo:'dir'},t0=performance.now(),mess=[];let name='Dein Foto',foto=null;
+  if(!holo('wirbel',{},1)){fertig();return raus('dafür ist gerade kein Platz')}h.sache={nr:n,form:'wirbel'};h.baut='dein Foto';h.aktiv=Date.now();const v={kind:'eigen',id:'eigen'+ ++nummer,blob:b,bild,titel:'',seite:null,wo:'dir'},t0=performance.now(),mess=[];let name='Dein Foto';
   const weg=()=>{fertig();if(h.jetzt?.form==='wirbel')holoWeg()};
   const g0=new AbortController;c.signal.addEventListener('abort',()=>g0.abort(),{once:true});try{const ganz=AUGE.gestalt(b,{sig:g0.signal}).catch(e=>({mangel:e.message}));const o=await sieh(b,c.signal)||{art:'',name:'',kasten:null};if(!meins())return ende();mess.push(`${o.art||'ohne Claude'} ${((performance.now()-t0)/1e3).toFixed(1)} s`);
    if(o.art==='blatt'){c.abort();h.bau=null;h.baut='';if(h.jetzt?.form==='wirbel')holoWeg();h.zug=zug;BILDER.foto(v,gross(o.name)||'Dein Foto').catch(()=>{});return raus('es ist etwas zum Lesen',{blatt:1})}
-   if(o.name)name=gross(o.name);h.baut=name;foto=BILDER.foto(v,name).catch(()=>false);
+   if(o.name)name=gross(o.name);h.baut=name;BILDER.foto(v,name).catch(()=>false);
    let r=null;if(o.art==='szene')g0.abort();const k=o.kasten,klein=k&&(k[2]-k[0])*(k[3]-k[1])<.82,mit=e=>AUGE.gestalt(b,{sig:c.signal,...e}).then(r=>e.wie==='szene'?{...r,szene:1}:r);
    if(o.art==='zeichnung')r=await mit({kasten:k,wie:'flach'}).catch(e=>{if(e?.name==='AbortError')throw e;return null});
    /* reicht das Gelöste bis an den Bildrand, war der Grund nicht einfarbig: dann wie eine Sache behandeln */if(o.art==='zeichnung'&&r?.g&&!r.guete?.mangel)g0.abort();

@@ -22,7 +22,7 @@ final class Steuerdienst {
     private var geoeffnet: Set<pid_t> = []
     private lazy var hand = Hand { [weak self] in try self?.wach() }
 
-    static let fehlt = "Bedienen darf ich andere Programme erst, wenn Sie es erlauben: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort L.E.O. einschalten."
+    static let fehlt = "Bedienen darf ich andere Programme erst, wenn du es erlaubst: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort L.E.O. einschalten."
 
     init(_ h: Huelle) {
         huelle = h
@@ -63,7 +63,7 @@ final class Steuerdienst {
     private func beginne() async throws {
         beende("neu")
         // Kann er nicht merken, dass jemand eingreift, fängt er nicht an.
-        guard let w = Waechter({ [weak self] esc in DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.eingegriffen(esc) } } }) else { throw LeoFehler.fehler("Ich könnte nicht merken, wenn Sie selbst eingreifen. Deshalb fange ich nicht an.") }
+        guard let w = Waechter({ [weak self] esc in DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.eingegriffen(esc) } } }) else { throw LeoFehler.fehler("Ich könnte nicht merken, wenn du selbst eingreifst. Deshalb fange ich nicht an.") }
         waechter = w
         lauf = Uebernahme(UUID().uuidString, Date())
         for f in NSApp.windows where f.isVisible && !f.ignoresMouseEvents {
@@ -212,14 +212,14 @@ final class Steuerdienst {
                 try await Task.sleep(for: .milliseconds(160))
             }
             // Erst jetzt zählt, wo der Text wirklich landet.
-            guard !IsSecureEventInputEnabled() else { throw LeoFehler.nichtErlaubt("Gerade ist ein Kennwortfeld aktiv. Das füllen Sie bitte selbst aus.") }
+            guard !IsSecureEventInputEnabled() else { throw LeoFehler.nichtErlaubt("Gerade ist ein Kennwortfeld aktiv. Das füllst du bitte selbst aus.") }
             let u = hier()
             if let f = try pruefe([u]) { return f }
             guard Abtaster.nimmtText(p.processIdentifier) ?? (z != nil) else { throw LeoFehler.nichtDa("Dort ist gerade kein Textfeld aktiv.") }
             if ersetzen { try await hand.taste(Tastendruck(zeichen: "a", [.befehl])) }
             try await hand.tippe(Steuern.tippbar(text, u))
         case .taste(let k):
-            guard !IsSecureEventInputEnabled() || k.nummer == Tastendruck.esc || k.nummer == Tastendruck.tab else { throw LeoFehler.nichtErlaubt("Gerade ist ein Kennwortfeld aktiv. Das machen Sie bitte selbst.") }
+            guard !IsSecureEventInputEnabled() || k.nummer == Tastendruck.esc || k.nummer == Tastendruck.tab else { throw LeoFehler.nichtErlaubt("Gerade ist ein Kennwortfeld aktiv. Das machst du bitte selbst.") }
             if let f = try pruefe([hier()]) { return f }
             try await hand.taste(k)
         }

@@ -23,7 +23,7 @@ final class Anmeldung {
         guard an else { if dienst.status != .notRegistered { try? dienst.unregister() }; return }
         do { try dienst.register() } catch {
             if dienst.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
-            throw LeoFehler.nichtErlaubt("macOS möchte das noch von Ihnen bestätigt haben: Systemeinstellungen, Allgemein, Anmeldeobjekte.")
+            throw LeoFehler.nichtErlaubt("macOS möchte das noch von dir bestätigt haben: Systemeinstellungen, Allgemein, Anmeldeobjekte.")
         }
     }
 }

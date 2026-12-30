@@ -141,7 +141,7 @@ public sealed class Schluesselquelle(Func<string?> schluessel, HttpMessageHandle
     /// <summary>Verzweigt nach Status und Fehlerart, nie nach dem Wortlaut.</summary>
     internal static Lauffehler Fehler(int status, string text) => (status, Wert.Versuche(text)?["error"]["type"].Text ?? "") switch
     {
-        (401, _) or (_, "authentication_error") => new("", "Der API-Schlüssel wird nicht angenommen. Bitte prüfen Sie ihn in der Einrichtung."),
+        (401, _) or (_, "authentication_error") => new("", "Der API-Schlüssel wird nicht angenommen. Bitte prüf ihn in der Einrichtung."),
         (402, _) or (_, "billing_error") => new("", "Das Guthaben des API-Schlüssels ist aufgebraucht. Feste Befehle gehen weiterhin."),
         (403, _) or (_, "permission_error") => new("", "Der API-Schlüssel darf dieses Modell nicht benutzen."),
         (404, _) or (_, "not_found_error") => new("", "Das Modell ist für diesen API-Schlüssel nicht freigeschaltet."),

@@ -145,7 +145,7 @@ internal sealed class Leitung : ApplicationContext
 
     private Task FrageMikrofon()
     {
-        if (Dialoge.Frage("Darf ich zuhören?", "Damit Sie mit mir sprechen können, brauche ich Ihr Mikrofon. Ich reagiere nur auf „Hey L.E.O.“. Was sonst gesagt wird, bleibt auf diesem PC und wird sofort verworfen.", "Erlauben", "Nicht jetzt")) Orte.Merker.Setze("darf.mikrofon", true);
+        if (Dialoge.Frage("Darf ich zuhören?", "Damit du mit mir sprechen kannst, brauche ich dein Mikrofon. Ich reagiere nur auf „Hey L.E.O.“. Was sonst gesagt wird, bleibt auf diesem PC und wird sofort verworfen.", "Erlauben", "Nicht jetzt")) Orte.Merker.Setze("darf.mikrofon", true);
         return Task.CompletedTask;
     }
     public async void ErlaubeMikrofon()

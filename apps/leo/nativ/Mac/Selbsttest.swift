@@ -164,7 +164,7 @@ enum Selbsttest {
             } else { punkt("Abspielen nicht geprüft", true, "Dieser Rechner hat keinen Lautsprecher, der antwortet.") }
             let art = (try? await l.ion.huelle.tu("stimme.liste"))?["art"].alsText
             punkt("Eigene Stimme, nicht die des Systems", art == "ion", art)
-            if let p = await l.ion.stimme.probe("Guten Morgen. Heute wird es in Köln sonnig, bei höchstens achtzehn Grad. Um zehn Uhr haben Sie einen Termin.") {
+            if let p = await l.ion.stimme.probe("Guten Morgen. Heute wird es in Köln sonnig, bei höchstens achtzehn Grad. Um zehn Uhr hast du einen Termin.") {
                 punkt("Rechnet schneller, als gesprochen wird", p.dauer < Double(p.ton.count) / p.rate, String(format: "%.1f s Ton in %.1f s", Double(p.ton.count) / p.rate, p.dauer), streng: !langsam)
                 schreibe(p.ton, p.rate, ordner.appending(path: "stimme.wav"))
                 await lied(l, js)

@@ -13,7 +13,7 @@ public final class Kontaktdienst {
         h.biete("kontakte.suchen") { [self] a in
             // Gefragt wird, sobald ein Name gebraucht wird, nicht schon beim Einrichten.
             if a.feld("name") != nil, Self.stand() == "offen" { _ = await frage() }
-            guard Self.stand() == "erlaubt" else { throw LeoFehler.nichtErlaubt("Ich darf Ihre Kontakte noch nicht lesen.") }
+            guard Self.stand() == "erlaubt" else { throw LeoFehler.nichtErlaubt("Ich darf deine Kontakte noch nicht lesen.") }
             let l = try await lade()
             guard let n = a.feld("name") else { return .liste(l.prefix(3000).map(\.wert)) }
             return .liste(Self.treffer(n, l).prefix(12).map(\.wert))

@@ -58,7 +58,7 @@ internal sealed class Verstanddienst : IDisposable
             case "claude-code": await claude.Anmelden(); break;
             case "schluessel":
                 // Ein Schlüssel aus der Seite wird nicht angenommen: Er gehört nur in das verdeckte Feld dieses Fensters.
-                var k = Dialoge.Geheim("API-Schlüssel von Claude", "Den Schlüssel erstellen Sie auf platform.claude.com. Er liegt danach verschlüsselt nur auf diesem PC und geht an niemanden außer Anthropic.") ?? throw LeoFehler.Abgebrochen;
+                var k = Dialoge.Geheim("API-Schlüssel von Claude", "Den Schlüssel erstellst du auf platform.claude.com. Er liegt danach verschlüsselt nur auf diesem PC und geht an niemanden außer Anthropic.") ?? throw LeoFehler.Abgebrochen;
                 await schluessel.Pruefe(k);
                 Schluesselbund.Setze("api", k);
                 break;

@@ -1,6 +1,6 @@
 Leo für den PC, private Testversion (Windows 10 ab Fassung 2004 oder Windows 11, 64 Bit)
 
-Diese App ist nicht unterschrieben. Windows warnt deshalb beim ersten Mal. So richten Sie sie ein:
+Diese App ist nicht unterschrieben. Windows warnt deshalb beim ersten Mal. So richtest du sie ein:
 
 1. Diesen Ordner entpacken: Rechtsklick auf die ZIP-Datei, „Alle extrahieren“.
 2. „Leo-auspacken.exe“ doppelklicken. Windows meldet: „Der Computer wurde durch Windows geschützt“.
@@ -14,12 +14,12 @@ Diese App ist nicht unterschrieben. Windows warnt deshalb beim ersten Mal. So ri
 Danach steht Leo im Startmenü, und die ZIP-Datei und die ausgepackten Ordner können weg.
 
 Beim ersten Start stellt Leo ein paar kurze Fragen: Start mit dem PC, Mikrofon, womit es denken soll (Claude Code oder ein eigener
-API-Schlüssel) und Ihr Lied zum Hochfahren. Jede lässt sich überspringen. Stimme, Gehör und „Hey Leo“ liegen bei und arbeiten auf dem PC.
+API-Schlüssel) und dein Lied zum Hochfahren. Jede lässt sich überspringen. Stimme, Gehör und „Hey Leo“ liegen bei und arbeiten auf dem PC.
 Leo lädt nichts von selbst nach.
 
 Auf jedem Bildschirm läuft hinter den Symbolen ein eigenes bewegtes Motiv. „Wechsle den Hintergrund“ tauscht die Motive, „Hintergrund aus“
-schaltet sie ab, dann ist Ihr eigenes Bild wieder da. Beides steht auch in den Einstellungen.
+schaltet sie ab, dann ist dein eigenes Bild wieder da. Beides steht auch in den Einstellungen.
 
 Hört Leo nichts: Windows-Einstellungen, „Datenschutz und Sicherheit“, „Mikrofon“, dort „Desktop-Apps den Zugriff erlauben“ einschalten.
 Entfernen: Windows-Einstellungen, „Apps“, „Installierte Apps“, Leo, „Deinstallieren“.
-Eine neue Testversion richten Sie genauso ein. Ihre Einstellungen bleiben.
+Eine neue Testversion richtest du genauso ein. Deine Einstellungen bleiben.

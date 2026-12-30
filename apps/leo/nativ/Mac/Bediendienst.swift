@@ -105,7 +105,7 @@ final class Bediendienst {
         guard Bedienung.erlaubt else {
             Merker.setze("gefragt.bedienung", true)
             Bedienung.frage()
-            throw LeoFehler.nichtErlaubt("Fenster anderer Programme darf ich erst bewegen, wenn Sie es erlauben: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort Leo einschalten.")
+            throw LeoFehler.nichtErlaubt("Fenster anderer Programme darf ich erst bewegen, wenn du es erlaubst: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort Leo einschalten.")
         }
         let p = try Self.gemeint(a), name = p.localizedName ?? "", wohin = try a.pflicht("platz", "wohin das Fenster soll"), pid = p.processIdentifier
         let e = Bedienung.programm(pid)
@@ -159,7 +159,7 @@ final class Bediendienst {
     /// Dateien fasst er abseits der Oberfläche an. Beim ersten Mal fragt das System, ob Leo den Ordner sehen darf.
     nonisolated private static func abseits<T: Sendable>(_ f: @escaping @Sendable () throws -> T) async throws -> T {
         do { return try await Task.detached(priority: .userInitiated, operation: f).value } catch let e as CocoaError where [.fileReadNoPermission, .fileWriteNoPermission].contains(e.code) {
-            throw LeoFehler.nichtErlaubt("Diesen Ordner darf ich noch nicht anfassen. Bitte erlauben Sie es in den Systemeinstellungen unter Datenschutz & Sicherheit, Dateien und Ordner.")
+            throw LeoFehler.nichtErlaubt("Diesen Ordner darf ich noch nicht anfassen. Bitte erlaub es in den Systemeinstellungen unter Datenschutz & Sicherheit, Dateien und Ordner.")
         }
     }
 
@@ -172,7 +172,7 @@ final class Bediendienst {
             for q in pfade {
                 var ordner: ObjCBool = false
                 guard FileManager.default.fileExists(atPath: q, isDirectory: &ordner) else { throw LeoFehler.nichtDa("Diese Datei gibt es nicht mehr.") }
-                guard !ordner.boolValue, Ordnerwahl.erlaubt(q, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("In den Papierkorb lege ich nur einzelne Dateien aus Ihren eigenen Ordnern.") }
+                guard !ordner.boolValue, Ordnerwahl.erlaubt(q, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("In den Papierkorb lege ich nur einzelne Dateien aus deinen eigenen Ordnern.") }
             }
             guard let erste = pfade.first else { throw LeoFehler.fehler("Es fehlt: welche Datei.") }
             p = Plan(ordner: (erste as NSString).deletingLastPathComponent, zuege: pfade.map { Ordnen.Zug(von: $0, nach: "") }, papierkorb: true)
@@ -180,7 +180,7 @@ final class Bediendienst {
             let gesagt = try a.pflicht("ordner", "welcher Ordner"), nach = Ordnen.Nach(rawValue: a.feld("nach") ?? "art") ?? .art
             let ort = Ordnerwahl.name(gesagt).map { URL(filePath: zuhause).appending(path: $0, directoryHint: .isDirectory) } ?? URL(filePath: (gesagt as NSString).expandingTildeInPath, directoryHint: .isDirectory)
             guard gesagt.contains("/") || Ordnerwahl.name(gesagt) != nil else { throw LeoFehler.nichtDa("Den Ordner „\(gesagt)“ kenne ich nicht. Aufräumen kann ich Downloads, Schreibtisch und Dokumente.") }
-            guard Ordnerwahl.erlaubt(ort.path(percentEncoded: false), zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Dort räume ich nicht auf, nur in Ihren eigenen Ordnern.") }
+            guard Ordnerwahl.erlaubt(ort.path(percentEncoded: false), zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Dort räume ich nicht auf, nur in deinen eigenen Ordnern.") }
             let t = tagebuch
             p = try await Self.abseits { try Self.werk(t).plane(ort, nach: nach) }
         }

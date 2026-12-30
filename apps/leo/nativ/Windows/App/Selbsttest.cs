@@ -425,7 +425,7 @@ internal static class Selbsttest
         }
         var art = (await l.Huelle.Tu("stimme.liste", Wert.Leer))["art"].Text;
         Punkt("Eigene Stimme, nicht die von Windows", art == "ion", art);
-        if (await l.Stimme.Probe("Guten Morgen. Heute wird es in Köln sonnig, bei höchstens achtzehn Grad. Um zehn Uhr haben Sie einen Termin.") is not { } p) return;
+        if (await l.Stimme.Probe("Guten Morgen. Heute wird es in Köln sonnig, bei höchstens achtzehn Grad. Um zehn Uhr hast du einen Termin.") is not { } p) return;
         var dauer = p.Ton.Length / (double)Band.Rate;
         Punkt("Rechnet schneller, als gesprochen wird", p.Sekunden < dauer, $"{dauer:0.0} s Ton in {p.Sekunden:0.0} s", streng: !github);
         // Dieselbe Probe dient als Auftaktlied: ohne geht es auch, übernommen kommt es bei der Seite an, entfernt ist es wieder weg.

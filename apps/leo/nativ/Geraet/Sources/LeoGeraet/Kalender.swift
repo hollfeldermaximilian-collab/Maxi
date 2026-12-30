@@ -63,7 +63,7 @@ public final class Kalenderdienst {
     private func darf(fragen: Bool) async throws {
         // Gefragt wird nur, wenn der Nutzer gerade etwas eintragen will, nie beim stillen Nachsehen.
         if fragen { _ = await frage() }
-        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { throw LeoFehler.nichtErlaubt("Ich darf Ihren Kalender noch nicht lesen.") }
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { throw LeoFehler.nichtErlaubt("Ich darf deinen Kalender noch nicht lesen.") }
     }
 
     // MARK: Lesen

@@ -31,7 +31,7 @@ internal sealed class Infobereich : IDisposable
         Zeichen.Lage.Stumm => "Stumm, das Mikrofon ist aus",
         Zeichen.Lage.Zu => ohr.Erlaubt ? "Das Mikrofon ist gerade nicht offen" : "Das Mikrofon ist noch nicht erlaubt",
         Zeichen.Lage.Bereit => "Reagiert nur auf „Hey L.E.O.“",
-        _ => "Hört Ihnen zu"
+        _ => "Hört dir zu"
     };
     private void Zeichne()
     {

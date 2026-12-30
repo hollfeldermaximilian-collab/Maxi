@@ -146,7 +146,7 @@ public final class Schluesselquelle: Verstandsquelle, @unchecked Sendable {
     static func fehler(_ status: Int, _ text: String) -> Lauffehler {
         let art = (try? Wert(json: text))?["error"]["type"].alsText ?? ""
         switch (status, art) {
-        case (401, _), (_, "authentication_error"): return Lauffehler("", "Der API-Schlüssel wird nicht angenommen. Bitte prüfen Sie ihn in der Einrichtung.")
+        case (401, _), (_, "authentication_error"): return Lauffehler("", "Der API-Schlüssel wird nicht angenommen. Bitte prüf ihn in der Einrichtung.")
         case (402, _), (_, "billing_error"): return Lauffehler("", "Das Guthaben des API-Schlüssels ist aufgebraucht. Feste Befehle gehen weiterhin.")
         case (403, _), (_, "permission_error"): return Lauffehler("", "Der API-Schlüssel darf dieses Modell nicht benutzen.")
         case (404, _), (_, "not_found_error"): return Lauffehler("", "Das Modell ist für diesen API-Schlüssel nicht freigeschaltet.")

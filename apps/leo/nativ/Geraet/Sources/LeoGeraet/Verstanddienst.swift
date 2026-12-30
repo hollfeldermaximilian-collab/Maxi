@@ -31,7 +31,7 @@ public final class Verstanddienst {
             try await claude.anmelden()
         case "schluessel":
             // Ein Schlüssel aus der Seite wird nicht angenommen: Er gehört nur in das verdeckte Feld des Systems.
-            guard let k = await Dialoge.geheim("API-Schlüssel von Claude", "Den Schlüssel erstellen Sie auf platform.claude.com. Er liegt danach nur im Schlüsselbund dieses Geräts und geht an niemanden außer Anthropic.") else { throw LeoFehler.abgebrochen }
+            guard let k = await Dialoge.geheim("API-Schlüssel von Claude", "Den Schlüssel erstellst du auf platform.claude.com. Er liegt danach nur im Schlüsselbund dieses Geräts und geht an niemanden außer Anthropic.") else { throw LeoFehler.abgebrochen }
             try await schluessel.pruefe(k)
             try Schluesselbund.setze("api", Data(k.utf8))
         case "vergessen":

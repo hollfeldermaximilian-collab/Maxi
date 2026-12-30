@@ -409,7 +409,7 @@ public sealed partial class ClaudeCodeQuelle : IVerstandsquelle, IDisposable
         {
             case 401 or 403:
                 anmeldung = (false, nichtAngemeldet, DateTime.UtcNow);
-                return new("", "Claude Code ist nicht angemeldet. Bitte melden Sie sich in der Einrichtung einmal an.");
+                return new("", "Claude Code ist nicht angemeldet. Bitte melde dich in der Einrichtung einmal an.");
             case 402: return new("", "Das Guthaben für Claude Code ist aufgebraucht. Feste Befehle gehen weiterhin.");
             case 404: return new("modell", "Das Modell ist für dieses Konto nicht freigeschaltet.");
             case 429: return Lauffehler.Kontingent;

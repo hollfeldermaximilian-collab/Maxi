@@ -23,7 +23,7 @@ internal sealed class Bildschirm
         });
         f.Nimm("bildschirm");
     }
-    public void Erbitte() => freigaben.Erbitte("bildschirm", "Darf ich Ihren Bildschirm sehen?", "Nur wenn Sie es sagen, sehe ich einmal hin. Solange leuchtet ein blauer Rahmen. Das Bild geht mit Ihrer Frage an den Dienst, der für mich denkt, und wird nicht gespeichert. Programme für Passwörter und Banking decke ich darauf ab.");
+    public void Erbitte() => freigaben.Erbitte("bildschirm", "Darf ich deinen Bildschirm sehen?", "Nur wenn du es sagst, sehe ich einmal hin. Solange leuchtet ein blauer Rahmen. Das Bild geht mit deiner Frage an den Dienst, der für mich denkt, und wird nicht gespeichert. Programme für Passwörter und Banking decke ich darauf ab.");
 
     private static Wert Vorne() { var v = Fremdes.Vorn(); return Wert.O(("programm", v?.Name ?? ""), ("titel", v?.Titel ?? "")); }
     /// <summary>Der Bildschirm, auf dem gearbeitet wird: der mit dem vorderen Fenster, sonst der mit dem Mauszeiger.</summary>
