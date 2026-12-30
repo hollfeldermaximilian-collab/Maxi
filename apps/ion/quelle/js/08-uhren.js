@@ -3,7 +3,6 @@ const gemeldet=new Set(),alarme=new Map(),stoppuhr={an:0,summe:0,...lies('stoppu
 const laufende=()=>erinnerungen.items.filter(r=>r.art==='timer'&&!alarme.has(r.id)).sort((a,b)=>(a.pausiert||a.faellig-Date.now())-(b.pausiert||b.faellig-Date.now()));
 /* einmal gesagt genügt, danach nur noch der Knopf */
 const klingelHinweis=()=>{if(kannHuelle('mitteilung.planen'))return'';const n=lies('klingel',0);leg('klingel',n+1);return n<2?` Klingeln kann ich nur, solange ich offen bin. Der Knopf legt es zusätzlich in Ihren Kalender, der weckt immer.`:''};
-/* auf dem Handy sperrt sich der Bildschirm von selbst, dann ruht auch die Seite */
 function stelle(text,wann,art='erinnerung',dauer=0){const r=erinnerungen.setze({text,faellig:wann,art,...(dauer?{dauer}:{})}),d=new Date(wann);merkZuletzt(art,erinnerungen,r);
  if(art==='timer'){thema={zeit:Date.now(),f:r=>dauerAus(' '+r)?bord1('timer '+r.replace(/^(?:noch\s+)?(?:einen?|den)\s+(?:weiteren\s+)?/i,''),r):undefined};insel();return`${text==='Timer'?'Timer':gross(text)}, ${sagDauer(dauer)}. Läuft.`}
  thema={zeit:Date.now(),f:r=>{if(art==='wecker'){const x=r.replace(/^(?:(?:noch|einen?|weiteren?|auch)\s+)*(?:auf|um|für)?\s*/i,'');return datumAus('um '+x,{weck:true}).zeit||datumAus(x,{weck:true}).zeit?wecke(datumAus(x,{weck:true}).zeit?x:'um '+x):undefined}return/^(?:(?:auch|noch)\s+)*(?:an|daran|dass)\s/i.test(r)||/\s(?:an|dass)\s/i.test(r)&&datumAus(r).d?erinnere(r.replace(/^(?:(?:auch|noch)\s+)+/i,'')):undefined}};
@@ -185,13 +184,13 @@ async function tagesText(sofort,kopf){const offen=sofort&&!kannHuelle('wetter.le
 function tagKarten(){if(!seiteDa())return false;WK.tag=zug;SEITE.zeig();return SEITE.hin('heute','kalender')}
 function tagBild(d){tagKarten();if(d)wetterBildZeig(d)}
 /* wer ihn auch auslöst: für heute ist er damit erledigt */
-function berichtFertig(t,neu){const id='tagesbericht-'+tagHeute();mitteilungen.items.filter(m=>/^tagesbericht-/.test(m.id)&&m.id!==id).slice(0,-2).forEach(m=>mitteilungen.loesche(m.id));if(!mitteilungen.alle.some(m=>m.id===id))mitteilungen.setze({id,text:t,quelle:'Tagesbericht',rang:2,neu:!!neu,fach:''});leg('bericht',tagHeute());if(kannHuelle('tag.gemeldet'))huelle.tu('tag.gemeldet',{tag:tagHeute()}).catch(()=>{})}
+function berichtFertig(t,neu){const id='tagesbericht-'+tagHeute();mitteilungen.items.filter(m=>/^tagesbericht-/.test(m.id)&&m.id!==id).slice(0,-2).forEach(m=>mitteilungen.loesche(m.id));if(!mitteilungen.alle.some(m=>m.id===id))mitteilungen.setze({id,text:t,quelle:'Tagesbericht',rang:2,neu:!!neu,fach:''});leg('bericht',tagHeute());if(kannHuelle('tag.gemeldet'))huelle.tu('tag.gemeldet',{tag:tagHeute()}).catch(()=>{});setTimeout(()=>HELFER.morgens(),2500)}
 /* Text zeigen, ohne zu sprechen */
 function zeige(t){halt();neuerZug('');tat();letzteAntwort=t;$('ansage').textContent=t;zug.u.setz(t);zug.u.alles();setz('ruhe')}
 const ortFrage=()=>{if(hierOrt()||wetterFrisch()||lies('ortfrage',0)||!grenzen.webSearch&&!kannHuelle('wetter.lesen'))return'';leg('ortfrage',1);return ds('Für das Wetter fehlt mir noch Ihr Ort. Wo sind Sie gerade?','Für das Wetter fehlt mir noch dein Ort. Wo bist du gerade?')},ortAntwort=()=>fragText('Welcher Ort?',x=>{if(/^(?:guten|hallo|hi|hey|moin|danke|ja|gut|okay?|später|egal|weiß|keine|tagesbericht|lagebericht|\w*briefing|überblick|was|wie|wer|wann|wo|warum|ruf|schreib|stell|setz|timer|erinner\w*|spiel|mach|zeig|öffne|lies|sag|stopp|halt)\b/i.test(x)||x.split(' ').length>5)return bord1(klar(x),x)??'Gut, das hat Zeit.';hierNehmen(x);return wetter('wetter heute')},1);
 async function tagesbericht({laut=true}={}){const{text,wetter:w}=await tagesText();let t=text;const frei1=B.z==='ruhe'&&!dialog&&!frei&&!('b'in B),o=laut?ortFrage():'';if(o)t+=' '+o;berichtFertig(text,!frei1);chat.merke({t:Date.now(),i:'',e:text});const bild=()=>{if(frei1)tagBild(w)};
  if(!laut){if(frei1){zeige(t);bild()}else toast('Ihr Tagesbericht liegt bereit.','Ansehen',()=>blatt('Mitteilungen'));return t}
- /* im Browser gibt es vor dem ersten Tipp keinen Ton: zeigen und beim ersten Tipp vorlesen */
+ /* im Browser gibt es vor dem ersten Klick keinen Ton: zeigen und beim ersten Klick vorlesen */
  if(!huelle&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){if(!frei1)return t;zeige(t);bild();const n=nr,g=e=>{const k=e.target.closest?.('button,a,input,textarea,select');if(k&&!/^(?:sprich|mikro|knopf|kern)$/.test(k.id))return weg();weg();if(nr!==n)return;e.preventDefault();e.stopPropagation();antworte(t,!!k);bild();if(o)ortAntwort()},weg=()=>{document.removeEventListener('click',g,true);clearTimeout(u)},u=setTimeout(weg,18e5);document.addEventListener('click',g,true);return t}
  ansage(t,o?ortAntwort:null,true);bild();return t}
 let berichtLauf=null;

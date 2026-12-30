@@ -27,17 +27,6 @@ final class Steuerdienst {
     init(_ h: Huelle) {
         huelle = h
         h.biete("steuern.stand") { [self] _ in stand() }
-        h.biete("steuern.erlauben") { [self] _ in
-            // Erst die Bedienungshilfen, dann das Sehen: Zwei Fragen auf einmal beantwortet niemand richtig.
-            if !Bedienung.erlaubt {
-                Merker.setze("gefragt.bedienung", true)
-                Bedienung.frage()
-            } else if !CGPreflightScreenCaptureAccess() {
-                Merker.setze("gefragt.bildschirm", true)
-                CGRequestScreenCaptureAccess()
-            }
-            return stand()
-        }
         h.biete("steuern.sehen") { [self] a in try await einzeln(neu: a["neu"].alsJa == true) { try await self.sehen(a) } }
         h.biete("steuern.tu") { [self] a in try await einzeln { try await self.tu(a) } }
         // Anhalten geht immer, auch ohne Kennung. Mit Kennung trifft es nur die eigene Übernahme und keine, die inzwischen begonnen hat.

@@ -32,16 +32,6 @@ final class Postdienst {
             }
             return ["stand": "uebergeben"]
         }
-        h.biete("mail.entwurf") { a in
-            let (an, betreff, text) = (a.feld("an") ?? "", a.feld("betreff") ?? "", a.feld("text") ?? "")
-            // Der Entwurf geht in das Programm, das auf diesem Mac für Mail zuständig ist. Dort drückt der Nutzer selbst auf Senden.
-            var c = URLComponents()
-            c.scheme = "mailto"
-            c.path = an
-            let ziel = (c.string ?? "mailto:") + "?subject=\(Adressen.kodiert(betreff))&body=\(Adressen.kodiert(text.replacingOccurrences(of: "\n", with: "\r\n")))"
-            guard let u = URL(string: ziel), NSWorkspace.shared.open(u) else { throw IonFehler.nichtDa("Auf diesem Mac ist kein Mailprogramm eingerichtet.") }
-            return ["stand": "tippen"]
-        }
     }
 
     private static func adresse(_ a: Wert) throws -> String {

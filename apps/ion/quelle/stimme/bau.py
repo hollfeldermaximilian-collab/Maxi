@@ -154,7 +154,7 @@ def sprecher(datei, stimmen):
 
 
 def fuer_sherpa(ziel, gemischt):
-    """Dieselben Sprecher im Format von sherpa-onnx, für die eigene App auf Mac und iPhone (sid 0, 1, 2)."""
+    """Dieselben Sprecher im Format von sherpa-onnx, für die eigenen Apps (sid 0, 1, 2)."""
     n = len(gemischt)
     kopf = np.array([n, 50, 256, n, 8, 16], dtype=np.int64).tobytes()
     pathlib.Path(ziel).write_bytes(kopf + b''.join(k.tobytes() for k, _ in gemischt) + b''.join(t.tobytes() for _, t in gemischt))

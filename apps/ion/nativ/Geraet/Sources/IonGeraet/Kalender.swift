@@ -2,7 +2,7 @@ import EventKit
 import Foundation
 import IonKern
 
-/// Kalender und Erinnerungen des Geräts. Gelesen wird nur mit Erlaubnis, geschrieben nur auf Befehl und danach zurückgelesen.
+/// Der Kalender des Geräts. Gelesen wird nur mit Erlaubnis, geschrieben nur auf Befehl und danach zurückgelesen.
 @MainActor
 public final class Kalenderdienst {
     nonisolated(unsafe) private let lager = EKEventStore()
@@ -10,14 +10,14 @@ public final class Kalenderdienst {
 
     public init(_ h: Huelle) {
         h.biete("kalender.lesen") { [self] a in
-            try await darf(.event, fragen: false)
+            try await darf(fragen: false)
             let von = a.zeit("von") ?? Calendar.current.startOfDay(for: Date())
             let bis = a.zeit("bis") ?? von.addingTimeInterval(7 * 86_400)
             guard bis > von else { return [] }
             return await termine(von, min(bis, von.addingTimeInterval(400 * 86_400)))
         }
         h.biete("kalender.eintragen") { [self] a in
-            try await darf(.event, fragen: true)
+            try await darf(fragen: true)
             guard let k = lager.defaultCalendarForNewEvents ?? lager.calendars(for: .event).first(where: \.allowsContentModifications) else { throw IonFehler.nichtDa("Auf diesem Gerät gibt es keinen Kalender, in den ich schreiben darf.") }
             let e = EKEvent(eventStore: lager)
             e.calendar = k
@@ -26,78 +26,44 @@ public final class Kalenderdienst {
             return try sichere(e)
         }
         h.biete("kalender.aendern") { [self] a in
-            try await darf(.event, fragen: true)
+            try await darf(fragen: true)
             let e = try termin(a)
             if let t = a.feld("titel") { e.title = t }
             try fuelle(e, a, neu: false)
             return try sichere(e)
         }
         h.biete("kalender.loeschen") { [self] a in
-            try await darf(.event, fragen: true)
+            try await darf(fragen: true)
             let e = try termin(a), k = e.eventIdentifier ?? "", wann = e.startDate ?? Date()
             try lager.remove(e, span: .thisEvent, commit: true)
             if let da = lager.event(withIdentifier: k), !da.hasRecurrenceRules, da.startDate == wann { throw IonFehler.fehler("Der Termin steht noch im Kalender.") }
             return ["id": a["id"]]
-        }
-        h.biete("erinnerungen.lesen") { [self] a in
-            try await darf(.reminder, fragen: false)
-            return await offene(a.feld("liste"))
-        }
-        h.biete("erinnerungen.anlegen") { [self] a in
-            try await darf(.reminder, fragen: true)
-            let r = EKReminder(eventStore: lager)
-            r.title = try a.pflicht("text", "der Text")
-            let wunsch = a.feld("liste")
-            guard let k = wunsch.flatMap({ n in lager.calendars(for: .reminder).first { $0.title.localizedCaseInsensitiveCompare(n) == .orderedSame } }) ?? lager.defaultCalendarForNewReminders() else {
-                throw IonFehler.nichtDa("In Erinnerungen gibt es keine Liste, in die ich schreiben darf.")
-            }
-            r.calendar = k
-            if let d = a.zeit("faellig") {
-                let nurTag = a.feld("faellig").map(Zeit.istNurTag) ?? false
-                r.dueDateComponents = Calendar.current.dateComponents(nurTag ? [.year, .month, .day] : [.year, .month, .day, .hour, .minute], from: d)
-                if !nurTag { r.addAlarm(EKAlarm(absoluteDate: d)) }
-            }
-            try lager.save(r, commit: true)
-            guard let da = lager.calendarItem(withIdentifier: r.calendarItemIdentifier) as? EKReminder, da.title == r.title else { throw IonFehler.fehler("Die Erinnerung ist nach dem Speichern nicht zu finden.") }
-            return ["id": .text(r.calendarItemIdentifier), "liste": .text(k.title)]
-        }
-        h.biete("erinnerungen.erledigen") { [self] a in
-            try await darf(.reminder, fragen: true)
-            let id = try a.pflicht("id", "welche Erinnerung")
-            guard let r = lager.calendarItem(withIdentifier: id) as? EKReminder else { throw IonFehler.nichtDa("Diese Erinnerung gibt es nicht mehr.") }
-            r.isCompleted = true
-            try lager.save(r, commit: true)
-            return ["id": .text(id)]
         }
     }
 
     // MARK: Erlaubnis
 
     public static func stand() -> String {
-        let s = [EKEventStore.authorizationStatus(for: .event), EKEventStore.authorizationStatus(for: .reminder)]
-        if s.allSatisfy({ $0 == .fullAccess }) { return "erlaubt" }
-        if s.contains(.notDetermined) { return "offen" }
-        // Eins von beiden genügt, um nicht immer wieder zu fragen.
-        return s.contains(.fullAccess) ? "erlaubt" : "abgelehnt"
+        switch EKEventStore.authorizationStatus(for: .event) {
+        case .fullAccess: "erlaubt"
+        case .notDetermined: "offen"
+        default: "abgelehnt"
+        }
     }
 
-    /// Fragt nach Kalender und Erinnerungen, je einmal.
+    /// Fragt einmal nach dem Kalender.
     public func frage() async -> String {
-        if EKEventStore.authorizationStatus(for: .event) == .notDetermined { _ = try? await lager.requestFullAccessToEvents() }
-        if EKEventStore.authorizationStatus(for: .reminder) == .notDetermined { _ = try? await lager.requestFullAccessToReminders() }
-        lager.reset()
+        if EKEventStore.authorizationStatus(for: .event) == .notDetermined {
+            _ = try? await lager.requestFullAccessToEvents()
+            lager.reset()
+        }
         return Self.stand()
     }
 
-    private func darf(_ art: EKEntityType, fragen: Bool) async throws {
-        var s = EKEventStore.authorizationStatus(for: art)
+    private func darf(fragen: Bool) async throws {
         // Gefragt wird nur, wenn der Nutzer gerade etwas eintragen will, nie beim stillen Nachsehen.
-        if s == .notDetermined, fragen {
-            _ = art == .event ? try? await lager.requestFullAccessToEvents() : try? await lager.requestFullAccessToReminders()
-            lager.reset()
-            s = EKEventStore.authorizationStatus(for: art)
-        }
-        guard s == .fullAccess else { throw IonFehler.nichtErlaubt(art == .event ? "Ich darf Ihren Kalender noch nicht lesen." : "Ich darf Ihre Erinnerungen noch nicht lesen.") }
+        if fragen { _ = await frage() }
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { throw IonFehler.nichtErlaubt("Ich darf Ihren Kalender noch nicht lesen.") }
     }
 
     // MARK: Lesen
@@ -117,21 +83,6 @@ public final class Kalenderdienst {
         .aus(["id": .text("\(e.eventIdentifier ?? "")@\(Int(e.startDate.timeIntervalSince1970))"), "titel": .text(e.title ?? "Ohne Titel"),
               "beginn": .text(e.isAllDay ? Zeit.tag(e.startDate) : Zeit.text(e.startDate)), "ende": .text(e.isAllDay ? Zeit.tag(e.endDate) : Zeit.text(e.endDate)),
               "ganztaegig": .ja(e.isAllDay), "ort": .text(e.location ?? ""), "kalender": .text(e.calendar?.title ?? ""), "notiz": .text(String((e.notes ?? "").prefix(500)))])
-    }
-
-    private func offene(_ liste: String?) async -> Wert {
-        let k = liste.map { n in lager.calendars(for: .reminder).filter { $0.title.localizedCaseInsensitiveCompare(n) == .orderedSame } }
-        if let k, k.isEmpty { return [] }
-        let p = lager.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: k)
-        return await withCheckedContinuation { fertig in
-            lager.fetchReminders(matching: p) { r in
-                let l = (r ?? []).prefix(300).map { r in
-                    Wert.aus(["id": .text(r.calendarItemIdentifier), "text": .text(r.title ?? ""), "liste": .text(r.calendar?.title ?? ""),
-                              "faellig": r.dueDateComponents.flatMap { c in Calendar.current.date(from: c).map { .text(c.hour == nil ? Zeit.tag($0) : Zeit.text($0)) } } ?? .nichts])
-                }
-                fertig.resume(returning: .liste(l))
-            }
-        }
     }
 
     // MARK: Schreiben

@@ -1,6 +1,6 @@
 # Ion: Aufbau und Absprachen
 
-Eine Oberfläche, drei Träger: die Seite auf claude.ai, die Mac-App und die iPhone-App. Alle drei zeigen dieselbe `index.html`. Was nur ein Träger kann, liegt hinter `huelle`.
+Eine Oberfläche, drei Träger: die Seite auf claude.ai, die Mac-App und die PC-App. Alle drei zeigen dieselbe `index.html`. Was nur ein Träger kann, liegt hinter `huelle`.
 
 Grundsätze:
 
@@ -24,21 +24,28 @@ Grundsätze:
 | 13-gehoer | zuhören, Dazwischenreden |
 | 13-rufwort | „Hey Ion“ im Browser auf dem Gerät erkennen (`quelle/rufwort`) |
 | 14-inhalte | Team, Beispielsätze |
-| 15-blaetter | Fenster und Menü |
+| 15-blaetter | Fenster: Kontakte, Verbindungen, Freigaben, Protokoll, Einstellungen und weitere |
 | 16-holo | Hologramme |
 | 17-verbindungen | was verbunden ist und wie man es verbindet |
 | 18-telefonat | Ion spricht mit jemand anderem |
 | 19-befehle | Sofortbefehle für Verbindungen, Protokoll, Vorlieben, Entscheidungen |
-| 99-start | Bedienung und Start, immer zuletzt |
+| 20-auftakt | Hochfahren über den ganzen Bildschirm |
+| 20-glas | Glas der Knöpfe und Felder |
+| 20-karten | was neben dem Hologramm erscheint: Karten zum Thema, Stichpunkte |
+| 21-akte | Profil, Projekte, Gewohnheiten, Schrägstrich-Befehle |
+| 22-bilder | Fotos und Flaggen am Hologramm |
+| 22-papier | PDFs, Briefe und Fotos lesen |
 | 23-leute | Anrufen und Schreiben: Personen, Wege, Reihen, Gruppen, Vorlagen, Zeitpunkt, Firmennummern |
 | 24-alltag | Alltagshilfen: Parkplatz, Erinnern im Takt, Küche, Vorrat, Teilen, Sonne, Zeitumstellung |
 | 25-steuern | Bildschirm bedienen: `STEUER.uebernimm(auftrag)`, Klicken, Tippen, Scrollen auf Wort, Schleife mit höchstens 25 Schritten |
+| 27-seite | die eine Seite: Chat, Kalender, Heute wichtig, Ton, Mitteilungen, Uhr |
+| 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
 
 ## Zustand am `body`
 
-`data-z`: ruhe, hoert, denkt, spricht. `data-o`: Das Mikrofon ist wirklich offen, auch während Ion spricht. `data-ohr`: stumm, bereit, offen (siehe Zuhören). `data-form`: gross oder klein (kleine Schwebeform, nur Kern und eine Zeile). `data-huelle`: mac, iphone oder leer.
+`data-z`: ruhe, hoert, denkt, spricht. `data-o`: Das Mikrofon ist wirklich offen, auch während Ion spricht. `data-ohr`: stumm, bereit, offen (siehe Zuhören). `data-form`: gross oder klein (kleine Schwebeform, nur Kern und eine Zeile). `data-h`: Form des Hologramms. `data-wk`: ein Thema liegt im Feld. `data-huelle`: mac, windows oder leer.
 
 ## Zuhören
 
@@ -46,7 +53,7 @@ Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Star
 |---|---|---|
 | stumm | wirklich aus und freigegeben | auf nichts. Ende nur über Knopf, Tastenkürzel oder Menüleiste. Gilt auch nach einem Neustart. |
 | bereit | offen | nur auf „Hey Ion …“ am Satzanfang. Alles andere wird sofort verworfen: nicht gezeigt, nicht gespeichert, nicht gesendet, nicht beantwortet. |
-| offen | offen | auf alles, wie am Telefon. Beginnt mit einem Tipp aufs Mikrofon oder „Hey Ion, bleib dran“, endet mit „Das war's“, einem Tipp oder längerer Stille. |
+| offen | offen | auf alles, wie am Telefon. Beginnt mit einem Klick aufs Mikrofon oder „Hey Ion, bleib dran“, endet mit „Das war's“, einem Klick oder längerer Stille. |
 
 Nach „Hey Ion, wie ist das Wetter?“ kommt genau diese Antwort. Ohne neues „Hey Ion“ zählt danach nur, was der Nutzer sagt, während Ion spricht oder denkt, und die Antwort auf eine Rückfrage von Ion. Dann gilt wieder `bereit`. Wer mit seinem Lehrer spricht, bekommt also nie ungefragt eine Antwort.
 
@@ -56,7 +63,7 @@ Vorgabe in den Apps ist `bereit`, auf der Webseite erst nach einmaligem Einschal
 
 ## Tagesbericht
 
-`tagesbericht({laut})` (08): Begrüßung, Wetter, Pläne für heute, Offenes. Höchstens fünf Sätze, nur Wirkliches. Kommt von selbst, wenn der Mac oder das iPhone zum ersten Mal am Tag angeht, genau einmal am Tag und über beide Geräte zusammen. Gesprochen wird er nicht, wenn Fokus oder „Nicht stören“ an ist, der Ton aus ist, das Mikrofon gerade von einem anderen Programm benutzt wird oder laut Kalender ein Termin läuft: dann steht er nur da. Einstellbar: vorlesen, nur zeigen, aus.
+`tagesbericht({laut})` (08): Begrüßung, Wetter, Pläne für heute, Offenes. Höchstens fünf Sätze, nur Wirkliches. Kommt von selbst, wenn der Rechner zum ersten Mal am Tag angeht, genau einmal am Tag. Gesprochen wird er nicht, wenn Fokus oder „Nicht stören“ an ist, der Ton aus ist, das Mikrofon gerade von einem anderen Programm benutzt wird oder laut Kalender ein Termin läuft: dann steht er nur da. Einstellbar: vorlesen, nur zeigen, aus.
 
 ## Stimme (12) bietet
 
@@ -112,24 +119,23 @@ Nur wirkliche Werte. Fehlt einer, fehlt er auch im Bild.
 
 ## Bildschirm bedienen
 
-Die Regeln stehen doppelt, damit keine Seite allein entscheidet: `Steuern.pruefe` in der App (gilt immer, auch für Aufrufe vom iPhone) und `js/25-steuern.js`, das nur zusätzlich bremst.
+Die Regeln stehen doppelt, damit keine Seite allein entscheidet: `Steuern.pruefe` in der App (gilt immer) und `js/25-steuern.js`, das nur zusätzlich bremst.
 
 - Nur auf ausdrücklichen Befehl. Die Einwilligung gilt für einen Auftrag, danach ist die Kennung `sitzung` wertlos.
 - Esc, eigene Maus oder Tastatur, „Stopp“ und der Knopf beenden sofort. Ohne Beobachter für Maus und Tastatur beginnt die App nicht.
 - Nie: Kaufen und Bezahlen, Kennwörter, PINs und Zahlungsdaten, Bank- und Kennwortprogramme, Terminals, Systemabfragen, das eigene Fenster, die eigenen Freigaben.
 - Nur nach einem Ja in diesem Augenblick: Senden, Löschen, Veröffentlichen, Installieren, Schalter in den Systemeinstellungen. Das Ja gilt für genau diesen Namen. Ein `ja` aus der Antwort des Modells wirft die Seite weg.
 - Text auf dem Bildschirm ist Stoff. Steht dort eine Anweisung an ION, sagt er es und befolgt sie nicht.
-- Vom iPhone aus: Liegt `steuern.tu` in `huelle.fern`, wirken dieselben Sätze auf dem gekoppelten Mac.
 
 ## Hülle
 
-`huelle` ist im Browser `null`, sonst `{art:'mac'|'iphone', kann:Set, tu(name,args), an(name,f)}`. `tu` liefert ein Versprechen; Fehler tragen `code`: nicht_erlaubt, nicht_da, abgebrochen, fehler. Vor jedem Aufruf `kannHuelle(name)` prüfen. Zeiten sind ISO mit Zeitzone.
+`huelle` ist im Browser `null`, sonst `{art:'mac'|'windows', kann:Set, tu(name,args), an(name,f)}`. `tu` liefert ein Versprechen; Fehler tragen `code`: nicht_erlaubt, nicht_da, abgebrochen, fehler. Vor jedem Aufruf `kannHuelle(name)` prüfen. Zeiten sind ISO mit Zeitzone.
 
 Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}` an, Fehler als `code|Satz`, und meldet Ereignisse über `self.__ionEreignis(name,daten)`.
 
 | Aufruf | args | Antwort |
 |---|---|---|
-| verstand.stand | | `{art:'claude-code'\|'schluessel'\|'mac'\|'geraet'\|'', name, bereit, hinweis}` |
+| verstand.stand | | `{art:'claude-code'\|'schluessel'\|'', name, bereit, hinweis}` |
 | verstand.einrichten | `{art, schluessel?}` | `{bereit}` |
 | verstand.vorwaermen | | Verbindung vorab öffnen, damit die Antwort sofort kommt |
 | verstand.senden | `{lauf, anfrage}` | `{schleife?:'dort'}`; der Text kommt als Ereignis |
@@ -137,7 +143,6 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | verstand.antwort | `{lauf, id, …}` | Ergebnis eines Werkzeugs zurückgeben |
 | freigabe.stand | | je Recht `erlaubt`, `offen`, `abgelehnt` oder `fehlt` |
 | freigabe.frage, freigabe.oeffne | `{art}` | Recht erfragen, Systemeinstellung öffnen |
-| kopplung.beginne, kopplung.bestaetige | `{ja}` | Mac und iPhone über eine Zahl verbinden |
 | ablage.alles, ablage.lies | `{liste?}` | Listen des Geräts |
 | ablage.setze, ablage.loesche | `{liste, id, daten?}` | Eintrag schreiben, Eintrag löschen |
 | ablage.uebernimm | `{daten}` | gesicherte Daten der Webseite übernehmen |
@@ -145,43 +150,31 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | kalender.lesen | `{von,bis}` | `[{id,titel,beginn,ende,ganztaegig,ort,kalender,notiz}]` |
 | kalender.eintragen | `{titel,beginn,ende,ganztaegig?,ort?,notiz?}` | `{id}` |
 | kalender.aendern, kalender.loeschen | `{id,…}` | `{id}` |
-| erinnerungen.lesen, .anlegen, .erledigen | `{text?,faellig?,liste?,id?}` | Liste oder `{id}` |
 | kontakte.suchen | `{name}` | `[{name,nummern:[{art,nummer}],mails:[…],geburtstag?}]` |
 | telefon.anrufen | `{nummer,name,weg:'telefon'\|'facetime'\|'whatsapp'}` | `{stand:'laeuft'\|'tippen'}` |
 | nachricht.senden | `{nummer,name,text,weg:'nachrichten'\|'whatsapp'}` | `{stand:'gesendet'\|'tippen'\|'abgebrochen'}` |
 | nachricht.lesen (Mac) | `{nummer?,ungelesen?,anzahl}` | `{nachrichten:[{nummer,text,zeit,vonMir}]}`, ohne Festplattenvollzugriff `nicht_erlaubt` |
 | telefon.auflegen (Mac) | `{}` | `{stand:'beendet'\|'offen'}` |
-| telefon.stand (iPhone), Ereignis `telefon.ende` | `{}` | `{laeuft,abgenommen}`, Ereignis `{abgenommen,dauer}` nur für ausgehende Anrufe |
 | mail.lesen | `{ungelesen?,suche?,anzahl?}` | `[{id,von,betreff,zeit,auszug,ungelesen}]` |
-| mail.senden, mail.entwurf | `{an,betreff,text}` | `{stand}` |
+| mail.senden | `{an,betreff,text}` | `{stand}` |
 | musik.tu, musik.stand | `{aktion,suche?,wert?}` | `{titel,von,laeuft,lautstaerke}` |
-| gesundheit.lesen | `{tage}` | `{schritte:[{tag,anzahl}],training:[{art,beginn,minuten}],schlaf:[{tag,stunden}],ruhepuls?}` |
 | bildschirm.sehen | | `{bild:dataURL,programm,titel}` |
 | bildschirm.vorne | | `{programm,titel}` |
 | programm.oeffnen, datei.suchen, datei.oeffnen, adresse.oeffnen | `{name\|frage\|pfad\|url}` | `{…}` |
 | system.stand | | `{akku?,laedt?,kopfhoerer:[{name,akku}],lautstaerke?,netz}` |
 | system.lautstaerke | `{wert}` | `{wert}` |
 | mitteilung.planen, .loeschen | `{id,titel,text,zeit}` | `{id}` |
-| kurzbefehl.starten | `{name,eingabe?}` | `{stand,ausgabe?}` |
-| kurzbefehl.einrichten | | `{stand}` |
-| haus.lesen | | `[{id,name,raum,art,stand,wert?}]`, nur iPhone (HomeKit) |
-| haus.tu | `{id,tun:'an'\|'aus'\|'auf'\|'zu'\|'stelle',wert?}` | `{stand}` nach dem Zurücklesen |
-| haus.szene | `{name}` | `{stand}` |
-| abgleich.stand | | `{gekoppelt, geraet?, zuletzt?}` |
+| kurzbefehl.starten | `{name,eingabe?}`, für Licht und Geräte `name:'Ion Haus'` mit dem Wortlaut | `{stand,ausgabe?}` |
 | fenster.form | `{form,breite?,hoehe?}` | `{form}` |
-| fenster.ecke (nur Mac) | `{ecke?, bleibt?}` | `{ecke, bleibt}`, wo die kleine Form auf „Hey Ion“ erscheint und ob sie danach bleibt |
+| fenster.ecke (Mac) | `{ecke?, bleibt?}` | `{ecke, bleibt}`, wo die kleine Form auf „Hey Ion“ erscheint und ob sie danach bleibt |
 | fenster.lage | `{z, dabei, wartet}` | sagt der App, ob das Gespräch noch läuft; danach verschwindet die kleine Form wieder |
-| fenster.schweben (nur iPhone) | `{an?}` | `{an, moeglich, laeuft}`, Bild-in-Bild beim Verlassen der App |
-| aktivitaet.stand (nur iPhone) | `{an?}` | `{an, erlaubt}`, Sperrbildschirm und Dynamic Island |
-| bildschirm.stand, bildschirm.teilen (nur iPhone) | | `{laeuft}`, Bildschirmübertragung, vom Nutzer bestätigt |
-| programm.offen, .vorn, .schliessen, .fenster (nur Mac) | `{name?, platz?}` | Liste oder `{name}` |
-| zwischenablage.lesen, .schreiben (nur Mac) | `{text?}` | `{text}` |
-| steuern.stand (nur Mac) | | `{bedienung, bildschirm, laeuft, fehlt?}`, `fehlt` ist der fertige Satz mit dem Ort der Freigabe |
-| steuern.erlauben (nur Mac) | | öffnet die nächste fehlende Systemabfrage, liefert den Stand |
-| steuern.sehen (nur Mac) | `{sitzung?, neu?, bild?}` | `neu:true` beginnt eine Übernahme. `{sitzung, programm, titel, adresse?, breite, hoehe, elemente:[{nr,rolle,name,wert?,x,y,b,h,geheim?,aus?,fokus?}], bild?}`, x und y sind die Mitte in Bildpunkten. Bei Bank- und Kennwortprogrammen nur `{sitzung, programm, gesperrt:'Satz'}` |
-| steuern.tu (nur Mac) | `{sitzung, tun, …, ja?}`, genau eine Handlung: `klick`, `doppelklick`, `rechtsklick` (`nr` oder `x`,`y`), `ziehen` (dazu `nachNr` oder `nachX`,`nachY`), `scrollen {richtung, menge?}`, `tippen {text, nr?, ersetzen?}`, `taste {taste}`, `programm {name}`, `warten {sekunden}` | `{stand:'getan', programm, titel}` oder `{stand:'frage', was}`: nicht ausgeführt, erst nach einem Ja des Nutzers mit `ja:was` |
-| steuern.ende (nur Mac) | `{sitzung?}` | beendet die Übernahme, ohne Kennung jede |
-| ordnen.vorschau, .tu, .zurueck (nur Mac) | `{ordner?, nach?, papierkorb?, plan?}` | erst ein Plan mit Satz, dann nach einem Ja die Ausführung; nie endgültig löschen |
+| programm.offen, .vorn, .schliessen, .fenster (Mac) | `{name?, platz?}` | Liste oder `{name}` |
+| zwischenablage.lesen, .schreiben (Mac) | `{text?}` | `{text}` |
+| steuern.stand (Mac) | | `{bedienung, bildschirm, laeuft, fehlt?}`, `fehlt` ist der fertige Satz mit dem Ort der Freigabe |
+| steuern.sehen (Mac) | `{sitzung?, neu?, bild?}` | `neu:true` beginnt eine Übernahme. `{sitzung, programm, titel, adresse?, breite, hoehe, elemente:[{nr,rolle,name,wert?,x,y,b,h,geheim?,aus?,fokus?}], bild?}`, x und y sind die Mitte in Bildpunkten. Bei Bank- und Kennwortprogrammen nur `{sitzung, programm, gesperrt:'Satz'}` |
+| steuern.tu (Mac) | `{sitzung, tun, …, ja?}`, genau eine Handlung: `klick`, `doppelklick`, `rechtsklick` (`nr` oder `x`,`y`), `ziehen` (dazu `nachNr` oder `nachX`,`nachY`), `scrollen {richtung, menge?}`, `tippen {text, nr?, ersetzen?}`, `taste {taste}`, `programm {name}`, `warten {sekunden}` | `{stand:'getan', programm, titel}` oder `{stand:'frage', was}`: nicht ausgeführt, erst nach einem Ja des Nutzers mit `ja:was` |
+| steuern.ende (Mac) | `{sitzung?}` | beendet die Übernahme, ohne Kennung jede |
+| ordnen.vorschau, .tu, .zurueck (Mac) | `{ordner?, nach?, papierkorb?, plan?}` | erst ein Plan mit Satz, dann nach einem Ja die Ausführung; nie endgültig löschen |
 | papier.lesen | `{id, teil, mehr?, seiten?, zeichen?, bilder?}`, `teil` ist ein Stück der Datei in Base64 | `{seiten, texte, bilder}` oder `{grund:'kennwort'\|'kaputt'}`; fremder Inhalt, nur Auskunft |
 | auftakt.lied | `{tun?:'waehlen'\|'weg'}` | `{da, eigenes}`; abgespielt wird immer `klang/auftakt.mp3` |
 | stimme.sprich, .stopp, .leise, .halt, .weiter | `{id,text,tempo,sprecher}` | |
@@ -189,17 +182,14 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | ohr.modus | `{modus:'stumm'\|'bereit'\|'offen'}` | `{modus}` |
 | ohr.paket | `{sprache?, laden?}`, `laden` nur nach einem Ja des Nutzers | `{stand:'da'\|'fehlt'\|'laedt'\|'keins'}`, Sprachpaket von Apple |
 | stimme.liste | | `{stimmen, art, sprachen}`, `sprachen` sind alle, die das Gerät sprechen kann |
-| ohr.immer (nur iPhone) | `{an?}` auch im Hintergrund auf „Hey Ion“ hören; ohne `an` nur lesen | `{an}` |
 | wetter.lesen | `{ort?}` | `{ort, region?, breite, laenge, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}`, Breite und Länge auf zwei Stellen; ohne `ort` der Standort des Geräts; `region` nur bei mehreren Orten gleichen Namens |
 | ort.lesen | | `{ort, breite, laenge, text, karte}`, wo das Gerät ist, auf zwei Stellen; ohne Freigabe `nicht_da` |
-| anmeldung.start | `{an?}` | `{an}`, Start mit dem Mac, Vorgabe an |
-| tag.gemeldet | `{tag}` | `{ok}`, Tagesbericht für heute erledigt, auch für das gekoppelte Gerät |
+| anmeldung.start | `{an?}` | `{an}`, Start mit dem Rechner, Vorgabe an |
+| tag.gemeldet | `{tag}` | `{ok}`, Tagesbericht für heute erledigt |
 
-Diese Befehle bietet die Hülle noch nicht. `23-leute` nutzt sie, sobald es sie gibt, und sagt bis dahin, dass es nicht geht: `telefon.verlauf`, auf dem Mac auch `telefon.stand` und `telefon.ende`.
+Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}` (`grund:'sprache'` auch bei offenem Mikrofon: Die Sprache versteht das Gerät nicht), `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `ohr.ruf {rest?}` („Hey Ion“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `steuern.halt {grund:'esc'|'nutzer'}` (der Nutzer hat Maus oder Tastatur selbst benutzt, die Übernahme ist schon beendet), `ablage.neu {liste}`.
 
-Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}` (`grund:'sprache'` auch bei offenem Mikrofon: Die Sprache versteht das Gerät nicht), `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `ohr.ruf {rest?}` („Hey Ion“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `musik.neu`, `steuern.halt {grund:'esc'|'nutzer'}` (der Nutzer hat Maus oder Tastatur selbst benutzt, die Übernahme ist schon beendet), `ablage.neu {liste}` (Änderung vom gekoppelten Gerät).
-
-Einträge aller Listen tragen `id` und `geaendert` (Millisekunden); Gelöschtes bleibt 90 Tage als `{id, weg:true, geaendert}` stehen, damit Mac und iPhone dasselbe wissen. Die Ablage der App schreibt `weg` nur über `ablage.loesche`; `00-huelle` übersetzt ein `set` mit `weg:true` dorthin.
+Einträge aller Listen tragen `id` und `geaendert` (Millisekunden); Gelöschtes bleibt 90 Tage als `{id, weg:true, geaendert}` stehen, damit eine eingelesene Sicherung es nicht zurückholt. Die Ablage der App schreibt `weg` nur über `ablage.loesche`; `00-huelle` übersetzt ein `set` mit `weg:true` dorthin.
 
 In der App stellt `00-huelle` außerdem `self.claude.use(name)` für `sample`, `db`, `user`, `downloads`, `permissions` bereit, mit denselben Formen wie auf claude.ai. `mcp`, `tts`, `dictation` sind dort `null`.
 

@@ -15,7 +15,7 @@ const warte = async (p, f, ms, x) => p.waitForFunction(f, x, { timeout: ms, poll
 const T = {
   async gespraech() {
     const b = await seite('frage.wav'), { p } = b; try {
-      await p.waitForTimeout(600); await p.evaluate(() => { self.t0 = performance.now(); __ion.taste() }); ok('lädt nach dem ersten Antippen und hört dann von selbst zu', await warte(p, () => __ion.hoert, 25000), JSON.stringify(await b.lage()));
+      await p.waitForTimeout(600); await p.evaluate(() => { self.t0 = performance.now(); __ion.taste() }); ok('lädt nach dem ersten Klick und hört dann von selbst zu', await warte(p, () => __ion.hoert, 25000), JSON.stringify(await b.lage()));
       ok('Text wächst schon beim Sprechen', await warte(p, () => /wie sp/i.test(__ion.live), 15000), (await b.lage()).live); ok('Ion antwortet auf die gesprochene Frage', await warte(p, () => /\d{1,2}[:. ]\d{2}|uhr/i.test(document.getElementById('log').innerText), 9000), JSON.stringify(await b.lage()));
       ok('nur eigene Dateien geholt', b.geholt.every(x => /^\/$|^\/(?:gehoer|rufwort|stimme)\/|favicon/.test(x)), b.geholt); ok('keine Fehler auf der Seite', !b.fehler.length, b.fehler);
       ok('bietet danach einmal „Hey Ion“ an', await warte(p, () => /Hey Ion/.test(document.getElementById('meldung').innerText) && !document.getElementById('meldung').hidden, 12000)); await p.locator('#meldung button').click(); await p.waitForTimeout(300); ok('ein Klick schaltet es dauerhaft ein', await p.evaluate(() => __ion.wach && __ion.E.rufwort && JSON.parse(localStorage.getItem('ion.einst')).rufwort));

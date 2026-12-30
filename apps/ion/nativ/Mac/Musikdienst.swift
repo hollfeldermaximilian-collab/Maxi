@@ -11,14 +11,12 @@ final class Musikdienst {
         @MainActor var laeuft: Bool { Skript.laeuft(rawValue) }
         @MainActor var da: Bool { Skript.da(rawValue) }
     }
-    private let huelle: Huelle
     private var schlaf: Task<Void, Never>?
     private static let nichts: Wert = ["titel": "", "von": "", "laeuft": false]
     private var letztes = Musikdienst.nichts
     private var beobachter: [NSObjectProtocol] = []
 
     init(_ h: Huelle) {
-        huelle = h
         h.biete("musik.stand") { [self] _ in await stand() }
         h.biete("musik.tu") { [self] a in
             try await tu(try a.pflicht("aktion", "was ich tun soll"), a.feld("suche"), a["wert"].alsZahl)
@@ -30,9 +28,7 @@ final class Musikdienst {
                 let d = m.userInfo ?? [:], titel = d["Name"] as? String ?? "", von = d["Artist"] as? String ?? "", an = (d["Player State"] as? String)?.lowercased() == "playing"
                 MainActor.assumeIsolated {
                     if an { Merker.setze("musik", s.rawValue) }
-                    let w: Wert = ["titel": .text(titel), "von": .text(von), "laeuft": .ja(an)]
-                    self?.letztes = w
-                    self?.huelle.melde("musik.neu", w)
+                    self?.letztes = ["titel": .text(titel), "von": .text(von), "laeuft": .ja(an)]
                 }
             })
         }

@@ -183,7 +183,7 @@ public final class Stimme {
                 let p = self.band.stelle
                 while let s = self.spuren.first, p >= s.ton.lowerBound {
                     if self.begonnen.insert(s.id).inserted { self.gemeldet = -1; self.huelle.melde("stimme.beginnt", ["id": .text(s.id)]) }
-                    if self.gesagt.last?.text != s.stueck.text { self.gesagt.append((Date(), s.stueck.text)); self.huelle.melde("stimme.satz", ["text": .text(s.stueck.text)]); if self.gesagt.count > 40 { self.gesagt.removeFirst(20) } } else { self.gesagt[self.gesagt.count - 1].zeit = Date() }
+                    if self.gesagt.last?.text != s.stueck.text { self.gesagt.append((Date(), s.stueck.text)); if self.gesagt.count > 40 { self.gesagt.removeFirst(20) } } else { self.gesagt[self.gesagt.count - 1].zeit = Date() }
                     let anteil = s.ton.isEmpty ? 1 : Double(p - s.ton.lowerBound) / Double(s.ton.count)
                     let z = Saetze.stelle(s.stueck, anteil: anteil)
                     if z != self.gemeldet { self.gemeldet = z; self.huelle.melde("stimme.stelle", ["id": .text(s.id), "zeichen": .zahl(Double(z))]) }

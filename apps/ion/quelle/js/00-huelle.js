@@ -128,7 +128,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
 
  const FREI={mikrofon:['mikro','Zuhören','Damit Sie mit mir sprechen können. Ich reagiere nur auf „Hey Ion“. Was sonst gesagt wird, bleibt auf dem Gerät und wird sofort verworfen.'],
   mitteilungen:['glocke','Mitteilungen','Für Wecker, Timer und Fristen, auch wenn ich gerade nicht zu sehen bin.'],
-  kalender:['kalender','Kalender und Erinnerungen','Damit ich Ihre Termine kenne und auf Ihr Wort neue eintrage.'],
+  kalender:['kalender','Kalender','Damit ich Ihre Termine kenne und auf Ihr Wort neue eintrage.'],
   kontakte:['akte','Kontakte','Damit „Ruf Mama an“ die richtige Nummer findet.'],
   bildschirm:['bild','Bildschirm','Damit ich auf Ihr Wort hinsehe. Nie von selbst, und Sie sehen es jedes Mal.'+(mac?' macOS verlangt danach einen Neustart von mir.':'')],
   bedienung:['tastatur','Bedienungshilfe','Damit ich auf Ihr Wort Fenster anordne, für Sie klicke und tippe und eine WhatsApp nicht nur aufsetze, sondern auch abschicke. Von selbst rühre ich nichts an.'],
