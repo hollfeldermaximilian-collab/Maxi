@@ -16,7 +16,7 @@ const AUF={stand:'',start:null,feld:null,lauf:null,mass:null,vorher:lies('da',0)
 const auftaktOffen=()=>!!(AUF.stand||AUF.start),auftaktDa=()=>lies('auftakt','')>=tagHeute();
 function auftaktDran(leise){return!!E.auftakt&&!leise&&!auftaktOffen()&&!auftaktDa()&&!E.pause&&!/schlaf|notfall/.test(E.modus)&&B.form!=='klein'&&B.z==='ruhe'&&!telefonat&&!istStumm()&&!belegt(jetzt(),new Date(Date.now()+6e4)).length}
 /* die Aufnahme, höchstens die ersten neun Sekunden */
-const auftaktKlang=(()=>{let da=null;return()=>da??=(async()=>{const r=await fetch(new URL('klang/auftakt.mp3',document.baseURI).href);if(!r.ok||/html/.test(r.headers.get('content-type')||''))return null;return new(self.OfflineAudioContext||self.webkitOfflineAudioContext)(2,1,44100).decodeAudioData(await r.arrayBuffer())})().catch(()=>null).then(b=>b||(da=null))})();
+const auftaktKlang=(()=>{let da=null;return()=>da??=(async()=>{if(/^file:/.test(document.baseURI))return null;const r=await fetch(new URL('klang/auftakt.mp3',document.baseURI).href);if(!r.ok||/html/.test(r.headers.get('content-type')||''))return null;return new(self.OfflineAudioContext||self.webkitOfflineAudioContext)(2,1,44100).decodeAudioData(await r.arrayBuffer())})().catch(()=>null).then(b=>b||(da=null))})();
 const AUFTAKTENDE=8.95,AUFTAKTOFFEN=7.15,AUFTAKTSATZ=7.7;
 function auftaktFeld(wartet){AUF.feld?.remove();const f=AUF.feld=el('div',{id:'auftakt',role:'button',tabindex:'0','aria-label':wartet?'ION hochfahren':'ION fährt hoch. Antippen überspringt.',class:wartet?'wartet':''},el('div',{class:'grund'}),el('i'),el('canvas',{'aria-hidden':'true'}),el('b',{text:'ION','aria-hidden':'true'}),el('p',{text:wartet?'Zum Hochfahren antippen':'Antippen überspringt'}));f.addEventListener('click',()=>auftaktTipp());document.body.append(f);f.focus?.({preventScroll:true});return f}
 /* wie: 'los' beginnt oder überspringt, 'ab' lässt ihn aus */
@@ -34,15 +34,17 @@ function auftaktSpiel(karten){if(B.form==='klein'||AUF.lauf){karten?.();return P
   a.weiter=()=>{auf();frei('gut');ende(420,.35)};
   const wache=setInterval(()=>{if(!a.frei&&(nr!==n||B.z==='hoert')){a.auf=a.frei=true;ja('weg');ende(260,.2)}},80),um=(s,g)=>uhren.push(setTimeout(g,s*1e3));
   if(ruhig){f.classList.add('kurz');um(1.1,auf);um(1.2,()=>frei('gut'));um(1.5,()=>ende(420,.2));return}
-  const ton=E.toene?await binnen(auftaktKlang(),900):null;if(zu)return;
-  if(ton)try{const w=tonwerk();if(ac.state!=='running')await binnen(ac.resume(),350);if(zu)return;if(ac.state==='running'){regler=w.ac.createGain();messer=w.ac.createAnalyser();messer.fftSize=256;regler.gain.value=.85;quelle=w.ac.createBufferSource();quelle.buffer=ton;quelle.connect(regler).connect(messer).connect(w.ac.destination);quelle.start(ac.currentTime+.03,0,AUFTAKTENDE)}}catch{quelle=null}
-  const t0=performance.now()+30,maler=auftaktMaler(f.querySelector('canvas'),messer),mal=()=>{bild=requestAnimationFrame(mal);maler((performance.now()-t0)/1e3,a.auf&&zu)};a.ton=!!quelle;
+  /* Bild und Ton beginnen zusammen. Braucht der Ton länger, setzt er später an der passenden Stelle ein. */
+  let t0=0;a.ton=false;const tonAn=async()=>{const ton=E.toene&&await auftaktKlang();if(!ton||zu)return;const w=tonwerk();if(ac.state!=='running')await binnen(ac.resume(),3e3);const ab=t0?Math.max(0,(performance.now()-t0)/1e3):0;if(zu||a.frei||ab>6||ac.state!=='running')return;
+   regler=w.ac.createGain();messer=w.ac.createAnalyser();messer.fftSize=256;regler.gain.value=ab?0:.85;if(ab)blende(regler.gain,.85,.25);quelle=w.ac.createBufferSource();quelle.buffer=ton;quelle.connect(regler).connect(messer).connect(w.ac.destination);quelle.start(ac.currentTime+(ab?0:.03),ab,AUFTAKTENDE-ab);a.ton=true;a.tonAb=ab};
+  await binnen(tonAn(),900);if(zu)return;t0=performance.now()+30;
+  const maler=auftaktMaler(f.querySelector('canvas'),()=>messer),mal=()=>{bild=requestAnimationFrame(mal);maler((performance.now()-t0)/1e3,a.auf&&zu)};
   um(1.6,()=>f.classList.add('hinweis'));um(4.4,()=>f.classList.remove('hinweis'));um(AUFTAKTOFFEN,auf);um(AUFTAKTSATZ,()=>frei('gut'));um(AUFTAKTENDE,()=>ende(300,.2));mal()})}
 
 /* Das Bild. Eine Leinwand, gerechnet aus der Zeit allein: Fallen Bilder aus, bleibt der Takt. Die Einschläge der Aufnahme setzen je einen Teil:
    Raum aus Licht, dann I, O und N. Zum Schluss werden I und N zu den Kanten der Karten und das O zum Kern. */
-function auftaktMaler(flaeche,messer){const c=flaeche.getContext('2d'),SCHLAG=[.75,2.9,5,6.1,7.15],PI2=Math.PI*2,mix=(a,b,t)=>a+(b-a)*t,teil=(t,a,b)=>klemm((t-a)/(b-a)),aus=x=>1-(1-x)**4,ein=x=>x*x*x,beide=x=>x<.5?4*x*x*x:1-(2-2*x)**3/2,
-  J=jetzt(),minute=J.getMinutes(),stunde=J.getHours(),datum=J.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),pegelD=messer&&new Uint8Array(messer.frequencyBinCount),
+function auftaktMaler(flaeche,messerDa=()=>null){const c=flaeche.getContext('2d'),SCHLAG=[.75,2.9,5,6.1,7.15],PI2=Math.PI*2,mix=(a,b,t)=>a+(b-a)*t,teil=(t,a,b)=>klemm((t-a)/(b-a)),aus=x=>1-(1-x)**4,ein=x=>x*x*x,beide=x=>x<.5?4*x*x*x:1-(2-2*x)**3/2,
+  J=jetzt(),minute=J.getMinutes(),stunde=J.getHours(),datum=J.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),pegelD=new Uint8Array(128),
   P=Array.from({length:150},(_,i)=>{const w=i*2.39996,r=.3+.9*Math.sqrt((i*.61803)%1);return[Math.cos(w)*r,Math.sin(w)*r,(i*.754877)%1]}),
   SCHEIBEN=[[1.4,.5,-.12,.3],[1.95,.6,.2,.26],[2.85,.85,-.24,.34]].flatMap(([z,l,y,h],i)=>[[-1,z,l,y,h,i],[1,z+.22,l,-y,h,i+.5]]),
   BOEGEN=[[.68,.13,[0,.8,1.5,2.5,3.6,4.3]],[.9,-.09,[.4,1.7,2.9,3.2,4.4,5.7]],[1.2,.06,[0,1.1,2.4,3.9,4.9,5.2]]],
@@ -55,7 +57,7 @@ function auftaktMaler(flaeche,messer){const c=flaeche.getContext('2d'),SCHLAG=[.
  return(t,schluss)=>{messe();const n=performance.now();if(zuvor){const d=n-zuvor;M.bilder++;M.summe+=d;M.zeiten.push(d);if(d>M.laengstes)M.laengstes=d;if(d>34)M.lang++;
    /* zu langsam: erst gröber, dann sparsamer */
    if(M.bilder===24||M.bilder===60){const l=M.zeiten.slice(-20).sort((a,b)=>a-b)[10];if(l>21){anteil*=.55;setzeD(Math.max(.6,D*.68))}}}zuvor=n;
-  if(messer){messer.getByteFrequencyData(pegelD);let q=0;for(let i=0;i<24;i++)q+=pegelD[i];laut+=(klemm(q/24/210)-laut)*.3}
+  const messer=messerDa();if(messer){messer.getByteFrequencyData(pegelD);let q=0;for(let i=0;i<24;i++)q+=pegelD[i];laut+=(klemm(q/24/210)-laut)*.3}
   c.setTransform(D,0,0,D,0,0);c.clearRect(0,0,W,H);if(t>AUFTAKTENDE+.3)return;t=Math.max(0,t);c.globalCompositeOperation='lighter';c.lineCap='round';c.lineJoin='round';
   const o=beide(teil(t,AUFTAKTOFFEN,7.95)),rest=1-o,K=KERN,cx=mix(W/2,K.x||W/2,o),cy=mix(H/2,K.y||H/2,o),kraft=SCHLAG.reduce((q,h)=>q+(t<h?0:Math.exp(-(t-h)*3)),0)*(1+laut*.35),fahrt=t*.55+SCHLAG.reduce((q,h)=>q+(t<h?0:(1-Math.exp(-(t-h)*2.2))*.75),0)+ein(teil(t,7,8.3))*5,letzt=1-teil(t,8.1,8.8);
   /* Schein */
@@ -110,4 +112,4 @@ beimStart(()=>{
  if(!$('e-auftakt')){const s=el('input',{id:'e-auftakt',type:'checkbox',on:{change:()=>auftaktStell(s.checked)}});$('tagfeld').append(el('label',{},el('span',{},'Auftakt',el('small',{text:'einmal am Tag mit Bild und Klang hochfahren'})),s))}
  const zeig=()=>{$('e-auftakt').checked=!!E.auftakt},alt=einstNeu;einstNeu=()=>{alt();zeig()};zeig();
  /* Im Browser gibt es vor dem ersten Tipp keinen Ton: So lange steht das Ruhebild. In der App beginnt der Auftakt mit „tag.beginnt“. */
- leg('auftaktprobe',1);if(huelle||lies('auftaktprobe',0)!==1||!auftaktDran())return;auftaktFeld(true);AUF.stand='wartet';if(E.toene)auftaktKlang();const u=setInterval(()=>{if(AUF.stand!=='wartet')return clearInterval(u);if(B.z!=='ruhe'||B.form==='klein')auftaktTipp('ab')},150)});
+ if(E.toene&&E.auftakt&&!auftaktDa())auftaktKlang();leg('auftaktprobe',1);if(huelle||lies('auftaktprobe',0)!==1||!auftaktDran())return;auftaktFeld(true);AUF.stand='wartet';const u=setInterval(()=>{if(AUF.stand!=='wartet')return clearInterval(u);if(B.z!=='ruhe'||B.form==='klein')auftaktTipp('ab')},150)});
