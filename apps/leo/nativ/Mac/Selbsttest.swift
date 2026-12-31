@@ -395,7 +395,13 @@ enum Selbsttest {
 
     /// Der ganze Weg ohne Claude: Bild aus dem Netz, freistellen, Tiefe, Schwarm. Wie schnell und wie schön, ist hier ein Hinweis; ohne Grafikkern dauert es.
     private static func hologramm(_ l: Leitung, _ s: Seite, _ js: (String) async -> Any?) async {
-        let t = await js("return await new Promise(f=>{setTimeout(f,150000,'schlecht: nicht fertig geworden');dispatchEvent(new CustomEvent('ion:holoprobe',{detail:{name:'Eiffelturm',fertig:f}}))})") as? String ?? "keine Antwort"
+        var t = "keine Antwort"
+        // Kurz nach vielen Abrufen bittet Wikimedia um eine Pause. Dann liegt es nicht am Hologramm: warten und noch einmal.
+        for mal in 0..<3 {
+            if mal > 0 { try? await Task.sleep(for: .seconds(35)) }
+            t = await js("return await new Promise(f=>{setTimeout(f,150000,'schlecht: nicht fertig geworden');dispatchEvent(new CustomEvent('ion:holoprobe',{detail:{name:'Eiffelturm',fertig:f}}))})") as? String ?? "keine Antwort"
+            if !t.contains(" 0 Bilder") { break }
+        }
         punkt("Hologramm aus einem Bild aus dem Netz", t.hasPrefix("gut"), t, streng: false)
         try? await Task.sleep(for: .seconds(3))
         await bild(l, s, "hologramm")
