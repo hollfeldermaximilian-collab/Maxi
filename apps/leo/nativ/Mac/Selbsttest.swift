@@ -28,7 +28,7 @@ enum Selbsttest {
 
     /// Sperrt alles, was außerhalb dieses Programms etwas bewirkt.
     static func sperre(_ h: Huelle) {
-        for n in h.kann where ["telefon.", "nachricht.", "mail.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "steuern.sehen", "steuern.tu", "kurzbefehl.", "anmeldung.", "musik.tu", "system.lautstaerke", "verstand.senden", "verstand.einrichten"].contains(where: n.hasPrefix) {
+        for n in h.kann where ["telefon.", "nachricht.", "mail.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "kurzbefehl.", "anmeldung.", "musik.tu", "system.lautstaerke", "verstand.senden", "verstand.einrichten"].contains(where: n.hasPrefix) {
             h.biete(n) { _ in throw LeoFehler.nichtErlaubt("Im Selbsttest gesperrt.") }
         }
         h.biete("verstand.vorwaermen") { _ in [:] }
@@ -85,7 +85,7 @@ enum Selbsttest {
 
             // Brücke
             let kann = (await js("return [...__ionHuelle.kann]") as? [String]) ?? []
-            let soll = ["ablage.setze", "adresse.oeffnen", "anmeldung.start", "auftakt.lied", "bildschirm.sehen", "bildschirm.vorne", "datei.oeffnen", "datei.suchen", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ort.lesen", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "papier.lesen", "programm.fenster", "programm.offen", "programm.oeffnen", "programm.schliessen", "programm.vorn", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zwischenablage.lesen", "zwischenablage.schreiben"]
+            let soll = ["ablage.setze", "adresse.oeffnen", "anmeldung.start", "auftakt.lied", "bildschirm.sehen", "bildschirm.vorne", "datei.oeffnen", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ort.lesen", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "papier.lesen", "programm.fenster", "programm.offen", "programm.oeffnen", "programm.schliessen", "programm.vorn", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"]
             punkt("Alle Aufrufe der Absprachen sind da", soll.allSatisfy(kann.contains), soll.filter { !kann.contains($0) }.joined(separator: " "))
             punkt("Aufruf und Antwort", (await js("const s=await __ionHuelle.tu('system.stand');return typeof s.netz==='string'&&Array.isArray(s.kopfhoerer)")) as? Bool == true)
             punkt("Unbekanntes wird abgelehnt", (await js("try{await __ionHuelle.tu('gibt.es.nicht');return 'nein'}catch(e){return e.message}") as? String)?.hasPrefix("nicht_da|") == true)
@@ -249,8 +249,23 @@ enum Selbsttest {
         var zahl = 0
         @objc func klick() { zahl += 1 }
     }
+    /// Zeigen und eigener Zeiger, an erfundenen Stellen: Beide liegen über allem, nehmen keinen Klick an und stehen auf keinem Foto. Der Mauszeiger rührt sich dabei nicht.
+    private static func zeigeprobe() async {
+        guard let s = NSScreen.screens.first else { return punkt("Zeigen", false, "kein Bildschirm") }
+        let schirm = Auge.flaeche(s), ziel = CGRect(x: schirm.midX - 60, y: schirm.midY - 16, width: 120, height: 32), notiz = "Klick hier", g = Zeichnung.miss(notiz), z = Zeigen.lege(ziel, schirm, g.width, g.height), b = Blatt()
+        b.lege(Zeichnung(z, notiz, .systemBlue), z.flaeche)
+        punkt("Zeichnung liegt am Ziel, über allem, und lässt Klicks durch", b.isVisible && b.ignoresMouseEvents && !b.canBecomeKey && b.sharingType == .none && z.flaeche.contains(ziel) && !z.notiz.intersects(ziel) && schirm.contains(z.notiz), "\(b.frame)")
+        b.orderOut(nil)
+        let vorher = NSEvent.mouseLocation, p = Zeiger(CGPoint(x: schirm.midX - 200, y: schirm.midY)), ab = Date()
+        do { try await p.gleite(CGPoint(x: schirm.midX, y: schirm.midY), .schnell, {}); try await p.leuchte(0.05, {}) } catch { punkt("Lichtpunkt", false, error) }
+        let m = Tisch.fenster(CGRect(x: schirm.midX, y: schirm.midY, width: 0, height: 0)).origin
+        punkt("Lichtpunkt gleitet zum Ziel, die Maus bleibt beim Nutzer", abs(p.fenster.frame.midX - m.x) < 1 && abs(p.fenster.frame.midY - m.y) < 1 && p.fenster.ignoresMouseEvents && NSEvent.mouseLocation == vorher, "\(Int(-ab.timeIntervalSinceNow * 1000)) ms", streng: false)
+        p.weg()
+    }
+
     /// Bildschirm bedienen, ungefährlich: den Stand lesen und, wo die Freigabe da ist, im eigenen Prüffenster klicken und tippen. Fremde Fenster fasst er nicht an, gefragt wird nichts.
     private static func steuerung(_ l: Leitung) async {
+        await zeigeprobe()
         let s = try? await l.ion.huelle.tu("steuern.stand"), fehlt = s?["fehlt"].alsText
         punkt("Steuerung sagt, was erlaubt ist und was fehlt", s?["bedienung"].alsJa == Bedienung.erlaubt && s?["laeuft"].alsJa == false && (fehlt == nil) == (Bedienung.erlaubt && s?["bildschirm"].alsJa == true), fehlt ?? "alles da")
         let z = Hand.nummer("z")

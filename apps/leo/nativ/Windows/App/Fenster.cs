@@ -200,8 +200,8 @@ internal sealed class Fenster : IDisposable
             b.Auftritt.Ruf(DateTime.UtcNow);
             huelle.Melde("fenster.besuch");
             // Er war schon am Gehen, oder der Mauszeiger steht inzwischen auf einem anderen Bildschirm.
-            bool anderswo = b.Schirm.Name != s.Name, ging = b.Geht;
-            (b.Schirm, b.Geht) = (s, false);
+            bool anderswo = !b.Arbeit && b.Schirm.Name != s.Name, ging = b.Geht;
+            (b.Schirm, b.Geht) = (b.Arbeit ? b.Schirm : s, false);
             if (ging || anderswo) Erscheine(!anderswo);
             return;
         }

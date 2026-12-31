@@ -46,13 +46,16 @@ final class Fenster: NSObject, NSWindowDelegate {
     private var farbe: NSKeyValueObservation?
 
     /// Auf Zuruf da. Danach geht es zurück: ins Verborgene, an den alten Platz oder ins große Fenster.
-    private struct Besuch { var zurueck: Zurueck, auftritt: Auftritt, schirm: NSScreen, geht = false }
+    private struct Besuch { var zurueck: Zurueck, auftritt: Auftritt, schirm: NSScreen, geht = false, arbeit = false }
     private enum Zurueck { case weg, platz, gross }
     private var besuch: Besuch?
     private var uhr: Timer?
     /// Hält im großen Fenster das letzte Bild, solange die Seite zu Besuch ist.
     private var standbild: NSImageView?
     var zuBesuch: Bool { besuch != nil }
+    /// Er bedient gerade und liegt dafür als flache Leiste oben.
+    var arbeitet: Bool { besuch?.arbeit == true }
+    private var einrasten: Task<Void, Never>?
 
     init(_ h: Huelle) {
         huelle = h
@@ -84,6 +87,11 @@ final class Fenster: NSObject, NSWindowDelegate {
         h.biete("fenster.lage") { [self] a in
             besuch?.auftritt.lage(a.feld("z") ?? "ruhe", dabei: a["dabei"].alsJa ?? false, wartet: a["wartet"].alsJa ?? false, Date())
             return [:]
+        }
+        // Solange er bedient: flache Leiste oben. Danach geht er wie jeder Besuch dorthin zurück, wo er war.
+        h.biete("fenster.arbeit") { [self] a in
+            arbeite(a["an"].alsJa ?? true)
+            return ["arbeit": .ja(arbeitet)]
         }
         h.biete("fenster.ecke") { [self] a in
             if let t = a.feld("ecke") {
@@ -124,8 +132,8 @@ final class Fenster: NSObject, NSWindowDelegate {
             besuch?.auftritt.ruf(Date())
             huelle.melde("fenster.besuch")
             // Er war schon am Gehen, oder der Mauszeiger steht inzwischen auf einem anderen Bildschirm.
-            let anderswo = Self.nummer(b.schirm) != Self.nummer(s)
-            besuch?.schirm = s
+            let anderswo = !b.arbeit && Self.nummer(b.schirm) != Self.nummer(s)
+            if !b.arbeit { besuch?.schirm = s }
             besuch?.geht = false
             if b.geht || anderswo { erscheine(weiter: !anderswo) }
             return
@@ -137,8 +145,21 @@ final class Fenster: NSObject, NSWindowDelegate {
     /// Leo hat etwas zu sagen, etwa weil ein Wecker klingelt, und ist nicht zu sehen.
     func meldeSich() { if besuch == nil, form == .klein, versteckt { besuche(.weg, Self.beimZeiger()) } }
 
-    private func besuche(_ z: Zurueck, _ s: NSScreen) {
-        besuch = Besuch(zurueck: z, auftritt: Auftritt(Date()), schirm: s)
+    private func arbeite(_ an: Bool) {
+        if !an { if let b = besuch, b.arbeit, !b.geht { geh() }; return }
+        // Dort, wo gearbeitet wird, nicht wo die Maus steht.
+        let s = Vordergrund.eins.programm.flatMap { Bildschirm.schirm($0.processIdentifier) } ?? Self.beimZeiger()
+        guard var b = besuch else { return besuche(form == .gross ? .gross : versteckt ? .weg : .platz, s, arbeit: true) }
+        b.auftritt.ruf(Date())
+        let bleibt = b.arbeit && !b.geht && Self.nummer(b.schirm) == Self.nummer(s)
+        (b.arbeit, b.geht, b.schirm) = (true, false, s)
+        besuch = b
+        guard !bleibt else { return }
+        erscheine()
+        beiWechsel()
+    }
+    private func besuche(_ z: Zurueck, _ s: NSScreen, arbeit: Bool = false) {
+        besuch = Besuch(zurueck: z, auftritt: Auftritt(Date()), schirm: s, arbeit: arbeit)
         blase = false
         if z == .gross { leihe() } else { versteckt = false; erscheine() }
         uhr?.invalidate()
@@ -160,13 +181,13 @@ final class Fenster: NSObject, NSWindowDelegate {
         lage = Kleinform(kern: Kleinform.besuch(platz, in: f), blase: true, in: f)
         klein.level = .statusBar
         sageLage()
-        fahre(von: weiter ? nil : Self.ruhig ? lage.fenster : Kleinform.daneben(lage.fenster, rechts: lage.rechts), nach: lage.fenster, sichtbar: true, 0.42)
+        fahre(von: weiter ? nil : daneben(flaeche), nach: flaeche, sichtbar: true, 0.42)
     }
     /// Verabschiedet sich dorthin, wo er vorher war.
     private func geh() {
         guard let b = besuch, form == .klein else { return }
         besuch?.geht = true
-        fahre(von: nil, nach: Self.ruhig ? klein.frame : Kleinform.daneben(klein.frame, rechts: lage.rechts), sichtbar: false, 0.3) { [weak self] in
+        fahre(von: nil, nach: daneben(klein.frame), sichtbar: false, 0.3) { [weak self] in
             guard let self, self.besuch?.geht == true, self.form == .klein else { return }
             self.endeBesuch()
             self.klein.orderOut(nil)
@@ -182,7 +203,13 @@ final class Fenster: NSObject, NSWindowDelegate {
             self.beiWechsel()
         }
     }
-    private func endeBesuch() { besuch = nil; uhr?.invalidate(); uhr = nil }
+    private func endeBesuch() {
+        let war = arbeitet
+        besuch = nil
+        uhr?.invalidate()
+        uhr = nil
+        if war { sageLage() }
+    }
 
     /// Das große Fenster ist offen, aber nicht vorn. Es bleibt, wo es ist, und zeigt solange ein Standbild.
     private func leihe() {
@@ -344,8 +371,14 @@ final class Fenster: NSObject, NSWindowDelegate {
         guard let f = besuch?.schirm.visibleFrame else { return }
         lage = Kleinform(kern: Kleinform.besuch(platz, in: f), blase: true, in: f)
         sageLage()
-        setzeRahmen(lage.fenster)
+        setzeRahmen(flaeche)
     }
+    /// Wo das kleine Fenster liegen soll, und wo es herkommt.
+    private var flaeche: CGRect {
+        guard let b = besuch, b.arbeit else { return lage.fenster }
+        return Arbeitsform.lage(Arbeitsform.gemerkt(Merker.text("platz.arbeit")), b.schirm.visibleFrame)
+    }
+    private func daneben(_ r: CGRect) -> CGRect { Self.ruhig ? r : arbeitet ? Arbeitsform.daneben(r) : Kleinform.daneben(r, rechts: lage.rechts) }
     private func setzeRahmen(_ r: CGRect) {
         stelltSelbst += 1
         klein.setFrame(r, display: true)
@@ -353,7 +386,8 @@ final class Fenster: NSObject, NSWindowDelegate {
     }
     /// Sagt der Seite, auf welcher Seite der Kern steht und ob die Sprechblase darunter Platz hat.
     private func sageLage() {
-        seite?.ansicht.evaluateJavaScript("(b=>{if(!b)return;const v=b.hasAttribute('data-links')+'|'+b.hasAttribute('data-drunter');b.toggleAttribute('data-links',\(!lage.rechts));b.toggleAttribute('data-drunter',\(lage.unten));if(v!==\(!lage.rechts)+'|'+\(lage.unten))dispatchEvent(new Event('resize'))})(document.body)", completionHandler: nil)
+        let l = !lage.rechts && !arbeitet, u = lage.unten && !arbeitet
+        seite?.ansicht.evaluateJavaScript("(b=>{if(!b)return;const w=()=>['links','drunter','arbeit'].map(k=>b.hasAttribute('data-'+k))+'',v=w();b.toggleAttribute('data-links',\(l));b.toggleAttribute('data-drunter',\(u));b.toggleAttribute('data-arbeit',\(arbeitet));if(v!==w())dispatchEvent(new Event('resize'))})(document.body)", completionHandler: nil)
     }
     /// - Parameter a: Anfang der Fahrt; ohne Angabe von dort, wo er gerade ist.
     private func fahre(von a: CGRect?, nach z: CGRect, sichtbar: Bool, _ dauer: Double, danach: @escaping () -> Void = {}) {
@@ -402,11 +436,23 @@ final class Fenster: NSObject, NSWindowDelegate {
     /// Hingelegt vom Nutzer: Dort liegt er ab jetzt, auf jedem Bildschirm im selben Abstand zur Ecke.
     func windowDidMove(_ n: Notification) {
         guard n.object as? NSWindow === klein, stelltSelbst == 0, form == .klein, !versteckt, let s = klein.screen else { return }
+        if arbeitet { return rasteEin() }
         let f = klein.frame, k = CGRect(x: f.minX + lage.kernX, y: f.maxY - lage.kernY - Kleinform.kern.height, width: Kleinform.kern.width, height: Kleinform.kern.height)
         merke(Platz(k, in: s.visibleFrame))
         if besuch != nil { besuch?.schirm = s; if besuch?.zurueck != .platz { return } }
         daheim = Self.nummer(s)
         if let d = daheim { Merker.setze("platz.schirm", Double(d)) }
+    }
+    /// Beim Bedienen rastet er oben ein, sobald losgelassen ist: Mitte, links oder rechts. Sein gewöhnlicher Platz bleibt davon unberührt.
+    private func rasteEin() {
+        einrasten?.cancel()
+        einrasten = Task { @MainActor [weak self] in
+            repeat { try? await Task.sleep(for: .milliseconds(140)) } while !Task.isCancelled && NSEvent.pressedMouseButtons & 1 == 1
+            guard !Task.isCancelled, let self, let b = self.besuch, b.arbeit, !b.geht, let s = self.klein.screen else { return }
+            self.besuch?.schirm = s
+            Merker.setze("platz.arbeit", Arbeitsform.naechste(self.klein.frame, s.visibleFrame))
+            self.fahre(von: nil, nach: self.flaeche, sichtbar: true, 0.26)
+        }
     }
     /// Schließen heißt klein werden. Leo bleibt da: an seinem Platz oder nur für einen Augenblick, damit man sieht, wo er auftaucht.
     func windowShouldClose(_ w: NSWindow) -> Bool {

@@ -60,25 +60,37 @@ final class Bildschirm {
     }
 
     /// Ein Foto des Bildschirms und seine Lage auf dem Schreibtisch, gezählt von oben links. Leo selbst ist nie darauf, `ohne` lässt weitere Programme weg.
-    static func foto(_ s: NSScreen?, ohne: (SCRunningApplication) -> Bool = { _ in false }) async throws -> (bild: CGImage, rahmen: CGRect) {
+    /// `kante`: längste Seite in Bildpunkten.
+    static func foto(_ s: NSScreen?, kante: Double = 1568, ohne: (SCRunningApplication) -> Bool = { _ in false }) async throws -> (bild: CGImage, rahmen: CGRect) {
         let nummer = s?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
         let inhalt = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let d = inhalt.displays.first(where: { $0.displayID == nummer }) ?? inhalt.displays.first else { throw LeoFehler.nichtDa("Ich finde keinen Bildschirm.") }
         let ich = getpid(), filter = SCContentFilter(display: d, excludingApplications: inhalt.applications.filter { $0.processID == ich || ohne($0) }, exceptingWindows: [])
-        let k = SCStreamConfiguration(), echt = Double(max(d.width, d.height)) * Double(filter.pointPixelScale), lang = min(1568, echt), m = lang / Double(max(d.width, d.height))
+        filtervorrat = (d.displayID, filter, Date())
+        let k = SCStreamConfiguration(), echt = Double(max(d.width, d.height)) * Double(filter.pointPixelScale), lang = min(kante, echt), m = lang / Double(max(d.width, d.height))
         k.width = Int(Double(d.width) * m)
         k.height = Int(Double(d.height) * m)
         k.showsCursor = false
         return (try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: k), CGDisplayBounds(d.displayID))
     }
-    static func jpeg(_ b: CGImage) throws -> String {
-        guard let d = NSBitmapImageRep(cgImage: b).representation(using: .jpeg, properties: [.compressionFactor: 0.74]) else { throw LeoFehler.fehler("Das Bild ließ sich nicht lesen.") }
+    /// Was zum Fotografieren eines Bildschirms nötig ist. Es zusammenzustellen dauert, deshalb gilt es ein paar Minuten; neue Fenster sind trotzdem dabei.
+    private static var filtervorrat: (schirm: CGDirectDisplayID, filter: SCContentFilter, um: Date)?
+    static func filter(_ s: NSScreen?) async -> SCContentFilter? {
+        let nummer = Auge.nummer(s)
+        if let v = filtervorrat, v.schirm == nummer, -v.um.timeIntervalSinceNow < 300 { return v.filter }
+        guard let inhalt = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true), let d = inhalt.displays.first(where: { $0.displayID == nummer }) else { return nil }
+        let ich = getpid(), f = SCContentFilter(display: d, excludingApplications: inhalt.applications.filter { $0.processID == ich }, exceptingWindows: [])
+        filtervorrat = (nummer, f, Date())
+        return f
+    }
+    static func jpeg(_ b: CGImage, guete: Double = 0.74) throws -> String {
+        guard let d = NSBitmapImageRep(cgImage: b).representation(using: .jpeg, properties: [.compressionFactor: guete]) else { throw LeoFehler.fehler("Das Bild ließ sich nicht lesen.") }
         return "data:image/jpeg;base64," + d.base64EncodedString()
     }
 
     /// Zeigt, dass Leo gerade hinsieht.
     @MainActor
-    private final class Rahmen {
+    final class Rahmen {
         private let f: NSWindow
         private let seit = Date()
         init(_ s: NSScreen) {

@@ -65,7 +65,7 @@ Zeig nur, was wirklich zu sehen ist, und rate nie eine Stelle. Führt der Weg ü
  function neuMalen(){const G=F;if(!G||!G.ort)return undefined;return huelle.tu('zeigen.male',{...(G.ziel?{nr:G.ziel.nr}:G.ort),notiz:G.notiz,farbe:lies('zeigfarbe',FARBE.blau)}).then(r=>{G.id=r.id;G.still=false;still(G);MODUS.setze('anleiten',G.notiz);return true},()=>false)}
 
  /* ---- Sätze ---- */
- const H='(?:(?:bitte|mal|jetzt|kurz|noch|doch|hier|genau|du)\\s+)*',HOEF='(?:(?:kannst|könntest|würdest|magst) du |bitte )?',
+ const H='(?:(?:bitte|mal|jetzt|kurz|noch|doch|hier|genau|du)(?:\\s+|(?=,)))*',HOEF='(?:(?:kannst|könntest|würdest|magst) du |bitte )?',
   UI=/knopf|button|schaltfläche|menü|einstell|symbol|\bicon|reiter|\btab\b|leiste|fenster|programm|\bapp\b|\bfeld|schalter|modus|\blink|häkchen|ordner|datei|formular|taste\b|spalte|zeile|tabelle|folie|ebene|bildschirm|seite\b|schrift/i,
   TUT=/(?:ein|aus|um|an|ab)?(?:stell|schalt)(?:e|en)?$|aktivier|deaktivier|änder|speicher|klick|drück|tipp|exportier|importier|druck(?:e|en)|hochlad|runterlad|lösch|anmeld|abmeld|eingeb|einfüg|formatier|kopier|teile?n?$|öffne|schließe|umbenenn|sortier|filter/i,
   ORT=/apotheke|geldautomat|restaurant|bahnhof|haltestelle|supermarkt|toilette|parkplatz|tankstelle|arzt|café|cafe|hotel|park\b|kino|schuhe|jacke|essen gehen|parken|tanken/i;

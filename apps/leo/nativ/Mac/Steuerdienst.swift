@@ -6,29 +6,33 @@ import QuartzCore
 
 /// Bedient auf Befehl den Bildschirm: sehen, klicken, ziehen, scrollen, tippen, Tasten, Programm wechseln. Immer eine Handlung auf einmal.
 ///
-/// Jede Übernahme gilt für einen Auftrag. Solange sie läuft, steht ein leuchtender Rahmen um den Schirm. Bewegt der Nutzer die Maus, klickt, tippt er
-/// oder drückt Escape, ist sie im selben Augenblick zu Ende. Was erlaubt ist, entscheidet `Steuern.pruefe` an dem, was wirklich unter dem Zeiger liegt.
+/// Jede Übernahme gilt für einen Auftrag. Solange sie läuft, steht ein leuchtender Rahmen um den Schirm, und ein Lichtpunkt zeigt, wohin Leo greift. Bewegt der Nutzer
+/// die Maus, klickt oder tippt er, hält Leo im selben Augenblick an und macht erst weiter, wenn anderthalb Sekunden Ruhe war. Mit Escape ist sofort Schluss.
+/// Was erlaubt ist, entscheidet `Steuern.pruefe` an dem, was wirklich unter dem Zeiger liegt.
 @MainActor
 final class Steuerdienst {
-    private let huelle: Huelle
+    private let huelle: Huelle, auge = Auge()
+    /// Leos eigene Fenster. Die kleine Form bleibt beim Bedienen anfassbar, denn dort sitzt der Knopf zum Anhalten.
+    private weak var eigenes: Fenster?
     private var lauf: Uebernahme?
     private var waechter: Waechter?
     private var anzeige: Anzeige?
-    private var uhr: Timer?
+    private var zeiger: Zeiger?
+    private var tempo = Tempo.ausgewogen
+    private var uhr: Timer?, puls: Timer?
     private var beschaeftigt = false
-    private var fund = Abtaster.Fund(), blick: Schirmbild?
     /// Eigene Fenster lassen Klicks durch, solange er bedient. So kann er sich selbst nicht bedienen.
     private var durchlaessig: [NSWindow] = []
-    private var geoeffnet: Set<pid_t> = []
-    private lazy var hand = Hand { [weak self] in try self?.wach() }
+    private lazy var hand = Hand({ [weak self] in try self?.wach() }, zeiger: { [weak self] in self?.zeiger }, tempo: { [weak self] in self?.tempo ?? .ausgewogen })
 
     static let fehlt = "Bedienen darf ich andere Programme erst, wenn du es erlaubst: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort L.E.O. einschalten."
 
-    init(_ h: Huelle) {
-        huelle = h
+    init(_ h: Huelle, _ f: Fenster?) {
+        (huelle, eigenes) = (h, f)
         h.biete("steuern.stand") { [self] _ in stand() }
         h.biete("steuern.sehen") { [self] a in try await einzeln(neu: a["neu"].alsJa == true) { try await self.sehen(a) } }
         h.biete("steuern.tu") { [self] a in try await einzeln { try await self.tu(a) } }
+        h.biete("steuern.vorab") { [self] a in await vorab(a) }
         // Anhalten geht immer, auch ohne Kennung. Mit Kennung trifft es nur die eigene Übernahme und keine, die inzwischen begonnen hat.
         h.biete("steuern.ende") { [self] a in
             if let s = a.feld("sitzung"), let l = lauf, l.id != s { return [:] }
@@ -57,7 +61,8 @@ final class Steuerdienst {
 
     /// Vor jedem einzelnen Tastendruck und jeder Bewegung gefragt.
     private func wach() throws {
-        guard let l = lauf, l.laeuft(Date()), waechter?.ruhig == true else { throw LeoFehler("abgebrochen", "Ich habe angehalten.") }
+        guard let l = lauf, l.laeuft(Date()), let w = waechter, !w.beendet else { throw LeoFehler("abgebrochen", "Ich habe angehalten.") }
+        if w.haelt { throw LeoFehler("pausiert", "Du bist gerade dran, ich warte.") }
     }
 
     private func beginne() async throws {
@@ -66,12 +71,12 @@ final class Steuerdienst {
         guard let w = Waechter({ [weak self] esc in DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.eingegriffen(esc) } } }) else { throw LeoFehler.fehler("Ich könnte nicht merken, wenn du selbst eingreifst. Deshalb fange ich nicht an.") }
         waechter = w
         lauf = Uebernahme(UUID().uuidString, Date())
-        for f in NSApp.windows where f.isVisible && !f.ignoresMouseEvents {
+        for f in NSApp.windows where f.isVisible && !f.ignoresMouseEvents && f !== eigenes?.klein {
             f.ignoresMouseEvents = true
             durchlaessig.append(f)
         }
         stelleUhr()
-        do { try await nachVorn() } catch { beende("fehler"); throw error }
+        do { try await Self.nachVorn() } catch { beende("fehler"); throw error }
     }
     /// Niemand mehr da? Dann steht der Rahmen nicht ewig.
     private func stelleUhr() {
@@ -81,29 +86,55 @@ final class Steuerdienst {
     }
     private func eingegriffen(_ esc: Bool) {
         guard lauf != nil else { return }
-        lauf?.halt("nutzer")
-        beende("nutzer")
-        huelle.melde("steuern.halt", ["grund": esc ? "esc" : "nutzer"])
+        if esc {
+            lauf?.halt("nutzer")
+            beende("nutzer")
+            huelle.melde("steuern.halt", ["grund": "esc"])
+            return
+        }
+        lauf?.ruhe(Date())
+        hand.vergiss()
+        ruht(true)
+        puls?.invalidate()
+        let t = Timer(timeInterval: 0.12, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.warte() } }
+        RunLoop.main.add(t, forMode: .common)
+        puls = t
+        huelle.melde("steuern.pause")
     }
+    /// Er wartet, bis der Nutzer fertig ist. Dauert das lange, ist der Auftrag vorbei, statt später überraschend weiterzugehen.
+    private func warte() {
+        guard lauf != nil, let w = waechter else { puls?.invalidate(); puls = nil; return }
+        if w.zuLang { beende("still"); huelle.melde("steuern.halt", ["grund": "still"]); return }
+        guard w.weiter() else { return }
+        puls?.invalidate()
+        puls = nil
+        lauf?.ruhe(Date())
+        ruht(false)
+        huelle.melde("steuern.weiter")
+    }
+    private func ruht(_ r: Bool) { zeiger?.ruht(r); anzeige?.ruht(r) }
     private func beende(_ grund: String) {
+        // Erst die Maus zurück, solange der Wächter noch weiß, dass sie Leo gehört.
+        if grund == "nutzer" { hand.vergiss() } else { hand.zurueck() }
         lauf?.halt(grund)
         waechter?.schluss()
         waechter = nil
         uhr?.invalidate()
         uhr = nil
+        puls?.invalidate()
+        puls = nil
         anzeige?.weg(angehalten: grund == "nutzer")
         anzeige = nil
+        zeiger?.weg()
+        zeiger = nil
         for f in durchlaessig { f.ignoresMouseEvents = false }
         durchlaessig = []
-        for p in geoeffnet { Abtaster.oeffne(p, false) }
-        geoeffnet = []
-        fund = Abtaster.Fund()
-        blick = nil
+        if grund != "neu" { auge.vergiss() }
     }
 
     /// Liegt Leo selbst vorn, holt er das Programm dahinter zurück. Sonst landete Getipptes in der eigenen Seite.
     @discardableResult
-    private func nachVorn() async throws -> NSRunningApplication {
+    static func nachVorn() async throws -> NSRunningApplication {
         guard let p = Vordergrund.eins.programm else { throw LeoFehler.nichtDa("Es ist gerade kein Programm offen, das ich bedienen könnte.") }
         guard NSWorkspace.shared.frontmostApplication == .current else { return p }
         guard let ort = p.bundleURL else { throw LeoFehler.nichtDa("Dieses Programm lässt sich nicht nach vorn holen.") }
@@ -117,6 +148,15 @@ final class Steuerdienst {
 
     // MARK: Sehen
 
+    /// Der Nutzer spricht noch, aber was er will, steht schon fest. Folgenloses beginnt: ein Programm, das schon läuft, nach vorn holen und seine Liste lesen. Kein Bild, kein Klick.
+    private func vorab(_ a: Wert) async -> Wert {
+        guard lauf == nil, !beschaeftigt, Bedienung.erlaubt else { return ["voraus": false] }
+        if let n = a.feld("programm") { _ = try? await huelle.tu("programm.vorn", ["name": .text(n)]) }
+        guard lauf == nil, let p = Vordergrund.eins.programm else { return ["voraus": false] }
+        await auge.schonmal(p)
+        return ["voraus": true, "programm": .text(p.localizedName ?? "")]
+    }
+
     private func sehen(_ a: Wert) async throws -> Wert {
         let mitBild = a["bild"].alsJa ?? true
         guard Bedienung.erlaubt else { throw LeoFehler.nichtErlaubt(Self.fehlt) }
@@ -126,35 +166,10 @@ final class Steuerdienst {
             try lauf?.weiter(a.feld("sitzung"), Date(), tut: false)
         }
         try wach()
-        let p = try await nachVorn(), kennung = p.bundleIdentifier ?? "", name = p.localizedName ?? "", pid = p.processIdentifier
-        let s = Bildschirm.schirm(pid)
-        if anzeige == nil || anzeige?.schirm != s?.frame { anzeige?.weg(angehalten: false); anzeige = s.map { Anzeige($0) } }
-        let kopf: [(String, Wert)] = [("sitzung", .text(lauf?.id ?? "")), ("programm", .text(name))]
-        func gesperrt(_ satz: String) -> Wert { .objekt(Dictionary(kopf + [("gesperrt", .text(satz))], uniquingKeysWith: { $1 })) }
-        // Was gesperrt ist, sieht er sich gar nicht erst an.
-        if let satz = Steuern.gesperrt(kennung: kennung, programm: name) { return gesperrt(satz) }
-
-        if geoeffnet.insert(pid).inserted, Abtaster.oeffne(pid, true) { try await Task.sleep(for: .milliseconds(450)) }
-        let nummer = s?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID, flaeche = nummer.map(CGDisplayBounds) ?? CGDisplayBounds(CGMainDisplayID())
-        fund = await Task.detached(priority: .userInitiated) { Abtaster.lies(pid, flaeche) }.value
-        try wach()
-        if let satz = Steuern.gesperrteSeite(titel: fund.titel, adresse: fund.adresse) { return gesperrt(satz) }
-
-        var w: Wert = .objekt(Dictionary(kopf, uniquingKeysWith: { $1 }))
-        var bild = Schirmbild(schirm: flaeche, breite: flaeche.width, hoehe: flaeche.height)
-        if mitBild {
-            let f = try await Bildschirm.foto(s) { Steuern.unsichtbar(kennung: $0.bundleIdentifier, programm: $0.applicationName) }
-            bild = Schirmbild(schirm: f.rahmen, breite: Double(f.bild.width), hoehe: Double(f.bild.height))
-            w["bild"] = .text(try Bildschirm.jpeg(f.bild))
-        }
-        try wach()
-        blick = bild
-        w["titel"] = .text(Steuern.kurz(fund.titel, 160))
-        w["adresse"] = fund.adresse.isEmpty ? .nichts : .text(Steuern.kurz(fund.adresse, 200))
-        w["breite"] = .zahl(bild.breite)
-        w["hoehe"] = .zahl(bild.hoehe)
-        w["elemente"] = .liste(fund.teile.map { $0.teil.alsWert(bild) })
-        return w
+        let p = try await Self.nachVorn(), s = Bildschirm.schirm(p.processIdentifier)
+        if anzeige == nil || anzeige?.schirm != s?.frame { anzeige?.weg(angehalten: false); anzeige = s.map { Anzeige($0, satz: eigenes?.arbeitet != true) } }
+        if zeiger == nil { zeiger = Zeiger(Tisch.maus) }
+        return try await auge.sieh(p, s, ["sitzung": .text(lauf?.id ?? ""), "programm": .text(p.localizedName ?? "")], bild: mitBild, kante: Auge.kante(a)) { try self.wach() }
     }
 
     // MARK: Tun
@@ -165,7 +180,15 @@ final class Steuerdienst {
         guard lauf != nil else { throw LeoFehler("abgebrochen", "Die Übernahme ist beendet.") }
         try lauf?.weiter(a.feld("sitzung"), Date(), tut: true)
         try wach()
-        let p = try await nachVorn(), ja = a.feld("ja")
+        let p = try await Self.nachVorn(), ja = a.feld("ja"), pid = p.processIdentifier
+        // Vorbedingung: Die Handlung gehört zum letzten Blick und zu dem Fenster, das er dabei sah. Drängt sich ein fremder Dialog davor, wird nichts gedrückt.
+        switch h {
+        case .programm, .warten: break
+        default: if let alt = Steuern.ueberholt(a["blick"].alsZahl, letzter: auge.folge, selbesFenster: auge.nochDa(pid), vorn: p.localizedName ?? "") { throw LeoFehler.nichtDa(alt) }
+        }
+        tempo = Tempo.gesagt(a.feld("tempo"))
+        let s = Bildschirm.schirm(pid), grau = await Graubild(s, Graubild.sicht(pid, s)), vorher = await grau?.nimm()
+        try wach()
 
         func pruefe(_ u: [Steuern.Umstand]) throws -> Wert? {
             var frage: String?
@@ -189,28 +212,30 @@ final class Steuerdienst {
             let o = try await huelle.tu("programm.oeffnen", ["name": .text(name)])
             if let satz = Steuern.gesperrt(kennung: "", programm: o["name"].alsText ?? "") { throw LeoFehler.nichtErlaubt(satz) }
             for _ in 0..<40 where NSWorkspace.shared.frontmostApplication?.localizedName != o["name"].alsText { try await Task.sleep(for: .milliseconds(50)) }
-            try await Task.sleep(for: .milliseconds(600))
+            try await Task.sleep(for: .milliseconds(250))
         case .klick(let art, let z):
             let s = try stelle(z)
             if let f = try pruefe(try unter(s, p)) { return f }
-            try await hand.klick(s.ort, art)
+            try await weiche([s.ort]) { try await self.hand.klick(s.ort, art) }
         case .ziehen(let von, let nach):
             let s = try stelle(von), t = try stelle(nach)
             if let f = try pruefe(try unter(s, p) + unter(t, p).map { var u = $0; u.ziel = nil; return u }) { return f }
-            try await hand.ziehe(s.ort, t.ort)
+            try await weiche([s.ort, t.ort]) { try await self.hand.ziehe(s.ort, t.ort) }
         case .scrollen(let r, let menge, let z):
             let s = try z.map(stelle)
             if let f = try pruefe([hier()]) { return f }
             // Gescrollt wird, was unter dem Zeiger liegt. Ohne Ziel ist das die Mitte des vorderen Fensters.
             let ort = s?.ort ?? fensterMitte(p.processIdentifier)
-            try await hand.rolle(ort, r, menge)
+            try await weiche([ort]) { try await self.hand.rolle(ort, r, menge) }
         case .tippen(let text, let z, let ersetzen):
             if let z {
                 let s = try stelle(z), u = try unter(s, p)
                 if let f = try pruefe(u) { return f }
-                try await hand.klick(s.ort, .einfach)
+                try await weiche([s.ort]) { try await self.hand.klick(s.ort, .einfach) }
                 try await Task.sleep(for: .milliseconds(160))
             }
+            // Inzwischen kann ein anderes Programm nach vorn gekommen sein. Dorthin tippt er nicht.
+            if let v = NSWorkspace.shared.frontmostApplication, v.processIdentifier != pid { throw LeoFehler.nichtDa("Inzwischen liegt \(v.localizedName ?? "etwas anderes") vorn.") }
             // Erst jetzt zählt, wo der Text wirklich landet.
             guard !IsSecureEventInputEnabled() else { throw LeoFehler.nichtErlaubt("Gerade ist ein Kennwortfeld aktiv. Das füllst du bitte selbst aus.") }
             let u = hier()
@@ -223,31 +248,41 @@ final class Steuerdienst {
             if let f = try pruefe([hier()]) { return f }
             try await hand.taste(k)
         }
-        try await Task.sleep(for: .milliseconds(320))
-        try wach()
+        // Getan ist getan. Greift der Nutzer erst jetzt ein, hört er es beim nächsten Schritt.
+        if case .warten = h {} else { do { try await Auge.ruhe(grau, vorher, wach: { try self.wach() }) } catch let e as LeoFehler where e.code == "pausiert" {} }
         let v = Vordergrund.eins.programm
         return ["stand": "getan", "programm": .text(v?.localizedName ?? ""), "titel": .text(Steuern.kurz(v.flatMap { Bedienung.fenstertitel($0.processIdentifier) } ?? "", 160))]
+    }
+
+    /// Liegt Leos kleine Form über der Stelle, lässt sie für diesen Schritt Klicks durch. Sich selbst bedient er nicht.
+    private func weiche(_ orte: [CGPoint], _ f: () async throws -> Void) async throws {
+        guard let k = eigenes?.klein, k.isVisible, !k.ignoresMouseEvents, orte.contains(where: { k.frame.contains(CGPoint(x: $0.x, y: Tisch.hoehe - $0.y)) }) else { return try await f() }
+        k.ignoresMouseEvents = true
+        defer { k.ignoresMouseEvents = false }
+        try await Task.sleep(for: .milliseconds(30))
+        try await f()
     }
 
     private struct Stelle { var ort: CGPoint, teil: Steuern.Teil? = nil }
     /// Wo die Handlung hingeht. Ein Element wird noch einmal ausgemessen, denn seit dem Foto kann es gewandert sein.
     private func stelle(_ z: Steuern.Ziel) throws -> Stelle {
-        guard let b = blick else { throw LeoFehler.fehler("Ich muss erst hinsehen.") }
+        guard let b = auge.blick else { throw LeoFehler.fehler("Ich muss erst hinsehen.") }
         switch z {
         case .punkt(let x, let y):
             guard let o = b.punkt(x, y) else { throw LeoFehler.fehler("Diese Stelle liegt nicht auf dem Bildschirm.") }
             return Stelle(ort: o)
         case .nr(let n):
-            guard let s = fund.teile.first(where: { $0.teil.nr == n }) else { throw LeoFehler.nichtDa("Dieses Element gibt es nicht mehr.") }
+            guard let s = auge.fund.teile.first(where: { $0.teil.nr == n }) else { throw LeoFehler.nichtDa("Dieses Element gibt es nicht mehr.") }
             guard !s.teil.aus else { throw LeoFehler.nichtDa("„\(s.teil.name)“ ist gerade nicht wählbar.") }
-            guard let r = Bedienung.rahmen(s.e)?.intersection(s.sicht), r.width >= 2, r.height >= 2 else { throw LeoFehler.nichtDa("„\(s.teil.name)“ ist nicht mehr zu sehen.") }
+            let r = Abtaster.rahmen(s)
+            guard r.width >= 2, r.height >= 2 else { throw LeoFehler.nichtDa("„\(s.teil.name)“ ist nicht mehr zu sehen.") }
             return Stelle(ort: CGPoint(x: r.midX, y: r.midY), teil: s.teil)
         }
     }
 
     private func umstand(_ p: NSRunningApplication, ziel: Steuern.Teil?) -> Steuern.Umstand {
         let pid = p.processIdentifier, vorn = pid == Vordergrund.eins.programm?.processIdentifier
-        return Steuern.Umstand(kennung: p.bundleIdentifier ?? "", programm: p.localizedName ?? "", titel: Bedienung.fenstertitel(pid) ?? "", adresse: vorn ? Abtaster.adresse(fund.netz) : "", eigenes: pid == getpid(),
+        return Steuern.Umstand(kennung: p.bundleIdentifier ?? "", programm: p.localizedName ?? "", titel: Bedienung.fenstertitel(pid) ?? "", adresse: vorn ? Abtaster.adresse(auge.fund.netz) : "", eigenes: pid == getpid(),
                                ziel: ziel, fokus: Abtaster.fokus(pid), standard: Abtaster.standardknopf(pid))
     }
     /// Was wirklich unter der Stelle liegt, dazu das Element, das gemeint war. Beide müssen erlaubt sein.
@@ -262,7 +297,7 @@ final class Steuerdienst {
         return l
     }
     private func fensterMitte(_ pid: pid_t) -> CGPoint {
-        let e = Bedienung.programm(pid), f = Bedienung.teil(e, kAXFocusedWindowAttribute) ?? Bedienung.teil(e, kAXMainWindowAttribute), b = blick?.schirm ?? CGDisplayBounds(CGMainDisplayID())
+        let e = Bedienung.programm(pid), f = Bedienung.teil(e, kAXFocusedWindowAttribute) ?? Bedienung.teil(e, kAXMainWindowAttribute), b = auge.blick?.schirm ?? CGDisplayBounds(CGMainDisplayID())
         let r = f.flatMap(Bedienung.rahmen)?.intersection(b) ?? b
         return r.isEmpty ? CGPoint(x: b.midX, y: b.midY) : CGPoint(x: r.midX, y: r.midY)
     }
@@ -271,11 +306,13 @@ final class Steuerdienst {
 // MARK: Maus und Tastatur
 
 /// Bewegt Maus und Tasten wie eine Hand. Vor jeder Bewegung fragt sie, ob es noch weitergehen darf.
+/// Leos eigener Zeiger zeigt den Weg, der Mauszeiger selbst springt erst zum Klick dorthin.
 @MainActor
 final class Hand {
-    private let quelle = CGEventSource(stateID: .privateState), weiter: () throws -> Void
-    init(_ weiter: @escaping () throws -> Void) {
-        self.weiter = weiter
+    private let quelle = CGEventSource(stateID: .privateState), weiter: () throws -> Void, zeiger: () -> Zeiger?, tempo: () -> Tempo
+    private var vorher: CGPoint?, hier: CGPoint?
+    init(_ weiter: @escaping () throws -> Void, zeiger: @escaping () -> Zeiger? = { nil }, tempo: @escaping () -> Tempo = { .ausgewogen }) {
+        (self.weiter, self.zeiger, self.tempo) = (weiter, zeiger, tempo)
         // Sonst überhörte das System den Nutzer für einen Augenblick nach jedem künstlichen Klick.
         quelle?.localEventsSuppressionInterval = 0
     }
@@ -293,18 +330,43 @@ final class Hand {
     }
     private func ruhe(_ ms: Int) async throws { try await Task.sleep(for: .milliseconds(ms)) }
 
+    /// Zum Ziel: erst der Lichtpunkt, dann sein Aufleuchten, zuletzt die Maus.
+    private func hin(_ p: CGPoint, leuchten: Bool = true) async throws {
+        guard let z = zeiger() else { try await gleite(p); try await ruhe(50); return }
+        let t = tempo()
+        try await z.gleite(p, t, weiter)
+        if leuchten { try await z.leuchte(t.leuchten, weiter) }
+        try weiter()
+        vorher = vorher ?? CGEvent(source: nil)?.location
+        // Der kleine Umweg zeigt dem Programm darunter eine echte Bewegung. Manches klappt sonst nicht auf.
+        try maus(.mouseMoved, CGPoint(x: p.x - 2, y: p.y - 1))
+        try await ruhe(12)
+        try maus(.mouseMoved, p)
+        hier = p
+        try await ruhe(30)
+    }
+    /// Legt die Maus dorthin zurück, wo der Nutzer sie gelassen hat. Hat er sie inzwischen selbst bewegt, bleibt sie bei ihm.
+    func zurueck() {
+        defer { vergiss() }
+        guard let v = vorher, let h = hier, let c = CGEvent(source: nil)?.location, abs(c.x - h.x) + abs(c.y - h.y) < 4, let e = CGEvent(mouseEventSource: quelle, mouseType: .mouseMoved, mouseCursorPosition: v, mouseButton: .left) else { return }
+        e.setIntegerValueField(.eventSourceUserData, value: Waechter.marke)
+        e.post(tap: .cghidEventTap)
+    }
+    func vergiss() { (vorher, hier) = (nil, nil) }
+
     /// Der Zeiger gleitet, damit man sieht, wohin er will.
     private func gleite(_ nach: CGPoint, _ art: CGEventType = .mouseMoved) async throws {
         let von = CGEvent(source: nil)?.location ?? nach, weit = hypot(nach.x - von.x, nach.y - von.y), n = weit < 4 ? 1 : NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 2 : min(18, max(6, Int(weit / 60)))
         for i in 1...n {
             let t = Double(i) / Double(n), w = t * t * (3 - 2 * t)
-            try maus(art, CGPoint(x: von.x + (nach.x - von.x) * w, y: von.y + (nach.y - von.y) * w))
+            let p = CGPoint(x: von.x + (nach.x - von.x) * w, y: von.y + (nach.y - von.y) * w)
+            try maus(art, p)
+            zeiger()?.setze(p)
             try await ruhe(11)
         }
     }
     func klick(_ p: CGPoint, _ art: Steuern.Klick) async throws {
-        try await gleite(p)
-        try await ruhe(50)
+        try await hin(p)
         let rechts = art == .rechts
         for mal in 1...(art == .doppelt ? 2 : 1) {
             try maus(rechts ? .rightMouseDown : .leftMouseDown, p, rechts ? .right : .left, mal: Int64(mal))
@@ -320,8 +382,8 @@ final class Hand {
         e?.post(tap: .cghidEventTap)
     }
     func ziehe(_ von: CGPoint, _ nach: CGPoint) async throws {
-        try await gleite(von)
-        try await ruhe(80)
+        try await hin(von)
+        try await ruhe(50)
         try maus(.leftMouseDown, von)
         do {
             try await ruhe(120)
@@ -329,9 +391,10 @@ final class Hand {
             try await ruhe(120)
         } catch { los(.leftMouseUp, CGEvent(source: nil)?.location ?? von, .left, 1); throw error }
         los(.leftMouseUp, nach, .left, 1)
+        hier = nach
     }
     func rolle(_ p: CGPoint, _ r: Steuern.Richtung, _ menge: Int) async throws {
-        try await gleite(p)
+        try await hin(p, leuchten: false)
         var rest = menge
         while rest > 0 {
             let n = Int32(min(3, rest)), hoch = r == .hoch ? n : r == .runter ? -n : 0, quer = r == .links ? n : r == .rechts ? -n : 0
@@ -393,15 +456,27 @@ final class Hand {
 
 // MARK: Wächter
 
-/// Merkt sofort, wenn der Nutzer selbst Maus oder Tastatur benutzt. Läuft auf einem eigenen Faden, damit er auch dann aufpasst, wenn Leo gerade rechnet.
+/// Merkt sofort, wenn der Nutzer selbst Maus oder Tastatur benutzt, und wann er damit fertig ist. Läuft auf einem eigenen Faden, damit er auch dann aufpasst, wenn Leo gerade rechnet.
 final class Waechter: @unchecked Sendable {
     /// So sind Leos eigene Bewegungen gekennzeichnet.
     static let marke: Int64 = 0x494F_4E21
     private let schloss = NSLock(), melde: @Sendable (Bool) -> Void
-    private var eingriff = Eingriff(ProcessInfo.processInfo.systemUptime), aus = false
+    private var halten = Innehalten(ProcessInfo.processInfo.systemUptime), aus = false
     private var hahn: CFMachPort?
 
-    var ruhig: Bool { schloss.withLock { !aus } }
+    var beendet: Bool { schloss.withLock { aus } }
+    /// Der Nutzer ist gerade selbst dran.
+    var haelt: Bool { schloss.withLock { halten.haelt } }
+    var ruhig: Bool { schloss.withLock { !aus && !halten.haelt } }
+    var zuLang: Bool { schloss.withLock { halten.zuLang(ProcessInfo.processInfo.systemUptime) } }
+    /// Genau einmal wahr, wenn wieder Ruhe ist. Eine gehaltene Maustaste ist keine Ruhe.
+    func weiter() -> Bool {
+        let jetzt = ProcessInfo.processInfo.systemUptime, unten = [CGMouseButton.left, .right].contains { CGEventSource.buttonState(.hidSystemState, button: $0) }
+        return schloss.withLock {
+            if unten { halten.ruehrt(jetzt) }
+            return !aus && halten.weiter(jetzt)
+        }
+    }
     func schluss() { schloss.withLock { aus = true } }
 
     /// `nil`, wenn das System das Mithören nicht erlaubt.
@@ -417,7 +492,7 @@ final class Waechter: @unchecked Sendable {
         let t = Thread { [self] in
             CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, hahn, 0), .commonModes)
             if let hahn { CGEvent.tapEnable(tap: hahn, enable: true) }
-            while ruhig { CFRunLoopRunInMode(.defaultMode, 0.25, false) }
+            while !beendet { CFRunLoopRunInMode(.defaultMode, 0.25, false) }
             if let hahn { CGEvent.tapEnable(tap: hahn, enable: false); CFMachPortInvalidate(hahn) }
         }
         t.name = "Leo Wächter"
@@ -428,7 +503,7 @@ final class Waechter: @unchecked Sendable {
     private func sieh(_ art: CGEventType, _ e: CGEvent) -> Unmanaged<CGEvent>? {
         let durch = Unmanaged.passUnretained(e)
         if art == .tapDisabledByTimeout || art == .tapDisabledByUserInput {
-            if ruhig, let hahn { CGEvent.tapEnable(tap: hahn, enable: true) }
+            if !beendet, let hahn { CGEvent.tapEnable(tap: hahn, enable: true) }
             return durch
         }
         if e.getIntegerValueField(.eventSourceUserData) == Self.marke { return durch }
@@ -436,15 +511,16 @@ final class Waechter: @unchecked Sendable {
         if art == .scrollWheel, e.getIntegerValueField(.scrollWheelEventMomentumPhase) != 0 { return durch }
         let jetzt = ProcessInfo.processInfo.systemUptime, esc = art == .keyDown && e.getIntegerValueField(.keyboardEventKeycode) == Int64(Tastendruck.esc)
         let bewegt = art == .mouseMoved || art == .leftMouseDragged || art == .rightMouseDragged
-        let greift = schloss.withLock { () -> Bool in
-            guard !aus else { return false }
-            aus = bewegt ? eingriff.maus(e.getDoubleValueField(.mouseEventDeltaX), e.getDoubleValueField(.mouseEventDeltaY), jetzt) : eingriff.taste(esc: esc, jetzt)
-            return aus
+        let ruf = schloss.withLock { () -> Innehalten.Ruf in
+            guard !aus else { return .nichts }
+            let r = bewegt ? halten.maus(e.getDoubleValueField(.mouseEventDeltaX), e.getDoubleValueField(.mouseEventDeltaY), jetzt) : halten.taste(esc: esc, jetzt)
+            if r == .ende { aus = true }
+            return r
         }
-        guard greift else { return durch }
-        melde(esc)
+        guard ruf != .nichts else { return durch }
+        melde(ruf == .ende)
         // Escape galt Leo und nicht dem Programm darunter.
-        return esc ? nil : durch
+        return ruf == .ende ? nil : durch
     }
 }
 
@@ -483,6 +559,16 @@ enum Abtaster {
         let e = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(e, 1)
         return e
+    }
+    /// Das Fenster, in dem gearbeitet wird.
+    static func fenster(_ pid: pid_t) -> AXUIElement? {
+        let app = programm(pid)
+        return element(lies(app, kAXFocusedWindowAttribute)) ?? element(lies(app, kAXMainWindowAttribute))
+    }
+    /// Wo ein Element jetzt liegt, soweit es zu sehen ist. Leer, wenn es verschwunden ist.
+    static func rahmen(_ s: Stueck) -> CGRect {
+        guard let p = lies(s.e, kAXPositionAttribute), let g = lies(s.e, kAXSizeAttribute), let r = rahmen([kAXPositionAttribute: p, kAXSizeAttribute: g])?.intersection(s.sicht), !r.isNull else { return .zero }
+        return r
     }
     private static func text(_ w: CFTypeRef?) -> String { (w as? String) ?? (w as? NSAttributedString)?.string ?? "" }
 
@@ -632,9 +718,10 @@ enum Abtaster {
 @MainActor
 private final class Anzeige {
     let schirm: NSRect
-    private let f: NSWindow, satz = NSTextField(labelWithString: "L.E.O. bedient den Bildschirm. Esc hält an."), rahmen = CALayer(), seit = Date()
+    private let f: NSWindow, satz = NSTextField(labelWithString: "L.E.O. bedient den Bildschirm. Esc beendet."), rahmen = CALayer(), glas = NSVisualEffectView(), seit = Date()
 
-    init(_ s: NSScreen) {
+    /// - Parameter mitSatz: Steht Leos Leiste schon oben, sagt sie dasselbe besser.
+    init(_ s: NSScreen, satz mitSatz: Bool) {
         schirm = s.frame
         f = NSWindow(contentRect: s.frame, styleMask: .borderless, backing: .buffered, defer: false)
         f.isOpaque = false
@@ -667,7 +754,7 @@ private final class Anzeige {
         satz.textColor = NSColor(srgbRed: 0.9, green: 0.96, blue: 1, alpha: 1)
         satz.sizeToFit()
         let g = NSSize(width: ceil(satz.frame.width) + 36, height: 36), oben = s.visibleFrame.maxY - s.frame.minY - 12
-        let glas = NSVisualEffectView(frame: NSRect(x: ((s.frame.width - g.width) / 2).rounded(), y: oben - g.height, width: g.width, height: g.height))
+        glas.frame = NSRect(x: ((s.frame.width - g.width) / 2).rounded(), y: oben - g.height, width: g.width, height: g.height)
         glas.material = .hudWindow
         glas.blendingMode = .behindWindow
         glas.state = .active
@@ -675,10 +762,9 @@ private final class Anzeige {
         glas.wantsLayer = true
         glas.layer?.cornerRadius = g.height / 2
         glas.layer?.masksToBounds = true
-        glas.layer?.borderWidth = 1
-        glas.layer?.borderColor = NSColor(srgbRed: 0.6, green: 0.88, blue: 1, alpha: 0.35).cgColor
         satz.setFrameOrigin(NSPoint(x: 18, y: ((g.height - satz.frame.height) / 2).rounded()))
         glas.addSubview(satz)
+        glas.isHidden = !mitSatz
         v.addSubview(glas)
         f.contentView = v
         f.alphaValue = 0
@@ -687,9 +773,16 @@ private final class Anzeige {
         NSAnimationContext.runAnimationGroup { $0.duration = 0.16; f.animator().alphaValue = 1 }
     }
 
+    /// Solange der Nutzer selbst dran ist, tritt der Rahmen zurück.
+    func ruht(_ r: Bool) {
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.2; f.animator().alphaValue = r ? 0.4 : 1 }
+        satz.stringValue = r ? "Du bist dran, ich warte." : "L.E.O. bedient den Bildschirm. Esc beendet."
+        satz.alignment = .center
+    }
     /// Mindestens eine knappe Sekunde, damit man es auch bei einem einzelnen Klick wahrnimmt.
     func weg(angehalten: Bool) {
         let f = self.f
+        if angehalten { f.alphaValue = 1; glas.isHidden = false }
         if angehalten { satz.stringValue = "L.E.O. hat angehalten."; satz.alignment = .center }
         let rest = angehalten ? 1.1 : max(0, 0.9 + seit.timeIntervalSinceNow)
         DispatchQueue.main.asyncAfter(deadline: .now() + rest) {
