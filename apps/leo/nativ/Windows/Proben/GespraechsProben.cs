@@ -133,14 +133,15 @@ public class GespraechsProben : IDisposable
     {
         using var laeuft = new Lautsprecher(stimme.Band);
         Tu("stimme.sprich", Wert.O(("id", "a"), ("text", string.Concat(Enumerable.Repeat("Das ist ein Satz. ", 20)))));
-        Assert.True(Bald(() => Alle("stimme.beginnt").Count == 1));
+        // Geprüft wird das Verstummen, nicht das Tempo: Ein voller Prüfrechner darf für den Anfang länger brauchen.
+        Assert.True(Bald(() => Alle("stimme.beginnt").Count == 1, 15000));
         Tu("stimme.halt", Wert.Leer);
         Thread.Sleep(120);
         var steht = stimme.Band.Stelle;
         Thread.Sleep(150);
         Assert.Equal(steht, stimme.Band.Stelle);
         Tu("stimme.weiter", Wert.Leer);
-        Assert.True(Bald(() => stimme.Band.Stelle > steht + 2000));
+        Assert.True(Bald(() => stimme.Band.Stelle > steht + 2000, 15000));
         Tu("stimme.stopp", Wert.Leer);
         Assert.False(Auf(() => stimme.Spricht));
         Assert.Equal(0, stimme.Band.Vorrat);

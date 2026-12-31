@@ -206,10 +206,21 @@ final class Bediendienst {
         plaene = plaene.filter { $0.value.zeit.timeIntervalSinceNow > -600 }
         let k = UUID().uuidString
         if !p.zuege.isEmpty { plaene[k] = (p, Date()) }
-        return ["plan": p.zuege.isEmpty ? .nichts : .text(k), "satz": .text(p.satz), "zahl": .zahl(Double(p.zuege.count)), "papierkorb": .ja(p.papierkorb),
-                "aenderungen": .liste(p.worte == nil ? [] : p.zuege.prefix(200).map { ["von": .text(($0.von as NSString).lastPathComponent), "nach": .text(($0.nach as NSString).lastPathComponent)] }),
-                "gruppen": .liste(p.papierkorb || p.worte != nil ? [] : p.gruppen.map { ["name": .text($0.name), "zahl": .zahl(Double($0.zahl)), "beispiele": .liste($0.beispiele.map { .text($0) })] }),
-                "bleiben": .objekt(p.bleiben.mapValues { .zahl(Double($0)) })]
+        var aenderungen: [Wert] = [], gruppen: [Wert] = []
+        if p.worte != nil {
+            for z in p.zuege.prefix(200) {
+                let von = (z.von as NSString).lastPathComponent, nach = (z.nach as NSString).lastPathComponent
+                aenderungen.append(["von": .text(von), "nach": .text(nach)])
+            }
+        } else if !p.papierkorb {
+            for g in p.gruppen {
+                let beispiele: [Wert] = g.beispiele.map { .text($0) }
+                gruppen.append(["name": .text(g.name), "zahl": .zahl(Double(g.zahl)), "beispiele": .liste(beispiele)])
+            }
+        }
+        let plan: Wert = p.zuege.isEmpty ? .nichts : .text(k)
+        return ["plan": plan, "satz": .text(p.satz), "zahl": .zahl(Double(p.zuege.count)), "papierkorb": .ja(p.papierkorb),
+                "aenderungen": .liste(aenderungen), "gruppen": .liste(gruppen), "bleiben": .objekt(p.bleiben.mapValues { .zahl(Double($0)) })]
     }
 }
 
