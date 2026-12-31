@@ -85,7 +85,7 @@ internal sealed class Fenster : IDisposable
 {
     public enum Gestalt { Gross, Klein }
     private enum Zurueck { Weg, Platz, Gross }
-    private sealed class Besuch(Zurueck z, Schirm s) { public Zurueck Zurueck = z; public readonly Auftritt Auftritt = new(DateTime.UtcNow); public Schirm Schirm = s; public bool Geht; }
+    private sealed class Besuch(Zurueck z, Schirm s) { public Zurueck Zurueck = z; public readonly Auftritt Auftritt = new(DateTime.UtcNow); public Schirm Schirm = s; public bool Geht, Arbeit; }
 
     /// <summary>Kern oben, Sprechblase darunter; liegt er ganz unten am Rand, steht sie darüber. Und die App erfährt, wann etwas zu lesen ist, damit daneben Klicks durchgehen.</summary>
     public const string Zusatz = """
@@ -118,6 +118,8 @@ internal sealed class Fenster : IDisposable
     /// <summary>Klingt die Stimme noch?</summary>
     public Func<bool> Spricht { get; set; } = static () => false;
     public bool ZuBesuch => besuch is not null;
+    /// <summary>Er bedient gerade und liegt dafür als flache Leiste oben.</summary>
+    public bool Arbeitet => besuch?.Arbeit == true;
 
     private string? daheim = Orte.Merker.Text("platz.schirm");
     private bool breit, liest;
@@ -140,7 +142,7 @@ internal sealed class Fenster : IDisposable
         uhr.Tick += (_, _) =>
         {
             if (besuch is not { Geht: false } b) return;
-            b.Auftritt.Nah = Form == Gestalt.Klein && Klein.Region?.IsVisible(Klein.PointToClient(Cursor.Position)) == true;
+            b.Auftritt.Nah = Form == Gestalt.Klein && (Arbeitet ? Klein.Bounds.Contains(Cursor.Position) : Klein.Region?.IsVisible(Klein.PointToClient(Cursor.Position)) == true);
             if (b.Auftritt.SollGehen(DateTime.UtcNow, Spricht())) Geh();
         };
         schirme = (_, _) => Klein.BeginInvoke(() => { if (Form != Gestalt.Klein) return; if (besuch is { } b) b.Schirm = Schirm.Genannt(b.Schirm.Name); Lege(); });
@@ -167,6 +169,8 @@ internal sealed class Fenster : IDisposable
         h.Biete("fenster.zieh", a => { f()?.Zieh(a["zwei"].Ja == true); return Wert.Leer; });
         // Was die Seite gerade tut. Davon hängt ab, wann der Besuch endet.
         h.Biete("fenster.lage", a => { f()?.besuch?.Auftritt.Lage(a["z"].Wort ?? "ruhe", a["dabei"].Ja == true, a["wartet"].Ja == true, DateTime.UtcNow); return Wert.Leer; });
+        // Solange er bedient: flache Leiste oben. Danach geht er wie jeder Besuch dorthin zurück, wo er war.
+        h.Biete("fenster.arbeit", a => { if (f() is { } w) w.Arbeite(a["an"].Ja ?? true); return Wert.O(("arbeit", f()?.Arbeitet == true)); });
         h.Biete("fenster.ecke", a =>
         {
             if (f() is not { } w) return Wert.Leer;
@@ -208,9 +212,21 @@ internal sealed class Fenster : IDisposable
     /// <summary>Leo hat etwas zu sagen, etwa weil ein Wecker klingelt, und ist nicht zu sehen.</summary>
     public void MeldeSich() { if (besuch is null && Form == Gestalt.Klein && Versteckt) Besuche(Zurueck.Weg, Schirm.BeimZeiger()); }
 
-    private void Besuche(Zurueck z, Schirm s)
+    private void Arbeite(bool an)
     {
-        besuch = new(z, s);
+        if (!an) { if (besuch is { Arbeit: true, Geht: false }) Geh(); return; }
+        // Dort, wo gearbeitet wird, nicht wo die Maus steht.
+        var s = Fremdes.Vorn() is { } p && !Win32.IsIconic(p.F) ? Schirm.Bei(p.Rahmen) : Schirm.BeimZeiger();
+        if (besuch is not { } b) { Besuche(Form == Gestalt.Gross ? Zurueck.Gross : Versteckt ? Zurueck.Weg : Zurueck.Platz, s, true); return; }
+        b.Auftritt.Ruf(DateTime.UtcNow);
+        if (b is { Arbeit: true, Geht: false } && b.Schirm.Name == s.Name) return;
+        (b.Arbeit, b.Geht, b.Schirm) = (true, false, s);
+        Erscheine(false);
+        BeiWechsel();
+    }
+    private void Besuche(Zurueck z, Schirm s, bool arbeit = false)
+    {
+        besuch = new(z, s) { Arbeit = arbeit };
         breit = false;
         if (z == Zurueck.Gross) _ = Leihe(); else { Versteckt = false; Erscheine(false); }
         uhr.Start();
@@ -226,15 +242,15 @@ internal sealed class Fenster : IDisposable
         Rechne();
         SageLage();
         seite.Sichtbar = true;
-        var ziel = schirm.Echt(lage.Fenster);
-        Fahre(weiter ? null : schirm.Echt(Ruhig ? lage.Fenster : Kleinform.Daneben(lage.Fenster, lage.Rechts)), ziel, true, 420);
+        var ziel = schirm.Echt(Flaeche);
+        Fahre(weiter ? null : schirm.Echt(Daneben), ziel, true, 420);
     }
     /// <summary>Verabschiedet sich dorthin, wo er vorher war.</summary>
     private void Geh()
     {
         if (besuch is not { } b || Form != Gestalt.Klein) return;
         b.Geht = true;
-        Fahre(null, schirm.Echt(Ruhig ? lage.Fenster : Kleinform.Daneben(lage.Fenster, lage.Rechts)), false, 300, () =>
+        Fahre(null, schirm.Echt(Daneben), false, 300, () =>
         {
             if (besuch is not { Geht: true } || Form != Gestalt.Klein) return;
             EndeBesuch();
@@ -366,6 +382,10 @@ internal sealed class Fenster : IDisposable
     public static bool Ruhig => !SystemInformation.UIEffectsEnabled;
     private async Task Spaeter(int ms, Action f) { await Task.Delay(ms); if (!Klein.IsDisposed) f(); }
 
+    /// <summary>Wo das kleine Fenster liegen soll, und wo es herkommt.</summary>
+    private Feld Flaeche => Arbeitet ? Arbeitsform.Lage(Arbeitsform.Gemerkt(Orte.Merker.Text("platz.arbeit")), schirm.Nutzbar) : lage.Fenster;
+    private Feld Daneben => Ruhig ? Flaeche : Arbeitet ? Arbeitsform.Daneben(Flaeche) : Kleinform.Daneben(lage.Fenster, lage.Rechts);
+
     private void Rechne()
     {
         schirm = besuch?.Schirm ?? Schirm.Genannt(daheim);
@@ -379,7 +399,7 @@ internal sealed class Fenster : IDisposable
         SageLage();
         gleiten.Stop();
         fahrt++;
-        Setze(schirm.Echt(lage.Fenster), !Versteckt);
+        Setze(schirm.Echt(Flaeche), !Versteckt);
     }
     private void Setze(Rectangle r, bool zeigen)
     {
@@ -392,6 +412,7 @@ internal sealed class Fenster : IDisposable
     {
         var k = schirm.Mal;
         var g = Klein.ClientSize;
+        if (Arbeitet) { var ganz = Klein.Region; Klein.Region = null; ganz?.Dispose(); return; }
         var kern = new Rectangle((int)(lage.KernX * k), (int)(lage.KernY * k), (int)Math.Ceiling(Kleinform.Kern * k), (int)Math.Ceiling(Kleinform.Kern * k));
         var r = new Region(kern);
         if (liest) r.Union(new Rectangle(0, lage.Drunter ? kern.Bottom : 0, g.Width, g.Height - kern.Height));
@@ -400,7 +421,11 @@ internal sealed class Fenster : IDisposable
         alt?.Dispose();
     }
     /// <summary>Sagt der Seite, auf welcher Seite der Kern steht und ob die Sprechblase darunter Platz hat.</summary>
-    private void SageLage() => seite.Rufe($"(b=>{{if(!b)return;const v=b.hasAttribute('data-links')+'|'+b.hasAttribute('data-drunter');b.toggleAttribute('data-links',{Js(!lage.Rechts)});b.toggleAttribute('data-drunter',{Js(lage.Drunter)});if(v!=={Js(!lage.Rechts)}+'|'+{Js(lage.Drunter)})dispatchEvent(new Event('resize'))}})(document.body)");
+    private void SageLage()
+    {
+        bool l = !lage.Rechts && !Arbeitet, u = lage.Drunter && !Arbeitet;
+        seite.Rufe($"(b=>{{if(!b)return;const w=()=>['links','drunter','arbeit'].map(k=>b.hasAttribute('data-'+k))+'',v=w();b.toggleAttribute('data-links',{Js(l)});b.toggleAttribute('data-drunter',{Js(u)});b.toggleAttribute('data-arbeit',{Js(Arbeitet)});if(v!==w())dispatchEvent(new Event('resize'))}})(document.body)");
+    }
     private static string Js(bool b) => b ? "true" : "false";
 
     /// <param name="von">Anfang der Fahrt; ohne Angabe von dort, wo er gerade ist.</param>
@@ -446,6 +471,16 @@ internal sealed class Fenster : IDisposable
     {
         if (Form != Gestalt.Klein || Versteckt) return;
         var s = Schirm.Bei(Klein.Bounds);
+        if (besuch is { Arbeit: true } a)
+        {
+            // Beim Bedienen rastet er oben ein: Mitte, links oder rechts. Sein gewöhnlicher Platz bleibt davon unberührt.
+            var r = new Feld(Klein.Left / s.Mal, Klein.Top / s.Mal, Klein.Width / s.Mal, Klein.Height / s.Mal);
+            Orte.Merker.Setze("platz.arbeit", Arbeitsform.Naechste(r, s.Nutzbar));
+            a.Schirm = s;
+            Rechne();
+            Fahre(null, s.Echt(Flaeche), true, 260);
+            return;
+        }
         double x = Klein.Left / s.Mal + lage.KernX, y = Klein.Top / s.Mal + lage.KernY;
         Merke(Platz.Von(new(x, y, Kleinform.Kern, Kleinform.Kern), s.Nutzbar));
         if (besuch is { } b) b.Schirm = s;

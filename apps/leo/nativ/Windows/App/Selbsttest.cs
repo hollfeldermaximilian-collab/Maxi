@@ -379,6 +379,7 @@ internal static class Selbsttest
             await Task.Delay(300);
             Punkt("Klick trifft den Knopf", zahl == 1, zahl);
             Punkt("Unter dem Zeiger erkennt er den Knopf", await Task.Run(() => Abtaster.Unter(mitte(knopf))) is { Name: "Prüfen" });
+            await Zeigeprobe(p, knopf, mitte(knopf), () => zahl);
             await hand.Klicke(mitte(feld), Steuern.Klick.Einfach);
             await hand.Tippe("Grüße, 3 € und ß");
             await Task.Delay(300);
@@ -392,6 +393,7 @@ internal static class Selbsttest
             // Eine Bewegung ohne Leos Zeichen gilt als die des Nutzers.
             Cursor.Position = new(Cursor.Position.X + 60, Cursor.Position.Y + 40);
             Punkt("Ein Eingriff hält sofort an", await Warte(2, () => bemerkt) && !w.Ruhig, streng: false);
+            Punkt("Ist wieder Ruhe, geht es weiter", await Warte(4, w.Weiter) && w.Ruhig, streng: false);
 
             p.Hide();
             f.Zeige(Fenster.Gestalt.Gross);
@@ -403,8 +405,39 @@ internal static class Selbsttest
             await hand.Klicke(new(ziel.X, f.Gross.PointToScreen(Point.Empty).Y + f.Gross.ClientSize.Height - 6), Steuern.Klick.Einfach);
             await Task.Delay(400);
             Punkt("Klicks kommen in der Seite an", (await js("return __klicks.length")).Zahl >= 1);
+
+            await l.Huelle.Tu("fenster.arbeit", Wert.O(("an", true)));
+            var oben = await Warte(4, () => f.Arbeitet && f.Klein.Visible);
+            await Task.Delay(700);
+            var s = Schirm.Bei(f.Klein.Bounds);
+            Punkt("Beim Bedienen liegt er als flache Leiste oben", oben && Math.Abs(f.Klein.Top - s.Nutzbar.Y * s.Mal - Arbeitsform.Rand * s.Mal) < 4 && Math.Abs(f.Klein.Height - Arbeitsform.H * s.Mal) < 4, f.Klein.Bounds, streng: false);
+            f.Zeige(Fenster.Gestalt.Gross);
         }
         catch (LeoFehler e) { Punkt("Klicken und Tippen", false, e.Satz, streng: false); }
+    }
+    /// <summary>Ring, Pfeil, Notiz und Lichtpunkt liegen über dem Knopf des eigenen Prüffensters und nehmen ihm keinen Klick weg.</summary>
+    private static async Task Zeigeprobe(Form p, Control knopf, Point mitte, Func<int> zahl)
+    {
+        const string satz = "Hier klickst du";
+        var (m, r, vorher) = (Blatt.Mass(mitte), knopf.RectangleToScreen(knopf.ClientRectangle), zahl());
+        var (nb, nh) = Zeichner.Miss(satz, m);
+        var schirmfeld = Auge.Flaeche(Screen.FromControl(p));
+        var z = Zeigen.Lege(new(r.X, r.Y, r.Width, r.Height), schirmfeld, nb, nh, m);
+        using var blatt = new Blatt();
+        using var punkt = new Zeiger(new(p.Left - 40, p.Top + 60));
+        using (var bild = Zeichner.Male(z, satz, Color.FromArgb(114, 208, 255), m)) blatt.Lege(bild, new((int)z.Flaeche.X, (int)z.Flaeche.Y), 1);
+        await new Hand(static () => { }, () => punkt, static () => Tempo.Schnell).Klicke(mitte, Steuern.Klick.Einfach);
+        await Task.Delay(250);
+        var da = Win32.IsWindowVisible(blatt.Handle) && Win32.IsWindowVisible(punkt.Fenstergriff);
+        Punkt("Gezeigtes liegt über dem Knopf und lässt den Klick durch", da && zahl() == vorher + 1, $"{zahl() - vorher} Klick, zu sehen: {da}");
+        if (!schirm) return;
+        // Auf Fotos ist es sonst nie. Für dieses eine Bild schon.
+        foreach (var f in new[] { blatt.Handle, punkt.Fenstergriff }) Win32.SetWindowDisplayAffinity(f, 0);
+        await Task.Delay(150);
+        var s = Rectangle.Intersect(Rectangle.Inflate(p.Bounds, 260, 120), Screen.FromControl(p).Bounds);
+        using var g = new Bitmap(s.Width, s.Height);
+        using (var gr = Graphics.FromImage(g)) gr.CopyFromScreen(s.Location, Point.Empty, s.Size);
+        Lege("gezeigt", g);
     }
 
     /// <summary>Foto des Bildschirms: Leo selbst darf nicht darauf sein. Der Rahmen kommt und geht.</summary>

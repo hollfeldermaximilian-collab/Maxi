@@ -499,6 +499,8 @@ public sealed class Uebernahme(string id, DateTime jetzt)
         zuletzt = jetzt;
         if (tut && getan++ >= Schritte) throw new LeoFehler("abgebrochen", "Das waren zu viele Schritte auf einmal. Ich höre hier auf.");
     }
+    /// <summary>Der Nutzer ist gerade selbst dran. Die Zeit läuft solange nicht gegen den Auftrag.</summary>
+    public void Ruhe(DateTime jetzt) { if (Ende is null) zuletzt = jetzt; }
     public void Halt(string grund) => Ende ??= grund;
 }
 

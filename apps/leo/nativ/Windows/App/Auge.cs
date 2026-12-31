@@ -1,0 +1,78 @@
+namespace Leo;
+
+/// <summary>
+/// Sieht sich ein Fenster an: Elementliste, auf Wunsch mit Bild. Merkt sich, was zu welcher Nummer gehört. Bedienen und Zeigen haben je ein eigenes, damit sich ihre Nummern nicht vermischen.
+/// </summary>
+internal sealed class Auge(Bildschirm bildschirm)
+{
+    private readonly HashSet<int> geweckt = [];
+    private (IntPtr F, string Titel, DateTime Um, Abtaster.Fund Fund)? vorrat;
+    private Task voraus = Task.CompletedTask;
+    public Abtaster.Fund Fund { get; private set; } = new();
+    public Schirmbild? Blick { get; private set; }
+    /// <summary>Das Fenster, das er zuletzt angesehen hat.</summary>
+    public IntPtr Fenster { get; private set; }
+
+    public void Vergiss() { geweckt.Clear(); (Fund, Blick, Fenster, vorrat) = (new(), null, 0, null); }
+
+    public static Feld Flaeche(Screen s) => new(s.Bounds.X, s.Bounds.Y, s.Bounds.Width, s.Bounds.Height);
+    private async Task Wecke(Fremdfenster p)
+    {
+        if (!geweckt.Add(p.Pid)) return;
+        await Task.Run(() => Abtaster.Wecke(p.F));
+        if (Steuern.IstBrowser(p.Kennung)) await Task.Delay(450);
+    }
+    /// <summary>Während der Satz noch läuft: weckt das Fenster und liest seine Liste schon. Kein Bild, keine Handlung, und nach zwei Sekunden ist es vergessen.</summary>
+    public Task Voraus(Fremdfenster p) => voraus.IsCompleted ? voraus = Lies(p) : voraus;
+    private async Task Lies(Fremdfenster p)
+    {
+        if (Steuern.Gesperrt(p.Kennung, p.Name, p.Titel) is not null || vorrat is { } v && v.F == p.F && (DateTime.UtcNow - v.Um).TotalSeconds < 1) return;
+        await Wecke(p);
+        var f = await Task.Run(() => Abtaster.Lies(p.F, Flaeche(Bildschirm.Schirm(p.F))));
+        vorrat = (p.F, f.Titel, DateTime.UtcNow, f);
+    }
+
+    /// <param name="w">womit die Antwort beginnt</param>
+    /// <param name="kante">längste Seite des Bildes</param>
+    /// <param name="wach">wirft, wenn inzwischen angehalten wurde</param>
+    public async Task<Wert> Sieh(Fremdfenster p, Screen s, Wert w, bool mitBild, int kante, Action wach)
+    {
+        // Was gesperrt ist, sieht er sich gar nicht erst an.
+        if (Steuern.Gesperrt(p.Kennung, p.Name, p.Titel) is { } satz) return w.Mit("gesperrt", satz);
+        var flaeche = Flaeche(s);
+        try { await voraus; } catch (LeoFehler) { }
+        if (vorrat is { } v && v.F == p.F && v.Titel == Win32.Titel(p.F) && (DateTime.UtcNow - v.Um).TotalSeconds < 2) Fund = v.Fund;
+        else { await Wecke(p); Fund = await Task.Run(() => Abtaster.Lies(p.F, flaeche)); }
+        vorrat = null;
+        Fenster = p.F;
+        wach();
+        if (Steuern.GesperrteSeite(Fund.Titel, Fund.Adresse) is { } seite) return w.Mit("gesperrt", seite);
+        var bild = new Schirmbild(flaeche, flaeche.B, flaeche.H);
+        if (mitBild)
+        {
+            using var b = await bildschirm.Foto(s, kante);
+            bild = new(flaeche, b.Width, b.Height);
+            w = w.Mit("bild", Bildschirm.Jpeg(b, kante < Bildschirm.Kante ? 62 : 74));
+        }
+        wach();
+        Blick = bild;
+        return w.Mit("titel", Steuern.Kurz(Fund.Titel, 160)).Mit("adresse", Fund.Adresse.Length == 0 ? default(Wert) : Steuern.Kurz(Fund.Adresse, 200)).Mit("breite", bild.Breite).Mit("hoehe", bild.Hoehe).Mit("elemente", Wert.Liste(Fund.Teile.Select(t => t.Teil.AlsWert(bild))));
+    }
+    public static int Kante(Wert a) => (int)Math.Clamp(a["kante"].Zahl ?? Bildschirm.Kante, 640, Bildschirm.Kante);
+
+    /// <summary>Wartet nach einer Handlung, bis sich im Fenster nichts mehr bewegt.</summary>
+    /// <param name="vorher">Graubild von vor der Handlung</param>
+    public static async Task Ruhe(Rectangle r, byte[] vorher, Action wach)
+    {
+        var m = new Ruhemesser(vorher);
+        var uhr = System.Diagnostics.Stopwatch.StartNew();
+        do { await Task.Delay(Ruhemesser.Takt); wach(); } while (!m.Steht(Win32.Graubild(r), (int)uhr.ElapsedMilliseconds));
+    }
+    /// <summary>Der Teil des Fensters, auf den es ankommt. Der leuchtende Rahmen am Bildschirmrand atmet und zählt nicht.</summary>
+    public static Rectangle Sicht(Fremdfenster p)
+    {
+        var s = Rectangle.Inflate(Bildschirm.Schirm(p.F).Bounds, -34, -34);
+        var r = Rectangle.Intersect(p.Rahmen, s);
+        return r is { Width: > 40, Height: > 40 } ? r : s;
+    }
+}

@@ -4,8 +4,10 @@ using System.Runtime.InteropServices;
 namespace Leo;
 
 /// <summary>Bewegt Maus und Tasten wie eine Hand. Vor jeder Bewegung fragt sie, ob es noch weitergehen darf.</summary>
-internal sealed class Hand(Action weiter)
+/// <param name="zeiger">Leos eigener Zeiger. Er zeigt den Weg, der Mauszeiger selbst springt erst zum Klick dorthin.</param>
+internal sealed class Hand(Action weiter, Func<Zeiger?>? zeiger = null, Func<Tempo>? tempo = null)
 {
+    private Point? vorher, hier;
     private const uint bewegt = 1, linksAn = 2, linksAus = 4, rechtsAn = 8, rechtsAus = 16, rad = 0x800, querrad = 0x1000, ganzerTisch = 0x4000, genau = 0x8000;
 
     private static unsafe void Schick(params ReadOnlySpan<Win32.Eingabe> e)
@@ -32,8 +34,33 @@ internal sealed class Hand(Action weiter)
     /// <summary>Rührt die Maus um keinen Punkt. Danach darf Leo ein anderes Fenster nach vorn holen.</summary>
     public static unsafe void Regung() { var e = Maus(bewegt); Win32.SendInput(1, &e, sizeof(Win32.Eingabe)); }
 
+    /// <summary>Zum Ziel: erst der Lichtpunkt, dann sein Aufleuchten, zuletzt die Maus.</summary>
+    private async Task Hin(Point p, bool leuchten = true)
+    {
+        if (zeiger?.Invoke() is not { } z) { await Gleite(p); await Task.Delay(50); return; }
+        var t = tempo?.Invoke() ?? Tempo.Ausgewogen;
+        await z.Gleite(p, t, weiter);
+        if (leuchten) await z.Leuchte(t.Leuchten, weiter);
+        weiter();
+        vorher ??= Cursor.Position;
+        // Der kleine Umweg zeigt dem Programm darunter eine echte Bewegung. Manches klappt sonst nicht auf.
+        Schick(Maus(0, new Point(p.X - 2, p.Y - 1)));
+        await Task.Delay(12);
+        weiter();
+        Schick(Maus(0, p));
+        hier = p;
+        await Task.Delay(30);
+    }
+    /// <summary>Legt die Maus dorthin zurück, wo der Nutzer sie gelassen hat. Hat er sie inzwischen selbst bewegt, bleibt sie bei ihm.</summary>
+    public void Zurueck()
+    {
+        if (vorher is { } v && hier is { } h && Cursor.Position is var c && Math.Abs(c.X - h.X) + Math.Abs(c.Y - h.Y) < 4) try { Schick(Maus(0, v)); } catch (LeoFehler) { }
+        Vergiss();
+    }
+    public void Vergiss() => vorher = hier = null;
+
     /// <summary>Der Zeiger gleitet, damit man sieht, wohin er will.</summary>
-    private async Task Gleite(Point nach)
+    private async Task Gleite(Point nach, Zeiger? mit = null)
     {
         var von = Cursor.Position;
         var weit = Math.Sqrt(Math.Pow(nach.X - von.X, 2) + Math.Pow(nach.Y - von.Y, 2));
@@ -42,14 +69,15 @@ internal sealed class Hand(Action weiter)
         {
             double t = (double)i / n, w = t * t * (3 - 2 * t);
             weiter();
-            Schick(Maus(0, new Point(von.X + (int)Math.Round((nach.X - von.X) * w), von.Y + (int)Math.Round((nach.Y - von.Y) * w))));
+            var p = new Point(von.X + (int)Math.Round((nach.X - von.X) * w), von.Y + (int)Math.Round((nach.Y - von.Y) * w));
+            Schick(Maus(0, p));
+            mit?.Setze(p);
             await Task.Delay(11);
         }
     }
     public async Task Klicke(Point p, Steuern.Klick art)
     {
-        await Gleite(p);
-        await Task.Delay(50);
+        await Hin(p);
         // Wer links und rechts vertauscht hat, meint mit einem Klick trotzdem den Klick.
         var rechts = art == Steuern.Klick.Rechts != SystemInformation.MouseButtonsSwapped;
         for (var mal = 0; mal < (art == Steuern.Klick.Doppelt ? 2 : 1); mal++)
@@ -62,17 +90,17 @@ internal sealed class Hand(Action weiter)
     }
     public async Task Ziehe(Point von, Point nach)
     {
-        await Gleite(von);
-        await Task.Delay(80);
+        await Hin(von);
+        await Task.Delay(50);
         weiter();
         var getauscht = SystemInformation.MouseButtonsSwapped;
         Schick(Maus(getauscht ? rechtsAn : linksAn));
-        try { await Task.Delay(120); await Gleite(nach); await Task.Delay(120); } finally { Schick(Maus(getauscht ? rechtsAus : linksAus)); }
+        try { await Task.Delay(120); await Gleite(nach, zeiger?.Invoke()); hier = nach; await Task.Delay(120); } finally { Schick(Maus(getauscht ? rechtsAus : linksAus)); }
     }
     /// <param name="menge">Zeilen; eine Raste sind drei.</param>
     public async Task Rolle(Point p, Steuern.Richtung r, int menge)
     {
-        await Gleite(p);
+        await Hin(p, false);
         for (var i = 0; i < Math.Max(1, (menge + 1) / 3); i++)
         {
             weiter();
@@ -115,12 +143,16 @@ internal sealed class Hand(Action weiter)
     }
 }
 
-/// <summary>Merkt sofort, wenn der Nutzer selbst Maus oder Tastatur benutzt. Läuft auf einem eigenen Faden, damit er auch dann aufpasst, wenn Leo gerade rechnet.</summary>
+/// <summary>
+/// Merkt sofort, wenn der Nutzer selbst Maus oder Tastatur benutzt. Dann hält Leo an, bis wieder Ruhe ist; mit Escape ist Schluss.
+/// Läuft auf einem eigenen Faden, damit er auch dann aufpasst, wenn Leo gerade rechnet.
+/// </summary>
 internal sealed partial class Waechter : IDisposable
 {
     /// <summary>So sind Leos eigene Bewegungen gekennzeichnet.</summary>
     public static readonly IntPtr Marke = 0x494F4E21;
-    private readonly Eingriff eingriff = new(Jetzt);
+    private readonly Innehalten innehalten = new(Jetzt);
+    private readonly Lock sperre = new();
     private readonly Win32.HakenRuf maus, taste;
     private readonly Action<bool> melde;
     private readonly Thread faden;
@@ -129,9 +161,20 @@ internal sealed partial class Waechter : IDisposable
     private volatile bool aus;
     private static double Jetzt => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
-    public bool Ruhig => !aus;
+    /// <summary>Darf Leo gerade handeln?</summary>
+    public bool Ruhig => !aus && !Haelt;
+    public bool Haelt { get { lock (sperre) return innehalten.Haelt; } }
+    public bool Aus => aus;
+    /// <summary>Im Takt zu rufen, solange er anhält. Wahr, sobald der Nutzer still ist.</summary>
+    public bool Weiter()
+    {
+        // Eine gedrückt gehaltene Maustaste ist keine Ruhe.
+        var unten = Win32.GetAsyncKeyState(1) < 0 || Win32.GetAsyncKeyState(2) < 0;
+        lock (sperre) { if (unten) innehalten.Ruehrt(Jetzt); return !aus && innehalten.Weiter(Jetzt); }
+    }
+    public bool ZuLang { get { lock (sperre) return innehalten.ZuLang(Jetzt); } }
 
-    /// <param name="melde">wahr bei Escape; kommt auf dem Faden des Wächters</param>
+    /// <param name="melde">wahr bei Escape, dann ist Schluss; falsch, wenn der Nutzer übernimmt. Kommt auf dem Faden des Wächters.</param>
     public Waechter(Action<bool> melde)
     {
         this.melde = melde;
@@ -156,14 +199,26 @@ internal sealed partial class Waechter : IDisposable
     }
     public void Dispose() { aus = true; PostThreadMessage(nummer, 0x12, 0, 0); }
 
-    private bool Greift(bool ja) { if (aus || !ja) return false; aus = true; return true; }
+    /// <returns>wahr, wenn es Escape war</returns>
+    private bool Melde(Innehalten.Ruf r)
+    {
+        if (aus || r == Innehalten.Ruf.Nichts) return false;
+        if (r == Innehalten.Ruf.Ende) aus = true;
+        melde(aus);
+        return aus;
+    }
     private unsafe IntPtr SiehMaus(int nr, IntPtr w, IntPtr l)
     {
         if (nr == 0 && !aus)
         {
             var e = *(Win32.Maushaken*)l;
             var p = new Point(e.Ort.X, e.Ort.Y);
-            if (e.Marke != Marke && Greift(w == 0x200 ? eingriff.Maus(p.X - zuletzt.X, p.Y - zuletzt.Y, Jetzt) : w is 0x201 or 0x204 or 0x207 or 0x20B or 0x20A or 0x20E && eingriff.Taste(false, Jetzt))) melde(false);
+            if (e.Marke != Marke)
+            {
+                Innehalten.Ruf r;
+                lock (sperre) r = w == 0x200 ? innehalten.Maus(p.X - zuletzt.X, p.Y - zuletzt.Y, Jetzt) : w is 0x201 or 0x204 or 0x207 or 0x20B or 0x20A or 0x20E ? innehalten.Taste(false, Jetzt) : Innehalten.Ruf.Nichts;
+                Melde(r);
+            }
             zuletzt = p;
         }
         return Win32.CallNextHookEx(0, nr, w, l);
@@ -175,14 +230,19 @@ internal sealed partial class Waechter : IDisposable
             var e = *(Win32.Tastenhaken*)l;
             var esc = e.Taste == Tastendruck.Esc;
             // Escape galt Leo und nicht dem Programm darunter.
-            if (e.Marke != Marke && Greift(eingriff.Taste(esc, Jetzt))) { melde(esc); if (esc) return 1; }
+            if (e.Marke != Marke)
+            {
+                Innehalten.Ruf r;
+                lock (sperre) r = innehalten.Taste(esc, Jetzt);
+                if (Melde(r)) return 1;
+            }
         }
         return Win32.CallNextHookEx(0, nr, w, l);
     }
 
-    [StructLayout(LayoutKind.Sequential)] private struct Meldung { public IntPtr Fenster; public uint Was; public IntPtr W, L; public uint Zeit; public Win32.Punkt Ort; }
-    [LibraryImport("user32.dll", EntryPoint = "GetMessageW")] private static partial int GetMessage(out Meldung m, IntPtr f, uint von, uint bis);
-    [LibraryImport("user32.dll", EntryPoint = "PostThreadMessageW")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool PostThreadMessage(uint faden, uint was, IntPtr w, IntPtr l);
-    [LibraryImport("kernel32.dll")] private static partial uint GetCurrentThreadId();
-    [LibraryImport("kernel32.dll", EntryPoint = "GetModuleHandleW")] private static partial IntPtr GetModuleHandle(IntPtr name);
+    [StructLayout(LayoutKind.Sequential)] internal struct Meldung { public IntPtr Fenster; public uint Was; public IntPtr W, L; public uint Zeit; public Win32.Punkt Ort; }
+    [LibraryImport("user32.dll", EntryPoint = "GetMessageW")] internal static partial int GetMessage(out Meldung m, IntPtr f, uint von, uint bis);
+    [LibraryImport("user32.dll", EntryPoint = "PostThreadMessageW")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool PostThreadMessage(uint faden, uint was, IntPtr w, IntPtr l);
+    [LibraryImport("kernel32.dll")] internal static partial uint GetCurrentThreadId();
+    [LibraryImport("kernel32.dll", EntryPoint = "GetModuleHandleW")] internal static partial IntPtr GetModuleHandle(IntPtr name);
 }
