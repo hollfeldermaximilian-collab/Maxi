@@ -130,12 +130,15 @@ internal sealed class Seite
         var r = Wert.Versuche(await kern.CallDevToolsProtocolMethodAsync("Runtime.evaluate", Wert.O(("expression", $"(async()=>{{{js}}})()"), ("awaitPromise", true), ("returnByValue", true)).Json())) ?? default;
         return r["exceptionDetails"].IstNichts ? r["result"]["value"] : "Fehler: " + (r["exceptionDetails"]["exception"]["description"].Text ?? r["exceptionDetails"]["text"].Text);
     }
-    public async Task<Bitmap?> Bild()
+    /// <summary>Bild der Seite, wie sie gerade aussieht. Zeichnet sie nicht, antwortet der Browserkern nie; darum wartet hier niemand länger als <paramref name="ms"/>.</summary>
+    public async Task<Bitmap?> Bild(int ms = 10000)
     {
         try
         {
-            using var m = new MemoryStream();
-            await kern.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, m);
+            var m = new MemoryStream();
+            var t = kern.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, m);
+            if (await Task.WhenAny(t, Task.Delay(ms)) != t) { _ = t.ContinueWith(static x => _ = x.Exception, TaskScheduler.Default); return null; }
+            await t;
             m.Position = 0;
             using var b = new Bitmap(m);
             return new Bitmap(b);

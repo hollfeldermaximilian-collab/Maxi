@@ -1,4 +1,4 @@
-Leo für den PC, private Testversion (Windows 10 ab Fassung 2004 oder Windows 11, 64 Bit)
+L.E.O. für den PC, private Testversion (Windows 10 ab Fassung 2004 oder Windows 11, 64 Bit)
 
 Diese App ist nicht unterschrieben. Windows warnt deshalb beim ersten Mal. So richtest du sie ein:
 
@@ -9,17 +9,17 @@ Diese App ist nicht unterschrieben. Windows warnt deshalb beim ersten Mal. So ri
 3. Ein kleines Fenster fragt auf Englisch nach dem Ordner („Extract to“) und nach dem Kennwort („Enter password“).
    Den vorgeschlagenen Ordner lassen, „Extract“ anklicken, Kennwort eingeben, OK.
 4. In diesem Ordner liegt jetzt der Ordner „Leo“. Öffnen und darin „Leo.exe“ starten.
-5. Leo fragt, ob es sich einrichten darf. Auf „Einrichten“ klicken. Administratorrechte braucht es nicht.
+5. L.E.O. fragt, ob es sich einrichten darf. Auf „Einrichten“ klicken. Administratorrechte braucht es nicht.
 
-Danach steht Leo im Startmenü, und die ZIP-Datei und die ausgepackten Ordner können weg.
+Danach steht „Leo“ im Startmenü, und die ZIP-Datei und die ausgepackten Ordner können weg.
 
-Beim ersten Start stellt Leo ein paar kurze Fragen: Start mit dem PC, Mikrofon, womit es denken soll (Claude Code oder ein eigener
+Beim ersten Start stellt L.E.O. ein paar kurze Fragen: Start mit dem PC, Mikrofon, womit es denken soll (Claude Code oder ein eigener
 API-Schlüssel) und dein Lied zum Hochfahren. Jede lässt sich überspringen. Stimme, Gehör und „Hey Leo“ liegen bei und arbeiten auf dem PC.
-Leo lädt nichts von selbst nach.
+L.E.O. lädt nichts von selbst nach.
 
 Auf jedem Bildschirm läuft hinter den Symbolen ein eigenes bewegtes Motiv. „Wechsle den Hintergrund“ tauscht die Motive, „Hintergrund aus“
 schaltet sie ab, dann ist dein eigenes Bild wieder da. Beides steht auch in den Einstellungen.
 
-Hört Leo nichts: Windows-Einstellungen, „Datenschutz und Sicherheit“, „Mikrofon“, dort „Desktop-Apps den Zugriff erlauben“ einschalten.
-Entfernen: Windows-Einstellungen, „Apps“, „Installierte Apps“, Leo, „Deinstallieren“.
+Hört L.E.O. nichts: Windows-Einstellungen, „Datenschutz und Sicherheit“, „Mikrofon“, dort „Desktop-Apps den Zugriff erlauben“ einschalten.
+Entfernen: Windows-Einstellungen, „Apps“, „Installierte Apps“, „Leo“, „Deinstallieren“.
 Eine neue Testversion richtest du genauso ein. Deine Einstellungen bleiben.

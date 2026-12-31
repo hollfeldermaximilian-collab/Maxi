@@ -91,5 +91,5 @@ Antworte nur mit JSON: {"landschaft":false,"form":0,"kasten":[0,0,0,0],"foto":0,
  async function form(F,i,sig){const u=uhr(),r=await schneide(F.L[i],sig);F.L[i].p=null;F.mess.push(`Schnitt ${u()}`);abbruch(sig);if(F.L[i+1])schneide(F.L[i+1],sig).catch(()=>{});if(r.mangel)return{grund:r.mangel};const m=await sauber(F.w?`${F.q}, ${F.w}`:F.q,r.schnitt,r.guete.zweifel,sig,F.mess,F.L[i].land);return m.mangel?{grund:m.mangel}:{...r,note:m.note,land:F.L[i].land}}
  /* fürs Erklären: nur Fotos, ohne Hologramm */
  async function fotos(name,n=1){const r=await suche(name);if(!r.foto)return[];const L=[r.foto,...r.L.map(v=>v.v)].filter((v,i,a)=>a.indexOf(v)===i).slice(0,n);return Promise.all(L.map(fotoVon))}
- return{da,warum,suche,mehr,form,fotos,fotoVon,vergiss:()=>merk.clear(),hilf:{kennung,sammeln,rahmen,stutzen,bilder,adressen}}})();
+ return{da,warum,suche,mehr,form,fotos,fotoVon,vergiss:()=>merk.clear(),hilf:{wiki,kennung,sammeln,rahmen,stutzen,bilder,adressen}}})();
 Object.assign(HOLO.hilf,{FUND,AUGE});

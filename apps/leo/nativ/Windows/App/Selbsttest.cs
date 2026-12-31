@@ -16,6 +16,7 @@ internal static class Selbsttest
     private static bool zweiter, schirm;
     private static readonly List<Wert> punkte = [];
     private static bool aus;
+    private static readonly Stopwatch laeuft = Stopwatch.StartNew();
     /// <summary>Nur auf GitHub: Dort ist der Rechner langsam und wird danach weggeworfen.</summary>
     private static readonly bool github = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
 
@@ -50,7 +51,8 @@ internal static class Selbsttest
     private static void Punkt(string name, bool gut, object? wert = null, bool streng = true)
     {
         var w = Convert.ToString(wert, System.Globalization.CultureInfo.InvariantCulture) ?? "";
-        punkte.Add(Wert.O(("name", name), ("gut", gut || !streng), ("hinweis", !gut && !streng), ("wert", w.Length > 400 ? w[..400] : w)));
+        // Die Uhr dahinter zeigt, welcher Schritt wie lange brauchte.
+        punkte.Add(Wert.O(("name", $"{name} [{laeuft.Elapsed.TotalSeconds:0} s]"), ("gut", gut || !streng), ("hinweis", !gut && !streng), ("wert", w.Length > 400 ? w[..400] : w)));
         Schreibe();
     }
     /// <summary>Nach jedem Punkt, damit auch nach einem Absturz dasteht, wie weit er kam.</summary>
@@ -60,8 +62,8 @@ internal static class Selbsttest
 
     public static async void Laufe(Leitung l, Seite s)
     {
-        // Was auch geschieht: Nach vier Minuten ist Schluss, auf GitHub nach gut acht.
-        _ = Task.Delay(TimeSpan.FromSeconds(github ? 500 : 240)).ContinueWith(_ => l.Hauptfaden(() => { if (aus) return; Punkt("Zeitgrenze", false, "nicht fertig geworden"); Schluss(l); }), TaskScheduler.Default);
+        // Was auch geschieht: Nach vier Minuten ist Schluss, auf GitHub nach gut dreizehn.
+        _ = Task.Delay(TimeSpan.FromSeconds(github ? 800 : 240)).ContinueWith(_ => l.Hauptfaden(() => { if (aus) return; Punkt("Zeitgrenze", false, "nicht fertig geworden"); Schluss(l); }), TaskScheduler.Default);
         try { await Alles(l, s); } catch (Exception e) { Protokoll.Fehler("Selbsttest", e); Punkt("Selbsttest lief durch", false, e.GetType().Name + ": " + e.Message); }
         Schluss(l);
     }
@@ -141,6 +143,7 @@ internal static class Selbsttest
 
         f.ZeigeKleinUndBleib();
         Punkt("Kleine Form bleibt auf Wunsch liegen", await Warte(3, () => f.Klein.Visible) && !f.ZuBesuch && f.Bleibt);
+        Punkt("und zeigt sich auch, nachdem sie weg war", s.Sichtbar);
         await Task.Delay(1000);
         await Bild(s, "klein");
         var kern = f.Klein.Bounds;
@@ -164,6 +167,7 @@ internal static class Selbsttest
         grund.Hide();
         await Bedienen(l, f, js);
         await Foto(l, f);
+        if (github) await Hologramm(s, js);
 
         // ---- Programme und Stimme
         var p = await Programmdienst.Lies();
@@ -183,6 +187,15 @@ internal static class Selbsttest
         await Bild(s, "auftakt");
         var weg = (await js(warten + "const b=document.body.dataset;b.z='hoert';await w(300);b.z='ruhe';document.getElementById('e-auftakt').click();for(let i=0;i<40&&document.getElementById('auftakt');i++)await w(50);return !document.getElementById('auftakt')")).Ja == true;
         Punkt("Beim Öffnen fährt er hoch und räumt danach auf", da && weg, $"{da}, {weg}");
+    }
+
+    /// <summary>Der ganze Weg ohne Claude: Bild aus dem Netz, freistellen, Tiefe, Schwarm. Wie schnell und wie schön, ist hier ein Hinweis; ohne Grafikkern dauert es.</summary>
+    private static async Task Hologramm(Seite s, Func<string, Task<Wert>> js)
+    {
+        var t = (await js("return await new Promise(f=>{setTimeout(f,150000,'schlecht: nicht fertig geworden');dispatchEvent(new CustomEvent('ion:holoprobe',{detail:{name:'Eiffelturm',fertig:f}}))})")).Text ?? "keine Antwort";
+        Punkt("Hologramm aus einem Bild aus dem Netz", t.StartsWith("gut", StringComparison.Ordinal), t, streng: false);
+        await Task.Delay(3000);
+        await Bild(s, "hologramm");
     }
 
     private static async Task Seitenfehler(Func<string, Task<Wert>> js)
@@ -443,7 +456,7 @@ internal static class Selbsttest
     private static async Task Bild(Seite s, string name)
     {
         using var b = await s.Bild();
-        Punkt("Bild " + name, b is not null, b is null ? "" : $"{b.Width} × {b.Height}");
+        Punkt("Bild " + name, b is not null, b is null ? $"keine Antwort, Seite sichtbar: {s.Sichtbar}" : $"{b.Width} × {b.Height}");
         if (b is null) return;
         using var g = new Bitmap(b.Width, b.Height);
         using (var z = Graphics.FromImage(g)) { z.Clear(Color.FromArgb(5, 5, 6)); z.DrawImage(b, 0, 0, b.Width, b.Height); }

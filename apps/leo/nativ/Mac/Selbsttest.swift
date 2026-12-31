@@ -51,9 +51,9 @@ enum Selbsttest {
 
     static func laufe(_ l: Leitung, _ s: Seite) {
         _ = beginn
-        // Was auch geschieht: Nach drei Minuten ist Schluss, auf langsamen Rechnern nach sechs. Hängen bleiben darf er auch dort nicht.
+        // Was auch geschieht: Nach drei Minuten ist Schluss, auf langsamen Rechnern nach zehn. Hängen bleiben darf er auch dort nicht.
         Task {
-            try? await Task.sleep(for: .seconds(langsam ? 360 : 180))
+            try? await Task.sleep(for: .seconds(langsam ? 600 : 180))
             punkt("Zeitgrenze", false, wesentliches ? "Die Stimme rechnet noch." : "nicht fertig geworden", streng: !(langsam && wesentliches))
             schluss(l)
         }
@@ -145,7 +145,7 @@ enum Selbsttest {
             if fotos { await leihgabe(l, s, js, warte) }
 
             await papier(l)
-            if CommandLine.arguments.contains("--netz") { await netz(js) }
+            if CommandLine.arguments.contains("--netz") { await netz(js); await hologramm(l, s, js) }
 
             // Last in Ruhe
             let last = await verbrauch(s)
@@ -337,6 +337,14 @@ enum Selbsttest {
         punkt("Netz: Bilder am Hologramm", b.count == 4 && b.allSatisfy { $0.hasPrefix("gut") }, b.joined(separator: " | "), streng: false)
     }
 
+    /// Der ganze Weg ohne Claude: Bild aus dem Netz, freistellen, Tiefe, Schwarm. Wie schnell und wie schön, ist hier ein Hinweis; ohne Grafikkern dauert es.
+    private static func hologramm(_ l: Leitung, _ s: Seite, _ js: (String) async -> Any?) async {
+        let t = await js("return await new Promise(f=>{setTimeout(f,150000,'schlecht: nicht fertig geworden');dispatchEvent(new CustomEvent('ion:holoprobe',{detail:{name:'Eiffelturm',fertig:f}}))})") as? String ?? "keine Antwort"
+        punkt("Hologramm aus einem Bild aus dem Netz", t.hasPrefix("gut"), t, streng: false)
+        try? await Task.sleep(for: .seconds(3))
+        await bild(l, s, "hologramm")
+    }
+
     private static func verbrauch(_ s: Seite) async -> String {
         try? await Task.sleep(for: .seconds(4))
         var t: [String] = []
@@ -360,11 +368,16 @@ enum Selbsttest {
 
     // MARK: Bilder
 
+    @MainActor private final class Aufnahme { var bild: NSImage?; var da = false }
     /// Bild der eigenen Seite, auf Schwarz gelegt, weil sie durchsichtig ist. Mit `--fotos` wartet der Lauf, bis draußen der ganze Schirm fotografiert ist.
     private static func bild(_ l: Leitung, _ s: Seite, _ name: String) async {
         let k = WKSnapshotConfiguration()
         k.afterScreenUpdates = true
-        if let b = try? await s.ansicht.takeSnapshot(configuration: k) {
+        // Kommt die Seite nicht zum Zeichnen, antwortet das System nie. Dann geht es nach einer halben Minute ohne Bild weiter.
+        let fund = Aufnahme()
+        s.ansicht.takeSnapshot(with: k) { b, _ in fund.bild = b; fund.da = true }
+        for _ in 0..<300 where !fund.da { try? await Task.sleep(for: .milliseconds(100)) }
+        if let b = fund.bild {
             let g = NSImage(size: b.size, flipped: false) { r in NSColor(srgbRed: 0.02, green: 0.02, blue: 0.024, alpha: 1).set(); r.fill(); b.draw(in: r); return true }
             if let t = g.tiffRepresentation, let d = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { try? d.write(to: ordner.appending(path: "seite-\(name).png")) }
             punkt("Bild \(name)", true, "\(Int(b.size.width)) × \(Int(b.size.height))")

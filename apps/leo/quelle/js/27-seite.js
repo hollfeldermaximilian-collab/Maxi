@@ -54,7 +54,7 @@ body[data-lsaus] :is(.sk,.s-zahn,.s-uhr){opacity:0}body[data-lsan] :is(.sk,.s-za
  .s-zahn{left:24px;top:22px}body:is([data-huelle=mac],[data-fenster=darwin]) .s-zahn{left:94px}.s-uhr{position:absolute;z-index:3;right:24px;top:18px}
  #app:has(#ton.eigen) #kopf>#ton{margin-right:330px}
  .spalte{position:absolute;z-index:2;top:var(--so);bottom:var(--sr);width:var(--sb);display:flex;flex-direction:column;gap:14px;transition:opacity .4s,transform .6s var(--k)}.spalte.l{left:var(--sr)}.spalte.r{right:var(--sr)}
- .sk-chat,.sk-heute,.sk-meldungen{flex:1 1 0;transition:flex-grow .6s var(--k),opacity .4s}.sk-heute{flex-grow:1.25}.sk-heute.sk-thema{flex-grow:2.1}.sk-kalender{flex:0 1 auto;height:calc(52*var(--vh))}.sk-ton{flex:none;height:168px}
+ .sk-chat,.sk-heute,.sk-meldungen{flex:1 1 0;transition:flex-grow .6s var(--k),opacity .4s}.sk-heute{flex-grow:1.25}.sk-heute.sk-thema{flex-grow:2.1}body[data-h] .sk-heute.sk-thema:has(.ta-fo){flex:0 0 auto;max-height:100%}.sk-kalender{flex:0 1 auto;height:calc(52*var(--vh))}.sk-ton{flex:none;height:168px}
  .spalte:has(.sk-voll) .sk:not(.sk-voll){display:none}.sk.sk-voll{flex:1 1 auto;height:auto}
  body[data-ls]:not([data-form=klein],[data-q],[data-wort]):not(:has(#log .karte)):not(:has(#tat .taste)) #buehne{margin-top:0;height:max(130px,calc(100*var(--vh) - 70px - 158px))!important}
  body[data-ls]:not([data-form=klein]) #app>:is(main,#fuss){max-width:min(660px,calc(100vw - 2*var(--sb) - 76px))}body[data-ls] #meldung{top:14px}body[data-ls]:has(#insel:not([hidden])) #meldung{top:76px}

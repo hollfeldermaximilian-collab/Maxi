@@ -252,7 +252,7 @@ internal sealed class Fenster : IDisposable
     /// <summary>Das große Fenster ist offen, aber nicht vorn. Es bleibt, wo es ist, und zeigt solange ein Standbild.</summary>
     private async Task Leihe()
     {
-        var b = Gross.WindowState == FormWindowState.Minimized ? null : await seite.Bild();
+        var b = Gross.WindowState == FormWindowState.Minimized ? null : await seite.Bild(900);
         if (besuch is null || Form != Gestalt.Gross) { b?.Dispose(); return; }
         if (b is not null) { standbild = new() { Image = b, SizeMode = PictureBoxSizeMode.StretchImage, Dock = DockStyle.Fill }; Gross.Controls.Add(standbild); }
         Form = Gestalt.Klein;
@@ -288,7 +288,7 @@ internal sealed class Fenster : IDisposable
         Versteckt = false;
         if (neu) huelle.Melde("fenster.form", Wert.O(("form", f == Gestalt.Klein ? "klein" : "gross")));
         Stelle(f);
-        if (f == Gestalt.Gross) { NimmStandbild(); NachVorn(); if (auf) huelle.Melde("fenster.auf"); } else if (!neu) { Lege(); Blende(true); }
+        if (f == Gestalt.Gross) { NimmStandbild(); NachVorn(); if (auf) huelle.Melde("fenster.auf"); } else if (!neu) { seite.Sichtbar = true; Lege(); Blende(true); }
         BeiWechsel();
     }
     /// <summary>Die kleine Form auf ausdrücklichen Wunsch: Sie bleibt liegen.</summary>

@@ -1,4 +1,4 @@
-/* Eigene Fotos und Kamera als Hologramm. NODE_PATH=$(npm root -g) node test/foto.js [hinein wunsch lesen kamera ohne rauswurf] */
+/* Eigene Fotos und Kamera als Hologramm. NODE_PATH=$(npm root -g) node test/foto.js [hinein wunsch lesen kamera ohne rauswurf probe] */
 const { chromium } = require('playwright'), path = require('path'), attrappe = require('./attrappe.js');
 let b, c, p, gut = 0, schlecht = 0; const ok = (n, x, m = '') => { x ? gut++ : schlecht++; console.log((x ? 'ok ' : 'XX ') + n); if (!x && m) console.log('      ' + String(m).slice(0, 500)) }, pause = ms => p.waitForTimeout(ms), an = (f, a) => p.evaluate(f, a);
 async function warte(f, a, ms = 7000) { for (const t = Date.now(); Date.now() - t < ms; await pause(80)) if (await an(f, a)) return true; return false }
@@ -40,6 +40,12 @@ const T = {
     await neu({}, 390, 844); await an(() => rein()); ok('auch auf dem Handy', await warte(steht, 'Rote Tasse', 9000)); ok('nichts läuft über', await an(() => document.documentElement.scrollWidth <= innerWidth))
   },
   /* Das Handy wirft die Seite hinaus, wenn der Speicher nicht reicht: sparsam rechnen, den Rauswurf merken, danach vorsichtiger sein */
+  /* die Selbstprobe, mit der Mac- und PC-App im Bau ein echtes Hologramm formen; hier mit nachgestelltem Netz */
+  async probe() {
+    await neu(); await require('./wiki.js')(c); const los = n => an(n => new Promise(f => { setTimeout(f, 20000, 'nichts'); dispatchEvent(new CustomEvent('ion:holoprobe', { detail: { name: n, fertig: f } })) }), n);
+    let t = await los('Eiffelturm'); ok('findet Bilder und formt', /^gut: [1-9]\d* Bilder in .* geformt nach/.test(t) && await an(() => __ion.HOLO.jetzt?.form === 'ding'), t);
+    await an(() => { augeAntwort = () => ({ mangel: 'es ist angeschnitten' }) }); t = await los('Taj Mahal'); ok('sagt, woran es lag', /^schlecht: .*angeschnitten/.test(t), t); t = await los('Gibtesnichtding'); ok('ohne Bild ebenso', /^schlecht: 0 Bilder/.test(t), t)
+  },
   async rauswurf() {
     const handy = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1', hasTouch: true }, laden = () => an(() => (self.augen || []).filter(m => m.art === 'laden')), A = () => an(() => { const a = __ion.sieh('AUGE'); return { stand: a.stand, stufe: a.stufe, geht: a.geht() } }), prot = () => an(() => __ion.protokoll.zeilen().filter(z => z.x === 'Unerwartet beendet').map(z => z.s));
     /* wie nach einem Absturz: dasselbe Fenster kommt wieder, sein letztes Lebenszeichen steht noch da */

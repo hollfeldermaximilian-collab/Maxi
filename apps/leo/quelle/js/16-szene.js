@@ -57,7 +57,7 @@ const SZENE=(()=>{let uhr1=0,laeuft=null,reg=null;
  document.head.append(el('style',{text:`
 .ta-text{margin:4px 0 0;line-height:1.42}.ta-karte dl{margin-top:8px}.ta-leg{list-style:none;margin:9px 0 0;padding:0;display:grid;gap:6px}.ta-leg li{display:flex;align-items:center;gap:9px;font-size:14px}.ta-leg i{flex:none;width:11px;height:11px;border-radius:50%}
 .ta-tab{width:100%;margin-top:9px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.ta-tab th,.ta-tab td{padding:6px 8px 6px 0;text-align:left;vertical-align:top;border-top:1px solid rgba(255,255,255,.08)}.ta-tab tr:first-child>*{border-top:0;color:var(--matt);font-weight:600}.ta-tab td+td,.ta-tab th+th{text-align:right;padding-right:0;padding-left:8px}
-.ta-fo{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;align-items:end;margin:4px 0 12px}.ta-fo figure{margin:0}.ta-fo img{display:block;width:100%;max-height:190px;object-fit:cover;border-radius:12px}.ta-fo figcaption{margin-top:6px;font-weight:600}
+.ta-fo{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;align-items:end;margin:9px 0 10px}.ta-fo figure{margin:0}.ta-fo img{display:block;width:100%;max-height:min(190px,calc(22*var(--vh)));object-fit:cover;border-radius:12px}.ta-fo figcaption{margin-top:6px;font-weight:600}
 .ta-kn{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}.ta-kn button{min-height:34px;padding:0 14px;border:0;border-radius:17px;background:rgba(255,255,255,.1);color:var(--ink);font:600 14px/1.1 inherit;font-family:inherit;cursor:pointer}
 `}));
  let tafelFuer=null;
