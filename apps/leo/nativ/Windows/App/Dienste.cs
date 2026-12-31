@@ -233,7 +233,7 @@ internal sealed partial class Tagdienst : IDisposable
 /// <summary>Das Lied zum Hochfahren. Der Nutzer wählt eine Datei, Leo behält davon den Anfang als eigene Kopie auf diesem PC. Die gewählte Datei bleibt, wie sie ist.</summary>
 internal static class Auftaktlied
 {
-    /// <summary>Der Auftakt dauert höchstens neun Sekunden. Mehr aufzuheben kostet nur Speicher.</summary>
+    /// <summary>Der Auftakt spielt höchstens sechzehn Sekunden. Mehr aufzuheben kostet nur Speicher.</summary>
     private const double laenge = 20;
     public static string? Datei => new[] { Orte.Lied, Path.Combine(Orte.Teile, "Seite", "klang", "auftakt.mp3") }.FirstOrDefault(File.Exists);
     public static void Biete(Huelle h) => h.Biete("auftakt.lied", async a =>

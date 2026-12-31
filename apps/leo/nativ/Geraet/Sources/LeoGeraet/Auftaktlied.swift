@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// Die gewählte Datei bleibt, wie sie ist. Ohne Lied läuft alles genauso, nur still.
 public enum Auftaktlied {
     static let arten: [UTType] = [.mp3, .mpeg4Audio, .wav, .aiff]
-    /// Der Auftakt dauert höchstens neun Sekunden. Mehr aufzuheben kostet nur Speicher.
+    /// Der Auftakt spielt höchstens sechzehn Sekunden. Mehr aufzuheben kostet nur Speicher.
     static let laenge = 20.0
     static let eigenes = Dateien.eigene.appending(path: "auftakt.wav")
 

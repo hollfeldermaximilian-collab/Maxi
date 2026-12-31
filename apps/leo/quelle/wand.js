@@ -14,7 +14,9 @@ if(/[?&]hintergrund=\d/.test(location.search)){self.__wand=(()=>{
  /* Wer steht wo? Links der Kern, dann der Reihe nach. */
  const plan=()=>{const d=Math.abs(lies('wand',{}).dreh|0)%5;return VON===1?[{m:MOTIVE[d],v:0}]:Array.from({length:VON},(_,i)=>i?{m:MOTIVE[1+(i-1+Math.max(0,d-1))%4],v:(i-1)/4|0}:{m:'kern',v:0})};
  /* Die Schläge des Lieds in Sekunden, wie AUFTAKTSCHLAG im Auftakt der Seite. Danach ist alles so, wie es bleibt: W.s steht dann auf 99. */
- const SCHLAG=[.73,2.89,5.06,6.14,7.17,7.69],DAUER=9.4;
+ const SCHLAG=[.73,2.89,5.06,6.14,7.17,7.69,9.34,10.17,10.70,11.22,11.77,12.29,12.81],DAUER=15.3;
+ /* In der Pause des Lieds hält auch der Schreibtisch den Atem an: Er dunkelt ab und springt mit dem Schlagzeug wieder auf. */
+ const pause=s=>{const x=s<9?klemm((s-8.28)/.55):1-klemm((s-10.66)/.12);return 1-.84*x*x*(3-2*x)};
  /* je Motiv: Höhe der Mitte, Breite des Stroms, Wellenhöhe, Helligkeit */
  const FAEDEN=104,STROM={kern:[0,.40,.06,.62],seide:[.02,1.05,.3,1],erde:[.14,.46,.16,.62],gebirge:[.36,.74,.16,.72],glas:[0,.84,.24,.95]};
 
@@ -26,11 +28,11 @@ uniform vec2 R;uniform float w,kraft,laut,nr,vor,an,weite;uniform vec4 P0,P1,P2;
 vec3 blau(float h){return h<.6?mix(vec3(.1,.33,.95),vec3(.36,.72,1.),h/.6):mix(vec3(.36,.72,1.),vec3(.9,.97,1.),clamp((h-.6)/.4,0.,1.));}
 vec4 licht(float a,float h){return vec4(blau(h)*a,0.);}
 /* Start: an läuft in Sekunden. ein(a,b) blendet zwischen zwei Zeiten auf, fern ist der Abstand von L.E.O. in Bildschirmbreiten. */
-const float SCHLAG[6]=float[6](${SCHLAG.map(s=>s.toFixed(2)).join()});
+const float SCHLAG[13]=float[13](${SCHLAG.map(s=>s.toFixed(2)).join()});
 float ein(float a,float b){return an>20.?1.:smoothstep(a,b,an);}
 float fern(float u){return abs(nr+u-.5);}
 /* zu jedem Schlag ein Lichtstoß, der von L.E.O. wegläuft */
-float stoss(float f,float v){if(an>20.)return 0.;float s=0.;for(int i=0;i<6;i++){float t=an-SCHLAG[i];if(t>0.&&t<2.6){float q=(f-t*v)*3.4;s+=exp(-q*q)*exp(-t*1.1);}}return s*(1.-ein(8.5,9.3));}
+float stoss(float f,float v){if(an>20.)return 0.;float s=0.;for(int i=0;i<13;i++){float t=an-SCHLAG[i];if(t>0.&&t<2.6){float q=(f-t*v)*3.4;s+=exp(-q*q)*(i==8?1.9:i>8?.8:1.)*exp(-t*1.1);}}return s*(1.-ein(14.2,15.2));}
 float zuf(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 /* Grund: überall gleich hoch heller, damit die Bildschirme aneinander passen */
 vec3 grund(vec2 p){float b=exp(-p.y*p.y*1.5);return vec3(.0165,.017,.021)+vec3(.006,.017,.046)*b*ein(.5,4.6);}
@@ -132,7 +134,7 @@ float faden(float s,float u,vec4 p){float X=nr+u;if(an<20.){float f=fern(u),b=sm
  function male(n=performance.now()){if(!gl||gl.isContextLost())return;zeit();const w=((fest??(t0+n)/1e3)%600)/600*T,z={w,vor:1,an:war&&W.s<.5?99:W.s,P:[nachbar(NR-1),nachbar(NR),nachbar(NR+1)]};gl.viewport(0,0,c.width,c.height);const ich=PL[NR];W.motiv=ich.m;MAL[ich.m](z,ich.v);glasplatten(z);W.bilder++}
  /* ---- Start. um: Zeitpunkt, an dem das Lied beginnt (Uhrzeit in ms). war: Vorher stand schon ein Bild da, das erst abdunkelt. bei: festgehalten, für die Prüfung. */
  let um=null,war=false,bei=null,warte=0,rast=0;const ohneStart=()=>lies('einst',{}).auftakt===false||matchMedia('(prefers-reduced-motion:reduce)').matches;
- function zeit(){const vorher=W.s;if(bei!=null)W.s=bei;else if(um!==null){if(rast){const j=Date.now();um-=(j-rast)*4;rast=j}const s=(Date.now()-um)/1e3;W.s=s>DAUER?99:Math.max(0,s);if(W.s===99)um=null}else return;const dunkel=war&&W.s<.5?1-W.s*2:1;c.style.opacity=dunkel===1?'':dunkel;if(W.s!==vorher||W.s<99)W.mit?.('auf',{s:W.s,dunkel:war&&W.s<.5?dunkel:null})}
+ function zeit(){const vorher=W.s;if(bei!=null)W.s=bei;else if(um!==null){if(rast){const j=Date.now();um-=(j-rast)*6;rast=j}const s=(Date.now()-um)/1e3;W.s=s>DAUER?99:Math.max(0,s);if(W.s===99)um=null}else return;const dunkel=war&&W.s<.5?1-W.s*2:W.s<99?pause(W.s):1;c.style.opacity=dunkel===1?'':dunkel;if(W.s!==vorher||W.s<99)W.mit?.('auf',{s:W.s,dunkel:war&&W.s<.5?dunkel:null})}
  function beginne(wann=Date.now()){clearTimeout(warte);warte=0;war=W.s===99;um=wann;rast=0;if(war)W.s=0;letzter=0;los()}
  const fertig=()=>{clearTimeout(warte);warte=0;um=null;W.s=99;c.style.opacity='';W.mit?.('auf',{s:99})};
  /* Kommt der Auftakt der Seite gleich, gehen alle zusammen los. Bleibt er aus, etwa weil Leo still im Hintergrund startet, beginnt der Schreibtisch allein. */

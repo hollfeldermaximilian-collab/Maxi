@@ -214,7 +214,7 @@ internal static class Selbsttest
     {
         const string warten = "const w=ms=>new Promise(r=>setTimeout(r,ms));";
         var da = (await js(warten + "for(let i=0;i<60&&!document.getElementById('auftakt');i++)await w(50);return !!document.getElementById('auftakt')")).Ja == true;
-        await Task.Delay(5000);
+        await Task.Delay(7000);
         await Bild(s, "auftakt");
         var weg = (await js(warten + "const b=document.body.dataset;b.z='hoert';await w(300);b.z='ruhe';document.getElementById('e-auftakt').click();for(let i=0;i<40&&document.getElementById('auftakt');i++)await w(50);return !document.getElementById('auftakt')")).Ja == true;
         Punkt("Beim Öffnen fährt er hoch und räumt danach auf", da && weg, $"{da}, {weg}");
@@ -282,9 +282,9 @@ internal static class Selbsttest
         await Task.Delay(1600);
         var start = await dort("return __wand.W.s");
         if (schirm) { using var b = Schirmfoto(); Lege("schirm-hintergrund-start", b); }
-        await Task.Delay(9500);
+        await Task.Delay(15500);
         await js("const e=document.getElementById('e-auftakt');if(e.checked)e.click()");
-        Punkt("Jeder Bildschirm hat seine Startanimation, danach steht alles", start.All(w => w.Zahl is > .5 and < 9.4) && (await dort("return __wand.W.s")).All(w => w.Zahl == 99), string.Join(" · ", start.Select(w => w.Json())));
+        Punkt("Jeder Bildschirm hat seine Startanimation, danach steht alles", start.All(w => w.Zahl is > .5 and < 15.3) && (await dort("return __wand.W.s")).All(w => w.Zahl == 99), string.Join(" · ", start.Select(w => w.Json())));
         Punkt("Der Prozessor steht mit seinem Wert da", felder.Any(w => (w["cpu"].Text ?? "").Any(char.IsAsciiDigit)), string.Join(" · ", felder.Select(w => w["cpu"].Text)));
         // Ein erfundenes Lied. Der Klick geht den ganzen Weg bis zum Musikdienst, dort endet er: Im Selbsttest ist er gesperrt.
         await js("await __ionHuelle.tu('hintergrund.sag',{art:'musik',titel:'Probelied',von:'Probeband',album:'',laeuft:true,wo:'Probe',kann:['pause','vorheriges','naechstes','stelle'],dauer:200,tempo:1,stelle:65,um:Date.now()})");

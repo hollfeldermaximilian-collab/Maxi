@@ -22,13 +22,14 @@ function auftaktDran(leise,gleich){return!!E.auftakt&&!leise&&(gleich||innerHeig
 const auftaktStill=()=>!!E.pause||E.modus==='schlaf';
 /* jedes Öffnen zählt, auch das zehnte am selben Tag. Nur der Tagesbeginn wartet ab, ob er eben erst gewesen ist. */
 const auftaktNeu=(ms=0)=>{if(!auftaktOffen()&&Date.now()-AUF.zuletzt>=ms)AUF.lief=false};
-/* die Aufnahme, höchstens die ersten neun Sekunden */
+/* die Aufnahme; gespielt werden höchstens die ersten sechzehn Sekunden */
 const auftaktKlang=(()=>{let da=null;return Object.assign(()=>da??=(async()=>{if(/^file:/.test(document.baseURI))return null;const r=await fetch(new URL('klang/auftakt.mp3',document.baseURI).href);if(!r.ok||/html/.test(r.headers.get('content-type')||''))return null;return new(self.OfflineAudioContext||self.webkitOfflineAudioContext)(2,1,44100).decodeAudioData(await r.arrayBuffer())})().catch(()=>null).then(b=>b||(da=null)),{/* in der App ein anderes Lied gewählt */neu(){da=null}})})();
 /* darf ohne Berührung Ton kommen? */
 const auftaktTonFrei=async()=>{if(huelle)return true;try{tonwerk();if(ac.state!=='running')await binnen(ac.resume(),navigator.userActivation?.hasBeenActive?1500:350);return ac.state==='running'}catch{return false}};
 /* gleich laut, ob die Aufnahme leise oder laut ausgesteuert ist */
 const auftaktLaut=b=>{let s=0;for(let k=0;k<b.numberOfChannels;k++){const d=b.getChannelData(k);for(let i=0;i<d.length;i+=3)s=Math.max(s,Math.abs(d[i]))}return klemm(.95/(s||1),.5,3)};
-const AUFTAKTENDE=8.95,AUFTAKTOFFEN=8.14,AUFTAKTKERN=8.5,AUFTAKTSATZ=8.35;
+/* wann sich das Bild öffnet, der Kern der Seite übernimmt, gesprochen werden darf und das Bild fort ist; danach klingt das Lied noch aus, unter der Stimme */
+const AUFTAKTOFFEN=AUFTAKTZERFALL+.02,AUFTAKTKERN=AUFTAKTZERFALL+.38,AUFTAKTSATZ=AUFTAKTZERFALL+.76,AUFTAKTENDE=AUFTAKTZERFALL+.84,AUFTAKTKLANG=1.2;
 /* wo der Name steht: Mitte und Versalhöhe in Bildschirmpunkten */
 const auftaktOrt=()=>{const w=innerWidth,h=innerHeight;return{x:w/2,y:h*.46,h:Math.min(w*.8/LEOFORM.breite,h*.26,w*.52/LEOFORM.breite+24)}};
 function auftaktFeld(wartet){AUF.feld?.remove();const f=AUF.feld=el('div',{id:'auftakt',role:'button',tabindex:'0','aria-label':wartet?'L.E.O. starten':'L.E.O. fährt hoch. Ein Klick überspringt.',class:wartet?'wartet':''},el('div',{class:'grund'}),el('canvas',{'aria-hidden':'true'}),el('b',{text:'L.E.O.','aria-hidden':'true'}),el('em',{'aria-hidden':'true'},...['Learn.','Evolve.','Optimize.'].map(text=>el('span',{text}))),el('p',{text:'Zum Starten tippen'}));f.addEventListener('click',()=>auftaktTipp());
@@ -60,14 +61,14 @@ function auftaktSpiel(karten){if(B.form==='klein'||AUF.lauf){karten?.();return P
   /* erst steht das erste Bild wirklich da, dann beginnt die Zeit */
   await binnen(new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),600);if(zu)return;
   /* Bild und Ton beginnen zusammen. Braucht der Ton länger, setzt er später an der passenden Stelle ein. */
-  let t0=0;a.ton=false;const tonAn=async()=>{if(auftaktStill())return;const ton=await auftaktKlang();if(!ton||zu)return;tonart(true);const w=tonwerk(),voll=auftaktLaut(ton);if(ac.state!=='running')await binnen(ac.resume(),3e3);const ab=t0?Math.max(0,(performance.now()-t0)/1e3):0;if(zu||a.frei||ab>6||ac.state!=='running')return;
-   regler=w.ac.createGain();regler.gain.value=ab?0:voll;if(ab)blende(regler.gain,voll,.25);quelle=w.ac.createBufferSource();quelle.buffer=ton;quelle.connect(regler).connect(w.ac.destination);quelle.start(ac.currentTime+(ab?0:.03),ab,AUFTAKTENDE-ab);a.ton=true;a.tonAb=ab};
+  let t0=0;a.ton=false;const tonAn=async()=>{if(auftaktStill())return;const ton=await auftaktKlang();if(!ton||zu)return;tonart(true);const w=tonwerk(),voll=auftaktLaut(ton);if(ac.state!=='running')await binnen(ac.resume(),3e3);const ab=t0?Math.max(0,(performance.now()-t0)/1e3):0;if(zu||a.frei||ab>AUFTAKTSCHLAG[8]||ac.state!=='running')return;
+   regler=w.ac.createGain();regler.gain.value=ab?0:voll;if(ab)blende(regler.gain,voll,.25);quelle=w.ac.createBufferSource();quelle.buffer=ton;quelle.connect(regler).connect(w.ac.destination);quelle.start(ac.currentTime+(ab?0:.03),ab,AUFTAKTENDE+AUFTAKTKLANG+.1-ab);a.ton=true;a.tonAb=ab};
   await binnen(tonAn(),900);if(zu)return;a.t0=t0=performance.now()+30;/* die übrigen Bildschirme fahren im selben Takt hoch, jeder auf seine Art */wandAuftakt(Date.now()+30);const S=AUFTAKTSCHLAG,m=AUF.maler,name=f.querySelector('b');
   /* der schlichte Name, auch mitten im Lauf, wenn das Bild für diesen Rechner zu schwer ist */
-  const schlicht=t=>{f.classList.add('schlicht');um(Math.max(.02,S[1]-t),()=>name.classList.add('da'));um(AUFTAKTZERFALL-t,()=>name.classList.add('fort'))};
+  const schlicht=t=>{f.classList.add('schlicht');um(Math.max(.02,S[8]-t),()=>name.classList.add('da'));um(AUFTAKTZERFALL-t,()=>name.classList.add('fort'))};
   if(m){auftaktKlang().then(b=>b&&m.klang(b));const mal=()=>{const t=(performance.now()-t0)/1e3;if(m.mal(t)===false){AUF.maler=null;m.weg();return schlicht(t)}bild=requestAnimationFrame(mal)};mal()}else schlicht(0);
-  worte.forEach((w,i)=>um(S[3+i]-.04,()=>w.classList.add('da')));um(S[3]-.04,()=>f.querySelector('em').classList.add('an'));um(AUFTAKTZERFALL+.3,()=>f.querySelector('em').classList.add('fort'));
-  um(AUFTAKTOFFEN,auf);um(AUFTAKTKERN,()=>auftaktKern());um(AUFTAKTSATZ,()=>frei('gut'));um(AUFTAKTENDE,()=>ende(300,.2))})}
+  worte.forEach((w,i)=>um(S[10+i]-.04,()=>w.classList.add('da')));um(S[9]+.1,()=>f.querySelector('em').classList.add('an'));um(AUFTAKTZERFALL+.18,()=>f.querySelector('em').classList.add('fort'));
+  um(AUFTAKTOFFEN,auf);um(AUFTAKTKERN,()=>auftaktKern());um(AUFTAKTSATZ,()=>frei('gut'));um(AUFTAKTENDE,()=>ende(300,AUFTAKTKLANG))})}
 
 /* ---- Was danach gesagt und gezeigt wird ---- */
 const auftaktKopf=()=>`${gruss()}${anrede()}. Willkommen${AUF.vorher?' zurück':''}.`,claudeWach=()=>bereit?Promise.resolve():new Promise(r=>{let n=0;const u=setInterval(()=>{if(bereit||++n>80){clearInterval(u);r()}},100)});

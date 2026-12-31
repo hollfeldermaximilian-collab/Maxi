@@ -226,7 +226,7 @@ enum Selbsttest {
     private static func auftakt(_ l: Leitung, _ s: Seite, _ js: (String) async -> Any?) async {
         let warten = "const w=ms=>new Promise(r=>setTimeout(r,ms));"
         let da = await js(warten + "for(let i=0;i<60&&!document.getElementById('auftakt');i++)await w(50);return !!document.getElementById('auftakt')") as? Bool == true
-        try? await Task.sleep(for: .seconds(5))
+        try? await Task.sleep(for: .seconds(7))
         await bild(l, s, "auftakt")
         let weg = await js(warten + "const b=document.body.dataset;b.z='hoert';await w(300);b.z='ruhe';document.getElementById('e-auftakt').click();for(let i=0;i<40&&document.getElementById('auftakt');i++)await w(50);return !document.getElementById('auftakt')") as? Bool == true
         punkt("Beim Öffnen fährt er hoch und räumt danach auf", da && weg, "\(da), \(weg)")
