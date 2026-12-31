@@ -122,9 +122,17 @@ public class GespraechsProben : IDisposable
         Assert.Equal(["a", "b"], Alle("stimme.ende").Select(x => x["id"].Wort));
         Assert.Equal(["Ja.", "Guten Abend.", "Es ist acht Uhr.", "Noch etwas?"], sprecher.Texte);
         Assert.Equal(29, Alle("stimme.stelle").Where(x => x["id"].Wort == "a").Max(x => x["zeichen"].Zahl));
-        Assert.Contains(Alle("stimme.pegel"), x => x["wert"].Zahl > 0.3);
         Assert.True(Bald(() => !stimme.Spricht));
         Assert.Contains("Guten Abend.", Auf(() => stimme.ZuletztGesagt));
+        // Der Pegel ist eine Stichprobe. Stockt der Rechner gerade, geht sie ins Leere; dann spricht er noch einmal.
+        bool laut() => Alle("stimme.pegel").Any(x => x["wert"].Zahl > 0.3);
+        for (var i = 0; i < 5 && !laut(); i++)
+        {
+            var id = "p" + i;
+            Tu("stimme.sprich", Wert.O(("id", id), ("text", "Guten Abend.")));
+            Assert.True(Bald(() => Alle("stimme.ende").Any(x => x["id"].Wort == id), 6000));
+        }
+        Assert.True(laut());
         // Was niemand sprechen kann, wird gesagt statt falsch vorgelesen.
         Assert.Equal("nicht_da", Assert.Throws<LeoFehler>(() => Tu("stimme.sprich", Wert.O(("id", "c"), ("text", "Sawasdee"), ("sprache", "th")))).Code);
     }

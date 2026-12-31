@@ -303,8 +303,10 @@ public sealed class SeitenProben : IDisposable
         h.Melde("ohr.pegel", Wert.O(("wert", 1))); h.Melde("fenster.form", Wert.O(("form", "klein"))); Assert.Empty(aus);
         b.Nimm("Quatsch"); b.Nimm("[]"); Assert.False(b.Lebt);
         b.Nimm("""[1,"probe.gut",{"x":"ä"}]"""); b.Nimm("""[2,"probe.schlecht",{}]"""); b.Nimm("""[3,"gibt.es.nicht",{}]""");
-        await Task.Delay(200);
-        Assert.Equal(1, lebt);
+        // Auf einem überlasteten Rechner kommen die Antworten später.
+        for (var i = 0; i < 500; i++) { lock (aus) if (aus.Count >= 4) break; await Task.Delay(20); }
+        await Task.Delay(100);
+        Assert.Equal(1, lebt); Assert.Equal(4, aus.Count);
         Assert.Equal("""[1,0,{"x":"ä"}]""", aus[0]); Assert.StartsWith("[2,1,\"nicht_da|Das | gibt es ", aus[1]); Assert.DoesNotContain("</script>", aus[1]); Assert.StartsWith("[3,1,\"nicht_da|", aus[2]);
         Assert.Equal("""["fenster.form",{"form":"klein"}]""", aus[3]);
     }
