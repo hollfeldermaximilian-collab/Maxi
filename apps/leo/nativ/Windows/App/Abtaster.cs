@@ -56,6 +56,8 @@ internal static class Abtaster
         return new(r, n, w, lage, aus: e.GetCachedPropertyValue(an) is false, fokus: Ja(e, fokus));
     }
 
+    /// <summary>Der Name, den ein Fenster Vorleseprogrammen nennt. Dort steht „Inkognito“ auch dann, wenn es im Titel fehlt.</summary>
+    public static string Name(IntPtr f) => Versuche(() => werk.Value.A.ElementFromHandle(f).CurrentName) ?? "";
     /// <summary>Das erste Lesen weckt bei Browsern erst die Auskunft über die Seite. Danach muss man einen Augenblick warten.</summary>
     public static void Wecke(IntPtr f) => Versuche(() => { var (a, r) = werk.Value; return a.ElementFromHandle(f).FindFirstBuildCache(TreeScope.TreeScope_Descendants, a.CreatePropertyCondition(art, 50030), r); });
 

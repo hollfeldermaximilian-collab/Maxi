@@ -63,7 +63,7 @@ final class Auge {
         let kennung = p.bundleIdentifier ?? "", name = p.localizedName ?? "", pid = p.processIdentifier
         var w = kopf
         // Was gesperrt ist, sieht er sich gar nicht erst an.
-        if let satz = Steuern.gesperrt(kennung: kennung, programm: name) { w["gesperrt"] = .text(satz); return .objekt(w) }
+        if let satz = Steuern.gesperrt(kennung: kennung, programm: name) ?? Bildschirm.sperre(p) { w["gesperrt"] = .text(satz); return .objekt(w) }
         await voraus?.value
         let flaeche = Self.flaeche(s)
         if let v = vorrat, v.pid == pid, v.titel == Bedienung.fenstertitel(pid) ?? "", -v.um.timeIntervalSinceNow < 2 { fund = v.fund } else {

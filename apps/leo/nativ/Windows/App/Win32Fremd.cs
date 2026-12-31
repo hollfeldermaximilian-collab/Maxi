@@ -29,6 +29,8 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll")] public static partial IntPtr SetWinEventHook(uint von, uint bis, IntPtr m, EreignisRuf r, uint pid, uint faden, uint wie);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetWindowDisplayAffinity(IntPtr f, uint wie);
     [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW")] public static partial IntPtr SendMessageTimeout(IntPtr f, uint m, IntPtr w, IntPtr l, uint wie, uint ms, out IntPtr r);
+    [LibraryImport("user32.dll")] public static partial IntPtr GetShellWindow();
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool PrintWindow(IntPtr f, IntPtr dc, uint wie);
     [LibraryImport("user32.dll")] public static partial IntPtr GetDlgItem(IntPtr f, int nr);
     [LibraryImport("dwmapi.dll")] public static partial int DwmGetWindowAttribute(IntPtr f, int was, void* wert, int n);
     [StructLayout(LayoutKind.Sequential)] public struct Lage { public int Laenge, Wie, Zeige; public Punkt Klein, Gross; public Kante Platz; }

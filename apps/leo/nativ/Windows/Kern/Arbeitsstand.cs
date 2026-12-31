@@ -22,12 +22,17 @@ public static class Arbeitsstand
         var w = Namenssuche.Woerter(programm);
         return l.Contains(kennung.ToLowerInvariant()) || w.Length is > 0 and < 4 && w.Any(l.Contains);
     }
+    /// <summary>Nennt der Titel das Fenster privat?</summary>
+    public static bool Privat(string titel)
+    {
+        var s = " " + string.Join(' ', Namenssuche.Woerter(titel)) + " ";
+        return privat.Any(p => s.Contains(" " + p + " ", StringComparison.Ordinal));
+    }
     /// <summary>Steht etwas darin, das nirgends liegen bleiben soll?</summary>
     public static bool Heikel(string text)
     {
         var w = Namenssuche.Woerter(text);
-        var s = " " + string.Join(' ', w) + " ";
-        return privat.Any(p => s.Contains(" " + p + " ", StringComparison.Ordinal)) || w.Any(geheim.Contains) || Steuern.GesperrteSeite(text, "") is not null;
+        return Privat(text) || w.Any(geheim.Contains) || Steuern.GesperrteSeite(text, "") is not null;
     }
 
     /// <summary>Null heißt: nichts merken. <paramref name="offen"/> sagt, ob sicher ist, dass das Fenster kein privates ist.</summary>

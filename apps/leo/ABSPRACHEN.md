@@ -94,6 +94,7 @@ Grundsätze:
 | 55-spielprofil | `SPIELPROFIL` je Spiel Tongerät, Lautstärke, Spielmodus, Begleitprogramme und Sichern danach; Spielzeit (`ion.spielzeit`, gezählt nur, solange L.E.O. läuft); Spielstände. Werkzeug `pc_spielstand` |
 | 55-sparsam | setzt `KERN.spare(0…2)`: auf Akku oder im Stromsparmodus 1, neben einem Spiel 2. Dann weniger Bilder, gröber und in Formen halb so viele Punkte. Bei 0 ist jedes Bild wie immer. `E.sparHolo=false` schaltet ab |
 | 51-zeigen, 51-formen, 51-formcheck, 51-vortrag, 51-geist | Zeigen und reden (`DEUTEN`), Hologramm mit den Händen formen (`FORMEN`), Wiederholungen zählen (`FORMCHECK`), Vortragstrainer (`VORTRAG`), Geist-Modus (`GEIST`); Einzelheiten unter „Hände, Körper, Stimme“ am Ende |
+| 57-blick | `BLICK.setze(programm,an)`, `BLICK.liste()`: „Schau auf den rechten Bildschirm“, „Schau auf das Excel-Fenster“, „Schau nie auf Discord“, „Was deckst du ab?“. Private Fenster erkennt die App nur am Titel. Prüfung: `node test/blick.js` |
 | 55-serie | `SERIE` Serientermine ändern und löschen: fragt „nur diesen oder alle?“, nie still nur den Einzelnen. Google kennt den Einzelnen und die ganze Serie (nur Uhrzeit, kein „ab jetzt“), der Mac dazu `umfang:'ab'` |
 | 55-post | `POSTFACH` wer bei Mail gemeint ist (`mit(name,dann)` fragt bei Gleichnamigen, nie still der erste), ganze Verläufe auswerten mit wörtlicher Fundstelle, auf Antworten warten (Liste `warteauf`), Entwurf ablegen, archivieren. Mailadressen aus der Vorschau von Gmail sind ohne Punkte: Vor dem Senden immer `postHole(m)`, erst dann gilt `m.adresse` (`m.sicher`) |
 | 55-woche | Wochenrückblick aus Kalender, Aufgaben und Protokoll; fehlende Quellen nennt er. Prüfung für alle drei: `node test/post2.js [serie\|faden\|warten\|ablage\|namen\|woche]` |
@@ -253,7 +254,9 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | mail.entwurf (Mac) | `{an?,betreff,text}` | `{stand:'abgelegt'\|'uebergeben'}`; abgelegt erst, wenn er unter „Entwürfe“ zu sehen ist |
 | mail.archivieren (Mac) | `{id}` | `{stand:'archiviert'\|'uebergeben'}`; archiviert erst, wenn die Mail nicht mehr im Eingang liegt |
 | musik.tu, musik.stand | `{aktion,suche?,wert?}` | `{titel,von,laeuft,lautstaerke}`, auf dem PC dazu `stelle` und `dauer` in Sekunden, wenn der Spieler sie nennt. `aktion:'stelle'` mit `wert` in Sekunden springt dorthin (PC) |
-| bildschirm.sehen | | `{bild:dataURL,programm,titel}` |
+| bildschirm.sehen | `{}` der Bildschirm, auf dem gearbeitet wird · `{schirm:'links'\|'rechts'\|'mitte'\|'oben'\|'unten'\|'haupt'\|'anderer'\|'2'}` · `{fenster:true}` das vordere Fenster · `{programm}` dessen Fenster | `{bild:dataURL,programm?,titel?,verdeckt:[Programm],fenster?}` oder `{programm,gesperrt:Satz}`, dann ohne Bild. Gibt es den Bildschirm oder das Fenster nicht: Fehler mit Satz, nie ein anderes Bild |
+| blickschutz.stand | | `{eigene:[Name],privat}`; `privat` ja: private Browserfenster sind freigegeben |
+| blickschutz.setze | `{programm,an}` oder `{privat}` | wie `.stand`, dazu `neu` (hat sich etwas geändert) und `laeuft` (Name des laufenden Programms oder leer). Gilt für Sehen, Bedienen und „Wo war ich?“. Passwortprogramme, Banking und Tor sind immer gesperrt und lassen sich hier nicht freigeben |
 | bildschirm.vorne | | `{programm,titel}` |
 | programm.oeffnen, datei.suchen, datei.oeffnen, adresse.oeffnen | `{name\|frage\|pfad\|url}` | `{…}` |
 | system.stand | | `{akku?,laedt?,kopfhoerer:[{name,akku}],lautstaerke?,netz}` |

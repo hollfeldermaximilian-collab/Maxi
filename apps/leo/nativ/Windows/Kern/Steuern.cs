@@ -374,13 +374,14 @@ public static class Steuern
         var w = Woerter(programm);
         var k = kennung.ToLowerInvariant();
         if (k == "leo" || k.Length == 0 && w is ["leo"]) return eigenSatz;
+        if (Blickschutz.Eigener(kennung, programm) is { } eigener) return eigener;
         // „Ausführen“ (Windows+R) nimmt Befehle an wie ein Terminal.
         if (k == "explorer" && Schlicht(titel) is "ausfuhren" or "run" && titel.Length > 0) return befehlsSatz;
         foreach (var (satz, dateien, namen) in sperre) if (k.Length > 0 && dateien.Contains(k) || w.Length is > 0 and < 4 && w.Any(namen.Contains)) return satz;
         return null;
     }
     /// <summary>Solche Fenster kommen auch nicht mit aufs Foto, wenn sie nur im Hintergrund liegen.</summary>
-    public static bool Unsichtbar(string kennung, string programm) => Gesperrt(kennung, programm) is kennwortSatz or geldprogrammSatz;
+    public static bool Unsichtbar(string kennung, string programm) => Blickschutz.Eigener(kennung, programm) is not null || Gesperrt(kennung, programm) is kennwortSatz or geldprogrammSatz;
 
     private static readonly string[] geldseiten = ["dkb.de", "ing.de", "n26.com", "comdirect.de", "traderepublic.com", "scalable.capital", "paypal.com", "klarna.com", "klarna.de", "revolut.com", "wise.com", "stripe.com", "binance.com", "coinbase.com", "kraken.com", "bitpanda.com", "pay.google.com", "pay.amazon.de", "pay.amazon.com", "americanexpress.com", "flatex.de"],
         kennwortseiten = ["1password.com", "1password.eu", "bitwarden.com", "bitwarden.eu", "lastpass.com", "dashlane.com", "passwords.google.com", "pass.proton.me", "nordpass.com"],

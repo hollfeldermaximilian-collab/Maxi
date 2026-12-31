@@ -5,7 +5,7 @@ import LeoKern
 /// Worüber der Ton läuft: `ton.geraete`, `ton.waehle`. Nach dem Wechsel liest er nach und meldet, was wirklich gilt.
 /// Die Lautstärke einzelner Programme gibt macOS nicht her, deshalb fehlt `ton.programme` hier.
 @MainActor
-final class Klangdienst {
+public final class Klangdienst {
     init(_ h: Huelle) {
         h.biete("ton.geraete") { _ in
             guard Tongeraete.antwortet else { throw LeoFehler.nichtDa("Der Ton dieses Macs antwortet gerade nicht.") }

@@ -41,7 +41,7 @@ final class Zeigedienst {
     private func sehen(_ a: Wert) async throws -> Wert {
         guard CGPreflightScreenCaptureAccess() else { CGRequestScreenCaptureAccess(); throw LeoFehler.nichtErlaubt(Bildschirm.fehlt) }
         schlaf?.cancel()
-        let p = try await Steuerdienst.nachVorn(), s = Bildschirm.schirm(p.processIdentifier), rahmen = s.map { Bildschirm.Rahmen($0) }
+        let p = try await Steuerdienst.nachVorn(), s = Bildschirm.schirm(p.processIdentifier), rahmen = s.map { Bildschirm.Rahmen($0.frame) }
         defer { rahmen?.weg() }
         return try await auge.sieh(p, s, ["programm": .text(p.localizedName ?? "")], bild: a["bild"].alsJa ?? true, kante: Auge.kante(a), wach: {})
     }

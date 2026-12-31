@@ -42,7 +42,7 @@ internal static class Selbsttest
     /// <summary>Sperrt alles, was außerhalb dieses Programms etwas bewirkt.</summary>
     public static void Sperre(Huelle h)
     {
-        string[] draussen = ["anordnung.legen", "arbeit.", "besitzer.pruefen", "telefon.", "nachricht.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "projekt.", "spiele.start", "spiele.dazu", "spiele.weg", "spiele.zeigen", "spielstand.sichern", "spielstand.zurueck", "spielstand.zeigen", "leistung.modus", "leistung.schliessen", "leistung.raeume", "leistung.zurueck", "leistung.autostart.setze", "leistung.einstellung", "steuern.erlauben", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "musik.tu", "anmeldung.", "mitteilung.", "system.lautstaerke", "ton.waehle", "ton.regle", "verstand.senden", "verstand.einrichten", "wetter.", "boerse.", "ort."];
+        string[] draussen = ["anordnung.legen", "arbeit.", "besitzer.pruefen", "telefon.", "nachricht.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "blickschutz.setze", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "projekt.", "spiele.start", "spiele.dazu", "spiele.weg", "spiele.zeigen", "spielstand.sichern", "spielstand.zurueck", "spielstand.zeigen", "leistung.modus", "leistung.schliessen", "leistung.raeume", "leistung.zurueck", "leistung.autostart.setze", "leistung.einstellung", "steuern.erlauben", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "musik.tu", "anmeldung.", "mitteilung.", "system.lautstaerke", "ton.waehle", "ton.regle", "verstand.senden", "verstand.einrichten", "wetter.", "boerse.", "ort."];
         foreach (var n in h.Kann.Where(n => draussen.Any(d => n.StartsWith(d, StringComparison.Ordinal)))) h.Sperre(n, _ => throw LeoFehler.NichtErlaubt("Im Selbsttest gesperrt."));
         h.Sperre("verstand.vorwaermen", _ => Task.FromResult(Wert.Leer));
     }
@@ -120,7 +120,7 @@ internal static class Selbsttest
 
         // ---- Brücke
         string[] kann = [.. ((await js("return [...__ionHuelle.kann]")).Elemente ?? []).Select(w => w.Text ?? "")];
-        string[] soll = ["ablage.alles", "ablage.lies", "ablage.loesche", "ablage.setze", "ablage.uebernimm", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.sichern", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "fenster.zieh", "freigabe.frage", "freigabe.oeffne", "freigabe.stand", "hintergrund",
+        string[] soll = ["ablage.alles", "ablage.lies", "ablage.loesche", "ablage.setze", "ablage.uebernimm", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.sichern", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "fenster.zieh", "freigabe.frage", "freigabe.oeffne", "freigabe.stand", "hintergrund",
             "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "rechner.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab",
             "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck",
             "stimme.sprich", "system.lautstaerke", "system.stand", "takt.warte", "telefon.anrufen", "ton.geraete", "ton.regle", "ton.programme", "ton.waehle", "verstand.senden", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"];
@@ -195,7 +195,7 @@ internal static class Selbsttest
         grund.Hide();
         await Bedienen(l, f, js);
         await Foto(l, f);
-        if (github) await Hologramm(s, js);
+        if (github) { await Blick(l); await Hologramm(s, js); }
 
         // ---- Programme und Stimme
         var p = await Programmdienst.Lies();
@@ -526,6 +526,53 @@ internal static class Selbsttest
         Punkt("Foto des Bildschirms gelingt, Leo ist nicht darauf", Math.Max(b.Width, b.Height) <= 1568 && !(c.R > 170 && c.G < 60 && c.B > 130) && Bildschirm.Jpeg(b).Length > 1000, $"{b.Width} × {b.Height}");
         rahmen.Angehalten();
         await Task.Delay(1800);
+    }
+
+    /// <summary>Ein echtes fremdes Fenster: allein ansehen, sperren, dann fehlt es auf jedem Bild, und wieder freigeben.</summary>
+    private static async Task Blick(Leitung l)
+    {
+        const string wen = "Prüfblatt";
+        var datei = Path.Combine(ordner, wen + ".txt");
+        await File.WriteAllTextAsync(datei, string.Concat(Enumerable.Repeat("Prüfzeile für den Blickschutz\r\n", 60)));
+        using var p = Process.Start(new ProcessStartInfo("notepad.exe", $"\"{datei}\"") { UseShellExecute = true });
+        try
+        {
+            var griff = IntPtr.Zero;
+            await Warte(12, () => (griff = Process.GetProcessesByName("notepad").Select(x => x.MainWindowHandle).FirstOrDefault(h => h != 0)) != 0);
+            if (griff == IntPtr.Zero) { Punkt("Blickschutz nicht geprüft", true, "Der Editor ging hier nicht auf."); return; }
+            await Task.Delay(700);
+            var name = Fremdes.Von(griff).Name;
+            var allein = await l.Huelle.Tu("bildschirm.sehen", Wert.O(("programm", name)));
+            Punkt("Ein einzelnes Fenster lässt sich ansehen", allein["bild"].Text is { Length: > 2000 } && allein["fenster"].Ja == true && allein["gesperrt"].Text is null, $"{name}: {allein["titel"].Text}, {allein["bild"].Text?.Length} Zeichen");
+            Beleg("blick-fenster", allein);
+            var offen = await l.Huelle.Tu("bildschirm.sehen", Wert.O(("schirm", "haupt")));
+            var zu = await l.Huelle.Tu("blickschutz.setze", Wert.O(("programm", name), ("an", true)));
+            var weg = await l.Huelle.Tu("bildschirm.sehen", Wert.O(("programm", name)));
+            Punkt("Gesperrtes Programm sieht er sich nicht an", zu["neu"].Ja == true && zu["laeuft"].Text == name && weg["gesperrt"].Text is { Length: > 0 } && weg["bild"].Text is null, weg["gesperrt"].Text);
+            // Vorn liegt danach wieder der Schreibtisch, das Fenster steht aber noch auf dem Bildschirm.
+            Win32.SetForegroundWindow(Win32.GetShellWindow());
+            await Task.Delay(500);
+            var ganz = await l.Huelle.Tu("bildschirm.sehen", Wert.O(("schirm", "haupt")));
+            Beleg("blick-verdeckt", ganz);
+            Punkt("Auf dem Bild des Bildschirms ist es abgedeckt", ganz["gesperrt"].Text is { Length: > 0 } || ganz["verdeckt"].Elemente.Any(x => x.Text == name) && ganz["bild"].Text!.Length < offen["bild"].Text!.Length, $"{ganz["gesperrt"].Text}{string.Join(", ", ganz["verdeckt"].Elemente.Select(x => x.Text))}: {offen["bild"].Text?.Length} → {ganz["bild"].Text?.Length} Zeichen");
+            var auf = await l.Huelle.Tu("blickschutz.setze", Wert.O(("programm", name), ("an", false)));
+            Punkt("Freigegeben sieht er es wieder", auf["neu"].Ja == true && (await l.Huelle.Tu("bildschirm.sehen", Wert.O(("programm", name))))["bild"].Text is { Length: > 2000 });
+            Punkt("Ein Bildschirm, den es nicht gibt, bleibt eine Auskunft", Screen.AllScreens.Length > 1 || await Scheitert(l, "bildschirm.sehen", Wert.O(("schirm", "rechts"))) is { Length: > 0 });
+        }
+        catch (Exception e) { Punkt("Blickschutz", false, e.Message); }
+        finally { foreach (var x in Process.GetProcessesByName("notepad")) try { x.Kill(); } catch (Exception) { } }
+
+        static void Beleg(string n, Wert w)
+        {
+            if (w["bild"].Text is not { } b) return;
+            using var m = new MemoryStream(Convert.FromBase64String(b[(b.IndexOf(',') + 1)..]));
+            using var g = new Bitmap(m);
+            Lege(n, g);
+        }
+    }
+    private static async Task<string?> Scheitert(Leitung l, string was, Wert womit)
+    {
+        try { await l.Huelle.Tu(was, womit); return null; } catch (LeoFehler e) { return e.Message; }
     }
 
     private static async Task Reden(Leitung l, Func<string, Task<Wert>> js, List<string> ereignisse)

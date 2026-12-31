@@ -28,7 +28,7 @@ enum Selbsttest {
 
     /// Sperrt alles, was außerhalb dieses Programms etwas bewirkt.
     static func sperre(_ h: Huelle) {
-        for n in h.kann where ["anordnung.legen", "arbeit.", "besitzer.pruefen", "telefon.", "nachricht.", "mail.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "projekt.", "spiele.start", "spiele.dazu", "spiele.weg", "spiele.zeigen", "spielstand.sichern", "spielstand.zurueck", "spielstand.zeigen", "leistung.modus", "leistung.schliessen", "leistung.raeume", "leistung.zurueck", "leistung.autostart.setze", "leistung.einstellung", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "kurzbefehl.", "anmeldung.", "musik.tu", "system.lautstaerke", "ton.waehle", "verstand.senden", "verstand.einrichten"].contains(where: n.hasPrefix) {
+        for n in h.kann where ["anordnung.legen", "arbeit.", "besitzer.pruefen", "telefon.", "nachricht.", "mail.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "blickschutz.setze", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "projekt.", "spiele.start", "spiele.dazu", "spiele.weg", "spiele.zeigen", "spielstand.sichern", "spielstand.zurueck", "spielstand.zeigen", "leistung.modus", "leistung.schliessen", "leistung.raeume", "leistung.zurueck", "leistung.autostart.setze", "leistung.einstellung", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "kurzbefehl.", "anmeldung.", "musik.tu", "system.lautstaerke", "ton.waehle", "verstand.senden", "verstand.einrichten"].contains(where: n.hasPrefix) {
             h.biete(n) { _ in throw LeoFehler.nichtErlaubt("Im Selbsttest gesperrt.") }
         }
         h.biete("verstand.vorwaermen") { _ in [:] }
@@ -126,7 +126,7 @@ enum Selbsttest {
 
             // Brücke
             let kann = (await js("return [...__ionHuelle.kann]") as? [String]) ?? []
-            let soll = ["ablage.setze", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ort.lesen", "papier.lesen", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "ton.geraete", "ton.waehle", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"]
+            let soll = ["ablage.setze", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ort.lesen", "papier.lesen", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "ton.geraete", "ton.waehle", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"]
             punkt("Alle Aufrufe der Absprachen sind da", soll.allSatisfy(kann.contains), soll.filter { !kann.contains($0) }.joined(separator: " "))
             punkt("Aufruf und Antwort", (await js("const s=await __ionHuelle.tu('system.stand');return typeof s.netz==='string'&&Array.isArray(s.kopfhoerer)")) as? Bool == true)
             // Aufträge vom Handy und das Codewort brauchen die Verschlüsselung des Browserkerns. Den gibt es nur an sicheren Adressen, und ob „ion“ dazu zählt, entscheidet WebKit.
@@ -315,9 +315,26 @@ enum Selbsttest {
         p.weg()
     }
 
+    /// Abdecken an einem erfundenen Bild: Das private Fenster verschwindet, was davor und daneben liegt, bleibt. Dafür braucht es keine Freigabe.
+    private static func blickprobe() {
+        let flaeche = CGRect(x: 100, y: 50, width: 800, height: 400), leer = CGContext(data: nil, width: 400, height: 200, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        leer?.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+        leer?.fill(CGRect(x: 0, y: 0, width: 400, height: 200))
+        guard let weiss = leer?.makeImage() else { return punkt("Abdecken", false, "kein Bild") }
+        func fenster(_ n: CGWindowID, _ kennung: String, _ name: String, _ titel: String, _ r: CGRect) -> Bildschirm.Offen { .init(nummer: n, pid: 1, kennung: kennung, programm: name, titel: [titel], rahmen: r) }
+        let vorn = fenster(1, "com.apple.TextEdit", "TextEdit", "Notiz", CGRect(x: 300, y: 150, width: 200, height: 100))
+        let privat = fenster(2, "com.google.Chrome", "Google Chrome", "Neuer Tab – Google Chrome (Inkognito)", CGRect(x: 200, y: 100, width: 400, height: 200))
+        guard let b = try? Bildschirm.verdecke(weiss, flaeche, [vorn, privat]) else { return punkt("Abdecken", false, "misslang") }
+        let r = NSBitmapImageRep(cgImage: b)
+        func hell(_ x: CGFloat, _ y: CGFloat) -> Bool { (r.colorAt(x: Int((x - flaeche.minX) / 2), y: Int((y - flaeche.minY) / 2))?.brightnessComponent ?? -1) > 0.9 }
+        punkt("Privates Fenster ist auf dem Bild abgedeckt, der Rest bleibt", !hell(220, 120) && !hell(580, 280) && hell(400, 200) && hell(150, 80) && hell(700, 350), "\(b.width) × \(b.height)")
+        punkt("Ohne privates Fenster bleibt das Bild, wie es ist", (try? Bildschirm.verdecke(weiss, flaeche, [vorn])) === weiss)
+    }
+
     /// Bildschirm bedienen, ungefährlich: den Stand lesen und, wo die Freigabe da ist, im eigenen Prüffenster klicken und tippen. Fremde Fenster fasst er nicht an, gefragt wird nichts.
     private static func steuerung(_ l: Leitung) async {
         await zeigeprobe()
+        blickprobe()
         let s = try? await l.ion.huelle.tu("steuern.stand"), fehlt = s?["fehlt"].alsText
         punkt("Steuerung sagt, was erlaubt ist und was fehlt", s?["bedienung"].alsJa == Bedienung.erlaubt && s?["laeuft"].alsJa == false && (fehlt == nil) == (Bedienung.erlaubt && s?["bildschirm"].alsJa == true), fehlt ?? "alles da")
         let z = Hand.nummer("z")

@@ -13,18 +13,88 @@ internal sealed class Bildschirm
     {
         (freigaben, fenster) = (f, eigenes);
         h.Biete("bildschirm.vorne", _ => Vorne());
-        h.Biete("bildschirm.sehen", async _ =>
+        Blickschutz.Setze((Orte.Merker.Text("blick.gesperrt") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Blickschutz.PrivatErlaubt = Orte.Merker.Ja("blick.privat");
+        h.Biete("blickschutz.stand", _ => Sperren());
+        h.Biete("blickschutz.setze", a =>
+        {
+            if (a["privat"].Ja is { } p) { Blickschutz.PrivatErlaubt = p; Orte.Merker.Setze("blick.privat", p); }
+            if (a["programm"].Wort is not { } n) return Sperren();
+            var neu = Blickschutz.Merke(n, a["an"].Ja ?? true);
+            Orte.Merker.Setze("blick.gesperrt", string.Join('\n', Blickschutz.Eigene));
+            // Heißt gerade nichts so, soll der Nutzer das wissen: Vielleicht hat er sich versprochen.
+            return Sperren().Mit("neu", neu).Mit("laeuft", Fremdes.Offene().FirstOrDefault(w => Blickschutz.Trifft(n, w.Kennung, w.Name))?.Name ?? "");
+        });
+        h.Biete("bildschirm.sehen", async a =>
         {
             Erbitte();
-            // Liegt ein Programm für Passwörter oder Geld vorn, sieht er gar nicht erst hin.
-            if (Fremdes.Vorn() is { } p && Steuern.Unsichtbar(p.Kennung, p.Name) && Steuern.Gesperrt(p.Kennung, p.Name, p.Titel) is { } satz) return Wert.O(("programm", p.Name), ("gesperrt", satz));
-            var s = Schirm(Fremdes.Vorn()?.F);
+            if (a["fenster"].Ja == true || a["programm"].Wort is not null) return await EinFenster(a["programm"].Wort);
+            var genannt = a["schirm"].Wort is { } wunsch ? Gewuenscht(wunsch) : null;
+            var vorn = Fremdes.Vorn();
+            var s = genannt ?? Schirm(vorn?.F);
+            // Liegt dort etwas vorn, das er nicht ansehen soll, sieht er gar nicht erst hin.
+            if (vorn is { } p && Schirm(p.F).Equals(s) && await Grund(p) is { } satz) return Wert.O(("programm", p.Name), ("gesperrt", satz));
             using var rahmen = new Leuchtrahmen(s, null);
             using var b = await Foto(s);
-            return Vorne().Mit("bild", Jpeg(b));
+            return (genannt is null ? Vorne() : Wert.Leer).Mit("bild", Jpeg(b)).Mit("verdeckt", Wert.Liste([.. abgedeckt.Select(n => (Wert)n)]));
         });
         f.Nimm("bildschirm");
     }
+    private static Wert Sperren() => Wert.O(("eigene", Wert.Liste([.. Blickschutz.Eigene.Select(n => (Wert)n)])), ("privat", Blickschutz.PrivatErlaubt));
+    /// <summary>Warum er sich dieses Fenster nicht ansieht, sonst null.</summary>
+    public static async Task<string?> Grund(Fremdfenster w) =>
+        Blickschutz.Grund(w.Kennung, w.Name, w.Titel, Arbeitsstand.Browser(w.Kennung) ? await Nebenbei.Tu(() => Abtaster.Name(w.F)) : "");
+
+    /// <summary>Nur das Fenster eines Programms, ohne Namen das vordere. Was davor liegt, kommt nicht mit aufs Bild.</summary>
+    private static async Task<Wert> EinFenster(string? gesucht)
+    {
+        var w = Fremdes.Gemeint(gesucht)[0];
+        if (await Grund(w) is { } satz) return Wert.O(("programm", w.Name), ("gesperrt", satz));
+        if (Win32.IsIconic(w.F)) throw LeoFehler.NichtDa($"Das Fenster von {w.Name} liegt in der Taskleiste. Hol es hoch, dann sehe ich hin.");
+        var r = w.Rahmen;
+        if (Win32.IsHungAppWindow(w.F)) throw LeoFehler.Fehler($"{w.Name} reagiert gerade nicht.");
+        if (r.Width < 8 || r.Height < 8 || !Win32.GetWindowRect(w.F, out var ganz)) throw LeoFehler.NichtDa($"Von {w.Name} ist gerade kein Fenster zu sehen.");
+        using var rahmen = new Leuchtrahmen(r, null);
+        using var b = new Bitmap(Math.Max(1, ganz.R - ganz.L), Math.Max(1, ganz.U - ganz.O), PixelFormat.Format32bppRgb);
+        var ging = await Nebenbei.Tu(() =>
+        {
+            using var g = Graphics.FromImage(b);
+            var dc = g.GetHdc();
+            // 2: auch, was die Grafikkarte zeichnet. Sonst bliebe jeder Browser schwarz.
+            try { return Win32.PrintWindow(w.F, dc, 2); } finally { g.ReleaseHdc(dc); }
+        });
+        if (!ging || Leer(b)) throw LeoFehler.Fehler($"{w.Name} gibt kein Bild von seinem Fenster her. Sag „Schau auf meinen Bildschirm“, dann sehe ich den ganzen.");
+        // In der Zwischenzeit könnte daraus ein privates Fenster geworden sein.
+        if (await Grund(Fremdes.Von(w.F)) is { } nun) return Wert.O(("programm", w.Name), ("gesperrt", nun));
+        using var klein = Kleiner(b, new(r.X - ganz.L, r.Y - ganz.O, r.Width, r.Height), Kante);
+        return Wert.O(("programm", w.Name), ("titel", w.Titel), ("fenster", true), ("bild", Jpeg(klein)));
+    }
+    /// <summary>Überall dieselbe Farbe: Das Programm hat nichts hergegeben.</summary>
+    private static bool Leer(Bitmap b)
+    {
+        var eins = b.GetPixel(b.Width / 2, b.Height / 2).ToArgb();
+        for (var y = 0; y < 24; y++) for (var x = 0; x < 24; x++) if (b.GetPixel((2 * x + 1) * b.Width / 48, (2 * y + 1) * b.Height / 48).ToArgb() != eins) return false;
+        return true;
+    }
+    private static Bitmap Kleiner(Bitmap b, Rectangle aus, int kante)
+    {
+        var m = Math.Min(1, (double)kante / Math.Max(aus.Width, aus.Height));
+        var klein = new Bitmap(Math.Max(1, (int)Math.Round(aus.Width * m)), Math.Max(1, (int)Math.Round(aus.Height * m)), PixelFormat.Format24bppRgb);
+        using var g = Graphics.FromImage(klein);
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.DrawImage(b, new Rectangle(Point.Empty, klein.Size), aus, GraphicsUnit.Pixel);
+        return klein;
+    }
+    /// <summary>Der Bildschirm, den der Nutzer nennt: links, rechts, mitte, oben, unten, haupt, anderer oder eine Zahl von links.</summary>
+    private static Screen Gewuenscht(string wunsch)
+    {
+        var l = Screen.AllScreens;
+        var i = Schirmwahl.Finde(wunsch, [.. l.Select(s => (s.Bounds.X + s.Bounds.Width / 2.0, s.Bounds.Y + s.Bounds.Height / 2.0))], Math.Max(0, Array.FindIndex(l, s => s.Primary)), Math.Max(0, Array.IndexOf(l, Schirm(Fremdes.Vorn()?.F))));
+        return i is { } n ? l[n] : throw LeoFehler.NichtDa(Schirmwahl.Fehlt(l.Length));
+    }
+    /// <summary>Was auf dem letzten Foto abgedeckt wurde.</summary>
+    private IReadOnlyList<string> abgedeckt = [];
     public void Erbitte() => freigaben.Erbitte("bildschirm", "Darf ich deinen Bildschirm sehen?", "Nur wenn du es sagst, sehe ich einmal hin. Solange leuchtet ein blauer Rahmen. Das Bild geht mit deiner Frage an den Dienst, der für mich denkt, und wird nicht gespeichert. Programme für Passwörter und Banking decke ich darauf ab.");
 
     private static Wert Vorne() { var v = Fremdes.Vorn(); return Wert.O(("programm", v?.Name ?? ""), ("titel", v?.Titel ?? "")); }
@@ -59,11 +129,13 @@ internal sealed class Bildschirm
             {
                 try { g.CopyFromScreen(r.Location, Point.Empty, r.Size); } catch (System.ComponentModel.Win32Exception) { throw LeoFehler.NichtDa("Der Bildschirm ist gerade gesperrt."); }
                 var davor = new List<Rectangle>();
+                List<string> namen = [];
                 foreach (var w in Fremdes.Offene().Where(w => !Win32.IsIconic(w.F)))
                 {
                     var lage = w.Rahmen;
-                    if (Steuern.Unsichtbar(w.Kennung, w.Name))
+                    if (lage.IntersectsWith(r) && await Grund(w) is not null)
                     {
+                        if (!namen.Contains(w.Name)) namen.Add(w.Name);
                         using var weg = new Region(lage);
                         foreach (var d in davor) weg.Exclude(d);
                         weg.Translate(-r.X, -r.Y);
@@ -72,11 +144,9 @@ internal sealed class Bildschirm
                     }
                     davor.Add(lage);
                 }
+                abgedeckt = namen;
             }
-            var m = Math.Min(1, (double)kante / Math.Max(r.Width, r.Height));
-            var klein = new Bitmap((int)Math.Round(r.Width * m), (int)Math.Round(r.Height * m), PixelFormat.Format24bppRgb);
-            using (var g = Graphics.FromImage(klein)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.DrawImage(ganz, new Rectangle(Point.Empty, klein.Size)); }
-            return klein;
+            return Kleiner(ganz, new(Point.Empty, r.Size), kante);
         }
         finally { foreach (var f in eigene) Win32.SetWindowDisplayAffinity(f, 0); }
     }
@@ -102,13 +172,15 @@ internal sealed class Leuchtrahmen : IDisposable
     private double hell;
     private DateTime? ende;
     private bool angehalten, ruht;
-    public Screen Schirm { get; }
+    private readonly Rectangle flaeche;
+    /// <summary>Der Bildschirm, um den er liegt; null bei einem einzelnen Fenster.</summary>
+    public Screen? Schirm { get; }
 
+    public Leuchtrahmen(Screen s, string? satz) : this(s.Bounds, satz) => Schirm = s;
     /// <param name="satz">Was oben in der Mitte steht. Null: nur der Rahmen.</param>
-    public Leuchtrahmen(Screen s, string? satz)
+    public Leuchtrahmen(Rectangle r, string? satz)
     {
-        Schirm = s;
-        var r = s.Bounds;
+        flaeche = r;
         mass = Blatt.Mass(new(r.X + r.Width / 2, r.Y + r.Height / 2));
         var d = (int)(30 * mass);
         foreach (var f in new Rectangle[] { new(0, 0, r.Width, d), new(0, r.Height - d, r.Width, d), new(0, d, d, r.Height - 2 * d), new(r.Width - d, d, d, r.Height - 2 * d) })
@@ -165,7 +237,7 @@ internal sealed class Leuchtrahmen : IDisposable
             using var weiss = new SolidBrush(Color.FromArgb(245, 245, 247));
             g.DrawString(satz, schrift, weiss, (b - t.Width) / 2, (h - t.Height) / 2);
         }
-        var f = Schirm.WorkingArea;
+        var f = Schirm?.WorkingArea ?? flaeche;
         return Neu(bild, new(f.X + (f.Width - b) / 2, f.Y + (int)(12 * mass)));
     }
 

@@ -40,7 +40,7 @@ internal sealed class Auge(Bildschirm bildschirm)
     public async Task<Wert> Sieh(Fremdfenster p, Screen s, Wert w, bool mitBild, int kante, Action wach)
     {
         // Was gesperrt ist, sieht er sich gar nicht erst an.
-        if (Steuern.Gesperrt(p.Kennung, p.Name, p.Titel) is { } satz) return w.Mit("gesperrt", satz);
+        if ((Steuern.Gesperrt(p.Kennung, p.Name, p.Titel) ?? await Bildschirm.Grund(p)) is { } satz) return w.Mit("gesperrt", satz);
         var flaeche = Flaeche(s);
         try { await voraus; } catch (LeoFehler) { }
         if (vorrat is { } v && v.F == p.F && v.Titel == Win32.Titel(p.F) && (DateTime.UtcNow - v.Um).TotalSeconds < 2) Fund = v.Fund;

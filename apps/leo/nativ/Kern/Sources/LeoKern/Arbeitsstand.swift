@@ -22,10 +22,12 @@ public enum Arbeitsstand {
 
     private static func einer(_ l: [String], _ kennung: String) -> Bool { let k = kennung.lowercased(); return !k.isEmpty && l.contains { k.hasPrefix($0.lowercased()) } }
     public static func istBrowser(_ kennung: String) -> Bool { einer(browser, kennung) }
+    /// Nennt der Titel das Fenster privat?
+    static func istPrivat(_ titel: String) -> Bool { let s = " " + Steuern.woerter(titel).joined(separator: " ") + " "; return privat.contains { s.contains(" \($0) ") } }
     /// Steht etwas darin, das nirgends liegen bleiben soll?
     public static func heikel(_ text: String) -> Bool {
-        let w = Steuern.woerter(text), s = " " + w.joined(separator: " ") + " "
-        return privat.contains { s.contains(" \($0) ") } || !geheim.isDisjoint(with: w) || Steuern.gesperrteSeite(titel: text, adresse: "") != nil
+        let w = Steuern.woerter(text)
+        return istPrivat(text) || !geheim.isDisjoint(with: w) || Steuern.gesperrteSeite(titel: text, adresse: "") != nil
     }
 
     /// nil heißt: nichts merken. `offen` sagt, ob sicher ist, dass das Fenster kein privates ist.

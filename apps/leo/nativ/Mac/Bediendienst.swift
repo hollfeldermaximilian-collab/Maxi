@@ -106,7 +106,7 @@ final class Bediendienst {
     // MARK: Programme
 
     private static func offene() -> [NSRunningApplication] { NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0 != .current && !$0.isTerminated } }
-    private static func finde(_ name: String) throws -> NSRunningApplication {
+    static func finde(_ name: String) throws -> NSRunningApplication {
         let l = offene()
         if ["browser", "internet"].contains(name.lowercased()), let u = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.org")!), let p = l.first(where: { $0.bundleURL == u }) { return p }
         guard let i = Namenssuche.beste(name, l.map { [$0.localizedName ?? "", $0.bundleURL?.deletingPathExtension().lastPathComponent ?? ""].filter { !$0.isEmpty } }) else { throw LeoFehler.nichtDa("„\(name)“ ist gerade nicht offen.") }

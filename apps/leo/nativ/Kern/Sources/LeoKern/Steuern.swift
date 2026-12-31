@@ -309,11 +309,12 @@ public enum Steuern {
     public static func gesperrt(kennung: String, programm: String) -> String? {
         let w = woerter(programm), k = kennung.lowercased()
         if k.hasPrefix("app.ion") || (kennung.isEmpty && w == ["leo"]) { return eigenSatz }
+        if let s = Blickschutz.eigener(kennung: kennung, programm: programm) { return s }
         return sperre.first { s in (!k.isEmpty && s.1.contains { k.hasPrefix($0.lowercased()) }) || (!w.isEmpty && w.count < 4 && !Set(w).isDisjoint(with: s.2)) }?.0
     }
 
     /// Solche Fenster kommen auch nicht mit aufs Foto, wenn sie nur im Hintergrund liegen.
-    public static func unsichtbar(kennung: String, programm: String) -> Bool { [kennwortSatz, geldprogrammSatz].contains(gesperrt(kennung: kennung, programm: programm)) }
+    public static func unsichtbar(kennung: String, programm: String) -> Bool { Blickschutz.eigener(kennung: kennung, programm: programm) != nil || [kennwortSatz, geldprogrammSatz].contains(gesperrt(kennung: kennung, programm: programm)) }
 
     private static let geldseiten = ["dkb.de", "ing.de", "n26.com", "comdirect.de", "traderepublic.com", "scalable.capital", "paypal.com", "klarna.com", "klarna.de", "revolut.com", "wise.com", "stripe.com", "binance.com", "coinbase.com", "kraken.com", "bitpanda.com", "pay.google.com", "pay.amazon.de", "pay.amazon.com", "americanexpress.com", "flatex.de"],
         kennwortseiten = ["1password.com", "1password.eu", "bitwarden.com", "bitwarden.eu", "lastpass.com", "dashlane.com", "passwords.google.com", "pass.proton.me", "nordpass.com"]
