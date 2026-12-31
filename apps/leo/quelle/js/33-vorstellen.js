@@ -23,7 +23,7 @@ punkte: ein bis zwei Stichpunkte, je höchstens fünf Wörter. werte: zwei bis v
   puls=G=>{if(!laeuft(G))return clearInterval(G.puls);if(nr===G.nr&&G.stand!=='fertig'&&holoDarf())halte(G)},
   bis=async(G,f,ms)=>{const n=nr,ab=Date.now();while(laeuft(G)&&nr===n&&!f()&&Date.now()-ab<ms)await schlafe(80);return!!f()};
  /* ist die Sache fertig geformt, während die Karte steht, wartet sie, bis der Satz zum Ort vorbei ist */
- const frei=async G=>{const ab=Date.now();while(laeuft(G)&&G.karte&&G.stand!=='fertig'&&G.S[G.i]?.teil==='ort'&&Date.now()-ab<2e4)await schlafe(100);if(laeuft(G)&&G.karte){await ruhe(G,G.S.find(s=>s.seit));G.karte=null}},
+ const frei=async G=>{const ab=Date.now();while(laeuft(G)&&G.karte&&G.stand!=='fertig'&&G.S[G.i]?.teil==='ort'&&Date.now()-ab<2e4)await schlafe(100);if(laeuft(G)&&G.karte){await ruhe(G,G.S.find(s=>s.seit));/* auf langsamen Rechnern braucht die Karte länger, bis man sie erkennt */const j=HOLO.jetzt;if(j?.karte&&j.daten===G.karte&&await geformt(j))await schlafe(1200);G.karte=null}},
   /* eine Karte zeigen, ohne den Bau dahinter abzubrechen */karte=(form,d)=>{const h=HOLO,b=h.bau;h.bau=null;const r=karteZeigen(form,d);h.bau=b;return r};
  async function baue(G,a){const j=HOLO.jetzt,name=gross(a.name||a.bauen);G.foto=name;if(j?.form==='ding'&&schlicht(j.daten.name)===schlicht(name)){G.d=j.daten;G.foto=j.daten.wunsch?`${j.daten.name}, ${j.daten.wunsch}`:j.daten.name;if(j.daten.foto)BILDER.foto(j.daten.foto,G.foto).catch(()=>{});return halte(G)}
   if(FUND.warum()){G.ohneBild=true;holoWeg();return}G.baut=a;const r=G.r=await holoBaue(a,{sig:G.c.signal,platz:()=>frei(G)}).catch(()=>null);G.baut=0;if(!laeuft(G))return;const k=HOLO.jetzt;if(r?.gut&&k?.form==='ding')G.d=k.daten;else if(r?.gut&&k)G.land=k.daten;halte(G);
