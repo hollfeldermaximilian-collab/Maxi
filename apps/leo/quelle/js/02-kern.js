@@ -46,7 +46,7 @@ const KERN=(()=>{
    for(let i=0;i<3;i++)q[i]=alt[i]+(q[i]-alt[i])*e}
   return q}
  const anteil=i=>glatt(klemm(K.m*1.5-s[i*4]*.5));
- function friere(){for(let i=0;i<N;i++){const e=anteil(i),j=i*4,k=i*3;bewege(a,c,i);const u=[...q];bewege(b,d,i);for(let h=0;h<4;h++)a[j+h]=u[h]+(q[h]-u[h])*e;c[k]+=(d[k]-c[k])*e;c[k+2]+=(d[k+2]-c[k+2])*e;c[k+1]=0}}
+ function friere(){for(let i=0;i<N;i++){const e=anteil(i),j=i*4,k=i*3;bewege(a,c,i);const u=[...q];bewege(b,d,i);for(let h=0;h<4;h++){const v=u[h]+(q[h]-u[h])*e;/* ein Wert, der keine Zahl ist, käme sonst nie wieder weg */a[j+h]=isFinite(v)?v:0}c[k]+=(d[k]-c[k])*e;c[k+2]+=(d[k+2]-c[k+2])*e;c[k+1]=0}}
  /* Wie sich der Schwarm verwandelt. 0 ist der Schwarm selbst. FLOTT: wie schnell die Uhr der Verwandlung läuft (bei 2,4 steht die Form) */
  const STIL={schwarm:0,sandsturm:1,implosion:2,helix:3,tinte:4,regen:5,schwerkraft:6,magnet:7,portal:8,staub:9},FLOTT=[1,.8,.95,.8,.72,.8,.72,.85,.72,1];K.STIL=STIL;
  /* DIE zentrale Stelle: nur die Zielpunkte tauschen. g ist eine Gestalt oder eine Formel, ohne beides kehrt der Schwarm in seine Ruheform zurück. */

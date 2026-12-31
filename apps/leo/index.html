@@ -926,7 +926,7 @@ const KERN=(()=>{
    for(let i=0;i<3;i++)q[i]=alt[i]+(q[i]-alt[i])*e}
   return q}
  const anteil=i=>glatt(klemm(K.m*1.5-s[i*4]*.5));
- function friere(){for(let i=0;i<N;i++){const e=anteil(i),j=i*4,k=i*3;bewege(a,c,i);const u=[...q];bewege(b,d,i);for(let h=0;h<4;h++)a[j+h]=u[h]+(q[h]-u[h])*e;c[k]+=(d[k]-c[k])*e;c[k+2]+=(d[k+2]-c[k+2])*e;c[k+1]=0}}
+ function friere(){for(let i=0;i<N;i++){const e=anteil(i),j=i*4,k=i*3;bewege(a,c,i);const u=[...q];bewege(b,d,i);for(let h=0;h<4;h++){const v=u[h]+(q[h]-u[h])*e;/* ein Wert, der keine Zahl ist, käme sonst nie wieder weg */a[j+h]=isFinite(v)?v:0}c[k]+=(d[k]-c[k])*e;c[k+2]+=(d[k+2]-c[k+2])*e;c[k+1]=0}}
  /* Wie sich der Schwarm verwandelt. 0 ist der Schwarm selbst. FLOTT: wie schnell die Uhr der Verwandlung läuft (bei 2,4 steht die Form) */
  const STIL={schwarm:0,sandsturm:1,implosion:2,helix:3,tinte:4,regen:5,schwerkraft:6,magnet:7,portal:8,staub:9},FLOTT=[1,.8,.95,.8,.72,.8,.72,.85,.72,1];K.STIL=STIL;
  /* DIE zentrale Stelle: nur die Zielpunkte tauschen. g ist eine Gestalt oder eine Formel, ohne beides kehrt der Schwarm in seine Ruheform zurück. */
@@ -5731,7 +5731,7 @@ const AUGE=(()=>{const A={stand:'aus',womit:'',da:0,ganz:0,tote:0,stufe:0};let w
   a.onerror=e=>{e.preventDefault?.();aus('Das Auge ist ausgestiegen')};a.onmessage=({data:d})=>{if(w!==a)return;if(d.art==='stand'){A.da=d.da;A.ganz=d.ganz;return}if(d.art==='bereit'){A.stand='bereit';A.womit=d.womit;f(A);return still()}const o=offen.get(d.id);if(d.art==='fehler'&&!o)return aus(d.text);if(!o)return;if(d.art==='schritt')return o.schritt?.(d.was);offen.delete(d.id);still();d.art==='gestalt'?o.f(d):d.art==='unsauber'?o.f({mangel:d.guete.mangel,guete:d.guete}):o.f({mangel:d.text||'das Bild ließ sich nicht lesen',guete:{}})};
   a.postMessage({art:'laden',wo,jeder:!!self.AUGE_JEDER,lager:!huelle,eng:eng()})})}
  const frage=async(o,sig,schritt)=>{await laden();if(sig?.aborted)throw new DOMException('Abbruch','AbortError');const id=++nr;return new Promise((f,x)=>{clearTimeout(ruhe);LEBT.marke('Hologramme','rechnet');offen.set(id,{f,x,schritt});sig?.addEventListener('abort',()=>{if(!offen.delete(id))return;w?.postMessage({art:'halt',id});still();x(new DOMException('Abbruch','AbortError'))},{once:true});w.postMessage({...o,id})})};
- const gestalt=(bild,{kasten=null,streng=false,wie='',sig,schritt}={})=>frage({art:'bild',bild,kasten,streng,wie,n:KERN.seite**2},sig,schritt),netz=(teile,{sig}={})=>frage({art:'netz',teile,n:KERN.seite**2},sig);
+ /* ohne Grafikbeschleunigung zeichnet die 2D-Leinwand, dann reichen ihre Punkte */const zahl=()=>KERN.seite?KERN.seite**2:KERN.N,gestalt=(bild,{kasten=null,streng=false,wie='',sig,schritt}={})=>frage({art:'bild',bild,kasten,streng,wie,n:zahl()},sig,schritt),netz=(teile,{sig}={})=>frage({art:'netz',teile,n:zahl()},sig);
  /* In Ruhe vorab, nach der Stimme: Beim ersten Wunsch soll es sofort losgehen. Am Handy kommen nur die Dateien schon herunter, geöffnet wird erst auf Wunsch. */
  const hole=()=>new Promise(f=>{let a;const aus=()=>{a?.terminate();f()};try{const wo=self.AUGE_WO||new URL('auge/',document.baseURI).href;a=new Worker(wo+'arbeiter.js',{type:'module'});a.onerror=e=>{e.preventDefault?.();aus()};a.onmessage=({data:d})=>{if(/geholt|fehler/.test(d.art))aus()};a.postMessage({art:'laden',wo,lager:true,eng:true,holen:true})}catch{aus()}});
  beimStart(()=>{if(!geht()||sparsam())return;const u=setInterval(()=>{if(A.stand!=='aus')return clearInterval(u);if(/sucht|laedt/.test(kehle.stand)||B.z!=='ruhe'||document.hidden||document.querySelector('#auftakt'))return;clearInterval(u);if(!eng())laden().catch(()=>{});else if(!huelle)hole()},2500)});
@@ -8018,7 +8018,7 @@ kasten: die Hauptsache eng umrahmt, in Prozent der Breite und Höhe des Bildes. 
 
  /* Selbstprobe der Apps, ohne Claude: echte Suche, echtes Bild, eigenes Auge, echter Schwarm. Antwortet mit einer Zeile, „gut“ oder „schlecht“ vorn. */
  async function probe(name){const a=performance.now(),s=()=>((performance.now()-a)/1e3).toFixed(1)+' s';if(!gehtHier())return'schlecht: dieses Gerät kann keine Hologramme rechnen';const{V}=await FUND.hilf.wiki(name),da=`${V.length} Bilder in ${s()}`;if(!V.length)return'schlecht: '+da;let grund='';
-  for(const v of V.slice(0,3)){const r=await forme(v.blob);if(r.gut)return`gut: ${da}, geformt nach ${s()} auf ${AUGE.womit}${r.ansicht?', als Ansicht':''}`;grund=r.grund}return`schlecht: ${da}, ${grund}, ${s()} auf ${AUGE.womit||'nichts'}`}
+  for(const v of V.slice(0,3)){const r=await forme(v.blob);if(r.gut)return`gut: ${da}, geformt nach ${s()} auf ${AUGE.womit}${KERN.gl?'':', gezeichnet ohne Grafikchip'}${r.ansicht?', als Ansicht':''}`;grund=r.grund}return`schlecht: ${da}, ${grund}, ${s()} auf ${AUGE.womit||'nichts'}`}
  addEventListener('ion:holoprobe',e=>probe(String(e.detail?.name||'')).then(e.detail?.fertig,x=>e.detail?.fertig?.('schlecht: '+(x?.message||x))));
 
  /* ---- Kamera: nur auf Zuruf oder Klick, gut sichtbar, nach dem Bild sofort wieder aus ---- */

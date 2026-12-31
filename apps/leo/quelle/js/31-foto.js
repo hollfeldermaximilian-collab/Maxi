@@ -39,7 +39,7 @@ kasten: die Hauptsache eng umrahmt, in Prozent der Breite und Höhe des Bildes. 
 
  /* Selbstprobe der Apps, ohne Claude: echte Suche, echtes Bild, eigenes Auge, echter Schwarm. Antwortet mit einer Zeile, „gut“ oder „schlecht“ vorn. */
  async function probe(name){const a=performance.now(),s=()=>((performance.now()-a)/1e3).toFixed(1)+' s';if(!gehtHier())return'schlecht: dieses Gerät kann keine Hologramme rechnen';const{V}=await FUND.hilf.wiki(name),da=`${V.length} Bilder in ${s()}`;if(!V.length)return'schlecht: '+da;let grund='';
-  for(const v of V.slice(0,3)){const r=await forme(v.blob);if(r.gut)return`gut: ${da}, geformt nach ${s()} auf ${AUGE.womit}${r.ansicht?', als Ansicht':''}`;grund=r.grund}return`schlecht: ${da}, ${grund}, ${s()} auf ${AUGE.womit||'nichts'}`}
+  for(const v of V.slice(0,3)){const r=await forme(v.blob);if(r.gut)return`gut: ${da}, geformt nach ${s()} auf ${AUGE.womit}${KERN.gl?'':', gezeichnet ohne Grafikchip'}${r.ansicht?', als Ansicht':''}`;grund=r.grund}return`schlecht: ${da}, ${grund}, ${s()} auf ${AUGE.womit||'nichts'}`}
  addEventListener('ion:holoprobe',e=>probe(String(e.detail?.name||'')).then(e.detail?.fertig,x=>e.detail?.fertig?.('schlecht: '+(x?.message||x))));
 
  /* ---- Kamera: nur auf Zuruf oder Klick, gut sichtbar, nach dem Bild sofort wieder aus ---- */

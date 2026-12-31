@@ -6,6 +6,8 @@ const lauf=(wie,bild,n)=>new Promise(f=>{const w=new Worker('auge/arbeiter.js'+w
  w.postMessage({art:'laden',wo:new URL('auge/',location.href).href,lager:false})});
 let b;try{b=await fetch('foto.jpg').then(r=>r.blob());const i=await createImageBitmap(b);sag('Foto '+i.width+'x'+i.height)}catch(e){sag('kein Foto: '+e);const c=new OffscreenCanvas(500,700),x=c.getContext('2d');x.fillStyle='#9ec4e8';x.fillRect(0,0,500,700);x.fillStyle='#6b4a2f';x.beginPath();x.moveTo(250,60);x.lineTo(380,640);x.lineTo(120,640);x.fill();b=await c.convertToBlob({type:'image/png'})}
 sag('Grafik: '+(navigator.gpu?'ja':'nein'));
+for(const art of['webgl2','webgl'])for(const o of[{},{powerPreference:'high-performance',antialias:false,premultipliedAlpha:true,depth:true,alpha:true}]){try{const c=document.createElement('canvas'),g=c.getContext(art,o);let s='nein';c.addEventListener('webglcontextcreationerror',e=>sag('  '+e.statusMessage));if(g){const e=g.getExtension('WEBGL_debug_renderer_info');s='ja, '+(e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'?')+', Farbe float '+!!g.getExtension('EXT_color_buffer_float')+', halb '+!!g.getExtension('EXT_color_buffer_half_float')}sag(art+' '+JSON.stringify(o).length+': '+s)}catch(e){sag(art+' Fehler '+e)}}
+sag('2D '+!!document.createElement('canvas').getContext('2d'));
 for(const n of[384*384])for(const wie of['','?ohne']){sag('---- '+(wie||'wie in der App')+' '+n);await lauf(wie,b,n)}
 window.fertig=true;
 </script>

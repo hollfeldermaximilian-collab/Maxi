@@ -2,9 +2,9 @@
 const { chromium } = require('playwright'), path = require('path'), attrappe = require('./attrappe.js');
 let b, c, p, gut = 0, schlecht = 0; const ok = (n, x, m = '') => { x ? gut++ : schlecht++; console.log((x ? 'ok ' : 'XX ') + n); if (!x && m) console.log('      ' + String(m).slice(0, 500)) }, pause = ms => p.waitForTimeout(ms), an = (f, a) => p.evaluate(f, a);
 async function warte(f, a, ms = 7000) { for (const t = Date.now(); Date.now() - t < ms; await pause(80)) if (await an(f, a)) return true; return false }
-async function neu(o = {}, w = 1440, h = 900, mehr = {}) {
+async function neu(o = {}, w = 1440, h = 900, mehr = {}, vorher) {
   await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: w, height: h }, ...mehr }); p = await c.newPage(); p.setDefaultTimeout(8000);
-  p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); await c.route(/^https?:/, x => x.abort()); await p.addInitScript(attrappe, { verbunden: ['Parallel Search'], ...o }); await p.goto('file://' + path.join(__dirname, 'seite.html')); await pause(900);
+  p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); await c.route(/^https?:/, x => x.abort()); await p.addInitScript(attrappe, { verbunden: ['Parallel Search'], ...o }); if (vorher) await p.addInitScript(vorher); await p.goto('file://' + path.join(__dirname, 'seite.html')); await pause(900);
   await an(() => {
     __ion.halt(); redet = 120; antwort = 'Eine rote Tasse auf einem Tisch.'; self.F = __ion.sieh('FOTOS'); self.er = () => [...document.querySelectorAll('.er')].map(e => e.textContent).join(' ');
     self.foto = (f = '#c33') => new Promise(ja => { const l = Object.assign(document.createElement('canvas'), { width: 640, height: 480 }), x = l.getContext('2d'); x.fillStyle = '#ddd'; x.fillRect(0, 0, 640, 480); x.fillStyle = f; x.fillRect(200, 120, 240, 240); l.toBlob(ja, 'image/jpeg') });
@@ -46,7 +46,10 @@ const T = {
     let t = await los('Eiffelturm'); ok('findet Bilder und formt', /^gut: [1-9]\d* Bilder in .* geformt nach/.test(t) && await an(() => __ion.HOLO.jetzt?.form === 'ding'), t);
     await an(() => { augeAntwort = () => ({ mangel: 'es ist angeschnitten' }) }); t = await los('Taj Mahal'); ok('sagt, woran es lag', /^schlecht: .*angeschnitten/.test(t), t); t = await los('Gibtesnichtding'); ok('ohne Bild ebenso', /^schlecht: 0 Bilder/.test(t), t);
     /* ohne Grafikchip dauert das Rechnen länger als die Ruhezeit der Zentrale, niemand spricht dabei */
-    await neu(); await require('./wiki.js')(c); await an(() => { augeDauer = 8000 }); t = await los('Eiffelturm'); ok('ein langsamer Rechner wird nicht unterbrochen', /^gut/.test(t) && await an(() => __ion.HOLO.jetzt?.form === 'ding'), t)
+    await neu(); await require('./wiki.js')(c); await an(() => { augeDauer = 8000 }); t = await los('Eiffelturm'); ok('ein langsamer Rechner wird nicht unterbrochen', /^gut/.test(t) && await an(() => __ion.HOLO.jetzt?.form === 'ding'), t);
+    /* ganz ohne Grafikbeschleunigung zeichnet die 2D-Leinwand mit weniger Punkten: Auch dort muss die Form stehen, und der Kern muss danach wiederkommen */
+    await neu({}, 1440, 900, {}, () => { try { localStorage.setItem('ion.ohnegl', '1') } catch { } }); await require('./wiki.js')(c); const hell = () => an(() => { const l = document.getElementById('bild'), d = l.getContext('2d').getImageData(0, 0, l.width, l.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 12) n++; return n / (d.length / 16) });
+    t = await los('Eiffelturm'); ok('ohne Grafikchip formt es sich trotzdem', /^gut/.test(t) && !await an(() => __ion.KERN.gl), t); ok('und ist zu sehen', await hell() > .003, await hell()); await an(() => __ion.holoWeg()); await pause(2600); ok('danach steht der Kern wieder da', await hell() > .003, await hell())
   },
   async rauswurf() {
     const handy = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1', hasTouch: true }, laden = () => an(() => (self.augen || []).filter(m => m.art === 'laden')), A = () => an(() => { const a = __ion.sieh('AUGE'); return { stand: a.stand, stufe: a.stufe, geht: a.geht() } }), prot = () => an(() => __ion.protokoll.zeilen().filter(z => z.x === 'Unerwartet beendet').map(z => z.s));

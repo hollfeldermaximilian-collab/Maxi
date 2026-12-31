@@ -450,12 +450,20 @@ enum Selbsttest {
         for _ in 0..<60 where !FileManager.default.fileExists(atPath: fertig) { try? await Task.sleep(for: .milliseconds(250)) }
     }
 
+    /// Von Hand geschrieben: Der Tondienst antwortet auf Rechnern ohne Tongerät minutenlang nicht.
     private static func schreibe(_ t: [Float], _ rate: Double, _ u: URL) {
-        guard let f = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: rate, channels: 1, interleaved: true), let p = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: AVAudioFrameCount(t.count)), let k = p.int16ChannelData,
-              let d = try? AVAudioFile(forWriting: u, settings: f.settings, commonFormat: .pcmFormatInt16, interleaved: true) else { return }
-        for (i, x) in t.enumerated() { k[0][i] = Int16(max(-1, min(1, x)) * 32767) }
-        p.frameLength = AVAudioFrameCount(t.count)
-        try? d.write(from: p)
+        var d = Data()
+        func text(_ s: String) { d.append(contentsOf: Array(s.utf8)) }
+        func vier(_ n: Int) { withUnsafeBytes(of: UInt32(n).littleEndian) { d.append(contentsOf: $0) } }
+        func zwei(_ n: Int) { withUnsafeBytes(of: UInt16(n).littleEndian) { d.append(contentsOf: $0) } }
+        let r = Int(rate)
+        text("RIFF"); vier(36 + t.count * 2); text("WAVEfmt "); vier(16)
+        zwei(1); zwei(1); vier(r); vier(r * 2); zwei(2); zwei(16)
+        text("data"); vier(t.count * 2)
+        var w = [Int16](repeating: 0, count: t.count)
+        for (i, x) in t.enumerated() { w[i] = Int16(max(-1, min(1, x)) * 32767).littleEndian }
+        w.withUnsafeBytes { d.append(contentsOf: $0) }
+        try? d.write(to: u)
     }
 
     private static var aus = false
