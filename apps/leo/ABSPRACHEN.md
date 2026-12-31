@@ -67,6 +67,8 @@ Grundsätze:
 | 50-fundbuero | `FUNDBUERO.liste()` → `{ding,ort,v}` aus dem Gedächtnis („Ding: Ort“). Die einfachen Sätze stehen weiter in `10-wissen` |
 | 50-zusagen | `ZUSAGEN.aus(text,wer)` findet eigene Zusagen auf dem Gerät. Umhüllt `gesendet` und `mailKarte`; schlägt nur vor, `E.zusagen` schaltet ab |
 | 50-betrug | `BETRUG.merkmale(text,{name,adresse})` → `[[Gewicht,Grund]]`, `BETRUG.pruefe(text,von)` spricht und zeigt das Ergebnis. Öffnet nie einen Link; Claude darf verschärfen, nicht entwarnen |
+| 50-abo | Liste `abos`, `ABO.nimm(satz)`. Der letzte Kündigungstag steht als Frist (Art Vertrag, „… kündigen“). Kein Kontozugriff; Mails nur auf Zuruf |
+| 50-los | `LOS.wann(ziel)`. Wegzeiten sagt der Nutzer (`ion.wege`), eine Verkehrsquelle gibt es nicht. Umhüllt `abschlussBefehl`: Offenes von heute nach einem Ja auf morgen |
 | 50-wowar | `WOWAR` „Wo war ich?“ und „Mach da weiter, wo ich war“. In den Apps alle zwei Minuten `arbeit.lesen`, behalten in der Liste `arbeitsstand` (nur auf dem Gerät, höchstens drei Sitzungen, geht nie an Claude); im Browser aus Chat, Projekten und Aufgaben |
 
 | 48-boerse-kern | `BKERN` Rechenwege der Börse, aus `packages/core` übernommen: Score, RSI, MACD, Schnitte, Trend, Schwankung, größter Rückgang, Beta, Modellwert, Stückzahl, Depotbuch. Rechnet nur, holt nichts. Neue Rechenwege nur mit Sollwert aus `packages/core` |
