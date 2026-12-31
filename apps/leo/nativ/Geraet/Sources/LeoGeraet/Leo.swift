@@ -7,7 +7,7 @@ import LeoKern
 public final class Leo {
     public let huelle: Huelle, freigaben: Freigaben, ablage: Ablagedienst
     public let kalender: Kalenderdienst, kontakte: Kontaktdienst, mitteiler: Mitteiler, wetter: Wetterdienst, system: Systemdienst
-    public let stimme: Stimme, ohr: Ohr, verstand: Verstanddienst, tag: Tagdienst
+    public let stimme: Stimme, ohr: Ohr, verstand: Verstanddienst, tag: Tagdienst, lage: Lagedienst, klang: Klangdienst
     let werk = Tonwerk()
     public private(set) var seite: Seite?
     private var plant: Task<Void, Never>?
@@ -32,6 +32,8 @@ public final class Leo {
         ohr = Ohr(h, werk, stimme, wache: Rufkern(teile.appending(path: "ruf.bin")))
         verstand = Verstanddienst(h, ordner: ordner)
         tag = Tagdienst(h, ablage.ablage, kalender)
+        lage = Lagedienst(h)
+        klang = Klangdienst(h)
 
         let (ohr, kalender, kontakte, mitteiler, wetter) = (self.ohr, self.kalender, self.kontakte, self.mitteiler, self.wetter)
         freigaben.nimm("mikrofon", stand: { ohr.freigabe }, frage: { await ohr.frage(); ohr.richte(); return ohr.freigabe })

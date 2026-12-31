@@ -188,7 +188,7 @@ final class Tonwerk {
 enum Tongeraete {
     /// Vorher wird das Tonsystem gar nicht erst gefragt: Jede Frage könnte die App anhalten.
     nonisolated(unsafe) static var antwortet = false
-    private static func lies<T>(_ id: AudioObjectID, _ was: AudioObjectPropertySelector, _ wo: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, _ leer: T) -> T? {
+    static func lies<T>(_ id: AudioObjectID, _ was: AudioObjectPropertySelector, _ wo: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, _ leer: T) -> T? {
         guard antwortet else { return nil }
         var a = AudioObjectPropertyAddress(mSelector: was, mScope: wo, mElement: kAudioObjectPropertyElementMain), v = leer, n = UInt32(MemoryLayout<T>.size)
         return withUnsafeMutablePointer(to: &v) { AudioObjectGetPropertyData(id, &a, 0, nil, &n, $0) } == noErr ? v : nil

@@ -19,7 +19,7 @@ internal static partial class Orte
     /// <summary>Der wirkliche Ort, auch wenn der Nutzer oder OneDrive den Ordner verlegt hat.</summary>
     public static string? Bekannt(string name)
     {
-        var id = name switch { "Downloads" => new Guid("374DE290-123F-4565-9164-39C4925E467B"), "Desktop" => new Guid("B4BFCC3A-DB2C-424C-B029-7FE99A87C641"), "Documents" => new Guid("FDD39AD0-238F-46AF-ADB4-6C85480369C7"), "Pictures" => new Guid("33E28130-4E1E-4676-835A-98395C3BC3BB"), "Music" => new Guid("4BD8D571-6D19-48D3-BE97-422220080E43"), "Videos" => new Guid("18989B1D-99B5-455B-841C-AB7C74E4DDFC"), _ => Guid.Empty };
+        var id = name switch { "Downloads" => new Guid("374DE290-123F-4565-9164-39C4925E467B"), "Desktop" => new Guid("B4BFCC3A-DB2C-424C-B029-7FE99A87C641"), "Documents" => new Guid("FDD39AD0-238F-46AF-ADB4-6C85480369C7"), "SavedGames" => new Guid("4C5C32FF-BB9D-43b0-B5B4-2D72E54EAAA4"), "Pictures" => new Guid("33E28130-4E1E-4676-835A-98395C3BC3BB"), "Music" => new Guid("4BD8D571-6D19-48D3-BE97-422220080E43"), "Videos" => new Guid("18989B1D-99B5-455B-841C-AB7C74E4DDFC"), _ => Guid.Empty };
         if (id == Guid.Empty || SHGetKnownFolderPath(id, 0, 0, out var p) != 0) return null;
         try { return Marshal.PtrToStringUni(p); } finally { Marshal.FreeCoTaskMem(p); }
     }

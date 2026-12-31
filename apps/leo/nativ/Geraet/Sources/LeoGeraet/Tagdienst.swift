@@ -71,7 +71,7 @@ public final class Tagdienst {
     }
 
     /// Nimmt gerade ein anderes Programm auf, etwa eine Videokonferenz? Apples eigene Horcher zählen nicht.
-    static var fremdesMikrofon: Bool? {
+    nonisolated static var fremdesMikrofon: Bool? {
         func lies<T>(_ id: AudioObjectID, _ was: AudioObjectPropertySelector, _ leer: T) -> T? {
             var a = AudioObjectPropertyAddress(mSelector: was, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain), v = leer, n = UInt32(MemoryLayout<T>.size)
             return withUnsafeMutablePointer(to: &v) { AudioObjectGetPropertyData(id, &a, 0, nil, &n, $0) } == noErr ? v : nil

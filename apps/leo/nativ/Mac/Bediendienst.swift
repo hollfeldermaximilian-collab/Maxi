@@ -122,11 +122,7 @@ final class Bediendienst {
     // MARK: Fenster
 
     private func ordneFenster(_ a: Wert) async throws -> Wert {
-        guard Bedienung.erlaubt else {
-            Merker.setze("gefragt.bedienung", true)
-            Bedienung.frage()
-            throw LeoFehler.nichtErlaubt("Fenster anderer Programme darf ich erst bewegen, wenn du es erlaubst: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort Leo einschalten.")
-        }
+        try Bedienung.verlange()
         let p = try Self.gemeint(a), name = p.localizedName ?? "", wohin = try a.pflicht("platz", "wohin das Fenster soll"), pid = p.processIdentifier
         let e = Bedienung.programm(pid)
         guard let f = Bedienung.teil(e, kAXFocusedWindowAttribute) ?? Bedienung.teil(e, kAXMainWindowAttribute) ?? (Bedienung.lies(e, kAXWindowsAttribute) as? [AXUIElement])?.first else { throw LeoFehler.nichtDa("\(name) hat gerade kein Fenster offen.") }
@@ -259,6 +255,13 @@ final class Bediendienst {
 
 extension Bedienung {
     static func setze(_ e: AXUIElement, _ was: String, _ w: CFTypeRef) -> Bool { AXUIElementSetAttributeValue(e, was as CFString, w) == .success }
+    /// Ohne diese Erlaubnis bewegt macOS kein fremdes Fenster. Beim ersten Mal fragt das System.
+    static func verlange() throws {
+        guard !erlaubt else { return }
+        Merker.setze("gefragt.bedienung", true)
+        frage()
+        throw LeoFehler.nichtErlaubt("Fenster anderer Programme darf ich erst bewegen, wenn du es erlaubst: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort Leo einschalten.")
+    }
     /// Lage eines Fensters, gezählt von oben links des ersten Bildschirms.
     static func rahmen(_ f: AXUIElement) -> CGRect? {
         guard let o = lies(f, kAXPositionAttribute), let g = lies(f, kAXSizeAttribute), CFGetTypeID(o) == AXValueGetTypeID(), CFGetTypeID(g) == AXValueGetTypeID() else { return nil }

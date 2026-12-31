@@ -89,6 +89,24 @@ internal static class Fremdes
         return false;
     }
 
+    /// <summary>Legt ein Fenster in diesen Rahmen.</summary>
+    /// <returns>Falsch, wenn es nur ungefähr dort liegt: Manche Programme haben eine Mindestgröße.</returns>
+    public static async Task<bool> Setze(Fremdfenster w, Feld ziel)
+    {
+        var f = w.F;
+        var alt = new Win32.Lage { Laenge = 44 };
+        Win32.GetWindowPlacement(f, ref alt);
+        if (alt.Zeige != 1) { Win32.ShowWindowAsync(f, Win32.SW_RESTORE); await Task.Delay(220); }
+        if (Win32.Rahmen(f) is not { } vor || !Win32.GetWindowRect(f, out var ganz)) throw LeoFehler.Fehler($"{w.Name} verrät nicht, wo sein Fenster liegt.");
+        // Gesetzt wird mit dem unsichtbaren Rand, gemeint ist der sichtbare Rahmen.
+        int l = vor.L - ganz.L, o = vor.O - ganz.O, r = ganz.R - vor.R, u = ganz.U - vor.U;
+        Win32.SetWindowPos(f, 0, (int)ziel.X - l, (int)ziel.Y - o, (int)ziel.B + l + r, (int)ziel.H + o + u, Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE | Win32.SWP_ASYNC);
+        await Task.Delay(180);
+        var nun = Win32.Rahmen(f) is { } n ? new Feld(n.L, n.O, n.R - n.L, n.U - n.O) : default;
+        if (nun == new Feld(vor.L, vor.O, vor.R - vor.L, vor.U - vor.O) && !nun.Ungefaehr(ziel)) throw LeoFehler.Fehler($"{w.Name} lässt sein Fenster nicht bewegen.");
+        return nun.Ungefaehr(ziel);
+    }
+
     /// <summary>Die Fenster des genannten Programms, ohne Namen das vordere.</summary>
     public static List<Fremdfenster> Gemeint(string? name)
     {
@@ -218,19 +236,10 @@ internal sealed class Programmdienst
             vorher[f] = alt;
             return fertig("gross", true);
         }
-        if (alt.Zeige != 1) { Win32.ShowWindowAsync(f, Win32.SW_RESTORE); await Task.Delay(220); }
-        if (Win32.Rahmen(f) is not { } vor || !Win32.GetWindowRect(f, out var ganz)) throw LeoFehler.Fehler($"{name} verrät nicht, wo sein Fenster liegt.");
         var frei = Screen.FromHandle(f).WorkingArea;
-        var ziel = Fensterplatz.Rahmen(platz, new(frei.X, frei.Y, frei.Width, frei.Height));
-        // Gesetzt wird mit dem unsichtbaren Rand, gemeint ist der sichtbare Rahmen.
-        int l = vor.L - ganz.L, o = vor.O - ganz.O, r = ganz.R - vor.R, u = ganz.U - vor.U;
-        Win32.SetWindowPos(f, 0, (int)ziel.X - l, (int)ziel.Y - o, (int)ziel.B + l + r, (int)ziel.H + o + u, Win32.SWP_NOZORDER | Win32.SWP_NOACTIVATE | Win32.SWP_ASYNC);
-        await Task.Delay(180);
-        var nun = Win32.Rahmen(f) is { } n ? new Feld(n.L, n.O, n.R - n.L, n.U - n.O) : default;
-        if (nun == new Feld(vor.L, vor.O, vor.R - vor.L, vor.U - vor.O) && !nun.Ungefaehr(ziel)) throw LeoFehler.Fehler($"{name} lässt sein Fenster nicht bewegen.");
+        var genau = await Fremdes.Setze(w, Fensterplatz.Rahmen(platz, new(frei.X, frei.Y, frei.Width, frei.Height)));
         vorher[f] = alt;
-        // Manche Programme haben eine Mindestgröße. Dann liegt das Fenster nur ungefähr dort.
-        return fertig(platz, nun.Ungefaehr(ziel));
+        return fertig(platz, genau);
     }
 }
 

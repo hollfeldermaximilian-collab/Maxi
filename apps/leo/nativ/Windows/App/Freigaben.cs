@@ -40,8 +40,12 @@ internal sealed class Freigaben
         bool aus(RegistryKey r, string p) { using var k = r.OpenSubKey(speicher + p); return k?.GetValue("Value") as string == "Deny"; }
         return aus(Registry.LocalMachine, was) || aus(Registry.CurrentUser, was) || aus(Registry.CurrentUser, was + @"\NonPackaged");
     }
-    /// <summary>Nimmt gerade ein anderes Programm auf, etwa eine Videokonferenz? Windows führt darüber Buch: Ohne Ende läuft es noch.</summary>
-    public static bool FremdesMikrofon()
+    /// <summary>Nimmt gerade ein anderes Programm auf, etwa eine Videokonferenz?</summary>
+    public static bool FremdesMikrofon() => InBenutzung("microphone", []);
+    /// <summary>Benutzt gerade ein anderes Programm die Kamera? Leos eigene Seite sieht durch den Browserkern von Windows, der zählt darum nicht.</summary>
+    public static bool FremdeKamera() => InBenutzung("webcam", ["msedgewebview2.exe"]);
+    /// <summary>Windows führt darüber Buch: Ohne Ende läuft es noch.</summary>
+    private static bool InBenutzung(string was, string[] ohne)
     {
         var ich = Orte.Programm.Replace('\\', '#');
         bool laeuft(string p, bool eigene)
@@ -49,13 +53,13 @@ internal sealed class Freigaben
             using var k = Registry.CurrentUser.OpenSubKey(speicher + p);
             foreach (var n in k?.GetSubKeyNames() ?? [])
             {
-                if (n == "NonPackaged" || eigene && n.Equals(ich, StringComparison.OrdinalIgnoreCase)) continue;
+                if (n == "NonPackaged" || eigene && (n.Equals(ich, StringComparison.OrdinalIgnoreCase) || ohne.Any(o => n.EndsWith('#' + o, StringComparison.OrdinalIgnoreCase)))) continue;
                 using var u = k!.OpenSubKey(n);
                 if (u?.GetValue("LastUsedTimeStart") is long and > 0 && u.GetValue("LastUsedTimeStop") is 0L) return true;
             }
             return false;
         }
-        return laeuft("microphone", false) || laeuft(@"microphone\NonPackaged", true);
+        return laeuft(was, false) || laeuft(was + @"\NonPackaged", true);
     }
 
     /// <summary>Öffnet die Windows-Einstellungen an der passenden Stelle.</summary>
