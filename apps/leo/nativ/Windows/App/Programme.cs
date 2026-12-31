@@ -152,11 +152,12 @@ internal sealed class Programmdienst
 
     // ---- Installierte Programme
 
-    internal sealed record Eintrag(string[] Namen, string Kennung);
+    /// <param name="Ziel">die Programmdatei hinter der Verknüpfung, nur auf Wunsch gelesen</param>
+    internal sealed record Eintrag(string[] Namen, string Kennung, string? Ziel = null);
     private (DateTime Zeit, List<Eintrag> Liste)? bekannt;
 
     /// <summary>Alles, was das Startmenü kennt, auch Apps aus dem Store.</summary>
-    internal static Task<List<Eintrag>> Lies() => Nebenbei.Tu(() =>
+    internal static Task<List<Eintrag>> Lies(bool ziele = false) => Nebenbei.Tu(() =>
     {
         List<Eintrag> l = [];
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application") ?? throw LeoFehler.NichtDa("Das Startmenü ist gerade nicht lesbar."))!;
@@ -166,7 +167,7 @@ internal sealed class Programmdienst
             // Links ins Netz, Hilfen und Deinstallationen sind keine Programme.
             if (name.Length == 0 || kennung.Contains("://") || Namenssuche.Woerter(name).Any(w => w is "deinstallieren" or "uninstall" or "uninstaller" or "readme" or "hilfe" or "website")) continue;
             var datei = kennung.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(kennung) : null;
-            l.Add(new(datei is null || datei.Equals(name, StringComparison.OrdinalIgnoreCase) ? [name] : [name, datei], kennung));
+            l.Add(new(datei is null || datei.Equals(name, StringComparison.OrdinalIgnoreCase) ? [name] : [name, datei], kennung, ziele ? i.ExtendedProperty("System.Link.TargetParsingPath") as string : null));
         }
         return l;
     });
