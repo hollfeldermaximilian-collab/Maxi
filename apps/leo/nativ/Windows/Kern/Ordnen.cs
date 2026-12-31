@@ -128,6 +128,22 @@ public sealed record Plan(string Ordner, IReadOnlyList<Ordnen.Zug> Zuege, IReadO
     /// <summary>Zielordner mit Anzahl, der größte zuerst.</summary>
     public IReadOnlyList<(string Name, int Zahl, string[] Beispiele)> Gruppen =>
         [.. Zuege.GroupBy(z => Path.GetFileName(Path.GetDirectoryName(z.Nach)) ?? "").Select(g => (g.Key, g.Count(), g.Take(3).Select(z => Path.GetFileName(z.Von)).ToArray())).OrderByDescending(g => g.Item2).ThenBy(g => g.Key, StringComparer.CurrentCulture)];
+    /// <summary>Zwei Pläne mit derselben Kennung täten genau dasselbe. Daran hängt das Ja: Weicht sie ab, wird neu gefragt.</summary>
+    public string Kennung
+    {
+        get
+        {
+            var h = 0xcbf29ce484222325UL;
+            foreach (var b in System.Text.Encoding.UTF8.GetBytes((Papierkorb ? "korb" : "zug") + "\n" + string.Join("\n", Zuege.Select(z => z.Von + "\0" + z.Nach)))) h = unchecked((h ^ b) * 0x100000001b3UL);
+            return $"{Zuege.Count}-{h:x}";
+        }
+    }
+    /// <summary>Für die Anzeige: welche Datei woher wohin käme. Nur Namen, keine Pfade.</summary>
+    public IReadOnlyList<(string Name, string Quelle, string Ziel)> Zeigbar(int hoechstens = 2000)
+    {
+        static string ordnerVon(string p) => Path.GetFileName(Path.GetDirectoryName(p)) ?? "";
+        return [.. Zuege.Take(hoechstens).Select(z => (Path.GetFileName(z.Von), ordnerVon(z.Von), Papierkorb ? "Papierkorb" : ordnerVon(z.Nach)))];
+    }
     /// <summary>Zum Vorlesen, ohne Ja oder Nein.</summary>
     public string Satz
     {
@@ -198,6 +214,12 @@ public sealed class Ordnungswerk(string tagebuch, Func<string, string> papierkor
         return (getan.Count, fehl);
     }
 
+    /// <summary>Sieht nach dem Ausführen oder Zurücknehmen auf der Platte nach, statt den eigenen Zählern zu glauben: Liegt die Datei am neuen Ort und nicht mehr am alten?</summary>
+    public static bool[] LiegtDort(Plan p) => [.. p.Zuege.Select(z => p.Papierkorb ? !File.Exists(z.Von)
+        // Nur groß und klein geändert: Beide Namen meinen dieselbe Datei, also zählt, wie sie wirklich heißt.
+        : Gleich(z) ? Path.GetDirectoryName(z.Nach) is { } o && Directory.Exists(o) && new DirectoryInfo(o).EnumerateFiles().Any(f => f.Name == Path.GetFileName(z.Nach))
+        : File.Exists(z.Nach) && !File.Exists(z.Von))];
+
     /// <summary>Nimmt den letzten Lauf zurück. Liegt am alten Platz inzwischen etwas anderes, bleibt die Datei, wo sie ist.</summary>
     public (int Getan, int Geblieben) NimmZurueck()
     {
@@ -235,6 +257,27 @@ public static class Ordnerwahl
     {
         var w = Namenssuche.Woerter(t).ToHashSet();
         return w.Overlaps(["downloads", "download", "heruntergeladenes", "ladeordner"]) ? "Downloads" : w.Overlaps(["schreibtisch", "desktop"]) ? "Desktop" : w.Overlaps(["dokumente", "documents", "dokumentenordner"]) ? "Documents" : null;
+    }
+    /// <summary>Ein eigener Ordner beim Namen genannt, etwa „Urlaub“: gesucht in den großen Ordnern und eine Ebene darunter. Mehrere Treffer heißt: nachfragen, nicht raten.</summary>
+    public static List<string> Finde(string gesagt, string zuhause, IEnumerable<string>? eigene = null)
+    {
+        string[] egal = ["ordner", "der", "die", "das", "den", "dem", "mein", "meine", "meinen", "meinem"], wo = [.. eigene ?? []];
+        var q = string.Join(' ', Namenssuche.Woerter(gesagt).Where(w => !egal.Contains(w)));
+        if (q.Length == 0) return [];
+        IEnumerable<string> unter(string o)
+        {
+            try { return [.. new DirectoryInfo(o).EnumerateDirectories().Where(d => !d.Attributes.HasFlag(FileAttributes.ReparsePoint) && !d.Attributes.HasFlag(FileAttributes.Hidden) && Erlaubt(d.FullName, zuhause, wo)).Select(d => d.FullName)]; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
+        }
+        bool heisst(string o) => string.Join(' ', Namenssuche.Woerter(Path.GetFileName(o))) == q;
+        List<string> t = [];
+        foreach (var o in unter(zuhause).Concat(wo.Where(Directory.Exists)).Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal))
+        {
+            if (heisst(o)) t.Add(o);
+            t.AddRange(unter(o).Where(heisst));
+        }
+        t.Sort(StringComparer.Ordinal);
+        return t;
     }
     /// <summary>Nur eigene Ordner, nie Programmdaten, nie Verborgenes, nie das ganze Benutzerverzeichnis.</summary>
     /// <param name="eigene">Ordner des Nutzers, die woanders liegen, etwa Downloads auf einem zweiten Laufwerk.</param>

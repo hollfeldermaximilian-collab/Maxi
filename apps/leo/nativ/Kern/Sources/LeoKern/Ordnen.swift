@@ -144,6 +144,17 @@ public struct Plan: Equatable, Sendable {
         Dictionary(grouping: zuege) { (($0.nach as NSString).deletingLastPathComponent as NSString).lastPathComponent }
             .map { ($0.key, $0.value.count, $0.value.prefix(3).map { ($0.von as NSString).lastPathComponent }) }.sorted { ($1.1, $0.0) < ($0.1, $1.0) }
     }
+    /// Zwei Pläne mit derselben Kennung täten genau dasselbe. Daran hängt das Ja: Weicht sie ab, wird neu gefragt.
+    public var kennung: String {
+        var h: UInt64 = 0xcbf2_9ce4_8422_2325
+        for b in ((papierkorb ? "korb" : "zug") + "\n" + zuege.map { $0.von + "\u{0}" + $0.nach }.joined(separator: "\n")).utf8 { h = (h ^ UInt64(b)) &* 0x100_0000_01b3 }
+        return "\(zuege.count)-" + String(h, radix: 16)
+    }
+    /// Für die Anzeige: welche Datei woher wohin käme. Nur Namen, keine Pfade.
+    public func zeigbar(_ hoechstens: Int = 2000) -> [(name: String, quelle: String, ziel: String)] {
+        func ordnerVon(_ p: String) -> String { ((p as NSString).deletingLastPathComponent as NSString).lastPathComponent }
+        return zuege.prefix(hoechstens).map { (($0.von as NSString).lastPathComponent, ordnerVon($0.von), papierkorb ? "Papierkorb" : ordnerVon($0.nach)) }
+    }
     /// Zum Vorlesen, ohne Ja oder Nein.
     public var satz: String {
         if let worte { return worte }
@@ -210,6 +221,16 @@ public final class Ordnungswerk {
         return (lauf.zuege.count, fehl)
     }
 
+    /// Sieht nach dem Ausführen oder Zurücknehmen auf der Platte nach, statt den eigenen Zählern zu glauben: Liegt die Datei am neuen Ort und nicht mehr am alten?
+    public func liegtDort(_ p: Plan) -> [Bool] {
+        p.zuege.map { z in
+            if p.papierkorb { return !da(z.von) }
+            // Nur groß und klein geändert: Beide Namen meinen dieselbe Datei, also zählt, wie sie wirklich heißt.
+            if z.von.lowercased() == z.nach.lowercased() { return ((try? fm.contentsOfDirectory(atPath: (z.nach as NSString).deletingLastPathComponent)) ?? []).contains((z.nach as NSString).lastPathComponent) }
+            return da(z.nach) && !da(z.von)
+        }
+    }
+
     public var laesstSichZuruecknehmen: Int { (try? hole())?.zuege.count ?? 0 }
     /// Nimmt den letzten Lauf zurück. Liegt am alten Platz inzwischen etwas anderes, bleibt die Datei, wo sie ist.
     public func nimmZurueck() throws -> (getan: Int, geblieben: Int) {
@@ -241,6 +262,20 @@ public enum Ordnerwahl {
         let w = Set(Namenssuche.woerter(t))
         for (n, l) in [("Downloads", ["downloads", "download", "heruntergeladenes", "ladeordner"]), ("Desktop", ["schreibtisch", "desktop"]), ("Documents", ["dokumente", "documents", "dokumentenordner"])] where !w.isDisjoint(with: l) { return n }
         return nil
+    }
+    /// Ein eigener Ordner beim Namen genannt, etwa „Urlaub“: gesucht in den großen Ordnern und eine Ebene darunter. Mehrere Treffer heißt: nachfragen, nicht raten.
+    public static func finde(_ gesagt: String, zuhause: String, fm: FileManager = .default) -> [String] {
+        let q = Namenssuche.woerter(gesagt).filter { !["ordner", "der", "die", "das", "den", "dem", "mein", "meine", "meinen", "meinem"].contains($0) }.joined(separator: " ")
+        guard !q.isEmpty else { return [] }
+        func unter(_ o: String) -> [String] {
+            ((try? fm.contentsOfDirectory(atPath: o)) ?? []).map { o + "/" + $0 }.filter { var d: ObjCBool = false; return erlaubt($0, zuhause: zuhause) && fm.fileExists(atPath: $0, isDirectory: &d) && d.boolValue && (try? fm.destinationOfSymbolicLink(atPath: $0)) == nil }
+        }
+        var treffer: [String] = []
+        for o in unter(zuhause) {
+            if Namenssuche.woerter((o as NSString).lastPathComponent).joined(separator: " ") == q { treffer.append(o) }
+            for k in unter(o) where Namenssuche.woerter((k as NSString).lastPathComponent).joined(separator: " ") == q { treffer.append(k) }
+        }
+        return treffer.sorted()
     }
     /// Nur eigene Ordner, nie die Bibliothek, nie Verborgenes, nie das ganze Benutzerverzeichnis.
     public static func erlaubt(_ pfad: String, zuhause: String) -> Bool {

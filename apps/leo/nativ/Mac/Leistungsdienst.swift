@@ -62,7 +62,25 @@ final class Leistungsdienst {
     private func stand() async throws -> Wert {
         let seit: Wert? = an.map { .zahl(($0.timeIntervalSince1970 * 1000).rounded()) }, spiel: Wert? = spiele.laeuft.map { .text($0.name) }
         let (ram, zahl, platten) = try await Abseits.tu { (Self.speicher(), Self.vorgaenge().count, Self.laufwerke()) }
-        return .aus(["an": .ja(an != nil), "seit": seit, "spiel": spiel, "wach": .ja(wach != nil), "sparsam": .ja(ProcessInfo.processInfo.isLowPowerModeEnabled), "ram": ram, "prozesse": .zahl(Double(zahl)), "laufwerke": .liste(platten)])
+        // Was einen Mac wirklich ausbremst: Hitze (0 kühl bis 3 kritisch), Speicherdruck (1 ruhig, 2 erhöht, 4 kritisch) und Ausgelagertes. Wenig „frei“ allein heißt bei macOS nichts.
+        let waerme: Wert = .zahl(Double(ProcessInfo.processInfo.thermalState.rawValue))
+        let druck: Wert? = Self.kernwert("kern.memorystatus_vm_pressure_level", Int32(0)).map { Wert.zahl(Double($0)) }
+        let ausgelagert: Wert? = Self.kernwert("vm.swapusage", xsw_usage()).map { Wert.zahl(Double($0.xsu_used)) }
+        let laeuft: Wert? = Self.kernwert("kern.boottime", timeval()).map { Wert.zahl((Date().timeIntervalSince1970 - Double($0.tv_sec)).rounded()) }
+        return .aus(["an": .ja(an != nil), "seit": seit, "spiel": spiel, "wach": .ja(wach != nil), "sparsam": .ja(ProcessInfo.processInfo.isLowPowerModeEnabled), "ram": ram, "prozesse": .zahl(Double(zahl)), "laufwerke": .liste(platten),
+            "waerme": waerme, "druck": druck, "ausgelagert": ausgelagert, "laeuft": laeuft])
+    }
+    nonisolated private static func kernwert<T>(_ name: String, _ leer: T) -> T? {
+        var w = leer, n = MemoryLayout<T>.size
+        return sysctlbyname(name, &w, &n, nil, 0) == 0 && n == MemoryLayout<T>.size ? w : nil
+    }
+    /// Rechenzeit aller Kerne seit dem Start: gearbeitet und insgesamt.
+    nonisolated private static func takte() -> (arbeit: Double, ganz: Double)? {
+        var s = host_cpu_load_info(), n = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.stride / MemoryLayout<integer_t>.stride)
+        let r = withUnsafeMutablePointer(to: &s) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, $0, &n) } }
+        guard r == KERN_SUCCESS else { return nil }
+        let arbeit = Double(s.cpu_ticks.0) + Double(s.cpu_ticks.1) + Double(s.cpu_ticks.3)
+        return (arbeit, arbeit + Double(s.cpu_ticks.2))
     }
     /// Frei ist, was macOS sofort hergeben kann, also auch der Zwischenspeicher für Dateien.
     nonisolated private static func speicher() -> Wert? {
@@ -100,7 +118,7 @@ final class Leistungsdienst {
         return r
     }
     private func programme() async throws -> Wert {
-        let alt = try await Abseits.tu { Self.vorgaenge() }, beginn = Date()
+        let alt = try await Abseits.tu { Self.vorgaenge() }, beginn = Date(), takt0 = Self.takte()
         try await Task.sleep(for: .milliseconds(800))
         let neu = try await Abseits.tu { Self.vorgaenge() }, sekunden = max(0.1, -beginn.timeIntervalSinceNow), kerne = Double(ProcessInfo.processInfo.activeProcessorCount), spiel = spiele.laeuft
         var liste: [String: NSRunningApplication] = [:], l: [(ram: Double, wert: Wert)] = []
@@ -114,7 +132,17 @@ final class Leistungsdienst {
             l.append((ram, .aus(["id": .text(k), "name": .text(p.localizedName ?? k), "ram": .zahl(ram), "cpu": .zahl((zeit / sekunden / kerne * 1000).rounded() / 10), "fenster": 1, "sperre": grund, "rolle": Self.rolle(k)])))
         }
         offen = (UUID().uuidString, liste)
-        return ["stand": .text(offen.id), "programme": .liste(l.sorted { $0.ram > $1.ram }.map(\.wert)), "dahinter": []]
+        // Auch ohne Fenster kann etwas bremsen, etwa das Einordnen der Fotos. Vorgänge des Systems selbst gibt macOS nicht preis; in der Gesamtlast stecken sie mit drin.
+        let orte = liste.values.compactMap { $0.bundleURL?.path }
+        var dahinter: [(ram: Double, wert: Wert)] = []
+        for (nr, v) in neu where nr != ProcessInfo.processInfo.processIdentifier && !orte.contains(where: { Spielfund.drin($0, v.pfad) }) {
+            let anteil = max(0, v.zeit - (alt[nr]?.zeit ?? v.zeit)) / sekunden / kerne * 100
+            guard anteil >= 5 || v.speicher > 400_000_000 else { continue }
+            dahinter.append((v.speicher, .aus(["name": .text((v.pfad as NSString).lastPathComponent), "ram": .zahl(v.speicher), "cpu": .zahl((anteil * 10).rounded() / 10)])))
+        }
+        var last: Wert?
+        if let a = takt0, let b = Self.takte(), b.ganz > a.ganz { last = .zahl(((b.arbeit - a.arbeit) / (b.ganz - a.ganz) * 100).rounded()) }
+        return .aus(["stand": .text(offen.id), "programme": .liste(l.sorted { $0.ram > $1.ram }.map(\.wert)), "dahinter": .liste(dahinter.sorted { $0.ram > $1.ram }.prefix(6).map(\.wert)), "last": last])
     }
     /// Was beim Spielen vermutlich gebraucht wird. Das wird gezeigt, aber nicht vorgeschlagen.
     private static func rolle(_ k: String) -> Wert? {
