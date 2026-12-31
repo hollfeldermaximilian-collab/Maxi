@@ -1,0 +1,26 @@
+# Kurzer Versuch auf einem echten Mac: An welcher Stelle verlieren die Punkte eines Hologramms ihre Zahlen?
+name: Leo-Labor
+on:
+  push:
+    paths: ["apps/leo/labor/**", ".github/workflows/leo-labor.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  rechnen:
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26-intel, macos-15-intel, macos-26]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with:
+          name: leo-auge
+          run-id: 52936408764
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/beilage
+      - run: apps/leo/labor/rechnen/los.sh "$RUNNER_TEMP/beilage/auge"
