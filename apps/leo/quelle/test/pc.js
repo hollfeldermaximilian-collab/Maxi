@@ -27,7 +27,7 @@ const T = {
     const v = await an(() => __ion.verbindungsListe()), von = id => v.find(e => e.id === id);
     ok('Kalender, Kontakte und Mail: ehrlich, dass es nicht geht', ['kalender', 'kontakte', 'mail'].every(i => von(i)?.stand === 'fehlt' && /auf dem PC nicht/i.test(von(i).text)), v.slice(0, 6)); ok('WhatsApp ja, SMS nicht genannt', von('nachrichten')?.name === 'WhatsApp' && von('nachrichten').stand === 'app');
     const w = await an(() => JSON.stringify(__ion.werkzeuge().map(w => [w.name, w.description, w.inputSchema]))); ok('Werkzeuge ohne FaceTime, SMS und Kurzbefehl', !/facetime|"sms"|oder SMS|"kurzbefehl"|Kurzbefehl starten/.test(w) && /programm_schliessen/.test(w), w.match(/.{60}(?:facetime|"sms"|oder SMS|"kurzbefehl"|Kurzbefehl starten).{20}/)?.[0]);
-    const a = await sag('Schalte dich stumm'); ok('Stumm ohne Worte vom Mac', a.length > 10 && !FREMD.test(a), a); ok('keine Fehler', !p.fehler.length, p.fehler)
+    const a = await sag('Schalte mich stumm'); ok('Stumm ohne Worte vom Mac', a.length > 10 && !FREMD.test(a), a); ok('keine Fehler', !p.fehler.length, p.fehler)
   },
   async wege() {
     await neu(); await an(() => __ion.kontakte.setze({ name: 'Petra Beispiel', spitz: '', nummer: '+49 171 5550114' })); const rufe = n => an(n => huelleRufe.filter(r => r[0] === n).map(r => r[1]), n);

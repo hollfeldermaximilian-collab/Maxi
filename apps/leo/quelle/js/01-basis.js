@@ -22,7 +22,7 @@ const TECHNIK=/^(?:kehlmass|kehlprobe|augstufe|klicktempo|takt|punkte|ohnegl|ger
 const merkerWeg=()=>{try{for(const k of Object.keys(localStorage)){const m=k.match(/^(ion|orion|jarvis)\.(.+)$/);if(m&&!(m[1]==='ion'&&TECHNIK.test(m[2])))localStorage.removeItem(k)}}catch{}};
 /* Beim Schließen schreibt manches noch einmal. Deshalb wird nach dem Löschen beim nächsten Öffnen nachgewischt. */
 if(lies('weg',0))merkerWeg();
-const GRUND={name:'',anrede:'',duzen:true,ort:'',wa:'',stimme:'rounded',tempo:1,tiefe:.75,vorlesen:true,lautheit:1,toene:true,laenge:'kurz',humor:'trocken',modus:'normal',pause:false,rufwort:false,rufgruss:true,gehoer:'',tagesbericht:'vorlesen'},E={...GRUND,...lies('einst',lies('einstellungen2',{}))};
+const GRUND={name:'',anrede:'',duzen:true,ort:'',wa:'',stimme:'rounded',tempo:1,tiefe:.75,lautheit:1,toene:true,laenge:'kurz',humor:'trocken',modus:'normal',pause:false,rufwort:false,rufgruss:true,gehoer:'',tagesbericht:'vorlesen'},E={...GRUND,...lies('einst',lies('einstellungen2',{}))};
 const MGRUND={fristen:true,rechnungen:true,konflikte:true,gesundheit:true,begruessung:true,akku:true,vorschlag:true,server:false,tiktok:false,instagram:false};E.m={...MGRUND,...E.m};
 /* Was zur Person gehört, liegt im Konto und gilt auf jedem Gerät. Ton, Rufwort, Modus und Abrufe, die etwas kosten, bleiben am Gerät. */
 /* L.E.O. duzt. Früher waren „Sie“ und „Sir“ voreingestellt, ohne dass sie jemand gewählt hätte: Das wird einmal umgestellt, danach gilt, was gewählt wird. Wer sich mit Herr, Frau oder einem Titel ansprechen lässt, bleibt beim Sie. */

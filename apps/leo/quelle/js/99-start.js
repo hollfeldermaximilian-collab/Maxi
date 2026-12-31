@@ -5,7 +5,7 @@ const auf=(i,f,e='click')=>$(i).addEventListener(e,f);
 for(const i of['stumm','kstumm'])auf(i,()=>{michStumm(!istStumm(),1);ohrZeile()});auf('kgross',()=>formSetzen('gross',1));
 auf('sprich',anruf);auf('bmikro',anruf);auf('insel',()=>inselTun?.());
 auf('kern',e=>{if(HOLO.gezogen)return;if(e.detail)welle();taste(true)});
-auf('e-vorlesen',()=>{if(E.vorlesen)ttsNein=false;else{const r=rede;mundZu();if(B.z==='spricht'){setz('ruhe');r&&nachRede(nr)}}zeigLaut();toast(E.vorlesen?'Ich spreche.':'Ich antworte schriftlich.')},'change');auf('e-lautheit',()=>{mundLeise(false);probe()},'change');
+auf('e-lautheit',()=>{mundLeise(false);probe()},'change');
 auf('tippen',()=>tippe(true));auf('foto',()=>$('datei').click());auf('datei',e=>{bildDatei=e.target.files[0]||null;e.target.value='';if(!bildDatei)return;FOTOS.nimm(bildDatei);tat();if(ohrDa()&&!('k'in B)){getippt=false;setzFrei(true);frage('')}else{tippe(true);toast('Bild beigefügt. '+ds('Ihre','Deine')+' Frage dazu?')}},'change');
 auf('zu',fensterZu);auf('decke',fensterZu);auf('rueck',()=>blatt('Einstellungen'));
 for(const b of document.querySelectorAll('.hand'))b.addEventListener('click',()=>{const f=b.nextElementSibling;f.hidden=!f.hidden;b.setAttribute('aria-expanded',String(!f.hidden));if(!f.hidden)f.querySelector('input,select')?.focus()});
@@ -17,7 +17,7 @@ form('mform',()=>{if(!nötig('mtext'))return false;const id=$('mform').dataset.i
 form('rform',()=>{if(!nötig('rtext'))return false;const a=$('rart').value;routinen.setze({text:$('rtext').value.trim(),zeit:$('rzeit').value||'07:00',tage:$('rtage').value,...(a?{art:a}:{})})});
 $('fart').append(...Object.keys(ARTEN).map(a=>el('option',{text:a})));$('rtage').append(...Object.entries(RTAGE).map(([v,t])=>el('option',{value:v,text:t})));
 auf('export',exportiere);auf('chatweg',chatLeeren);auf('allesweg',()=>toast('Alles unwiderruflich löschen?','Löschen',async()=>{const nein=await BESITZ.schutz('loeschen');if(nein)return toast(nein);allesWeg();neuesGespraech();toast('Gelöscht')}));
-$('tagfeld').hidden=!('tagesbericht'in E);const FELDER=['vorlesen','lautheit','name','anrede','ort','wa','tempo','tiefe','toene','laenge','humorzahl','duzen','rufgruss','alter','land','umstaende','interessen','ton',...('tagesbericht'in E?['tagesbericht']:[])];
+$('tagfeld').hidden=!('tagesbericht'in E);const FELDER=['lautheit','name','anrede','ort','wa','tempo','tiefe','toene','laenge','humorzahl','duzen','rufgruss','alter','land','umstaende','interessen','ton',...('tagesbericht'in E?['tagesbericht']:[])];
 for(const k of[...FELDER,'stimme']){const e=$('e-'+k);if(e.type==='checkbox')e.checked=E[k];else e.value=E[k];e.addEventListener('change',()=>{E[k]=e.type==='checkbox'?e.checked:e.type==='range'?+e.value:k==='wa'?norm(e.value):e.value.trim();sichere();if(/stimme|tempo|tiefe/.test(k)){tiefeZeig();probe()}if(k==='toene')klang(...TON.fertig)})}
 /* Was über die Tastatur diktiert ist, geht nach kurzer Pause von selbst ab: am Stück eingesetzte Wörter ohne echten Tastendruck. Getipptes wartet auf „Senden“. */
 {const f=SEITE.feld;let u=0,echt=0,tasten=0,d=false;const neu=()=>{clearTimeout(u);d=false;tasten=0};
@@ -30,7 +30,7 @@ auf('e-hier',()=>{E.gehoer=$('e-hier').checked?'hier':'';sichere();zeigSysteme()
 for(const c of document.querySelectorAll('[data-m]')){c.closest('label').hidden=!(c.dataset.m in E.m);c.checked=!!E.m[c.dataset.m];c.addEventListener('change',()=>{const k=c.dataset.m,an=()=>{E.m[k]=c.checked;leg('einst',E);notiere(`Mitteilungen ${k}: ${c.checked?'ein':'aus'}`);if(c.checked){fristenMelden();akkuMelden();if(STAND[k])standHolen(k,true).then(()=>toast('Eingeschaltet. Erste Meldung liegt bereit.'),e=>toast(e.message))}};if(c.checked&&/tiktok|instagram/.test(k)&&!E.credits){c.checked=false;toast('Jeder Abruf kostet 5 vidIQ-Credits.','Einverstanden',()=>{E.credits=true;c.checked=true;an()})}else an()})}
 /* Einstellungen, die per Stimme geändert wurden, auch in den Feldern zeigen */
 const felderNach=()=>{for(const k of FELDER){const e=$('e-'+k);if(document.activeElement===e)continue;if(e.type==='checkbox')e.checked=E[k];else e.value=E[k]}$('e-rufwort').checked=E.rufwort;$('ruffeld').hidden=!erkennung()||MOBIL||diktatLauf();gehoerFeld();for(const c of document.querySelectorAll('[data-m]'))c.checked=!!E.m[c.dataset.m]};
-einstNeu=()=>{zeigLaut();stimmwahl();felderNach();zeigAlles()};
+einstNeu=()=>{stimmwahl();felderNach();zeigAlles()};
 new MutationObserver(()=>{if(offenT())felderNach()}).observe(document.body,{attributes:true,attributeFilter:['data-b','data-w']});
 
 /* Das Fenster lässt sich am Kopf verschieben, ist das Programm schmal, zieht man es nach unten weg. */
@@ -43,7 +43,7 @@ if(!ruhig&&self.ResizeObserver){const m=document.querySelector('main');let o=0,b
 addEventListener('online',zeigSysteme);addEventListener('offline',zeigSysteme);self.speechSynthesis?.addEventListener?.('voiceschanged',stimmwahl);
 
 /* Start */
-Object.values(LISTEN).forEach(l=>l.start());zeigLaut();stimmwahl();knopf();zeigListen();setz('ruhe');mass();zeichne();insel();if(!ruhig)requestAnimationFrame(lauf);
+Object.values(LISTEN).forEach(l=>l.start());stimmwahl();knopf();zeigListen();setz('ruhe');mass();zeichne();insel();if(!ruhig)requestAnimationFrame(lauf);
 konto.then(zeigAlles);setInterval(tick,1000);tick();
 /* nach der Freigabe lädt die Seite neu: dann sagen, wie es weitergeht */
 if(Date.now()-lies('mikfrage',0)<12e4)melde('Das Mikrofon ist frei. Anklicken und sprechen.');

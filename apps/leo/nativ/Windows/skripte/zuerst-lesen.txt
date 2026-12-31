@@ -18,7 +18,7 @@ API-Schlüssel) und dein Lied zum Hochfahren. Jede lässt sich überspringen. St
 L.E.O. lädt nichts von selbst nach.
 
 Dich stumm schalten: auf „Stumm“ klicken oder aus jedem Programm heraus Strg + Alt + Umschalt + Leertaste. L.E.O. hört dann nichts mehr, bis
-du es aufhebst. „Stumm“ steht auch im Infobereich neben der Uhr.
+du es aufhebst. „Stumm“ steht auch im Infobereich neben der Uhr. L.E.O. selbst redet weiter, „Stopp“ unterbricht ihn.
 
 Auf jedem Bildschirm läuft hinter den Symbolen ein eigenes bewegtes Motiv. „Wechsle den Hintergrund“ tauscht die Motive, „Hintergrund aus“
 schaltet sie ab, dann ist dein eigenes Bild wieder da. Beides steht auch in den Einstellungen.

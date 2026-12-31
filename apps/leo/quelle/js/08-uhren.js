@@ -219,7 +219,7 @@ async function tagesbericht({laut=true}={}){const{text,wetter:w}=await tagesText
  ansage(t,o?ortAntwort:null,true);bild();return t}
 let berichtLauf=null;
 function tagBeginnt({leise}={}){if(auftaktDran(leise))return auftaktStart();if(auftaktOffen())return AUF.start||Promise.resolve();if(E.tagesbericht==='aus'||E.pause)return Promise.resolve();return berichtLauf??=Promise.all([mitteilungen,fristen,aufgaben,erinnerungen].map(l=>l.fertig)).then(()=>binnen(kalLauf,3e3)).then(()=>{if(berichtDa())return;
- const still=leise||E.tagesbericht!=='vorlesen'||!E.vorlesen||E.modus==='schlaf'||typeof istStumm==='function'&&istStumm()||belegt(jetzt(),new Date(Date.now()+6e4)).length>0;return tagesbericht({laut:!still})}).finally(()=>berichtLauf=null)}
+ const still=leise||E.tagesbericht!=='vorlesen'||E.modus==='schlaf'||typeof istStumm==='function'&&istStumm()||belegt(jetzt(),new Date(Date.now()+6e4)).length>0;return tagesbericht({laut:!still})}).finally(()=>berichtLauf=null)}
 /* was in den nächsten zwei Stunden ansteht oder neu ist, in einem Satz */
 function kurzLage(){const n=eintraege(jetzt(),new Date(Date.now()+72e5)).find(e=>e.zeit&&e.art==='Termin'),m=mitteilungen.items.filter(v=>v.neu).length;return n?`${mitZeit(n)} steht als Nächstes an.`:m?m===1?'Eine Mitteilung ist neu.':`${m} Mitteilungen sind neu.`:''}
 /* nach längerer Abwesenheit kurz melden, mehr nicht */
