@@ -97,13 +97,13 @@ public final class Ohr {
     public var erlaubt: Bool { Tonwerk.mikrofonErlaubt && Erkennung.stand != .denied && Erkennung.stand != .restricted }
     /// `offen`, solange eine der beiden Fragen noch aussteht.
     public var freigabe: String {
-        let m = AVAudioApplication.shared.recordPermission
-        if m == .undetermined || m == .granted && Erkennung.stand == .notDetermined { return "offen" }
+        let m = Tonwerk.mikrofonrecht
+        if m == .notDetermined || m == .authorized && Erkennung.stand == .notDetermined { return "offen" }
         return erlaubt ? "erlaubt" : "abgelehnt"
     }
     /// Fragt nur, was noch nie gefragt wurde.
     public func frage() async {
-        if AVAudioApplication.shared.recordPermission == .undetermined { _ = await AVAudioApplication.requestRecordPermission() }
+        if Tonwerk.mikrofonrecht == .notDetermined { _ = await AVCaptureDevice.requestAccess(for: .audio) }
         if Tonwerk.mikrofonErlaubt, Erkennung.stand == .notDetermined { _ = await Erkennung.frage() }
     }
     /// Bekommt die Seite gerade alles zu hören?

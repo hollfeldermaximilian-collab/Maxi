@@ -91,7 +91,9 @@ final class Tonwerk {
         await withCheckedContinuation { wartende.append($0) }
     }
 
-    static var mikrofonErlaubt: Bool { AVAudioApplication.shared.recordPermission == .granted }
+    /// Gefragt wird die Kamera- und Mikrofonverwaltung des Systems. `AVAudioApplication` weiß dasselbe, fragt dafür aber den Tondienst, und der kann die App anhalten.
+    static var mikrofonrecht: AVAuthorizationStatus { AVCaptureDevice.authorizationStatus(for: .audio) }
+    static var mikrofonErlaubt: Bool { mikrofonrecht == .authorized }
     var laeuft: Bool { motor?.isRunning == true }
     var mikrofonOffen: Bool { laeuft && (lage == .lauschen || lage == .gespraech) }
 
