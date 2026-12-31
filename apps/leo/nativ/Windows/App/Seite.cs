@@ -24,7 +24,8 @@ internal sealed class Seite
     public static async Task<CoreWebView2Environment> Umgebung()
     {
         // Leo spricht ohne Klick, und seine Uhren gehen weiter, wenn kein Fenster zu sehen ist.
-        var o = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-features=IntensiveWakeUpThrottling,CalculateNativeWinOcclusion", "de-DE") { AreBrowserExtensionsEnabled = false };
+        // Er lebt von Bewegung und fährt bei jedem Öffnen hoch, auch wenn Windows seine eigenen Effekte abgeschaltet hat, wie auf vielen Spielerechnern. Wer es ruhig mag, schaltet den Auftakt in den Einstellungen aus.
+        var o = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --force-prefers-no-reduced-motion --disable-features=IntensiveWakeUpThrottling,CalculateNativeWinOcclusion", "de-DE") { AreBrowserExtensionsEnabled = false };
         try { return await CoreWebView2Environment.CreateAsync(null, Path.Combine(Orte.Eigene, "Browser"), o); }
         catch (WebView2RuntimeNotFoundException) { throw LeoFehler.NichtDa("Windows fehlt hier ein Baustein: die „WebView2-Runtime“ von Microsoft. Sie ist kostenlos und auf neueren Rechnern schon dabei."); }
     }
