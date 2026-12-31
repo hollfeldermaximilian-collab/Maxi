@@ -7,7 +7,8 @@ const skript=(src,summe)=>new Promise((ja,nein)=>{const e=document.createElement
 let pdfLeser=null;
 async function holePdf(){if(self.pdfjsLib&&self.pdfjsWorker)return self.pdfjsLib;for(const[datei,summe]of PDFJS){let da=false;for(const ort of PDFORT){try{await skript(ort+datei,summe);da=true;break}catch{}}if(!da)throw Error('Leser')}return self.pdfjsLib}
 const istPdf=f=>!!f&&(/^application\/(?:x-)?pdf$/i.test(f.type)||/\.pdf$/i.test(f.name||'')),PDFMAX=40e6,SEITEN=40,ZEICHENMAX=48000;
-const alsBild=(c,q=.85)=>new Promise((ja,nein)=>c.toBlob(b=>b?ja(b):nein(Error('Bild')),'image/jpeg',q));
+/* toBlob wartet auf eine Pause der Seite, bei laufendem Hologramm über eine Sekunde; so dauert es Millisekunden */
+const alsBild=async(c,q=.85)=>{const s=atob(c.toDataURL('image/jpeg',q).split(',')[1]||''),b=new Uint8Array(s.length);if(!s)throw Error('Bild');for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return new Blob([b],{type:'image/jpeg'})};
 const FOTO='Ein Foto der Seite kann ich lesen.',PDFKENNWORT=`Das PDF ist mit einem Kennwort geschützt. Bitte ohne Schutz sichern. ${FOTO}`,PDFKAPUTT=`Dieses PDF ist beschädigt oder keines. ${FOTO}`,NURBILDER='Das PDF besteht nur aus Bildern, und Bilder kann ich in dieser Ansicht nicht ansehen.',seitePutz=z=>z.replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
 /* In der App: Die Datei geht in Stücken an das Gerät, zurück kommen Text je Seite und bei einem Scan Bilder. Weiter wie im Browser, als fremder Inhalt. */
 const in64=b=>new Promise((ja,nein)=>{const l=new FileReader;l.onload=()=>ja(String(l.result).split(',')[1]||'');l.onerror=()=>nein(l.error);l.readAsDataURL(b)}),aus64=t=>new Blob([Uint8Array.from(atob(t),c=>c.charCodeAt(0))],{type:'image/jpeg'});

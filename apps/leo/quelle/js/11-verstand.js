@@ -103,7 +103,7 @@ async function denke(n,text,M,P,vorher,ganz,u){const da=()=>n===nr,L=laufend,bil
  if(!sample)return liefere(n,ganz,(vorher?vorher+' ':'')+(bereit||!self.claude?.use?'Dafür brauche ich Claude, und das ist in dieser Ansicht nicht erreichbar. Anrufe, Nachrichten, Termine, Listen, Timer und Rechnen gehen auch so.':'Ich starte noch. Gleich noch einmal, bitte.'),M);
  const best=!P&&!Z&&(bestenfrage(text)||bestFolge(text));if(best&&!grenzen.webSearch)return liefere(n,ganz,(vorher?vorher+' ':'')+'Das beantworte ich nur mit aktuellen Vergleichen, und nachsehen kann ich gerade nicht. Aus dem Kopf wäre es geraten.',M);
  {const o=HAKEN.ohneNetz(ganz,P);if(o)return liefere(n,ganz,(vorher?vorher+' ':'')+o,M)}
- setz('denkt');const t0=performance.now(),c=ctl=new AbortController();let fest=vorher?vorher.trim()+' ':'',alt='',ab=0,kam=false,werk=0;if(vorher)L.getan.push(vorher.trim());
+ setz('denkt');const t0=performance.now(),c=ctl=new AbortController();let fest=vorher?vorher.trim()+' ':'',alt='',ab=0,kam=false;if(vorher)L.getan.push(vorher.trim());
  const rest=()=>{const r=alt.slice(ab);return LESBAR.test(r)?r:''},stand=()=>fest+rest(),zeig=()=>{const t=stand();if(LESBAR.test(t)){kam=true;clearTimeout(fuell);if(sprachWahl(t))M.setz(t)}};
  if(vorher)M.setz(fest);
  L.sagt=t=>{if(!da())return;werk++;const r=rest().trim();fest+=(r?r+' ':'')+t.trim()+' ';ab=alt.length;zeig()};dazu=t=>waisen?void abgelegt.push(String(t)):L.sagt(t);
