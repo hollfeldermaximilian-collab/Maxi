@@ -2,23 +2,44 @@ import AppKit
 import LeoGeraet
 import LeoKern
 
-/// Mail auf dem Mac: lesen, entwerfen, senden. Gesendet heißt, die Mail liegt wirklich unter „Gesendet“.
+/// Mail auf dem Mac: lesen, entwerfen, senden, archivieren. Gesendet heißt, die Mail liegt wirklich unter „Gesendet“,
+/// abgelegt, sie liegt unter „Entwürfe“, und archiviert, sie liegt nicht mehr im Eingang.
 @MainActor
 final class Postdienst {
     static let mail = "com.apple.mail", outlook = "com.microsoft.Outlook"
 
     init(_ h: Huelle) {
         h.biete("mail.lesen") { a in
-            let suche = a.feld("suche"), viele = suche == nil ? 60 : 300
-            let roh = try await Skript.lauf(Self.eingang, [String(viele)], fuer: "Mail", frist: 40)
-            if roh == "KEIN" { throw LeoFehler.nichtDa("In Mail ist noch kein Konto eingerichtet.") }
-            var l = Posteingang.waehle(Posteingang.lies(roh), ungelesen: a["ungelesen"].alsJa ?? false, suche: suche, anzahl: a["anzahl"].alsGanz ?? 10)
-            let texte = l.isEmpty ? "" : (try? await Skript.lauf(Self.inhalte, l.map { "\($0.stelle)|\($0.id)" }, fuer: "Mail", frist: 30)) ?? ""
-            for s in texte.split(separator: Posteingang.satz) {
-                let f = s.split(separator: Posteingang.feld, maxSplits: 1).map(String.init)
-                if f.count == 2, let i = l.firstIndex(where: { $0.id == f[0] }) { l[i].text = f[1] }
+            .liste(try await Self.briefe(a, kopf: Self.eingang, texte: Self.inhalte).map(\.wert))
+        }
+        // Der Ordner „Gesendet“: Wo sonst der Absender steht, stehen hier die Empfänger.
+        h.biete("mail.gesendet") { a in
+            .liste(try await Self.briefe(a, kopf: Self.ausgang, texte: Self.inhalteGesendet).map(\.wertGesendet))
+        }
+        h.biete("mail.entwurf") { a in
+            let (an, betreff, text) = (try a.feld("an") == nil ? "" : Self.adresse(a), a.feld("betreff") ?? "", try a.pflicht("text", "der Text"))
+            let vorher = await Self.zahlEntwuerfe(betreff)
+            guard try await Skript.lauf(Self.entwurf, [an, betreff, text], fuer: "Mail", frist: 30) != "KEIN" else { throw LeoFehler.nichtDa("In Mail ist noch kein Konto eingerichtet.") }
+            // Gegenprobe: Es muss danach ein Entwurf mehr mit diesem Betreff da sein.
+            for _ in 0..<6 {
+                try await Task.sleep(for: .seconds(1))
+                if let v = vorher, let n = await Self.zahlEntwuerfe(betreff), n > v { return ["stand": "abgelegt"] }
             }
-            return .liste(l.map(\.wert))
+            return ["stand": "uebergeben"]
+        }
+        h.biete("mail.archivieren") { a in
+            let id = try a.pflicht("id", "die Mail")
+            guard !id.isEmpty, id.allSatisfy(\.isNumber) else { throw LeoFehler.fehler("Diese Mail kenne ich nicht.") }
+            switch try await Skript.lauf(Self.archivieren, [id], fuer: "Mail", frist: 30) {
+            case "WEG": throw LeoFehler.nichtDa("Die Mail liegt nicht mehr im Eingang.")
+            case "KEINARCHIV": throw LeoFehler.nichtDa("In diesem Mailkonto finde ich keinen Archivordner.")
+            default: break
+            }
+            for _ in 0..<6 {
+                try await Task.sleep(for: .seconds(0.7))
+                if (try? await Skript.lauf(Self.imEingang, [id], fuer: "Mail", frist: 12)) == "0" { return ["stand": "archiviert"] }
+            }
+            return ["stand": "uebergeben"]
         }
         h.biete("mail.senden") { a in
             let (an, betreff, text) = (try Self.adresse(a), a.feld("betreff") ?? "", try a.pflicht("text", "der Text"))
@@ -34,13 +55,34 @@ final class Postdienst {
         }
     }
 
+    private static func zahlEntwuerfe(_ betreff: String) async -> Int? {
+        guard let r = try? await Skript.lauf(entwuerfe, [betreff], fuer: "Mail", frist: 12) else { return nil }
+        return Int(r.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// Kopfzeilen holen, die passenden wählen, dann nur deren Text.
+    private static func briefe(_ a: Wert, kopf: String, texte skript: String) async throws -> [Brief] {
+        let suche = a.feld("suche"), viele = suche == nil ? 60 : 300
+        let roh = try await Skript.lauf(kopf, [String(viele)], fuer: "Mail", frist: 40)
+        if roh == "KEIN" { throw LeoFehler.nichtDa("In Mail ist noch kein Konto eingerichtet.") }
+        var l = Posteingang.waehle(Posteingang.lies(roh), ungelesen: a["ungelesen"].alsJa ?? false, suche: suche, anzahl: a["anzahl"].alsGanz ?? 10)
+        let texte = l.isEmpty ? "" : (try? await Skript.lauf(skript, l.map { "\($0.stelle)|\($0.id)" }, fuer: "Mail", frist: 30)) ?? ""
+        for s in texte.split(separator: Posteingang.satz) {
+            let f = s.split(separator: Posteingang.feld, maxSplits: 1).map(String.init)
+            if f.count == 2, let i = l.firstIndex(where: { $0.id == f[0] }) { l[i].text = f[1] }
+        }
+        return l
+    }
+
     private static func adresse(_ a: Wert) throws -> String {
         let t = try a.pflicht("an", "die Adresse")
         guard t.range(of: #"^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$"#, options: .regularExpression) != nil else { throw LeoFehler.fehler("Das ist keine Mailadresse.") }
         return t
     }
 
-    static let skripte = [("Eingang", mail, eingang), ("Inhalte", mail, inhalte), ("Senden", mail, senden), ("Gesendet", mail, gesendet)]
+    static let skripte = [("Eingang", mail, eingang), ("Inhalte", mail, inhalte), ("Senden", mail, senden), ("Gesendet", mail, gesendet),
+                          ("Ausgang", mail, ausgang), ("Inhalte gesendet", mail, inhalteGesendet), ("Entwurf", mail, entwurf), ("Entwürfe", mail, entwuerfe),
+                          ("Archivieren", mail, archivieren), ("Im Eingang", mail, imEingang)]
 
     /// Kopfzeilen der neuesten Mails in einem Zug; einzeln gefragt dauerte es Sekunden.
     static let eingang = """
@@ -64,8 +106,46 @@ final class Postdienst {
         return aus as text
     end run
     """
+    /// Dasselbe für „Gesendet“, mit den Empfängern statt des Absenders.
+    static let ausgang = """
+    on run argv
+        set n to (item 1 of argv) as integer
+        set jetzt to current date
+        set f to character id 31
+        set aus to {}
+        set c to {}
+        tell application "Mail"
+            if (count of accounts) is 0 then return "KEIN"
+            set g to count of messages of sent mailbox
+            if g < n then set n to g
+            if n is 0 then return ""
+            set {a, b, e} to {id, subject, date sent} of (messages 1 thru n of sent mailbox)
+            repeat with i from 1 to n
+                set z to ""
+                try
+                    repeat with r in to recipients of message i of sent mailbox
+                        set w to address of r
+                        try
+                            if name of r is not missing value then set w to (name of r) & " <" & w & ">"
+                        end try
+                        if z is not "" then set z to z & ", "
+                        set z to z & w
+                    end repeat
+                end try
+                set end of c to z
+            end repeat
+        end tell
+        repeat with i from 1 to n
+            set s to (((item i of e) - jetzt) as integer) as text
+            set end of aus to ((item i of a) as text) & f & (item i of b) & f & (item i of c) & f & "true" & f & s
+        end repeat
+        set AppleScript's text item delimiters to character id 30
+        return aus as text
+    end run
+    """
+    static let inhalte = texte("inbox"), inhalteGesendet = texte("sent mailbox")
     /// Text der ausgewählten Mails. Ist inzwischen Post gekommen, stimmt die Stelle nicht mehr; dann bleibt der Text leer.
-    static let inhalte = """
+    private static func texte(_ fach: String) -> String { """
     on run argv
         set aus to {}
         repeat with w in argv
@@ -73,7 +153,7 @@ final class Postdienst {
             set {s, k} to text items of (w as text)
             tell application "Mail"
                 try
-                    set m to message (s as integer) of inbox
+                    set m to message (s as integer) of \(fach)
                     if ((id of m) as text) is k then
                         set t to content of m
                         if (length of t) > 9000 then set t to text 1 thru 9000 of t
@@ -84,6 +164,56 @@ final class Postdienst {
         end repeat
         set AppleScript's text item delimiters to character id 30
         return aus as text
+    end run
+    """ }
+    static let entwurf = """
+    on run argv
+        set {an, betreff, inhalt} to argv
+        tell application "Mail"
+            if (count of accounts) is 0 then return "KEIN"
+            set m to make new outgoing message with properties {subject:betreff, content:inhalt, visible:false}
+            if an is not "" then
+                tell m to make new to recipient at end of to recipients with properties {address:an}
+            end if
+            save m
+        end tell
+        return "JA"
+    end run
+    """
+    static let entwuerfe = """
+    on run argv
+        tell application "Mail" to return (count of (messages of drafts mailbox whose subject is (item 1 of argv))) as text
+    end run
+    """
+    /// Einen Befehl zum Archivieren hat Mail nicht: Die Mail wandert in den Archivordner ihres Kontos, bei Gmail heißt er „Alle Nachrichten“.
+    static let archivieren = """
+    on run argv
+        set k to (item 1 of argv) as integer
+        tell application "Mail"
+            set l to (messages of inbox whose id is k)
+            if (count of l) is 0 then return "WEG"
+            set m to item 1 of l
+            set ko to account of mailbox of m
+            set z to missing value
+            repeat with n in {"Archive", "Archiv", "Archives", "[Gmail]/All Mail", "[Gmail]/Alle Nachrichten", "[Google Mail]/All Mail", "[Google Mail]/Alle Nachrichten", "All Mail", "Alle Nachrichten"}
+                try
+                    set z to mailbox (n as text) of ko
+                    get name of z
+                    exit repeat
+                on error
+                    set z to missing value
+                end try
+            end repeat
+            if z is missing value then return "KEINARCHIV"
+            move m to z
+        end tell
+        return "JA"
+    end run
+    """
+    static let imEingang = """
+    on run argv
+        set k to (item 1 of argv) as integer
+        tell application "Mail" to return (count of (messages of inbox whose id is k)) as text
     end run
     """
     static let senden = """
