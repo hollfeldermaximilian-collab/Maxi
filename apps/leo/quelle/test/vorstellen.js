@@ -4,7 +4,7 @@ let b, c, p, gut = 0, schlecht = 0; const ok = (n, x, m = '') => { x ? gut++ : s
 async function warte(f, a, ms = 9000) { for (const t = Date.now(); Date.now() - t < ms; await pause(60)) if (await an(f, a)) return true; return false }
 async function neu(o = {}) {
   await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: o.w || 1440, height: o.h || 900 } }); p = await c.newPage(); p.setDefaultTimeout(8000);
-  p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); p.on('console', m => /^(?:Wissen|Vorstellen):/.test(m.text()) && ok('Warnung', false, m.text())); await c.route(/^https?:/, x => x.abort()); await p.addInitScript(attrappe, { ...(o.bilder === false ? {} : { verbunden: ['Parallel Search'] }) }); await p.goto('file://' + path.join(__dirname, 'seite.html')); await pause(700);
+  p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); p.on('console', m => /^(?:Wissen|Vorstellen):/.test(m.text()) && ok('Warnung', false, m.text())); await c.route(/^https?:/, x => x.abort()); await p.addInitScript(attrappe, { ...(o.bilder === false ? {} : { verbunden: ['Parallel Search'] }), ...o.app }); await p.goto('file://' + path.join(__dirname, 'seite.html')); await pause(700);
   await an(() => {
     __ion.halt(); redet = 260; self.F = __ion.sieh('FUEHRUNG'); self.V = __ion.sieh('VORSTELLEN'); self.WI = __ion.sieh('WISSEN'); self.BI = __ion.sieh('BILDER'); self.H = __ion.HOLO; self.tafelT = () => document.querySelector('.sk-thema')?.textContent || ''; self.sag = (satz, a, netz = '') => { if (a !== undefined) antwort = a; netzAntwort = netz; __ion.frage(satz) }; self.chatT = () => [...document.querySelectorAll('.er')].map(e => e.textContent).join(' ');
     /* Verlauf: was wann gesagt, gezeigt und rechts gestanden hat */self.spur = []; let alt = ''; setInterval(() => { const j = H.jetzt, s = F.jetzt?.S[F.jetzt.i]?.teil || '', z = [s, j?.form || '-', j?.daten?.name || '', BI.steht() ? 'foto' : '', F.jetzt?.stand || ''].join('|'); if (z !== alt) spur.push(alt = z) }, 40)
@@ -46,6 +46,12 @@ const T = {
   async zwischen() {
     await neu(); await an(() => { redet = 1500 }); await an(a => sag('Erzähl mir was über den Leuchtturm Westerhever', a), TURM); await warte(() => gesagt.some(t => /vierzig Meter/.test(t)), null, 25000); await an(() => sag('Und wer hat ihn gebaut?', 'Das war das Wasserbauamt.')); ok('Zwischenfrage wird beantwortet', await warte(() => /Wasserbauamt/.test(chatT()))); ok('das Bild bleibt', await an(() => !!H.jetzt && !!BI.steht()), await an(() => spur.slice(-5).join('  ')));
     ok('danach geht es weiter', await warte(() => gesagt.some(t => /Zurück zum Thema/.test(t)), null, 16000), await TEXTE()); await pause(300); const n = await an(() => { sag('Das reicht'); return gesagt.length }); await pause(5000); ok('„Das reicht“ beendet es', await an(() => !F.jetzt) && await an(n => gesagt.length <= n + 1, n), await TEXTE())
+  },
+  /* Die Bildquelle macht Pause: Er zeigt auf nichts, was nicht da ist, und holt das Bild nach, sobald es wieder geht */
+  async pause() {
+    await neu({ app: { huelle: 'windows', mehr: ['auge'] } }); const M = await require('./wiki.js')(c, { stoert: 999, kurz: 429 }), E = TURM.replaceAll('Leuchtturm Westerhever', 'Eiffelturm').replace('"ohne":"Der Leuchtturm ist rot und weiß geringelt."', '"ohne":"Das hier ist der Leuchtturm. Rot und weiß geringelt ragt er auf."');
+    await an(a => sag('Erzähl mir was über den Eiffelturm', a), E); ok('die Beschreibung kommt trotzdem', await warte(() => gesagt.some(t => /Rot und weiß geringelt ragt/.test(t)), null, 25000), await TEXTE()); ok('ohne „Das hier ist“', !/Das hier ist/.test(await TEXTE()) && !await an(() => BI.steht()), await TEXTE());
+    ok('die Pause läuft', await an(() => Math.max(BI.G.voll, BI.G.sperre) > Date.now()), await an(() => [BI.G.voll - Date.now(), BI.G.sperre - Date.now()].join())); M.o.stoert = M.o.kurz = 0; ok('danach kommt das Foto nach', await warte(() => !!BI.steht(), null, 45000), await an(() => spur.join('  '))); ok('und die Sache formt sich', await warte(() => H.jetzt?.form === 'ding', null, 20000), await an(() => spur.join('  ')))
   },
   /* Länder: die Karte ist das Bild, das Wahrzeichen steht als Foto daneben */
   async land() {
