@@ -34,7 +34,8 @@ const FUND=(()=>{const merk=new Map;let pause=0;
 
  /* in den Apps: das Bild des Artikels und die Suche in Commons */
  const alsJpeg=b=>{const c=el('canvas',{width:b.naturalWidth||b.width,height:b.naturalHeight||b.height});c.getContext('2d').drawImage(b,0,0);return alsBild(c,.93)};
- async function wiki(q,wunsch,R){const{seite,bildZu,suchen,lade,klarname,dateiName}=BILDER.hilf,A=[],n=R?.en||q,s=(wunsch?`${n} ${wunsch}`:n)+(R?' white background':''),p=wunsch||R?null:await seite(q).catch(()=>null),b=p&&await Promise.resolve(bildZu(p)).catch(()=>null);if(b?.src)A.push({...b,titel:klarname(p),seite:p.fullurl||b.artikel||b.seite});for(const f of await suchen(s,9).catch(()=>[]))if(!R?.alle.has(f.src)&&!A.some(v=>v.src===f.src))A.push({...f,titel:dateiName(f.datei)});
+ async function wiki(q,wunsch,R){const{seite,bildZu,suchen,imArtikel,lade,klarname,dateiName}=BILDER.hilf,A=[],n=R?.en||q,s=(wunsch?`${n} ${wunsch}`:n)+(R?' white background':''),p=wunsch||R?null:await seite(q).catch(()=>null),b=p&&await Promise.resolve(bildZu(p)).catch(()=>null);if(b?.src)A.push({...b,titel:klarname(p),seite:p.fullurl||b.artikel||b.seite});const dazu=L=>{for(const f of L)if(A.length<9&&!R?.alle.has(f.src)&&!A.some(v=>v.src===f.src))A.push({...f,titel:dateiName(f.datei)})};
+  dazu(await suchen(s,9).catch(()=>[]));if(A.length<5&&p)dazu(await imArtikel(p).catch(()=>[]));
   return{alle:new Set(A.map(v=>v.src)),rest:[],V:(await Promise.all(A.slice(0,9).map(async v=>{const b=await lade(v.src);if(!b?.frei)return null;try{const blob=await alsJpeg(b);return{kind:'wiki',id:v.src,titel:v.titel,seite:v.seite,wo:v.autor?`${v.autor}, Wikimedia`:'Wikimedia',blob,bild:await createImageBitmap(blob)}}catch{return null}}))).filter(Boolean)}}
 
  /* ---- Wählen: ein Bogen mit Nummern, eine Antwort ---- */
