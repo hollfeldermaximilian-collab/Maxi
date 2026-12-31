@@ -2646,7 +2646,7 @@ async function denke(n,text,M,P,vorher,ganz,u){const da=()=>n===nr,L=laufend,bil
  setz('denkt');const t0=performance.now(),c=ctl=new AbortController();let fest=vorher?vorher.trim()+' ':'',alt='',ab=0,kam=false;if(vorher)L.getan.push(vorher.trim());
  const rest=()=>{const r=alt.slice(ab);return LESBAR.test(r)?r:''},stand=()=>fest+rest(),zeig=()=>{const t=stand();if(LESBAR.test(t)){kam=true;clearTimeout(fuell);if(sprachWahl(t))M.setz(t)}};
  if(vorher)M.setz(fest);
- L.sagt=t=>{if(!da())return;werk++;const r=rest().trim();fest+=(r?r+' ':'')+t.trim()+' ';ab=alt.length;zeig()};dazu=t=>waisen?void abgelegt.push(String(t)):L.sagt(t);
+ L.sagt=t=>{if(!da())return;const r=rest().trim();fest+=(r?r+' ':'')+t.trim()+' ';ab=alt.length;zeig()};dazu=t=>waisen?void abgelegt.push(String(t)):L.sagt(t);
  /* Ein Werkzeug lief noch, als der Nutzer dazwischenredete: erst sagen, was getan ist, dann auf ihn eingehen */
  L.schluss=()=>{if(!da()||L.fertig)return;const t=stand().trim(),f=L.danach.splice(0).join(', ');o={direkt:!dialog,einwurf:{frage:ganz,gehoert:t,rest:'',getan:L.getan,unvollstaendig:true,zeit:Date.now()}};c.abort();
   /* noch kein Wort gesagt: gleich beantworten, was dazukam, statt „erledigt“ zu melden */if(!t){L.fertig=true;return void frage(f,o)}liefere(n,ganz,t,M);danach(L,f,o)};
