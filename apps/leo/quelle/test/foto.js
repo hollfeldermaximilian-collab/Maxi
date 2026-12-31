@@ -44,7 +44,9 @@ const T = {
   async probe() {
     await neu(); await require('./wiki.js')(c); const los = n => an(n => new Promise(f => { setTimeout(f, 20000, 'nichts'); dispatchEvent(new CustomEvent('ion:holoprobe', { detail: { name: n, fertig: f } })) }), n);
     let t = await los('Eiffelturm'); ok('findet Bilder und formt', /^gut: [1-9]\d* Bilder in .* geformt nach/.test(t) && await an(() => __ion.HOLO.jetzt?.form === 'ding'), t);
-    await an(() => { augeAntwort = () => ({ mangel: 'es ist angeschnitten' }) }); t = await los('Taj Mahal'); ok('sagt, woran es lag', /^schlecht: .*angeschnitten/.test(t), t); t = await los('Gibtesnichtding'); ok('ohne Bild ebenso', /^schlecht: 0 Bilder/.test(t), t)
+    await an(() => { augeAntwort = () => ({ mangel: 'es ist angeschnitten' }) }); t = await los('Taj Mahal'); ok('sagt, woran es lag', /^schlecht: .*angeschnitten/.test(t), t); t = await los('Gibtesnichtding'); ok('ohne Bild ebenso', /^schlecht: 0 Bilder/.test(t), t);
+    /* ohne Grafikchip dauert das Rechnen länger als die Ruhezeit der Zentrale, niemand spricht dabei */
+    await neu(); await require('./wiki.js')(c); await an(() => { augeDauer = 8000 }); t = await los('Eiffelturm'); ok('ein langsamer Rechner wird nicht unterbrochen', /^gut/.test(t) && await an(() => __ion.HOLO.jetzt?.form === 'ding'), t)
   },
   async rauswurf() {
     const handy = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1', hasTouch: true }, laden = () => an(() => (self.augen || []).filter(m => m.art === 'laden')), A = () => an(() => { const a = __ion.sieh('AUGE'); return { stand: a.stand, stufe: a.stufe, geht: a.geht() } }), prot = () => an(() => __ion.protokoll.zeilen().filter(z => z.x === 'Unerwartet beendet').map(z => z.s));

@@ -253,11 +253,13 @@ internal static class Selbsttest
         Punkt("Auf jedem Bildschirm links und rechts mindestens vier Anzeigen", felder.All(w => w["l"].Elemente.Count >= 4 && w["r"].Elemente.Count >= 4 && w["fehler"].Text == ""), string.Join(" · ", felder.Select(w => w.Json())));
         Punkt("L.E.O. steht genau einmal da, auf dem linken Bildschirm", felder.Count(w => w["leo"].Ja == true) == 1 && felder[0]["leo"].Ja == true);
         // Jeder Bildschirm fährt im Takt des Auftakts hoch. Hier ohne Lied, nur das Bild: mitten darin und am Ende.
-        await js("await __ionHuelle.tu('hintergrund.sag',{art:'auftakt',um:Date.now()})");
+        // Für die übrigen Prüfungen ist der Auftakt aus, und der Schreibtisch hält sich daran. Hier muss er an sein.
+        await js("const e=document.getElementById('e-auftakt');if(!e.checked)e.click();await new Promise(r=>setTimeout(r,400));await __ionHuelle.tu('hintergrund.sag',{art:'auftakt',um:Date.now()})");
         await Task.Delay(1600);
         var start = await dort("return __wand.W.s");
         if (schirm) { using var b = Schirmfoto(); Lege("schirm-hintergrund-start", b); }
         await Task.Delay(9500);
+        await js("const e=document.getElementById('e-auftakt');if(e.checked)e.click()");
         Punkt("Jeder Bildschirm hat seine Startanimation, danach steht alles", start.All(w => w.Zahl is > .5 and < 9.4) && (await dort("return __wand.W.s")).All(w => w.Zahl == 99), string.Join(" · ", start.Select(w => w.Json())));
         Punkt("Der Prozessor steht mit seinem Wert da", felder.Any(w => (w["cpu"].Text ?? "").Any(char.IsAsciiDigit)), string.Join(" · ", felder.Select(w => w["cpu"].Text)));
         // Ein erfundenes Lied. Der Klick geht den ganzen Weg bis zum Musikdienst, dort endet er: Im Selbsttest ist er gesperrt.
