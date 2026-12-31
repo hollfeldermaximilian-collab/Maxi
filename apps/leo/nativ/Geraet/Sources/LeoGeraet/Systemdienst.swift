@@ -72,27 +72,70 @@ public final class Systemdienst {
 
 /// Startet ein Programm des Systems und liest seine Ausgabe. Argumente gehen einzeln hinüber, nie über eine Eingabezeile.
 public enum Programm {
+    /// Startet ein Hilfsprogramm und gibt zurück, was es schreibt. Antwortet in jedem Fall, spätestens kurz nach der Frist.
     public static func lauf(_ pfad: String, _ argumente: [String], eingabe: String? = nil, frist: Double = 20) async throws -> String {
-        let p = Process(), aus = Pipe(), fehl = Pipe()
+        let p = Process(), aus = Pipe(), fehl = Pipe(), ausgang = Ausgang()
         p.executableURL = URL(filePath: pfad)
         p.arguments = argumente
         p.standardOutput = aus
         p.standardError = fehl
-        if let eingabe {
-            let e = Pipe()
-            p.standardInput = e
-            DispatchQueue.global().async { try? e.fileHandleForWriting.write(contentsOf: Data(eingabe.utf8)); try? e.fileHandleForWriting.close() }
-        } else { p.standardInput = FileHandle.nullDevice }
+        // Nicht waitUntilExit: Das wartet auf der Laufschleife des Fadens, der gestartet hat, und kommt nach einem Fadenwechsel manchmal nie zurück.
+        p.terminationHandler = { ausgang.ende($0.terminationStatus, gewaltsam: $0.terminationReason == .uncaughtSignal) }
+        var hinein: Pipe?
+        if eingabe != nil { hinein = Pipe(); p.standardInput = hinein } else { p.standardInput = FileHandle.nullDevice }
         try p.run()
-        let wache = Task { try await Task.sleep(for: .seconds(frist)); p.terminate() }
+        if let e = hinein, let eingabe {
+            #if canImport(Darwin)
+            // Hört das Programm nicht mehr zu, scheitert das Schreiben, statt die App zu beenden.
+            _ = fcntl(e.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+            #endif
+            DispatchQueue.global().async { try? e.fileHandleForWriting.write(contentsOf: Data(eingabe.utf8)); try? e.fileHandleForWriting.close() }
+        }
+        DispatchQueue.global(qos: .userInitiated).async { ausgang.lies(aus, 0) }
+        DispatchQueue.global(qos: .userInitiated).async { ausgang.lies(fehl, 1) }
+        let wache = Task {
+            try await Task.sleep(for: .seconds(frist)); p.terminate()
+            try await Task.sleep(for: .seconds(1)); if p.isRunning { kill(p.processIdentifier, SIGKILL) }
+            try await Task.sleep(for: .seconds(0.5)); ausgang.schluss()
+        }
         defer { wache.cancel() }
-        async let a = Self.alles(aus), f = Self.alles(fehl)
-        let (text, grund) = await (a, f)
-        p.waitUntilExit()
-        guard p.terminationStatus == 0 else { throw LeoFehler.fehler(p.terminationReason == .uncaughtSignal ? "Das hat zu lange gedauert." : grund.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        return text
+        let e = await ausgang.warte()
+        guard let stand = e.stand, !e.gewaltsam else { throw LeoFehler.fehler("Das hat zu lange gedauert.") }
+        guard stand == 0 else { throw LeoFehler.fehler(e.grund.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        return e.text
     }
-    private static func alles(_ p: Pipe) async -> String {
-        await withCheckedContinuation { f in DispatchQueue.global(qos: .userInitiated).async { f.resume(returning: String(decoding: p.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)) } }
+
+    /// Sammelt die beiden Ausgaben und das Ende und antwortet genau einmal.
+    private final class Ausgang: @unchecked Sendable {
+        typealias Ergebnis = (text: String, grund: String, stand: Int32?, gewaltsam: Bool)
+        private let sperre = NSLock()
+        private var daten = [Data(), Data()], offen = 2, stand: Int32?, gewaltsam = false, zu = false
+        private var warten: CheckedContinuation<Ergebnis, Never>?
+
+        func lies(_ rohr: Pipe, _ nr: Int) {
+            var puffer = [UInt8](repeating: 0, count: 65_536)
+            while true {
+                let n = read(rohr.fileHandleForReading.fileDescriptor, &puffer, puffer.count)
+                if n > 0 { sperre.withLock { daten[nr].append(contentsOf: puffer[0..<n]) } } else if n < 0, errno == EINTR { continue } else { break }
+            }
+            melde { offen -= 1 }
+        }
+        func ende(_ s: Int32, gewaltsam g: Bool) {
+            melde { stand = s; gewaltsam = g }
+            // Hält ein Nachkomme die Ausgabe offen, zählt nach zwei Sekunden, was bis dahin kam.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) { self.schluss() }
+        }
+        func schluss() { melde { zu = true } }
+        func warte() async -> Ergebnis { await withCheckedContinuation { w in melde { warten = w } } }
+
+        private func melde(_ tu: () -> Void) {
+            let dran: (CheckedContinuation<Ergebnis, Never>, Ergebnis)? = sperre.withLock {
+                tu()
+                guard zu || (offen == 0 && stand != nil), let w = warten else { return nil }
+                warten = nil
+                return (w, (String(decoding: daten[0], as: UTF8.self), String(decoding: daten[1], as: UTF8.self), stand, gewaltsam))
+            }
+            dran?.0.resume(returning: dran!.1)
+        }
     }
 }

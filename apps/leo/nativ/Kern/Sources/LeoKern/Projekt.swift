@@ -292,6 +292,9 @@ public final class Prueflauf: @unchecked Sendable {
         p.standardInput = FileHandle.nullDevice
         p.standardOutput = aus
         p.standardError = nurAus ? FileHandle.nullDevice : aus
+        // Das Ende kommt per Rückruf: waitUntilExit hängt an der Laufschleife des Fadens und kam auf dem Mac manchmal nie zurück.
+        let aufgehoert = DispatchSemaphore(value: 0)
+        p.terminationHandler = { _ in aufgehoert.signal() }
         schloss.lock()
         if angehalten { schloss.unlock(); throw LeoFehler.abgebrochen }
         do { try p.run() } catch { schloss.unlock(); throw LeoFehler.fehler("„\(k)“ ließ sich nicht starten.") }
@@ -304,7 +307,7 @@ public final class Prueflauf: @unchecked Sendable {
             if d.isEmpty { break }
             if kopf.count < 20_000 { kopf.append(d) } else { schluss.append(d); if schluss.count > 400_000 { schluss = schluss.suffix(200_000) } }
         }
-        p.waitUntilExit()
+        aufgehoert.wait()
         ende.cancel()
         schloss.lock(); let halt = angehalten; schloss.unlock()
         if abgelaufen.wert { throw LeoFehler.fehler("Das dauerte länger als \(Int(frist / 60)) Minuten, ich habe es angehalten.") }

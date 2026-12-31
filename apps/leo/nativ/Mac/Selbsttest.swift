@@ -230,9 +230,10 @@ enum Selbsttest {
                 schreibe(p.ton, p.rate, ordner.appending(path: "stimme.wav"))
                 await lied(l, js)
             }
-            if fotos { await skripte() }
             await fehler(js)
             if fotos { await auftaktGanz(l, s, js) }
+            await programme()
+            if fotos { await skripte() }
             schluss(l)
         }
     }
@@ -544,6 +545,20 @@ enum Selbsttest {
             if r.count == 2 { t.append("\(n) \(r[0]) % Prozessor, \((Int(r[1]) ?? 0) / 1024) MB") }
         }
         return t.joined(separator: "; ")
+    }
+
+    /// Hilfsprogramme antworten immer: viele hintereinander, eins, das nicht enden will, und eins, dessen Nachkomme die Ausgabe offen hält.
+    private static func programme() async {
+        let von = Date()
+        var gut = 0
+        for i in 0..<300 where (try? await Programm.lauf("/bin/echo", ["\(i)"])) == "\(i)\n" { gut += 1 }
+        punkt("Hilfsprogramme antworten jedes Mal", gut == 300, String(format: "%d von 300 in %.1f s", gut, -von.timeIntervalSinceNow))
+        let los = Date()
+        let ewig = try? await Programm.lauf("/bin/sleep", ["60"], frist: 1)
+        punkt("Hängt eins, geht es nach der Frist weiter", ewig == nil && los.timeIntervalSinceNow > -6, String(format: "%.1f s", -los.timeIntervalSinceNow))
+        let dann = Date()
+        let da = try? await Programm.lauf("/bin/sh", ["-c", "sleep 30 & echo da"], frist: 12)
+        punkt("Hält ein Nachkomme die Ausgabe offen, kommt trotzdem eine Antwort", da == "da\n" && dann.timeIntervalSinceNow > -8, String(format: "%@ nach %.1f s", da ?? "nichts", -dann.timeIntervalSinceNow))
     }
 
     /// Übersetzt die Skripte, ohne sie auszuführen. Nur auf GitHub, denn dabei kann das jeweilige Programm starten.

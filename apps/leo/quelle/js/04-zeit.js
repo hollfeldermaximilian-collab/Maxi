@@ -24,6 +24,8 @@ const sagTag=d=>{const n=inTagen(d);return n===0?'heute':n===1?'morgen':n===2?'�
 /* für Fristen: „gestern“ allein ließe offen, ob es noch aussteht */
 const spaetS=d=>inTagen(d)===-1?'seit gestern überfällig':sagTag(d);
 const amTag=d=>{const n=inTagen(d);return n<3?sagTag(d):'am '+sagTag(d)};
+/* nach „steht für“: morgen, Dienstag, Freitag, den 8. Januar, den 30. März */
+const fuerTag=d=>{const n=inTagen(d);return n>=0&&n<7||n===-1?sagTag(d):`${n>0&&n<14?d.toLocaleDateString('de-DE',{weekday:'long'})+', ':''}den ${datumLang(d)}`};
 const euro=n=>(+n||0).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const zahl=s=>{s=String(s??'').replace(/[^\d,.-]/g,'');if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');else s=s.replace(/,/g,'');const n=parseFloat(s);return isFinite(n)?n:NaN};
 

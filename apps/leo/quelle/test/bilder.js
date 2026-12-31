@@ -1,6 +1,6 @@
 /* Bilder am Hologramm: Strich vom Ort zum Rahmen, Bild aus Wikipedia. Das Netz ist nachgestellt (wiki.js), kein echter Dienst wird berührt.
    node bilder.js <Teil> [Bildordner] [-v]   vorher: python3 ../bau.py --pruefe */
-/* Teile: themen land ort worte zuruf netz platz schmal zu ruhig */
+/* Teile: themen land ort worte zuruf netz verhaeltnis platz schmal zu ruhig */
 process.env.TZ = 'Europe/Berlin';
 const { chromium } = require('playwright'), attrappe = require('./attrappe.js'), wiki = require('./wiki.js'), fs = require('fs');
 const [, , teil = 'themen', ordner = ''] = process.argv, seite = 'file://' + __dirname + '/seite.html', laut = process.argv.includes('-v'), mitBild = ordner && ordner[0] !== '-';
@@ -84,6 +84,11 @@ const T = {
     await neu(1440, 900, { netz: { vollesuche: 1 } }); L = await V('Eiffelturm'); ok('ohne Kategorie bleibt das Bild des Artikels', L.length >= 1 && L[0] === 'Eiffelturm', L.join(' | '))
   },
   /* auf jedem Gerät an derselben Stelle: im Feld zum Thema */
+  /* Hochkant, quer und sehr breit: das Bild steht ganz da, nichts ist abgeschnitten, nichts doppelt beschriftet */
+  async verhaeltnis() {
+    for (const [w, h] of [[1024, 700], [1920, 1080], [390, 844]]) for (const [b, l] of [[600, 1000], [1200, 800], [1600, 700]]) { await neu(w, h); await an(async ([b, l]) => { const c = document.createElement('canvas'); c.width = b; c.height = l; { const g = c.getContext('2d'), v = g.createLinearGradient(0, 0, b, l); v.addColorStop(0, '#2b5f9e'); v.addColorStop(1, '#c98a3c'); g.fillStyle = v; g.fillRect(0, 0, b, l) } /* einfarbige Ränder schneidet er sonst weg */ const blob = await new Promise(r => c.toBlob(r)); __ion.sieh('BILDER').foto({ kind: 'eigen', id: 'mass', blob, bild: await createImageBitmap(blob), titel: '', seite: null, wo: 'dir' }, 'Dein Foto') }, [b, l]); await warte(() => document.querySelector('.bb img')); await pause(2200);
+      const m = await an(() => { const r = document.querySelector('.bb').getBoundingClientRect(), k = document.querySelector('.sk-heute').getBoundingClientRect(); return { v: r.width / r.height, b: r.width, h: r.height, drin: r.left >= k.left && r.right <= k.right && r.top >= k.top && r.bottom <= k.bottom, mal: document.querySelector('.bt').innerText.split('Dein Foto').length - 1 } }); ok(`${w}×${h}: ${b}×${l} ganz zu sehen`, Math.abs(m.v / (b / l) - 1) < .03 && m.drin && Math.max(m.b, m.h) > 90 && m.mal === 1, JSON.stringify(m)) }
+  },
   async platz() {
     for (const [w, h] of [[1024, 700], [1920, 1080], [900, 700]]) { await neu(w, h); await frage('Erzähl mir etwas über Deutschland', 'Deutschland liegt in Europa.', 12000); ok(`${w}×${h}: Bild da`, await warte(() => sicht().length)); await warte(() => gezeigt().length >= 2, 0, 9000); await pause(1500); await bild(`platz-${w}`); const s = await stoesst(); ok(`${w}×${h}: stößt nirgends an`, !s, s) }
   },

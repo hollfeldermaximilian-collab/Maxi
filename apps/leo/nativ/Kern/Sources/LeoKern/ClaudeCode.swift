@@ -91,11 +91,13 @@ public final class ClaudeCodeQuelle: Verstandsquelle, @unchecked Sendable {
         p.standardInput = FileHandle.nullDevice
         p.standardOutput = aus
         p.standardError = FileHandle.nullDevice
+        let aufgehoert = DispatchSemaphore(value: 0)
+        p.terminationHandler = { _ in aufgehoert.signal() }
         guard (try? p.run()) != nil else { return nil }
         let ende = DispatchWorkItem { if p.isRunning { p.terminate() } }
         DispatchQueue.global().asyncAfter(deadline: .now() + frist, execute: ende)
         let d = aus.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
+        aufgehoert.wait()
         ende.cancel()
         return (p.terminationStatus, String(decoding: d, as: UTF8.self))
     }

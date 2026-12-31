@@ -50,7 +50,7 @@ const T = {
   },
   async dialoge() {
     await neu(); let a;
-    a = await rede('neuer termin', 'zahnarzt', 'freitag um drei'); ok('Termin in drei Schritten', /Zahnarzt.*(?:Freitag|morgen|heute) um (?:15|drei|3)/i.test(a[2]), a.join(' / ')); await pause(300); await bild('5-termin');
+    a = await rede('neuer termin', 'zahnarzt', 'freitag um drei'); ok('Termin in drei Schritten', /Zahnarzt.*(?:Freitag(?:, den \d+\. \p{L}+)?|morgen|heute) um (?:15|drei|3)/iu.test(a[2]), a.join(' / ')); await pause(300); await bild('5-termin');
     a = await rede('schreib papa', 'ich komme heute später', 'häng noch an dass ich brot mitbringe', 'senden'); ok('Nachricht im Gespräch', /Was soll ich Papa/.test(a[0]) && /Ich komme heute später/.test(a[1]) && /Ich bringe brot mit/i.test(a[2]) && !/gesendet|abgeschickt$/.test(a[3]), a.join(' / ')); ok('WhatsApp-Knopf mit Text', /wa\.me\/49171.*sp%C3%A4ter.*mit/i.test(await p.getAttribute('#tatk', 'href').catch(() => '')), await p.getAttribute('#tatk', 'href').catch(() => '')); await bild('6-nachricht');
     a = await rede('ruf max an', '0171 5550188'); ok('fehlende Nummer wird erfragt', /Nummer/.test(a[0]) && /5 5 5, 0 1 8 8/.test(a[1]), a.join(' / '));
     { a = await rede('ja'); ok('Nummer bestätigt', /Max/.test(a[0]), a[0]) }

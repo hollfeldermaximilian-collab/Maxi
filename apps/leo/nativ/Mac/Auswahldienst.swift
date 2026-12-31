@@ -125,8 +125,10 @@ final class Auswahldienst {
         l.arguments = ["-tqq", zip]
         l.standardOutput = FileHandle.nullDevice
         l.standardError = FileHandle.nullDevice
+        let aufgehoert = DispatchSemaphore(value: 0)
+        l.terminationHandler = { _ in aufgehoert.signal() }
         try l.run()
-        l.waitUntilExit()
+        aufgehoert.wait()
         guard l.terminationStatus <= 1 else { throw LeoFehler.fehler("Das Zip bestand die Probe nicht. Ich habe es wieder weggenommen.") }
     }
     private static func genau(_ roh: String) throws -> String {
