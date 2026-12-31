@@ -171,7 +171,7 @@ function einwurfFragen(t,e){const L=laufend,s=stau,offen=wasLaeuft(),nichts=!LES
  const u=unterbrich(),f=[...(L?.danach||[]),...(nachher&&L?.wartet||[]),t].join(', ');frage(f,{einwurf:u,direkt:!!u?.unvollstaendig&&u.getan.length>0&&!dialog})}
 
 
-/* Wo 36-sprache einhakt: nur Text statt Stimme, leiser, Zeilen für die Anweisung, Gegenprobe der fertigen Antwort, laufender Auftrag für die Insel, Untertitel */
+/* Wo 36-sprache einhakt: nur Text statt Stimme, leiser, Zeilen für die Anweisung, Gegenprobe der fertigen Antwort, laufender Auftrag für die Insel, Untertitel; ohr: in welcher Sprache gerade zugehört wird (52-gespraech) */
 const HAKEN={nurText:()=>false,laut:()=>1,zeilen:()=>'',pruefe:()=>'',laeuft:()=>null,falsch:()=>{},ohneNetz:()=>null,ut:null};
 /* Dolmetscher: siehe 20-uebersetzer. b: die andere Sprache, ab: wer gerade dran ist, live: nur Untertitel */
 let dolmetsch=null;
