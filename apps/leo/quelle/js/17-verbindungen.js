@@ -42,7 +42,7 @@ const nurLesen=h=>{let t=String(h||'');if(/<\w+[^>]*>/.test(t)){const d=new DOMP
 /* ---- Kalender ---- */
 const kalWeg=()=>kannHuelle('kalender.lesen')?'app':verbunden(GK)?'google':verbunden(MS)?'ms':verbunden(AD)?'apple':'',kalSchreibt=()=>kannHuelle('kalender.eintragen')?'app':verbunden(GK)?'google':'',KALWO={app:'im Kalender dieses Geräts',google:'im Google Kalender',ms:'in Outlook',apple:'im Apple Kalender'};
 const termineAus=o=>stuecke(o,x=>erstes(x,'beginn','start','startTime','start_time','startDate','start_date','begin')!=null&&(erstes(x,'titel','summary','title','subject','name')!=null||x.end!=null)).filter(x=>x.status!=='cancelled'&&!x.isCancelled&&!(x.attendees||[]).some?.(a=>a?.self&&a.responseStatus==='declined')).map(x=>{const d=zeitAus(erstes(x,'beginn','start','startTime','start_time','startDate','start_date','begin'));if(!d)return null;const ganz=!!(x.ganztaegig??x.isAllDay??x.all_day??d.ganz),e=zeitAus(erstes(x,'ende','end','endTime','end_time','endDate','end_date'));
- return{id:String(erstes(x,'id','eventId','event_id','uid','uri')??''),titel:String(erstes(x,'titel','summary','title','subject','name')??'Belegt').slice(0,120),d:ganz?tagNull(d):d,ende:e&&e>d?e:new Date(+d+(ganz?864e5:36e5)),ganz,ort:String((typeof x.location==='object'?x.location?.displayName:x.location)??x.ort??'').slice(0,120),kalender:typeof x.kalender==='string'?x.kalender:''}}).filter(Boolean);
+ return{id:String(erstes(x,'id','eventId','event_id','uid','uri')??''),titel:String(erstes(x,'titel','summary','title','subject','name')??'Belegt').slice(0,120),d:ganz?tagNull(d):d,ende:e&&e>d?e:new Date(+d+(ganz?864e5:36e5)),ganz,ort:String((typeof x.location==='object'?x.location?.displayName:x.location)??x.ort??'').slice(0,120),kalender:typeof x.kalender==='string'?x.kalender:'',/* nur für Aufträge an den Mac, siehe 50-fern */...(/^L\.E\.O\. Auftrag/.test(erstes(x,'titel','summary','title','subject')||'')?{notiz:String(erstes(x,'notiz','description','notes')??'').slice(0,8000)}:{})}}).filter(Boolean);
 let fremdT=[],kalZeit=0,kalLauf=null,kalNoch=false,kalStand=0,kalKennung;
 const kalId=async()=>kalKennung??=stuecke((await dienst(GK,'list_calendars',{},1).catch(()=>null))?.alle,x=>x.primary===true&&x.id)[0]?.id||'';
 async function kalLesen(von,bis,weg=kalWeg()){let l=[];
@@ -202,7 +202,7 @@ function planeGeraet(){if(!kannHuelle('mitteilung.planen'))return;const n=Date.n
  /* im Takt: die nächsten sechs, auch wenn die App zu bleibt */
  for(const r of erinnerungen.items)if(r.takt&&r.faellig>n+5e3)for(let i=0,z=r.faellig;i<6;i++){z=taktNach(z,r.takt);T.push([`takt-${r.id}-${i}`,'Erinnerung',r.text,z])}
  for(const r of routinen.items)if(!r.aus&&r.art)for(let i=0,k=0;i<8&&k<3;i++){const d=tagAus(iso(plusTage(tagNull(),i))+'T'+r.zeit);if(+d>n+5e3&&passtTag(r.tage,d)){k++;T.push([`routinen-${r.id}-${iso(d)}`,r.art==='wecker'?'Wecker':'Erinnerung',r.text,+d])}}
- T.sort((a,b)=>a[3]-b[3]);for(const[id,titel,text,zeit]of T.slice(0,50)){neu[id]=`${zeit}|${text}`;if(alt[id]!==neu[id])huelle.tu('mitteilung.planen',{id,titel,text,zeit:isoZ(new Date(zeit))}).catch(()=>{})}
+ T.sort((a,b)=>a[3]-b[3]);for(let[id,titel,text,zeit]of T.slice(0,50)){if(B.gast)text='Für den Besitzer';neu[id]=`${zeit}|${text}`;if(alt[id]!==neu[id])huelle.tu('mitteilung.planen',{id,titel,text,zeit:isoZ(new Date(zeit))}).catch(()=>{})}
  for(const id in alt)if(!neu[id])huelle.tu('mitteilung.loeschen',{id}).catch(()=>{});leg('geplant',neu)}
 let planUhr=0;const planeBald=()=>{if(!planUhr)planUhr=setTimeout(()=>{planUhr=0;planeGeraet()},800)};
 

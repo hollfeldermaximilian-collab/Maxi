@@ -63,6 +63,12 @@ Grundsätze:
 | 49-kontrollraum | `KONTROLLE.zeig()` Rechner, laufende Arbeit und Server als Kugeln, gefüllt bis zum gemessenen Stand; was Hilfe braucht, pulsiert. `KONTROLLE.doktor()` „Warum ist er so langsam?“, nur gemessene Ursachen (`SPIELE.bremst(tun, frei)`; `frei` lässt den Bereich zu) |
 | 49-probe | `PROBE.frag({…})` spielt eine Änderung als Hologramm vor, fragt, führt nach dem Ja aus, sieht nach und kann zurück; siehe Baukasten |
 | 49-szenen | `ZURUF` „Filmabend“, „Leseabend“, „Spieleabend“ ohne Vorarbeit: nur Schritte, die auf diesem Gerät gehen, erst als Probe, danach als Ablauf gemerkt. Eigene Abläufe und Lichtstimmungen gehen vor. „Zeig mir meine Wohnung“ zeigt nur eingetragene Räume |
+| 50-besitz | `BESITZ.pruefe(grund)` → true/false (Touch ID, Windows Hello oder Codewort), `BESITZ.schutz(art)` → '' oder ein Satz, warum es nicht geht. Greift bei `server`, `schloss`, `loeschen`, wenn „Gefährliches absichern“ an ist. Wer etwas Unwiderrufliches ohne `freigabe` tut, fragt `schutz` nach dem Ja selbst |
+| 50-fern | `FERN` Aufträge vom Handy an den Mac, siehe „Unterwegs beauftragen“ am Ende |
+| 50-gast | `GAST` Gastmodus, `B.gast`. Eigene Ansagen (`antworte`, `ansage`, `toast`, `mitteile`), Fenster und Freigaben sind dann zu. Neue Flächen außerhalb der Spalten müssen bei `body[data-gast]` verschwinden |
+| 50-gedanken | `GEDANKEN.ordne(text)` teilt Gesagtes in Aufgaben, Termine und Notizen und fragt; eingetragen wird erst nach dem Ja. Sammelt über `mitschrift.gedanken`, die Rückschau liegt in `ion.gedanken` |
+| 50-fundbuero | `FUNDBUERO.liste()` → `{ding,ort,v}` aus dem Gedächtnis („Ding: Ort“). Die einfachen Sätze stehen weiter in `10-wissen` |
+| 50-wowar | `WOWAR` „Wo war ich?“ und „Mach da weiter, wo ich war“. In den Apps alle zwei Minuten `arbeit.lesen`, behalten in der Liste `arbeitsstand` (nur auf dem Gerät, höchstens drei Sitzungen, geht nie an Claude); im Browser aus Chat, Projekten und Aufgaben |
 
 | 48-boerse-kern | `BKERN` Rechenwege der Börse, aus `packages/core` übernommen: Score, RSI, MACD, Schnitte, Trend, Schwankung, größter Rückgang, Beta, Modellwert, Stückzahl, Depotbuch. Rechnet nur, holt nichts. Neue Rechenwege nur mit Sollwert aus `packages/core` |
 | 48-boerse-netz | `BDATEN` Verzeichnis der Werte, Namen in Alltagssprache, Kurse, Verlauf, Geschäftszahlen. Jede Zahl trägt Quelle und Zeitpunkt, was fehlt, bleibt leer und nennt den Grund |
@@ -209,7 +215,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | ablage.setze, ablage.loesche | `{liste, id, daten?}` | Eintrag schreiben, Eintrag löschen |
 | ablage.uebernimm | `{daten}` | gesicherte Daten der Webseite übernehmen |
 | datei.sichern | `{name, text}` | Datei über den Sichern-Dialog ablegen |
-| kalender.lesen | `{von,bis}` | `[{id,titel,beginn,ende,ganztaegig,ort,kalender,notiz}]` |
+| kalender.lesen | `{von,bis,frisch?}` | `[{id,titel,beginn,ende,ganztaegig,ort,kalender,notiz}]`; `frisch` holt vorher aus dem Netz nach. Die `notiz` ist auf 500 Zeichen gekürzt, nur bei „L.E.O. Auftrag“ nicht |
 | kalender.eintragen | `{titel,beginn,ende,ganztaegig?,ort?,notiz?}` | `{id}` |
 | kalender.aendern, kalender.loeschen | `{id,…}` | `{id}` |
 | kontakte.suchen | `{name}` | `[{name,nummern:[{art,nummer}],mails:[…],geburtstag?}]` |
@@ -232,6 +238,8 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | fenster.lage | `{z, dabei, wartet}` | sagt der App, ob das Gespräch noch läuft; danach verschwindet die kleine Form wieder |
 | fenster.arbeit (Mac) | `{an}` | `{arbeit}`, legt die kleine Form als flache Leiste oben in die Mitte, verschiebbar in beide oberen Ecken; `an:false` bringt sie an ihren alten Platz zurück |
 | programm.offen, .vorn, .schliessen, .fenster (Mac) | `{name?, platz?}` | Liste oder `{name}` |
+| arbeit.lesen | | `{eintraege:[{programm,titel,datei,adresse,vorn}], tabs, titel}`; was heikel ist (Bank, Kennwörter, private Fenster, Nachrichtentexte), hat `Arbeitsstand` im Kern schon entfernt. Browser nennen nur ihren Namen; Tabs gibt es nur am Mac, bei Browsern mit Chromium, wenn das Steuern dort schon erlaubt ist |
+| besitzer.stand, besitzer.pruefen | `{grund?}` | `{da, art}` und `{ok, art}`; Touch ID oder Kennwort am Mac, Windows Hello am PC. Nicht erkannt oder abgebrochen heißt `ok:false`, nie Fehler |
 | zwischenablage.lesen, .schreiben (Mac) | `{text?}` | `{text}` |
 | steuern.stand (Mac) | | `{bedienung, bildschirm, laeuft, fehlt?}`, `fehlt` ist der fertige Satz mit dem Ort der Freigabe |
 | steuern.vorab (Mac) | `{programm?}` | `{voraus, programm?}`, holt ein laufendes Programm nach vorn und liest seine Liste schon; kein Bild, kein Klick |
@@ -323,3 +331,13 @@ Prüfungen: `node test/spiele.js`, `node test/werke.js`.
 **Börse (`48-boerse*.js`).** Zwei Wege. In den Apps: Yahoo Finance über `boerse.lesen`, Krypto von CoinGecko und Devisen von der EZB direkt aus der Seite. Im Browser sind fremde Hosts gesperrt, dort kommen Kurse aus der Websuche und nur mit einem Satz, den die Quelle wörtlich hergibt; Verlauf, Technik und Score gibt es dort nicht. Marktinformation ja, Geld nein: kein Konto, kein Kauf, keine Empfehlung für einzelne Werte, keine Prognose ohne dieses Wort, für Minderjährige keine Score- und Modellwerte. Depot und Merkliste enthalten nur, was der Nutzer selbst genannt hat (Listen `boersenmerk`, `boersenalarme`, `depot`). Kursalarme prüft `BOERSE.takt()`, solange L.E.O. läuft.
 
 Prüfung: `node test/boerse.js [kern saetze fern app browser alarm depot alter werkzeug fehler tastatur]` mit der erfundenen Börse aus `test/boerse-attrappe.js`. `node test/boerse.js echt` fragt einmal die echten Quellen und läuft nur, wenn es genannt wird. Die Sollwerte in `test/boerse-werte.json` rechnet `test/boerse-werte.py` mit `packages/core` aus.
+
+## Unterwegs beauftragen (50-fern)
+
+Die Seite am Handy und die Mac-App haben keinen gemeinsamen Speicher. Der einzige Weg, den beide mit vorhandenen Mitteln lesen und schreiben, ist der eigene Kalender: am Handy über Google Kalender im Claude-Konto, am Mac über `kalender.lesen` und `kalender.aendern`. Voraussetzung: Das Google-Konto steht im Kalender des Macs. Der PC hat keinen Kalenderzugang und nimmt deshalb nichts an; das sagt er auch.
+
+- **Ein Eintrag je Auftrag**, Titel „L.E.O. Auftrag“, Beschreibung `LEO1.<A|B>.<base64url>`: AES-256-GCM, Schlüssel per HKDF aus dem Kopplungscode (16 Zeichen, 80 Bit), A vom Handy, B vom Mac. Was sich nicht öffnen lässt, wird übergangen. Der Code liegt in der Liste `kopplung`, nie in Chat, Protokoll oder Sicherung.
+- **Höchstens einmal:** Der Mac hält die Kennung fest, bevor er beginnt. Bricht er ab, meldet er „Ausgang unbekannt“ und wiederholt nichts. Älter als sieben Tage zählt nicht.
+- **Strenger als gesprochen:** Während eines Auftrags hebt `STUFE_ZU` alles außer Programmen und Musik auf „fragen“. Die Rückfrage geht mit Empfänger und Wortlaut ans Handy, das Ja gilt für genau diese eine Rückfrage und höchstens einen Tag. Hat sich der Entwurf geändert, wird nichts gesendet.
+- **Eigene Kalenderanzeige:** `kalLesen` lässt diese Einträge weg.
+- `STUFE_ZU.push((art,stufe)=>stufe)` in 01-basis: Einträge dürfen eine Freigabe nur strenger machen, nie lockerer.

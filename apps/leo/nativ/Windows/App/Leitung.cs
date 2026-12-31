@@ -76,6 +76,7 @@ internal sealed class Leitung : ApplicationContext
         _ = new Programmdienst(h);
         _ = new Dateidienst(h);
         _ = new Projektdienst(h);
+        Arbeitsdienst.Biete(h, () => Fenster is { } f ? f.Form == Fenster.Gestalt.Gross ? f.Gross.Handle : f.Klein.Handle : 0);
         var musik = new Musikdienst(h);
         var rechner = new Rechnerdienst(h);
         dienste.AddRange([musik, rechner]);
