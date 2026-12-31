@@ -277,6 +277,21 @@ public enum Ordnerwahl {
         }
         return treffer.sorted()
     }
+    /// Legt einen Ordner an. Gibt es dort schon etwas mit diesem Namen, bleibt alles, wie es ist.
+    public static func anlegen(_ name: String, in ort: String, zuhause: String, fm: FileManager = .default) throws -> String {
+        guard let n = Ordnen.neuerName("x", name) else { throw LeoFehler.fehler("Dieser Name geht nicht.") }
+        let p = (ort as NSString).appendingPathComponent(n)
+        guard erlaubt(p, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Ordner lege ich nur in deinen eigenen Ordnern an.") }
+        guard !fm.fileExists(atPath: p) else { throw LeoFehler.fehler("„\(n)“ gibt es dort schon.") }
+        try fm.createDirectory(atPath: p, withIntermediateDirectories: false)
+        return p
+    }
+    /// Nimmt einen selbst angelegten Ordner wieder weg, aber nur, solange er leer ist.
+    public static func nimmLeerenWeg(_ p: String, fm: FileManager = .default) throws {
+        guard let l = try? fm.contentsOfDirectory(atPath: p) else { throw LeoFehler.nichtDa("Den Ordner gibt es nicht mehr.") }
+        guard l.allSatisfy({ $0 == ".DS_Store" }) else { throw LeoFehler.fehler("Darin liegt inzwischen etwas. Deshalb lasse ich ihn stehen.") }
+        try fm.removeItem(atPath: p)
+    }
     /// Nur eigene Ordner, nie die Bibliothek, nie Verborgenes, nie das ganze Benutzerverzeichnis.
     public static func erlaubt(_ pfad: String, zuhause: String) -> Bool {
         let p = URL(fileURLWithPath: pfad).standardizedFileURL.path, z = URL(fileURLWithPath: zuhause).standardizedFileURL.path

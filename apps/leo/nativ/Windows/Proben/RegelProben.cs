@@ -135,6 +135,14 @@ public sealed class OrdnenProben : IDisposable
         Assert.Equal((2, 1), werk.FuehreAus(p)); Assert.Equal([true, false, true], Ordnungswerk.LiegtDort(p));
         werk.NimmZurueck(); Assert.Equal([false, false, false], Ordnungswerk.LiegtDort(p));
     }
+    [Fact] public void OrdnerAnlegen()
+    {
+        Directory.CreateDirectory(Downloads);
+        var p = Ordnerwahl.Anlegen("Neue Reise", Downloads, ort); Assert.True(Directory.Exists(p));
+        Assert.Throws<LeoFehler>(() => Ordnerwahl.Anlegen("Neue Reise", Downloads, ort)); Assert.Throws<LeoFehler>(() => Ordnerwahl.Anlegen("x", Path.Combine(ort, "AppData"), ort));
+        File.WriteAllText(Path.Combine(p, "a.txt"), "x"); Assert.Throws<LeoFehler>(() => Ordnerwahl.NimmLeerenWeg(p));
+        File.Delete(Path.Combine(p, "a.txt")); Ordnerwahl.NimmLeerenWeg(p); Assert.False(Directory.Exists(p));
+    }
     [Fact] public void OrdnerBeimNamen()
     {
         Lege("Urlaub/x.jpg"); Lege("Schule 2025/y.pdf"); Lege(".geheim/z");

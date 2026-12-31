@@ -96,6 +96,16 @@ final class OrdnenTests: XCTestCase {
         try lege("Neu.JPG", "3")
         XCTAssertThrowsError(try Ordnen.umbenenne(von, in: "neu", da: { $0.lowercased().hasSuffix("/neu.jpg") }), "gibt es schon")
     }
+    func testOrdnerAnlegen() throws {
+        let p = try Ordnerwahl.anlegen("Neue Reise", in: downloads.path, zuhause: zuhause.path)
+        XCTAssertTrue(p.hasSuffix("/Neue Reise")); XCTAssertTrue(FileManager.default.fileExists(atPath: p))
+        XCTAssertThrowsError(try Ordnerwahl.anlegen("Neue Reise", in: downloads.path, zuhause: zuhause.path), "schon da")
+        XCTAssertThrowsError(try Ordnerwahl.anlegen("x", in: zuhause.path + "/Library", zuhause: zuhause.path), "nie in der Bibliothek")
+        try Data("x".utf8).write(to: URL(fileURLWithPath: p + "/a.txt"))
+        XCTAssertThrowsError(try Ordnerwahl.nimmLeerenWeg(p), "mit Inhalt bleibt er stehen")
+        try FileManager.default.removeItem(atPath: p + "/a.txt"); try Ordnerwahl.nimmLeerenWeg(p)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: p))
+    }
     func testDurchnummerieren() throws {
         for (n, t) in [("c.jpg", 1.0), ("a.png", 2), ("b.JPG", 3)] { try lege(n, n, alt: Date(timeIntervalSinceNow: -864_000 + t * 1000)) }
         try lege("Brief.pdf"); try lege("Urlaub 2.png", "schon da", alt: Date()); try lege(".versteckt.jpg")

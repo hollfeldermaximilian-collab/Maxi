@@ -71,7 +71,7 @@ punkte: ein bis zwei Stichpunkte, je höchstens fünf Wörter. werte: zwei bis v
  const gleich=(G,w)=>[G.name,G.ding,G.foto].some(n=>n&&eben(n)===eben(w)),teilVon=(G,w)=>!!w&&w.split(' ').some(v=>{const q=eben(v);return q.length>2&&G.teile?.some(t=>t===q||q.length>4&&(t.startsWith(q)||q.startsWith(t)))});
 
  /* ---- Wann ---- nur, was kein anderer Befehl für sich genommen hat (siehe unten) */
- const NICHT=/(?<!\p{L})(?:nur|kurz|unterschied\p{L}*|vergleich\p{L}*|witz\p{L}*|märchen|rätsel|nachricht\p{L}*|neuigkeit\p{L}*|neues|neueste\p{L}*|aktuell\p{L}*|heute|gestern|morgen|gerade|derzeit|momentan|kurs\p{L}*|preis\p{L}*|kostet\p{L}*|wetter\p{L}*|sekunden|anleitung|rezept\p{L}*|bilder|fotos|videos?)(?!\p{L})/u,
+ const NICHT=/(?<!\p{L})(?:nur|kurz|unterschied\p{L}*|vergleich\p{L}*|witz\p{L}*|märchen|rätsel|nachricht\p{L}*|neuigkeit\p{L}*|neues|neueste\p{L}*|aktuell\p{L}*|heute|gestern|morgen|gerade|derzeit|momentan|kurs\p{L}*|preis\p{L}*|kostet\p{L}*|wetter\p{L}*|sekunden|anleitung|rezept\p{L}*|bilder|fotos|videos?|gute[rsnm]?|einfacher|genauer|kürzer|ausführlicher|langsamer|anders|besser)(?!\p{L})|^(?:und )?was (?:ist|war) mit /u,
   ROLLE=/(?:kanzler|präsident|könig|papst|minister|trainer|meister|gewinner|sieger|bürgermeister|vorsitzende|chef|kapitän)\p{L}*$/u,ART1='(?:(?:der|die|das|den|dem|ein|eine|einen|einem|einer)\\s+)?',
   VORSTELL=new RegExp(`^(?:(?:bitte|leo|kannst du|könntest du|können sie|und|jetzt|mal)\\s+)*stell\\p{L}* (?:mir|uns) (?:(?:bitte|mal|doch|kurz)\\s+)*${ART1}(\\p{L}.*?) vor$`,'u'),
   DAZU=/^(?:(?:bitte|und|dann|jetzt|kannst du|leo)\s+)*(?:erzähl|sag|erklär)\p{L}* (?:(?:mir|uns|bitte|mal|doch|noch)\s+)*(?:(?:etwas|was|mehr|alles)\s+)*(?:dazu|darüber|davon)$/u,

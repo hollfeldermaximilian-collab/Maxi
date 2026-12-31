@@ -31,6 +31,7 @@ final class Bediendienst {
     private var plaene: [String: (plan: Plan, zeit: Date)] = [:]
     /// Der zuletzt ausgeführte Plan, damit sich auch nach dem Zurücknehmen nachsehen lässt, was wo liegt.
     private var letzter: Plan?
+    private var angelegt: String?
     /// Wo ein Fenster vor dem letzten Verschieben war.
     private var vorher: [pid_t: CGRect] = [:]
     private let tagebuch: URL
@@ -80,6 +81,20 @@ final class Bediendienst {
             letzter = plan
             let (e, dort) = try await Self.abseits { let w = Self.werk(t), e = try w.fuehreAus(plan); return (e, w.liegtDort(plan)) }
             return ["getan": .zahl(Double(e.getan)), "geblieben": .zahl(Double(e.geblieben)), "zurueck": .ja(e.getan > 0), "dort": .liste(dort.map { .ja($0) })]
+        }
+        h.biete("ordner.anlegen") { [self] a in
+            let name = try a.pflicht("name", "wie der Ordner heißen soll"), zuhause = NSHomeDirectory()
+            let ort = try await Self.ort(a.feld("ordner") ?? "Schreibtisch", zuhause: zuhause).path(percentEncoded: false)
+            let p = try await Self.abseits { try Ordnerwahl.anlegen(name, in: ort, zuhause: zuhause) }
+            angelegt = p
+            return ["name": .text((p as NSString).lastPathComponent), "wo": .text(((p as NSString).deletingLastPathComponent as NSString).lastPathComponent)]
+        }
+        // Zurück geht nur der zuletzt selbst angelegte, und nur leer.
+        h.biete("ordner.weg") { [self] _ in
+            guard let p = angelegt else { throw LeoFehler.nichtDa("Es gibt keinen Ordner, den ich gerade angelegt hätte.") }
+            try await Self.abseits { try Ordnerwahl.nimmLeerenWeg(p) }
+            angelegt = nil
+            return [:]
         }
         h.biete("ordnen.zurueck") { [self] _ in
             let t = tagebuch, plan = letzter
@@ -168,6 +183,19 @@ final class Bediendienst {
         }
     }
 
+    /// Der gemeinte Ordner: einer der drei großen, ein genauer Pfad oder ein eigener beim Namen.
+    private static func ort(_ gesagt: String, zuhause: String) async throws -> URL {
+        if let n = Ordnerwahl.name(gesagt) {
+            return URL(filePath: zuhause).appending(path: n, directoryHint: .isDirectory)
+        } else if gesagt.contains("/") {
+            return URL(filePath: (gesagt as NSString).expandingTildeInPath, directoryHint: .isDirectory)
+        } else {
+            let l = try await Self.abseits { Ordnerwahl.finde(gesagt, zuhause: zuhause) }
+            guard let o = l.first else { throw LeoFehler.nichtDa("Den Ordner „\(gesagt)“ finde ich nicht.") }
+            guard l.count == 1 else { throw LeoFehler.nichtDa("„\(gesagt)“ gibt es mehrmals, in \(l.prefix(4).map { "„" + (($0 as NSString).deletingLastPathComponent as NSString).lastPathComponent + "“" }.joined(separator: " und in ")). Sag mir bitte den genauen Ort.") }
+            return URL(filePath: o, directoryHint: .isDirectory)
+        }
+    }
     private func vorschau(_ a: Wert) async throws -> Wert {
         let zuhause = NSHomeDirectory(), p: Plan
         let l = a["papierkorb"].elemente
@@ -197,17 +225,7 @@ final class Bediendienst {
             }
         } else {
             let gesagt = try a.pflicht("ordner", "welcher Ordner"), nach = Ordnen.Nach(rawValue: a.feld("nach") ?? "art") ?? .art
-            let ort: URL
-            if let n = Ordnerwahl.name(gesagt) {
-                ort = URL(filePath: zuhause).appending(path: n, directoryHint: .isDirectory)
-            } else if gesagt.contains("/") {
-                ort = URL(filePath: (gesagt as NSString).expandingTildeInPath, directoryHint: .isDirectory)
-            } else {
-                let l = try await Self.abseits { Ordnerwahl.finde(gesagt, zuhause: zuhause) }
-                guard let o = l.first else { throw LeoFehler.nichtDa("Den Ordner „\(gesagt)“ finde ich nicht.") }
-                guard l.count == 1 else { throw LeoFehler.nichtDa("„\(gesagt)“ gibt es mehrmals, in \(l.prefix(4).map { "„" + (($0 as NSString).deletingLastPathComponent as NSString).lastPathComponent + "“" }.joined(separator: " und in ")). Sag mir bitte den genauen Ort.") }
-                ort = URL(filePath: o, directoryHint: .isDirectory)
-            }
+            let ort = try await Self.ort(gesagt, zuhause: zuhause)
             guard Ordnerwahl.erlaubt(ort.path(percentEncoded: false), zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Dort räume ich nicht auf, nur in deinen eigenen Ordnern.") }
             let t = tagebuch
             if let stamm = a.feld("stamm") {

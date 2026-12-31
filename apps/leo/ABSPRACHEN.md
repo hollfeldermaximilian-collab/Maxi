@@ -250,6 +250,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | zeigen.male (Mac) | `{nr}` oder `{x, y, b?, h?}`, dazu `notiz?, farbe?, art?:'kreis'\|'rahmen', dazu?` | `{stand:'gezeigt', id, merkt}`. Durchsichtig über allen Programmen, lässt Klicks durch, zieht mit dem Element mit. `merkt`: Die App meldet den Klick des Nutzers |
 | zeigen.weg (Mac) | `{id?}` | `{offen}` |
 | datei.binaer | `{name, daten}` | sichert, was kein Text ist (PowerPoint, Clip), als Base64 über den Dialog des Systems |
+| ordner.anlegen, .weg | `{name, ordner?}` | legt einen Ordner an, ohne Ort auf dem Schreibtisch; `ordner.weg` nimmt nur den zuletzt selbst angelegten weg und nur, solange er leer ist |
 | ordnen.vorschau, .tu, .zurueck | `{ordner?, nach?, papierkorb?, plan?}`, umbenennen `{datei, name}`, verschieben `{datei, ordner}`, nummerieren `{ordner, stamm, art?}` | erst ein Plan mit Satz, dann nach einem Ja die Ausführung; nie endgültig löschen. `ordner` nimmt auch den Namen eines eigenen Ordners. Die Vorschau nennt dazu `ordner`, `kennung` und `zuege:[{name,quelle,ziel}]` (höchstens 2000), die Ausführung `dort:[ja\|nein]` in derselben Reihenfolge, am Laufwerk nachgesehen |
 | papier.lesen | `{id, teil, mehr?, seiten?, zeichen?, bilder?}`, `teil` ist ein Stück der Datei in Base64 | `{seiten, texte, bilder}` oder `{grund:'kennwort'\|'kaputt'}`; fremder Inhalt, nur Auskunft |
 | auftakt.lied | `{tun?:'waehlen'\|'weg'}` | `{da, eigenes}`; abgespielt wird immer `klang/auftakt.mp3` |

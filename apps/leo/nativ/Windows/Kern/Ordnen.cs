@@ -279,6 +279,23 @@ public static class Ordnerwahl
         t.Sort(StringComparer.Ordinal);
         return t;
     }
+    /// <summary>Legt einen Ordner an. Gibt es dort schon etwas mit diesem Namen, bleibt alles, wie es ist.</summary>
+    public static string Anlegen(string name, string ort, string zuhause, IEnumerable<string>? eigene = null)
+    {
+        var n = Ordnen.NeuerName("x", name) ?? throw LeoFehler.Fehler("Dieser Name geht nicht.");
+        var p = Path.Combine(ort, n);
+        if (!Erlaubt(p, zuhause, eigene)) throw LeoFehler.NichtErlaubt("Ordner lege ich nur in deinen eigenen Ordnern an.");
+        if (File.Exists(p) || Directory.Exists(p)) throw LeoFehler.Fehler($"„{n}“ gibt es dort schon.");
+        Directory.CreateDirectory(p);
+        return p;
+    }
+    /// <summary>Nimmt einen selbst angelegten Ordner wieder weg, aber nur, solange er leer ist.</summary>
+    public static void NimmLeerenWeg(string p)
+    {
+        if (!Directory.Exists(p)) throw LeoFehler.NichtDa("Den Ordner gibt es nicht mehr.");
+        if (Directory.EnumerateFileSystemEntries(p).Any(e => !Path.GetFileName(e).Equals("desktop.ini", StringComparison.OrdinalIgnoreCase))) throw LeoFehler.Fehler("Darin liegt inzwischen etwas. Deshalb lasse ich ihn stehen.");
+        Directory.Delete(p, true);
+    }
     /// <summary>Nur eigene Ordner, nie Programmdaten, nie Verborgenes, nie das ganze Benutzerverzeichnis.</summary>
     /// <param name="eigene">Ordner des Nutzers, die woanders liegen, etwa Downloads auf einem zweiten Laufwerk.</param>
     public static bool Erlaubt(string pfad, string zuhause, IEnumerable<string>? eigene = null)

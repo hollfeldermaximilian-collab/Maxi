@@ -3,7 +3,8 @@ L.E.O., private Testversion
 Diese App ist nicht von Apple beglaubigt. macOS sperrt sie deshalb beim ersten Mal. So öffnest du sie:
 
 1. „Leo“ in den Ordner „Programme“ ziehen.
-2. Es dort doppelklicken. macOS meldet, dass die App nicht geöffnet wurde. Auf „Fertig“ klicken, nicht auf „In den Papierkorb legen“.
+2. Es dort doppelklicken. macOS meldet, Apple habe nicht prüfen können, ob die App frei von Schadsoftware ist. Das steht bei jeder App, die
+   nicht bei Apple beglaubigt ist, und heißt nicht, dass etwas gefunden wurde. Auf „Fertig“ klicken, nicht auf „In den Papierkorb legen“.
 3. Systemeinstellungen öffnen, „Datenschutz & Sicherheit“, ganz nach unten zu „Sicherheit“.
    Dort steht „Leo“. Auf „Dennoch öffnen“ klicken. Der Knopf ist etwa eine Stunde lang da.
 4. Noch einmal bestätigen, mit Touch ID oder dem Kennwort des Macs.

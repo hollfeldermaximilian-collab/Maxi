@@ -12,6 +12,7 @@ internal sealed class Dateidienst
     private readonly Dictionary<string, (Plan Plan, DateTime Zeit)> plaene = [];
     /// <summary>Der zuletzt ausgeführte Plan, damit sich auch nach dem Zurücknehmen nachsehen lässt, was wo liegt.</summary>
     private Plan? letzter;
+    private string? angelegt;
     private readonly Ordnungswerk werk = new(Path.Combine(Orte.Eigene, "ordnen.json"), InDenPapierkorb, Papierkorb.Hole);
 
     public Dateidienst(Huelle h)
@@ -50,6 +51,22 @@ internal sealed class Dateidienst
             var plan = letzter;
             var ((getan, geblieben), dort) = await Nebenbei.Tu(() => { var e = werk.NimmZurueck(); return (e, plan is null ? [] : Ordnungswerk.LiegtDort(plan)); });
             return Wert.O(("getan", getan), ("geblieben", geblieben), ("dort", Wert.Liste(dort.Select(d => (Wert)d))));
+        });
+        h.Biete("ordner.anlegen", async a =>
+        {
+            string name = a.Pflicht("name", "wie der Ordner heißen soll");
+            string[] wo = [.. eigene.Select(Orte.Bekannt).OfType<string>()];
+            var ort = await Ort(a["ordner"].Wort ?? "Schreibtisch", wo);
+            angelegt = await Nebenbei.Tu(() => Ordnerwahl.Anlegen(name, ort, Orte.Zuhause, wo));
+            return Wert.O(("name", Path.GetFileName(angelegt)), ("wo", Path.GetFileName(Path.GetDirectoryName(angelegt)!)));
+        });
+        // Zurück geht nur der zuletzt selbst angelegte, und nur leer.
+        h.Biete("ordner.weg", async _ =>
+        {
+            var p = angelegt ?? throw LeoFehler.NichtDa("Es gibt keinen Ordner, den ich gerade angelegt hätte.");
+            await Nebenbei.Tu(() => { Ordnerwahl.NimmLeerenWeg(p); return true; });
+            angelegt = null;
+            return Wert.O();
         });
         h.Biete("zwischenablage.lesen", _ => LiesAblage());
         h.Biete("zwischenablage.schreiben", a =>
@@ -109,6 +126,20 @@ internal sealed class Dateidienst
 
     // ---- Aufräumen
 
+    /// <summary>Der gemeinte Ordner: einer der drei großen, ein genauer Pfad oder ein eigener beim Namen.</summary>
+    private static async Task<string> Ort(string gesagt, string[] wo)
+    {
+        var ort = Ordnerwahl.Name(gesagt) is { } n ? Orte.Bekannt(n) : Path.IsPathFullyQualified(gesagt) ? Path.GetFullPath(gesagt) : null;
+        if (ort is null && !gesagt.AsSpan().ContainsAny('\\', '/'))
+        {
+            var gefunden = await Nebenbei.Tu(() => Ordnerwahl.Finde(gesagt, Orte.Zuhause, wo));
+            if (gefunden.Count > 1) throw LeoFehler.NichtDa($"„{gesagt}“ gibt es mehrmals, in {string.Join(" und in ", gefunden.Take(4).Select(o => $"„{Path.GetFileName(Path.GetDirectoryName(o))}“"))}. Sag mir bitte den genauen Ort.");
+            ort = gefunden.FirstOrDefault();
+        }
+        if (ort is null || !Directory.Exists(ort)) throw LeoFehler.NichtDa($"Den Ordner „{gesagt}“ finde ich nicht.");
+        return ort;
+    }
+
     private async Task<Wert> Vorschau(Wert a)
     {
         string[] wo = [.. eigene.Select(Orte.Bekannt).OfType<string>()];
@@ -143,14 +174,7 @@ internal sealed class Dateidienst
         else
         {
             var gesagt = a.Pflicht("ordner", "welcher Ordner");
-            var ort = Ordnerwahl.Name(gesagt) is { } n ? Orte.Bekannt(n) : Path.IsPathFullyQualified(gesagt) ? Path.GetFullPath(gesagt) : null;
-            if (ort is null && !gesagt.AsSpan().ContainsAny('\\', '/'))
-            {
-                var gefunden = await Nebenbei.Tu(() => Ordnerwahl.Finde(gesagt, Orte.Zuhause, wo));
-                if (gefunden.Count > 1) throw LeoFehler.NichtDa($"„{gesagt}“ gibt es mehrmals, in {string.Join(" und in ", gefunden.Take(4).Select(o => $"„{Path.GetFileName(Path.GetDirectoryName(o))}“"))}. Sag mir bitte den genauen Ort.");
-                ort = gefunden.FirstOrDefault();
-            }
-            if (ort is null || !Directory.Exists(ort)) throw LeoFehler.NichtDa($"Den Ordner „{gesagt}“ finde ich nicht.");
+            var ort = await Ort(gesagt, wo);
             if (!Ordnerwahl.Erlaubt(ort, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Dort räume ich nicht auf, nur in deinen eigenen Ordnern.");
             p = await Nebenbei.Tu(() => a["stamm"].Wort is { } stamm ? Ordnungswerk.Nummeriere(ort, stamm, Ordnen.Art(a["art"].Wort)) : Ordnungswerk.Plane(ort, a["nach"].Wort == "monat"));
         }

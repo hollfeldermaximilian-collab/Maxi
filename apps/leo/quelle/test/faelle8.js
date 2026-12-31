@@ -51,5 +51,5 @@ module.exports = [
   /* der Regeltext */
   ['wie spät ist es', '.', "/KENNENLERNEN/.test(O.regeln())&&/0800 111 0 222/.test(O.regeln())&&/142/.test(O.regeln())&&/143/.test(O.regeln())&&!/undefined|NaN|null/.test(O.regeln())&&O.regeln().length<11000", leer], ['wie spät ist es', '.', "/minderjährig/i.test(O.regeln())&&!/KENNENLERNEN/.test(O.regeln())&&/Anrede „du“/.test(O.regeln())", leer + ";Object.assign(self.__ion.E,{alter:'16',name:'Tom',duzen:true})"], ['ich bin 16', 'merke ich mir', "O.E.alter==='16'", leer], ['ich bin volljährig', 'merke ich mir', "O.E.alter==='volljährig'"], ['wie spät ist es', '.', 'O.werkzeuge().length<=40'],
   /* „Lies den Brief“ ohne Datei */
-  ['lies diesen brief', 'als PDF oder als Foto', "document.querySelector('#tat').textContent.includes('Datei')", leer + ';self.uebersetzung=null'], ['ich habe eine rechnung bekommen', 'als PDF'], ['lies den brief von oma vor', 'null']
+  ['lies diesen brief', 'als PDF, Word-Datei oder Foto', "document.querySelector('#tat').textContent.includes('Datei')", leer + ';self.uebersetzung=null'], ['ich habe eine rechnung bekommen', 'als PDF'], ['lies den brief von oma vor', 'null']
 ];
