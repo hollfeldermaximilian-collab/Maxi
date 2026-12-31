@@ -979,6 +979,7 @@ k=mix(k,80.,s);z+=(g-p)*k-v*2.*sqrt(k)*mix(q,.95,s)+strom(p*6.,t*2.)*.10*s;if(S=
 if(S==8){p=zurueck(p,G.xy);v=zurueck(v,G.xy);z=zurueck(z,G.xy);}return z;}
 void main(){ivec2 k=ivec2(gl_FragCoord.xy);vec2 uv=gl_FragCoord.xy/vec2(textureSize(P,0));vec4 p4=texelFetch(P,k,0),v4=texelFetch(V,k,0),c4=texelFetch(C,k,0),n4=texelFetch(N,k,0),g4=texelFetch(zP,k,0),f4=texelFetch(zC,k,0),r4=texelFetch(zN,k,0);
 vec3 p=p4.xyz,v=v4.xyz,g=g4.xyz,n=r4.xyz;float a=zahl(uv),r=zahl(uv+7.);
+/* Wer keinen Ort mehr hat, steht sofort wieder am Ziel: sonst fehlte er für immer */{float q=dot(p,p)+dot(v,v)+p4.w+v4.w+dot(c4,c4)+dot(n4,n4);if(isnan(q)||isinf(q)){p=g;v=vec3(0.);p4=vec4(g,ruhe);v4=vec4(0.);c4=f4;n4=r4;}}
 /* Umzug: was zu sehen ist, wird zum Ort. Danach darf sich Drehung und Karte beliebig ändern, ohne dass ein Punkt springt. */
 if(bringe==1){float h=n4.w,A=r4.w;vec3 w=dreht(p,G.xy);if(A>10.5&&A<18.){float j=h;vec3 k=karte(w,A,vec2(a,fract(a*91.7)),j);w=mix(w,k,c4.a);h=mix(h,j,c4.a);}oP=vec4(w,p4.w);oV=vec4(dreht(v,G.xy),St.y>.5?v4.w:0.);oC=c4;oN=vec4(dreht(n4.xyz,G.xy),h);return;}
 if(bringe==2){p=zurueck(p,G.xy);v=zurueck(v,G.xy);n4.xyz=zurueck(n4.xyz,G.xy);}
@@ -1069,6 +1070,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
    const w=karte?.0016:.006;for(let i=viel;i<n;i++){const j=i*4,k=i%viel*4;for(let h=0;h<4;h++){A[j+h]=A[k+h]+(h<3?(Math.random()-.5)*w:0);B[j+h]=B[k+h];C[j+h]=C[k+h]}}}
   else if(!G)for(let i=0;i<n;i++){const j=i*4,h=HEIM[platz[i*RUHE/n|0]],c=FARBE[h[4]?1:0];A[j]=h[0];A[j+1]=h[1];A[j+2]=h[2];A[j+3]=h[3];B[j]=c[0];B[j+1]=c[1];B[j+2]=c[2];B[j+3]=0;C[j]=C[j+1]=C[j+2]=0;C[j+3]=19}
   else{const n0=G.orte.length/3,ton=G.ton??.08;if(n0!==n)G=anpassen(G,n0,n);for(let i=0;i<n;i++){const j=i*4,k=i*3;for(let h=0;h<3;h++){A[j+h]=G.orte[k+h];B[j+h]=G.farben[k+h];C[j+h]=G.normalen[k+h]}A[j+3]=G.hell?G.hell[i]:1;B[j+3]=ton+(G.mat?2*G.mat[i]:0)+(G.teil?16*G.teil[i]:0);C[j+3]=G.art?G.art[i]:0}}
+  /* Ein Ziel ohne Zahl darf nie auf den Grafikchip: Dieser Punkt bleibt dunkel in der Mitte */for(const D of L)for(let i=0;i<D.length;i++)if(!isFinite(D[i])){D[i]=0;A[(i|3)]=0}
   [A,B,C].forEach((D,i)=>{g.bindTexture(g.TEXTURE_2D,ziel[i]);g.texSubImage2D(g.TEXTURE_2D,0,0,0,S,S,g.RGBA,g.FLOAT,D)});
   const R=128,da=new Uint8Array(R*R);let zahl=0;for(let i=0;i<n;i++){const x=(A[i*4]+1)*63.9|0,y=(A[i*4+1]+1)*63.9|0,k=x+R*y;if(x>=0&&y>=0&&x<R&&y<R&&!da[k]){da[k]=1;zahl++}}K.licht=karte?.42:.55*klemm(zahl/4500,.15,1.2)}
  const anpassen=(G,n0,n)=>{const o={...G};for(const[k,w]of[['orte',3],['farben',3],['normalen',3],['hell',1],['art',1],['mat',1],['teil',1]])if(G[k]){const q=G[k],z=o[k]=new Float32Array(n*w);for(let i=0;i<n;i++){const v=Math.min(n0-1,(i+.5)*n0/n|0)*w;for(let h=0;h<w;h++)z[i*w+h]=q[v+h]}}return o};
@@ -8000,7 +8002,7 @@ kasten: die Hauptsache eng umrahmt, in Prozent der Breite und Höhe des Bildes. 
 
  /* Selbstprobe der Apps, ohne Claude: echte Suche, echtes Bild, eigenes Auge, echter Schwarm. Antwortet mit einer Zeile, „gut“ oder „schlecht“ vorn. */
  async function probe(name){const a=performance.now(),s=()=>((performance.now()-a)/1e3).toFixed(1)+' s';if(!gehtHier())return'schlecht: dieses Gerät kann keine Hologramme rechnen';const{V}=await FUND.hilf.wiki(name),da=`${V.length} Bilder in ${s()}`;if(!V.length)return'schlecht: '+da;let grund='';
-  for(const v of V.slice(0,3)){const r=await forme(v.blob);if(r.gut)return`gut: ${da}, geformt nach ${s()} auf ${AUGE.womit}${r.ansicht?', als Ansicht':''}`;grund=r.grund}return`schlecht: ${da}, ${grund}, ${s()}`}
+  for(const v of V.slice(0,3)){const r=await forme(v.blob);if(r.gut)return`gut: ${da}, geformt nach ${s()} auf ${AUGE.womit}${r.ansicht?', als Ansicht':''}`;grund=r.grund}return`schlecht: ${da}, ${grund}, ${s()} auf ${AUGE.womit||'nichts'}`}
  addEventListener('ion:holoprobe',e=>probe(String(e.detail?.name||'')).then(e.detail?.fertig,x=>e.detail?.fertig?.('schlecht: '+(x?.message||x))));
 
  /* ---- Kamera: nur auf Zuruf oder Klick, gut sichtbar, nach dem Bild sofort wieder aus ---- */
