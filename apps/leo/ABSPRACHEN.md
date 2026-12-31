@@ -89,6 +89,9 @@ Grundsätze:
 | 54-druck | `DRUCK` Hologramm als wasserdichte STL-Datei in mm, Rückseite flach |
 | 54-vorschau | `APPBILD` Entwurf eines App-Bildschirms aus festen Bausteinen im Handyrahmen, auf Zuruf änderbar |
 | 51-zeigen, 51-formen, 51-formcheck, 51-vortrag, 51-geist | Zeigen und reden (`DEUTEN`), Hologramm mit den Händen formen (`FORMEN`), Wiederholungen zählen (`FORMCHECK`), Vortragstrainer (`VORTRAG`), Geist-Modus (`GEIST`); Einzelheiten unter „Hände, Körper, Stimme“ am Ende |
+| 55-serie | `SERIE` Serientermine ändern und löschen: fragt „nur diesen oder alle?“, nie still nur den Einzelnen. Google kennt den Einzelnen und die ganze Serie (nur Uhrzeit, kein „ab jetzt“), der Mac dazu `umfang:'ab'` |
+| 55-post | `POSTFACH` wer bei Mail gemeint ist (`mit(name,dann)` fragt bei Gleichnamigen, nie still der erste), ganze Verläufe auswerten mit wörtlicher Fundstelle, auf Antworten warten (Liste `warteauf`), Entwurf ablegen, archivieren. Mailadressen aus der Vorschau von Gmail sind ohne Punkte: Vor dem Senden immer `postHole(m)`, erst dann gilt `m.adresse` (`m.sicher`) |
+| 55-woche | Wochenrückblick aus Kalender, Aufgaben und Protokoll; fehlende Quellen nennt er. Prüfung für alle drei: `node test/post2.js [serie\|faden\|warten\|ablage\|namen\|woche]` |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
@@ -231,9 +234,9 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | ablage.setze, ablage.loesche | `{liste, id, daten?}` | Eintrag schreiben, Eintrag löschen |
 | ablage.uebernimm | `{daten}` | gesicherte Daten der Webseite übernehmen |
 | datei.sichern | `{name, text}` | Datei über den Sichern-Dialog ablegen |
-| kalender.lesen | `{von,bis,frisch?}` | `[{id,titel,beginn,ende,ganztaegig,ort,kalender,notiz}]`; `frisch` holt vorher aus dem Netz nach. Die `notiz` ist auf 500 Zeichen gekürzt, nur bei „L.E.O. Auftrag“ nicht |
+| kalender.lesen | `{von,bis,frisch?}` | `[{id,titel,beginn,ende,ganztaegig,ort,kalender,notiz,serie?}]`; `frisch` holt vorher aus dem Netz nach. Die `notiz` ist auf 500 Zeichen gekürzt, nur bei „L.E.O. Auftrag“ nicht |
 | kalender.eintragen | `{titel,beginn,ende,ganztaegig?,ort?,notiz?}` | `{id}` |
-| kalender.aendern, kalender.loeschen | `{id,…}` | `{id}` |
+| kalender.aendern, kalender.loeschen | `{id,…,umfang?:'diesen'\|'ab'\|'alle'}` | `{id}` |
 | kontakte.suchen | `{name}` | `[{name,nummern:[{art,nummer}],mails:[…],geburtstag?}]` |
 | telefon.anrufen | `{nummer,name,weg:'telefon'\|'facetime'\|'whatsapp'}` | `{stand:'laeuft'\|'tippen'}` |
 | nachricht.senden | `{nummer,name,text,weg:'nachrichten'\|'whatsapp'}` | `{stand:'gesendet'\|'tippen'\|'abgebrochen'}` |
@@ -241,6 +244,9 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | telefon.auflegen (Mac) | `{}` | `{stand:'beendet'\|'offen'}` |
 | mail.lesen | `{ungelesen?,suche?,anzahl?}` | `[{id,von,betreff,zeit,auszug,ungelesen}]` |
 | mail.senden | `{an,betreff,text}` | `{stand}` |
+| mail.gesendet (Mac) | wie `mail.lesen` | wie `mail.lesen`, dazu `an` und `gesendet:true` |
+| mail.entwurf (Mac) | `{an?,betreff,text}` | `{stand:'abgelegt'\|'uebergeben'}`; abgelegt erst, wenn er unter „Entwürfe“ zu sehen ist |
+| mail.archivieren (Mac) | `{id}` | `{stand:'archiviert'\|'uebergeben'}`; archiviert erst, wenn die Mail nicht mehr im Eingang liegt |
 | musik.tu, musik.stand | `{aktion,suche?,wert?}` | `{titel,von,laeuft,lautstaerke}`, auf dem PC dazu `stelle` und `dauer` in Sekunden, wenn der Spieler sie nennt. `aktion:'stelle'` mit `wert` in Sekunden springt dorthin (PC) |
 | bildschirm.sehen | | `{bild:dataURL,programm,titel}` |
 | bildschirm.vorne | | `{programm,titel}` |
