@@ -76,6 +76,8 @@ function tagebuch(name,neu){
  l.alles=async()=>{while(await l.mehr());return l.zeilen()};
  /* fremde Zeilen ordentlich auf ihre Tage legen */
  l.einsortieren=(zeilen,marke)=>{const T={};for(const z of zeilen){const t=iso(new Date(z.t)),l=T[t]??=[[]];if(JSON.stringify(l.at(-1)).length>BOGEN)l.push([]);l.at(-1).push(z)}for(const[tag,l2]of Object.entries(T))l2.forEach((z,i)=>l.setze({id:`${tag}~${marke}${i?'~'+i:''}`,tag,geraet:marke,zeit:z[0].t,z}))};
+ /* Aufbewahrungsfrist (56-aufheben): Zeilen vor dem Tag. Ohne streich wird nur gezählt; gezählt wird beim Löschen nur, was wirklich weg ist. */
+ l.vor=async(tag,streich)=>{await l.alles();const F=[...fern.values(),...l.items].filter(b=>b.tag<tag),wieviel=b=>(b.z||[]).length;if(!streich)return F.reduce((a,b)=>a+wieviel(b),0);const k=await konto;let n=0;for(const b of F){if(fern.has(b.id)){if(!k||!await k(name).doc(b.id).delete().then(()=>true,()=>false))continue;fern.delete(b.id)}else l.loesche(b.id,{tag:b.tag});n+=wieviel(b)}flach=null;neu();return n};
  l.leere=async()=>{await l.alles();const a=[...fern.values(),...l.items];puffer.length=0;leg('p.'+name,[]);fern.clear();a.forEach(b=>l.loesche(b.id,{tag:b.tag}));flach=null;neu();return a.length};
  return l}
 let malt=0;function zeigAlles(){if(!malt)malt=requestAnimationFrame(()=>{malt=0;zeigListen();insel()})}
