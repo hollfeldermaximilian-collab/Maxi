@@ -60,6 +60,7 @@ Grundsätze:
 | 46-bereich | `BEREICH.neu/oeffne/zu` ganze Programme in L.E.O. (Kopf der Datei). `46-zeile` zeigt darin, was er sagt oder fragt, mit „Ja“, „Nein“ oder den Vorschlägen als Knöpfen: Ein Bereich braucht dafür nichts Eigenes |
 | 48-spiele | `SPIELE` installierte Spiele, Spielmodus, Programme schließen, Aufräumen, Autostart. `SPIELE.dazu({name,titel,text,knopf,tu})` hängt ein eigenes Skript in den Reiter „Leistung“ und macht es auf Zuruf startbar; `tu()` gibt den Satz zurück, den er sagt |
 | 48-werke | `WERKE` was für den Nutzer je gebaut wurde: finden, öffnen, in den Unterlagen nachschlagen. Die Listen `werke` und `werkwissen` liegen nur im privaten Speicher, im Quelltext steht kein Name und keine Adresse |
+| 50-wowar | `WOWAR` „Wo war ich?“ und „Mach da weiter, wo ich war“. In den Apps alle zwei Minuten `arbeit.lesen`, behalten in der Liste `arbeitsstand` (nur auf dem Gerät, höchstens drei Sitzungen, geht nie an Claude); im Browser aus Chat, Projekten und Aufgaben |
 
 | 48-boerse-kern | `BKERN` Rechenwege der Börse, aus `packages/core` übernommen: Score, RSI, MACD, Schnitte, Trend, Schwankung, größter Rückgang, Beta, Modellwert, Stückzahl, Depotbuch. Rechnet nur, holt nichts. Neue Rechenwege nur mit Sollwert aus `packages/core` |
 | 48-boerse-netz | `BDATEN` Verzeichnis der Werte, Namen in Alltagssprache, Kurse, Verlauf, Geschäftszahlen. Jede Zahl trägt Quelle und Zeitpunkt, was fehlt, bleibt leer und nennt den Grund |
@@ -228,6 +229,8 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | fenster.lage | `{z, dabei, wartet}` | sagt der App, ob das Gespräch noch läuft; danach verschwindet die kleine Form wieder |
 | fenster.arbeit (Mac) | `{an}` | `{arbeit}`, legt die kleine Form als flache Leiste oben in die Mitte, verschiebbar in beide oberen Ecken; `an:false` bringt sie an ihren alten Platz zurück |
 | programm.offen, .vorn, .schliessen, .fenster (Mac) | `{name?, platz?}` | Liste oder `{name}` |
+| arbeit.lesen | | `{eintraege:[{programm,titel,datei,adresse,vorn}], tabs, titel}`; was heikel ist (Bank, Kennwörter, private Fenster, Nachrichtentexte), hat `Arbeitsstand` im Kern schon entfernt. Browser nennen nur ihren Namen; Tabs gibt es nur am Mac, bei Browsern mit Chromium, wenn das Steuern dort schon erlaubt ist |
+| besitzer.stand, besitzer.pruefen | `{grund?}` | `{da, art}` und `{ok, art}`; Touch ID oder Kennwort am Mac, Windows Hello am PC. Nicht erkannt oder abgebrochen heißt `ok:false`, nie Fehler |
 | zwischenablage.lesen, .schreiben (Mac) | `{text?}` | `{text}` |
 | steuern.stand (Mac) | | `{bedienung, bildschirm, laeuft, fehlt?}`, `fehlt` ist der fertige Satz mit dem Ort der Freigabe |
 | steuern.vorab (Mac) | `{programm?}` | `{voraus, programm?}`, holt ein laufendes Programm nach vorn und liest seine Liste schon; kein Bild, kein Klick |

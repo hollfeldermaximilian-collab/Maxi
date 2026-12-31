@@ -29,7 +29,7 @@ final class Leitung: NSObject, NSApplicationDelegate {
         fenster = Fenster(h)
         kuerzel = Kuerzel()
         let spiele = Spieldienst(h)
-        dienste = [Bildschirm(h, ion.freigaben), Programmdienst(h), Bediendienst(h, ordner), Projektdienst(h, ordner), Steuerdienst(h, fenster), Zeigedienst(h), Postdienst(h), Musikdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h), spiele, Leistungsdienst(h, spiele)]
+        dienste = [Bildschirm(h, ion.freigaben), Programmdienst(h), Bediendienst(h, ordner), Projektdienst(h, ordner), Arbeitsdienst(h), Steuerdienst(h, fenster), Zeigedienst(h), Postdienst(h), Musikdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h), spiele, Leistungsdienst(h, spiele)]
         #if PRUEFUNG
         Selbsttest.sperre(h)
         #endif

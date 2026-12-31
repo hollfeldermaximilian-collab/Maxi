@@ -11,6 +11,8 @@ public final class Kalenderdienst {
     public init(_ h: Huelle) {
         h.biete("kalender.lesen") { [self] a in
             try await darf(fragen: false)
+            // Der Kalender im Netz kommt sonst nur im Takt des Systems nach.
+            if a["frisch"].alsJa == true { lager.refreshSourcesIfNecessary() }
             let von = a.zeit("von") ?? Calendar.current.startOfDay(for: Date())
             let bis = a.zeit("bis") ?? von.addingTimeInterval(7 * 86_400)
             guard bis > von else { return [] }
@@ -82,7 +84,7 @@ public final class Kalenderdienst {
         // Ganztägiges endet bei Apple um 23:59:59 des letzten Tages.
         .aus(["id": .text("\(e.eventIdentifier ?? "")@\(Int(e.startDate.timeIntervalSince1970))"), "titel": .text(e.title ?? "Ohne Titel"),
               "beginn": .text(e.isAllDay ? Zeit.tag(e.startDate) : Zeit.text(e.startDate)), "ende": .text(e.isAllDay ? Zeit.tag(e.endDate) : Zeit.text(e.endDate)),
-              "ganztaegig": .ja(e.isAllDay), "ort": .text(e.location ?? ""), "kalender": .text(e.calendar?.title ?? ""), "notiz": .text(String((e.notes ?? "").prefix(500)))])
+              "ganztaegig": .ja(e.isAllDay), "ort": .text(e.location ?? ""), "kalender": .text(e.calendar?.title ?? ""), "notiz": .text(String((e.notes ?? "").prefix(e.title?.hasPrefix("L.E.O. Auftrag") == true ? 6000 : 500)))])
     }
 
     // MARK: Schreiben
