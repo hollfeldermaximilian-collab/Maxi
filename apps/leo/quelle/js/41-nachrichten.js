@@ -2,7 +2,7 @@
    Was von dort kommt, ist fremder Text. Er wird gezeigt und gesprochen, nie befolgt und nie als Markup eingesetzt. Bezahlartikel bleiben zu, davon gibt es nur den Anreißer.
    Wege: in den Apps der Feed selbst, soweit der Server das erlaubt, auf der Seite Parallel Search, sonst die Websuche von Claude.
    Geholt wird nur, wenn jemand fragt oder kurz() ruft, und dieselbe Quelle höchstens alle 15 Minuten.
-   NACHRICHTEN.kurz(n) → Promise [{titel,quelle,zeit,uhr,url}]  zeit in Millisekunden oder null, uhr als Text; [] heißt: nicht verfügbar */
+   NACHRICHTEN.kurz(n,ohne) → Promise [{titel,quelle,zeit,uhr,url}]  zeit in Millisekunden oder null, uhr als Text; [] heißt: nicht verfügbar. ohne: ohne Suche über Claude */
 E.presse??='';E.presseBericht??=true;KONTOFELDER.push('presse','presseBericht');
 const NACHRICHTEN=(()=>{
  const{nur,adresse,eben}=WISSNETZ.hilf,HALT=9e5,SEITE4=4;let N=null;
@@ -67,12 +67,12 @@ const NACHRICHTEN=(()=>{
  /* sparsam: Was nur Claude finden konnte, gilt für die stille Anzeige eine Stunde */
  const frisch=(Q,thema,sparsam)=>{const v=merk.get(key(Q,thema));return v&&Date.now()-v.geholt<(sparsam&&v.weg==='claude'?36e5:HALT)?v:null},kann=()=>!!huelle||verbunden(PS)||!!(sample&&grenzen.webSearch);
  function behalte(k,Q,M,weg){const v={k,id:Q.id,Q,M,weg,geholt:Date.now()};merk.set(k,v);if(merk.size>24)merk.delete(merk.keys().next().value);if(k.endsWith('|'))leg('presse',{...v,Q:null});return v}
- /* {Q,M,weg,geholt} oder {leer:true,lebt}. genau: Der Nutzer hat diese Quelle genannt, sie kommt auf jedem Weg zuerst dran. */
- async function finde(Q,thema='',{genau,sig,sparsam}={}){const k=key(Q,thema),v=frisch(Q,thema,sparsam);if(v)return v;if(laeuft.has(k)&&!sig)return laeuft.get(k);
+ /* {Q,M,weg,geholt} oder {leer:true,lebt}. genau: Der Nutzer hat diese Quelle genannt, sie kommt auf jedem Weg zuerst dran. ohne: nur die Seiten selbst, keine Suche über Claude. */
+ async function finde(Q,thema='',{genau,sig,sparsam,ohne}={}){const k=key(Q,thema),v=frisch(Q,thema,sparsam);if(v)return v;if(laeuft.has(k)&&!sig)return laeuft.get(k);
   const lauf=(async()=>{const lebt={da:false},genug=thema?1:2,R=[Q,...RUHIG.map(i=>QUELLEN[i])].filter((q,i,a)=>a.indexOf(q)===i).slice(0,3);
    for(const[i,q]of R.entries()){const th=q.ganz?.test(thema)?'':thema,f=i?frisch(q,th):null;if(f)return f;if((aus.get(key(q,th))||0)<Date.now()){const r=await wettlauf(wege(q,th,sig),genug,lebt);if(r)return behalte(key(q,i?th:thema),q,r.M,r.weg);if(!sig?.aborted)aus.set(key(q,th),Date.now()+12e4)}if(sig?.aborted)return{leer:true,lebt:true};
     if(!i&&genau){const c=await ueberClaude(q,thema,sig,true).catch(()=>null);if(c?.M.length)return behalte(k,c.Q,c.M,'claude')}}
-   const c=await ueberClaude(Q,thema,sig,false).catch(()=>null);if(c?.M.length)return behalte(k,c.Q,c.M,'claude');return{leer:true,lebt:lebt.da}})();
+   const c=ohne?null:await ueberClaude(Q,thema,sig,false).catch(()=>null);if(c?.M.length)return behalte(k,c.Q,c.M,'claude');return{leer:true,lebt:lebt.da}})();
   laeuft.set(k,lauf);try{return await lauf}finally{if(laeuft.get(k)===lauf)laeuft.delete(k)}}
 
  /* ---- Zeit und Wortlaut ---- */
@@ -164,7 +164,7 @@ const NACHRICHTEN=(()=>{
  SAGEN.splice(-1,0,['Nachrichten',['Lies mir die Nachrichten vor','Was sagt die Tagesschau?','Bild Nachrichten','Nachrichten aus Bayern','Mehr dazu','Schick mir den Link','Nimm künftig die Tagesschau','Tagesbericht ohne Nachrichten']]);
 
  /* ---- Für den zweiten Bildschirm und den Tagesbericht ---- */
- let still=0;async function kurz(n=5){const Q=meine(),da=frisch(Q,'',true);if(!da&&(still>Date.now()||!kann()))return[];const v=da||await finde(Q,'',{sparsam:true}).catch(()=>null);if(!v?.M){still=Date.now()+HALT;return[]}return v.M.slice(0,klemm(n,1,16)).map(m=>({titel:m.titel,quelle:v.Q.n,zeit:m.zeit||null,uhr:uhr(m),url:m.url}))}
+ let still=0;async function kurz(n=5,ohne=false){const Q=meine(),da=frisch(Q,'',true);if(!da&&(still>Date.now()||!kann()))return[];const v=da||await finde(Q,'',{sparsam:true,ohne}).catch(()=>null);if(!v?.M){if(!ohne)still=Date.now()+HALT;return[]}return v.M.slice(0,klemm(n,1,16)).map(m=>({titel:m.titel,quelle:v.Q.n,zeit:m.zeit||null,uhr:uhr(m),url:m.url}))}
  const zeile=l=>l.length?`In den Nachrichten, laut ${l[0].quelle}: ${l.slice(0,2).map(m=>punkt(m.titel)).join(' Und: ')}`:'';
  /* der Tagesbericht wartet nicht länger auf die Meldungen als auf das Wetter; kommen sie zu spät, fehlt die Zeile */
  {const alt=tagesText;tagesText=async(sofort,kopf)=>{const m=E.presseBericht!==false?binnen(claudeWach().then(()=>kurz(2)),sofort?2500:4e3):null,r=await alt(sofort,kopf),z=m?zeile(await m||[]):'';return z?{...r,text:`${r.text} ${z}`}:r}}
