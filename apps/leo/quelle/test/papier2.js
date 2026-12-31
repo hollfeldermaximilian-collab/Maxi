@@ -176,6 +176,7 @@ print(json.dumps({"n":len(r.pages),"felder":{k:str(v.get("/V")) for k,v in f.ite
     await neu({ huelle: 'windows', kann: ['datei.sichern'] }); t = await sag('Füg die PDFs zusammen'); ok('App ohne Binärweg sagt es', /kann ich noch keine PDFs zusammenfügen/.test(t), t);
   },
   async vergleich() {
+    if (!PDFJS) return console.log('vergleich entfällt: PDFJS ist nicht gesetzt');
     await neu(); /* der kürzeste Weg stimmt mit der lehrbuchmäßigen Tabelle überein */
     ok('Wegsuche an 400 Zufallsfolgen', await an(() => { const P = __ion.sieh('PAPIERE').paare; let z = 7; const r = n => (z = z * 48271 % 2147483647) % n; for (let t = 0; t < 400; t++) { const A = Array.from({ length: r(30) }, () => 'w' + r(5)), B = Array.from({ length: r(30) }, () => 'w' + r(5)), L = Array.from({ length: A.length + 1 }, () => new Int32Array(B.length + 1)); for (let i = A.length - 1; i >= 0; i--)for (let j = B.length - 1; j >= 0; j--)L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]); const Q = P(A, B); if (Q.length !== L[0][0] || Q.some(([i, j], n) => A[i] !== B[j] || n && (i <= Q[n - 1][0] || j <= Q[n - 1][1]))) return false } return true }));
     /* derselbe Vertrag, zweimal gesetzt: andere Schrift, anderer Umbruch, andere Seitenzahl, dazu echte Änderungen. Alles erfunden. */
