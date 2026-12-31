@@ -64,6 +64,7 @@ Grundsätze:
 | 48-boerse-kern | `BKERN` Rechenwege der Börse, aus `packages/core` übernommen: Score, RSI, MACD, Schnitte, Trend, Schwankung, größter Rückgang, Beta, Modellwert, Stückzahl, Depotbuch. Rechnet nur, holt nichts. Neue Rechenwege nur mit Sollwert aus `packages/core` |
 | 48-boerse-netz | `BDATEN` Verzeichnis der Werte, Namen in Alltagssprache, Kurse, Verlauf, Geschäftszahlen. Jede Zahl trägt Quelle und Zeitpunkt, was fehlt, bleibt leer und nennt den Grund |
 | 48-boerse | `BOERSE` der Bereich „Börse“ im Rahmen `BEREICH`: Übersicht, Merkliste, Wert, Vergleich, Alarme, Depot, Bericht; Sätze, zwei Werkzeuge für Claude |
+| 51-zeigen, 51-formen, 51-formcheck, 51-vortrag, 51-geist | Zeigen und reden (`DEUTEN`), Hologramm mit den Händen formen (`FORMEN`), Wiederholungen zählen (`FORMCHECK`), Vortragstrainer (`VORTRAG`), Geist-Modus (`GEIST`); Einzelheiten unter „Hände, Körper, Stimme“ am Ende |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
@@ -319,3 +320,14 @@ Prüfungen: `node test/spiele.js`, `node test/werke.js`.
 **Börse (`48-boerse*.js`).** Zwei Wege. In den Apps: Yahoo Finance über `boerse.lesen`, Krypto von CoinGecko und Devisen von der EZB direkt aus der Seite. Im Browser sind fremde Hosts gesperrt, dort kommen Kurse aus der Websuche und nur mit einem Satz, den die Quelle wörtlich hergibt; Verlauf, Technik und Score gibt es dort nicht. Marktinformation ja, Geld nein: kein Konto, kein Kauf, keine Empfehlung für einzelne Werte, keine Prognose ohne dieses Wort, für Minderjährige keine Score- und Modellwerte. Depot und Merkliste enthalten nur, was der Nutzer selbst genannt hat (Listen `boersenmerk`, `boersenalarme`, `depot`). Kursalarme prüft `BOERSE.takt()`, solange L.E.O. läuft.
 
 Prüfung: `node test/boerse.js [kern saetze fern app browser alarm depot alter werkzeug fehler tastatur]` mit der erfundenen Börse aus `test/boerse-attrappe.js`. `node test/boerse.js echt` fragt einmal die echten Quellen und läuft nur, wenn es genannt wird. Die Sollwerte in `test/boerse-werte.json` rechnet `test/boerse-werte.py` mit `packages/core` aus.
+
+**Hände, Körper, Stimme (`51-*.js`).** Alles hängt an `HAENDE` (Kamera, Maus, Finger) und am einen Schwarm, eine zweite Kamera gibt es nicht. Wer Kamerabilder braucht, ruft `HAENDE.an({koerper:1})` oder `({kopf:1})`, setzt `HAENDE.AN.koerper`/`.kopf` und räumt mit `HAENDE.aus(…)` auf.
+
+- `DEUTEN`: „das/hier/da“ meint die Stelle beim Wort, nicht am Satzende. Was damit geschieht, entscheidet `REGIE`.
+- `FORMEN`: verformt nur die Punkte des Schwarms, „zurück“ stellt her. `FORMEN.knopfAn(text,tu)` ist der kleine Knopf über der Leiste, auch für andere.
+- `FORMCHECK`: braucht `haende/koerper.wasm` (33 Punkte, entsteht mit `quelle/haende/hole.py`, nicht im Repo). Höchstens eine Auffälligkeit, nur was aus dieser Richtung zu sehen war, nie etwas über Gesundheit. Ellbogenwinkel misst das Modell zu ungenau, darüber urteilt keine Regel. Ins Training kommt der Satz nur nach einem Ja.
+- `VORTRAG`: läuft als `mitschrift={vortrag:true}`, ohne Text auf der Seite und ohne Claude, behält nichts. Ob das Gesicht zur Seite gedreht ist, erkennt er, einen gesenkten Kopf nicht.
+- `GEIST`: Gespeichert sind nur Strecke und Zeit, deshalb läuft der Geist mit dem Durchschnitt. Wo du bist, sagst du selbst, geortet wird nichts. Im Training ruft `48-strivon.js` nach jedem Satz `STRIVON.geist(r)`.
+- Zähler aus Lichtpunkten: `holo('uhr',{zaehlt:()=>({text,reihe,geht}),bleibt})`, reihe 0 bis 60 Lichter. Solange er steht, kommt kein Begleitfoto dazu.
+
+Prüfungen: `node test/deuten.js`, `test/formcheck.js [zaehlen fehler sonst eintragen kamera film]`, `test/vortrag.js [rechnen saetze hoeren kopf]`, `test/geist.js [saetze lauf training]`. „kamera“, „film“ und „kopf“ brauchen `HAENDE_ORDNER`. Der Mensch darin ist gerechnet (`test/koerperbild.js`).
