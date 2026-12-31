@@ -10,6 +10,8 @@ internal sealed class Dateidienst
     private static readonly string[] eigene = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
     /// <summary>Vorschauen, die auf ein Ja warten. Jede gilt einmal und nur zehn Minuten.</summary>
     private readonly Dictionary<string, (Plan Plan, DateTime Zeit)> plaene = [];
+    /// <summary>Der zuletzt ausgeführte Plan, damit sich auch nach dem Zurücknehmen nachsehen lässt, was wo liegt.</summary>
+    private Plan? letzter;
     private readonly Ordnungswerk werk = new(Path.Combine(Orte.Eigene, "ordnen.json"), InDenPapierkorb, Papierkorb.Hole);
 
     public Dateidienst(Huelle h)
@@ -39,10 +41,16 @@ internal sealed class Dateidienst
         h.Biete("ordnen.tu", async a =>
         {
             if (!plaene.Remove(a.Pflicht("plan", "die Vorschau"), out var p) || (DateTime.UtcNow - p.Zeit).TotalMinutes > 10) throw LeoFehler.NichtDa("Diese Vorschau gilt nicht mehr. Bitte noch einmal ansehen.");
-            var (getan, geblieben) = await Nebenbei.Tu(() => werk.FuehreAus(p.Plan));
-            return Wert.O(("getan", getan), ("geblieben", geblieben), ("zurueck", getan > 0));
+            letzter = p.Plan;
+            var ((getan, geblieben), dort) = await Nebenbei.Tu(() => { var e = werk.FuehreAus(p.Plan); return (e, Ordnungswerk.LiegtDort(p.Plan)); });
+            return Wert.O(("getan", getan), ("geblieben", geblieben), ("zurueck", getan > 0), ("dort", Wert.Liste(dort.Select(d => (Wert)d))));
         });
-        h.Biete("ordnen.zurueck", async _ => { var (getan, geblieben) = await Nebenbei.Tu(werk.NimmZurueck); return Wert.O(("getan", getan), ("geblieben", geblieben)); });
+        h.Biete("ordnen.zurueck", async _ =>
+        {
+            var plan = letzter;
+            var ((getan, geblieben), dort) = await Nebenbei.Tu(() => { var e = werk.NimmZurueck(); return (e, plan is null ? [] : Ordnungswerk.LiegtDort(plan)); });
+            return Wert.O(("getan", getan), ("geblieben", geblieben), ("dort", Wert.Liste(dort.Select(d => (Wert)d))));
+        });
         h.Biete("zwischenablage.lesen", _ => LiesAblage());
         h.Biete("zwischenablage.schreiben", a =>
         {
@@ -136,7 +144,13 @@ internal sealed class Dateidienst
         {
             var gesagt = a.Pflicht("ordner", "welcher Ordner");
             var ort = Ordnerwahl.Name(gesagt) is { } n ? Orte.Bekannt(n) : Path.IsPathFullyQualified(gesagt) ? Path.GetFullPath(gesagt) : null;
-            if (ort is null || !Directory.Exists(ort)) throw LeoFehler.NichtDa($"Den Ordner „{gesagt}“ kenne ich nicht. Aufräumen kann ich Downloads, Schreibtisch und Dokumente.");
+            if (ort is null && !gesagt.AsSpan().ContainsAny('\\', '/'))
+            {
+                var gefunden = await Nebenbei.Tu(() => Ordnerwahl.Finde(gesagt, Orte.Zuhause, wo));
+                if (gefunden.Count > 1) throw LeoFehler.NichtDa($"„{gesagt}“ gibt es mehrmals, in {string.Join(" und in ", gefunden.Take(4).Select(o => $"„{Path.GetFileName(Path.GetDirectoryName(o))}“"))}. Sag mir bitte den genauen Ort.");
+                ort = gefunden.FirstOrDefault();
+            }
+            if (ort is null || !Directory.Exists(ort)) throw LeoFehler.NichtDa($"Den Ordner „{gesagt}“ finde ich nicht.");
             if (!Ordnerwahl.Erlaubt(ort, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Dort räume ich nicht auf, nur in deinen eigenen Ordnern.");
             p = await Nebenbei.Tu(() => a["stamm"].Wort is { } stamm ? Ordnungswerk.Nummeriere(ort, stamm, Ordnen.Art(a["art"].Wort)) : Ordnungswerk.Plane(ort, a["nach"].Wort == "monat"));
         }
@@ -146,7 +160,8 @@ internal sealed class Dateidienst
         return Wert.O(("plan", p.Zuege.Count > 0 ? k : Wert.Nichts), ("satz", p.Satz), ("zahl", p.Zuege.Count), ("papierkorb", p.Papierkorb),
             ("aenderungen", Wert.Liste(p.Worte is null ? [] : p.Zuege.Take(200).Select(z => Wert.O(("von", Path.GetFileName(z.Von)), ("nach", Path.GetFileName(z.Nach)))))),
             ("gruppen", Wert.Liste(p.Papierkorb || p.Worte is not null ? [] : p.Gruppen.Select(g => Wert.O(("name", g.Name), ("zahl", g.Zahl), ("beispiele", Wert.Liste(g.Beispiele.Select(b => (Wert)b))))))),
-            ("bleiben", p.Bleiben.ToDictionary(e => e.Key, e => (Wert)e.Value)));
+            ("bleiben", p.Bleiben.ToDictionary(e => e.Key, e => (Wert)e.Value)), ("ordner", Path.GetFileName(p.Ordner)), ("kennung", p.Kennung),
+            ("zuege", Wert.Liste(p.Zeigbar().Select(z => Wert.O(("name", z.Name), ("quelle", z.Quelle), ("ziel", z.Ziel))))));
     }
 
     /// <summary>Der Papierkorb des Laufwerks. Null, wo Gelöschtes gleich ganz weg wäre.</summary>

@@ -79,7 +79,7 @@ internal sealed class Leistungsdienst : IDisposable
             // So heißt der Schalter in den Einstellungen. Ohne Eintrag ist er an.
             ("windows", Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\GameBar", "AutoGameModeEnabled", null) is not 0),
             ("rang", hoeher is not null), ("ruhe", ruhe), ("akku", Win32.Akkustand() is { AmNetz: false }), ("sparsam", Win32.Sparsam),
-            ("ram", ganz > 0 ? Wert.O(("frei", ganz - voll), ("ganz", ganz)) : default), ("prozesse", Win32.Vorgaenge()?.Count(p => p.Pid != 0) ?? 0), ("laufwerke", Laufwerke()));
+            ("ram", ganz > 0 ? Wert.O(("frei", ganz - voll), ("ganz", ganz)) : default), ("prozesse", Win32.Vorgaenge()?.Count(p => p.Pid != 0) ?? 0), ("laufwerke", Laufwerke()), ("laeuft", Environment.TickCount64 / 1000));
     }
     private static Wert Laufwerke()
     {

@@ -131,4 +131,30 @@ final class OrdnenTests: XCTestCase {
                          ("/etc", false), ("/Users/x/Downloads/Leo.app", false), ("/Users/x/Pictures/Fotos.photoslibrary/originals", false)] { XCTAssertEqual(Ordnerwahl.erlaubt(p, zuhause: "/Users/x"), gut, p) }
         for (t, n) in [("Räum meinen Schreibtisch auf", "Desktop"), ("den Download-Ordner", "Downloads"), ("Dokumente", "Documents"), ("Garage", nil)] as [(String, String?)] { XCTAssertEqual(Ordnerwahl.name(t), n, t) }
     }
+    /// Das Ja gilt nur für den gezeigten Plan, und das Ergebnis kommt von der Platte.
+    func testKennungUndNachsehen() throws {
+        for n in ["a.jpg", "b.pdf", "c.zip"] { try lege(n) }
+        let p = try werk.plane(downloads, nach: .art)
+        XCTAssertEqual(p.kennung, try werk.plane(downloads, nach: .art).kennung, "nichts geändert, gleicher Plan")
+        XCTAssertEqual(p.zeigbar().map { $0.name + ">" + $0.ziel }, ["a.jpg>Bilder", "b.pdf>Dokumente", "c.zip>Archive"])
+        XCTAssertEqual(p.zeigbar(2).count, 2)
+        try lege("d.mp3")
+        XCTAssertNotEqual(p.kennung, try werk.plane(downloads, nach: .art).kennung, "eine Datei mehr ist ein anderer Plan")
+        XCTAssertEqual(werk.liegtDort(p), [false, false, false])
+        try fm.removeItem(at: downloads.appendingPathComponent("b.pdf"))
+        XCTAssertEqual(try werk.fuehreAus(p).getan, 2)
+        XCTAssertEqual(werk.liegtDort(p), [true, false, true], "was inzwischen fehlte, zählt nicht als eingeräumt")
+        _ = try werk.nimmZurueck()
+        XCTAssertEqual(werk.liegtDort(p), [false, false, false])
+        XCTAssertNotEqual(Plan(ordner: "/x", zuege: [.init(von: "/x/a", nach: "")], papierkorb: true).kennung, Plan(ordner: "/x", zuege: [.init(von: "/x/a", nach: "")]).kennung)
+    }
+    func testOrdnerBeimNamen() throws {
+        let z = downloads.deletingLastPathComponent().path, da = downloads.lastPathComponent
+        try lege("Urlaub/x.jpg"); try lege("Schule 2025/y.pdf"); try lege("Kurs.app/z")
+        XCTAssertEqual(Ordnerwahl.finde("den Ordner Urlaub", zuhause: z).map { String($0.dropFirst(z.count + 1)) }, [da + "/Urlaub"])
+        XCTAssertEqual(Ordnerwahl.finde("schule 2025", zuhause: z).count, 1)
+        XCTAssertEqual(Ordnerwahl.finde("Garage", zuhause: z), [])
+        XCTAssertEqual(Ordnerwahl.finde("der Ordner", zuhause: z), [])
+        XCTAssertEqual(Ordnerwahl.finde("Kurs.app", zuhause: z), [], "ein Paket ist kein Ordner")
+    }
 }

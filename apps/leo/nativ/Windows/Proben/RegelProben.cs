@@ -122,6 +122,26 @@ public sealed class OrdnenProben : IDisposable
         Assert.Equal((1, 1, 1), (p.Bleiben["ordner"], p.Bleiben["laedt"], p.Bleiben["frisch"]));
         Assert.Equal("In „Downloads“ würde ich 3 Dateien einräumen: 1 nach Bilder, 1 nach Dokumente und 1 nach Musik. Gelöscht wird nichts.", p.Satz);
     }
+    /// <summary>Das Ja gilt nur für den gezeigten Plan, und das Ergebnis kommt von der Platte.</summary>
+    [Fact] public void KennungUndNachsehen()
+    {
+        foreach (var n in new[] { "a.jpg", "b.pdf", "c.zip" }) Lege(n);
+        var p = Ordnungswerk.Plane(Downloads, false);
+        Assert.Equal(p.Kennung, Ordnungswerk.Plane(Downloads, false).Kennung);
+        Assert.Equal(["a.jpg>Bilder", "b.pdf>Dokumente", "c.zip>Archive"], p.Zeigbar().Select(z => z.Name + ">" + z.Ziel)); Assert.Equal(2, p.Zeigbar(2).Count);
+        Lege("d.mp3"); Assert.NotEqual(p.Kennung, Ordnungswerk.Plane(Downloads, false).Kennung);
+        Assert.Equal([false, false, false], Ordnungswerk.LiegtDort(p));
+        File.Delete(Path.Combine(Downloads, "b.pdf"));
+        Assert.Equal((2, 1), werk.FuehreAus(p)); Assert.Equal([true, false, true], Ordnungswerk.LiegtDort(p));
+        werk.NimmZurueck(); Assert.Equal([false, false, false], Ordnungswerk.LiegtDort(p));
+    }
+    [Fact] public void OrdnerBeimNamen()
+    {
+        Lege("Urlaub/x.jpg"); Lege("Schule 2025/y.pdf"); Lege(".geheim/z");
+        Assert.Equal([Path.Combine(Downloads, "Urlaub")], Ordnerwahl.Finde("den Ordner Urlaub", ort)); Assert.Single(Ordnerwahl.Finde("schule 2025", ort));
+        foreach (var n in new[] { "Garage", "der Ordner", ".geheim" }) Assert.Empty(Ordnerwahl.Finde(n, ort));
+        Lege("../Papierkorb/Urlaub/y"); Assert.Equal(2, Ordnerwahl.Finde("Urlaub", ort).Count);
+    }
     [Fact] public void HinUndZurueck()
     {
         foreach (var (n, i) in new[] { ("a.jpg", "1"), ("b.pdf", "2"), ("c", "3"), ("Bilder/a.jpg", "schon da") }) Lege(n, i);

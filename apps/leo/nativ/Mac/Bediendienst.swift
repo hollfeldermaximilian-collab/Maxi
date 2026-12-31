@@ -29,6 +29,8 @@ final class Vordergrund {
 final class Bediendienst {
     /// Vorschauen, die auf ein Ja warten. Jede gilt einmal und nur kurz.
     private var plaene: [String: (plan: Plan, zeit: Date)] = [:]
+    /// Der zuletzt ausgeführte Plan, damit sich auch nach dem Zurücknehmen nachsehen lässt, was wo liegt.
+    private var letzter: Plan?
     /// Wo ein Fenster vor dem letzten Verschieben war.
     private var vorher: [pid_t: CGRect] = [:]
     private let tagebuch: URL
@@ -74,12 +76,15 @@ final class Bediendienst {
         h.biete("ordnen.tu") { [self] a in
             let k = try a.pflicht("plan", "die Vorschau")
             guard let p = plaene.removeValue(forKey: k), p.zeit.timeIntervalSinceNow > -600 else { throw LeoFehler.nichtDa("Diese Vorschau gilt nicht mehr. Bitte noch einmal ansehen.") }
-            let t = tagebuch, e = try await Self.abseits { try Self.werk(t).fuehreAus(p.plan) }
-            return ["getan": .zahl(Double(e.getan)), "geblieben": .zahl(Double(e.geblieben)), "zurueck": .ja(e.getan > 0)]
+            let t = tagebuch, plan = p.plan
+            letzter = plan
+            let (e, dort) = try await Self.abseits { let w = Self.werk(t), e = try w.fuehreAus(plan); return (e, w.liegtDort(plan)) }
+            return ["getan": .zahl(Double(e.getan)), "geblieben": .zahl(Double(e.geblieben)), "zurueck": .ja(e.getan > 0), "dort": .liste(dort.map { .ja($0) })]
         }
         h.biete("ordnen.zurueck") { [self] _ in
-            let t = tagebuch, e = try await Self.abseits { try Self.werk(t).nimmZurueck() }
-            return ["getan": .zahl(Double(e.getan)), "geblieben": .zahl(Double(e.geblieben))]
+            let t = tagebuch, plan = letzter
+            let (e, dort) = try await Self.abseits { let w = Self.werk(t), e = try w.nimmZurueck(); return (e, plan.map { w.liegtDort($0) } ?? []) }
+            return ["getan": .zahl(Double(e.getan)), "geblieben": .zahl(Double(e.geblieben)), "dort": .liste(dort.map { .ja($0) })]
         }
     }
 
@@ -192,8 +197,17 @@ final class Bediendienst {
             }
         } else {
             let gesagt = try a.pflicht("ordner", "welcher Ordner"), nach = Ordnen.Nach(rawValue: a.feld("nach") ?? "art") ?? .art
-            let ort = Ordnerwahl.name(gesagt).map { URL(filePath: zuhause).appending(path: $0, directoryHint: .isDirectory) } ?? URL(filePath: (gesagt as NSString).expandingTildeInPath, directoryHint: .isDirectory)
-            guard gesagt.contains("/") || Ordnerwahl.name(gesagt) != nil else { throw LeoFehler.nichtDa("Den Ordner „\(gesagt)“ kenne ich nicht. Aufräumen kann ich Downloads, Schreibtisch und Dokumente.") }
+            let ort: URL
+            if let n = Ordnerwahl.name(gesagt) {
+                ort = URL(filePath: zuhause).appending(path: n, directoryHint: .isDirectory)
+            } else if gesagt.contains("/") {
+                ort = URL(filePath: (gesagt as NSString).expandingTildeInPath, directoryHint: .isDirectory)
+            } else {
+                let l = try await Self.abseits { Ordnerwahl.finde(gesagt, zuhause: zuhause) }
+                guard let o = l.first else { throw LeoFehler.nichtDa("Den Ordner „\(gesagt)“ finde ich nicht.") }
+                guard l.count == 1 else { throw LeoFehler.nichtDa("„\(gesagt)“ gibt es mehrmals, in \(l.prefix(4).map { "„" + (($0 as NSString).deletingLastPathComponent as NSString).lastPathComponent + "“" }.joined(separator: " und in ")). Sag mir bitte den genauen Ort.") }
+                ort = URL(filePath: o, directoryHint: .isDirectory)
+            }
             guard Ordnerwahl.erlaubt(ort.path(percentEncoded: false), zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Dort räume ich nicht auf, nur in deinen eigenen Ordnern.") }
             let t = tagebuch
             if let stamm = a.feld("stamm") {
@@ -218,9 +232,10 @@ final class Bediendienst {
                 gruppen.append(["name": .text(g.name), "zahl": .zahl(Double(g.zahl)), "beispiele": .liste(beispiele)])
             }
         }
-        let plan: Wert = p.zuege.isEmpty ? .nichts : .text(k)
+        let plan: Wert = p.zuege.isEmpty ? .nichts : .text(k), zuege: [Wert] = p.zeigbar().map { ["name": .text($0.name), "quelle": .text($0.quelle), "ziel": .text($0.ziel)] }
         return ["plan": plan, "satz": .text(p.satz), "zahl": .zahl(Double(p.zuege.count)), "papierkorb": .ja(p.papierkorb),
-                "aenderungen": .liste(aenderungen), "gruppen": .liste(gruppen), "bleiben": .objekt(p.bleiben.mapValues { .zahl(Double($0)) })]
+                "aenderungen": .liste(aenderungen), "gruppen": .liste(gruppen), "bleiben": .objekt(p.bleiben.mapValues { .zahl(Double($0)) }),
+                "ordner": .text((p.ordner as NSString).lastPathComponent), "kennung": .text(p.kennung), "zuege": .liste(zuege)]
     }
 }
 
