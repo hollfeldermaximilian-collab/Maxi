@@ -66,13 +66,13 @@ body[data-schau=zu] :is(#bild,#schein,#kegel){opacity:.16!important;transition:o
     art: offen, zeigt, griff, faust. x,y: 0 bis 1 wie im Spiegel, links ist links. */
  const STELLE={griff:[4,8],zeigt:[8],faust:[5,9,13,17],offen:[0,5,9,13,17]};
  function haltungVon(f,s){const q=f.w||f.p,k=f.w?1:s,d=(a,b)=>Math.hypot((q[a*3]-q[b*3])*k,q[a*3+1]-q[b*3+1],(q[a*3+2]-q[b*3+2])*k),m=(d(0,9)+d(0,5)+d(0,17))/3||1e-6,aus=[5,9,13,17].map(i=>d(i+3,0)>d(i+1,0)*1.1),n=aus.filter(Boolean).length;
-  return{spitz:d(4,8)/m,n,aus,/* in der Faust liegt die Zeigefingerspitze am Handteller, im Griff steht sie davor */faust:n===0&&d(8,0)/m<1.22,zeigt:aus[0]&&!aus[1]&&!aus[2]}}
+  return{spitz:d(4,8)/m,n,aus,/* in der Faust liegt die Zeigefingerspitze am Handteller, im Griff steht sie davor */eng:n?9:d(8,0)/m,faust:n===0&&d(8,0)/m<1.25,zeigt:aus[0]&&!aus[1]&&!aus[2]}}
  function gesten(){let H=[],nr1=0,paar=null,pause=0,takt=66,zuletzt=0;/* takt: wie schnell das Gerät Bilder schafft. Auf langsamen Geräten gelten längere Fristen, sonst fehlt dazwischen ein Bild. */
   const eins=(a,wert,dt)=>{/* One-Euro: ruhig, wenn die Hand ruht, flink, wenn sie fährt */const v=(wert-a.x)/Math.max(dt,.001);a.v+=(v-a.v)*(1-Math.exp(-dt*8));const g=1.6+9*Math.abs(a.v),e=1-Math.exp(-2*Math.PI*g*dt);a.x+=(wert-a.x)*e;return a.x};
   return{nimm(L,zeit,s=4/3){const E=[],alt=H,neu=[];if(zuletzt&&zeit>zuletzt)takt+=(Math.min(600,zeit-zuletzt)-takt)*.3;zuletzt=zeit;
    for(const f of L||[]){const w=haltungVon(f,s),mx=1-(f.p[0]+f.p[15]+f.p[51])/3,my=(f.p[1]+f.p[16]+f.p[52])/3;let a=null,b=.3;for(const x of alt)if(!neu.includes(x)){const d=Math.hypot(x.mx-mx,x.my-my);if(d<b){b=d;a=x}}
     a??={id:++nr1,seit:zeit,art:'',will:'',mal:0,artSeit:zeit,weg:[],fx:null};const dt=klemm((zeit-(a.zeit??zeit-66))/1e3,.01,.3);
-    let will=w.faust?'faust':a.art==='griff'?w.spitz<.62?'griff':'offen':w.spitz<.4&&!(w.zeigt&&w.spitz>.3)?'griff':w.zeigt?'zeigt':'offen';if(will==='offen'&&w.zeigt)will='zeigt';
+    /* eine Faust bleibt eine, auch wenn die Messung an der Grenze zittert */let will=w.faust||a.art==='faust'&&w.eng<1.45?'faust':a.art==='griff'?w.spitz<.62?'griff':'offen':w.spitz<.4&&!(w.zeigt&&w.spitz>.3)?'griff':w.zeigt?'zeigt':'offen';if(will==='offen'&&w.zeigt)will='zeigt';
     if(will===a.art)a.mal=0;else{a.mal=will===a.will?a.mal+1:1;a.will=will;if(a.mal>=2||!a.art){a.vorArt=a.art;a.vorSeit=a.artSeit;a.art=will;a.artSeit=zeit;a.mal=0;a.fx=null}}
     const S=STELLE[a.art],px=1-S.reduce((v,i)=>v+f.p[i*3],0)/S.length,py=S.reduce((v,i)=>v+f.p[i*3+1],0)/S.length;if(!a.fx){a.fx={x:px,v:0};a.fy={x:py,v:0}}a.x=eins(a.fx,px,dt);a.y=eins(a.fy,py,dt);a.mx=mx;a.my=my;a.zeit=zeit;a.weg.push([zeit,mx,my,a.art]);while(a.weg.length&&zeit-a.weg[0][0]>900)a.weg.shift();neu.push(a)}
    /* kurz verdeckt ist nicht losgelassen */for(const x of alt)if(!neu.includes(x)&&zeit-x.zeit<Math.max(220,takt*1.7))neu.push(x);H=neu;const da=H.filter(x=>x.zeit===zeit);

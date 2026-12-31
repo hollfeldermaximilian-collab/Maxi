@@ -160,7 +160,7 @@ const WISSNETZ=(()=>{
  function wieder(N){if(!N?.K?.length)return false;if(steht()&&W===N)return true;const alt=W;W=N;if(szene())return true;W=alt;return false}
  function waehle(w){if(!W)return null;const k=typeof w==='number'?W.K.find(k=>k.id===w):finde(w);W.wahl=k?W.art!=='kapitel'&&W.wahl===k.id&&typeof w==='number'?0:k.id:0;frisch(1);return k||null}
  const tippe=k=>W.tipp?W.tipp(k):waehle(k.id);
- function gesichert(tu){const alt=W&&{W,K:W.K.map(k=>({...k})),F:W.F.map(r=>({...r,P:null})),t:W.titel};const r=tu();if(alt)zuletzt={art:'netz',liste:null,v:{id:'netz'},zeit:Date.now(),rueck:()=>{alt.W.K=alt.K;alt.W.F=alt.F;alt.W.wahl=0;alt.W.anders?.(alt.W);if(W===alt.W){frisch(1);setTimeout(()=>steht()&&WISSEN.belegt(),0)}return'Wieder wie zuvor.'}};W?.anders?.(W);return r}
+ function gesichert(tu){const alt=W&&{W,K:W.K.map(k=>({...k})),F:W.F.map(r=>({...r,P:null})),t:W.titel};const r=tu();if(alt)zuletzt={art:'netz',liste:null,v:{id:'netz'},zeit:Date.now(),rueck:()=>{alt.W.K=alt.K;alt.W.F=alt.F;alt.W.wahl=0;alt.W.anders?.(alt.W);if(W===alt.W){frisch(1);const h=()=>steht()&&WISSEN.belegt();/* sofort, sonst räumt der Takt des Hologramms es unter Last vorher weg */h();setTimeout(h,0)}return'Wieder wie zuvor.'}};W?.anders?.(W);return r}
  function verbinde(a,b,name,art){const r=fadenAus({von:a,nach:b,name,art});if(r)frisch(1);return r}
  function streich(k){W.K.splice(W.K.indexOf(k),1);W.F=W.F.filter(r=>r.a!==k.id&&r.b!==k.id);if(W.wahl===k.id)W.wahl=0;if(!W.K.length&&W.art!=='tafel'){holoWeg();return}frisch(1)}
 
