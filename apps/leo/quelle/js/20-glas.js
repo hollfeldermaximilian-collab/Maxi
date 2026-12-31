@@ -2,7 +2,7 @@
    dazu eine haarfeine Lichtkante. Gezeichnet auf einer eigenen Leinwand hinter Schrift und Zeichen, damit es in der App
    genauso aussieht wie im Browser. Ohne WebGL bleibt durchsichtiges Glas aus dem Stilblatt (body ohne data-glas).
    Der Hintergrund selbst bleibt leer: Lichtpunkte gibt es nur an der KI. */
-const GLAS=(()=>{const cv=$('glasbild'),G={an:false,L:[],mess:0};let g=null,lin,puf,tex={},W=0,H=0,D=1,lutAlt='',blau=0,grau=0,weiss=0;
+const GLAS=(()=>{const cv=$('glasbild'),G={an:false,L:[],mess:0};let g=null,lin,puf,tex={},W=0,H=0,D=1,lutAlt='',blau=0,weiss=0;
  /* Fläche: [Auswahl, Trübung, Tönung]. Nur die runden Knöpfe: Felder und Fenster haben keine Kante, ihr Glas steht im Stilblatt. */
  const ART=[['.knopf span',1.1,.13]];
  /* der Hintergrund, genau wie --raum und --boden im Stilblatt: Mitte, halb außen, außen, Bodenlicht und dessen Stärke, Tönung des Glases */
@@ -42,13 +42,13 @@ vec2 g=p-vec2(0.,5.*px);float s=exp(-max(box(g),0.)/(7.*px))*.34*(1.-a)*clamp((S
  let alt=0;G.male=()=>{if(!G.an||g.isContextLost()||B.form==='klein')return;const t=performance.now()/1e3,dt=Math.min(.1,t-alt);alt=t;const K=KERN,w=cv.width,h=cv.height,breit=innerWidth>=1000;if(innerWidth!==W||innerHeight!==H)mess();schein();
   g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,w,h);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);
   g.useProgram(lin.p);g.bindBuffer(g.ARRAY_BUFFER,puf.netz);const e=g.getAttribLocation(lin.p,'e');g.enableVertexAttribArray(e);g.vertexAttribPointer(e,2,g.FLOAT,false,0,0);
-  const u=lin.u,rand=22*D,p=K.pegel*(K.spricht.w+.6*K.hoert.w),a=K.luft||0,kx=K.x-K.W/2,ky=K.y-K.H/2,weich=ruhig?1:Math.min(1,dt*9);blau+=((B.mik==='an'?1:0)-blau)*weich;grau+=((B.mik==='aus'?1:0)-grau)*weich;weiss+=((B.ohr==='stumm'?1:0)-weiss)*weich;let geladen=0;
+  const u=lin.u,rand=22*D,p=K.pegel*(K.spricht.w+.6*K.hoert.w),a=K.luft||0,kx=K.x-K.W/2,ky=K.y-K.H/2,weich=ruhig?1:Math.min(1,dt*9);blau+=((B.mik==='an'?1:0)-blau)*weich;weiss+=((B.mik==='aus'?1:0)-weiss)*weich;let geladen=0;
   g.uniform4f(u.K,K.x*D,K.y*D,K.r*3.4*(1+p*.22+a*.3)*D,+$('schein').style.opacity||0);g.uniform4f(u.B,kx*D,ky*D,K.W*D,K.H*D);for(let i=0;i<4;i++)g.uniform3fv(u['g'+(i+1)],RAUM[i]);g.uniform4f(u.U,0,RAUM[4],breit?.46:.95,breit?.36:.3);
   for(const v of G.L){const E=v.e;const q=E.getBoundingClientRect();if(q.width<20||q.height<20||q.right<0||q.bottom<0||q.top>H||q.left>W){v.da=0;continue}v.da=ruhig?1:Math.min(1,v.da+dt*3.2);
-   const bw=q.width*D,bh=q.height*D,x=(q.left+q.width/2)*D,y=(q.top+q.height/2)*D,r=Math.min(99,q.width/2,q.height/2)*D,nah=K.gl&&Math.hypot(Math.max(0,Math.abs(q.left+q.width/2-K.x)-q.width/2),Math.max(0,Math.abs(q.top+q.height/2-K.y)-q.height/2))<K.r*1.72,art=E.parentNode.id,sprich=art==='sprich',haupt=sprich?blau:0;
+   const bw=q.width*D,bh=q.height*D,x=(q.left+q.width/2)*D,y=(q.top+q.height/2)*D,r=Math.min(99,q.width/2,q.height/2)*D,nah=K.gl&&Math.hypot(Math.max(0,Math.abs(q.left+q.width/2-K.x)-q.width/2),Math.max(0,Math.abs(q.top+q.height/2-K.y)-q.height/2))<K.r*1.72,mikro=E.parentNode.id==='stumm',haupt=mikro?blau:0;
    if(nah&&kopie&&!geladen){g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,tex.ke);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,$('bild'));geladen=1}
    {g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,tex.st);const X=Math.max(0,Math.round(x-bw/2)),Y=Math.max(0,Math.round(h-y-bh/2)),BW=Math.min(1024,w-X,Math.ceil(bw)),BH=Math.min(1024,h-Y,Math.ceil(bh));if(BW>0&&BH>0)g.copyTexSubImage2D(g.TEXTURE_2D,0,0,0,X,Y,BW,BH)}
-   const klar=nah&&!kopie?.0:1,T=[...RAUM[5].slice(0,3),v.t*RAUM[5][3]];const m=haupt;if(sprich&&grau>.01){const G=[.5,.53,.58,.2];for(let i=0;i<4;i++)T[i]+=(G[i]-T[i])*grau}if(art==='stumm'&&weiss>.01){const G=[.95,.96,.98,.93];for(let i=0;i<4;i++)T[i]+=(G[i]-T[i])*weiss}g.uniform4f(u.R,x,y,bw/2,bh/2);g.uniform4f(u.S,w,h,rand,D);g.uniform4f(u.L,r,Math.min(r,17*D,bh/2),v.m*D,.7);g.uniform4f(u.T,T[0]+(.12-T[0])*m,T[1]+(.5-T[1])*m,T[2]+(1-T[2])*m,T[3]+(.92-T[3])*m);
+   const klar=nah&&!kopie?.0:1,T=[...RAUM[5].slice(0,3),v.t*RAUM[5][3]];const m=haupt;if(mikro&&weiss>.01){const G=[.95,.96,.98,.93];for(let i=0;i<4;i++)T[i]+=(G[i]-T[i])*weiss}g.uniform4f(u.R,x,y,bw/2,bh/2);g.uniform4f(u.S,w,h,rand,D);g.uniform4f(u.L,r,Math.min(r,17*D,bh/2),v.m*D,.7);g.uniform4f(u.T,T[0]+(.12-T[0])*m,T[1]+(.5-T[1])*m,T[2]+(1-T[2])*m,T[3]+(.92-T[3])*m);
    g.uniform4f(u.F,p,v.da,nah&&kopie?1:0,1.25);if(klar)g.drawArrays(g.TRIANGLE_STRIP,0,4);else E.dataset.css=''}};
  try{if(KERN.gl&&(g=cv.getContext('webgl',{alpha:true,antialias:false,depth:false,premultipliedAlpha:true})))los()}catch(e){console.warn('Glas ohne WebGL: '+e.message);G.an=false;delete B.glas}
  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();G.an=false;delete B.glas});cv.addEventListener('webglcontextrestored',()=>{try{los()}catch{}});

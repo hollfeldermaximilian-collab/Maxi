@@ -212,8 +212,8 @@ enum Selbsttest {
                 punkt("Stimme beginnt", beginn, String(format: "%.2f s", -los.timeIntervalSinceNow))
                 punkt("Stimme endet von selbst", await warte(12) { ereignisse.contains { $0.0 == "stimme.ende" } })
             } else { punkt("Abspielen nicht geprüft", true, "Dieser Rechner hat keinen Lautsprecher, der antwortet.") }
-            let art = (try? await l.ion.huelle.tu("stimme.liste"))?["art"].alsText
-            punkt("Eigene Stimme, nicht die des Systems", art == "ion", art)
+            let liste = try? await l.ion.huelle.tu("stimme.liste"), art = liste?["art"].alsText
+            punkt("Eigene Stimme, nicht die des Systems", art == "ion", [art, liste?["grund"].alsText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ": "))
             if let p = await l.ion.stimme.probe("Guten Morgen. Heute wird es in Köln sonnig, bei höchstens achtzehn Grad. Um zehn Uhr hast du einen Termin.") {
                 punkt("Rechnet schneller, als gesprochen wird", p.dauer < Double(p.ton.count) / p.rate, String(format: "%.1f s Ton in %.1f s", Double(p.ton.count) / p.rate, p.dauer), streng: !langsam)
                 schreibe(p.ton, p.rate, ordner.appending(path: "stimme.wav"))

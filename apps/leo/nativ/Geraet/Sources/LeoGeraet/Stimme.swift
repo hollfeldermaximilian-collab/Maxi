@@ -28,6 +28,8 @@ public final class Stimme {
     private var takt: Task<Void, Never>?
     private var gesagt: [(zeit: Date, text: String)] = []
     private var haelt = false
+    /// Warum das Sprachmodell nicht lädt. Leer, solange alles gut ist.
+    private var grund = ""
 
     /// Leo beginnt oder hört auf zu sprechen. Das Ohr richtet sich danach.
     var beiWechsel: (Bool) -> Void = { _ in }
@@ -55,27 +57,28 @@ public final class Stimme {
         h.biete("stimme.liste") { [self] _ in
             let s = await laden?.value
             let sprachen = Apfelstimme.sprachen.union(s == nil ? [] : Sprachen.eigene)
-            return .aus(["stimmen": .liste(s?.wahl.stimmen.map { .text($0.name) } ?? []), "art": s == nil ? "geraet" : "ion", "sprachen": .liste(sprachen.sorted().map { .text($0) })])
+            return .aus(["stimmen": .liste(s?.wahl.stimmen.map { .text($0.name) } ?? []), "art": s == nil ? "geraet" : "ion", "grund": .text(s == nil && laden == nil ? "Das Sprachmodell liegt nicht bei." : grund), "sprachen": .liste(sprachen.sorted().map { .text($0) })])
         }
     }
 
     private func lade(_ ordner: URL) {
         laedt = true
         laden = Task { [weak self, rechner] in
-            let s: Sprecher? = await withCheckedContinuation { f in
+            let (s, warum): (Sprecher?, String) = await withCheckedContinuation { f in
                 rechner.async {
                     do {
                         let s = try Sprecher(ordner)
                         // Einmal leer rechnen, dann ist beim ersten Satz alles warm.
                         _ = s.rede("Ja.", stimme: 0, tempo: 1, hoehe: 1, sprache: "de", schritte: 2)
-                        f.resume(returning: s)
+                        f.resume(returning: (s, ""))
                     } catch {
                         protokoll.error("Sprachmodell: \(error.localizedDescription, privacy: .public)")
-                        f.resume(returning: nil)
+                        f.resume(returning: (nil, error.localizedDescription))
                     }
                 }
             }
             self?.sprecher = s
+            self?.grund = warum
             self?.laedt = false
             return s
         }

@@ -16,7 +16,7 @@ async function neu(opt = {}) {
   await p.addInitScript(attrappe, opt); await p.goto(seite); await pause(900)
 }
 async function rede(s) {
-  const n = await p.evaluate(s => { satz.push(s); return gesagt.length }, s); if (!await p.evaluate(() => __ion.frei || !!__ion.dialog) || await p.evaluate(() => document.body.dataset.z === 'ruhe') && !await warte(() => document.body.dataset.z !== 'ruhe', null, 600)) await p.click('#sprich');
+  const n = await p.evaluate(s => { satz.push(s); return gesagt.length }, s); if (!await p.evaluate(() => __ion.frei || !!__ion.dialog) || await p.evaluate(() => document.body.dataset.z === 'ruhe') && !await warte(() => document.body.dataset.z !== 'ruhe', null, 600)) await p.click('#kern');
   await warte(s => !satz.includes(s), s); await warte(n => gesagt.length > n, n); return ruhig()
 }
 const ruhig = async () => { await warte(() => document.body.dataset.z !== 'denkt', null, 15000); await warte(() => { const e = document.querySelector('.er'); return !e || ![...e.querySelectorAll('.w')].some(w => !w.classList.contains('an')) || document.body.dataset.z === 'ruhe' }); return er() };

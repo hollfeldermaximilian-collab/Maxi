@@ -93,7 +93,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
  let warm=0;const waermen=()=>{if(!stand.bereit||Date.now()-warm<45e3)return;warm=Date.now();const r=versuch(()=>regeln());if(r)tu('verstand.vorwaermen',{stabil:teilen(r.replaceAll('im_netz_suchen','der Websuche'))[0],tools:formen(alleWerkzeuge())}).catch(still)};
  huelle.an('ohr.ruf',waermen);huelle.an('ohr.stand',d=>d?.offen&&waermen());huelle.an('system.wach',waermen);
  /* Kommt der Verstand erst später dazu oder geht er weg, gilt das sofort. */
- huelle.an('verstand.neu',async()=>{await holeStand();const g=stand.bereit?await denker.limits():{};versuch(()=>{grenzen=g;sample=stand.bereit?SCHUTZ.um(denker):null;$('foto').hidden=!g.images;zeigSysteme()});warm=0;waermen()});
+ huelle.an('verstand.neu',async()=>{await holeStand();const g=stand.bereit?await denker.limits():{};versuch(()=>{grenzen=g;sample=stand.bereit?SCHUTZ.um(denker):null;zeigSysteme()});warm=0;waermen()});
 
  /* Ablage auf dem Gerät, angesprochen wie db auf claude.ai */
  let alles=null;const hoerer={},abbild=l=>({docs:l.map(v=>({id:v.id,data:()=>v})),metadata:{fromCache:false}});

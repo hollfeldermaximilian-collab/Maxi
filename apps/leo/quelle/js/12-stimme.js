@@ -155,7 +155,7 @@ function kehleFrag(immer){if(kehle.stand!=='wartet'||/^g:/.test(E.stimme)||!imme
 
 /* Tonwerk: je Antwort ein Regler, dahinter einer zum Absenken und ein Messgerät */
 /* vor dem ersten Hinweiston, sonst legte der das Tonwerk mit dem kleinen Puffer an */
-addEventListener('pointerdown',e=>{if(!ac&&e.target?.closest?.('#mikro,#kern,#sprich,#bmikro,#insel'))try{tonAuf()}catch{}},{capture:true});
+addEventListener('pointerdown',e=>{if(!ac&&e.target?.closest?.('#kern,#stumm,#kstumm,#insel'))try{tonAuf()}catch{}},{capture:true});
 /* iPhone: auch bei Stummschalter sprechen; ist das Mikrofon offen, beides zugleich */
 const tonart=an=>{if(IOS&&navigator.audioSession)try{navigator.audioSession.type=!an?'auto':'o'in B||hoert?'play-and-record':'playback'}catch{}};
 let tonw=null;function tonwerk(){tonAuf();if(tonw?.ac!==ac){const l=ac.createGain(),m=ac.createAnalyser();l.gain.value=E.lautheit*HAKEN.laut();m.fftSize=1024;l.connect(m).connect(ac.destination);tonw={ac,l,m,d:new Float32Array(1024),hz:ac.sampleRate}}if(ac.state!=='running')ac.resume().catch(()=>{});return tonw}

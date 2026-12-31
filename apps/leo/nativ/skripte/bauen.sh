@@ -108,7 +108,7 @@ selbsttest() {
     if [[ ! -s $ort/ergebnis$n.json ]] || grep -q '^FEHL' $ort/lauf$n.txt; then
       schlecht=1
       print "FEHLER  Selbsttest, Lauf $n"
-      [[ -s $ort/ergebnis$n.json ]] || tail -15 $ort/fehler$n.txt | kurz
+      if [[ -s $ort/ergebnis$n.json ]]; then grep -aiE 'sherpa|onnx|dyld|fatal' $ort/fehler$n.txt | tail -15 | kurz; else tail -15 $ort/fehler$n.txt | kurz; fi
     else print "gut     Selbsttest, Lauf $n"; fi
   done
   print -r -- "        Bilder und Stimme: apps/leo/nativ/bau/selbsttest"

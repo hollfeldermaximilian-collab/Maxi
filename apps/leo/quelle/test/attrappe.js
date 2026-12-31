@@ -39,7 +39,7 @@ module.exports = opt => {
     if (/^(?:Der Ausschnitt|Das Bild) auf Schwarz soll/.test(i)) { (self.blicke ??= []).push({ t: i.slice(0, 160), bild: o.images?.[0]?.size || 0 }); const n = self.blicke.length; if (self.blickDauer) await new Promise(r => setTimeout(r, self.blickDauer)); return { text: self.blickAntwort ? self.blickAntwort(n) : '9: nichts' } }
     /* das Wahrzeichen eines Landes nennt sonst Claude */
     if (/^Das bekannteste Wahrzeichen von/.test(i)) return { text: self.wahrzeichen?.(i) ?? ({ Indien: 'Taj Mahal', Deutschland: 'Brandenburger Tor', Frankreich: 'Eiffelturm' }[i.match(/«(.*?)»/)?.[1]] || 'nichts') }
-    anfragen.push({ i, o: Object.keys(o), stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name), weitere: (o.tools || []).filter(t => /^weiteres_/.test(t.name)).flatMap(t => t.inputSchema.properties.werkzeug.enum), zuGross: (o.tools || []).filter(t => new TextEncoder().encode(JSON.stringify(t.inputSchema)).length > 4096 || t.description.length > 1024).map(t => t.name), suche: !!o.webSearch, zeit: performance.now() });
+    anfragen.push({ i, o: Object.keys(o), bilder: o.images?.length || 0, stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name), weitere: (o.tools || []).filter(t => /^weiteres_/.test(t.name)).flatMap(t => t.inputSchema.properties.werkzeug.enum), zuGross: (o.tools || []).filter(t => new TextEncoder().encode(JSON.stringify(t.inputSchema)).length > 4096 || t.description.length > 1024).map(t => t.name), suche: !!o.webSearch, zeit: performance.now() });
     if (self.sampleFehler) throw self.sampleFehler;
     if (self.sampleSperre) { const f = self.sampleSperre(i, o); if (f) throw f }
     /* dieselben Regeln wie die echte Schnittstelle: Was dort abgewiesen wird, darf hier nicht durchgehen */
