@@ -30,7 +30,7 @@ const VORTRAG=(()=>{const H=HAENDE,BUCHSTABE=62,PAUSE=900,mittel=L=>[...L].sort(
  {const alt=mitschriftAus;mitschriftAus=()=>dran()?fertig():alt()}
  async function starte(kamera){if(dran())return'Ich höre schon zu.';if(mitschrift)return'Gerade läuft eine Mitschrift. Beende sie zuerst.';if(!ohrDa())return'Zum Zuhören brauche ich das Mikrofon, und das ist in dieser Ansicht nicht frei.';let b=null,zusatz='';const warDa=!!H.kamera;
   if(kamera||warDa){const r=await H.an({kopf:1});if(r==='ok'){b=blick();H.AN.kopf=(k,t,s)=>b.nimm(k,s);zusatz=' Schau zu Beginn kurz in die Kamera.'}else zusatz=' Ohne Kamera, den Blickkontakt lasse ich weg.'}
-  const v=mitschrift={vortrag:true,teile:[],seit:Date.now(),W:new Map,quellen:[],blick:b,frei};setzFrei(true);insel();return`Leg los, ich höre nur zu.${zusatz} Sag am Ende: Vortrag beenden.`}
+  mitschrift={vortrag:true,teile:[],seit:Date.now(),W:new Map,quellen:[],blick:b,frei};setzFrei(true);insel();return`Leg los, ich höre nur zu.${zusatz} Sag am Ende: Vortrag beenden.`}
  function ende(){const v=dran();if(!v)return null;mitschrift=null;H.AN.kopf=null;if(v.blick)H.aus('kopf');setzFrei(v.frei);insel();return v}
  function auswertung(){const v=ende();if(!v)return'';const r=werte([...v.W.values()],v.blick?.ende()??null);if(!r)return'Das war zu kurz für eine Auswertung. Sprich mindestens eine halbe Minute.';notiere('Vortrag geübt','Gehör',`${r.n} Wörter`);tafel({titel:'Dein Vortrag',zeichen:'notiz',punkte:r.punkte});return r.punkte.join(' ')}
  function fertig(){if(dran())frage2('Vortrag beenden',auswertung);return''}
