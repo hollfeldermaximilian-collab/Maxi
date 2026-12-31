@@ -51,7 +51,7 @@ const STEUER=(()=>{
  const LASS=/^(?:(?:bitte|mal|jetzt|kurz)\s+)*(?:lass(?:en sie)? mich(?: (?:mal|kurz|bitte|jetzt|selbst|selber|eben|ran|machen|schnell))*|(?:ich )?mach(?:e)? (?:das )?(?:mal |kurz |eben )*(?:selbst|selber)|hand weg|finger weg|nicht (?:weiter)?klicken)$/i,
   NUNDU=/^(?:(?:so|okay|ok|gut|fertig|jetzt|und)[,\s]+)*(?:(?:du )?(?:kannst|darfst|bist)(?: (?:jetzt|wieder|du))*(?: (?:weiter\s?machen|weiter|dran|ran|übernehmen))|(?:mach|geh|arbeite?)(?: (?:du|bitte|jetzt|ruhig|mal|damit))* weiter|weiter(?: geht'?s| so)?|übernimm wieder)$/i,
   WOBIST=/^(?:was (?:machst|tust) du(?: (?:da|gerade|jetzt))*|wo bist du(?: gerade)?|wie weit bist du(?: (?:schon|jetzt))?|was passiert (?:da|gerade))$/i,ENDE=/^(?:(?:nein|ach|okay|ok)[,\s]+)*(?:vergiss (?:das|es)|lass (?:das|es)(?: (?:sein|bleiben))?|doch nicht|nicht mehr|stattdessen)(?![\wäöüß])/i;
- function dazu(roh){const L=lauf,k=String(roh||'').trim().replace(/[\s.,!?…]+$/,'');if(!L||!L.schleife||dialog||!k||KLARHALT.test(k)||STOPP.test(k)||ENDE.test(k))return false;
+ function dazu(roh){const L=lauf,k=String(roh||'').trim().replace(/[\s.,!?…]+$/,'');if(L&&LEITSTAND.nebenbei(k))return true;if(!L||!L.schleife||dialog||!k||LEITSTAND.istStopp(k)||KLARHALT.test(k)||STOPP.test(k)||ENDE.test(k))return false;
   if(LASS.test(k)){warte('wort');return true}if(NUNDU.test(k)){geh('wort');return true}
   const eile=NACHWEIS.tempo(k);if(eile!==undefined){strom?.zwischen(eile);return true}
   if(L.pausen.has('wort'))geh('wort');if(WOBIST.test(k)){strom?.zwischen(L.zuletzt?satz(L.zuletzt):'Ich sehe mir gerade an, was als Nächstes kommt.');return true}
@@ -62,9 +62,9 @@ const STEUER=(()=>{
   /* Dazwischenreden soll wirklich anhalten und nicht erst am Ende gehört werden */
   if(laufend)laufend.liest=true;halte(lauf,'neu');
   const L=lauf={auftrag,wort:vor?.wort||(geheimnis(satzJetzt)?'':satzJetzt.slice(0,600)),n:nr,id:'',halt:'',ab:new AbortController(),bisher:vor?.bisher||[],angaben:vor?.angaben||[],getan:vor?.getan||[],zahl:vor?.zahl||0,auff:vor?.auff||'',k:vor?.k||'steuern-'+Date.now(),getippt:vor?.getippt||'',pausen:new Set,dazu:vor?.dazu||[],spur:vor?.spur||[],offen:vor?.offen||'',beginn:Date.now()};
-  signal().addEventListener('abort',()=>halte(L,'stopp'),{once:true});MODUS.setze('handeln',vor?null:'');setz('denkt','Ich bediene');
+  signal().addEventListener('abort',()=>halte(L,'stopp'),{once:true});MODUS.setze('handeln',vor?null:'');setz('denkt','Ich bediene');const buch=BUCH.beginne(auftrag,'Bildschirm',vor?{}:{satz:L.wort});
   try{const s=await huelle.tu('steuern.stand');if(!s?.bedienung||bild&&!s.bildschirm)return fehlt(s||{});return await f(L)}
-  catch(e){return abgebrochen(L,e)}finally{schliesse(L)}}
+  catch(e){return abgebrochen(L,e)}finally{schliesse(L);BUCH.ende(buch)}}
  function abgebrochen(L,e){if(L.n!==nr)return'';const selbst=/^(?:esc|nutzer|still)$/.test(L.halt)||e?.code==='abgebrochen'||laufend?.zu;
   if(!selbst&&!/^(?:nicht_erlaubt|nicht_da|fehler|abgebrochen)$/.test(e?.code||'')&&e?.code)e=Error(fehlerSatz(e));
   return schluss(L,L.halt==='esc'?'Angehalten.':L.halt==='still'?'Ich habe zwei Minuten gewartet und höre hier auf.':L.halt==='nutzer'?`${ds('Sie haben','Du hast')} übernommen, ich halte an.`:e?.message||'Das ging gerade nicht.',selbst?'angehalten':e?.code==='nicht_erlaubt'?'abgelehnt':'gescheitert')}
