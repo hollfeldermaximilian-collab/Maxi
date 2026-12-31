@@ -24,10 +24,18 @@ internal static class Ablagedienst
         h.Biete("datei.sichern", w =>
         {
             if (w["name"].Wort is not { } name || w["text"].Text is not { } t) throw LeoFehler.Fehler("Es gibt nichts zu sichern.");
-            name = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c));
-            Dialoge.Sichere(name, System.Text.Encoding.UTF8.GetBytes(t));
-            return Wert.O(("name", name));
+            Dialoge.Sichere(Sauber(name), System.Text.Encoding.UTF8.GetBytes(t));
+            return Wert.O(("name", Sauber(name)));
         });
+        h.Biete("datei.binaer", w =>
+        {
+            if (w["name"].Wort is not { } name || w["daten"].Text is not { Length: > 0 } t) throw LeoFehler.Fehler("Es gibt nichts zu sichern.");
+            var d = new byte[t.Length / 4 * 3 + 3];
+            if (!Convert.TryFromBase64String(t, d, out var n) || n == 0) throw LeoFehler.Fehler("Die Datei kam beschädigt an.");
+            Dialoge.Sichere(Sauber(name), d[..n]);
+            return Wert.O(("name", Sauber(name)));
+        });
+        static string Sauber(string s) => string.Concat(s.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c));
     }
 }
 

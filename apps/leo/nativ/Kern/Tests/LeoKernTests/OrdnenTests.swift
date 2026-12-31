@@ -82,6 +82,42 @@ final class OrdnenTests: XCTestCase {
         XCTAssertEqual(try werk.nimmZurueck().getan, 1)
         XCTAssertEqual(alle(), ["weg.txt": "Text"])
     }
+    func testUmbenennenUndZurueck() throws {
+        try lege("IMG_1.JPG", "1"); try lege("Da.pdf", "2")
+        let von = downloads.appendingPathComponent("IMG_1.JPG").path, da: (String) -> Bool = { self.fm.fileExists(atPath: $0) }
+        let p = try Ordnen.umbenenne(von, in: "Am: Strand.jpg", da: da)
+        XCTAssertEqual(p.satz, "„IMG_1.JPG“ hieße dann „Am Strand.JPG“.")
+        XCTAssertEqual(try werk.fuehreAus(p).getan, 1)
+        XCTAssertEqual(alle(), ["Am Strand.JPG": "1", "Da.pdf": "2"])
+        XCTAssertEqual(try werk.nimmZurueck().getan, 1)
+        XCTAssertEqual(alle(), ["IMG_1.JPG": "1", "Da.pdf": "2"])
+        XCTAssertThrowsError(try Ordnen.umbenenne(von, in: " ./. ", da: da), "kein Name übrig")
+        XCTAssertThrowsError(try Ordnen.umbenenne(von, in: "IMG_1", da: da), "heißt schon so")
+        try lege("Neu.JPG", "3")
+        XCTAssertThrowsError(try Ordnen.umbenenne(von, in: "neu", da: { $0.lowercased().hasSuffix("/neu.jpg") }), "gibt es schon")
+    }
+    func testDurchnummerieren() throws {
+        for (n, t) in [("c.jpg", 1.0), ("a.png", 2), ("b.JPG", 3)] { try lege(n, n, alt: Date(timeIntervalSinceNow: -864_000 + t * 1000)) }
+        try lege("Brief.pdf"); try lege("Urlaub 2.png", "schon da", alt: Date()); try lege(".versteckt.jpg")
+        let vorher = alle(), p = try werk.nummeriere(downloads, stamm: "Urlaub", gruppe: "Bilder")
+        XCTAssertEqual(p.satz, "In „Downloads“ bekämen 3 Dateien neue Namen, von „Urlaub 1.jpg“ bis „Urlaub 4.JPG“, die älteste zuerst.")
+        XCTAssertEqual(p.bleiben, ["frisch": 1])
+        XCTAssertEqual(alle(), vorher, "der Plan ändert nichts")
+        XCTAssertEqual(try werk.fuehreAus(p).getan, 3)
+        XCTAssertEqual(alle()["Urlaub 3.png"], "a.png", "die 2 gab es schon")
+        XCTAssertEqual(alle()["Brief.pdf"], "x")
+        XCTAssertEqual(try werk.nimmZurueck().getan, 3)
+        XCTAssertEqual(alle(), vorher)
+    }
+    func testVerschiebenEinerDatei() throws {
+        try lege("Plan.pdf", "neu"); try lege("Ablage/Plan.pdf", "alt")
+        let da: (String) -> Bool = { self.fm.fileExists(atPath: $0) }, ziel = downloads.appendingPathComponent("Ablage").path
+        let p = try Ordnen.verschiebe(downloads.appendingPathComponent("Plan.pdf").path, nach: ziel, da: da)
+        XCTAssertEqual(p.satz, "„Plan.pdf“ käme nach „Ablage“, dort als „Plan 2.pdf“.")
+        XCTAssertEqual(try werk.fuehreAus(p).getan, 1)
+        XCTAssertEqual(alle(), ["Ablage/Plan.pdf": "alt", "Ablage/Plan 2.pdf": "neu"])
+        XCTAssertThrowsError(try Ordnen.verschiebe(ziel + "/Plan.pdf", nach: ziel, da: da), "liegt schon dort")
+    }
     func testNachMonatUndNamen() {
         let k = Calendar.current, d = k.date(from: DateComponents(year: 2025, month: 3, day: 9, hour: 12))!
         let p = Ordnen.plane([.init("a.pdf", geaendert: d), .init("A.pdf", geaendert: d)], in: "/x", nach: .monat) { _ in false }

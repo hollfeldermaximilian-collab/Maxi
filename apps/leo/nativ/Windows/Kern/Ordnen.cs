@@ -60,12 +60,70 @@ public static class Ordnen
         }
         return new(ordner, zuege, bleiben);
     }
+
+    private static readonly HashSet<string> gesperrt = new(["con", "prn", "aux", "nul", .. Enumerable.Range(1, 9).SelectMany(i => new[] { $"com{i}", $"lpt{i}" })], StringComparer.OrdinalIgnoreCase);
+    /// <summary>Ein neuer Name ohne Zeichen, die eine Platte nicht mag. Die Endung bleibt, sonst ginge die Datei nicht mehr auf.</summary>
+    public static string? NeuerName(string alt, string wunsch)
+    {
+        var n = string.Join(' ', string.Concat(wunsch.Select(c => c is '/' or '\\' or ':' or '*' or '?' or '"' or '<' or '>' or '|' || char.IsControl(c) ? ' ' : c)).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var e = Endung(alt);
+        var rest = e.Length == 0 ? "" : alt[^(e.Length + 1)..];
+        if (e.Length > 0 && n.EndsWith("." + e, StringComparison.OrdinalIgnoreCase)) n = n[..^(e.Length + 1)];
+        n = (n.Length > 120 ? n[..120] : n).Trim(' ', '.');
+        return n.Length == 0 || gesperrt.Contains(n) ? null : n + rest;
+    }
+
+    /// <summary>Eine genannte Datei umbenennen.</summary>
+    public static Plan Umbenenne(string pfad, string name, Func<string, bool> da)
+    {
+        string o = Path.GetDirectoryName(pfad)!, alt = Path.GetFileName(pfad), n = NeuerName(alt, name) ?? throw LeoFehler.Fehler("Dieser Name geht nicht.");
+        if (n == alt) throw LeoFehler.Fehler("So heißt sie schon.");
+        // Nur groß und klein geändert: Die Platte hält beides für dieselbe Datei.
+        if (!n.Equals(alt, StringComparison.OrdinalIgnoreCase) && da(Path.Combine(o, n))) throw LeoFehler.Fehler($"„{n}“ gibt es dort schon.");
+        return new(o, [new(pfad, Path.Combine(o, n))], new Dictionary<string, int>(), Worte: $"„{alt}“ hieße dann „{n}“.");
+    }
+
+    /// <summary>Alle Dateien eines Ordners oder einer Art durchnummerieren, die älteste zuerst: „Urlaub 01.jpg“, „Urlaub 02.jpg“.</summary>
+    public static Plan Nummeriere(IEnumerable<Datei> dateien, string ordner, string stamm, string? gruppe, DateTime jetzt, Func<string, bool> da)
+    {
+        if (NeuerName("x", stamm) is null) throw LeoFehler.Fehler("Dieser Name geht nicht.");
+        Dictionary<string, int> bleiben = [];
+        List<Datei> mit = [];
+        foreach (var d in dateien.Where(d => gruppe is null || Gruppe(d.Name) == gruppe))
+            if (Bleibt(d, jetzt) is { } b) { if (b != "verborgen") bleiben[b] = bleiben.GetValueOrDefault(b) + 1; } else mit.Add(d);
+        List<Zug> zuege = [];
+        int i = 0, stellen = mit.Count.ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+        foreach (var d in mit.OrderBy(d => d.Geaendert).ThenBy(d => d.Name, StringComparer.Ordinal))
+        {
+            string n;
+            do n = NeuerName(d.Name, $"{stamm} {(++i).ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(stellen, '0')}") ?? d.Name; while (da(Path.Combine(ordner, n)));
+            zuege.Add(new(Path.Combine(ordner, d.Name), Path.Combine(ordner, n)));
+        }
+        var wo = Path.GetFileName(ordner);
+        return new(ordner, zuege, bleiben, Worte: zuege.Count switch
+        {
+            0 => $"In „{wo}“ finde ich dazu nichts.",
+            1 => $"„{Path.GetFileName(zuege[0].Von)}“ hieße dann „{Path.GetFileName(zuege[0].Nach)}“.",
+            _ => $"In „{wo}“ bekämen {zuege.Count} Dateien neue Namen, von „{Path.GetFileName(zuege[0].Nach)}“ bis „{Path.GetFileName(zuege[^1].Nach)}“, die älteste zuerst.",
+        });
+    }
+
+    /// <summary>Eine genannte Datei in einen anderen Ordner legen.</summary>
+    public static Plan Verschiebe(string pfad, string ordner, Func<string, bool> da)
+    {
+        var alt = Path.GetFileName(pfad);
+        if (string.Equals(Path.GetDirectoryName(pfad), ordner, StringComparison.OrdinalIgnoreCase)) throw LeoFehler.Fehler("Sie liegt schon dort.");
+        var n = Frei(alt, x => da(Path.Combine(ordner, x)));
+        return new(ordner, [new(pfad, Path.Combine(ordner, n))], new Dictionary<string, int>(), Worte: $"„{alt}“ käme nach „{Path.GetFileName(ordner)}“" + (n == alt ? "." : $", dort als „{n}“."));
+    }
+    public static string? Art(string? a) => arten.Any(x => x.Name == a) ? a : null;
 }
 
 /// <summary>Was geschehen würde. Der Plan ändert nichts, er wird gezeigt und vorgelesen.</summary>
 /// <param name="Bleiben">Was liegen bleibt, je Grund: <c>ordner</c>, <c>laedt</c>, <c>frisch</c>.</param>
 /// <param name="Papierkorb">In den Papierkorb statt in einen Ordner.</param>
-public sealed record Plan(string Ordner, IReadOnlyList<Ordnen.Zug> Zuege, IReadOnlyDictionary<string, int> Bleiben, bool Papierkorb = false)
+/// <param name="Worte">Eigener Satz, etwa beim Umbenennen. Dann zeigt die Seite jede Änderung einzeln.</param>
+public sealed record Plan(string Ordner, IReadOnlyList<Ordnen.Zug> Zuege, IReadOnlyDictionary<string, int> Bleiben, bool Papierkorb = false, string? Worte = null)
 {
     /// <summary>Zielordner mit Anzahl, der größte zuerst.</summary>
     public IReadOnlyList<(string Name, int Zahl, string[] Beispiele)> Gruppen =>
@@ -75,6 +133,7 @@ public sealed record Plan(string Ordner, IReadOnlyList<Ordnen.Zug> Zuege, IReadO
     {
         get
         {
+            if (Worte is not null) return Worte;
             var z = Zuege.Count;
             if (Papierkorb) return z == 0 ? "Dazu finde ich nichts." : z == 1 ? $"„{Path.GetFileName(Zuege[0].Von)}“ käme in den Papierkorb." : $"{z} Dateien kämen in den Papierkorb.";
             var n = Path.GetFileName(Ordner);
@@ -104,6 +163,14 @@ public sealed class Ordnungswerk(string tagebuch, Func<string, string> papierkor
         return Ordnen.Plane(Lies(o), o, nachMonat, jetzt ?? DateTime.UtcNow, Da);
     }
 
+    public static Plan Nummeriere(string ordner, string stamm, string? gruppe, DateTime? jetzt = null)
+    {
+        var o = Path.TrimEndingDirectorySeparator(Path.GetFullPath(ordner));
+        return Ordnen.Nummeriere(Lies(o), o, stamm, gruppe, jetzt ?? DateTime.UtcNow, Da);
+    }
+    /// <summary>Derselbe Ort, nur anders geschrieben, etwa „plan.pdf“ und „Plan.pdf“.</summary>
+    private static bool Gleich(Ordnen.Zug z) => z.Von.Equals(z.Nach, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Verschiebt genau das, was im Plan steht. Was inzwischen fehlt oder nicht geht, bleibt liegen und wird gezählt.</summary>
     public (int Getan, int Geblieben) FuehreAus(Plan p)
     {
@@ -112,7 +179,7 @@ public sealed class Ordnungswerk(string tagebuch, Func<string, string> papierkor
         var fehl = 0;
         foreach (var z in p.Zuege)
         {
-            if (!File.Exists(z.Von) || !p.Papierkorb && Da(z.Nach)) { fehl++; continue; }
+            if (!File.Exists(z.Von) || !p.Papierkorb && Da(z.Nach) && !Gleich(z)) { fehl++; continue; }
             try
             {
                 if (p.Papierkorb) getan.Add(z with { Nach = papierkorb(z.Von) });
@@ -143,7 +210,7 @@ public sealed class Ordnungswerk(string tagebuch, Func<string, string> papierkor
         var n = 0;
         foreach (var z in Enumerable.Reverse(zuege).ToList())
         {
-            if (Da(z.Von)) continue;
+            if (Da(z.Von) && !Gleich(z)) continue;
             try { if (korb) { if (!ausPapierkorb(z.Nach, z.Von)) continue; } else { if (!File.Exists(z.Nach)) continue; File.Move(z.Nach, z.Von, false); } }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
             zuege.Remove(z);

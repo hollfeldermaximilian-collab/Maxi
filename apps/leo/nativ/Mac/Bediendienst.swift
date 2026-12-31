@@ -176,19 +176,39 @@ final class Bediendienst {
             }
             guard let erste = pfade.first else { throw LeoFehler.fehler("Es fehlt: welche Datei.") }
             p = Plan(ordner: (erste as NSString).deletingLastPathComponent, zuege: pfade.map { Ordnen.Zug(von: $0, nach: "") }, papierkorb: true)
+        } else if let roh = a.feld("datei") {
+            // Eine genannte Datei: neuer Name oder anderer Ordner.
+            let q = URL(filePath: (roh as NSString).expandingTildeInPath).standardizedFileURL.path(percentEncoded: false)
+            var istOrdner: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: q, isDirectory: &istOrdner) else { throw LeoFehler.nichtDa("Diese Datei gibt es nicht mehr.") }
+            guard !istOrdner.boolValue, Ordnerwahl.erlaubt(q, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Das mache ich nur mit einzelnen Dateien aus deinen eigenen Ordnern.") }
+            let da: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
+            if let neu = a.feld("name") {
+                p = try Ordnen.umbenenne(q, in: neu, da: da)
+            } else {
+                let wohin = try a.pflicht("ordner", "der neue Name oder ein Ordner")
+                guard let o = Ordnerwahl.name(wohin) else { throw LeoFehler.nichtDa("Den Ordner „\(wohin)“ kenne ich nicht. Verschieben kann ich nach Downloads, Schreibtisch und Dokumente.") }
+                p = try Ordnen.verschiebe(q, nach: zuhause + "/" + o, da: da)
+            }
         } else {
             let gesagt = try a.pflicht("ordner", "welcher Ordner"), nach = Ordnen.Nach(rawValue: a.feld("nach") ?? "art") ?? .art
             let ort = Ordnerwahl.name(gesagt).map { URL(filePath: zuhause).appending(path: $0, directoryHint: .isDirectory) } ?? URL(filePath: (gesagt as NSString).expandingTildeInPath, directoryHint: .isDirectory)
             guard gesagt.contains("/") || Ordnerwahl.name(gesagt) != nil else { throw LeoFehler.nichtDa("Den Ordner „\(gesagt)“ kenne ich nicht. Aufräumen kann ich Downloads, Schreibtisch und Dokumente.") }
             guard Ordnerwahl.erlaubt(ort.path(percentEncoded: false), zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Dort räume ich nicht auf, nur in deinen eigenen Ordnern.") }
             let t = tagebuch
-            p = try await Self.abseits { try Self.werk(t).plane(ort, nach: nach) }
+            if let stamm = a.feld("stamm") {
+                let art = a.feld("art").flatMap { Ordnen.gruppen.contains($0) ? $0 : nil }
+                p = try await Self.abseits { try Self.werk(t).nummeriere(ort, stamm: stamm, gruppe: art) }
+            } else {
+                p = try await Self.abseits { try Self.werk(t).plane(ort, nach: nach) }
+            }
         }
         plaene = plaene.filter { $0.value.zeit.timeIntervalSinceNow > -600 }
         let k = UUID().uuidString
         if !p.zuege.isEmpty { plaene[k] = (p, Date()) }
         return ["plan": p.zuege.isEmpty ? .nichts : .text(k), "satz": .text(p.satz), "zahl": .zahl(Double(p.zuege.count)), "papierkorb": .ja(p.papierkorb),
-                "gruppen": .liste(p.papierkorb ? [] : p.gruppen.map { ["name": .text($0.name), "zahl": .zahl(Double($0.zahl)), "beispiele": .liste($0.beispiele.map { .text($0) })] }),
+                "aenderungen": .liste(p.worte == nil ? [] : p.zuege.prefix(200).map { ["von": .text(($0.von as NSString).lastPathComponent), "nach": .text(($0.nach as NSString).lastPathComponent)] }),
+                "gruppen": .liste(p.papierkorb || p.worte != nil ? [] : p.gruppen.map { ["name": .text($0.name), "zahl": .zahl(Double($0.zahl)), "beispiele": .liste($0.beispiele.map { .text($0) })] }),
                 "bleiben": .objekt(p.bleiben.mapValues { .zahl(Double($0)) })]
     }
 }

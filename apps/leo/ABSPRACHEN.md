@@ -227,7 +227,8 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | zeigen.sehen (Mac) | `{kante?, bild?}` | wie `steuern.sehen`, ohne Übernahme und ohne `sitzung` |
 | zeigen.male (Mac) | `{nr}` oder `{x, y, b?, h?}`, dazu `notiz?, farbe?, art?:'kreis'\|'rahmen', dazu?` | `{stand:'gezeigt', id, merkt}`. Durchsichtig über allen Programmen, lässt Klicks durch, zieht mit dem Element mit. `merkt`: Die App meldet den Klick des Nutzers |
 | zeigen.weg (Mac) | `{id?}` | `{offen}` |
-| ordnen.vorschau, .tu, .zurueck (Mac) | `{ordner?, nach?, papierkorb?, plan?}` | erst ein Plan mit Satz, dann nach einem Ja die Ausführung; nie endgültig löschen |
+| datei.binaer | `{name, daten}` | sichert, was kein Text ist (PowerPoint, Clip), als Base64 über den Dialog des Systems |
+| ordnen.vorschau, .tu, .zurueck | `{ordner?, nach?, papierkorb?, plan?}`, umbenennen `{datei, name}`, verschieben `{datei, ordner}`, nummerieren `{ordner, stamm, art?}` | erst ein Plan mit Satz, dann nach einem Ja die Ausführung; nie endgültig löschen |
 | papier.lesen | `{id, teil, mehr?, seiten?, zeichen?, bilder?}`, `teil` ist ein Stück der Datei in Base64 | `{seiten, texte, bilder}` oder `{grund:'kennwort'\|'kaputt'}`; fremder Inhalt, nur Auskunft |
 | auftakt.lied | `{tun?:'waehlen'\|'weg'}` | `{da, eigenes}`; abgespielt wird immer `klang/auftakt.mp3` |
 | stimme.sprich, .stopp, .leise, .halt, .weiter | `{id,text,tempo,sprecher}` | |

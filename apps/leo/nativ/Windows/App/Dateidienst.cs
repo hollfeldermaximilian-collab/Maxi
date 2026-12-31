@@ -118,19 +118,34 @@ internal sealed class Dateidienst
             }
             p = new(Path.GetDirectoryName(pfade[0])!, [.. pfade.Select(q => new Ordnen.Zug(q, ""))], new Dictionary<string, int>(), true);
         }
+        else if (a["datei"].Wort is { } roh)
+        {
+            // Eine genannte Datei: neuer Name oder anderer Ordner.
+            var q = Path.IsPathFullyQualified(roh) ? Path.GetFullPath(roh) : throw LeoFehler.Fehler("Es fehlt: welche Datei.");
+            if (!Ordnungswerk.Da(q)) throw LeoFehler.NichtDa("Diese Datei gibt es nicht mehr.");
+            if (!File.Exists(q) || !Ordnerwahl.Erlaubt(q, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Das mache ich nur mit einzelnen Dateien aus deinen eigenen Ordnern.");
+            if (a["name"].Wort is { } neu) p = Ordnen.Umbenenne(q, neu, Ordnungswerk.Da);
+            else
+            {
+                var wohin = a.Pflicht("ordner", "der neue Name oder ein Ordner");
+                if (Ordnerwahl.Name(wohin) is not { } on || Orte.Bekannt(on) is not { } ziel || !Directory.Exists(ziel)) throw LeoFehler.NichtDa($"Den Ordner „{wohin}“ kenne ich nicht. Verschieben kann ich nach Downloads, Schreibtisch und Dokumente.");
+                p = Ordnen.Verschiebe(q, Path.TrimEndingDirectorySeparator(ziel), Ordnungswerk.Da);
+            }
+        }
         else
         {
             var gesagt = a.Pflicht("ordner", "welcher Ordner");
             var ort = Ordnerwahl.Name(gesagt) is { } n ? Orte.Bekannt(n) : Path.IsPathFullyQualified(gesagt) ? Path.GetFullPath(gesagt) : null;
             if (ort is null || !Directory.Exists(ort)) throw LeoFehler.NichtDa($"Den Ordner „{gesagt}“ kenne ich nicht. Aufräumen kann ich Downloads, Schreibtisch und Dokumente.");
             if (!Ordnerwahl.Erlaubt(ort, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Dort räume ich nicht auf, nur in deinen eigenen Ordnern.");
-            p = await Nebenbei.Tu(() => Ordnungswerk.Plane(ort, a["nach"].Wort == "monat"));
+            p = await Nebenbei.Tu(() => a["stamm"].Wort is { } stamm ? Ordnungswerk.Nummeriere(ort, stamm, Ordnen.Art(a["art"].Wort)) : Ordnungswerk.Plane(ort, a["nach"].Wort == "monat"));
         }
         foreach (var alt in plaene.Where(e => (DateTime.UtcNow - e.Value.Zeit).TotalMinutes > 10).Select(e => e.Key).ToList()) plaene.Remove(alt);
         var k = Guid.NewGuid().ToString();
         if (p.Zuege.Count > 0) plaene[k] = (p, DateTime.UtcNow);
         return Wert.O(("plan", p.Zuege.Count > 0 ? k : Wert.Nichts), ("satz", p.Satz), ("zahl", p.Zuege.Count), ("papierkorb", p.Papierkorb),
-            ("gruppen", Wert.Liste(p.Papierkorb ? [] : p.Gruppen.Select(g => Wert.O(("name", g.Name), ("zahl", g.Zahl), ("beispiele", Wert.Liste(g.Beispiele.Select(b => (Wert)b))))))),
+            ("aenderungen", Wert.Liste(p.Worte is null ? [] : p.Zuege.Take(200).Select(z => Wert.O(("von", Path.GetFileName(z.Von)), ("nach", Path.GetFileName(z.Nach)))))),
+            ("gruppen", Wert.Liste(p.Papierkorb || p.Worte is not null ? [] : p.Gruppen.Select(g => Wert.O(("name", g.Name), ("zahl", g.Zahl), ("beispiele", Wert.Liste(g.Beispiele.Select(b => (Wert)b))))))),
             ("bleiben", p.Bleiben.ToDictionary(e => e.Key, e => (Wert)e.Value)));
     }
 

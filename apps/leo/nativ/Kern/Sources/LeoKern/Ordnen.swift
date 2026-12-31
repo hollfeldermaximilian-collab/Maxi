@@ -70,6 +70,58 @@ public enum Ordnen {
         }
         return Plan(ordner: ordner, zuege: zuege, bleiben: bleiben)
     }
+
+    /// Ein neuer Name ohne Zeichen, die eine Platte nicht mag. Die Endung bleibt, sonst ginge die Datei nicht mehr auf.
+    public static func neuerName(_ alt: String, _ wunsch: String) -> String? {
+        let verboten = CharacterSet(charactersIn: "/\\:*?\"<>|").union(.controlCharacters)
+        var n = wunsch.components(separatedBy: verboten).joined(separator: " ").split(separator: " ").joined(separator: " ")
+        let e = endung(alt), rest = e.isEmpty ? "" : String(alt.suffix(e.count + 1))
+        if !e.isEmpty, n.lowercased().hasSuffix("." + e) { n = String(n.dropLast(e.count + 1)) }
+        n = String(n.prefix(120)).trimmingCharacters(in: CharacterSet(charactersIn: " ."))
+        return n.isEmpty ? nil : n + rest
+    }
+
+    /// Eine genannte Datei umbenennen.
+    public static func umbenenne(_ pfad: String, in name: String, da: (String) -> Bool) throws -> Plan {
+        let o = (pfad as NSString).deletingLastPathComponent, alt = (pfad as NSString).lastPathComponent
+        guard let n = neuerName(alt, name) else { throw LeoFehler.fehler("Dieser Name geht nicht.") }
+        guard n != alt else { throw LeoFehler.fehler("So heißt sie schon.") }
+        // Nur groß und klein geändert: Die Platte hält beides für dieselbe Datei.
+        if n.lowercased() != alt.lowercased(), da(o + "/" + n) { throw LeoFehler.fehler("„\(n)“ gibt es dort schon.") }
+        return Plan(ordner: o, zuege: [Zug(von: pfad, nach: o + "/" + n)], worte: "„\(alt)“ hieße dann „\(n)“.")
+    }
+
+    /// Alle Dateien eines Ordners oder einer Art durchnummerieren, die älteste zuerst: „Urlaub 01.jpg“, „Urlaub 02.jpg“.
+    public static func nummeriere(_ dateien: [Datei], in ordner: String, stamm: String, gruppe g: String? = nil, jetzt: Date = Date(), da: (String) -> Bool) throws -> Plan {
+        var bleiben: [String: Int] = [:], mit: [Datei] = []
+        for d in dateien where g == nil || gruppe(d.name) == g {
+            if let b = bleibt(d, jetzt) { if b != "verborgen" { bleiben[b, default: 0] += 1 } } else { mit.append(d) }
+        }
+        mit.sort { $0.geaendert != $1.geaendert ? $0.geaendert < $1.geaendert : $0.name < $1.name }
+        guard neuerName("x", stamm) != nil else { throw LeoFehler.fehler("Dieser Name geht nicht.") }
+        let stellen = String(mit.count).count, wo = (ordner as NSString).lastPathComponent
+        var i = 0, zuege: [Zug] = []
+        for d in mit {
+            var n = ""
+            repeat {
+                i += 1
+                let zahl = String(i), voll = String(repeating: "0", count: max(0, stellen - zahl.count)) + zahl
+                n = neuerName(d.name, stamm + " " + voll) ?? d.name
+            } while da(ordner + "/" + n)
+            zuege.append(Zug(von: ordner + "/" + d.name, nach: ordner + "/" + n))
+        }
+        guard let a = zuege.first, let z = zuege.last else { return Plan(ordner: ordner, zuege: [], bleiben: bleiben, worte: "In „\(wo)“ finde ich dazu nichts.") }
+        let von = (a.nach as NSString).lastPathComponent, bis = (z.nach as NSString).lastPathComponent
+        return Plan(ordner: ordner, zuege: zuege, bleiben: bleiben, worte: zuege.count == 1 ? "„\((a.von as NSString).lastPathComponent)“ hieße dann „\(von)“." : "In „\(wo)“ bekämen \(zuege.count) Dateien neue Namen, von „\(von)“ bis „\(bis)“, die älteste zuerst.")
+    }
+
+    /// Eine genannte Datei in einen anderen Ordner legen.
+    public static func verschiebe(_ pfad: String, nach ordner: String, da: (String) -> Bool) throws -> Plan {
+        let alt = (pfad as NSString).lastPathComponent, wo = (ordner as NSString).lastPathComponent
+        guard (pfad as NSString).deletingLastPathComponent != ordner else { throw LeoFehler.fehler("Sie liegt schon dort.") }
+        let n = frei(alt) { da(ordner + "/" + $0) }
+        return Plan(ordner: ordner, zuege: [Zug(von: pfad, nach: ordner + "/" + n)], worte: "„\(alt)“ käme nach „\(wo)“" + (n == alt ? "." : ", dort als „\(n)“."))
+    }
 }
 
 /// Was geschehen würde. Der Plan ändert nichts, er wird gezeigt und vorgelesen.
@@ -79,8 +131,13 @@ public struct Plan: Equatable, Sendable {
     public let bleiben: [String: Int]
     /// In den Papierkorb statt in einen Ordner.
     public var papierkorb = false
+    /// Eigener Satz, etwa beim Umbenennen. Dann zeigt die Seite jede Änderung einzeln.
+    public var worte: String?
 
-    public init(ordner: String, zuege: [Ordnen.Zug], bleiben: [String: Int] = [:], papierkorb: Bool = false) { (self.ordner, self.zuege, self.bleiben, self.papierkorb) = (ordner, zuege, bleiben, papierkorb) }
+    public init(ordner: String, zuege: [Ordnen.Zug], bleiben: [String: Int] = [:], papierkorb: Bool = false, worte: String? = nil) {
+        (self.ordner, self.zuege, self.bleiben, self.papierkorb) = (ordner, zuege, bleiben, papierkorb)
+        self.worte = worte
+    }
 
     /// Zielordner mit Anzahl, der größte zuerst.
     public var gruppen: [(name: String, zahl: Int, beispiele: [String])] {
@@ -89,6 +146,7 @@ public struct Plan: Equatable, Sendable {
     }
     /// Zum Vorlesen, ohne Ja oder Nein.
     public var satz: String {
+        if let worte { return worte }
         let n = (ordner as NSString).lastPathComponent, z = zuege.count
         if z == 0 { return papierkorb ? "Dazu finde ich nichts." : "In „\(n)“ gibt es nichts einzuräumen." }
         let d = z == 1 ? "eine Datei" : "\(z) Dateien"
@@ -124,11 +182,17 @@ public final class Ordnungswerk {
         return Ordnen.plane(try lies(ordner), in: p, nach: nach, jetzt: jetzt) { self.da($0) }
     }
 
+    public func nummeriere(_ ordner: URL, stamm: String, gruppe: String?, jetzt: Date = Date()) throws -> Plan {
+        var p = ordner.standardizedFileURL.path
+        while p.count > 1, p.hasSuffix("/") { p.removeLast() }
+        return try Ordnen.nummeriere(try lies(ordner), in: p, stamm: stamm, gruppe: gruppe, jetzt: jetzt) { self.da($0) }
+    }
+
     /// Verschiebt genau das, was im Plan steht. Was inzwischen fehlt oder nicht geht, bleibt liegen und wird gezählt.
     public func fuehreAus(_ p: Plan) throws -> (getan: Int, geblieben: Int) {
         var lauf = Lauf(zeit: Date().timeIntervalSince1970, zuege: [], ordner: []), fehl = 0
         for z in p.zuege {
-            guard da(z.von), p.papierkorb || !da(z.nach) else { fehl += 1; continue }
+            guard da(z.von), p.papierkorb || !da(z.nach) || z.von.lowercased() == z.nach.lowercased() else { fehl += 1; continue }
             do {
                 if p.papierkorb {
                     let wo = try papierkorb(URL(fileURLWithPath: z.von))
@@ -152,7 +216,7 @@ public final class Ordnungswerk {
         guard var l = try? hole(), !l.zuege.isEmpty else { throw LeoFehler.nichtDa("Es gibt nichts zurückzunehmen.") }
         var n = 0
         for z in l.zuege.reversed() {
-            guard da(z.nach), !da(z.von), (try? fm.moveItem(atPath: z.nach, toPath: z.von)) != nil else { continue }
+            guard da(z.nach), !da(z.von) || z.von.lowercased() == z.nach.lowercased(), (try? fm.moveItem(atPath: z.nach, toPath: z.von)) != nil else { continue }
             l.zuege.removeAll { $0 == z }
             n += 1
             try? merke(l)

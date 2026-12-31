@@ -148,6 +148,35 @@ public sealed class OrdnenProben : IDisposable
         Assert.Equal("„weg.txt“ käme in den Papierkorb.", p.Satz); Assert.Equal((1, 0), werk.FuehreAus(p)); Assert.Equal("", Alle());
         Assert.Equal((1, 0), werk.NimmZurueck()); Assert.Equal("weg.txt=Text", Alle());
     }
+    [Fact] public void UmbenennenUndZurueck()
+    {
+        Lege("IMG_1.JPG", "1"); Lege("Da.pdf", "2");
+        var von = Path.Combine(Downloads, "IMG_1.JPG");
+        var p = Ordnen.Umbenenne(von, "Am: Strand.jpg", Ordnungswerk.Da);
+        Assert.Equal("„IMG_1.JPG“ hieße dann „Am Strand.JPG“.", p.Satz);
+        Assert.Equal((1, 0), werk.FuehreAus(p)); Assert.Equal("Am Strand.JPG=1|Da.pdf=2", Alle());
+        Assert.Equal((1, 0), werk.NimmZurueck()); Assert.Equal("Da.pdf=2|IMG_1.JPG=1", Alle());
+        foreach (var n in new[] { " ./. ", "IMG_1", "con" }) Assert.Throws<LeoFehler>(() => Ordnen.Umbenenne(von, n, Ordnungswerk.Da));
+        Assert.Throws<LeoFehler>(() => Ordnen.Umbenenne(von, "neu", x => x.EndsWith("neu.JPG", StringComparison.Ordinal)));
+    }
+    [Fact] public void Durchnummerieren()
+    {
+        foreach (var (n, t) in new[] { ("c.jpg", 1), ("a.png", 2), ("b.JPG", 3) }) { Lege(n, n); File.SetLastWriteTimeUtc(Path.Combine(Downloads, n), DateTime.UtcNow.AddDays(-9).AddHours(t)); }
+        Lege("Brief.pdf"); Lege("Urlaub 2.png", "schon da", neu: true); Lege(".versteckt.jpg");
+        var vorher = Alle(); var p = Ordnungswerk.Nummeriere(Downloads, "Urlaub", "Bilder");
+        Assert.Equal("In „Downloads“ bekämen 3 Dateien neue Namen, von „Urlaub 1.jpg“ bis „Urlaub 4.JPG“, die älteste zuerst.", p.Satz);
+        Assert.Equal(1, p.Bleiben["frisch"]); Assert.Equal(vorher, Alle());
+        Assert.Equal((3, 0), werk.FuehreAus(p)); Assert.Contains("Urlaub 3.png=a.png", Alle()); Assert.Contains("Brief.pdf=x", Alle());
+        Assert.Equal((3, 0), werk.NimmZurueck()); Assert.Equal(vorher, Alle());
+    }
+    [Fact] public void EineDateiVerschieben()
+    {
+        Lege("Plan.pdf", "neu"); Lege("Ablage/Plan.pdf", "alt");
+        var ziel = Path.Combine(Downloads, "Ablage"); var p = Ordnen.Verschiebe(Path.Combine(Downloads, "Plan.pdf"), ziel, Ordnungswerk.Da);
+        Assert.Equal("„Plan.pdf“ käme nach „Ablage“, dort als „Plan 2.pdf“.", p.Satz);
+        Assert.Equal((1, 0), werk.FuehreAus(p)); Assert.Equal("Ablage/Plan 2.pdf=neu|Ablage/Plan.pdf=alt", Alle());
+        Assert.Throws<LeoFehler>(() => Ordnen.Verschiebe(Path.Combine(ziel, "Plan.pdf"), ziel, Ordnungswerk.Da));
+    }
     [Fact] public void MonatNamenUndErlaubnis()
     {
         var d = new DateTime(2025, 3, 9, 12, 0, 0, DateTimeKind.Utc);

@@ -33,6 +33,11 @@ public final class Ablagedienst {
             try await Dialoge.sichere(name, Data(t.utf8))
             return ["name": .text(name)]
         }
+        h.biete("datei.binaer") { w in
+            guard let name = w.feld("name")?.replacingOccurrences(of: "/", with: "-"), let t = w["daten"].alsText, let d = Data(base64Encoded: t), !d.isEmpty else { throw LeoFehler.fehler("Es gibt nichts zu sichern.") }
+            try await Dialoge.sichere(name, d)
+            return ["name": .text(name)]
+        }
         a.beiAenderung = { [weak self] liste, fremd in
             Task { @MainActor in
                 if fremd { h.melde("ablage.neu", ["liste": .text(liste)]) }

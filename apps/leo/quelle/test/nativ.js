@@ -46,7 +46,7 @@ const app = opt => {
     'freigabe.stand': () => frei, 'freigabe.frage': async ({ art }) => { await ruhe(40); return { stand: frei[art] = self.sage?.[art] || 'erlaubt' } }, 'freigabe.oeffne': () => ({}),
     'anmeldung.start': ({ an }) => { if (an != null) self.startAn = an; return { an: self.startAn ??= true } }, 'adresse.oeffnen': () => ({}),
     'auftakt.lied': a => { if (a?.tun === 'waehlen') { if (self.liedNein) nein('fehler', 'Diese Datei kann ich nicht abspielen.'); self.liedDa = true } if (a?.tun === 'weg') self.liedDa = false; return { da: !!self.liedDa, eigenes: !!self.liedDa } },
-    'datei.sichern': ({ name }) => self.sichernNein ? nein('abgebrochen', 'Nicht gesichert.') : { pfad: name },
+    'datei.sichern': ({ name }) => self.sichernNein ? nein('abgebrochen', 'Nicht gesichert.') : { pfad: name }, 'datei.binaer': ({ name }) => self.sichernNein ? nein('abgebrochen', 'Nicht gesichert.') : { name },
     ...opt.mehr
   };
   self.__ionHuelle = { art, kann: [...Object.keys(T), ...(opt.kann || [])], tu: async (name, args) => { rufe.push([name, kopie(args)]); await ruhe(1); if (!T[name]) nein('nicht_da', `${name} fehlt`); return kopie(await T[name](kopie(args))) } };
@@ -116,6 +116,7 @@ const T = {
     await p.evaluate(() => __ion.aufgaben.setze({ id: 'a2', text: 'Butter', projekt: 'Einkauf' })); ok('Schreiben kommt an', await warte(() => ablage.aufgaben.a2?.text === 'Butter')); await p.evaluate(() => __ion.aufgaben.loesche('a1')); ok('Löschen kommt an', await warte(() => !ablage.aufgaben.a1));
     await p.evaluate(() => { ablage.aufgaben.a3 = { text: 'Vom anderen Gerät', zeit: 3 }; ereignis('ablage.neu', { liste: 'aufgaben' }) }); ok('Änderung vom anderen Gerät erscheint', await warte(() => __ion.aufgaben.items.some(v => v.text === 'Vom anderen Gerät'))); ok('Gelöschtes bleibt weg', !await p.evaluate(() => __ion.aufgaben.items.some(v => v.id === 'a1')));
     const s = await p.evaluate(async () => { const d = await self.claude.use('downloads'); await d.save({ filename: 'x.json', data: '{}' }); self.sichernNein = true; const e = await d.save({ filename: 'x', data: '' }).catch(e => e.code); return [appRufe('datei.sichern')[0], e, await self.claude.use('mcp'), await self.claude.use('tts')] }); gleich('Sichern, Absage, fehlende Dienste', s, [{ name: 'x.json', text: '{}' }, 'declined', null, null]);
+    gleich('Kein Text: geht in Base64 hinüber und kommt Byte für Byte an', await p.evaluate(async () => { self.sichernNein = false; const d = await self.claude.use('downloads'), roh = new Uint8Array([80, 75, 3, 4, 0, 255, 128, 10]); await d.save({ filename: 'x.pptx', data: new Blob([roh]) }); const r = appRufe('datei.binaer')[0]; return [r?.name, [...atob(r?.daten || '')].map(c => c.charCodeAt(0)).join()] }), ['x.pptx', '80,75,3,4,0,255,128,10']);
   },
   async einrichtung() {
     const titel = () => p.textContent('#einr h2'), weiter = async t => { const alt = await titel(); await p.click(`#einr button:has-text("${t}")`); await warte(a => document.querySelector('#einr h2')?.textContent !== a, alt, 3000); await pause(80) };

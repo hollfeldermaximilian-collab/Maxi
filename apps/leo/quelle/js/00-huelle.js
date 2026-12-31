@@ -103,7 +103,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
  huelle.an('ablage.neu',async({liste})=>{if(!hoerer[liste])return;const l=await tu('ablage.lies',{liste}).catch(()=>null);if(l)hoerer[liste].forEach(f=>f(abbild(l)))});
 
  const DIENSTE={sample:async()=>(await holeStand()).bereit?denker:null,db:async()=>db,user:async()=>({id:async()=>'ich'}),
-  downloads:async()=>({save:async({filename,data})=>{try{return await tu('datei.sichern',{name:filename,text:typeof data==='string'?data:await data.text()})}catch(e){throw e.code==='abgebrochen'?fehler('declined',e.message):e}}}),
+  downloads:async()=>({save:async({filename,data})=>{try{/* Was kein Text ist (PowerPoint, Clip), geht in Base64 hinüber */if(typeof data!=='string'&&kannHuelle('datei.binaer')){if(data.size>6e7)throw fehler('fehler','Diese Datei ist zu groß.');const u=await new Promise((ja,nein)=>{const r=new FileReader;r.onload=()=>ja(r.result);r.onerror=()=>nein(fehler('fehler','Die Datei ließ sich nicht lesen.'));r.readAsDataURL(data)});return await tu('datei.binaer',{name:filename,daten:u.slice(u.indexOf(',')+1)})}return await tu('datei.sichern',{name:filename,text:typeof data==='string'?data:await data.text()})}catch(e){throw e.code==='abgebrochen'?fehler('declined',e.message):e}}}),
   permissions:async()=>({state:async()=>({state:kannHuelle('ohr.auf')?'granted':'unavailable'})})};
  self.claude={use:async n=>DIENSTE[n]?.()??null};
 
