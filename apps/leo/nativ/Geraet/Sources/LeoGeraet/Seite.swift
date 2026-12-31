@@ -169,7 +169,7 @@ private final class Lader: NSObject, WKURLSchemeHandler {
     }
 
     /// Was in eigenen Arbeitern rechnet und außer diesen Teilen nichts erreicht. Auge: Punkte eines Hologramms aus einem Bild. Haende: Hände und Kopf vor der Kamera.
-    fileprivate static let arbeiter = ["auge": ["arbeiter.js", "ort.js", "inhalt.json", "ort.wasm", "frei.wasm", "tiefe.wasm", "frei-klein.wasm", "tiefe-klein.wasm"], "haende": ["arbeiter.js", "inhalt.json", "werk.wasm", "hand.wasm", "kopf.wasm"]]
+    fileprivate static let arbeiter = ["auge": ["arbeiter.js", "ort.js", "inhalt.json", "ort.wasm", "frei.wasm", "tiefe.wasm", "frei-klein.wasm", "tiefe-klein.wasm"], "haende": ["arbeiter.js", "inhalt.json", "werk.wasm", "hand.wasm", "kopf.wasm", "koerper.wasm"]]
     private static let arten = ["js": "text/javascript", "json": "application/json"]
     private func liefereTeil(_ was: String, _ a: any WKURLSchemeTask, _ u: URL) {
         let name = u.lastPathComponent

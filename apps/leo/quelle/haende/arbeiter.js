@@ -1,8 +1,9 @@
-/* Hände und Kopf: rechnet im Hintergrund auf diesem Gerät, kein Bild verlässt es und keines wird behalten.
-   herein   laden {wo,was,lager}        was: ['hand'], ['kopf'] oder beide; holen, prüfen, behalten (lager:false: liegt schon auf dem Gerät)
-            bild {bild,zeit,hand,kopf}  bild: ImageBitmap, zeit in Millisekunden, wachsend
-   heraus   stand {da,ganz} · bereit {was} · funde {haende:[{seite,sicher,p,w}],kopf,zeit,ms} · fehler {text}
+/* Hände, Kopf und Körperhaltung: rechnet im Hintergrund auf diesem Gerät, kein Bild verlässt es und keines wird behalten.
+   herein   laden {wo,was,lager}        was: beliebig aus 'hand', 'kopf', 'koerper'; holen, prüfen, behalten (lager:false: liegt schon auf dem Gerät)
+            bild {bild,zeit,hand,kopf,koerper}  bild: ImageBitmap, zeit in Millisekunden, wachsend
+   heraus   stand {da,ganz} · bereit {was} · funde {haende:[{seite,sicher,p,w}],kopf,koerper,zeit,ms} · fehler {text}
             p: 21 Stellen x,y,z in Anteilen des Bildes, w: dieselben in Metern um die Handmitte; kopf: {x,y,b,h,augen} in Anteilen, Mitte des Gesichts
+            koerper: {p,w} oder null, 33 Stellen als x,y,z,sichtbar: p in Anteilen des Bildes, w in Metern um die Hüftmitte
    Gebaut wird die Datei von hole.py: Zwischen die Zeichen kommen MediaPipe Tasks Vision und sein Lader (Apache 2.0), ohne deren Meldungen an fremde Server. */
 const TUER = self.fetch.bind(self), EIGEN = u => { try { const a = new URL(u, self.location.href); return a.protocol === 'blob:' || a.protocol === 'data:' || a.protocol === self.location.protocol && a.host === self.location.host /* nicht origin: Das ist bei eigenen Schemata wie in der Mac-App null */ } catch { return false } };
 /* Nichts verlässt das Gerät: Dieser Arbeiter spricht nur mit seinem eigenen Ordner. */
@@ -10,7 +11,7 @@ self.fetch = (u, o) => EIGEN(u?.url || u) && !o?.body ? TUER(u, o) : Promise.rej
 for (const k of ['XMLHttpRequest', 'WebSocket', 'EventSource', 'WebTransport']) try { self[k] = undefined } catch { }
 /*BIBLIOTHEK*/
 const melde = (art, o = {}, t = []) => postMessage({ art, ...o }, t), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-const BRAUCHT = { hand: ['werk.wasm', 'hand.wasm'], kopf: ['werk.wasm', 'kopf.wasm'] }, S = {};
+const BRAUCHT = { hand: ['werk.wasm', 'hand.wasm'], kopf: ['werk.wasm', 'kopf.wasm'], koerper: ['werk.wasm', 'koerper.wasm'] }, S = {};
 let modul = null, reihe = Promise.resolve();
 
 /* jeder Baustein liegt unter seiner Prüfsumme im Lager */
@@ -39,15 +40,16 @@ async function laden({ wo, was, lager }) {
   const B = await holen(wo, neu, lager !== false); if (B['werk.wasm']) modul = await WebAssembly.compile(B['werk.wasm']);
   /* Der Prozessor rechnet, nicht der Grafikchip: Der gehört dem Schwarm. */
   const mit = async (K, o) => { self.ModuleFactory = LADER; self.Module = { instantiateWasm: (i, ok) => { WebAssembly.instantiate(modul, i).then(x => ok(x, modul), e => melde('fehler', { text: String(e?.message || e) })); return {} } }; return K.createFromOptions({ wasmLoaderPath: '', wasmBinaryPath: 'werk.wasm' }, { runningMode: 'VIDEO', ...o }) };
-  for (const w of neu) S[w] = w === 'hand' ? await mit(HandLandmarker, { baseOptions: { modelAssetBuffer: B['hand.wasm'], delegate: 'CPU' }, numHands: 2, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 }) : await mit(FaceDetector, { baseOptions: { modelAssetBuffer: B['kopf.wasm'], delegate: 'CPU' }, minDetectionConfidence: .5 });
+  for (const w of neu) S[w] = w === 'hand' ? await mit(HandLandmarker, { baseOptions: { modelAssetBuffer: B['hand.wasm'], delegate: 'CPU' }, numHands: 2, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 }) : w === 'koerper' ? await mit(PoseLandmarker, { baseOptions: { modelAssetBuffer: B['koerper.wasm'], delegate: 'CPU' }, numPoses: 1, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 }) : await mit(FaceDetector, { baseOptions: { modelAssetBuffer: B['kopf.wasm'], delegate: 'CPU' }, minDetectionConfidence: .5 });
   melde('bereit', { was })
 }
 let uhr = 0;
-function bild({ bild, zeit, hand, kopf }) {
-  const t0 = performance.now(), t = uhr = Math.max(uhr + 1, Math.round(zeit)), aus = { haende: [], kopf: null, zeit }, q = v => +v.toFixed(4);
+function bild({ bild, zeit, hand, kopf, koerper }) {
+  const t0 = performance.now(), t = uhr = Math.max(uhr + 1, Math.round(zeit)), aus = { haende: [], kopf: null, koerper: null, zeit }, q = v => +v.toFixed(4);
   try {
     if (hand && S.hand) { const r = S.hand.detectForVideo(bild, t); r.landmarks.forEach((L, i) => { const h = (r.handedness || r.handednesses)[i]?.[0], W = r.worldLandmarks?.[i]; aus.haende.push({ seite: h?.categoryName === 'Left' ? 'links' : 'rechts', sicher: q(h?.score || 0), p: L.flatMap(v => [q(v.x), q(v.y), q(v.z)]), w: W ? W.flatMap(v => [q(v.x), q(v.y), q(v.z)]) : null }) }) }
     if (kopf && S.kopf) { const L = S.kopf.detectForVideo(bild, t).detections.map(d => ({ b: d.boundingBox, k: d.keypoints || [], s: d.categories?.[0]?.score || 0 })).sort((a, b) => b.b.width - a.b.width), f = L[0]; if (f) aus.kopf = { x: q((f.b.originX + f.b.width / 2) / bild.width), y: q((f.b.originY + f.b.height / 2) / bild.height), b: q(f.b.width / bild.width), h: q(f.b.height / bild.height), sicher: q(f.s), augen: f.k.slice(0, 2).map(p => [q(p.x), q(p.y)]) } }
+    if (koerper && S.koerper) { const r = S.koerper.detectForVideo(bild, t), eben = L => L.flatMap(v => [q(v.x), q(v.y), q(v.z), q(v.visibility ?? 1)]); if (r.landmarks[0]) aus.koerper = { p: eben(r.landmarks[0]), w: eben(r.worldLandmarks[0]) } }
   } finally { bild.close?.() }
   aus.ms = q(performance.now() - t0); melde('funde', aus)
 }

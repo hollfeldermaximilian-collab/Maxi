@@ -10,7 +10,7 @@ const ZEITBILD=(()=>{
   const z={R:Float32Array.from(R),F:Float32Array.from(F)};Z.set(c,z);return z}
  const lauf=d=>d.id?erinnerungen.items.find(r=>r.id===d.id):null,zwei=n=>String(n).padStart(2,'0');
  /* was gerade gilt: Text, Rest des Sandes (1 voll, 0 leer), Sekunde für die Punktreihe */
- function stand(d){const n=Date.now();
+ function stand(d){const n=Date.now();if(d.zaehlt)return d.zaehlt();/* ein Zähler: {text,reihe:0 bis 60 Lichter,geht} */
   if(d.art==='stoppuhr'){const s=stoppuhr.summe+(stoppuhr.an?n-stoppuhr.an:0),t=Math.floor(s/1e3),h=Math.floor(t/3600);return{text:(h?h+':'+zwei(Math.floor(t/60)%60):zwei(Math.floor(t/60)))+':'+zwei(t%60),reihe:s%1e3/1e3*60,geht:!!stoppuhr.an}}
   if(d.rest!=null){const r=lauf(d),um=!!r&&alarme.has(r.id),rest=Math.max(0,um?0:r?restVon(r):d.bis-n);return{text:kurzZeit(rest).replace(/^(\d):(\d\d)$/,'0$1:$2'),sand:klemm(rest/((r?.dauer||d.dauer||rest)||1)),geht:!r?.pausiert&&!um,um}}
   const z=new Date(d.zeit||n);return{text:zwei(z.getHours())+':'+zwei(z.getMinutes()),reihe:d.zeit?null:z.getSeconds()+z.getMilliseconds()/1e3,geht:!d.zeit}}

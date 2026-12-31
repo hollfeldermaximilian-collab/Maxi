@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Baut die Handerkennung: stellt den Ordner zusammen, mit dem L.E.O. auf dem Geraet Haende und Kopf vor der Kamera findet.
+"""Baut die Handerkennung: stellt den Ordner zusammen, mit dem L.E.O. auf dem Geraet Haende, Kopf und Koerperhaltung vor der Kamera findet.
 
 python3 haende/hole.py <ziel> [--lager <ordner>] [--nur-code]
 
-Holt drei freie Bausteine (Pruefsummen unten) und legt sie gepackt ab:
+Holt vier freie Bausteine (Pruefsummen unten) und legt sie gepackt ab:
   arbeiter.js        MediaPipe Tasks Vision mit Lader und haende/arbeiter.js in einer Datei, Apache 2.0
   werk.wasm          MediaPipe Tasks Vision, Rechenwerk, Apache 2.0
   hand.wasm          Hand Landmarker (21 Punkte je Hand), Apache 2.0
   kopf.wasm          BlazeFace Short Range (wo ein Gesicht ist, nicht wessen), Apache 2.0
+  koerper.wasm       Pose Landmarker lite, BlazePose GHUM (33 Punkte des Koerpers fuer den Formcheck), Apache 2.0. Wird erst geladen, wenn jemand den Formcheck will.
 Die Endung .wasm steht nur fuer Binaerdaten. Die Bibliothek meldet ihre Nutzung sonst an einen Server von Google; diese Stelle
 wird hier stillgelegt, und der Arbeiter spricht ohnehin nur mit seinem eigenen Ordner. Nichts davon gehoert ins Repository.
 """
@@ -19,6 +20,7 @@ QUELLEN = {
     'vision.tgz': (f'https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks-vision-{V}.tgz', 'a7c5ae711487d0d68b30d8d725d8fd468f89b3573a80d37d22879cab57db1350'),
     'hand.task': (MODELL + 'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1'),
     'kopf.tflite': (MODELL + 'face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite', 'b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f'),
+    'koerper.task': (MODELL + 'pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', '59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a'),
 }
 summe = lambda b: hashlib.sha256(b).hexdigest()
 
@@ -50,11 +52,11 @@ def bibliothek(lies):
     b = genau(b, 'https://www.gstatic.com/mediapipe/tasks-{task}/' + V, '.')
     m = re.search(r'export\{([^}]*)\};?\s*$', b)
     namen = dict(reversed(p.strip().split(' as ')) for p in m[1].split(','))
-    b = b[:m.start()] + 'return{' + ','.join(f'{n}:{namen[n]}' for n in ('HandLandmarker', 'FaceDetector')) + '}'
+    b = b[:m.start()] + 'return{' + ','.join(f'{n}:{namen[n]}' for n in ('HandLandmarker', 'FaceDetector', 'PoseLandmarker')) + '}'
     if re.search(r'https?://', b):
         raise SystemExit('In der Bibliothek steht noch eine fremde Adresse')
     l = lies('wasm/vision_wasm_internal.js').decode('utf-8')
-    return f'const LADER=(()=>{{{l}\nreturn ModuleFactory}})();\nconst{{HandLandmarker,FaceDetector}}=(()=>{{{b}}})();'
+    return f'const LADER=(()=>{{{l}\nreturn ModuleFactory}})();\nconst{{HandLandmarker,FaceDetector,PoseLandmarker}}=(()=>{{{b}}})();'
 
 
 def packen(b):
@@ -78,7 +80,7 @@ def main():
         print('arbeiter.js', len(code.encode('utf-8')), 'Bytes')
         if o.nur_code:
             return
-        teile = {'werk.wasm': lies('wasm/vision_wasm_internal.wasm'), 'hand.wasm': holen('hand.task', o.lager), 'kopf.wasm': holen('kopf.tflite', o.lager)}
+        teile = {'werk.wasm': lies('wasm/vision_wasm_internal.wasm'), 'hand.wasm': holen('hand.task', o.lager), 'kopf.wasm': holen('kopf.tflite', o.lager), 'koerper.wasm': holen('koerper.task', o.lager)}
     liste = []
     for n, b in teile.items():
         z = packen(b)

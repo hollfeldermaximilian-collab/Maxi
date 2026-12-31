@@ -9,8 +9,8 @@ public sealed class Seitenlader(string ordner, Func<string?> lied)
     /// <summary>Der Name führt nirgendwohin: Jede Anfrage dorthin beantwortet dieser Lader, ins Netz geht keine.</summary>
     public const string Herkunft = "https://ion.localhost", Start = Herkunft + "/index.html";
     private const string klang = "/klang/auftakt.mp3";
-    /// <summary>Was in eigenen Arbeitern rechnet, mit genau den Dateien, die es bekommt. Auge: Punkte eines Hologramms aus einem Bild. Haende: Hände und Kopf vor der Kamera.</summary>
-    private static readonly Dictionary<string, string[]> arbeiter = new() { ["auge"] = ["arbeiter.js", "ort.js", "inhalt.json", "ort.wasm", "frei.wasm", "tiefe.wasm", "frei-klein.wasm", "tiefe-klein.wasm"], ["haende"] = ["arbeiter.js", "inhalt.json", "werk.wasm", "hand.wasm", "kopf.wasm"] };
+    /// <summary>Was in eigenen Arbeitern rechnet, mit genau den Dateien, die es bekommt. Auge: Punkte eines Hologramms aus einem Bild. Haende: Hände, Kopf und Körper vor der Kamera.</summary>
+    private static readonly Dictionary<string, string[]> arbeiter = new() { ["auge"] = ["arbeiter.js", "ort.js", "inhalt.json", "ort.wasm", "frei.wasm", "tiefe.wasm", "frei-klein.wasm", "tiefe-klein.wasm"], ["haende"] = ["arbeiter.js", "inhalt.json", "werk.wasm", "hand.wasm", "kopf.wasm", "koerper.wasm"] };
     /// <summary>Nur wenn alle Teile beiliegen, bietet die Seite Hologramme aus Bildern oder die Steuerung mit den Händen an.</summary>
     public static bool Liegt(string ordner, string was) => arbeiter[was].All(n => File.Exists(Path.Combine(ordner, was, n)));
 

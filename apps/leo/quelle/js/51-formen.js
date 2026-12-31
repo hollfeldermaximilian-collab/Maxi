@@ -48,7 +48,7 @@ const FORMEN=(()=>{const h=HOLO,K=KERN,H=HAENDE,GRENZE=1.9;
  /* ---- An und aus ---- */
  const bleib=()=>{h.zug=zug;h.basis=h.davor;h.fest=true;h.sache={nr,form:h.jetzt.form};h.aktiv=Date.now()};
  /* ein kleiner Knopf über der Leiste, der stehen bleibt, bis fertig geformt ist */
- let knopf=null;function knopfAn(){knopf?.remove();knopf=$('app').appendChild(el('button',{id:'fertigform',type:'button'}));knopf.append(icon('haken'),'Fertig');knopf.onclick=()=>aus();const r=$('leiste').getBoundingClientRect(),b=$('buehne').getBoundingClientRect();knopf.style.top=`${Math.min(b.bottom-48,r.top-54)}px`}
+ let knopf=null;function knopfAn(text='Fertig',tu=()=>aus()){knopf?.remove();knopf=$('app').appendChild(el('button',{id:'fertigform',type:'button'}));knopf.append(icon('haken'),text);knopf.onclick=()=>tu();const r=$('leiste').getBoundingClientRect(),b=$('buehne').getBoundingClientRect();knopf.style.top=`${Math.min(b.bottom-48,r.top-54)}px`;const k=knopf;return()=>k.remove()}
  function an(){if(!REGIE.koerper())return h.jetzt?'Eine Karte lässt sich nicht kneten. Alles mit einem Körper schon.':'Dafür muss erst ein Hologramm stehen. Sag mir, was ich formen soll.';if(!H.steht())return'Dafür brauche ich das große Fenster.';if(!K.seite)return`Dafür fehlt ${ds('Ihrem','deinem')} Browser die Grafikbeschleunigung.`;auf=true;seit=Date.now();h.still=true;h.zx=h.zy=h.vx=h.v=0;B.formt='';bleib();knopfAn();return'Zieh, wo du willst. Ruhig halten drückt ein, zwei Finger verdrehen. „Zurück“ nimmt den letzten Griff.'}
  function aus(){if(!auf)return false;auf=false;G=null;da.clear();delete B.formt;h.still=!!(REGIE.stand&&(REGIE.stand.w.lupe||REGIE.stand.u.detail||REGIE.stand.w.schnitt));knopf?.remove();knopf=null;if(h.jetzt)bleib();return true}
  document.head.append(el('style',{text:'body[data-formt] :is(#buehne,#kern){cursor:grab;touch-action:none}body[data-formt] :is(#buehne,#kern):active{cursor:grabbing}#fertigform{position:fixed;left:50%;width:max-content;transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:7px;height:44px;padding:0 20px;border:0;border-radius:22px;background:#ffffff1f;color:var(--ink);font:600 15px/1 inherit;font-family:inherit;cursor:pointer}#fertigform svg{width:17px;height:17px}#fertigform:hover{background:#ffffff2e}'}));
@@ -85,5 +85,5 @@ const FORMEN=(()=>{const h=HOLO,K=KERN,H=HAENDE,GRENZE=1.9;
   if(!REGIE.koerper())return;for(const[re,f]of SATZ){const m=s.match(re);if(m){const r=f(m,s);if(r!==undefined)return r}}}
  REGELN.unshift([/^.{4,80}$/s,(m,t)=>{try{return befehl(t)}catch(e){console.warn('Formen: '+e.message)}}]);vornAn++;
  SAGEN.splice(-1,0,['Mit den Händen formen',['Lass mich das kneten','Drück das ein (dabei darauf zeigen)','Zieh das nach oben','Verdreh es','Wieder in Form']]);
- return{forme,punkt,an,aus,ab,mit,los,befehl,liste,get auf(){return auf},get griff(){return G}}})();
+ return{forme,punkt,an,aus,knopfAn,ab,mit,los,befehl,liste,get auf(){return auf},get griff(){return G}}})();
 Object.assign(HOLO.hilf,{FORMEN});
