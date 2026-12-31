@@ -69,7 +69,7 @@ internal sealed class Spieldienst : IDisposable
         ("Xbox", u => Spielfund.Xbox(DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => Path.Combine(d.Name, "XboxGames")), u.Menue)),
         ("Startmenü", u => Spielfund.Startmenue(u.Menue, [.. u.Erkannt.Select(e => e.Datei)], [.. Gemerkt(eigene)]))
     ];
-    private static string? Steamordner() => Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string is { Length: > 0 } p ? Path.GetFullPath(p) : null;
+    public static string? Steamordner() => Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string is { Length: > 0 } p ? Path.GetFullPath(p) : null;
     /// <summary>Alle Werte aller Unterschlüssel.</summary>
     private static List<Dictionary<string, object?>> Unter(RegistryKey wurzel, string pfad)
     {
@@ -103,7 +103,7 @@ internal sealed class Spieldienst : IDisposable
         stand = (DateTime.UtcNow, l, f);
         return l;
     }
-    private async Task<Spiel> Genannt(Wert a)
+    public async Task<Spiel> Genannt(Wert a)
     {
         var id = a.Pflicht("id", "welches Spiel");
         return (await Hol(false)).Find(s => s.Id == id) ?? (await Hol(true)).Find(s => s.Id == id) ?? throw LeoFehler.NichtDa("Dieses Spiel finde ich hier nicht mehr.");
@@ -142,6 +142,8 @@ internal sealed class Spieldienst : IDisposable
     // ---- Läuft es?
 
     private Spiel? laeuft;
+    public Spiel? Laeuft => laeuft;
+    public bool LaeuftGerade(Spiel s) => Laufende([s]).Count > 0;
     /// <summary>Welche Spiele laufen und mit welchem Prozess. Erkannt wird am Ordner; es gilt der Prozess mit dem meisten Speicher, denn daneben laufen oft Helfer.</summary>
     private Dictionary<string, Vorgang> Laufende(IReadOnlyList<Spiel> l)
     {

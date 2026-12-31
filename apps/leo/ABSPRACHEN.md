@@ -88,6 +88,11 @@ Grundsätze:
 | 54-galaxie | `GALAXIE` echte Projekte als Planeten, offene Aufgaben als Monde |
 | 54-druck | `DRUCK` Hologramm als wasserdichte STL-Datei in mm, Rückseite flach |
 | 54-vorschau | `APPBILD` Entwurf eines App-Bildschirms aus festen Bausteinen im Handyrahmen, auf Zuruf änderbar |
+| 55-ruhe | `RUHE.still()` ja, solange im Vollbild, im Gespräch, in einer Vorführung, in einem Termin oder beim Spielen von selbst nichts gesprochen wird; `RUHE.grund()` warum. Wer von selbst spricht, geht über `ansage` oder `mitteile`, dann sammelt es sich von allein und kommt danach in einem Satz. Antworten auf einen Ruf bleiben. `E.ruhe` schaltet ab, `E.ruheOhne` einzelne Gründe |
+| 55-profil | `PROFIL.merke(name)`, `PROFIL.starte(name)` „Merk dir diese Anordnung als Arbeit“, „Starte Arbeit“. Liegt nur auf diesem Gerät, ohne Fenstertitel; gemeldet wird, was wirklich liegt |
+| 55-klangwahl | `KLANGWAHL.waehle(name)` Tongerät, `KLANGWAHL.regle(programm,wert)` Lautstärke je Programm (nur PC) |
+| 55-spielprofil | `SPIELPROFIL` je Spiel Tongerät, Lautstärke, Spielmodus, Begleitprogramme und Sichern danach; Spielzeit (`ion.spielzeit`, gezählt nur, solange L.E.O. läuft); Spielstände. Werkzeug `pc_spielstand` |
+| 55-sparsam | setzt `KERN.spare(0…2)`: auf Akku oder im Stromsparmodus 1, neben einem Spiel 2. Dann weniger Bilder, gröber und in Formen halb so viele Punkte. Bei 0 ist jedes Bild wie immer. `E.sparHolo=false` schaltet ab |
 | 51-zeigen, 51-formen, 51-formcheck, 51-vortrag, 51-geist | Zeigen und reden (`DEUTEN`), Hologramm mit den Händen formen (`FORMEN`), Wiederholungen zählen (`FORMCHECK`), Vortragstrainer (`VORTRAG`), Geist-Modus (`GEIST`); Einzelheiten unter „Hände, Körper, Stimme“ am Ende |
 | 99-start | Bedienung und Start, immer zuletzt |
 
@@ -246,6 +251,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | bildschirm.vorne | | `{programm,titel}` |
 | programm.oeffnen, datei.suchen, datei.oeffnen, adresse.oeffnen | `{name\|frage\|pfad\|url}` | `{…}` |
 | system.stand | | `{akku?,laedt?,kopfhoerer:[{name,akku}],lautstaerke?,netz}` |
+| lage.stand | | `{vollbild,spiel,vorfuehrung,mikrofon,kamera,akku,sparsam}`, je ja, nein oder `null` (weiß das Gerät nicht). `mikrofon` und `kamera` heißt: ein fremdes Programm benutzt sie, welches, steht nicht da. `akku`: läuft gerade ohne Netzteil. Am Mac bleiben `spiel`, `vorfuehrung` und `kamera` immer `null` |
 | system.lautstaerke | `{wert}` | `{wert}` |
 | mitteilung.planen, .loeschen | `{id,titel,text,zeit}` | `{id}` |
 | kurzbefehl.starten | `{name,eingabe?}`, für Licht und Geräte `name:'Leo Haus'` mit dem Wortlaut | `{stand,ausgabe?}` |
@@ -290,6 +296,17 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | leistung.schliessen | `{stand, ids}` | `{zu, offen}`. Nur aus der gezeigten Liste, nur höflich: Fragt ein Programm nach ungesicherter Arbeit, bleibt es offen |
 | leistung.reste, .raeume | –, `{stand, ids}` | `{stand, reste:[{id,name,text,groesse,zahl,wie:'loeschen'\|'korb'\|'leeren',sperre?}]}`, `{frei, weg, korb, geblieben}` |
 | leistung.zurueck | | `{zurueck, geblieben}`, holt aus dem Papierkorb, was `raeume` hineingelegt hat |
+| anordnung.lesen | `{start?}` | `{schirme, fenster:[{name,programm,start?,nr,schirm,wie,x,y,b,h}]}`, vorderstes zuerst, Plätze als Anteil des Bildschirms, nie ein Titel. `start` nur auf dem PC. Am Mac braucht es die Bedienungshilfen |
+| anordnung.legen | `{fenster}` wie gelesen | `{schirme, fenster:[{programm,nr,name?,stand,grund?}], vorher:[…]}`, `stand` nach dem Nachsehen: `da`, `ungefaehr`, `fehlt` oder `nein`. Öffnet nichts. `vorher` ist der Rückweg |
+| ton.geraete | | `{geraete:[{id,name,an,art}]}`, `art`: `lautsprecher`, `kopfhoerer`, `bildschirm`, `sonst`, am Mac auch `funk` und `airplay` |
+| ton.waehle | `{id}` | `{id,name,an}`, was danach wirklich gilt |
+| ton.programme | | (PC) `{programme:[{id,name,wert,stumm,laeuft,spiel}]}`, nur Programme, die gerade Ton offen haben |
+| ton.regle | `{id,wert}` | (PC) `{id,name,wert,vorher}` |
+| spielstand.finde | `{id}` aus `spiele.liste` | `{name,orte,zahl,groesse,zuletzt?,wolke}`. Gesucht wird nur an den üblichen Plätzen, nichts gefunden heißt `nicht_da` |
+| spielstand.sichern | `{id,selbst?}` | `{name,stand,zeit,zahl,groesse,von}` nach dem Nachzählen oder `{name,gleich:true,stand}`, wenn sich nichts geändert hat. Liegt unter „Dokumente/L.E.O. Spielstände“. Von selbst angelegte: die letzten fünf bleiben |
+| spielstand.liste | `{id}` | `{name,staende:[{name,stand,zeit,zahl,groesse,von}]}`, `von`: `nutzer`, `selbst`, `vorher` |
+| spielstand.zurueck | `{id,stand}` | `{name,zahl,stand,vorher?,wolke}`. Nur nach einem Ja und nur, wenn das Spiel aus ist; der jetzige Stand wird vorher gesichert (`vorher`). `wolke`: Der Onlinespeicher kann ihn wieder überschreiben |
+| spielstand.zeigen | | öffnet den Ordner mit den Sicherungen |
 | leistung.autostart, .autostart.setze | –, `{id, an}` | `[{id,name,an,darf,grund?}]`, `{name, an}`. Umgeschaltet wird nur, was dem Nutzer allein gehört |
 | leistung.einstellung | `{seite:'autostart'\|'energie'\|'speicher'\|'spielmodus'}` | öffnet die Seite des Systems; `spielmodus` nur auf dem PC |
 | hintergrund.stand (PC) | | `{an, zeigt, grund?, schirme:[{nr, name, breite, hoehe, haupt}]}`. `zeigt` ist die Zahl der Bildschirme, auf denen er wirklich hängt, `grund` sagt, warum es keiner ist |
@@ -297,9 +314,9 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | hintergrund.sag (PC) | beliebiges Objekt | `{}`, geht an alle Hintergrundfenster |
 | tag.gemeldet | `{tag}` | `{ok}`, Tagesbericht für heute erledigt |
 
-Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}` (`grund:'sprache'` auch bei offenem Mikrofon: Die Sprache versteht das Gerät nicht), `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `fenster.auf` (das große Fenster geht neu auf, vorher war es zu oder klein: Der Auftakt läuft), `ohr.ruf {rest?}` („Hey Leo“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `steuern.pause` und `steuern.weiter` (der Nutzer benutzt Maus oder Tastatur selbst, danach ist wieder Ruhe), `steuern.halt {grund:'esc'|'still'}` (die Übernahme ist schon beendet), `zeigen.klick {id}` (der Nutzer hat auf das Gezeigte geklickt), `zeigen.weg {id, grund:'kreuz'|'fenster'}` (Zeichnung weggenommen, oder darunter liegt etwas anderes), `ablage.neu {liste}`, `spiele.laeuft {id,name,an,minuten?}` (ein Spiel aus der Liste ist gestartet oder zu Ende).
+Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}` (`grund:'sprache'` auch bei offenem Mikrofon: Die Sprache versteht das Gerät nicht), `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `fenster.auf` (das große Fenster geht neu auf, vorher war es zu oder klein: Der Auftakt läuft), `ohr.ruf {rest?}` („Hey Leo“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `lage.neu` (wie `lage.stand`, bei jeder Änderung, geprüft alle vier Sekunden), `steuern.pause` und `steuern.weiter` (der Nutzer benutzt Maus oder Tastatur selbst, danach ist wieder Ruhe), `steuern.halt {grund:'esc'|'still'}` (die Übernahme ist schon beendet), `zeigen.klick {id}` (der Nutzer hat auf das Gezeigte geklickt), `zeigen.weg {id, grund:'kreuz'|'fenster'}` (Zeichnung weggenommen, oder darunter liegt etwas anderes), `ablage.neu {liste}`, `spiele.laeuft {id,name,an,minuten?}` (ein Spiel aus der Liste ist gestartet oder zu Ende).
 
-**Unterschiede auf dem PC** (`art:'windows'`, Quelltext in `nativ/Windows`). „(Mac)“ in der Tabelle heißt: nicht im Browser; alles davon außer `nachricht.lesen` und `telefon.auflegen` gibt es auch auf dem PC. Nicht angeboten, weil Windows es nicht hergibt oder es noch nicht gebaut ist: `kalender.*`, `kontakte.suchen`, `mail.*`, `nachricht.lesen`, `telefon.auflegen`, `kurzbefehl.starten`, `ort.lesen`, `papier.lesen` (PDF liest die Seite selbst) und `ohr.paket`. `telefon.anrufen` antwortet immer `tippen`, der Smartphone-Link will eine Bestätigung. `nachricht.senden` kennt nur `whatsapp`. Zusätzlich: `takt.warte {ms}`, `fenster.zieh`, `steuern.erlauben`.
+**Unterschiede auf dem PC** (`art:'windows'`, Quelltext in `nativ/Windows`). „(Mac)“ in der Tabelle heißt: nicht im Browser; alles davon außer `nachricht.lesen` und `telefon.auflegen` gibt es auch auf dem PC. Nicht angeboten, weil Windows es nicht hergibt oder es noch nicht gebaut ist: `kalender.*`, `kontakte.suchen`, `mail.*`, `nachricht.lesen`, `telefon.auflegen`, `kurzbefehl.starten`, `ort.lesen`, `papier.lesen` (PDF liest die Seite selbst) und `ohr.paket`. `telefon.anrufen` antwortet immer `tippen`, der Smartphone-Link will eine Bestätigung. `nachricht.senden` kennt nur `whatsapp`. Zusätzlich: `takt.warte {ms}`, `ton.programme`, `ton.regle`, `fenster.zieh`, `steuern.erlauben`.
 
 In der Seite sagt `RECHNER` „PC“ oder „Mac“, und `WIN` ist auf dem PC wahr. Neue Texte, die Menüleiste, Dock, Kurzbefehle, FaceTime oder SMS nennen, brauchen deshalb eine zweite Fassung; `test/pc.js` sucht danach und liest die Liste der Aufrufe aus dem Quelltext der App.
 

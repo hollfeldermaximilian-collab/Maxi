@@ -183,7 +183,7 @@ internal sealed class Systemdienst : IDisposable
 }
 
 /// <summary>Merkt, wenn der PC angeht: <c>system.wach</c> jedes Mal, <c>tag.beginnt</c> einmal am Tag. Reden soll Leo dann nur, wenn es gerade passt.</summary>
-internal sealed partial class Tagdienst : IDisposable
+internal sealed class Tagdienst : IDisposable
 {
     private readonly Huelle huelle;
     private readonly Ablage ablage;
@@ -222,11 +222,9 @@ internal sealed partial class Tagdienst : IDisposable
         zuletzt = DateTime.UtcNow;
         huelle.Melde("system.wach");
         if (!waechter.Beginnt(DateTimeOffset.Now, Erledigt)) return;
-        var g = Tagwaechter.Grund(SHQueryUserNotificationState(out var s) == 0 ? s is 2 or 3 or 4 : null, Tongeraete.Stumm || Tongeraete.Lautstaerke == 0, Freigaben.FremdesMikrofon(), null);
+        var g = Tagwaechter.Grund(Lagedienst.Zustand is { } s ? s is 2 or 3 or 4 : null, Tongeraete.Stumm || Tongeraete.Lautstaerke == 0, Freigaben.FremdesMikrofon(), null);
         huelle.Melde("tag.beginnt", Wert.O(("leise", g is not null), ("grund", g)));
     }
-    /// <summary>2 bis 4: ein Programm im Vollbild, ein Spiel oder eine Präsentation. Dann redet Leo nicht dazwischen.</summary>
-    [LibraryImport("shell32.dll")] private static partial int SHQueryUserNotificationState(out int s);
     public void Dispose() { SystemEvents.PowerModeChanged -= Strom; SystemEvents.SessionSwitch -= Sitzung; }
 }
 

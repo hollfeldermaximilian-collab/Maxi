@@ -50,12 +50,13 @@ public final class Systemdienst {
         if neu != zuletzt { zuletzt = neu; huelle.melde("system.akku", neu) }
     }
 
-    static func akku() -> (prozent: Int, laedt: Bool)? {
+    /// Ein voller Akku am Netz lädt nicht und ist doch am Netz.
+    static func akku() -> (prozent: Int, laedt: Bool, amNetz: Bool)? {
         guard let b = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(), let l = IOPSCopyPowerSourcesList(b)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
         for q in l {
             guard let d = IOPSGetPowerSourceDescription(b, q)?.takeUnretainedValue() as? [String: Any], d[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
                   let c = d[kIOPSCurrentCapacityKey] as? Int, let m = d[kIOPSMaxCapacityKey] as? Int, m > 0 else { continue }
-            return (c * 100 / m, d[kIOPSIsChargingKey] as? Bool ?? false)
+            return (c * 100 / m, d[kIOPSIsChargingKey] as? Bool ?? false, d[kIOPSPowerSourceStateKey] as? String != kIOPSBatteryPowerValue)
         }
         return nil
     }

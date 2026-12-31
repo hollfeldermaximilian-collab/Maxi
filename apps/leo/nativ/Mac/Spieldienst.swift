@@ -78,7 +78,7 @@ final class Spieldienst {
         stand = (Date(), l)
         return l
     }
-    private func genannt(_ a: Wert) async throws -> Spiel {
+    func genannt(_ a: Wert) async throws -> Spiel {
         let id = try a.pflicht("id", "welches Spiel")
         if let s = try await hol(neu: false).first(where: { $0.id == id }) { return s }
         guard let s = try await hol(neu: true).first(where: { $0.id == id }) else { throw LeoFehler.nichtDa("Dieses Spiel finde ich hier nicht mehr.") }
@@ -125,6 +125,7 @@ final class Spieldienst {
 
     // MARK: Läuft es?
 
+    static func laeuft(_ s: Spiel) -> Bool { offen().contains { passt(s, $0) } }
     private static func offen() -> [NSRunningApplication] { NSWorkspace.shared.runningApplications }
     private static func passt(_ s: Spiel, _ p: NSRunningApplication) -> Bool { (p.bundleURL ?? p.executableURL).map { Spielfund.drin(s.ordner, $0.path) } ?? false }
     private func melde(_ p: NSRunningApplication, _ an: Bool) {

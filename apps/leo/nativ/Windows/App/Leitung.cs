@@ -70,10 +70,12 @@ internal sealed class Leitung : ApplicationContext
 
         dienste.Add(new Verstanddienst(h));
         dienste.Add(tag = new Tagdienst(h, Ablage));
+        dienste.Add(new Lagedienst(h));
         // Verdeckte Seiten bekommen vom Browserkern kaum noch Zeit für ihre Uhren. Diese hier geht genau.
         h.Biete("takt.warte", async a => { await Task.Delay((int)Math.Clamp(a["ms"].Zahl ?? 0, 0, 60_000)); return Wert.Leer; });
         Auftaktlied.Biete(h);
         _ = new Programmdienst(h);
+        Anordnungsdienst.Biete(h);
         _ = new Dateidienst(h);
         _ = new Projektdienst(h);
         Arbeitsdienst.Biete(h, () => Fenster is { } f ? f.Form == Fenster.Gestalt.Gross ? f.Gross.Handle : f.Klein.Handle : 0);
@@ -83,6 +85,8 @@ internal sealed class Leitung : ApplicationContext
         Hintergrund.Verbinde(rechner, musik);
         var spiele = new Spieldienst(h);
         dienste.AddRange([new Leistungsdienst(h, Hintergrund, spiele), spiele]);
+        Klangdienst.Biete(h, () => spiele.Laeuft?.Ordner);
+        Spielstanddienst.Biete(h, spiele);
         Kontaktwege.Biete(h, Freigaben);
         var sicht = new Bildschirm(h, Freigaben, () => Fenster);
         dienste.Add(new Steuerdienst(h, sicht, Freigaben));

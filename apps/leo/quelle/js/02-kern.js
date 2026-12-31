@@ -18,7 +18,7 @@ const KERN=(()=>{
  /* Stichprobe des Schwarms im Speicher: für die 2D-Leinwand, für den Auftakt und um nachzusehen, ob eine Form gelungen ist. a, c Anfang; b, d Ziel: Ort und Helligkeit, Farbe, Art der Bewegung */
  const a=new Float32Array(N*4),b=new Float32Array(N*4),c=new Float32Array(N*3),d=new Float32Array(N*3),s=new Float32Array(N*4);
  for(let i=0;i<N*4;i++)s[i]=zuf();
- const K={N,RUHE,n:RUHE,mehr:0,ziel:b,karte:[1,0,0,0],fein:0,bahnen:null,D:1,W:0,H:0,x:0,y:0,r:0,m:1,tempo:.62,form:'',gl:null,seite:0,nebel:0,mess:{js:0,takt:0,bilder:0,stufe:0},
+ const K={N,RUHE,n:RUHE,mehr:0,ziel:b,karte:[1,0,0,0],fein:0,bahnen:null,D:1,W:0,H:0,x:0,y:0,r:0,m:1,tempo:.62,form:'',gl:null,seite:0,nebel:0,mess:{js:0,takt:0,bilder:0,stufe:0},/* 1 auf Akku, 2 neben einem Spiel: weniger Bilder und Punkte (55-sparsam) */spar:0,
   t:0,bahn:0,pegel:0,boot:ruhig?1:0,schub:0,dreh:0,neig:.42,strahl:0,suche:feder(0,30),spielt:feder(0,20),
   hoert:feder(0,55),denkt:feder(0,34),spricht:feder(0,55),stumm:feder(0,26),holo:feder(0,30),
   px:feder(0,22),py:feder(0,22),zeiger:[0,0],band:[...Array(BAND)].map(()=>null)};
@@ -121,7 +121,7 @@ ${KARTE}
 float zahl(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec3 lage(vec3 p){p.xz=dr(p.xz,F.z);p.yz=dr(p.yz,F.w);return p;}
 vec3 ton(float k,float z){vec3 c=mix(vec3(.16,.44,1.),vec3(.34,.77,1.),z);c=mix(c,vec3(.82,.95,1.),clamp(k,0.,1.));return mix(c,vec3(.24,.44,.74),Z.w*.8);}
-void main(){int id=plaetze>0?(gl_VertexID*S*S+plaetze-1)/plaetze:Sp.y>0.?gl_VertexID*4:gl_VertexID;ivec2 i=ivec2(id%S,id/S);vec4 p4=texelFetch(P,i,0),c4=texelFetch(C,i,0),n4=texelFetch(N,i,0),e4=texelFetch(saat,i,0);float ruht=p4.w,erster=step(1.5,e4.x),k0=step(1.5,e4.y);
+void main(){int id=plaetze>0?(gl_VertexID*S*S+plaetze-1)/plaetze:plaetze<0?-plaetze*gl_VertexID:Sp.y>0.?gl_VertexID*4:gl_VertexID;ivec2 i=ivec2(id%S,id/S);vec4 p4=texelFetch(P,i,0),c4=texelFetch(C,i,0),n4=texelFetch(N,i,0),e4=texelFetch(saat,i,0);float ruht=p4.w,erster=step(1.5,e4.x),k0=step(1.5,e4.y);
 if(ruht>.995&&erster<.5){gl_Position=vec4(2.,2.,0.,1.);gl_PointSize=1.;w=vec4(0.);weich=0.;return;}
 e4.xy=mod(e4.xy,2.);float tc=texelFetch(zC,i,0).a,mt=floor(tc*.5),tn=tc-2.*mt,tl=floor(mt/8.);mt-=8.*tl;float A=texelFetch(zN,i,0).a,h=n4.w,a=c4.a,s=zahl((vec2(i)+.5)/float(S));
 /* Schnitt: Was jenseits der Ebene liegt, hebt als gläserne Hälfte ab, die Schnittkante leuchtet */
@@ -259,13 +259,13 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   g.viewport(0,0,Wp,Hp);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.BLEND);
   if(L.some(v=>v?.hell>.004)){g.blendFuncSeparate(g.ONE,g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA);const u=baender.u;g.useProgram(baender.p);g.uniform4f(u.Z,klemm(K.hoert.w),klemm(K.denkt.w),klemm(K.spricht.w),klemm(K.stumm.w));g.uniform4f(u.Q,K.t,K.bahn,K.pegel,stoss);g.uniform4f(u.M,K.m,at,0,b0);g.uniform4f(u.V,Wp/2,Hp/2,R*D,D);g.uniform4f(u.F,Wp,Hp,w[0],w[1]);g.uniform4f(u.G,K.dreh,K.neig,klemm(K.suche.w),K.strahl);g.uniform4f(u.X,...K.karte);g.uniform4f(u.O,klemm(K.spielt.w),0,0,K.fein);g.uniform4fv(u.A,A);g.uniform4fv(u.B,B1);g.uniform4fv(u.C,C);g.bindVertexArray(K.bandfeld);g.drawArrays(g.TRIANGLES,0,BAND*TEILE*6);g.bindVertexArray(K.leer)}
   /* zeichnen. Eine Form addiert ihr Licht, der Kern in Ruhe liegt wie Licht auf Glas: Überlagertes wird heller, behält aber sein Blau. */
-  const ganz=!K.form&&!K.nebel&&(K.morph>5||K.boot<1),J=Z[wer],u=punkte.u;g.blendFuncSeparate(g.ONE,K.form||K.nebel||K.stil===9&&K.morph<1.7?g.ONE:g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA);g.useProgram(punkte.p);bind(punkte,[['P',J.B[0]],['C',J.B[2]],['N',J.B[3]],['zP',ziel[0]],['zC',ziel[1]],['zN',ziel[2]],['saat',saat]]);
-  leben(u,at);g.uniform1i(u.S,S);g.uniform1i(u.plaetze,ganz?RUHE:0);g.uniform1f(u.fein,K.fein);g.uniform4f(u.V,Wp/2,Hp/2,R*D,D);g.uniform4f(u.F,Wp,Hp,w[0],w[1]);g.uniform4f(u.M,b0*licht.w*(1-K.stumm.w*.45)*(1+.35*stoss),klemm(K.stumm.w),0,b0);
-  g.uniform4f(u.Y,...K.farbe);{const w=weich,an=K.form?1:0;g.uniform4f(u.R1,w.roentgen*an,w.schnitt*an,w.licht*an,w.lupe*an);g.uniform4f(u.St,K.stil,klemm(2.2-K.morph),w.tief,0);g.uniform4f(u.R2,...w.ebene);g.uniform4f(u.R3,...w.stelle);g.uniform4f(u.R4,w.ton,w.tonS*an,w.wahl,w.wahlS*an)}g.uniform1f(u.gross,R*D*.0086*384/S);g.uniform1f(u.scan,K.form&&K.form!=='wirbel'&&K.karte[0]<1.01&&K.morph<2.4&&!ruhig&&!K.stil?-1.3+K.morph*1.15:-9);
-  if(weich.tief>.001&&!ganz){g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);g.depthMask(true);g.clear(g.DEPTH_BUFFER_BIT);g.colorMask(false,false,false,false);g.uniform4f(u.St,K.stil,klemm(2.2-K.morph),weich.tief,1);g.drawArrays(g.POINTS,0,S*S);g.colorMask(true,true,true,true);g.depthMask(false);g.uniform4f(u.St,K.stil,klemm(2.2-K.morph),weich.tief,0)}
-  g.drawArrays(g.POINTS,0,K.zahl=ganz?RUHE:S*S);g.disable(g.DEPTH_TEST);
+  const ganz=!K.form&&!K.nebel&&(K.morph>5||K.boot<1),J=Z[wer],u=punkte.u;/* gewechselt wird nur, wenn gerade alles fliegt */if(ganz||K.form&&K.morph<.25)K.duenn=K.spar>0;const jede=K.duenn&&!ganz?2:1,alle=S*S/jede|0;g.blendFuncSeparate(g.ONE,K.form||K.nebel||K.stil===9&&K.morph<1.7?g.ONE:g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA);g.useProgram(punkte.p);bind(punkte,[['P',J.B[0]],['C',J.B[2]],['N',J.B[3]],['zP',ziel[0]],['zC',ziel[1]],['zN',ziel[2]],['saat',saat]]);
+  leben(u,at);g.uniform1i(u.S,S);g.uniform1i(u.plaetze,ganz?RUHE:jede>1?-jede:0);g.uniform1f(u.fein,K.fein);g.uniform4f(u.V,Wp/2,Hp/2,R*D,D);g.uniform4f(u.F,Wp,Hp,w[0],w[1]);g.uniform4f(u.M,b0*licht.w*(1-K.stumm.w*.45)*(1+.35*stoss)*(jede>1?1.28:1),klemm(K.stumm.w),0,b0);
+  g.uniform4f(u.Y,...K.farbe);{const w=weich,an=K.form?1:0;g.uniform4f(u.R1,w.roentgen*an,w.schnitt*an,w.licht*an,w.lupe*an);g.uniform4f(u.St,K.stil,klemm(2.2-K.morph),w.tief,0);g.uniform4f(u.R2,...w.ebene);g.uniform4f(u.R3,...w.stelle);g.uniform4f(u.R4,w.ton,w.tonS*an,w.wahl,w.wahlS*an)}g.uniform1f(u.gross,R*D*.0086*384/S*(jede>1?1.25:1));g.uniform1f(u.scan,K.form&&K.form!=='wirbel'&&K.karte[0]<1.01&&K.morph<2.4&&!ruhig&&!K.stil?-1.3+K.morph*1.15:-9);
+  if(weich.tief>.001&&!ganz){g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);g.depthMask(true);g.clear(g.DEPTH_BUFFER_BIT);g.colorMask(false,false,false,false);g.uniform4f(u.St,K.stil,klemm(2.2-K.morph),weich.tief,1);g.drawArrays(g.POINTS,0,alle);g.colorMask(true,true,true,true);g.depthMask(false);g.uniform4f(u.St,K.stil,klemm(2.2-K.morph),weich.tief,0)}
+  g.drawArrays(g.POINTS,0,K.zahl=ganz?RUHE:alle);g.disable(g.DEPTH_TEST);
   /* der Boden unter der Form, nur wo Platz und Kraft dafür da sind */
-  const boden=K.form&&!ganz&&K.karte[0]<1.01&&K.mess.stufe<2&&B.form!=='klein'?klemm(K.morph*.7-.6)*klemm(K.holo.w):0;if(boden>.02){g.uniform2f(u.Sp,-1.1,.2*boden);g.uniform1f(u.gross,R*D*.0086*384/S*1.5);g.drawArrays(g.POINTS,0,S*S>>2)}g.uniform2f(u.Sp,0,0);g.bindVertexArray(null);K.gemalt=[K.dreh,K.neig,[...K.karte]]};
+  const boden=K.form&&!ganz&&jede<2&&K.karte[0]<1.01&&K.mess.stufe<2&&B.form!=='klein'?klemm(K.morph*.7-.6)*klemm(K.holo.w):0;if(boden>.02){g.uniform2f(u.Sp,-1.1,.2*boden);g.uniform1f(u.gross,R*D*.0086*384/S*1.5);g.drawArrays(g.POINTS,0,S*S>>2)}g.uniform2f(u.Sp,0,0);g.bindVertexArray(null);K.gemalt=[K.dreh,K.neig,[...K.karte]]};
 
  /* wo ein Punkt der Form gerade auf dem Bildschirm steht: für Namen, die mitwandern */
  const wP=new Float32Array(4),wA=new Float32Array(3);K.wo=(p,art=12)=>{wP.set(K.umOrt&&K.um?K.umOrt(p):p);wP[3]=1;wA[1]=art;bewege(wP,wA,0);dr(0,2,K.px.w);dr(1,2,K.py.w);const f=3.6/(3.6-q[2]);return[K.x+q[0]*f*K.r,K.y-q[1]*f*K.r,q[2],q[3]]};
@@ -281,10 +281,10 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   if(!fr.w||ruhig){fx.w=X;fy.w=Y;fr.w=R}else{fx.auf(X,dt);fy.auf(Y,dt);fr.auf(R,dt)}K.x=fx.w;K.y=fy.w;K.r=Math.max(0,fr.w);K.gleitet=Math.abs(X-fx.w)+Math.abs(Y-fy.w)+Math.abs(R-fr.w)>.6;
   flaeche().style.transform=`translate(${K.x-K.W/2}px,${K.y-K.H/2}px)`;const p=K.pegel*(K.spricht.w+.6*K.hoert.w),a=K.luft||0;schein.style.transform=`translate(${K.x}px,${K.y}px) scale(${K.r/100*(1+p*.22+a*.3)})`;if(K.form)kegel.style.transform=`translate(${K.x}px,${K.y}px) scale(${K.r/100})`;schein.style.opacity=klemm((.62+p*.5+K.denkt.w*.12+K.holo.w*.05)*(1-K.stumm.w*.72)*klemm(K.boot*1.4))};
  const STUFEN=[2,1.6,1.3,1];
- K.masse=()=>{const W=$('app').offsetWidth,H=$('app').offsetHeight,k=B.form==='klein',R=k?Math.min(W,H)*.32:Math.min(W*.42,H*.24,W<1800?250:340);K.D=Math.min(devicePixelRatio||1,STUFEN[K.mess.stufe]);K.W=k?Math.min(W,H)*1.1:Math.ceil(Math.min(W+60,Math.max(R*4.7,420)));K.H=k?Math.min(W,H)*1.1:Math.ceil(Math.min(H+60,Math.max(R*3.9,460)));
+ K.masse=()=>{const W=$('app').offsetWidth,H=$('app').offsetHeight,k=B.form==='klein',R=k?Math.min(W,H)*.32:Math.min(W*.42,H*.24,W<1800?250:340);K.D=Math.min(devicePixelRatio||1,STUFEN[Math.max(K.mess.stufe,K.spar)]);K.W=k?Math.min(W,H)*1.1:Math.ceil(Math.min(W+60,Math.max(R*4.7,420)));K.H=k?Math.min(W,H)*1.1:Math.ceil(Math.min(H+60,Math.max(R*3.9,460)));
   const f=flaeche();f.width=Math.round(K.W*K.D);f.height=Math.round(K.H*K.D);f.style.width=K.W+'px';f.style.height=K.H+'px';K.n=x2?2300:N};
  /* Dauert ein Bild zu lange, sinkt erst die Auflösung. Reicht das nicht, bekommt der nächste Start weniger Punkte. */
- const neu=()=>{K.masse();K.male()};let lang=0,zahl=0,summe=0,davor=0,pause=0;K.miss=(js,takt)=>{const m=K.mess;m.js+=(js-m.js)*.08;m.takt+=(takt-m.takt)*.08;m.bilder++;if(m.bilder<20)return;zahl++;summe+=takt;if(js>12||takt>24)lang++;if(zahl<45)return;
+ const neu=()=>{K.masse();K.male()};K.spare=n=>{if(n!==K.spar){K.spar=n;neu()}};let lang=0,zahl=0,summe=0,davor=0,pause=0;K.miss=(js,takt)=>{const m=K.mess;m.js+=(js-m.js)*.08;m.takt+=(takt-m.takt)*.08;m.bilder++;if(m.bilder<20)return;zahl++;summe+=takt;if(js>12||takt>24)lang++;if(zahl<45)return;
   const s=summe/zahl;if(davor&&s>davor*.86&&m.js<12){m.stufe--;davor=0;pause=90;neu()}else if(pause)pause--;else if(lang>27&&m.stufe<STUFEN.length-1){davor=s;m.stufe++;neu()}else{if(lang>27&&s>34&&K.seite>200&&!K.ohneChip)leg('punkte',K.seite>256?256:200);davor=0}zahl=lang=summe=0};
  K.start=()=>{fuelle(null,huelleP);for(let i=0;i<N;i++){const j=i*4;a[j]=b[j]*(1.9+1.6*s[j]);a[j+1]=b[j+1]*(1.9+1.6*s[j+1]);a[j+2]=b[j+2]*(1.6+s[j+2]);a[j+3]=0;c[i*3]=d[i*3];c[i*3+1]=0;c[i*3+2]=1}if(gl)ziele(null);K.m=ruhig?1:0;K.morph=ruhig?9:0;K.jetzt=ruhig?1:0;K.tempo=1/1.9};K.start();
  K.zuf=zuf;return K})();
@@ -292,8 +292,8 @@ const welle=()=>KERN.welle(),mass=()=>KERN.masse();
 addEventListener('resize',()=>{mass();zeichne()});
 /* Zeiger für die Tiefe, nur mit Maus: Finger verdecken das Bild ohnehin. Nahe am Schwarm weichen die Punkte ihm aus und fließen zurück. */
 addEventListener('pointermove',e=>{const k=KERN;if(e.pointerType==='mouse'&&k.r){k.zeiger=[klemm((e.clientX-k.x)/(innerWidth*.5),-1,1),klemm((e.clientY-k.y)/(innerHeight*.5),-1,1)];const x=(e.clientX-k.x)/k.r,y=-(e.clientY-k.y)/k.r;k.finger=Math.hypot(x,y)<1.25?[x,y]:null}},{passive:true});document.documentElement.addEventListener('pointerleave',()=>{KERN.zeiger=[0,0];KERN.finger=null});
-/* höchstens 60 Bilder, in Ruhe die Hälfte: das schont den Akku */
-let vor=0;const lauf=ms=>{requestAnimationFrame(lauf);if(document.hidden)return;const t=ms/1e3,k=KERN,still=B.z==='ruhe'&&k.boot===1&&k.m===1&&!atem&&!k.gleitet&&!k.form&&k.hoert.w<.02&&k.spricht.w<.02&&k.denkt.w<.02;if(t-vor<(still?.029:.0145))return;
- const takt=(t-vor)*1e3,dt=Math.min(.05,Math.max(.001,t-vor)),t0=performance.now();vor=t;k.ort(dt);k.takt(dt);k.male();if(!still&&takt<200)k.miss(performance.now()-t0,takt)};
+/* höchstens 60 Bilder, in Ruhe die Hälfte, auf Akku oder neben einem Spiel noch weniger */
+let vor=0;const lauf=ms=>{requestAnimationFrame(lauf);if(document.hidden)return;const t=ms/1e3,k=KERN,still=B.z==='ruhe'&&k.boot===1&&k.m===1&&!atem&&!k.gleitet&&!k.form&&k.hoert.w<.02&&k.spricht.w<.02&&k.denkt.w<.02;if(t-vor<(still?[.029,.047,.08][k.spar]:k.spar?.029:.0145))return;
+ const takt=(t-vor)*1e3,dt=Math.min(k.spar?.1:.05,Math.max(.001,t-vor)),t0=performance.now();vor=t;k.ort(dt);k.takt(dt);k.male();if(!still&&!k.spar&&takt<200)k.miss(performance.now()-t0,takt)};
 /* Standbild: für ruhige Bewegung und kurz nach jeder Änderung */
 function zeichne(){if(!ruhig||!KERN.W)return;const k=KERN;for(const[f,z]of[[k.hoert,B.z==='hoert'?1:0],[k.denkt,B.z==='denkt'?.75:0],[k.spricht,B.z==='spricht'?1:0],[k.stumm,B.ohr==='stumm'&&B.z==='ruhe'?1:0],[k.holo,k.form?1:0]]){f.w=z;f.v=0}k.pegel=B.z==='spricht'?.45:B.z==='hoert'?.3:0;k.luft=0;k.boot=1;k.m=1;k.wirke(.02);k.ort(.02);k.male()}
