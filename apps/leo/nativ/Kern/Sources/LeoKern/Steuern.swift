@@ -21,7 +21,8 @@ public enum Steuern {
         case klick(Klick, Ziel)
         case ziehen(Ziel, nach: Ziel)
         case scrollen(Richtung, menge: Int, Ziel?)
-        case tippen(String, in: Ziel?, ersetzen: Bool)
+        /// `zurueck`: Dieser Text muss unmittelbar vor der Schreibmarke stehen. Er wird vorher zurückgenommen, etwa der letzte Satz eines Diktats.
+        case tippen(String, in: Ziel?, ersetzen: Bool, zurueck: String = "")
         case taste(Tastendruck)
         case programm(String)
         case warten(Double)
@@ -46,9 +47,12 @@ public enum Steuern {
             guard let r = Richtung(rawValue: a["richtung"].wort ?? "runter") else { throw LeoFehler.fehler("Diese Richtung kenne ich nicht.") }
             return .scrollen(r, menge: min(60, max(1, a["menge"].alsGanz ?? 8)), hier)
         case "tippen":
-            guard let t = a["text"].alsText, !t.isEmpty else { throw LeoFehler.fehler("Es fehlt: der Text.") }
-            guard t.count <= textHoechstens else { throw LeoFehler.fehler("Der Text ist zu lang, um ihn zu tippen.") }
-            return .tippen(t, in: hier, ersetzen: a["ersetzen"].alsJa ?? false)
+            let t = a["text"].alsText ?? "", weg = a["zurueck"].alsText ?? "", ersetzen = a["ersetzen"].alsJa ?? false
+            guard !t.isEmpty || !weg.isEmpty else { throw LeoFehler.fehler("Es fehlt: der Text.") }
+            guard t.count <= textHoechstens, weg.count <= textHoechstens else { throw LeoFehler.fehler("Der Text ist zu lang, um ihn zu tippen.") }
+            // Zurück geht es nur dort, wo die Schreibmarke gerade steht.
+            guard weg.isEmpty || hier == nil && !ersetzen else { throw LeoFehler.fehler("Zurücknehmen geht nur an der Schreibmarke.") }
+            return .tippen(t, in: hier, ersetzen: ersetzen, zurueck: weg)
         case "taste":
             guard let t = Tastendruck(gesagt: a["taste"].wort ?? "") else { throw LeoFehler.fehler("Diese Taste kenne ich nicht.") }
             return .taste(t)
@@ -165,7 +169,7 @@ public enum Steuern {
         case .klick(.rechts, _): r = .frei
         case .klick: r = klickt(u.ziel, u)
         case .ziehen: r = einstellungen(u) && geschuetzt(u.titel) ? .nie(eigenSatz) : u.ziel?.rolle == .regler ? klickt(u.ziel, u) : .frei
-        case .tippen(let t, let wo, _):
+        case .tippen(let t, let wo, _, _):
             let feld = wo == nil ? u.fokus : u.ziel ?? u.fokus
             if feld?.geheim == true || u.fokus?.geheim == true || geheimerText(t) { return .nie(geheimSatz) }
             r = einstellungen(u) && geschuetzt(u.titel) && feld?.rolle != .suchfeld ? .nie(eigenSatz) : .frei
@@ -344,6 +348,19 @@ public enum Steuern {
     }
 
     /// Zeilenumbrüche schickt mancher Empfänger gleich ab. Sie bleiben nur, wo sie sicher eine neue Zeile sind.
+    /// Steht `soll` unmittelbar vor der Schreibmarke? Manches Programm macht aus geraden Anführungszeichen runde; das ist noch derselbe Text.
+    public static func stehtDavor(_ vor: String, _ soll: String) -> Bool {
+        func gleich(_ t: String) -> String {
+            var s = t.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").replacingOccurrences(of: "\u{a0}", with: " ")
+            for z in ["„", "“", "”", "«", "»"] { s = s.replacingOccurrences(of: z, with: "\"") }
+            for z in ["‚", "‘", "’"] { s = s.replacingOccurrences(of: z, with: "'") }
+            return s
+        }
+        return !soll.isEmpty && gleich(vor).hasSuffix(gleich(soll))
+    }
+    /// So oft muss die Rücktaste gedrückt werden, damit `t` weg ist.
+    public static func rueckschritte(_ t: String) -> Int { t.replacingOccurrences(of: "\r\n", with: "\n").count }
+
     public static func tippbar(_ t: String, _ u: Umstand) -> String {
         let mehrzeilig = (u.ziel ?? u.fokus)?.rolle == .textfeld && !bote(u) && !imNetz(u)
         let s = t.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")

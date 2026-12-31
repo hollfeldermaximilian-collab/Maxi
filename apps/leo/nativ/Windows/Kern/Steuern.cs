@@ -21,7 +21,8 @@ public static class Steuern
         public sealed record Klicken(Klick Art, Ziel Wo) : Handlung;
         public sealed record Ziehen(Ziel Von, Ziel Nach) : Handlung;
         public sealed record Scrollen(Richtung Wohin, int Menge, Ziel? Wo) : Handlung;
-        public sealed record Tippen(string Text, Ziel? Wo, bool Ersetzen) : Handlung;
+        /// <param name="Zurueck">Dieser Text muss unmittelbar vor der Schreibmarke stehen. Er wird vorher zurückgenommen, etwa der letzte Satz eines Diktats.</param>
+        public sealed record Tippen(string Text, Ziel? Wo, bool Ersetzen, string Zurueck = "") : Handlung;
         public sealed record Taste(Tastendruck Druck) : Handlung;
         public sealed record Programm(string Name) : Handlung;
         public sealed record Warten(double Sekunden) : Handlung;
@@ -50,8 +51,12 @@ public static class Steuern
                 Richtung r = (a["richtung"].Wort ?? "runter") switch { "hoch" => Richtung.Hoch, "runter" => Richtung.Runter, "links" => Richtung.Links, "rechts" => Richtung.Rechts, _ => throw LeoFehler.Fehler("Diese Richtung kenne ich nicht.") };
                 return new Handlung.Scrollen(r, Math.Clamp(a["menge"].Ganz ?? 8, 1, 60), hier);
             case "tippen":
-                if (a["text"].Text is not { Length: > 0 } t) throw LeoFehler.Fehler("Es fehlt: der Text.");
-                return t.Length <= TextHoechstens ? new Handlung.Tippen(t, hier, a["ersetzen"].Ja == true) : throw LeoFehler.Fehler("Der Text ist zu lang, um ihn zu tippen.");
+                var (t, weg, alles) = (a["text"].Text ?? "", a["zurueck"].Text ?? "", a["ersetzen"].Ja == true);
+                if (t.Length == 0 && weg.Length == 0) throw LeoFehler.Fehler("Es fehlt: der Text.");
+                if (t.Length > TextHoechstens || weg.Length > TextHoechstens) throw LeoFehler.Fehler("Der Text ist zu lang, um ihn zu tippen.");
+                // Zurück geht es nur dort, wo die Schreibmarke gerade steht.
+                if (weg.Length > 0 && (hier is not null || alles)) throw LeoFehler.Fehler("Zurücknehmen geht nur an der Schreibmarke.");
+                return new Handlung.Tippen(t, hier, alles, weg);
             case "taste": return new Handlung.Taste(Tastendruck.Gesagt(a["taste"].Wort ?? "") ?? throw LeoFehler.Fehler("Diese Taste kenne ich nicht."));
             case "programm": return a["name"].Wort is { Length: < 80 } n ? new Handlung.Programm(n) : throw LeoFehler.Fehler("Es fehlt: welches Programm.");
             case "warten": return new Handlung.Warten(Math.Clamp(a["sekunden"].Zahl ?? 1, 0.2, 5));
@@ -413,6 +418,15 @@ public static class Steuern
     private static bool Geschuetzt(string titel) { var s = Schlicht(titel); return geschuetzt.Any(s.Contains); }
 
     /// <summary>Zeilenumbrüche schickt mancher Empfänger gleich ab. Sie bleiben nur, wo sie sicher eine neue Zeile sind.</summary>
+    /// <summary>Steht <paramref name="soll"/> unmittelbar vor der Schreibmarke? Manches Programm macht aus geraden Anführungszeichen runde; das ist noch derselbe Text.</summary>
+    public static bool StehtDavor(string vor, string soll)
+    {
+        static string gleich(string t) => string.Concat(t.ReplaceLineEndings("\n").Select(c => c switch { '\u00a0' => ' ', '„' or '“' or '”' or '«' or '»' => '"', '‚' or '‘' or '’' => '\'', _ => c }));
+        return soll.Length > 0 && gleich(vor).EndsWith(gleich(soll), StringComparison.Ordinal);
+    }
+    /// <summary>So oft muss die Rücktaste gedrückt werden, damit <paramref name="t"/> weg ist.</summary>
+    public static int Rueckschritte(string t) => new System.Globalization.StringInfo(t.ReplaceLineEndings("\n")).LengthInTextElements;
+
     public static string Tippbar(string t, Umstand u)
     {
         var mehrzeilig = (u.Ziel ?? u.Fokus)?.Rolle == Rolle.Textfeld && !Bote(u) && !ImNetz(u);

@@ -130,14 +130,18 @@ internal sealed class Hand(Action weiter, Func<Zeiger?>? zeiger = null, Func<Tem
         try { foreach (var nr in l) { Schick(Taste(nr, false, tastatur)); unten.Add(nr); await Task.Delay(12); } }
         finally { for (var i = unten.Count; i-- > 0;) Schick(Taste(unten[i], true, tastatur)); }
     }
+    /// <summary>Wie viele Zeichen des letzten Texts wirklich hinausgingen.</summary>
+    public int Getippt { get; private set; }
     public async Task Tippe(string text)
     {
+        Getippt = 0;
         foreach (var c in text)
         {
-            if (c is '\n' or '\t') { await Druecke(new(c == '\n' ? Tastendruck.Eingabe : Tastendruck.Tab)); continue; }
+            if (c is '\n' or '\t') { await Druecke(new(c == '\n' ? Tastendruck.Eingabe : Tastendruck.Tab)); Getippt++; continue; }
             weiter();
             Win32.Eingabe z(uint los) => new() { Art = 1, Zeichen = c, TasteWie = 4 | los, TasteMarke = Waechter.Marke };
             Schick(z(0), z(2));
+            Getippt++;
             if (!char.IsHighSurrogate(c)) await Task.Delay(7);
         }
     }

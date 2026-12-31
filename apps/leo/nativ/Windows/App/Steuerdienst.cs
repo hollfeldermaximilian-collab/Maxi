@@ -248,7 +248,22 @@ internal sealed class Steuerdienst : IDisposable
                 if (pruefe([u]) is { } f) return f;
                 if (!(await Task.Run(Abtaster.NimmtText) ?? t.Wo is not null)) throw LeoFehler.NichtDa("Dort ist gerade kein Textfeld aktiv.");
                 if (t.Ersetzen) await hand.Druecke(new(0, 'a', Zusatz.Strg));
-                await hand.Tippe(Steuern.Tippbar(t.Text, u));
+                if (t.Zurueck.Length > 0)
+                {
+                    // Gelöscht wird nur, was nachweislich vor der Schreibmarke steht.
+                    var vor = await Task.Run(() => Abtaster.VorMarke(t.Zurueck.Length + 4)) ?? throw LeoFehler.NichtDa("Ich sehe hier nicht, was vor der Schreibmarke steht. Deshalb lösche ich nichts.");
+                    if (!Steuern.StehtDavor(vor, t.Zurueck)) throw LeoFehler.NichtDa("Vor der Schreibmarke steht inzwischen etwas anderes. Deshalb lösche ich nichts.");
+                    for (var i = Steuern.Rueckschritte(t.Zurueck); i-- > 0;) await hand.Druecke(new(Tastendruck.Rueck));
+                }
+                var (soll, halb) = (Steuern.Tippbar(t.Text, u), a["halb"].Ja == true);
+                // Der Nutzer griff mitten im Satz ein. Der Rest folgt danach, ohne dass etwas doppelt dasteht.
+                try { await hand.Tippe(soll); } catch (LeoFehler e) when (halb && e.Code == "pausiert") { return Wert.O(("stand", "halb"), ("getippt", soll[..hand.Getippt])); }
+                if (halb)
+                {
+                    await Task.Delay(60);
+                    var steht = soll.Length == 0 ? null : await Task.Run(() => Abtaster.VorMarke(soll.Length + 4));
+                    return steht is null ? Wert.O(("stand", "getan"), ("getippt", soll), ("programm", jetzt.Name)) : Wert.O(("stand", "getan"), ("getippt", soll), ("steht", Steuern.StehtDavor(steht, soll)), ("programm", jetzt.Name));
+                }
                 break;
             }
             case Steuern.Handlung.Taste k:

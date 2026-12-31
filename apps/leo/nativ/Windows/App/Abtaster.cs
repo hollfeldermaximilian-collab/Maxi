@@ -126,6 +126,16 @@ internal static class Abtaster
         // Ein beschreibbarer Bereich einer Webseite ist oft nur eine Gruppe.
         return Teil(e, Lage(e.CachedBoundingRectangle)) is { } t && t.Rolle != Steuern.Rolle.Text ? t : Schreibbar(e) ? new(Steuern.Rolle.Textfeld, Text(e, name)) : null;
     }
+    /// <summary>Die letzten Zeichen vor der Schreibmarke im aktiven Feld. Null, wenn das Programm das nicht verrät oder etwas markiert ist.</summary>
+    public static string? VorMarke(int zahl) => Versuche(() =>
+    {
+        if (Aktiv?.GetCurrentPattern(10014) is not IUIAutomationTextPattern m || m.GetSelection() is not { Length: 1 } l) return null;
+        const TextPatternRangeEndpoint ab = TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, bis = TextPatternRangeEndpoint.TextPatternRangeEndpoint_End;
+        var r = l.GetElement(0).Clone();
+        if (r.CompareEndpoints(ab, r, bis) != 0) return null;
+        r.MoveEndpointByUnit(ab, TextUnit.TextUnit_Character, -zahl);
+        return r.GetText(-1);
+    });
     /// <summary>Was gerade im aktiven Feld steht.</summary>
     public static string? Feldtext() => Aktiv is { } e && Schreibbar(e) ? Text(e, wert) : null;
     /// <summary>Landet Getipptes in einem Textfeld? Null, wenn das Programm nicht sagt, was aktiv ist.</summary>

@@ -227,7 +227,7 @@ final class Steuerdienst {
             // Gescrollt wird, was unter dem Zeiger liegt. Ohne Ziel ist das die Mitte des vorderen Fensters.
             let ort = s?.ort ?? fensterMitte(p.processIdentifier)
             try await weiche([ort]) { try await self.hand.rolle(ort, r, menge) }
-        case .tippen(let text, let z, let ersetzen):
+        case .tippen(let text, let z, let ersetzen, let zurueck):
             if let z {
                 let s = try stelle(z), u = try unter(s, p)
                 if let f = try pruefe(u) { return f }
@@ -242,7 +242,22 @@ final class Steuerdienst {
             if let f = try pruefe([u]) { return f }
             guard Abtaster.nimmtText(p.processIdentifier) ?? (z != nil) else { throw LeoFehler.nichtDa("Dort ist gerade kein Textfeld aktiv.") }
             if ersetzen { try await hand.taste(Tastendruck(zeichen: "a", [.befehl])) }
-            try await hand.tippe(Steuern.tippbar(text, u))
+            if !zurueck.isEmpty {
+                // Gelöscht wird nur, was nachweislich vor der Schreibmarke steht.
+                guard let vor = Abtaster.vorMarke(pid, zurueck.utf16.count + 4) else { throw LeoFehler.nichtDa("Ich sehe hier nicht, was vor der Schreibmarke steht. Deshalb lösche ich nichts.") }
+                guard Steuern.stehtDavor(vor, zurueck) else { throw LeoFehler.nichtDa("Vor der Schreibmarke steht inzwischen etwas anderes. Deshalb lösche ich nichts.") }
+                for _ in 0..<Steuern.rueckschritte(zurueck) { try await hand.taste(Tastendruck(nummer: Tastendruck.rueck)) }
+            }
+            let soll = Steuern.tippbar(text, u)
+            do { try await hand.tippe(soll) } catch let e as LeoFehler where e.code == "pausiert" && a["halb"].alsJa == true {
+                // Der Nutzer griff mitten im Satz ein. Der Rest folgt danach, ohne dass etwas doppelt dasteht.
+                return ["stand": "halb", "getippt": .text(String(soll.prefix(hand.getippt)))]
+            }
+            if a["halb"].alsJa == true {
+                try? await Task.sleep(for: .milliseconds(60))
+                let steht = soll.isEmpty ? nil : Abtaster.vorMarke(pid, soll.utf16.count + 4).map { Steuern.stehtDavor($0, soll) }
+                return .aus(["stand": "getan", "getippt": .text(soll), "steht": steht.map { .ja($0) }, "programm": .text(p.localizedName ?? "")])
+            }
         case .taste(let k):
             guard !IsSecureEventInputEnabled() || k.nummer == Tastendruck.esc || k.nummer == Tastendruck.tab else { throw LeoFehler.nichtErlaubt("Gerade ist ein Kennwortfeld aktiv. Das machst du bitte selbst.") }
             if let f = try pruefe([hier()]) { return f }
@@ -311,6 +326,8 @@ final class Steuerdienst {
 final class Hand {
     private let quelle = CGEventSource(stateID: .privateState), weiter: () throws -> Void, zeiger: () -> Zeiger?, tempo: () -> Tempo
     private var vorher: CGPoint?, hier: CGPoint?
+    /// Wie viele Zeichen des letzten Texts wirklich hinausgingen.
+    private(set) var getippt = 0
     init(_ weiter: @escaping () throws -> Void, zeiger: @escaping () -> Zeiger? = { nil }, tempo: @escaping () -> Tempo = { .ausgewogen }) {
         (self.weiter, self.zeiger, self.tempo) = (weiter, zeiger, tempo)
         // Sonst überhörte das System den Nutzer für einen Augenblick nach jedem künstlichen Klick.
@@ -421,15 +438,18 @@ final class Hand {
         }
     }
     func tippe(_ text: String) async throws {
+        getippt = 0
         for c in text {
-            if c == "\n" { try await taste(Tastendruck(nummer: Tastendruck.eingabe)); continue }
-            if c == "\t" { try await taste(Tastendruck(nummer: Tastendruck.tab)); continue }
+            if c == "\n" { try await taste(Tastendruck(nummer: Tastendruck.eingabe)); getippt += 1; continue }
+            if c == "\t" { try await taste(Tastendruck(nummer: Tastendruck.tab)); getippt += 1; continue }
             let u = Array(String(c).utf16)
             for unten in [true, false] {
                 let e = CGEvent(keyboardEventSource: quelle, virtualKey: 0, keyDown: unten)
                 e?.flags = []
                 e?.keyboardSetUnicodeString(stringLength: u.count, unicodeString: u)
                 try schick(e)
+                // Mit dem Druck steht das Zeichen da, auch wenn gleich danach jemand eingreift.
+                if unten { getippt += 1 }
             }
             try await ruhe(7)
         }
@@ -673,6 +693,17 @@ enum Abtaster {
         guard let e = aktiv(pid) else { return nil }
         let r = Steuern.rolle(text(lies(e, kAXRoleAttribute)), text(lies(e, kAXSubroleAttribute)))
         return [.feld, .textfeld, .suchfeld].contains(r) || schreibbar(e)
+    }
+    /// Die letzten Zeichen vor der Schreibmarke im aktiven Feld. `nil`, wenn das Programm das nicht verrät oder etwas markiert ist.
+    static func vorMarke(_ pid: pid_t, _ zahl: Int) -> String? {
+        guard let e = aktiv(pid), let w = lies(e, kAXSelectedTextRangeAttribute), CFGetTypeID(w) == AXValueGetTypeID() else { return nil }
+        var marke = CFRange()
+        guard AXValueGetValue(w as! AXValue, .cfRange, &marke), marke.length == 0, marke.location >= 0 else { return nil }
+        let ab = max(0, marke.location - zahl)
+        var teil = CFRange(location: ab, length: marke.location - ab), aus: CFTypeRef?
+        if let b = AXValueCreate(.cfRange, &teil), AXUIElementCopyParameterizedAttributeValue(e, kAXStringForRangeParameterizedAttribute as CFString, b, &aus) == .success, let s = aus as? String { return s }
+        guard let s = lies(e, kAXValueAttribute) as? String, marke.location <= (s as NSString).length else { return nil }
+        return (s as NSString).substring(with: NSRange(location: ab, length: marke.location - ab))
     }
     static func standardknopf(_ pid: pid_t) -> String {
         guard let f = element(lies(programm(pid), kAXFocusedWindowAttribute)) else { return "" }

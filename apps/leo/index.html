@@ -1247,7 +1247,7 @@ function insel(){ohrZeile();const i=$('insel'),n=Date.now(),t=laufende()[0];let 
  if(alarme.size)a=['glocke',[...alarme.values()][0].text,'Stopp',alarmAus,1];
  else if(E.pause)a=['pause','Angehalten','Weiter',()=>{weitermachen();toast('Es geht weiter.')}];
  else if(dolmetsch)a=['sprache',`Deutsch, ${SPRACHEN[dolmetsch.b][0]}`,'Ende',()=>dolmetschAus()];
- else if(mitschrift)a=['notiz',mitschrift.vortrag?'Ich höre zu':'Mitschrift läuft','Fertig',()=>mitschriftAus()];
+ else if(mitschrift)a=['notiz',mitschrift.vortrag?'Ich höre zu':mitschrift.diktat?'Ich tippe mit':'Mitschrift läuft','Fertig',()=>mitschriftAus()];
  else if(t)a=['uhr',t.text==='Timer'?'':t.text,t.pausiert?'Pause':kurzZeit(t.faellig-n),()=>uhrKarte()];
  else if(HAKEN.laeuft())a=HAKEN.laeuft();
  else if(stoppuhr.an||stoppuhr.summe)a=['uhr','Stoppuhr',kurzZeit(stoppuhr.summe+(stoppuhr.an?n-stoppuhr.an:0)-999),()=>antworte(stoppuhrTun('stand'))];
@@ -3423,7 +3423,7 @@ const geduld=(t,fertig)=>{t=t.trim().replace(/[.,!?]+$/,'');const n=t.split(/\s+
  if(einwurf){/* still ist er längst, hier geht es nur darum, ob noch etwas folgt */if(STOPP.test(t)||WARTE.test(t))return fertig?300:800;if(FALSCH.test(t))return 900;if(ZUSTIMMUNG.test(t))return fertig?300:600}
  if(dialog?.art==='nummer')return 1500;if(dolmetsch)return fertig?900:1300;if(TRENNV.test(t))return fertig?380:620;if(OFFEN.test(t)&&!NEBENSATZ.test(t))return 2300;if(HALB.test(t))return 1500;if(RUND.test(t))return fertig?380:650;if(/^(?:schreib|sag|richte|merk|notier|erzähl)/i.test(t))return fertig?1100:1500;
  return duplex()?fertig?(n>12?750:480):(n>12?1100:820):fertig?(n>12?900:650):(n>12?1300:1050)};
-const teil=t=>{live=t;if(huelle)STEUER.vorab(t);if(mitschrift){melde('Ich höre');if(mitschrift.teile.length||t)zeigMit(t);if(t)stoss=Math.min(.7,stoss+.25);return knopf()}const m=$('mitschrift'),steht=B.s==='gespraech'&&!!$('log').children.length;if(t)B.l='';else delete B.l;melde(steht&&!t?'Ich höre':'');m.textContent=t?gross(t):steht?'':'Ich höre';m.classList.toggle('leer',!t);m.classList.toggle('lang',t.length>120);if(t)stoss=Math.min(.7,stoss+.25);if('b'in B)blattZeile();knopf()};
+const teil=t=>{live=t;/* wer mitschreiben lässt, meint kein Programm */if(huelle&&!mitschrift)STEUER.vorab(t);if(mitschrift){melde('Ich höre');if(mitschrift.teile.length||t)zeigMit(t);if(t)stoss=Math.min(.7,stoss+.25);return knopf()}const m=$('mitschrift'),steht=B.s==='gespraech'&&!!$('log').children.length;if(t)B.l='';else delete B.l;melde(steht&&!t?'Ich höre':'');m.textContent=t?gross(t):steht?'':'Ich höre';m.classList.toggle('leer',!t);m.classList.toggle('lang',t.length>120);if(t)stoss=Math.min(.7,stoss+.25);if('b'in B)blattZeile();knopf()};
 const still=ms=>{clearTimeout(uhrStill);uhrStill=setTimeout(ohrStopp,Math.max(60,ms))};
 /* Android liefert denselben Satz mehrfach und länger werdend */
 const verbinde=l=>{let a='';for(let t of l){t=t.trim();if(!t)continue;const x=a.toLowerCase(),y=t.toLowerCase();a=!a||y.startsWith(x)?t:x.endsWith(y)?a:a+' '+t}return a.replace(/\s+/g,' ')};
@@ -6906,9 +6906,9 @@ body[data-form=klein][data-arbeit] #app>#buehne{left:6px!important;right:auto!im
 body[data-form=klein][data-arbeit] #werk{display:flex;position:fixed;inset:0 66px 0 82px;width:auto;margin:0;transform:none;max-width:none;padding:0;border-radius:0;background:none;box-shadow:none;gap:10px;pointer-events:none}body[data-form=klein][data-arbeit] #werk .art{display:none}body[data-form=klein][data-arbeit] #kstopp{pointer-events:auto}body[data-form=klein][data-arbeit] :is(#kstopp,#kknoepfe button){background:#2b2c32!important}
 body[data-form=klein][data-arbeit] #kknoepfe{right:14px!important;bottom:16px!important;width:44px!important;opacity:1!important}body[data-form=klein][data-arbeit] #app>#fuss{left:82px!important;right:122px!important;bottom:16px!important}body[data-form=klein][data-arbeit][data-a] #werk .txt{visibility:hidden}`}));
  const kopf=el('b'),zeile=el('span',{class:'was'}),bild=el('span',{class:'art','aria-hidden':'true'}),knopf=el('button',{class:'rund',id:'kstopp','aria-label':'Stopp'}),feld=el('div',{id:'werk',role:'status'},bild,el('span',{class:'txt'},kopf,zeile),knopf);
- beimStart(()=>{knopf.append(icon('stopp'));knopf.onclick=()=>{STEUER.stopp('stopp');ZEIGEN.aus();stoppen()};$('app').append(feld)});
+ beimStart(()=>{knopf.append(icon('stopp'));knopf.onclick=()=>{if(DIKTIER.laeuft)return DIKTIER.schluss();STEUER.stopp('stopp');ZEIGEN.aus();stoppen()};$('app').append(feld)});
  /* Während er arbeitet, steht hier, was er gerade tut. Redet einer von beiden, steht hier das. */
- function zeige(){const a=ART[jetzt];if(!a)return;const k=pause?PAUSE:dialog&&jetzt==='handeln'?FRAGT:ds(a[1].replace('dir','Ihnen'),a[1]),w=B.z==='hoert'&&live?live.slice(-70):B.z==='spricht'?gesprochen().satz||was:was;if(kopf.textContent!==k)kopf.textContent=k;if(zeile.textContent!==w)zeile.textContent=w}
+ function zeige(){const a=ART[jetzt];if(!a)return;const k=pause?PAUSE:dialog&&jetzt==='handeln'?FRAGT:mitschrift?.diktat?'Ich tippe mit':ds(a[1].replace('dir','Ihnen'),a[1]),w=B.z==='hoert'&&live?live.slice(-70):B.z==='spricht'?gesprochen().satz||was:was;if(kopf.textContent!==k)kopf.textContent=k;if(zeile.textContent!==w)zeile.textContent=w}
  function setze(m,text){/* zu einem Handgriff auf dem Bildschirm gehört kein Hologramm */if(ART[m])HOLO.sache={nr,form:''};if(text!=null)was=text;if(m&&m!==jetzt){jetzt=m;pause=false;delete B.pause;if(ART[m]){B.modus=m;bild.replaceChildren(icon(ART[m][0]))}else{delete B.modus;was=''}clearInterval(uhr);uhr=ART[m]?setInterval(zeige,160):0}zeige()}
  /* Die kleine Form legt sich als flache Leiste nach oben, solange er bedient, und kehrt danach an ihren Platz zurück. */
  function arbeite(an){if(!kannHuelle('fenster.arbeit')||leiste===an)return;leiste=an;huelle.tu('fenster.arbeit',{an}).catch(()=>{leiste=false})}
@@ -13125,7 +13125,8 @@ const LEITSTAND=(()=>{
   ()=>{const l=HELFER.post?.l,z=HELFER.post?.zeit||0,rest=l?.filter(q=>!q.dran&&(/^(?:bereit|frage)$/.test(q.stand)||q.stand==='an'&&q.text)).length||0;return l&&rest&&dialog&&Date.now()-z<9e5?[{kopf:'Post',text:'Mails durchgehen',stand:`noch ${rest}, wartet auf deine Antwort`,wie:'das Durchgehen der Post',halt:()=>{HELFER.post=null}}]:[]},
   ()=>WERFER.clipLauf?[{kopf:'Aufnahme',text:'Clip vom Hologramm',stand:'nimmt auf',wie:'die Aufnahme',halt:()=>{const C=WERFER.clipLauf;if(C){C.weg=1;C.ende()}}}]:[],
   ()=>dolmetsch?[{kopf:'Dolmetscher',text:`Deutsch und ${SPRACHEN[dolmetsch.b]?.[0]||''}`,stand:'hört zu',wie:'der Dolmetscher',halt:()=>dolmetschAus()}]:[],
-  ()=>mitschrift?[{kopf:'Mitschrift',text:'Ich schreibe mit',stand:zaehl(mitschrift.teile.length,'Satz','Sätze'),wie:'die Mitschrift',/* das Gehörte bleibt, nur zusammengefasst wird es nicht von selbst */halt:()=>{const t=mitschrift?.teile.join('. ')||'';mitschrift=null;insel();if(t)gedaechtnis.setze({text:kurz('Mitschrift: '+t,1800),sicher:true,wie:'gesagt'})}}]:[],
+  ()=>DIKTIER.laeuft?[{kopf:'Diktat',text:'Ich tippe mit, in '+DIKTIER.stand.programm,stand:zaehl(DIKTIER.stand.zahl,'Wort','Wörter'),wie:'das Diktat',halt:()=>DIKTIER.schluss()}]:[],
+  ()=>mitschrift&&!mitschrift.diktat?[{kopf:'Mitschrift',text:'Ich schreibe mit',stand:zaehl(mitschrift.teile.length,'Satz','Sätze'),wie:'die Mitschrift',/* das Gehörte bleibt, nur zusammengefasst wird es nicht von selbst */halt:()=>{const t=mitschrift?.teile.join('. ')||'';mitschrift=null;insel();if(t)gedaechtnis.setze({text:kurz('Mitschrift: '+t,1800),sicher:true,wie:'gesagt'})}}]:[],
   ()=>FOLIEN.laeuft?[{kopf:'Folien',text:FOLIEN.laeuft.titel||'Präsentation',stand:FOLIEN.laeuft.stand,wie:'die Folien',halt:()=>FOLIEN.halt(),weiter:()=>FOLIEN.weiter()}]:[],
   ()=>{const L=laufend;return wasLaeuft()&&L.text&&!imWerkzeug()&&!STEUER.laeuft()&&!ABLAEUFE.laeuft&&!istFrage(L.text)&&!istStopp(L.text)?[{kopf:'Antwort',text:L.text,stand:'denkt nach',wie:`die Antwort auf ${name(L.text)}`,vorn:true,halt:()=>haltV()}]:[]},
   ()=>dialog&&!/^(?:alarm)$/.test(dialog.art)&&!(ABLAEUFE.wartet&&dialog===ABLAEUFE.wartet.d)&&!HELFER.post?[{kopf:'Rückfrage',text:dialog.art==='entwurf'?'Ein Entwurf liegt bereit':dialog.frage||'Eine Frage an dich',stand:'wartet auf dich',wie:dialog.art==='entwurf'?'ein Entwurf':'eine Rückfrage an dich',warte:true,halt:()=>{dialog=null}}]:[],
@@ -18235,6 +18236,74 @@ const SERVERWACHE=(()=>{
  R('(?:vergiss|lösche?|entferne?|streiche?) (?:den |die |alle |meine )*(?:server-?)?(?:grenzwerte?|servergrenzen?|schwellwerte?)(?: (?:für|von|vom|beim) (.{2,40}))?',(m,t)=>wegG(m[1]?namIst(m[1].replace(MESS,' '))||artIst(m[1]):'',m[1]?wasIst(m[1]):'',/(?:grenzwert|servergrenze|schwellwert)(?!\p{L})/iu.test(t)));
  beimStart(()=>{setTimeout(miss,2e4);setInterval(miss,TAKT);SAGEN.splice(-1,0,['Eigene Server',['Wie alt sind meine Sicherungen?','Prüf meine Domains','Warne mich, wenn die Festplatte vom Server über 90 Prozent geht','Welche Grenzwerte habe ich?']])});
  return{sicherungen,domains,grenze,miss,get grenzen(){return G()}}})();
+/* Diktat in ein fremdes Textfeld: L.E.O. hört durchgehend zu und tippt Satz für Satz dorthin, wo die Schreibmarke steht. Nur in der eigenen App.
+   Gesammelt wird über die Mitschrift (mitschrift.diktat), damit das Mikrofon offen bleibt; getippt wird mit steuern.tu, also mit denselben Sperren wie jedes Bedienen: keine Kennwörter, keine gesperrten Programme, Zeilenumbruch nur in mehrzeiligen Feldern und nie in einem Messenger.
+   Das Diktat gehört zu dem Programm, in dem es begann. Liegt ein anderes vorn, wartet der Text, statt woanders zu landen. Greift der Nutzer ein, wartet es auch und schreibt danach genau dort weiter.
+   Zurückgenommen wird nur, was nachweislich unmittelbar vor der Schreibmarke steht. */
+const DIKTIER=(()=>{let L=null;
+ const ENDE=/^(?:(?:so|und|okay|ja|leo)[,\s]+)*(?:diktat (?:beenden|beendet|ende|stopp?|stoppen|aus|fertig|abbrechen)|(?:beende?|stoppe?|schließe?)(?: bitte)? (?:das |mein )?diktat|ende (?:des |vom )?diktate?s?|fertig diktiert|h[öo]re? auf (?:zu (?:tippen|schreiben)|mit(?:zu)?schreiben)|stopp?)$/i,ENDEHINTEN=/[\s,.;]+(?:leo[,\s]+)?diktat (?:beenden|beendet|ende|stopp?|stoppen|aus)[.!]?$/i,
+  WEG=/^(?:(?:nein|ach|bitte|leo)[,\s]+)*(?:(?:lösche?|streiche?|entferne?|nimm)(?: bitte)? (?:das|den|die)(?: letzten?(?: (?:satz|teil|stück|abschnitt))?)?(?: (?:wieder|bitte))*(?: (?:weg|raus|zurück|löschen))?|(?:den |das )?letzten? (?:satz|teil|stück|abschnitt) (?:löschen|weg|streichen|zurück)|(?:mach(?:e)? das )?rückgängig(?: machen)?)$/i,WORTWEG=/^(?:(?:lösche?|streiche?|entferne?|nimm) )?das letzte wort(?: (?:weg|raus|löschen|streichen|zurück))?$/i,
+  STATT=/^(?:korrektur|ersetze? (?:das(?: letzte)?|den (?:letzten )?satz) (?:durch|mit))[:,]?\s+(.+)$/is,WOERTLICH=/^wörtlich[:,]?\s+(.+)$/is;
+ const Z='(?<!\\p{L})',A='(?!\\p{L})',ART='(?<!(?:^|\\s)(?:ein|einen|einem|der|den|dem|des|das|kein|keinen|dieser|diesen|dieses|jeder|jeden|jedes|am|im|zum|vom|ans|pro)\\s)',
+  /* gesprochene Zeichen. „Punkt“ und „Komma“ bleiben Wörter, wo ein Artikel davorsteht oder eine Zahl folgt */
+  ZEICHEN=[['(?:neuer? absatz|absatz)','\n\n'],['(?:neue zeile|nächste zeile|zeilenumbruch)','\n'],['fragezeichen','?'],['ausrufe?zeichen','!'],['doppelpunkt',':'],['(?:strichpunkt|semikolon)',';'],['(?:drei punkte|auslassungspunkte)','…'],['gedankenstrich',' –'],['punkt(?!\\s+(?:\\d|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn))','.'],['komma(?!\\s*\\d)',',']].map(([w,z])=>[new RegExp(`\\s*${ART}${Z}${w}${A}`,'giu'),z]),
+  AUFZU=[[/(?<!\p{L})klammer auf(?!\p{L})\s*/giu,'('],[/\s*(?<!\p{L})klammer zu(?!\p{L})/giu,')'],[/(?<!\p{L})(?:anführungszeichen (?:auf|unten)|zitat (?:auf|anfang))(?!\p{L})\s*/giu,'„'],[/\s*(?<!\p{L})(?:anführungszeichen (?:zu|oben)|zitat (?:zu|ende))(?!\p{L})/giu,'“'],[/\s*(?<!\p{L})bindestrich(?!\p{L})\s*/giu,'-']];
+ function zeichen(t){let s=' '+String(t).replace(/\s+/g,' ').trim();const vor=s;for(const[re,z]of ZEICHEN)s=s.replace(re,z);for(const[re,z]of AUFZU)s=s.replace(re,z);
+  /* Hat die Erkennung selbst noch einen Punkt gesetzt, gilt das gesprochene Zeichen */
+  if(s!==vor)s=s.replace(/([,;:.!?…])(?:\s*[.,])+(?=\s|$)/g,'$1').replace(/[ \t]*\n[ \t.,]*/g,'\n').replace(/([.!?…]\s+|\n)(\p{Ll})/gu,(m,a,b)=>a+b.toUpperCase());return{t:s.replace(/^ +| +$/g,''),gesagt:s!==vor}}
+ /* Nach einem unfertigen Satz geht es klein weiter; die Erkennung schreibt jeden Anfang groß */
+ const KLEIN=new Set('und oder aber denn sondern weil dass wenn als ob damit der die das den dem des ein eine einen einem einer ich du er es wir man mit ohne für von zu zum zur in im an am auf aus bei nach vor über unter ist sind war hat haben wird werden kann noch auch nur schon sehr nicht so dann also'.split(' ')),
+  OFFEN=/(?<!\p{L})(?:und|oder|aber|denn|sondern|weil|dass|wenn|als|ob|der|die|den|dem|des|ein|eine|einen|einem|einer|ohne|für|von|zum|zur|im|am)$/iu;
+ function setzSatz(roh,letztes){let{t,gesagt}=zeichen(roh);if(gesagt)L.sagt=true;if(!t)return'';const anfang=!letztes||/[.!?…\n]\s*$/.test(letztes);
+  if(anfang)t=t.replace(/^([„("\n]*)(\p{Ll})/u,(m,a,b)=>a+b.toUpperCase());else{const w=t.match(/^\p{L}+/u)?.[0]||'';if(KLEIN.has(w.toLowerCase()))t=w.toLowerCase()+t.slice(w.length)}
+  /* Setzt niemand Satzzeichen, weder er noch die Erkennung, steht am Ende eines ganzen Satzes ein Punkt */
+  if(!L.sagt&&!/[.,;:!?…\n)“-]$/.test(t)&&t.split(' ').length>3&&!OFFEN.test(t))t+='.';
+  return(letztes&&!/[\s(„]$/.test(letztes)&&!/^[\s.,;:!?…)“]/.test(t)?' ':'')+t}
+ const wo=()=>L.programm||'dem Programm',zeig=t=>MODUS.setze('',t||`Diktat in ${wo()}`),woerter=t=>String(t).split(/\s+/).filter(w=>/[\p{L}\d]/u.test(w)).length;
+ async function mitHand(f){const r=await huelle.tu('steuern.sehen',{neu:true,bild:false});try{return await f({elemente:[],...r})}finally{if(r?.sitzung)huelle.tu('steuern.ende',{sitzung:r.sitzung}).catch(()=>{})}}
+ const feld=b=>b.elemente.find(e=>e.fokus&&(e.geheim||STEUER.FELDER.includes(e.rolle)));
+ /* Eine Stelle nach der anderen. Was gerade nicht hineinkann, bleibt vorn in der Reihe. */
+ function reihe(){if(!L||L.dran)return;const l=L;l.dran=true;(async()=>{while(l.warten.length&&(L===l||l.schluss)){const x=l.warten[0];let r;try{r=x.weg?await zurueck(l,x):await schreib(l,x)}catch(e){r=fehlt(l,e)}
+   if(r==='warte'){if(l.schluss&&++l.runden>12)break;await schlafe(l.schluss?250:700);continue}l.runden=0;l.warten.shift();if(r==='aus'){l.aus=true;break}}})().finally(()=>{l.dran=false;l.leer?.()})}
+ const hinweis=(l,k,t)=>{if(l.sagte===k)return;l.sagte=k;zeig(t)};
+ function fehlt(l,e){if(e?.code==='pausiert'||/^Einen Schritt nach dem anderen/.test(e?.message||''))return'warte';if(e?.code==='abgebrochen'){l.esc=true;return'aus'}
+  if(e?.code==='nicht_da'&&/Textfeld|vorn/.test(e.message)){hinweis(l,'feld',`Klick in ${wo()} wieder in das Textfeld, dann schreibe ich weiter.`);return'warte'}l.fehler=e?.message||'Das Tippen ging gerade nicht.';hinweis(l,'fehler',l.fehler);return'aus'}
+ const passt=(l,b)=>{if(b.gesperrt){l.fehler=b.gesperrt;return'aus'}if(b.programm!==l.programm){hinweis(l,'weg',`Ich warte, bis ${l.programm} wieder vorn ist.`);return'warte'}const f=feld(b);if(f?.geheim){hinweis(l,'geheim','In ein Kennwortfeld tippe ich nicht.');return'warte'}return''};
+ const schreib=(l,x)=>mitHand(async b=>{const p=passt(l,b);if(p)return p;x.text??=setzSatz(x.roh,l.letztes??feld(b)?.wert??'');if(!x.text)return;zeig(x.text.trim().slice(-70));
+  const r=await huelle.tu('steuern.tu',{sitzung:b.sitzung,tun:'tippen',text:x.text,halb:true,...(b.blick!=null?{blick:b.blick}:{})});if(r?.stand==='frage'){l.fehler=`${wo()} verlangt dafür ein Ja. Hier diktiere ich lieber nicht.`;return'aus'}
+  const g=r?.getippt??x.text;if(g){l.letztes=g;x.da=(x.da||'')+g;l.zahl+=woerter(g)}if(r?.stand==='halb'){x.text=x.text.slice(g.length);return x.text?'warte':fertigX(l,x)}
+  r?.steht===true?l.belegt++:l.offen++;/* Der Zeilenumbruch hätte dort abgeschickt */if(/\n/.test(x.text)&&!/\n/.test(g))hinweis(l,'zeile','Neue Zeilen lasse ich hier weg, sie könnten absenden.');else l.sagte='';fertigX(l,x)});
+ function fertigX(l,x){l.stuecke.push(x.da);if(l.stuecke.length>60)l.stuecke.shift();blatt();zeig()}
+ const zurueck=(l,x)=>{const s=l.stuecke.at(-1);if(!s){zeig('Da ist nichts mehr zum Löschen');return}const w=x.wort&&s.match(/\s*\S+\s*$/)?.[0]||s,rest=s.slice(0,s.length-w.length);
+  return mitHand(async b=>{const p=passt(l,b);if(p)return p;try{await huelle.tu('steuern.tu',{sitzung:b.sitzung,tun:'tippen',text:'',zurueck:w,halb:true,...(b.blick!=null?{blick:b.blick}:{})})}catch(e){if(e?.code!=='nicht_da'||/Textfeld|liegt/.test(e.message))throw e;l.warten=l.warten.filter(y=>y===x||y.von!==x);hinweis(l,'loesch',e.message);return}
+   l.zahl-=woerter(w);l.stuecke.pop();if(rest)l.stuecke.push(rest);l.letztes=rest||l.stuecke.at(-1)||(feld(b)?.wert||'').slice(0,-w.length);blatt();zeig('Gelöscht')})};
+ /* Alles Gesagte kommt hier an, noch vor jedem Befehl */
+ function hoer(t){live='';t=String(t||'').trim();const k=t.replace(/[\s.,!?…]+$/,'');if(!k||!L)return;if(ENDE.test(k))return schluss();const hinten=t.match(ENDEHINTEN);if(hinten)t=t.slice(0,hinten.index).trim();let m;
+  if(WEG.test(k))L.warten.push({weg:1});else if(WORTWEG.test(k))L.warten.push({weg:1,wort:1});else if(m=t.match(STATT)){const w={weg:1};L.warten.push(w,{roh:m[1],von:w})}
+  else if(geheimnis(t)){hinweis(L,'g'+Date.now(),'Kennwörter und Kontonummern tippe ich nicht.');notiere('Beim Diktat etwas Vertrauliches ausgelassen','Bildschirm','abgelehnt')}
+  else{m=t.match(WOERTLICH);L.warten.push(m?{roh:m[1],text:(L.letztes&&!/\s$/.test(L.letztes)?' ':'')+m[1]}:{roh:t});blatt()}
+  reihe();if(hinten)schluss()}
+ function zu(l){L=null;if(mitschrift?.diktat)mitschrift=null;setzFrei(false);insel();MODUS.setze('gespraech');MODUS.arbeite(false);l.ab?.()}
+ function schluss(){const l=L;if(!l||l.schluss)return'';l.schluss=true;l.runden=0;if(mitschrift?.diktat)mitschrift=null;insel();frage2('Diktat beenden',async()=>{if(l.dran)await new Promise(ja=>{l.leer=ja});return bericht(l)});return''}
+ function bericht(l){zu(l);const rest=l.warten.filter(x=>!x.weg).map(x=>x.text??setzRest(x.roh)).join('').trim(),n=l.zahl;notiere(`Diktat in ${l.programm}: ${n} ${n===1?'Wort':'Wörter'}`,'Bildschirm',l.offen&&!l.belegt?'übergeben, nicht bestätigt':'erledigt');
+  let t=n?`${n===1?'Ein Wort steht':`${n} Wörter stehen`} in ${l.programm}.`:'Getippt habe ich nichts.';if(n&&l.offen&&!l.belegt)t=`${n===1?'Ein Wort':n+' Wörter'} in ${l.programm} getippt. Nachlesen konnte ich es dort nicht, sieh kurz hin.`;if(l.fehler)t+=' '+l.fehler;
+  if(rest){const k=()=>huelle.tu('zwischenablage.schreiben',{text:rest}).then(()=>toast('Kopiert'),e=>toast(e.message));tat({text:'Rest kopieren',zeichen:'akte',klick:k});t+=' Ein Stück fehlt noch, du kannst es kopieren.'}return t}
+ /* In der Mitte steht, was wirklich getippt ist, dahinter blasser Vorlauf: was wartet oder gerade gesprochen wird */
+ function blatt(vor=''){if(!L)return;if(B.s!=='gespraech'||!zug?.mit){neuerZug('');zug.mit=true}const da=L.stuecke.join('').slice(-240).replace(/^\S*\s/,x=>L.stuecke.join('').length>240?'':x),rest=L.warten.filter(x=>!x.weg).map(x=>x.text??setzRest(x.roh)).join('');zug.u.setz((da+rest+(vor?' '+zeichen(vor).t:'')).trim());zug.u.alles();buehneM.scrollTop=1e6}
+ const setzRest=t=>' '+zeichen(t).t;
+ const start=()=>{if(L)return`Ich tippe schon mit, in ${wo()}.`;if(!STEUER.da())return STEUER.kannNicht();if(!ohrDa())return'Zum Diktieren brauche ich das Mikrofon, und das ist gerade nicht frei.';
+  return freigabe('steuern',{satz:'Soll ich das, was du sagst, in das offene Programm tippen?',tun:async()=>{const s=await huelle.tu('steuern.stand');if(!s?.bedienung)return STEUER.fehlt({...s,bedienung:false});
+   const b=await mitHand(async b=>b);if(b.gesperrt)return b.gesperrt;const f=feld(b);if(f?.geheim)return'Das ist ein Kennwortfeld. Dort tippst du bitte selbst.';if(!f&&b.elemente.length)return`In ${b.programm||'dem Programm'} ist gerade kein Textfeld aktiv. Klick hinein und sag es noch einmal.`;
+   const l=L={programm:b.programm,warten:[],stuecke:[],letztes:null,zahl:0,offen:0,belegt:0,runden:0};mitschrift={teile:[],zeiten:[],seit:Date.now(),diktat:true};zuhoerenAn();insel();MODUS.setze('handeln',`Diktat in ${wo()}`);MODUS.arbeite(true);
+   l.ab=huelle.an('steuern.halt',d=>{if(d?.grund==='esc'&&L===l)schluss()});return`Ich tippe in ${wo()} mit. Am Ende: „Diktat beenden“.`}})};
+ {const h=mitGehoert,a=mitschriftAus,z=zeigMit;zeigMit=function(v){return mitschrift?.diktat?blatt(v):z(v)};mitGehoert=function(t){return mitschrift?.diktat?hoer(t):h(t)};mitschriftAus=function(){return L?schluss():a()}}
+ const H='(?:(?:bitte|mal|jetzt|kurz|leo|okay|ich (?:will|möchte|würde gerne?)|lass mich|kannst du)[,\\s]+)*',START=new RegExp(`^${H}(?:ich diktiere(?: (?:jetzt|mal|hier|dir|kurz|was|etwas|direkt|rein|hinein))*|(?:dir )?(?:(?:hier|dort|da|jetzt|mal|kurz|was|etwas|einen text|direkt)\\s+)*(?:(?:rein|hinein)\\s*)?diktieren|(?:starte?|beginne?|mach)\\s+${H}(?:ein |das |mein )?diktat|diktat(?: (?:starten|beginnen|anfangen|an|los))?|(?:tippe?|schreibe?)\\s+${H}(?:(?:hier|dort|da|einfach|alles)\\s+)*(?:(?:mit|auf|rein|hinein|hin)[,\\s]+)?(?:alles[,\\s]+)?was ich (?:sage|diktiere|spreche)|(?:hier|dort) mittippen|tippe? ${H}mit)$`,'i');
+ /* Im Browser bleibt „Diktat“ die Mitschrift wie bisher; dort gibt es kein fremdes Feld */
+ GANZES.unshift([/^/,(m,t,roh)=>{if(dialog||t.length>90)return;const s=ohneAnrede(roh||t).replace(/[.!?]+$/,'').trim();return START.test(s)&&(STEUER.da()||/was ich|mittippen|^tipp/i.test(s))?start():undefined}]);
+ beimStart(()=>{const alt=frage;frage=function(text,o={}){if(L&&!L.schluss&&!o.f&&!bildDatei&&String(text||'').trim()){hoer(text);return Promise.resolve()}return alt(text,o)};
+  if(STEUER.da())SAGEN.splice(-1,0,['Diktieren',['Diktat starten','Neue Zeile','Lösch den letzten Satz','Diktat beenden']])});
+ koennen({name:'diktat',alltag:true,da:()=>STEUER.da(),passt:/diktier|diktat|mittipp|mitschreib|tipp/iu,sagt:'Tippt ab jetzt fortlaufend mit, was der Nutzer sagt, in das Textfeld des offenen Programms. Nur auf ausdrücklichen Wunsch.',felder:{},pflicht:[],tu:start});
+ return{start,schluss,zeichen,get laeuft(){return!!L},get stand(){return L}}})();
 /* Bedienung */
 for(const[i,n]of Object.entries({zu:'weg2',rueck:'heim',kgross:'weit'}))$(i).append(icon(n));
 for(const[i,n]of Object.entries({foto:'bildv',tippen:'tastaturv'}))$(i).firstElementChild.append(icon(n));

@@ -23,6 +23,13 @@ public class SteuerProben
         Assert.Equal(new Handlung.Ziehen(new(1), new(0, 40, 50)), Lies(Wert.O(("tun", "ziehen"), ("nr", 1), ("nachX", 40), ("nachY", 50))));
         Assert.Equal(new Handlung.Scrollen(Richtung.Runter, 8, null), Lies(Wert.O(("tun", "scrollen"))));
         Assert.Equal(new Handlung.Scrollen(Richtung.Hoch, 60, null), Lies(Wert.O(("tun", "scrollen"), ("richtung", "hoch"), ("menge", 9000))));
+        Assert.Equal(new Handlung.Tippen("", null, false, " Satz."), Lies(Wert.O(("tun", "tippen"), ("zurueck", " Satz."))));
+        Assert.Throws<LeoFehler>(() => Lies(Wert.O(("tun", "tippen"))));
+        Assert.Throws<LeoFehler>(() => Lies(Wert.O(("tun", "tippen"), ("zurueck", "a"), ("nr", 2))));
+        Assert.True(Steuern.StehtDavor("Er sagte „Hallo“.\r\nBis bald.", "\"Hallo\".\nBis bald."));
+        Assert.False(Steuern.StehtDavor("Bis bald. Gruß", "Bis bald."));
+        Assert.False(Steuern.StehtDavor("irgendwas", ""));
+        Assert.Equal(4, Steuern.Rueckschritte("ä\r\nß."));
         Assert.Equal(new Handlung.Tippen(" Hallo ", new(2), true), Lies(Wert.O(("tun", "tippen"), ("text", " Hallo "), ("nr", 2), ("ersetzen", true))));
         Assert.Equal(new Handlung.Warten(5), Lies(Wert.O(("tun", "warten"), ("sekunden", 99))));
         foreach (var w in new[] { Wert.Leer, Wert.O(("tun", "klick")), Wert.O(("tun", "klick"), ("x", 4)), Wert.O(("tun", "klick"), ("x", -4), ("y", 3)), Wert.O(("tun", "klick"), ("nr", 0)), Wert.O(("tun", "ziehen"), ("nr", 1)), Wert.O(("tun", "scrollen"), ("richtung", "schräg")),

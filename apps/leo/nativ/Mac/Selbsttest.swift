@@ -213,6 +213,11 @@ enum Selbsttest {
                 punkt("Stimme endet von selbst", await warte(12) { ereignisse.contains { $0.0 == "stimme.ende" } })
             } else { punkt("Abspielen nicht geprüft", true, "Dieser Rechner hat keinen Lautsprecher, der antwortet.") }
             let liste = try? await l.ion.huelle.tu("stimme.liste"), art = liste?["art"].alsText
+            if art != "ion", let r = Bundle.main.resourceURL {
+                // Sagt, ob die Dateien fehlen oder nur der Weg dorthin nicht stimmt.
+                let da = (try? FileManager.default.contentsOfDirectory(at: r.absoluteURL.appending(path: "Stimme"), includingPropertiesForKeys: nil))?.map(\.lastPathComponent).sorted() ?? []
+                punkt("Dateien der Stimme", true, "\(da.count) da: \(da.joined(separator: ", ")); Weg bezogen angegeben: \(r.baseURL != nil)")
+            }
             punkt("Eigene Stimme, nicht die des Systems", art == "ion", [art, liste?["grund"].alsText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ": "))
             if let p = await l.ion.stimme.probe("Guten Morgen. Heute wird es in Köln sonnig, bei höchstens achtzehn Grad. Um zehn Uhr hast du einen Termin.") {
                 punkt("Rechnet schneller, als gesprochen wird", p.dauer < Double(p.ton.count) / p.rate, String(format: "%.1f s Ton in %.1f s", Double(p.ton.count) / p.rate, p.dauer), streng: !langsam)
@@ -374,6 +379,13 @@ enum Selbsttest {
             try await hand.tippe("neu")
             try await Task.sleep(for: .milliseconds(250))
             punkt("Befehl A wählt alles", feld.stringValue == "neu", feld.stringValue)
+            try await hand.tippe(" Satz.")
+            try await Task.sleep(for: .milliseconds(200))
+            let vor = Abtaster.vorMarke(getpid(), 10)
+            punkt("Beim Diktat sieht er, was vor der Schreibmarke steht", vor.map { Steuern.stehtDavor($0, " Satz.") } == true, vor ?? "nichts zu lesen")
+            for _ in 0..<Steuern.rueckschritte(" Satz.") { try await hand.taste(Tastendruck(nummer: Tastendruck.rueck)) }
+            try await Task.sleep(for: .milliseconds(200))
+            punkt("Und nimmt genau das zurück", feld.stringValue == "neu", feld.stringValue)
             punkt("Eigene Bewegungen gelten nicht als Eingriff", w?.ruhig == true, streng: false)
         } catch { punkt("Klicken und Tippen", false, LeoFehler.aus(error).satz, streng: false) }
     }

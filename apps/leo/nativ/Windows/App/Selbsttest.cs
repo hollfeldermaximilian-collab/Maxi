@@ -463,6 +463,13 @@ internal static class Selbsttest
             await hand.Tippe("neu");
             await Task.Delay(300);
             Punkt("Strg A wählt alles", feld.Text == "neu", feld.Text);
+            await hand.Tippe(" Satz.");
+            await Task.Delay(200);
+            var vor = await Task.Run(() => Abtaster.VorMarke(10));
+            Punkt("Beim Diktat sieht er, was vor der Schreibmarke steht", vor is not null && Steuern.StehtDavor(vor, " Satz."), vor ?? "nichts zu lesen");
+            for (var i = Steuern.Rueckschritte(" Satz."); i-- > 0;) await hand.Druecke(new(Tastendruck.Rueck));
+            await Task.Delay(200);
+            Punkt("Und nimmt genau das zurück", feld.Text == "neu", feld.Text);
             Punkt("Eigene Bewegungen gelten nicht als Eingriff", w.Ruhig && !bemerkt, streng: false);
             // Eine Bewegung ohne Leos Zeichen gilt als die des Nutzers.
             for (var i = 0; i < 4 && !bemerkt; i++) { Handbewegung(30, 20); await Task.Delay(40); }

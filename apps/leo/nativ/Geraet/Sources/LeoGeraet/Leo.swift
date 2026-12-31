@@ -16,7 +16,8 @@ public final class Leo {
 
     /// - Parameter ordner: wo Leo seine Listen ablegt
     public init(ordner: URL = Dateien.eigene) {
-        let h = Huelle(), teile = Bundle.main.resourceURL ?? Bundle.main.bundleURL
+        // Das System gibt den Ordner mitunter bezogen auf die App an. Als Text genommen, zeigt er dann ins Leere.
+        let h = Huelle(), teile = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).absoluteURL
         huelle = h
         freigaben = Freigaben(h)
         ablage = Ablagedienst(h, ordner: ordner.appending(path: "Ablage", directoryHint: .isDirectory))
@@ -28,7 +29,7 @@ public final class Leo {
         h.biete("boerse.lesen") { try await boerse.lies($0.feld("pfad")) }
         system = Systemdienst(h)
         let modell = teile.appending(path: "Stimme", directoryHint: .isDirectory)
-        stimme = Stimme(h, werk, modell: FileManager.default.fileExists(atPath: modell.appending(path: "stimme.json").path(percentEncoded: false)) ? modell : nil)
+        stimme = Stimme(h, werk, modell: (try? modell.appending(path: "stimme.json").checkResourceIsReachable()) == true ? modell : nil)
         ohr = Ohr(h, werk, stimme, wache: Rufkern(teile.appending(path: "ruf.bin")))
         verstand = Verstanddienst(h, ordner: ordner)
         tag = Tagdienst(h, ablage.ablage, kalender)
@@ -53,7 +54,7 @@ public final class Leo {
     /// Erzeugt die Oberfläche. Was danach noch angeboten wird, erfährt sie nicht mehr.
     @discardableResult
     public func oeffneSeite(zusatz: String = "") -> Seite {
-        let ordner = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appending(path: "Seite", directoryHint: .isDirectory)
+        let ordner = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).absoluteURL.appending(path: "Seite", directoryHint: .isDirectory)
         Auftaktlied.melde(huelle, seite: ordner)
         Papier.melde(huelle)
         let s = Seite(huelle, ordner: ordner, zusatz: zusatz)
