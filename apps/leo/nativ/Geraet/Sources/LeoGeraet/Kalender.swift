@@ -29,16 +29,20 @@ public final class Kalenderdienst {
         }
         h.biete("kalender.aendern") { [self] a in
             try await darf(fragen: true)
-            let e = try termin(a)
+            let (gewaehlt, e, spanne) = try ziel(a)
             if let t = a.feld("titel") { e.title = t }
-            try fuelle(e, a, neu: false)
-            return try sichere(e)
+            if spanne == .thisEvent { try fuelle(e, a, neu: false) } else { try ruecke(e, wie: gewaehlt, a) }
+            return try sichere(e, spanne)
         }
         h.biete("kalender.loeschen") { [self] a in
             try await darf(fragen: true)
-            let e = try termin(a), k = e.eventIdentifier ?? "", wann = e.startDate ?? Date()
-            try lager.remove(e, span: .thisEvent, commit: true)
-            if let da = lager.event(withIdentifier: k), !da.hasRecurrenceRules, da.startDate == wann { throw LeoFehler.fehler("Der Termin steht noch im Kalender.") }
+            let (_, e, spanne) = try ziel(a), k = e.eventIdentifier ?? "", wann = e.startDate ?? Date()
+            try lager.remove(e, span: spanne, commit: true)
+            if spanne == .futureEvents {
+                // Ab diesem Tag darf keiner der Serie mehr da sein.
+                let rest = lager.events(matching: lager.predicateForEvents(withStart: wann.addingTimeInterval(-60), end: wann.addingTimeInterval(800 * 86_400), calendars: nil))
+                if rest.contains(where: { $0.eventIdentifier == k }) { throw LeoFehler.fehler("Die Serie steht noch im Kalender.") }
+            } else if let da = lager.event(withIdentifier: k), !da.hasRecurrenceRules, da.startDate == wann { throw LeoFehler.fehler("Der Termin steht noch im Kalender.") }
             return ["id": a["id"]]
         }
     }
@@ -84,7 +88,7 @@ public final class Kalenderdienst {
         // Ganztägiges endet bei Apple um 23:59:59 des letzten Tages.
         .aus(["id": .text("\(e.eventIdentifier ?? "")@\(Int(e.startDate.timeIntervalSince1970))"), "titel": .text(e.title ?? "Ohne Titel"),
               "beginn": .text(e.isAllDay ? Zeit.tag(e.startDate) : Zeit.text(e.startDate)), "ende": .text(e.isAllDay ? Zeit.tag(e.endDate) : Zeit.text(e.endDate)),
-              "ganztaegig": .ja(e.isAllDay), "ort": .text(e.location ?? ""), "kalender": .text(e.calendar?.title ?? ""), "notiz": .text(String((e.notes ?? "").prefix(e.title?.hasPrefix("L.E.O. Auftrag") == true ? 6000 : 500)))])
+              "ganztaegig": .ja(e.isAllDay), "serie": .ja(e.hasRecurrenceRules || e.isDetached), "ort": .text(e.location ?? ""), "kalender": .text(e.calendar?.title ?? ""), "notiz": .text(String((e.notes ?? "").prefix(e.title?.hasPrefix("L.E.O. Auftrag") == true ? 6000 : 500)))])
     }
 
     // MARK: Schreiben
@@ -97,6 +101,38 @@ public final class Kalenderdienst {
         let d = Date(timeIntervalSince1970: s)
         return lager.events(matching: lager.predicateForEvents(withStart: d.addingTimeInterval(-60), end: d.addingTimeInterval(86_400), calendars: nil))
             .first { $0.eventIdentifier == t[0] && abs($0.startDate.timeIntervalSince(d)) < 1 } ?? erster
+    }
+
+    /// Wen eine Änderung trifft (umfang): „diesen“, „ab“ (ihn und alle danach) oder „alle“. Die ganze Serie wird an ihrem ersten Termin angefasst, sonst blieben die früheren stehen.
+    private func ziel(_ a: Wert) throws -> (gewaehlt: EKEvent, ziel: EKEvent, spanne: EKSpan) {
+        let e = try termin(a)
+        switch a.feld("umfang") ?? "diesen" {
+        case "ab" where e.hasRecurrenceRules: return (e, e, .futureEvents)
+        case "alle":
+            let stamm = (e.eventIdentifier ?? "").components(separatedBy: "/RID=")[0]
+            guard let erster = lager.event(withIdentifier: stamm), erster.hasRecurrenceRules else { throw LeoFehler.nichtDa("Die Serie zu diesem Termin finde ich nicht mehr.") }
+            return (e, erster, .futureEvents)
+        case "diesen": return (e, e, .thisEvent)
+        default: throw LeoFehler.nichtDa("Dieser Termin steht für sich, eine Serie dazu gibt es nicht.")
+        }
+    }
+
+    /// Rückt eine Serie um so viele Tage und auf die Uhrzeit, wie es für den gewählten Termin gesagt wurde.
+    private func ruecke(_ e: EKEvent, wie w: EKEvent, _ a: Wert) throws {
+        guard let b = a.zeit("beginn") else { return }
+        let k = Calendar.current, dauer = (a.zeit("ende") ?? b.addingTimeInterval(w.endDate.timeIntervalSince(w.startDate))).timeIntervalSince(b)
+        let tage = k.dateComponents([.day], from: k.startOfDay(for: w.startDate), to: k.startOfDay(for: b)).day ?? 0, z = k.dateComponents([.hour, .minute], from: b)
+        if tage != 0, let r = e.recurrenceRules?.first {
+            let feste = [r.daysOfTheMonth, r.daysOfTheYear, r.weeksOfTheYear, r.setPositions].contains { $0?.isEmpty == false }
+            let wochentage = r.daysOfTheWeek ?? []
+            guard !feste, wochentage.isEmpty || (r.frequency == .weekly && wochentage.count == 1) else { throw LeoFehler.fehler("Diese Serie folgt einer Regel mit mehreren oder festen Tagen. Die Uhrzeit kann ich ändern, den Tag musst du im Kalender selbst umstellen.") }
+            if let t = wochentage.first, let neu = EKWeekday(rawValue: ((t.dayOfTheWeek.rawValue - 1 + tage) % 7 + 7) % 7 + 1) {
+                e.recurrenceRules = [EKRecurrenceRule(recurrenceWith: .weekly, interval: r.interval, daysOfTheWeek: [EKRecurrenceDayOfWeek(neu)], daysOfTheMonth: nil, monthsOfTheYear: r.monthsOfTheYear, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: r.recurrenceEnd)]
+            }
+        }
+        guard let tag = k.date(byAdding: .day, value: tage, to: e.startDate), let neu = e.isAllDay ? tag : k.date(bySettingHour: z.hour ?? 0, minute: z.minute ?? 0, second: 0, of: tag) else { throw LeoFehler.fehler("Den neuen Beginn verstehe ich nicht.") }
+        e.startDate = neu
+        e.endDate = neu.addingTimeInterval(max(0, dauer))
     }
 
     private func fuelle(_ e: EKEvent, _ a: Wert, neu: Bool) throws {
@@ -113,8 +149,8 @@ public final class Kalenderdienst {
         if let n = a.feld("notiz") { e.notes = n }
     }
 
-    private func sichere(_ e: EKEvent) throws -> Wert {
-        try lager.save(e, span: .thisEvent, commit: true)
+    private func sichere(_ e: EKEvent, _ spanne: EKSpan = .thisEvent) throws -> Wert {
+        try lager.save(e, span: spanne, commit: true)
         guard let k = e.eventIdentifier, let da = lager.event(withIdentifier: k), da.title == e.title else { throw LeoFehler.fehler("Der Termin ist nach dem Speichern nicht zu finden.") }
         return ["id": .text("\(k)@\(Int(e.startDate.timeIntervalSince1970))"), "kalender": .text(e.calendar?.title ?? "")]
     }
