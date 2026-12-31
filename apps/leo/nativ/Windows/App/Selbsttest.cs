@@ -178,6 +178,13 @@ internal static class Selbsttest
         await Seitenfehler(js);
     }
 
+    /// <summary>Eine Mausbewegung ohne Leos Zeichen, wie von der Hand des Nutzers.</summary>
+    private static unsafe void Handbewegung(int dx, int dy)
+    {
+        var e = new Win32.Eingabe { X = dx, Y = dy, MausWie = 1 };
+        Win32.SendInput(1, &e, sizeof(Win32.Eingabe));
+    }
+
     /// <summary>Geht das große Fenster auf, fährt er hoch. Für die übrigen Prüfungen bleibt der Auftakt danach aus, ohne Begrüßung.</summary>
     private static async Task Auftakt(Seite s, Func<string, Task<Wert>> js)
     {
@@ -235,7 +242,7 @@ internal static class Selbsttest
         if (schirm) { using var b = Schirmfoto(); Lege("schirm-hintergrund", b); }
         async Task<List<Wert>> dort(string t) => await h.Drin(async l => { List<Wert> w = []; foreach (var x in l) w.Add(await x.FuehreAus(t)); return w; });
         var d = await dort("const r=await __ionHuelle.tu('hintergrund.bereit');let e='';try{await __ionHuelle.tu('ablage.lies',{liste:'probe'})}catch(x){e=x.message}return [__ionHuelle.kann.join(' '),e.slice(0,8),localStorage.getItem('ion.probe'),location.search,r.nr,innerWidth*devicePixelRatio]");
-        Punkt("Dort gibt es keinen Dienst, aber dieselben Einstellungen", d.Select((w, i) => w[0].Text == "hintergrund.bereit hintergrund.will hintergrund.musik" && w[1].Text == "nicht_da" && w[2].Text == "7" && w[3].Text == schirme[i].Frage && w[4].Zahl == i && Math.Abs((w[5].Zahl ?? 0) - schirme[i].Schirm.Ganz.B) < 3).All(g => g), string.Join(" · ", d.Select(w => w.Json())));
+        Punkt("Dort gibt es keinen Dienst, aber dieselben Einstellungen", d.Select((w, i) => (w[0].Text ?? "").Split(' ').Order(StringComparer.Ordinal).SequenceEqual(["hintergrund.bereit", "hintergrund.musik", "hintergrund.will"]) && w[1].Text == "nicht_da" && w[2].Text == "7" && w[3].Text == schirme[i].Frage && w[4].Zahl == i && Math.Abs((w[5].Zahl ?? 0) - schirme[i].Schirm.Ganz.B) < 3).All(g => g), string.Join(" · ", d.Select(w => w.Json())));
 
         // Die Anzeigen: echte Werte, je Seite mindestens vier, L.E.O. genau einmal.
         var r = await js("return await __ionHuelle.tu('rechner.stand')");
@@ -244,7 +251,16 @@ internal static class Selbsttest
         await Task.Delay(4000);
         var felder = await dort("const n=s=>[...document.querySelectorAll(s)].map(e=>e.dataset.f);return {l:n('.ws-l>.w'),r:n('.ws-r>.w'),m:n('.ws-m>.w'),leo:__wand.W.motiv==='kern',cpu:document.querySelector('[data-f=cpu]')?.innerText??'',fehler:self.__wandfehler?.message??''}");
         Punkt("Auf jedem Bildschirm links und rechts mindestens vier Anzeigen", felder.All(w => w["l"].Elemente.Count >= 4 && w["r"].Elemente.Count >= 4 && w["fehler"].Text == ""), string.Join(" · ", felder.Select(w => w.Json())));
-        Punkt("L.E.O. steht genau einmal da, auf dem Hauptbildschirm", felder.Count(w => w["leo"].Ja == true) == 1 && felder[schirme.FindIndex(p => p.Schirm.Haupt)]["leo"].Ja == true);
+        Punkt("L.E.O. steht genau einmal da, auf dem linken Bildschirm", felder.Count(w => w["leo"].Ja == true) == 1 && felder[0]["leo"].Ja == true);
+        // Jeder Bildschirm fährt im Takt des Auftakts hoch. Hier ohne Lied, nur das Bild: mitten darin und am Ende.
+        // Für die übrigen Prüfungen ist der Auftakt aus, und der Schreibtisch hält sich daran. Hier muss er an sein.
+        await js("const e=document.getElementById('e-auftakt');if(!e.checked)e.click();await new Promise(r=>setTimeout(r,400));await __ionHuelle.tu('hintergrund.sag',{art:'auftakt',um:Date.now()})");
+        await Task.Delay(1600);
+        var start = await dort("return __wand.W.s");
+        if (schirm) { using var b = Schirmfoto(); Lege("schirm-hintergrund-start", b); }
+        await Task.Delay(9500);
+        await js("const e=document.getElementById('e-auftakt');if(e.checked)e.click()");
+        Punkt("Jeder Bildschirm hat seine Startanimation, danach steht alles", start.All(w => w.Zahl is > .5 and < 9.4) && (await dort("return __wand.W.s")).All(w => w.Zahl == 99), string.Join(" · ", start.Select(w => w.Json())));
         Punkt("Der Prozessor steht mit seinem Wert da", felder.Any(w => (w["cpu"].Text ?? "").Any(char.IsAsciiDigit)), string.Join(" · ", felder.Select(w => w["cpu"].Text)));
         // Ein erfundenes Lied. Der Klick geht den ganzen Weg bis zum Musikdienst, dort endet er: Im Selbsttest ist er gesperrt.
         await js("await __ionHuelle.tu('hintergrund.sag',{art:'musik',titel:'Probelied',von:'Probeband',album:'',laeuft:true,wo:'Probe',kann:['pause','vorheriges','naechstes','stelle'],dauer:200,tempo:1,stelle:65,um:Date.now()})");
@@ -417,7 +433,7 @@ internal static class Selbsttest
             Punkt("Strg A wählt alles", feld.Text == "neu", feld.Text);
             Punkt("Eigene Bewegungen gelten nicht als Eingriff", w.Ruhig && !bemerkt, streng: false);
             // Eine Bewegung ohne Leos Zeichen gilt als die des Nutzers.
-            Cursor.Position = new(Cursor.Position.X + 60, Cursor.Position.Y + 40);
+            for (var i = 0; i < 4 && !bemerkt; i++) { Handbewegung(30, 20); await Task.Delay(40); }
             Punkt("Ein Eingriff hält sofort an", await Warte(2, () => bemerkt) && !w.Ruhig, streng: false);
             Punkt("Ist wieder Ruhe, geht es weiter", await Warte(4, w.Weiter) && w.Ruhig, streng: false);
 

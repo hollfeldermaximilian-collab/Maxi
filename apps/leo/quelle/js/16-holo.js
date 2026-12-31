@@ -151,7 +151,7 @@ function holoTakt(){const h=HOLO,z=B.z,n=Date.now();if(!holoDarf()){if(h.jetzt)h
  if(zug!==h.zug){h.zug=zug;h.basis=h.davor;h.wort='';h.fest=false;if(h.jetzt&&h.eigen!==nr&&h.sache?.nr!==nr&&!h.jetzt.daten?.bleibt?.()&&!(h.jetzt.daten===h.letzte?.daten&&meintNoch(zug?.ich||''))&&!bleibtDabei(zug?.ich||''))holoWeg();sacheZeigen()}h.davor=zuletzt?.zeit;
  if(zug&&!h.fest&&h.eigen!==nr&&z!=='denkt'&&!dolmetsch&&!mitschrift&&B.s==='gespraech'){const t=zug.u?.text||'';if(t&&t!==h.wort){h.wort=t;if(karteFuer(zug)){h.fest=true;h.bau?.abort();h.bau=null;if(h.jetzt&&!SACHLICH.test(h.jetzt.form))holoWeg();return}let a=holoZug(zug);if(a&&/^(?:zahl|liste|kalender)$/.test(a[0])&&h.sache?.nr===nr&&h.sache.form)a=null;if(a){h.fest=true;h.bau?.abort();h.bau=null;holo(a[0],a[1],1)}else if(a===null)h.fest=true;if(h.fest&&!a&&!sacheZeigen())sacheNach()}}
  if(funde.length&&z!=='denkt'&&zug?.ich&&!h.karten.length&&h.quellNr!==nr&&zug.u?.text){h.quellNr=nr;holoQuellen(funde)}
- if(!h.jetzt)return;if(/denkt|spricht/.test(z)||h.fass!=null||h.jetzt.daten?.bleibt?.())h.aktiv=n;
+ if(!h.jetzt)return;/* solange noch gerechnet wird, ist niemand untätig: Ohne Grafikchip dauert ein Foto länger als die Ruhezeit */if(/denkt|spricht/.test(z)||h.fass!=null||h.bau&&h.jetzt.form==='wirbel'||h.jetzt.daten?.bleibt?.())h.aktiv=n;
   /* Eine Sache oder Karte bleibt stehen, auch während der Nutzer weiterspricht: „Größer“, „In Gold“ und „Von hinten“ meinen genau sie */
   const steht=/^(?:ding|szene|land|wetterkarte)$/.test(h.jetzt.form)||!!h.jetzt.daten?.ebenen?.welt,lang=steht&&h.sache?.nr===nr&&h.sache.form?12e4:1e4;
   if(z==='hoert'&&live.trim()&&!steht&&h.jetzt.form!=='wirbel'||B.s==='zentrale'&&n-h.aktiv>(steht?Math.min(lang,45e3):h.gerufen?6e3:1500))return holoWeg();

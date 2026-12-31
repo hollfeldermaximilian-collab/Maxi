@@ -10,7 +10,7 @@
 import * as ort from './ort.js';
 /*GESTALT*/
 const melde = (art, o = {}, t = []) => postMessage({ art, ...o }, t), weg = new Set();
-let teile = null, womit = '', S = {}, reihe = Promise.resolve();
+let teile = null, womit = '', S = {}, reihe = Promise.resolve(), wechsle = null;
 
 /* ---------- Laden: jeder Baustein liegt unter seiner Prüfsumme im Lager ---------- */
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -38,11 +38,13 @@ async function laden({ wo, jeder, lager = true, eng, holen }) {
   const N = ['ort.wasm', ...chip ? GROSS : KLEIN]; dazu(N); if (eng) for (const n of N) await gib(n); else await Promise.all(N.map(gib)); if (holen) { melde('geholt'); return }
   ort.env.wasm.wasmBinary = await aus('ort.wasm'); ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) >> 1)) : 1; ort.env.logLevel = 'error';
   const auf = async (n, p) => ort.InferenceSession.create(await aus(n), { executionProviders: p, graphOptimizationLevel: 'all', ...eng ? { enableCpuMemArena: false, enableMemPattern: false } : {} });
-  try { if (!chip) throw 0; for (const n of ['frei', 'tiefe']) S[n] = await auf(n + '.wasm', ['webgpu', 'wasm']); offen = async n => S[n]; womit = 'webgpu'; await probe() }
-  catch (e) {
-    if (chip) { console.warn('Auge ohne Grafikchip: ' + (e.message || e)); for (const n in S) await S[n].release().catch(() => { }); S = {}; dazu(KLEIN) } womit = 'wasm';
+  const prozessor = async () => {
+    for (const n in S) await S[n].release().catch(() => { }); S = {}; dazu(KLEIN); womit = 'wasm';
     offen = async n => { if (S[n]) return S[n]; return S[n] = await auf(n + '-klein.wasm', ['wasm']) }; await offen('frei'); if (!eng) await offen('tiefe')
-  }
+  };
+  wechsle = async () => { console.warn('Auge: Der Grafikchip verrechnet sich, ab jetzt rechnet der Prozessor.'); await prozessor(); melde('bereit', { womit }) };
+  try { if (!chip) throw 0; for (const n of ['frei', 'tiefe']) S[n] = await auf(n + '.wasm', ['webgpu', 'wasm']); offen = async n => S[n]; womit = 'webgpu'; await probe() }
+  catch (e) { if (chip) console.warn('Auge ohne Grafikchip: ' + (e.message || e)); await prozessor() }
   teile = 1; melde('bereit', { womit })
 }
 /* ein leerer Durchgang: Der erste ist immer der langsamste und zeigt, ob der Chip richtig rechnet */
@@ -60,12 +62,14 @@ async function rechne(netz, bild, w, h, spitze) {
   if (spitze) { m = 1; for (let i = 0; i < d.length; i++) if (i % 4 < 3 && d[i] > m) m = d[i] }
   for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) t[c * n + i] = (d[i * 4 + c] / m - M[c]) / A[c];
   const s = await offen(netz), r = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', t, [1, 3, h, w]) }), v = r[s.outputNames[0]].data; let min = 1 / 0, max = -1 / 0;
-  for (const u of v) { if (u < min) min = u; if (u > max) max = u } return { v, w, h, min, max }
+  for (const u of v) { if (!isFinite(u)) throw Error(UNSINN); if (u < min) min = u; if (u > max) max = u } return { v, w, h, min, max }
 }
+/* Mancher Grafikchip besteht die Probe und liefert bei anderen Bildmaßen trotzdem stellenweise keine Zahlen. Dann übernimmt ab hier der Prozessor, und dieses Bild kommt gleich noch einmal dran. */
+const UNSINN = 'Die Bilderkennung hat sich verrechnet', sicher = async f => { try { return await f() } catch (e) { if (e.message !== UNSINN || womit !== 'webgpu') throw e; await wechsle(); return f() } };
 /* Werte weich auf eine andere Größe bringen */
 function dehnen({ v, w, h }, W, H) { const o = new Float32Array(W * H); for (let y = 0; y < H; y++) { const q = Math.min(h - 1.001, Math.max(0, (y + .5) * h / H - .5)), b = q | 0, g = q - b; for (let x = 0; x < W; x++) { const p = Math.min(w - 1.001, Math.max(0, (x + .5) * w / W - .5)), a = p | 0, f = p - a, k = b * w + a; o[y * W + x] = (v[k] * (1 - f) + v[k + 1] * f) * (1 - g) + (v[k + w] * (1 - f) + v[k + w + 1] * f) * g } } return o }
 const tiefenmass = (w, h) => { const l = womit === 'webgpu' ? 518 : 322, s = l / Math.max(w, h), r = v => Math.max(14, Math.round(v * s / 14) * 14); return [r(w), r(h)] };
-async function tiefe(bild) { const [w, h] = tiefenmass(bild.width, bild.height); return dehnen(await rechne('tiefe', bild, w, h), bild.width, bild.height) }
+const tiefe = bild => sicher(async () => { const [w, h] = tiefenmass(bild.width, bild.height); return dehnen(await rechne('tiefe', bild, w, h), bild.width, bild.height) });
 
 /* Den groben Umriss an die echten Kanten des Bildes legen (geführter Filter über die drei Farben): Streben, Ohren und Räder werden scharf statt rundgelutscht */
 function anlegen(g, D, w, h, r, eps = 4e-4) {
@@ -101,7 +105,7 @@ async function freistellen(quelle, kasten, wie) {
   x.imageSmoothingQuality = 'high'; x.drawImage(b, X, Y, W, H, 0, 0, w, h); b.close?.(); const D = x.getImageData(0, 0, w, h), n = w * h; let leer = 0, sorte = 'gegenstand', d = null, weich = 0, stuecke = 1; for (let i = 3; i < D.data.length; i += 4) if (D.data[i] < 128) leer++;
   if (leer < n * .02 && wie === 'flach') { const g = vomBlatt(D.data, w, h); stuecke = 1; for (let i = 0; i < n; i++) D.data[i * 4 + 3] = 255 * g[i] }
   else if (leer < n * .02) {
-    const m = wie === 'szene' ? { max: 0, min: 0, v: new Float32Array(4), w: 2, h: 2 } : await rechne('frei', c, 320, 320, 1); let g = dehnen(m, w, h); const k = m.max - m.min || 1; let da = 0, halb = 0; for (let i = 0; i < n; i++) { const v = g[i] = Math.min(1, Math.max(0, (g[i] - m.min) / k)); if (v > .5) da++; if (v > .2 && v < .8) halb++ }
+    const m = wie === 'szene' ? { max: 0, min: 0, v: new Float32Array(4), w: 2, h: 2 } : await sicher(() => rechne('frei', c, 320, 320, 1)); let g = dehnen(m, w, h); const k = m.max - m.min || 1; let da = 0, halb = 0; for (let i = 0; i < n; i++) { const v = g[i] = Math.min(1, Math.max(0, (g[i] - m.min) / k)); if (v > .5) da++; if (v > .2 && v < .8) halb++ }
     if (m.max < .3 || da < n * .02) { sorte = 'szene'; d = await tiefe(c); g = himmel(d, D.data, w, h); /* Fetzen vom Himmel fallen weg */ haupt(g, w, h, 12) }
     else { let um = 0; for (let y = 1; y < h - 1; y++) for (let q = 1; q < w - 1; q++) { const i = y * w + q; if (g[i] > .5 && (g[i - 1] <= .5 || g[i + 1] <= .5 || g[i - w] <= .5 || g[i + w] <= .5)) um++ } weich = halb / (um || 1) * 720 / Math.max(w, h); if (weich > 3 && weich <= 12) try { g = mitTiefe(g, await tiefe(c), D.data, w, h) } catch { /* dann gilt, was das Netz sah */ } g = anlegen(g, D.data, w, h, Math.max(2, Math.round(Math.max(w, h) / 100))); stuecke = haupt(g, w, h); /* der Saum wird schmal, Schleier fallen weg */ for (let i = 0; i < n; i++) { const v = Math.min(1, Math.max(0, (g[i] - .38) / .3)); g[i] = v * v * (3 - 2 * v) } }
     for (let i = 0; i < n; i++) D.data[i * 4 + 3] = 255 * g[i]

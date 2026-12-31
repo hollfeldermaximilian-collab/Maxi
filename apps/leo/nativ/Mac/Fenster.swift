@@ -38,7 +38,8 @@ final class Fenster: NSObject, NSWindowDelegate {
     private weak var seite: Seite?
     private(set) var platz = Merker.text("platz").flatMap(Platz.init(gemerkt:)) ?? Platz()
     /// Der Bildschirm, auf dem die kleine Form liegt, solange sie nicht zu Besuch ist.
-    private var daheim = Merker.zahl("platz.schirm").map { CGDirectDisplayID($0) }
+    /// Wohin der Nutzer die kleine Form gezogen hat. Beim nächsten Start ist sie wieder links.
+    private var daheim: CGDirectDisplayID?
     /// Hat die Seite gerade etwas zu lesen?
     private var blase = false
     private var lage = Kleinform(kern: .zero, blase: false, in: .zero)
@@ -64,7 +65,6 @@ final class Fenster: NSObject, NSWindowDelegate {
         if Merker.text("platz") == nil, let t = Merker.text("ort")?.split(separator: "|").compactMap({ Double($0) }), t.count == 2,
            let s = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: t[0] - 8, y: t[1] + 8)) }) {
             platz = Platz(CGRect(x: t[0] - Kleinform.kern.width, y: t[1], width: Kleinform.kern.width, height: Kleinform.kern.height), in: s.visibleFrame)
-            daheim = Self.nummer(s)
         }
         klein.delegate = self
         gross.delegate = self
@@ -104,7 +104,7 @@ final class Fenster: NSObject, NSWindowDelegate {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.form == .klein else { return }
-                if let n = self.besuch.map({ Self.nummer($0.schirm) }), let s = NSScreen.screens.first(where: { Self.nummer($0) == n }) ?? NSScreen.main { self.besuch?.schirm = s }
+                if let n = self.besuch.map({ Self.nummer($0.schirm) }), let s = NSScreen.screens.first(where: { Self.nummer($0) == n }) ?? NSScreen.linker { self.besuch?.schirm = s }
                 self.lege()
             }
         }
@@ -127,28 +127,28 @@ final class Fenster: NSObject, NSWindowDelegate {
 
     /// „Hey Leo“, Tastenkürzel oder Menüleiste. Ist die Seite schon vor Augen, bleibt alles, wie es ist.
     func rufe() {
-        let s = Self.beimZeiger()
+        guard let s = NSScreen.linker else { return }
         if let b = besuch {
             besuch?.auftritt.ruf(Date())
             huelle.melde("fenster.besuch")
-            // Er war schon am Gehen, oder der Mauszeiger steht inzwischen auf einem anderen Bildschirm.
-            let anderswo = !b.arbeit && Self.nummer(b.schirm) != Self.nummer(s)
-            if !b.arbeit { besuch?.schirm = s }
+            // Er war schon am Gehen, oder ein Bildschirm ist dazugekommen.
+            let anderswo = Self.nummer(b.schirm) != Self.nummer(s)
+            besuch?.schirm = s
             besuch?.geht = false
             if b.geht || anderswo { erscheine(weiter: !anderswo) }
             return
         }
         if form == .gross, wirdGesehen { return }
-        if form == .klein, !versteckt, klein.isVisible, klein.screen.flatMap(Self.nummer) == Self.nummer(s) { return }
+        if form == .klein, !versteckt, klein.isVisible { return }
         besuche(form == .gross ? .gross : versteckt ? .weg : .platz, s)
     }
     /// Leo hat etwas zu sagen, etwa weil ein Wecker klingelt, und ist nicht zu sehen.
-    func meldeSich() { if besuch == nil, form == .klein, versteckt { besuche(.weg, Self.beimZeiger()) } }
+    func meldeSich() { if besuch == nil, form == .klein, versteckt, let s = NSScreen.linker { besuche(.weg, s) } }
 
     private func arbeite(_ an: Bool) {
         if !an { if let b = besuch, b.arbeit, !b.geht { geh() }; return }
-        // Dort, wo gearbeitet wird, nicht wo die Maus steht.
-        let s = Vordergrund.eins.programm.flatMap { Bildschirm.schirm($0.processIdentifier) } ?? Self.beimZeiger()
+        // Auch wenn er auf einem anderen Bildschirm arbeitet, bleibt er links. Dort sieht man nur seinen Zeiger.
+        guard let s = NSScreen.linker else { return }
         guard var b = besuch else { return besuche(form == .gross ? .gross : versteckt ? .weg : .platz, s, arbeit: true) }
         b.auftritt.ruf(Date())
         let bleibt = b.arbeit && !b.geht && Self.nummer(b.schirm) == Self.nummer(s)
@@ -262,6 +262,7 @@ final class Fenster: NSObject, NSWindowDelegate {
         if f == .gross {
             standbild?.removeFromSuperview()
             standbild = nil
+            if auf { gross.nachLinks() }
             gross.deminiaturize(nil)
             gross.makeKeyAndOrderFront(nil)
             NSApp.activate()
@@ -289,7 +290,7 @@ final class Fenster: NSObject, NSWindowDelegate {
         guard b != bleibt else { return }
         merkeBleibt(b)
         guard form == .klein else { return beiWechsel() }
-        if var s = besuch { if s.zurueck != .gross { s.zurueck = b ? .platz : .weg; besuch = s } } else if b, versteckt { zeige(.klein) } else if !b, !versteckt { besuche(.weg, klein.screen ?? Self.beimZeiger()) }
+        if var s = besuch { if s.zurueck != .gross { s.zurueck = b ? .platz : .weg; besuch = s } } else if b, versteckt { zeige(.klein) } else if !b, !versteckt { if let s = klein.screen ?? NSScreen.linker { besuche(.weg, s) } }
         beiWechsel()
     }
     private func merkeBleibt(_ b: Bool) { bleibt = b; Merker.setze("klein.bleibt", b) }
@@ -352,17 +353,12 @@ final class Fenster: NSObject, NSWindowDelegate {
     // MARK: Lage
 
     private static func nummer(_ s: NSScreen) -> CGDirectDisplayID? { s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID }
-    /// Der Bildschirm mit dem Mauszeiger.
-    private static func beimZeiger() -> NSScreen {
-        let m = NSEvent.mouseLocation
-        return NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens.first ?? NSScreen()
-    }
     private static var ruhig: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Legt die kleine Form an ihren Platz. Kommt eine Sprechblase dazu, bleibt der Kern stehen.
     private func lege() {
         if besuch != nil { return erscheineOhneFahrt() }
-        guard let s = NSScreen.screens.first(where: { Self.nummer($0) == daheim }) ?? NSScreen.main ?? NSScreen.screens.first else { return }
+        guard let s = NSScreen.screens.first(where: { Self.nummer($0) == daheim }) ?? NSScreen.linker else { return }
         lage = Kleinform(kern: platz.rahmen(Kleinform.kern, in: s.visibleFrame), blase: blase, in: s.visibleFrame)
         sageLage()
         setzeRahmen(lage.fenster)
@@ -441,7 +437,6 @@ final class Fenster: NSObject, NSWindowDelegate {
         merke(Platz(k, in: s.visibleFrame))
         if besuch != nil { besuch?.schirm = s; if besuch?.zurueck != .platz { return } }
         daheim = Self.nummer(s)
-        if let d = daheim { Merker.setze("platz.schirm", Double(d)) }
     }
     /// Beim Bedienen rastet er oben ein, sobald losgelassen ist: Mitte, links oder rechts. Sein gewöhnlicher Platz bleibt davon unberührt.
     private func rasteEin() {
@@ -457,7 +452,7 @@ final class Fenster: NSObject, NSWindowDelegate {
     /// Schließen heißt klein werden. Leo bleibt da: an seinem Platz oder nur für einen Augenblick, damit man sieht, wo er auftaucht.
     func windowShouldClose(_ w: NSWindow) -> Bool {
         zeige(.klein)
-        if !bleibt, !danachKlein { besuche(.weg, klein.screen ?? Self.beimZeiger()) }
+        if !bleibt, !danachKlein { if let s = klein.screen ?? NSScreen.linker { besuche(.weg, s) } }
         return false
     }
     func windowDidResize(_ n: Notification) { if n.object as? NSWindow === gross { gross.rueckeKnoepfe() } }
@@ -475,7 +470,7 @@ final class Fenster: NSObject, NSWindowDelegate {
         danachKlein = false
         guard form == .klein else { return }
         wechsle()
-        if !bleibt { besuche(.weg, klein.screen ?? Self.beimZeiger()) }
+        if !bleibt { if let s = klein.screen ?? NSScreen.linker { besuche(.weg, s) } }
     }
 }
 
@@ -513,6 +508,11 @@ final class Nahfeld: NSView {
     override func mouseExited(with e: NSEvent) { beiNaehe(false) }
 }
 
+extension NSScreen {
+    /// Der linke Bildschirm. Nur dort zeigt sich L.E.O. von selbst.
+    static var linker: NSScreen? { screens.min { ($0.frame.minX, -$0.frame.maxY) < ($1.frame.minX, -$1.frame.maxY) } }
+}
+
 /// Die große Form: Glas über die ganze Fläche, die drei Knöpfe auf Höhe der Kopfzeile.
 final class Grossfenster: NSWindow {
     let flaeche = NSVisualEffectView()
@@ -533,6 +533,12 @@ final class Grossfenster: NSWindow {
         contentView = flaeche
         center()
         setFrameAutosaveName("gross")
+    }
+    /// Geht das Fenster neu auf, dann auf dem linken Bildschirm, auch wenn es zuletzt auf einen anderen gezogen war.
+    func nachLinks() {
+        guard !styleMask.contains(.fullScreen), let v = NSScreen.linker?.visibleFrame, !v.contains(NSPoint(x: frame.midX, y: frame.midY)) else { return }
+        let b = min(frame.width, v.width), h = min(frame.height, v.height)
+        setFrame(NSRect(x: v.midX - b / 2, y: v.midY - h / 2, width: b, height: h), display: false)
     }
     /// Von selbst säßen die Knöpfe zu hoch. Im Vollbild ordnet das System sie.
     func rueckeKnoepfe() {

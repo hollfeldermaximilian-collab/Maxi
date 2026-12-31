@@ -54,7 +54,7 @@ function auftaktSpiel(karten){if(B.form==='klein'||AUF.lauf){karten?.();return P
    auf=()=>{if(a.auf)return;a.auf=true;f.classList.add('offen');auftaktFelder();try{karten?.()}catch(e){console.error(e)}},
    ende=(ms,s)=>{if(zu)return;zu=true;uhren.forEach(clearTimeout);clearInterval(wache);still(s);auftaktRaus(ms);setTimeout(()=>cancelAnimationFrame(bild),ms)};
   /* Klick oder Escape: sofort zu Seite und Begrüßung */
-  a.weiter=()=>{auf();frei('gut');ende(420,.35)};
+  a.weiter=()=>{auf();frei('gut');ende(420,.35);wandAuftakt()};
   const wache=setInterval(()=>{if(!a.frei&&(nr!==n||B.z==='hoert')){a.auf=a.frei=true;ja('weg');ende(260,.2)}},80),um=(s,g)=>uhren.push(setTimeout(g,s*1e3));
   if(ruhig){f.querySelector('b').classList.add('da');worte.forEach(w=>w.classList.add('da'));um(1.1,auf);um(1.2,()=>frei('gut'));um(1.5,()=>ende(420,.2));return}
   /* erst steht das erste Bild wirklich da, dann beginnt die Zeit */
@@ -62,7 +62,7 @@ function auftaktSpiel(karten){if(B.form==='klein'||AUF.lauf){karten?.();return P
   /* Bild und Ton beginnen zusammen. Braucht der Ton länger, setzt er später an der passenden Stelle ein. */
   let t0=0;a.ton=false;const tonAn=async()=>{if(auftaktStill())return;const ton=await auftaktKlang();if(!ton||zu)return;tonart(true);const w=tonwerk(),voll=auftaktLaut(ton);if(ac.state!=='running')await binnen(ac.resume(),3e3);const ab=t0?Math.max(0,(performance.now()-t0)/1e3):0;if(zu||a.frei||ab>6||ac.state!=='running')return;
    regler=w.ac.createGain();regler.gain.value=ab?0:voll;if(ab)blende(regler.gain,voll,.25);quelle=w.ac.createBufferSource();quelle.buffer=ton;quelle.connect(regler).connect(w.ac.destination);quelle.start(ac.currentTime+(ab?0:.03),ab,AUFTAKTENDE-ab);a.ton=true;a.tonAb=ab};
-  await binnen(tonAn(),900);if(zu)return;a.t0=t0=performance.now()+30;const S=AUFTAKTSCHLAG,m=AUF.maler,name=f.querySelector('b');
+  await binnen(tonAn(),900);if(zu)return;a.t0=t0=performance.now()+30;/* die übrigen Bildschirme fahren im selben Takt hoch, jeder auf seine Art */wandAuftakt(Date.now()+30);const S=AUFTAKTSCHLAG,m=AUF.maler,name=f.querySelector('b');
   /* der schlichte Name, auch mitten im Lauf, wenn das Bild für diesen Rechner zu schwer ist */
   const schlicht=t=>{f.classList.add('schlicht');um(Math.max(.02,S[1]-t),()=>name.classList.add('da'));um(AUFTAKTZERFALL-t,()=>name.classList.add('fort'))};
   if(m){auftaktKlang().then(b=>b&&m.klang(b));const mal=()=>{const t=(performance.now()-t0)/1e3;if(m.mal(t)===false){AUF.maler=null;m.weg();return schlicht(t)}bild=requestAnimationFrame(mal)};mal()}else schlicht(0);

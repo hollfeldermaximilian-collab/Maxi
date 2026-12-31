@@ -4,12 +4,11 @@ namespace Leo;
 /// <param name="Ganz">die ganze Fläche</param><param name="Frei">ohne Taskleiste</param><param name="Mal">Vergrößerung, 1,5 bei 150 %</param>
 public sealed record Bildflaeche(string Name, Feld Ganz, Feld Frei, bool Haupt, double Mal);
 
-/// <summary>Ein Bildschirm mit seinem Platz in der Reihe.</summary>
-/// <param name="Erster">Nummer des Hauptbildschirms</param>
-public sealed record Wandplatz(int Nr, int Von, Bildflaeche Schirm, int Erster = 0)
+/// <summary>Ein Bildschirm mit seinem Platz in der Reihe. Auf dem ersten, dem linken, steht L.E.O., auf den anderen nie.</summary>
+public sealed record Wandplatz(int Nr, int Von, Bildflaeche Schirm)
 {
-    /// <summary>Sagt der Seite, dass sie Hintergrund ist, welcher und wo der Hauptbildschirm liegt. Wandert er, ändert sich das für alle, und L.E.O. zieht mit um.</summary>
-    public string Frage => $"?hintergrund={Nr}&von={Von}&haupt={(Schirm.Haupt ? 1 : 0)}&bei={Erster}";
+    /// <summary>Sagt der Seite, dass sie Hintergrund ist und auf welchem Bildschirm. Kommt einer dazu oder fällt einer weg, ändert sich das für alle, und L.E.O. zieht mit um.</summary>
+    public string Frage => $"?hintergrund={Nr}&von={Von}";
     public Wert Stand => Wert.O(("nr", Nr), ("name", $"Bildschirm {Nr + 1}"), ("breite", Schirm.Ganz.B), ("hoehe", Schirm.Ganz.H), ("haupt", Schirm.Haupt));
     /// <summary>Von echten Bildpunkten in die Maße der Seite auf diesem Bildschirm.</summary>
     public (double X, double Y) Dort(double x, double y) => (Math.Round((x - Schirm.Ganz.X) / Schirm.Mal, 1), Math.Round((y - Schirm.Ganz.Y) / Schirm.Mal, 1));
@@ -26,13 +25,13 @@ public enum Verdeckung { Frei, Arbeitsflaeche, Ganz }
 public static class Wand
 {
     /// <summary>
-    /// Von links nach rechts, bei gleichem Anfang von oben nach unten. Gespiegelte Bildschirme zählen einmal. Genau einer ist der Hauptbildschirm, denn nur dort läuft L.E.O. selbst; meldet Windows keinen, ist es der, an dem der Nullpunkt liegt, sonst der erste.
+    /// Von links nach rechts, bei gleichem Anfang von oben nach unten. Gespiegelte Bildschirme zählen einmal. Genau einer ist der Hauptbildschirm; meldet Windows keinen, ist es der, an dem der Nullpunkt liegt, sonst der erste.
     /// </summary>
     public static List<Wandplatz> Ordne(IEnumerable<Bildflaeche> schirme)
     {
         var l = schirme.Where(s => s.Ganz is { B: > 0, H: > 0 }).OrderByDescending(s => s.Haupt).DistinctBy(s => s.Ganz).OrderBy(s => s.Ganz.X).ThenBy(s => s.Ganz.Y).ToList();
         var haupt = Math.Max(0, l.FindIndex(s => s.Haupt) is >= 0 and var h ? h : l.FindIndex(s => s.Ganz is { X: 0, Y: 0 }));
-        return [.. l.Select((s, i) => new Wandplatz(i, l.Count, s with { Haupt = i == haupt }, haupt))];
+        return [.. l.Select((s, i) => new Wandplatz(i, l.Count, s with { Haupt = i == haupt }))];
     }
 
     /// <summary>Lage im Fenster, in dem der Hintergrund hängt. Dessen Ursprung liegt links oben über allen Bildschirmen, nicht beim Hauptbildschirm.</summary>

@@ -1,5 +1,4 @@
 import AVFoundation
-import LeoFang
 import LeoKern
 import os
 
@@ -39,6 +38,7 @@ public final class Stimme {
         w.knoten = { [band] in band.knoten() }
         if let modell { lade(modell) }
         h.biete("stimme.sprich") { [self] a in
+            await werk.warte()
             try sprich(a.feld("id") ?? "", a["text"].alsText ?? "", tempo: a["tempo"].alsZahl ?? 1, hoehe: a["hoehe"].alsZahl ?? 1, stimme: a["sprecher"], sprache: Sprachen.kuerzel(a.feld("sprache") ?? "de"))
             return ["id": a["id"]]
         }
@@ -83,17 +83,10 @@ public final class Stimme {
         return (ton, Band.rate, -von.timeIntervalSinceNow)
     }
 
-    /// Für den Selbsttest: Geht der Ton hier überhaupt auf? Auf Rechnern ohne Tongerät bleibt der Start stehen, darum eigener Faden und Frist.
-    public nonisolated static func tonGehtAuf(_ sekunden: Double) async -> Bool {
-        let f = OSAllocatedUnfairLock(initialState: Bool?.none)
-        Thread.detachNewThread {
-            let m = AVAudioEngine()
-            var gut = false
-            _ = LeoFange { _ = m.mainMixerNode; m.prepare(); gut = (try? m.start()) != nil; m.stop() }
-            f.withLock { $0 = gut }
-        }
-        for _ in 0..<Int(sekunden * 20) { if let g = f.withLock({ $0 }) { return g }; try? await Task.sleep(for: .milliseconds(50)) }
-        return false
+    /// Für den Selbsttest: Geht der Ton hier überhaupt auf? Rechner ohne Lautsprecher antworten manchmal gar nicht.
+    public func tonGehtAuf(_ sekunden: Double) async -> Bool {
+        for _ in 0..<Int(sekunden * 20) where !werk.bereit { try? await Task.sleep(for: .milliseconds(50)) }
+        return werk.geht
     }
 
     // MARK: Befehle

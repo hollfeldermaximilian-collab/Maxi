@@ -16,6 +16,11 @@ final class Tonwerk {
     private var motor: AVAudioEngine?
     private var umbau: Task<Void, Never>?
     private var beobachter: [NSObjectProtocol] = []
+    /// Hat sich der Ton dieses Geräts schon einmal zügig geöffnet, und ging er dabei auch an?
+    private(set) var bereit = false, geht = false
+    private var stockt = false, wartende: [CheckedContinuation<Void, Never>] = []
+    /// Der Ton lässt sich jetzt benutzen.
+    var beiBereit: () -> Void = {}
     /// Quelle der Stimme. Jeder Neubau holt einen frischen Knoten am selben Band.
     var knoten: () -> AVAudioNode? = { nil }
     /// Das Mikrofon ist auf oder zu, mit Grund, wenn es nicht aufging.
@@ -27,15 +32,75 @@ final class Tonwerk {
             let m = n.object as AnyObject?
             MainActor.assumeIsolated { if let self, let eigen = self.motor, m === eigen { self.neuBald() } }
         })
+        probiere()
     }
 
-    static var mikrofonErlaubt: Bool { AVAudioApplication.shared.recordPermission == .granted }
+    /// Antwortet Apples Tondienst nicht, steht jeder Aufruf minutenlang still, und mit ihm die ganze App.
+    /// Darum öffnet den Ton zuerst ein eigener Faden. Der Motor kommt erst, wenn das zügig ging.
+    private func probiere() {
+        Thread.detachNewThread { [weak self] in
+            var pause = 5.0
+            while true {
+                let von = Date(), an = Self.oeffneEinmal()
+                if -von.timeIntervalSinceNow < Self.frist {
+                    Task { @MainActor [weak self] in self?.wirdBereit(an) }
+                    return
+                }
+                protokoll.error("Der Tondienst antwortet nicht, neuer Versuch in \(Int(pause)) s")
+                Thread.sleep(forTimeInterval: pause)
+                pause = min(60, pause * 2)
+            }
+        }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.frist))
+            guard let self, !self.bereit else { return }
+            self.stockt = true
+            self.lassWeiter()
+            self.beiMikrofon(false, "technik")
+        }
+    }
+    nonisolated private static let frist = 4.0
+    nonisolated private static func oeffneEinmal() -> Bool {
+        var gut = false
+        let grund = LeoFange {
+            let m = AVAudioEngine()
+            _ = m.mainMixerNode
+            m.prepare()
+            gut = (try? m.start()) != nil
+            m.stop()
+        }
+        return gut && grund == nil
+    }
+    private func wirdBereit(_ an: Bool) {
+        geht = an
+        bereit = true
+        stockt = false
+        Tongeraete.antwortet = true
+        lassWeiter()
+        beiMikrofon(false, nil)
+        beiBereit()
+    }
+    private func lassWeiter() {
+        let w = wartende
+        wartende = []
+        w.forEach { $0.resume() }
+    }
+    /// Kurz nach dem Start: wartet, bis der Ton da ist, höchstens bis zur Frist.
+    func warte() async {
+        guard !bereit, !stockt else { return }
+        await withCheckedContinuation { wartende.append($0) }
+    }
+
+    /// Gefragt wird die Kamera- und Mikrofonverwaltung des Systems. `AVAudioApplication` weiß dasselbe, fragt dafür aber den Tondienst, und der kann die App anhalten.
+    static var mikrofonrecht: AVAuthorizationStatus { AVCaptureDevice.authorizationStatus(for: .audio) }
+    static var mikrofonErlaubt: Bool { mikrofonrecht == .authorized }
     var laeuft: Bool { motor?.isRunning == true }
     var mikrofonOffen: Bool { laeuft && (lage == .lauschen || lage == .gespraech) }
 
     /// Baut den Motor für die neue Lage. Bleibt bei derselben Lage untätig.
     func stelle(_ neu: Lage) throws {
         if neu == lage, neu == .aus || motor?.isRunning == true { return }
+        guard neu == .aus || bereit else { throw LeoFehler.nichtDa("Der Ton dieses Geräts antwortet gerade nicht.") }
         umbau?.cancel()
         let warOffen = mikrofonOffen
         baueAb()
@@ -121,7 +186,10 @@ final class Tonwerk {
 }
 
 enum Tongeraete {
+    /// Vorher wird das Tonsystem gar nicht erst gefragt: Jede Frage könnte die App anhalten.
+    nonisolated(unsafe) static var antwortet = false
     private static func lies<T>(_ id: AudioObjectID, _ was: AudioObjectPropertySelector, _ wo: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, _ leer: T) -> T? {
+        guard antwortet else { return nil }
         var a = AudioObjectPropertyAddress(mSelector: was, mScope: wo, mElement: kAudioObjectPropertyElementMain), v = leer, n = UInt32(MemoryLayout<T>.size)
         return withUnsafeMutablePointer(to: &v) { AudioObjectGetPropertyData(id, &a, 0, nil, &n, $0) } == noErr ? v : nil
     }

@@ -55,17 +55,29 @@ internal sealed class Grossfenster : Form
         BackColor = Dunkel;
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
-        var s = Schirm.BeimZeiger();
+        var s = Schirm.Links();
         var f = s.Nutzbar;
         double b = Math.Min(1180, f.B), h = Math.Min(780, f.H);
         MinimumSize = s.Echt(new(0, 0, Math.Min(1000, f.B), Math.Min(640, f.H))).Size;
         Bounds = s.Echt(new(f.X + (f.B - b) / 2, f.Y + (f.H - h) / 2, b, h));
-        // Wie zuletzt, wenn dieser Platz noch auf einem Bildschirm liegt.
-        if (Orte.Merker.Text("gross")?.Split('|') is { Length: 5 } l && l[..4].Select(t => int.TryParse(t, CultureInfo.InvariantCulture, out var n) ? n : -99_999).ToArray() is var n && n.Min() > -99_999 && new Rectangle(n[0], n[1], n[2], n[3]) is var r && Screen.AllScreens.Any(x => Rectangle.Intersect(x.WorkingArea, r) is { Width: > 200, Height: > 200 }))
+        // Wie zuletzt, wenn dieser Platz auf dem linken Bildschirm liegt.
+        if (Orte.Merker.Text("gross")?.Split('|') is { Length: 5 } l && l[..4].Select(t => int.TryParse(t, CultureInfo.InvariantCulture, out var n) ? n : -99_999).ToArray() is var n && n.Min() > -99_999 && new Rectangle(n[0], n[1], n[2], n[3]) is var r)
         {
-            Bounds = r;
+            if (s.Hat(r)) Bounds = r;
             if (l[4] == "1") WindowState = FormWindowState.Maximized;
         }
+    }
+    /// <summary>Geht das Fenster neu auf, dann auf dem linken Bildschirm, auch wenn es zuletzt auf einen anderen gezogen war.</summary>
+    public void NachLinks()
+    {
+        var s = Schirm.Links();
+        if (s.Hat(WindowState == FormWindowState.Normal ? Bounds : RestoreBounds)) return;
+        var voll = WindowState == FormWindowState.Maximized;
+        WindowState = FormWindowState.Normal;
+        var f = s.Nutzbar;
+        double b = Math.Min(1180, f.B), h = Math.Min(780, f.H);
+        Bounds = s.Echt(new(f.X + (f.B - b) / 2, f.Y + (f.H - h) / 2, b, h));
+        if (voll) WindowState = FormWindowState.Maximized;
     }
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Win32.Titelfarbe(Handle, BackColor); }
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -121,10 +133,11 @@ internal sealed class Fenster : IDisposable
     /// <summary>Er bedient gerade und liegt dafür als flache Leiste oben.</summary>
     public bool Arbeitet => besuch?.Arbeit == true;
 
-    private string? daheim = Orte.Merker.Text("platz.schirm");
+    /// <summary>Wohin der Nutzer die kleine Form gezogen hat. Beim nächsten Start ist sie wieder links.</summary>
+    private string? daheim;
     private bool breit, liest;
     private Kleinform lage;
-    private Schirm schirm = Schirm.BeimZeiger();
+    private Schirm schirm = Schirm.Links();
     private Besuch? besuch;
     private int fahrt;
     /// <summary>Hält im großen Fenster das letzte Bild, solange die Seite zu Besuch ist.</summary>
@@ -135,7 +148,7 @@ internal sealed class Fenster : IDisposable
         (huelle, seite, Form) = (h, s, f);
         Versteckt = f == Gestalt.Klein && !Bleibt;
         Klein.BeiHingelegt = Hingelegt;
-        Gross.BeiSchliessen = () => { Zeige(Gestalt.Klein); if (!Bleibt) Besuche(Zurueck.Weg, Schirm.Bei(Klein.Bounds)); };
+        Gross.BeiSchliessen = () => { Zeige(Gestalt.Klein); if (!Bleibt) Besuche(Zurueck.Weg, Schirm.Links()); };
         // Er ist gerade zu Besuch, und jemand holt das große Fenster nach vorn: Dann gehört die Seite sofort dorthin.
         Gross.Activated += (_, _) => { if (besuch?.Zurueck == Zurueck.Gross && Form == Gestalt.Klein) Zeige(Gestalt.Gross); };
         Gross.SizeChanged += (_, _) => { if (Form == Gestalt.Gross) s.Sichtbar = Gross.WindowState != FormWindowState.Minimized; };
@@ -194,29 +207,29 @@ internal sealed class Fenster : IDisposable
     /// <summary>„Hey Leo“, Tastenkürzel oder Infobereich. Ist die Seite schon vor Augen, bleibt alles, wie es ist.</summary>
     public void Rufe()
     {
-        var s = Schirm.BeimZeiger();
+        var s = Schirm.Links();
         if (besuch is { } b)
         {
             b.Auftritt.Ruf(DateTime.UtcNow);
             huelle.Melde("fenster.besuch");
-            // Er war schon am Gehen, oder der Mauszeiger steht inzwischen auf einem anderen Bildschirm.
-            bool anderswo = !b.Arbeit && b.Schirm.Name != s.Name, ging = b.Geht;
-            (b.Schirm, b.Geht) = (b.Arbeit ? b.Schirm : s, false);
+            // Er war schon am Gehen, oder ein Bildschirm ist dazugekommen.
+            bool anderswo = b.Schirm.Name != s.Name, ging = b.Geht;
+            (b.Schirm, b.Geht) = (s, false);
             if (ging || anderswo) Erscheine(!anderswo);
             return;
         }
         if (Form == Gestalt.Gross && WirdGesehen) return;
-        if (Form == Gestalt.Klein && !Versteckt && schirm.Name == s.Name) return;
+        if (Form == Gestalt.Klein && !Versteckt) return;
         Besuche(Form == Gestalt.Gross ? Zurueck.Gross : Versteckt ? Zurueck.Weg : Zurueck.Platz, s);
     }
     /// <summary>Leo hat etwas zu sagen, etwa weil ein Wecker klingelt, und ist nicht zu sehen.</summary>
-    public void MeldeSich() { if (besuch is null && Form == Gestalt.Klein && Versteckt) Besuche(Zurueck.Weg, Schirm.BeimZeiger()); }
+    public void MeldeSich() { if (besuch is null && Form == Gestalt.Klein && Versteckt) Besuche(Zurueck.Weg, Schirm.Links()); }
 
     private void Arbeite(bool an)
     {
         if (!an) { if (besuch is { Arbeit: true, Geht: false }) Geh(); return; }
-        // Dort, wo gearbeitet wird, nicht wo die Maus steht.
-        var s = Fremdes.Vorn() is { } p && !Win32.IsIconic(p.F) ? Schirm.Bei(p.Rahmen) : Schirm.BeimZeiger();
+        // Auch wenn er auf einem anderen Bildschirm arbeitet, bleibt er links. Dort sieht man nur seinen Zeiger.
+        var s = Schirm.Links();
         if (besuch is not { } b) { Besuche(Form == Gestalt.Gross ? Zurueck.Gross : Versteckt ? Zurueck.Weg : Zurueck.Platz, s, true); return; }
         b.Auftritt.Ruf(DateTime.UtcNow);
         if (b is { Arbeit: true, Geht: false } && b.Schirm.Name == s.Name) return;
@@ -302,6 +315,7 @@ internal sealed class Fenster : IDisposable
         var auf = f == Gestalt.Gross && besuch is null && (neu || !Gross.Visible);
         EndeBesuch();
         Versteckt = false;
+        if (auf && !Gross.Visible) Gross.NachLinks();
         if (neu) huelle.Melde("fenster.form", Wert.O(("form", f == Gestalt.Klein ? "klein" : "gross")));
         Stelle(f);
         if (f == Gestalt.Gross) { NimmStandbild(); NachVorn(); if (auf) huelle.Melde("fenster.auf"); } else if (!neu) { seite.Sichtbar = true; Lege(); Blende(true); }
@@ -484,7 +498,7 @@ internal sealed class Fenster : IDisposable
         double x = Klein.Left / s.Mal + lage.KernX, y = Klein.Top / s.Mal + lage.KernY;
         Merke(Platz.Von(new(x, y, Kleinform.Kern, Kleinform.Kern), s.Nutzbar));
         if (besuch is { } b) b.Schirm = s;
-        if (besuch is null || besuch.Zurueck == Zurueck.Platz) { daheim = s.Name; Orte.Merker.Setze("platz.schirm", daheim); }
+        if (besuch is null || besuch.Zurueck == Zurueck.Platz) daheim = s.Name;
         // Der andere Bildschirm löst vielleicht anders auf, und die Sprechblase braucht Platz.
         Lege();
     }

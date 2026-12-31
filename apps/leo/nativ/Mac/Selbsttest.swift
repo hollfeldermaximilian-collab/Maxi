@@ -36,7 +36,7 @@ enum Selbsttest {
 
     private static var punkte: [Wert] = []
     /// Hinter jedem Punkt steht, wie lange der Lauf schon dauert. So ist zu sehen, wo es hängt.
-    private static let beginn = Date()
+    nonisolated private static let beginn = Date()
     /// - Parameter streng: Sonst ist ein schlechtes Ergebnis nur ein Hinweis („hinw“), kein Fehler.
     private static func punkt(_ name: String, _ gut: Bool, _ wert: Any? = nil, streng: Bool = true) {
         let w = wert.map { "\($0)" } ?? ""
@@ -49,8 +49,49 @@ enum Selbsttest {
     /// Alles außer der Rechenzeit der Stimme ist geprüft.
     private static var wesentliches = false
 
+    /// Steht der Hauptfaden still, steht die ganze App. Ein eigener Faden merkt das und schreibt auf, woran er hängt.
+    private static func bewache() {
+        let puls = Puls()
+        Thread.detachNewThread {
+            var gezeigt = 0
+            while gezeigt < 3 {
+                DispatchQueue.main.async { puls.schlag() }
+                Thread.sleep(forTimeInterval: 1)
+                guard puls.stille > 4 else { continue }
+                gezeigt += 1
+                print("steht   Hauptfaden seit \(Int(puls.stille)) s, nach \(Int(-beginn.timeIntervalSinceNow)) s Laufzeit")
+                for z in Self.kette() { print("steht   \(z)") }
+                fflush(stdout)
+                while puls.stille > 4 { Thread.sleep(forTimeInterval: 0.5) }
+                print("steht   läuft wieder, nach \(Int(-beginn.timeIntervalSinceNow)) s Laufzeit")
+                fflush(stdout)
+            }
+        }
+    }
+    nonisolated private static func kette() -> [String] {
+        let p = Process(), rohr = Pipe()
+        p.executableURL = URL(filePath: "/usr/bin/sample")
+        p.arguments = ["\(ProcessInfo.processInfo.processIdentifier)", "1", "-mayDie", "-file", "/dev/stdout"]
+        p.standardOutput = rohr
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return ["keine Messung"] }
+        let text = String(decoding: rohr.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let zeilen = text.split(separator: "\n").map(String.init)
+        guard let von = zeilen.firstIndex(where: { $0.contains("com.apple.main-thread") }) else { return ["keine Kette"] }
+        // Nur Namen von Aufrufen, keine Pfade.
+        let teil = zeilen[von...].prefix(60).map { z in String(z.trimmingCharacters(in: CharacterSet(charactersIn: " +!:|")).prefix(150)) }
+        return Array(teil)
+    }
+    private final class Puls: @unchecked Sendable {
+        private let sperre = NSLock()
+        private var zuletzt = Date()
+        func schlag() { sperre.withLock { zuletzt = Date() } }
+        var stille: Double { sperre.withLock { -zuletzt.timeIntervalSinceNow } }
+    }
+
     static func laufe(_ l: Leitung, _ s: Seite) {
         _ = beginn
+        bewache()
         // Was auch geschieht: Nach drei Minuten ist Schluss, auf langsamen Rechnern nach zehn. Hängen bleiben darf er auch dort nicht.
         Task {
             try? await Task.sleep(for: .seconds(langsam ? 600 : 180))
@@ -154,7 +195,7 @@ enum Selbsttest {
             wesentliches = true
 
             // Stimme
-            if await Stimme.tonGehtAuf(12) {
+            if await l.ion.stimme.tonGehtAuf(12) {
                 ereignisse = []
                 let los = Date()
                 _ = try? await l.ion.huelle.tu("stimme.sprich", ["id": "p1", "text": "Guten Morgen. Das ist eine Probe."])
@@ -354,7 +395,13 @@ enum Selbsttest {
 
     /// Der ganze Weg ohne Claude: Bild aus dem Netz, freistellen, Tiefe, Schwarm. Wie schnell und wie schön, ist hier ein Hinweis; ohne Grafikkern dauert es.
     private static func hologramm(_ l: Leitung, _ s: Seite, _ js: (String) async -> Any?) async {
-        let t = await js("return await new Promise(f=>{setTimeout(f,150000,'schlecht: nicht fertig geworden');dispatchEvent(new CustomEvent('ion:holoprobe',{detail:{name:'Eiffelturm',fertig:f}}))})") as? String ?? "keine Antwort"
+        var t = "keine Antwort"
+        // Kurz nach vielen Abrufen bittet Wikimedia um eine Pause. Dann liegt es nicht am Hologramm: warten und noch einmal.
+        for mal in 0..<3 {
+            if mal > 0 { try? await Task.sleep(for: .seconds(35)) }
+            t = await js("return await new Promise(f=>{setTimeout(f,150000,'schlecht: nicht fertig geworden');dispatchEvent(new CustomEvent('ion:holoprobe',{detail:{name:'Eiffelturm',fertig:f}}))})") as? String ?? "keine Antwort"
+            if !t.contains(" 0 Bilder") { break }
+        }
         punkt("Hologramm aus einem Bild aus dem Netz", t.hasPrefix("gut"), t, streng: false)
         try? await Task.sleep(for: .seconds(3))
         await bild(l, s, "hologramm")

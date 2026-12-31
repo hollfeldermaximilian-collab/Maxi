@@ -28,34 +28,48 @@ public enum Zeigen {
         if b > 0, h > 0 {
             let frei = innen(schirm, rand)
             // Etwas versetzt, damit der Pfeil einen Bogen macht und nicht wie ein Strich wirkt.
-            let y = klemme(ring.midY - h / 2 + 30, frei.minY, frei.maxY - h), x = klemme(ring.midX - b / 2 + 30, frei.minX, frei.maxX - b)
-            let plaetze = [CGRect(x: ring.maxX + abstand, y: y, width: b, height: h), CGRect(x: ring.minX - abstand - b, y: y, width: b, height: h), CGRect(x: x, y: ring.maxY + abstand, width: b, height: h), CGRect(x: x, y: ring.minY - abstand - h, width: b, height: h)]
-            if let platz = plaetze.firstIndex(where: { $0.minX >= frei.minX - 0.5 && $0.minY >= frei.minY - 0.5 && $0.maxX <= frei.maxX + 0.5 && $0.maxY <= frei.maxY + 0.5 }) {
+            // In kleinen Schritten mit festen Typen: Sonst rechnet der Übersetzer an diesen Zeilen, bis er aufgibt.
+            let breit = CGFloat(b), hoch = CGFloat(h), weg = CGFloat(abstand)
+            let y: CGFloat = klemme(ring.midY - hoch / 2 + 30, frei.minY, frei.maxY - hoch)
+            let x: CGFloat = klemme(ring.midX - breit / 2 + 30, frei.minX, frei.maxX - breit)
+            let rechts = CGRect(x: ring.maxX + weg, y: y, width: breit, height: hoch)
+            let links = CGRect(x: ring.minX - weg - breit, y: y, width: breit, height: hoch)
+            let unten = CGRect(x: x, y: ring.maxY + weg, width: breit, height: hoch)
+            let oben = CGRect(x: x, y: ring.minY - weg - hoch, width: breit, height: hoch)
+            let plaetze: [CGRect] = [rechts, links, unten, oben], platzda = frei.insetBy(dx: -0.5, dy: -0.5)
+            if let platz = plaetze.firstIndex(where: { platzda.contains($0) }) {
                 notiz = plaetze[platz]
                 pfeil = true
-                let seitlich = klemme(ring.midY, notiz.minY + h / 2, notiz.maxY - h / 4), oben = klemme(ring.midX, notiz.minX + b / 4, notiz.maxX - b / 4), spalt = 6.0
+                let seitlich: CGFloat = klemme(ring.midY, notiz.minY + hoch / 2, notiz.maxY - hoch / 4)
+                let quer: CGFloat = klemme(ring.midX, notiz.minX + breit / 4, notiz.maxX - breit / 4)
+                let spalt: CGFloat = 6
                 switch platz {
                 case 0: von = CGPoint(x: notiz.minX, y: seitlich)
                 case 1: von = CGPoint(x: notiz.maxX, y: seitlich)
-                case 2: von = CGPoint(x: oben, y: notiz.minY)
-                default: von = CGPoint(x: oben, y: notiz.maxY)
+                case 2: von = CGPoint(x: quer, y: notiz.minY)
+                default: von = CGPoint(x: quer, y: notiz.maxY)
                 }
                 if rund {
                     let dx = von.x - ring.midX, dy = von.y - ring.midY, l = max(1, (dx * dx + dy * dy).squareRoot()), r = ring.width / 2 + spalt
                     nach = CGPoint(x: ring.midX + dx / l * r, y: ring.midY + dy / l * r)
                 } else {
-                    let hoch = klemme(von.y, ring.minY + ring.height * 0.3, ring.maxY - ring.height * 0.3), quer = klemme(von.x, ring.minX + ring.width * 0.2, ring.maxX - ring.width * 0.2)
+                    let hoehe: CGFloat = klemme(von.y, ring.minY + ring.height * 0.3, ring.maxY - ring.height * 0.3)
+                    let stelle: CGFloat = klemme(von.x, ring.minX + ring.width * 0.2, ring.maxX - ring.width * 0.2)
                     switch platz {
-                    case 0: nach = CGPoint(x: ring.maxX + spalt, y: hoch)
-                    case 1: nach = CGPoint(x: ring.minX - spalt, y: hoch)
-                    case 2: nach = CGPoint(x: quer, y: ring.maxY + spalt)
-                    default: nach = CGPoint(x: quer, y: ring.minY - spalt)
+                    case 0: nach = CGPoint(x: ring.maxX + spalt, y: hoehe)
+                    case 1: nach = CGPoint(x: ring.minX - spalt, y: hoehe)
+                    case 2: nach = CGPoint(x: stelle, y: ring.maxY + spalt)
+                    default: nach = CGPoint(x: stelle, y: ring.minY - spalt)
                     }
                 }
                 // Der Bogen wölbt sich nach oben, wenn die Notiz daneben steht, sonst zur Seite.
                 let wx = nach.x - von.x, wy = nach.y - von.y, seite = platz == 0 || platz == 2 ? 0.24 : -0.24
                 bug = CGPoint(x: (von.x + nach.x) / 2 - wy * seite, y: (von.y + nach.y) / 2 + wx * seite)
-            } else { notiz = CGRect(x: klemme(ring.midX - b / 2, frei.minX, frei.maxX - b), y: klemme(ring.maxY - h - rand, frei.minY, frei.maxY - h), width: b, height: h) }
+            } else {
+                let nx: CGFloat = klemme(ring.midX - breit / 2, frei.minX, frei.maxX - breit)
+                let ny: CGFloat = klemme(ring.maxY - hoch - CGFloat(rand), frei.minY, frei.maxY - hoch)
+                notiz = CGRect(x: nx, y: ny, width: breit, height: hoch)
+            }
         }
         // Das X sitzt an der Notiz oben links. Auf dem Ziel selbst nähme es den Klick weg.
         let mit = b > 0 && h > 0, ecke = mit ? notiz.origin : CGPoint(x: ring.minX - knopf * 0.3, y: ring.minY - knopf * 0.3)
