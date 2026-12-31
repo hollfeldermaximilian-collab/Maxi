@@ -192,7 +192,7 @@ body[data-form=klein] #bilder{display:none}`}));
   const o=HOLO.jetzt,S=G.dran,mit=!ruhig&&o?.karte&&S?.ort&&S.art!=='flagge'&&G.R.some(r=>r.S===S&&!r.weg);G.nah+=((mit?1.2:1)-G.nah)*Math.min(1,dt*1.5);G.zu+=((mit?.3:0)-G.zu)*Math.min(1,dt*1.5);if(mit)G.ziel=S.ort;if(o?.karte&&!ruhig){HOLO.lupe=G.nah;if(G.ziel&&G.zu>.002){const d=((G.ziel[1]-o.ziel[1]+540)%360+360)%360-180;KERN.zielDreh=(o.ziel[1]+d*G.zu)*Math.PI/180;KERN.zielNeig=(o.ziel[0]+(G.ziel[0]-o.ziel[0])*G.zu)*Math.PI/180}}else HOLO.lupe=1}
 
  /* ---- Ablauf ---- */
- const bleibt=()=>{const j=HOLO.jetzt;return!!G.fuer&&(G.fuer===HOLO.baut||j?.form==='ding'&&(G.fuer===j.daten.name||G.fuer===`${j.daten.name}, ${j.daten.wunsch}`))};
+ const bleibt=()=>{const j=HOLO.jetzt;return!!G.fuer&&(G.fuer===HOLO.baut||FUEHRUNG.haelt(G.fuer)||j?.form==='ding'&&(G.fuer===j.daten.name||G.fuer===`${j.daten.name}, ${j.daten.wunsch}`))};
  const haelt=(z=zug)=>bleibt()||!!G.lang&&!z?.ich;
  const darf=()=>holoDarf()&&!dolmetsch&&!mitschrift&&!telefonat&&B.form!=='klein'&&!(innerWidth<1000&&'b'in B);
  const frei1=S=>{if(/^blob:/.test(S?.b?.src||'')&&S.b!==0)setTimeout(()=>URL.revokeObjectURL(S.b.src),4000)},fort=r=>{r.e.remove();frei1(r.S);r.g.remove();G.R.splice(G.R.indexOf(r),1);if(!G.R.length){fach.classList.remove('an');if(WK.art==='bild')seitenWeg()}};
