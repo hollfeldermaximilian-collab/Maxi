@@ -43,7 +43,7 @@ const verbinde=l=>{let a='';for(let t of l){t=t.trim();if(!t)continue;const x=a.
 
 /* ---- Das Ohr: ein Lauf, nie zwei ---- */
 let ohr=null,ohrGeht=null,ohrNach=0,ohrKurz=0,uhrO=0,marke={i:0,n:0,w:'',z:0},rufAn=false;
-const ohrSprache=()=>dolmetsch?LOKAL[dolmetsch.ab]:'de-DE',erkennung=()=>OHRAPP||!!SR&&!srSperr||eigenes()||diktatLauf();
+const ohrSprache=()=>dolmetsch?LOKAL[dolmetsch.ab]:LOKAL[HAKEN.ohr?.()]||'de-DE',erkennung=()=>OHRAPP||!!SR&&!srSperr||eigenes()||diktatLauf();
 /* Rufwort auf diesem Gerät: der Baustein im Browser (13-rufwort) oder die eigene App */
 const rufBau=()=>{try{return rufOhr.da()?rufOhr:null}catch{return null}},rufDa=()=>kannHuelle('ohr.modus')||!!rufBau();
 /* '' heißt zu, 'text' heißt verstehen, 'ruf' heißt: nur das Rufwort auf diesem Gerät */
