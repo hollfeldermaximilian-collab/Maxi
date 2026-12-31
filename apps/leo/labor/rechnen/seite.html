@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf-8><body><script type=module>
+const L=[];window.zeilen=L;const sag=o=>L.push(typeof o==='string'?o:JSON.stringify(o));
+const zahl=(was,v)=>{let k=0;for(let i=0;i<v.length;i++)if(!(v[i]-v[i]===0))k++;sag({seite:was,n:v.length,krumm:k})};
+const lauf=(wie,bild,n)=>new Promise(f=>{const w=new Worker('auge/arbeiter.js'+wie,{type:'module'}),t=setTimeout(()=>{sag('Zeit um '+wie);w.terminate();f()},150000);w.onerror=e=>{sag('Fehler '+e.message);clearTimeout(t);f()};
+ w.onmessage=({data:d})=>{if(d.art==='stand')return;if(d.art==='gestalt'){for(const k of['orte','farben','normalen'])zahl('angekommen '+k,d.g[k]);clearTimeout(t);w.terminate();return f()}const{g,schnitt,...r}=d;sag(r);if(d.art==='bereit'&&!w.los){w.los=1;w.postMessage({art:'bild',id:1,bild,n,kasten:null})}if(d.art==='fehler'||d.art==='unsauber'){clearTimeout(t);w.terminate();f()}};
+ w.postMessage({art:'laden',wo:new URL('auge/',location.href).href,lager:false})});
+let b;try{b=await fetch('foto.jpg').then(r=>r.blob());const i=await createImageBitmap(b);sag('Foto '+i.width+'x'+i.height)}catch(e){sag('kein Foto: '+e);const c=new OffscreenCanvas(500,700),x=c.getContext('2d');x.fillStyle='#9ec4e8';x.fillRect(0,0,500,700);x.fillStyle='#6b4a2f';x.beginPath();x.moveTo(250,60);x.lineTo(380,640);x.lineTo(120,640);x.fill();b=await c.convertToBlob({type:'image/png'})}
+sag('Grafik: '+(navigator.gpu?'ja':'nein'));
+for(const n of[384*384])for(const wie of['','?ohne']){sag('---- '+(wie||'wie in der App')+' '+n);await lauf(wie,b,n)}
+window.fertig=true;
+</script>
