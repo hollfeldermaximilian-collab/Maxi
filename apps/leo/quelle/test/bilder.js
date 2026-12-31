@@ -76,6 +76,13 @@ const T = {
     await neu(1440, 900, { netz: { boese: 1 } }); await frage('Was ist Sushi?', 'Sushi ist ein Gericht.', 5000); ok('Markup im Artikel wird nur Text', await da('Sushi') && (await pause(1200), await an(() => !self.geknackt && !document.querySelector('.bf script,.bf img[onerror],.bt b *,.bt span *,.bt small *') && /Max & Co/.test(sicht()[0].a.textContent))), await an(() => sicht()[0]?.a.innerHTML.slice(0, 400)));
     const u = await an(() => [...document.querySelectorAll('.bf a')].map(a => [a.href, a.target, a.rel]).join()); ok('Verweis führt nur zu Wikipedia', /^https:\/\/(de\.wikipedia|commons\.wikimedia)\.org\/.*_blank,noopener$/.test(u), u)
   },
+  /* die Aufnahmen, aus denen das Hologramm wird, in den Apps ohne Konnektoren */
+  async fund() {
+    const V = n => an(n => __ion.sieh('FUND').hilf.wiki(n).then(r => r.V.map(v => v.titel)), n), kat = L => L.filter(t => /^Eiffelturm \d+$/.test(t)).length;
+    await neu(1440, 900, { netz: { kategorie: 40 } }); let L = await V('eiffelturm'); ok('klein geschrieben: neun Aufnahmen, zuerst das Bild des Artikels', L.length === 9 && L[0] === 'Eiffelturm', L.join(' | ')); ok('nichts, was anders heißt', !L.some(t => /Beifang/.test(t)), L.join(' | ')); L = await V('Eiffelturm'); ok('Suche und Kategorie gemischt', L.some(t => /Ansicht/.test(t)) && kat(L) > 3, L.join(' | '));
+    await neu(1440, 900, { netz: { kategorie: 40, vollesuche: 1 } }); L = await V('Eiffelturm'); ok('Suche überlastet: die Kategorie genügt', L.length === 9 && kat(L) === 8, L.join(' | '));
+    await neu(1440, 900, { netz: { vollesuche: 1 } }); L = await V('Eiffelturm'); ok('ohne Kategorie bleibt das Bild des Artikels', L.length >= 1 && L[0] === 'Eiffelturm', L.join(' | '))
+  },
   /* auf jedem Gerät an derselben Stelle: im Feld zum Thema */
   async platz() {
     for (const [w, h] of [[1024, 700], [1920, 1080], [900, 700]]) { await neu(w, h); await frage('Erzähl mir etwas über Deutschland', 'Deutschland liegt in Europa.', 12000); ok(`${w}×${h}: Bild da`, await warte(() => sicht().length)); await warte(() => gezeigt().length >= 2, 0, 9000); await pause(1500); await bild(`platz-${w}`); const s = await stoesst(); ok(`${w}×${h}: stößt nirgends an`, !s, s) }

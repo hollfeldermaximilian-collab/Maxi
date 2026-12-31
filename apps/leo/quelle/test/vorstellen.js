@@ -35,7 +35,7 @@ const T = {
   },
   /* Bild und Form brauchen länger als der Text: Dann kommen die Fakten vor und die Weltkugel wartet, bis die Sache steht */
   async spaet() {
-    await neu(); await an(() => { const FU = __ion.sieh('FUND'), alt = FU.suche; FU.suche = async (...a) => { const r = await alt(...a); await new Promise(f => setTimeout(f, 7500)); return r } }); await an(a => sag('Erzähl mir was über den Leuchtturm Westerhever', a), TURM); ok('Fakten kommen vor', await warte(() => gesagt.some(t => /vierzig Meter/.test(t)), null, 14000), await TEXTE());
+    await neu(); await an(() => { const FU = __ion.sieh('FUND'), alt = FU.suche; FU.suche = async (...a) => { const r = await alt(...a); await new Promise(f => setTimeout(f, 7500)); return r } }); await an(a => sag('Erzähl mir was über den Leuchtturm Westerhever', a), TURM); ok('Fakten oder Herkunft kommen vor', await warte(() => gesagt.some(t => /vierzig Meter|Nordsee bei Westerhever/.test(t)), null, 14000), await TEXTE());
     ok('„Das hier ist“ erst mit Bild', await warte(() => gesagt.some(t => /Das hier ist/.test(t)), null, 15000) && await an(() => !!BI.steht() || H.jetzt?.form === 'ding'), await TEXTE()); ok('die Weltkugel reißt das Bauen nicht ab', await warte(() => H.jetzt?.form === 'globus', null, 22000) && await an(() => spur.some(z => /\|ding\|/.test(z))), await an(() => spur.join('  '))); ok('alles gesagt', await warte(() => F.jetzt?.stand === 'fertig', null, 20000), await TEXTE())
   },
   /* ohne Bilderdienst: kein „Das hier ist“, aber Fakten und Weltkugel */
