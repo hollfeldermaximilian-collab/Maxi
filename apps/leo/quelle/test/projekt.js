@@ -19,7 +19,7 @@ async function neu(o = {}) {
 }
 /* Claude spielt seine Werkzeuge der Reihe nach ab und sagt dann diesen Satz */
 const claude = (schritte, satz) => an(([l, s]) => { self.folge = l; self.folgeErgebnis = []; self.antwort = s }, [schritte, satz]);
-const gesagtHat = (re, ms) => warte(r => new RegExp(r, 'iu').test(gesagt.join(' ') + ' ' + chatT()), re.source, ms), sage = s => an(s => bordT(s), s), datei = d => an(d => projekt.dateien[d], d), bild = async n => process.env.BILD && p.screenshot({ path: path.join(process.env.BILD, n + '.png') });
+const gesagtHat = (re, ms) => warte(r => new RegExp(r, 'iu').test(gesagt.join(' ') + ' ' + chatT()), re.source, ms), sage = s => an(s => bordT(s), s), datei = d => an(d => projekt.dateien[d], d), bild = async n => process.env.BILD && (await pause(1600), p.screenshot({ path: path.join(process.env.BILD, n + '.png') }));
 async function vorschlag(satz = 'Behebe den Fehler im Code, der Rabatt ist zu hoch') { await claude([['projekt_lesen', { datei: 'src/preis.js' }], ['projekt_aendern', { aenderungen: HEIL }]], 'ANTWORT: Der Rabatt wurde zweimal abgezogen. Mein Vorschlag zieht ihn einmal ab.'); const r = await sage(satz); ok('der Vorschlag kommt', await warte(() => !!W.vorschlag && dlg()?.projekt), r); return r }
 
 const T = {
