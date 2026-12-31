@@ -61,6 +61,11 @@ internal static class Dialoge
         if (t.ShowDialog() != DialogResult.OK) throw LeoFehler.Abgebrochen;
         Dateien.Schreibe(t.FileName, daten);
     }
+    public static string Ordner(string satz)
+    {
+        using var t = new FolderBrowserDialog { Description = satz, UseDescriptionForTitle = true, ShowNewFolderButton = false, AddToRecent = false };
+        return t.ShowDialog() == DialogResult.OK ? t.SelectedPath : throw LeoFehler.Abgebrochen;
+    }
     /// <param name="filter">Etwa <c>Musik|*.mp3;*.wav</c>.</param>
     public static string Waehle(string filter, string satz)
     {

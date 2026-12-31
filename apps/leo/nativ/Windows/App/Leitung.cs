@@ -73,6 +73,7 @@ internal sealed class Leitung : ApplicationContext
         Auftaktlied.Biete(h);
         _ = new Programmdienst(h);
         _ = new Dateidienst(h);
+        _ = new Projektdienst(h);
         var musik = new Musikdienst(h);
         var rechner = new Rechnerdienst(h);
         dienste.AddRange([musik, rechner]);

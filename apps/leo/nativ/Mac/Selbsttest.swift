@@ -28,7 +28,7 @@ enum Selbsttest {
 
     /// Sperrt alles, was außerhalb dieses Programms etwas bewirkt.
     static func sperre(_ h: Huelle) {
-        for n in h.kann where ["telefon.", "nachricht.", "mail.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "kurzbefehl.", "anmeldung.", "musik.tu", "system.lautstaerke", "verstand.senden", "verstand.einrichten"].contains(where: n.hasPrefix) {
+        for n in h.kann where ["telefon.", "nachricht.", "mail.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "projekt.", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "kurzbefehl.", "anmeldung.", "musik.tu", "system.lautstaerke", "verstand.senden", "verstand.einrichten"].contains(where: n.hasPrefix) {
             h.biete(n) { _ in throw LeoFehler.nichtErlaubt("Im Selbsttest gesperrt.") }
         }
         h.biete("verstand.vorwaermen") { _ in [:] }
@@ -126,7 +126,7 @@ enum Selbsttest {
 
             // Brücke
             let kann = (await js("return [...__ionHuelle.kann]") as? [String]) ?? []
-            let soll = ["ablage.setze", "adresse.oeffnen", "anmeldung.start", "auftakt.lied", "bildschirm.sehen", "bildschirm.vorne", "datei.binaer", "datei.oeffnen", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ort.lesen", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "papier.lesen", "programm.fenster", "programm.offen", "programm.oeffnen", "programm.schliessen", "programm.vorn", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"]
+            let soll = ["ablage.setze", "adresse.oeffnen", "anmeldung.start", "auftakt.lied", "bildschirm.sehen", "bildschirm.vorne", "datei.binaer", "datei.oeffnen", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ort.lesen", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "papier.lesen", "programm.fenster", "programm.offen", "programm.oeffnen", "programm.schliessen", "programm.vorn", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"]
             punkt("Alle Aufrufe der Absprachen sind da", soll.allSatisfy(kann.contains), soll.filter { !kann.contains($0) }.joined(separator: " "))
             punkt("Aufruf und Antwort", (await js("const s=await __ionHuelle.tu('system.stand');return typeof s.netz==='string'&&Array.isArray(s.kopfhoerer)")) as? Bool == true)
             punkt("Unbekanntes wird abgelehnt", (await js("try{await __ionHuelle.tu('gibt.es.nicht');return 'nein'}catch(e){return e.message}") as? String)?.hasPrefix("nicht_da|") == true)
@@ -255,7 +255,9 @@ enum Selbsttest {
         let hole = "const r=await fetch('klang/auftakt.mp3');if(!r.ok)return 'keins';const b=await new OfflineAudioContext(2,1,44100).decodeAudioData(await r.arrayBuffer());return b.duration>1?'da':'leer'"
         let ohne = await js(hole) as? String
         punkt("Ohne Auftaktlied sagt er es, und alles läuft weiter", ohne == "keins", ohne)
-        do { try Auftaktlied.uebernimm(ordner.appending(path: "stimme.wav")) } catch { punkt("Auftaktlied übernehmen", false, LeoFehler.aus(error).satz) }
+        let probe = ordner.appending(path: "stimme.wav")
+        // Wie in der App abseits vom Hauptfaden: Ohne Lautsprecher antwortet das Tonsystem erst nach zwei Minuten.
+        do { try await Task.detached(priority: .userInitiated) { try Auftaktlied.uebernimm(probe) }.value } catch { punkt("Auftaktlied übernehmen", false, LeoFehler.aus(error).satz) }
         let mit = await js(hole) as? String, stand = try? await l.ion.huelle.tu("auftakt.lied")
         punkt("Gewähltes Auftaktlied kommt bei der Seite an", mit == "da" && stand?["eigenes"].alsJa == true, mit)
         _ = try? await l.ion.huelle.tu("auftakt.lied", ["tun": "weg"])
