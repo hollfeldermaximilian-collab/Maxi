@@ -2,6 +2,24 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
+      "Ical.Net": {
+        "type": "Direct",
+        "requested": "[5.2.4, 5.2.4]",
+        "resolved": "5.2.4",
+        "contentHash": "KpXaIEqe4TntybCRoa0TSwkXJu7kgnFsLRj3lKSaYLYRQuos1ujyzaS0Opk7g5QZKM1Igi/2h84+FBhbmGgNeg==",
+        "dependencies": {
+          "NodaTime": "3.2.2"
+        }
+      },
+      "MailKit": {
+        "type": "Direct",
+        "requested": "[5.2.1, 5.2.1]",
+        "resolved": "5.2.1",
+        "contentHash": "z9+SvfkJUUMVZLJNZAFcNX/LXmaVpTui96o0CqNS+4oIh+hU0jlZMqLxpMxoAwwcrYYA6iWZNAmY7ZcAHbY6bQ==",
+        "dependencies": {
+          "MimeKit.Core": "5.2.1"
+        }
+      },
       "Microsoft.ML.OnnxRuntime.Managed": {
         "type": "Direct",
         "requested": "[1.28.0, 1.28.0]",
@@ -27,6 +45,16 @@
           "org.k2fsa.sherpa.onnx.runtime.win-x64": "2.0.4",
           "org.k2fsa.sherpa.onnx.runtime.win-x86": "2.0.4"
         }
+      },
+      "MimeKit.Core": {
+        "type": "Transitive",
+        "resolved": "5.2.1",
+        "contentHash": "iMtY/O8Y68iLcd7zLmdMDyB/KVzzBpqbkWR9n65j5SykDRZG5zGt+iHDREuIw4wjLgGDauA1N3n9WDN23rlVVQ=="
+      },
+      "NodaTime": {
+        "type": "Transitive",
+        "resolved": "3.2.2",
+        "contentHash": "dmju5W0UYC3QP/UJM0juKAZkH0HSDMp0gH91A0+mT9M0kgyM2Jm67hUZPl/WRQLq8Lijjqmdk8kyAViWFWM7dA=="
       },
       "org.k2fsa.sherpa.onnx.runtime.android-arm64": {
         "type": "Transitive",

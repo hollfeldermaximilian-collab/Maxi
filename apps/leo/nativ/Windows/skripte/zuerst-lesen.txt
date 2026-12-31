@@ -20,6 +20,12 @@ L.E.O. lädt nichts von selbst nach.
 Dich stumm schalten: auf „Stumm“ klicken oder aus jedem Programm heraus Strg + Alt + Umschalt + Leertaste. L.E.O. hört dann nichts mehr, bis
 du es aufhebst. „Stumm“ steht auch im Infobereich neben der Uhr. L.E.O. selbst redet weiter, „Stopp“ unterbricht ihn.
 
+Kalender: „Verbinde meinen Kalender“ sagen und in das Fenster die private Adresse (iCal-Format) aus den Einstellungen von Google Kalender
+oder den ICS-Link aus Outlook einfügen. L.E.O. liest dann deine Termine mit, ändern kann es darin nichts. „Trenne den Kalender“ löscht die Adresse.
+
+Mails: „Verbinde mein Postfach“ sagen und Adresse und Kennwort in das Fenster eintragen. Gmail und iCloud verlangen dafür ein App-Passwort, bei
+GMX und WEB.DE muss IMAP eingeschaltet sein. Wo das geht, steht im Fenster. Gesendet wird erst nach deinem Ja. Outlook-Postfächer gehen nicht.
+
 Auf jedem Bildschirm läuft hinter den Symbolen ein eigenes bewegtes Motiv. „Wechsle den Hintergrund“ tauscht die Motive, „Hintergrund aus“
 schaltet sie ab, dann ist dein eigenes Bild wieder da. Beides steht auch in den Einstellungen.
 

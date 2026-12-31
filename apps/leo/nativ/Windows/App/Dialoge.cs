@@ -46,10 +46,10 @@ internal static class Dialoge
         return f.ShowDialog() == DialogResult.OK;
     }
     /// <summary>Fragt nach einem Geheimnis. Was getippt wird, bleibt verdeckt und kommt nie in die Seite.</summary>
-    public static string? Geheim(string titel, string text)
+    public static string? Geheim(string titel, string text, string muster = "sk-ant-…", int laenge = 400)
     {
         using var f = Blatt(titel, text, out var p);
-        var e = new TextBox { UseSystemPasswordChar = true, Width = f.LogicalToDeviceUnits(440), PlaceholderText = "sk-ant-…", MaxLength = 400 };
+        var e = new TextBox { UseSystemPasswordChar = true, Width = f.LogicalToDeviceUnits(440), PlaceholderText = muster, MaxLength = laenge };
         p.Controls.Add(e);
         Leiste(f, p, Knopf("Sichern", DialogResult.OK), Knopf("Abbrechen", DialogResult.Cancel));
         f.ActiveControl = e;
@@ -57,6 +57,25 @@ internal static class Dialoge
         var t = e.Text.Trim();
         e.Clear();
         return ok && t.Length > 0 ? t : null;
+    }
+    /// <summary>Fragt nach dem Zugang zu einem Postfach. Das Kennwort bleibt verdeckt und kommt nie in die Seite.</summary>
+    public static (string Adresse, string Kennwort, string Server)? Zugang(string titel, string text, string adresse, string server)
+    {
+        using var f = Blatt(titel, text, out var p);
+        TextBox feld(string name, string inhalt, string muster, bool verdeckt = false)
+        {
+            p.Controls.Add(new Label { Text = name, AutoSize = true, Margin = new(0, 8, 0, 2), UseMnemonic = false });
+            var e = new TextBox { Text = inhalt, UseSystemPasswordChar = verdeckt, Width = f.LogicalToDeviceUnits(440), PlaceholderText = muster, MaxLength = 400, AccessibleName = name };
+            p.Controls.Add(e);
+            return e;
+        }
+        var (a, k, s) = (feld("Mailadresse", adresse, "name@beispiel.de"), feld("Kennwort", "", "", true), feld("Mailserver, meist nicht nötig", server, "imap.beispiel.de"));
+        Leiste(f, p, Knopf("Verbinden", DialogResult.OK), Knopf("Abbrechen", DialogResult.Cancel));
+        f.ActiveControl = adresse.Length == 0 ? a : k;
+        var ok = f.ShowDialog() == DialogResult.OK;
+        var e = (a.Text.Trim(), k.Text, s.Text.Trim());
+        k.Clear();
+        return ok && e.Item1.Length > 0 && e.Text.Length > 0 ? e : null;
     }
     /// <summary>Speichert dort, wo der Nutzer es möchte.</summary>
     public static void Sichere(string name, byte[] daten)

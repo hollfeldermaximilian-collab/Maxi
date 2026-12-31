@@ -12,7 +12,7 @@ const HELFER=(()=>{
  const kurzT=(t,n=60)=>{t=String(t).trim();return t.length>n?t.slice(0,n).replace(/\s\S*$/,'')+' …':t};
 
  /* ---- Späher ---- */
- const POSTWO={app:'Mail',gmail:'Gmail',ms:'Outlook'},KALQ={app:'Kalender',google:'Google Kalender',ms:'Outlook',apple:'Apple Kalender'};
+ const POSTWO={app:PCPOST?'Postfach':'Mail',gmail:'Gmail',ms:'Outlook'},KALQ={app:'Kalender',pc:'Kalender',google:'Google Kalender',ms:'Outlook',apple:'Apple Kalender'};
  async function sammle(still){const J=jetzt(),T=tagNull(),W=[],D=[],N=[],F=[],w=(k,name,n,text,satz,quelle,stand)=>W.push({k,name,n,text:text??String(n),satz,quelle,stand:+(stand||J)});
   if(!still)await binnen(kalLaden(),2500);
   const L=lage(),R=rechnungen(),termine=eintraege(T,plusTage(T,1)).filter(e=>e.art==='Termin').length,spaet=L.filter(e=>e.t<0),offen=offene().filter(a=>!/^einkauf$/i.test(a.projekt||'')).length,summe=R.reduce((a,[,f])=>a+(+f.betrag||0),0);

@@ -10,5 +10,9 @@
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="[2.0.4]" />
     <!-- Nur die Anbindung: onnxruntime 1.28 selbst liegt schon im Paket von sherpa-onnx, und zwei Fassungen vertragen sich nicht. -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="[1.28.0]" />
+    <!-- Kalenderadressen lesen (iCalendar, MIT-Lizenz): Serien, Ausnahmen und Zeitzonen. -->
+    <PackageReference Include="Ical.Net" Version="[5.2.4]" />
+    <!-- Das Postfach: IMAP und SMTP (MIT-Lizenz). -->
+    <PackageReference Include="MailKit" Version="[5.2.1]" />
   </ItemGroup>
 </Project>

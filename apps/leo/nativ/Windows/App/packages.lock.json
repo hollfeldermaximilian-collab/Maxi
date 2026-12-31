@@ -35,6 +35,22 @@
         "resolved": "10.0.0",
         "contentHash": "qy6C3gQRTrfhFfuiIYU1jNwWfFdJpBVo1BARW7jgMm1zTEm3LRzLLyOLJGaAuKE+nZCGkEP71y4rj9NWjqLGdQ=="
       },
+      "Ical.Net": {
+        "type": "Transitive",
+        "resolved": "5.2.4",
+        "contentHash": "KpXaIEqe4TntybCRoa0TSwkXJu7kgnFsLRj3lKSaYLYRQuos1ujyzaS0Opk7g5QZKM1Igi/2h84+FBhbmGgNeg==",
+        "dependencies": {
+          "NodaTime": "3.2.2"
+        }
+      },
+      "MailKit": {
+        "type": "Transitive",
+        "resolved": "5.2.1",
+        "contentHash": "z9+SvfkJUUMVZLJNZAFcNX/LXmaVpTui96o0CqNS+4oIh+hU0jlZMqLxpMxoAwwcrYYA6iWZNAmY7ZcAHbY6bQ==",
+        "dependencies": {
+          "MimeKit.Core": "5.2.1"
+        }
+      },
       "Microsoft.ML.OnnxRuntime.Managed": {
         "type": "Transitive",
         "resolved": "1.28.0",
@@ -43,10 +59,20 @@
           "System.Numerics.Tensors": "9.0.0"
         }
       },
+      "MimeKit.Core": {
+        "type": "Transitive",
+        "resolved": "5.2.1",
+        "contentHash": "iMtY/O8Y68iLcd7zLmdMDyB/KVzzBpqbkWR9n65j5SykDRZG5zGt+iHDREuIw4wjLgGDauA1N3n9WDN23rlVVQ=="
+      },
       "NAudio.Core": {
         "type": "Transitive",
         "resolved": "2.2.1",
         "contentHash": "GgkdP6K/7FqXFo7uHvoqGZTJvW4z8g2IffhOO4JHaLzKCdDOUEzVKtveoZkCuUX8eV2HAINqi7VFqlFndrnz/g=="
+      },
+      "NodaTime": {
+        "type": "Transitive",
+        "resolved": "3.2.2",
+        "contentHash": "dmju5W0UYC3QP/UJM0juKAZkH0HSDMp0gH91A0+mT9M0kgyM2Jm67hUZPl/WRQLq8Lijjqmdk8kyAViWFWM7dA=="
       },
       "org.k2fsa.sherpa.onnx": {
         "type": "Transitive",
@@ -117,6 +143,8 @@
       "leo.kern": {
         "type": "Project",
         "dependencies": {
+          "Ical.Net": "[5.2.4, 5.2.4]",
+          "MailKit": "[5.2.1, 5.2.1]",
           "Microsoft.ML.OnnxRuntime.Managed": "[1.28.0, 1.28.0]",
           "org.k2fsa.sherpa.onnx": "[2.0.4, 2.0.4]"
         }

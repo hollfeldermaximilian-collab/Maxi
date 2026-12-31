@@ -508,4 +508,11 @@ final class NachrichtentextTests: XCTestCase {
         XCTAssertEqual(Nachrichtentext.lesbar(nil, hex), "Bis morgen"); XCTAssertEqual(Nachrichtentext.lesbar("", hex), "Bis morgen"); XCTAssertEqual(Nachrichtentext.lesbar("Alt", hex), "Alt")
         XCTAssertEqual(Nachrichtentext.lesbar("\u{FFFC}", ""), "(Bild oder Anhang)"); XCTAssertEqual(Nachrichtentext.lesbar("\u{FFFC}Schau mal", nil), "Schau mal"); XCTAssertEqual(Nachrichtentext.lesbar(nil, nil), "(Bild oder Anhang)")
     }
+
+    func testLinkZurBesprechung() {
+        XCTAssertNil(Treffpunkt.link(nil, "", "Raum 3"))
+        XCTAssertEqual(Treffpunkt.link(nil, "Raum 3", "Jetzt teilnehmen<https://teams.microsoft.com/l/meetup-join/19%3ameeting_x/0?context=%7b%7d>"), "https://teams.microsoft.com/l/meetup-join/19%3ameeting_x/0?context=%7b%7d")
+        XCTAssertEqual(Treffpunkt.link("https://eu01web.zoom.us/j/123?pwd=a.1."), "https://eu01web.zoom.us/j/123?pwd=a.1")
+        for u in ["https://teams.microsoft.com.boese.example/l", "https://boese.example/zoom.us/j/1", "http://zoom.us/j/1", "https://nichtzoom.us/j/1", "https://zoom.us@boese.example/j/1"] { XCTAssertNil(Treffpunkt.link(u), u) }
+    }
 }

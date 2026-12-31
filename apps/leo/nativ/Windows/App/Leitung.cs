@@ -54,6 +54,8 @@ internal sealed class Leitung : ApplicationContext
         mitteiler = new(h) { Sichtbar = () => Fenster?.WirdGesehen == true };
         Freigaben.Nimm("mitteilungen", mitteiler.Stand, () => { if (mitteiler.Stand() == "abgelehnt") Freigaben.Oeffne("mitteilungen"); return Task.FromResult(mitteiler.Stand()); });
         _ = new Wetterdienst(h, Freigaben);
+        Kalenderdienst.Biete(h);
+        Postdienst.Biete(h);
         var boerse = new Boerse();
         h.Biete("boerse.lesen", a => boerse.Lies(a["pfad"].Wort));
         dienste.Add(new Systemdienst(h));

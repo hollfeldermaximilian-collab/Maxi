@@ -125,11 +125,11 @@ internal static class Selbsttest
         // ---- Brücke
         string[] kann = [.. ((await js("return [...__ionHuelle.kann]")).Elemente ?? []).Select(w => w.Text ?? "")];
         string[] soll = ["datei.auswahl", "datei.doppelte", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.alles", "ablage.lies", "ablage.loesche", "ablage.setze", "ablage.uebernimm", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.sichern", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "fenster.zieh", "freigabe.frage", "freigabe.oeffne", "freigabe.stand", "hintergrund",
-            "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "rechner.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab",
+            "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "kalender.lesen", "kalender.stand", "kalender.trennen", "kalender.verbinden", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mail.stand", "mail.trennen", "mail.verbinden", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "rechner.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab",
             "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck",
             "stimme.sprich", "system.lautstaerke", "system.stand", "takt.warte", "telefon.anrufen", "ton.geraete", "ton.regle", "ton.programme", "ton.waehle", "verstand.senden", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"];
         Punkt("Alle Aufrufe der Absprachen sind da", soll.All(kann.Contains), string.Join(' ', soll.Except(kann)));
-        string[] nicht = ["kalender.lesen", "kontakte.suchen", "mail.lesen", "nachricht.lesen", "kurzbefehl.starten", "telefon.auflegen"];
+        string[] nicht = ["kalender.eintragen", "kontakte.suchen", "nachricht.lesen", "kurzbefehl.starten", "telefon.auflegen"];
         Punkt("Was Windows nicht hergibt, wird nicht angeboten", !nicht.Any(kann.Contains), string.Join(' ', nicht.Intersect(kann)));
         Punkt("Aufruf und Antwort", (await js("const s=await __ionHuelle.tu('system.stand');return typeof s.netz==='string'&&Array.isArray(s.kopfhoerer)")).Ja == true);
         Punkt("Unbekanntes wird abgelehnt", (await js("try{await __ionHuelle.tu('gibt.es.nicht');return 'nein'}catch(e){return e.message}")).Text?.StartsWith("nicht_da|", StringComparison.Ordinal) == true);
@@ -142,6 +142,8 @@ internal static class Selbsttest
         var roh = await File.ReadAllBytesAsync(Path.Combine(Orte.Eigene, "probe.geheim"));
         Punkt("Geheimes liegt verschlüsselt und kommt zurück", Schluesselbund.Text("probe") == "Grüße 😀" && !System.Text.Encoding.UTF8.GetString(roh).Contains("Gr"));
         Schluesselbund.Setze("probe", null);
+        await Kalender(s, js);
+        await Post(js);
         await Dateien();
         await Leistung(js);
 
@@ -373,6 +375,58 @@ internal static class Selbsttest
         int gut = 0, alle = 0;
         for (var y = 3; y < b.Height; y += 9) for (var x = 3; x < b.Width; x += 9) { alle++; if (f(x, y)) gut++; }
         return (double)gut / alle;
+    }
+
+    /// <summary>Wartet auf ein Eingabefenster der App, legt ein Bild davon ab, füllt die Felder aus und bestätigt.</summary>
+    private static System.Windows.Forms.Timer Fuelle(string bild, Action<TextBox[]> tu)
+    {
+        static IEnumerable<Control> alle(Control c) => c.Controls.Cast<Control>().SelectMany(x => alle(x).Prepend(x));
+        var uhr = new System.Windows.Forms.Timer { Interval = 400 };
+        uhr.Tick += (_, _) =>
+        {
+            foreach (var f in Application.OpenForms.Cast<Form>().ToArray())
+                if (alle(f).OfType<TextBox>().ToArray() is { Length: > 0 } felder && f.AcceptButton is Button ja)
+                {
+                    uhr.Stop();
+                    using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new(Point.Empty, f.Size)); Lege(bild, b); }
+                    tu(felder);
+                    ja.PerformClick();
+                    return;
+                }
+        };
+        uhr.Start();
+        return uhr;
+    }
+
+    /// <summary>Das Fenster für das Postfach. Kein echtes Konto: Den Server dafür gibt es nicht, also darf auch nichts gespeichert werden.</summary>
+    private static async Task Post(Func<string, Task<Wert>> js)
+    {
+        var verdeckt = "";
+        using var uhr = Fuelle("post-fenster", f => { verdeckt = string.Join("", f.Select(e => e.UseSystemPasswordChar ? "x" : "-")); (f[0].Text, f[1].Text, f[2].Text) = ("probe@beispiel.example", "geheim-probe", "gibtesnicht.invalid"); });
+        var t = (await js("try{return JSON.stringify(await __ionHuelle.tu('mail.verbinden',{adresse:'aus@der.seite',kennwort:'x'}))}catch(e){return e.message}")).Text ?? "";
+        Punkt("Nur das Kennwort ist verdeckt", verdeckt == "-x-", verdeckt);
+        Punkt("Unbekannter Mailserver: klarer Satz, nichts gespeichert", t.Contains("finde ich nicht") && !t.Contains("geheim") && !File.Exists(Path.Combine(Orte.Eigene, "post.geheim")), t);
+        Punkt("Ohne Postfach keine Mails", (await js("try{await __ionHuelle.tu('mail.lesen',{});return 'gelesen'}catch(e){return e.message}")).Text?.StartsWith("nicht_da|", StringComparison.Ordinal) == true);
+    }
+
+    /// <summary>Der ganze Weg mit einem echten, öffentlichen Kalender (Feiertage von Google): verdecktes Feld, Ablage, Netz, Termine, Trennen.</summary>
+    private static async Task Kalender(Seite s, Func<string, Task<Wert>> js)
+    {
+        var (verdeckt, geheim) = (false, Path.Combine(Orte.Eigene, "kalender.geheim"));
+        using var uhr = Fuelle("kalender-fenster", f => { verdeckt = f[0].UseSystemPasswordChar; f[0].Text = "https://calendar.google.com/calendar/ical/de.german%23holiday%40group.v.calendar.google.com/public/basic.ics"; });
+        var name = (await js("try{return (await __ionHuelle.tu('kalender.verbinden',{adresse:'https://aus.der.seite.invalid/x.ics'})).name}catch(e){return 'Fehler: '+e.message}")).Text ?? "";
+        uhr.Stop();
+        Punkt("Das Feld für die Kalenderadresse ist verdeckt", verdeckt);
+        var da = name.Length > 0 && !name.StartsWith("Fehler", StringComparison.Ordinal);
+        Punkt("Ein echter Kalender lässt sich verbinden", da, name, streng: false);
+        if (!da) return;
+        var jahr = DateTime.UtcNow.Year + 1;
+        var t = await js($"const l=await __ionHuelle.tu('kalender.lesen',{{von:'{jahr}-01-01T00:00:00Z',bis:'{jahr}-12-31T00:00:00Z'}});return [l.length,...l.filter(t=>t.beginn==='{jahr}-10-03').map(t=>t.titel+(t.ganztaegig?', ganztägig':''))].join(' | ')");
+        Punkt("Seine Termine kommen an: 3. Oktober", t.Text?.Contains("Einheit") == true && t.Text.Contains("ganztägig"), t.Text);
+        Punkt("Die Adresse liegt verschlüsselt, die Seite kennt nur den Namen", File.Exists(geheim) && !System.Text.Encoding.UTF8.GetString(await File.ReadAllBytesAsync(geheim)).Contains("google") && (await js("return JSON.stringify(await __ionHuelle.tu('kalender.stand'))")).Text is { } st && st.Contains(name) && !st.Contains("https"));
+        await Task.Delay(1500);
+        await Bild(s, "kalender");
+        Punkt("Trennen löscht die Adresse", (await js("await __ionHuelle.tu('kalender.trennen',{});try{await __ionHuelle.tu('kalender.lesen',{});return 'gelesen'}catch(e){return e.message}")).Text?.StartsWith("nicht_da|", StringComparison.Ordinal) == true && !File.Exists(geheim));
     }
 
     /// <summary>Eine eigene Datei in den Papierkorb und zurück.</summary>

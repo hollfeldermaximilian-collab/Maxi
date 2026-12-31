@@ -88,7 +88,8 @@ public final class Kalenderdienst {
         // Ganztägiges endet bei Apple um 23:59:59 des letzten Tages.
         .aus(["id": .text("\(e.eventIdentifier ?? "")@\(Int(e.startDate.timeIntervalSince1970))"), "titel": .text(e.title ?? "Ohne Titel"),
               "beginn": .text(e.isAllDay ? Zeit.tag(e.startDate) : Zeit.text(e.startDate)), "ende": .text(e.isAllDay ? Zeit.tag(e.endDate) : Zeit.text(e.endDate)),
-              "ganztaegig": .ja(e.isAllDay), "serie": .ja(e.hasRecurrenceRules || e.isDetached), "ort": .text(e.location ?? ""), "kalender": .text(e.calendar?.title ?? ""), "notiz": .text(String((e.notes ?? "").prefix(e.title?.hasPrefix("L.E.O. Auftrag") == true ? 6000 : 500)))])
+              "ganztaegig": .ja(e.isAllDay), "serie": .ja(e.hasRecurrenceRules || e.isDetached), "ort": .text(e.location ?? ""), "kalender": .text(e.calendar?.title ?? ""),
+              "link": Treffpunkt.link(e.url?.absoluteString, e.location, e.notes).map(Wert.text), "notiz": .text(String((e.notes ?? "").prefix(e.title?.hasPrefix("L.E.O. Auftrag") == true ? 6000 : 500)))])
     }
 
     // MARK: Schreiben
