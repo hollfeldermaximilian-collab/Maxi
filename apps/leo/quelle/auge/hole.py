@@ -7,6 +7,8 @@ Holt drei freie Bausteine (Pruefsummen unten), rechnet die Gewichte auf acht Bit
   ort.js, ort.wasm   ONNX Runtime Web, MIT
   frei.wasm          Gegenstand vom Hintergrund trennen: silueta (U2-Net verkleinert), Apache 2.0
   tiefe.wasm         Tiefe schaetzen: Depth Anything V2 Small, Apache 2.0
+  frei-klein.wasm    dieselben zwei fuer Geraete ohne tauglichen Grafikchip und fuers Handy: Sie rechnen durchgehend
+  tiefe-klein.wasm   mit acht Bit, brauchen halb so viel Speicher und sind auf dem Prozessor schneller
   arbeiter.js        js/02-gestalt.js und auge/arbeiter.js in einer Datei
 Die Endung .wasm steht nur fuer Binaerdaten. Braucht: numpy, onnx. Nichts davon gehoert ins Repository.
 """
@@ -98,6 +100,59 @@ def achtbit(roh):
     return m.SerializeToString()
 
 
+def nur_noetig(m):
+    """Was zum ersten Ausgang nichts beitraegt, faellt weg."""
+    g = m.graph
+    del g.output[1:]
+    soll, behalten = {g.output[0].name}, []
+    for n in reversed(g.node):
+        if soll & set(n.output):
+            behalten.append(n)
+            soll |= set(n.input)
+    del g.node[:]
+    g.node.extend(reversed(behalten))
+    werte = [t for t in g.initializer if t.name in soll]
+    del g.initializer[:]
+    g.initializer.extend(werte)
+    return m
+
+
+def freistellen_klein(roh):
+    """silueta rechnet von Haus aus mit acht Bit. Auf dem Prozessor bleibt es dabei, nur die sechs Nebenausgaenge fallen weg."""
+    import onnx
+    m = nur_noetig(onnx.load_from_string(roh))
+    onnx.checker.check_model(m)
+    return m.SerializeToString()
+
+
+def tiefe_klein(roh):
+    """Die grossen Matrizen rechnen mit acht Bit statt zurueckgerechnet zu werden: je Spalte eine eigene Stufe, die Eingabe bekommt ihre bei jedem Lauf."""
+    import numpy as np
+    import onnx
+    from onnx import helper as H, numpy_helper as h, TensorProto as T
+    m = onnx.load_from_string(roh)
+    g = m.graph
+    W, neu, fertig, mehr = {t.name: t for t in g.initializer}, [], set(), []
+    for n in g.node:
+        w = h.to_array(W[n.input[1]]) if n.op_type == 'MatMul' and n.input[1] in W else None
+        if w is None or w.ndim != 2 or w.size <= 4096:
+            neu.append(n)
+            continue
+        q, b = n.output[0], n.input[1]
+        if b not in fertig:
+            s = np.maximum(np.abs(w).max(axis=0), 1e-9) / 127
+            mehr += [h.from_array(np.round(w / s).clip(-127, 127).astype(np.int8), b + '_q'), h.from_array(s.astype(np.float32), b + '_s')]
+            fertig.add(b)
+        neu += [H.make_node('DynamicQuantizeLinear', [n.input[0]], [q + '_e', q + '_m', q + '_n']), H.make_node('MatMulInteger', [q + '_e', b + '_q', q + '_n'], [q + '_i']),
+                H.make_node('Cast', [q + '_i'], [q + '_f'], to=T.FLOAT), H.make_node('Mul', [q + '_m', b + '_s'], [q + '_k']), H.make_node('Mul', [q + '_f', q + '_k'], [q])]
+    werte = [t for t in g.initializer if t.name not in fertig] + mehr
+    del g.initializer[:]
+    g.initializer.extend(werte)
+    del g.node[:]
+    g.node.extend(neu)
+    return achtbit(m.SerializeToString())
+
+
 def packen(b):
     a = io.BytesIO()
     with gzip.GzipFile(fileobj=a, mode='wb', compresslevel=9, mtime=0) as z:
@@ -120,8 +175,8 @@ def main():
         lies = lambda n: t.extractfile('package/dist/' + n).read()
         (o.ziel / 'ort.js').write_bytes(lies('ort.webgpu.bundle.min.mjs'))
         teile = {'ort.wasm': lies('ort-wasm-simd-threaded.asyncify.wasm')}
-    teile['frei.wasm'] = freistellen(holen('silueta.onnx', o.lager))
-    teile['tiefe.wasm'] = achtbit(holen('tiefe.onnx', o.lager))
+    s, t = holen('silueta.onnx', o.lager), holen('tiefe.onnx', o.lager)
+    teile |= {'frei.wasm': freistellen(s), 'tiefe.wasm': achtbit(t), 'frei-klein.wasm': freistellen_klein(s), 'tiefe-klein.wasm': tiefe_klein(t)}
     liste = []
     for n, b in teile.items():
         z = packen(b)

@@ -47,7 +47,7 @@ if [[ ! ( -s $teile/ruf.bin && $teile/ruf.bin -nt $rufwort/kopf.json ) ]] && hol
   cp bau/ruf/ruf.bin $teile/ruf.bin; touch $teile/ruf.bin
 fi
 # Auge: rechnet Hologramme aus Bildern. Es entsteht aus quelle/auge/hole.py (braucht numpy und onnx) und liegt danach als Ordner „auge“ in der Beilage.
-augenlicht=$("$py" -I ../../quelle/auge/pruefe.py "$beilage/auge" 2>&1) || fehlt+=("auge ($augenlicht), 57 MB, Hologramme aus Bildern; selbst bauen: python3 apps/leo/quelle/auge/hole.py apps/leo/nativ/Windows/beilage/auge")
+augenlicht=$("$py" -I ../../quelle/auge/pruefe.py "$beilage/auge" 2>&1) || fehlt+=("auge ($augenlicht), 106 MB, Hologramme aus Bildern; selbst bauen: python3 apps/leo/quelle/auge/hole.py apps/leo/nativ/Windows/beilage/auge")
 # Hände: erkennt Hände und Kopf vor der Kamera, ebenso gebaut (braucht nichts weiter als Python).
 handwerk=$("$py" -I ../../quelle/haende/pruefe.py "$beilage/haende" 2>&1) || fehlt+=("haende ($handwerk), 10 MB, Steuerung mit den Händen; selbst bauen: python3 apps/leo/quelle/haende/hole.py apps/leo/nativ/Windows/beilage/haende")
 if (( ${#fehlt[@]} )); then

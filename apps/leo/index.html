@@ -609,6 +609,13 @@ function neuesGespraech(){setzFrei(false);halt();dialog=null;zuletzt=null;entwur
 
 /* Protokoll: Zeit, was, Art, Ergebnis. Ein Schlüssel k hält mehrere Stände derselben Sache auf einer Zeile. */
 const notiere=(x,a='',s='',k,m)=>protokoll.merke({t:Date.now(),x,...(a?{a}:{}),...(s?{s}:{}),...(k?{k}:{}),...(m?{m}:{})});
+/* Lebenszeichen: Wirft das Gerät die Seite mitten im Betrieb hinaus (am Handy meist, weil der Speicher nicht reicht), erfährt sie es sonst nie. Beim nächsten Öffnen steht im Protokoll, was gerade lief.
+   LEBT.marke('Hologramme','lädt') · '' löscht die Marke · LEBT.riss: {nach,was} oder null */
+const LEBT=(()=>{const A={riss:null,marke(){}};if(huelle)return A;let ich='';try{ich=sessionStorage.getItem('ion.fenster')||neueId();sessionStorage.setItem('ion.fenster',ich)}catch{}
+ const alt=lies('lebt',null),t=Date.now(),was={},fort=()=>{try{localStorage.removeItem('ion.lebt')}catch{}},an=()=>document.hidden?fort():leg('lebt',{f:ich,t,z:Date.now(),was});
+ /* dasselbe Fenster oder lange still: Das war kein zweites, das nebenher offen ist */
+ if(alt?.z&&(alt.f===ich||t-alt.z>2e4)){A.riss={nach:Math.round((alt.z-alt.t)/1e3),was:alt.was||{}};notiere('Unerwartet beendet','L.E.O.',[`nach ${A.riss.nach} Sekunden`,...Object.entries(A.riss.was).map(([k,v])=>`${k} ${v}`),IOS?'iPhone oder iPad':ANDROID?'Android':'Rechner'].join(' · '))}
+ A.marke=(k,v)=>{if(v)was[k]=v;else delete was[k];an()};an();setInterval(an,4e3);document.addEventListener('visibilitychange',an);addEventListener('pagehide',fort);addEventListener('pageshow',an);return A})();
 const protokollListe=(anzahl=80)=>{const a=protokoll.zeilen();if(a.length<anzahl)protokoll.mehr();return a.slice(-anzahl).reverse().map(z=>({zeit:z.t,text:z.x,art:z.a||'',stand:z.s||''}))};
 
 /* Freigaben: Der Befehl des Nutzers ist immer Voraussetzung. „befehl“ führt ihn sofort aus, „fragen“ wartet auf ein Ja, „nie“ lässt es. */
@@ -2912,19 +2919,19 @@ async function kehleLaden(ja){if(huelle||/sucht|laedt|bereit/.test(kehle.stand))
  const m=lies('kehlmass',null);if(!ja&&m?.v===kennung()&&m.f>LAHM&&Date.now()-m.z<6048e5){kehle.je=m.f;kehle.fest=0;return kehleAus('langsam')}
  /* Ist das Gerät beim Laden zweimal ausgestiegen, etwa mangels Speicher, versucht es Leo nicht noch einmal ungefragt */
  const probe=ja?0:lies('kehlprobe',0);if(probe>1)return kehleAus('kaputt');leg('kehlprobe',probe+1);
- kehle.stand='laedt';kehle.start=performance.now();kehle.da=0;kehle.mal=0;kehleZeig();try{const neuer=()=>new Worker(wo+'arbeiter.js',{type:'module'}),w=kehle.w=neuer();let port=null;
+ kehle.stand='laedt';LEBT.marke('Stimme','lädt');kehle.start=performance.now();kehle.da=0;kehle.mal=0;kehleZeig();try{const neuer=()=>new Worker(wo+'arbeiter.js',{type:'module'}),w=kehle.w=neuer();let port=null;
   /* ab sechs Kernen rechnet ein zweiter Arbeiter mit, am Handy nicht: Dort reicht der Speicher für zwei nicht sicher */
   if(!MOBIL&&navigator.hardwareConcurrency>5){const k=new MessageChannel(),n=kehle.w2=neuer();n.onerror=e=>e.preventDefault();n.postMessage({art:'neben',port:k.port2},[k.port2]);port=k.port1}
   w.onmessage=({data:d})=>{if(kehle.w===w)KEHLRUF[d.art]?.(d)};w.onerror=e=>{e.preventDefault();if(kehle.w===w)kehleStirbt()};w.postMessage({art:'laden',wo,port},port?[port]:[])}catch{kehleAus('kaputt')}}
 /* Bricht sie mitten im Betrieb weg, startet sie neu und spricht dort weiter, wo sie war. Erst beim dritten Mal gilt sie als kaputt. */
 function kehleStirbt(){if(!kehle.war||++kehle.tote>2)return kehleAus('kaputt');kehleAus('aus');kehleLaden(true)}
 addEventListener('pagehide',()=>{if(kehle.stand==='laedt')leg('kehlprobe',0)});
-function kehleAus(s){if(s!=='sucht'&&s!=='laedt')leg('kehlprobe',s==='kaputt'?lies('kehlprobe',0):0);if(s!=='wartet'){kehle.w?.terminate();kehle.w2?.terminate();kehle.w=kehle.w2=null;kehle.ruf.clear()}kehle.stand=s;if(rede?.weg==='eigen'&&rede.st)kehleBricht(rede.st);stimmwahl();zeigTon();zeigSysteme()}
+function kehleAus(s){if(s!=='sucht'&&s!=='laedt')leg('kehlprobe',s==='kaputt'?lies('kehlprobe',0):0);if(s!=='wartet'){kehle.w?.terminate();kehle.w2?.terminate();kehle.w=kehle.w2=null;kehle.ruf.clear();LEBT.marke('Stimme','')}kehle.stand=s;if(rede?.weg==='eigen'&&rede.st)kehleBricht(rede.st);stimmwahl();zeigTon();zeigSysteme()}
 /* Fällt ein Stück aus, ist erst zu hören, was schon fertig ist. Dann setzt sie am Satzanfang neu an (kehleTakt). */
 const kehleBricht=l=>{for(const s of l)if(!s.b&&!s.fertig)s.weg=true;taktUhr||=setInterval(takt,40)};
 const KEHLRUF={stand(d){kehle.da=d.da;kehle.ganz=d.ganz;kehleZeig()},ton:d=>kehleTon(d),hat(d){kehle.hat.add(d.text)},
  /* „zu langsam“ gilt erst nach vier Messungen im Abstand: Beim Start ist oft noch anderes los. Das Ergebnis merkt sich das Gerät. */
- bereit(d){kehle.fest=d.fest;kehle.je=d.je;const f=last2(),zu=f>LAHM;kehle.war=true;leg('kehlprobe',0);if(zu&&++kehle.mal<4){kehle.stand='bereit';setTimeout(()=>kehle.w?.postMessage({art:'miss'}),2e4*kehle.mal)}else{leg('kehlmass',{v:kennung(),f:Math.round(f*100)/100,z:Date.now()});if(zu)return kehleAus('langsam');kehle.mal=0;kehle.stand='bereit';if(ttsTon?.war&&!ttsTon.on){E.vorlesen=false;leg('einst',E)}}stimmwahl();zeigTon();zeigSysteme();kehleVorrat()},
+ bereit(d){kehle.fest=d.fest;kehle.je=d.je;const f=last2(),zu=f>LAHM;kehle.war=true;leg('kehlprobe',0);LEBT.marke('Stimme','bereit');if(zu&&++kehle.mal<4){kehle.stand='bereit';setTimeout(()=>kehle.w?.postMessage({art:'miss'}),2e4*kehle.mal)}else{leg('kehlmass',{v:kennung(),f:Math.round(f*100)/100,z:Date.now()});if(zu)return kehleAus('langsam');kehle.mal=0;kehle.stand='bereit';if(ttsTon?.war&&!ttsTon.on){E.vorlesen=false;leg('einst',E)}}stimmwahl();zeigTon();zeigSysteme();kehleVorrat()},
  fehler(d){if(d.id==null)return kehleStirbt();const s=kehle.ruf.get(d.id);kehle.ruf.delete(d.id);if(s&&s.z.r===rede)kehleBricht([s])}};
 /* kurze Sätze, die oft fallen, liegen fertig bereit */
 const OFT=[...BRUECKE.sonst,...BRUECKE.netz,'Kurz abwägen.','Ich rechne kurz.','Ich formuliere kurz.','Ich höre.','Gut.','Erledigt.','Gern.','Ja.','Verstanden.','Notiert.','Gemerkt.','Gelöscht.','Läuft.','Aus.','Es geht weiter.','Gut, dann nicht.','Dann nicht.','Dann lasse ich es.','Dann bleibt alles.','Wieder wie zuvor.','Alles wieder da.','Ich bin ganz Ohr.','Keine Ursache.','Ich bleibe still.','So?','So besser?','Gut, schneller.','Und weiter?','Wen soll ich anrufen?','Was ist zu tun?','Um wie viel Uhr?','An wen?','Wie lange?','Die Zeit ist um.','Es läuft kein Timer.'];
@@ -4976,7 +4983,7 @@ function auftaktVorab(ruf){const listen=Promise.all([mitteilungen,fristen,aufgab
 /* wie antworte(), nur kommt der Rest nach, während der Gruß schon spricht */
 async function sprichNach(kopf,nach){wechsel();const n=nr;neueBitte('',{fertig:true});neuerZug('');tat();WK.zug=zug;const M=strom=mundFuer(n,zug.u);letzteAntwort=kopf;M.setz(kopf+' ');const w=await Promise.resolve(nach()).catch(()=>'');if(n!==nr)return'';const t=w?kopf+' '+w:kopf;letzteAntwort=t;$('ansage').textContent=t;M.ende(t);return t}
 /* beim Öffnen: Auftakt, Gruß und, einmal am Tag, der Tagesbericht dazu; sonst nur, was gleich ansteht */
-function auftaktStart(){return AUF.start??=(async()=>{const v=auftaktVorab(),wie=await auftaktSpiel(v.karten);if(wie!=='gut'||auftaktStill())return;const kopf=auftaktKopf();let o='';const t=await sprichNach(kopf,async()=>{const r=await v.rest(kopf);o=ortFrage();return[r,o].filter(Boolean).join(' ')});if(!t)return;chat.merke({t:Date.now(),i:'',e:t});if(o)ortAntwort()})().catch(e=>console.error(e)).finally(()=>AUF.start=null)}
+function auftaktStart(){return AUF.start??=(async()=>{const v=auftaktVorab();LEBT.marke('Auftakt','läuft');const wie=await auftaktSpiel(v.karten).finally(()=>LEBT.marke('Auftakt',''));if(wie!=='gut'||auftaktStill())return;const kopf=auftaktKopf();let o='';const t=await sprichNach(kopf,async()=>{const r=await v.rest(kopf);o=ortFrage();return[r,o].filter(Boolean).join(' ')});if(!t)return;/* mehrmals geöffnet, ohne etwas zu fragen: Dann bleibt im Chat nur der letzte Gruß */const l=chat.zeilen().at(-1);chat.merke({t:Date.now(),i:'',e:t,k:!l?.i&&/^gruss/.test(l?.k)?l.k:'gruss~'+neueId()});if(o)ortAntwort()})().catch(e=>console.error(e)).finally(()=>AUF.start=null)}
 /* nach der Einrichtung zum ersten Mal, gleich mit dem gewählten Lied */
 const auftaktErst=satz=>{if(!auftaktDran())return antworte(satz);return auftaktSpiel().then(w=>w==='gut'?antworte(satz):'')};
 /* auf Zuruf, so oft man mag */
@@ -5422,17 +5429,24 @@ zuerst(/^vergiss (?!es$|das$|alles|den chat|(?:die |meine )?vorlieb|nicht(?![\w�
 zuerst(/^ich bin (?:(\d{1,2})(?: jahre alt)?|([\wäöüß]+) jahre alt|(volljährig|minderjährig|erwachsen))$/i,m=>{const a=m[1]||m[3]||String(wortzahl(m[2]));if(!m[3]&&!(+a>5&&+a<111))return;E.alter=/erwachsen/i.test(a)?'volljährig':a.toLowerCase();sichere();return'Danke, das merke ich mir.'});
 /* Auge auf der Seite: hält den Arbeiter (auge/arbeiter.js), der aus einem echten Bild eine Gestalt für den Schwarm macht. Alles rechnet auf diesem Gerät.
    AUGE.geht(), AUGE.laden(), AUGE.gestalt(bild,{kasten,streng,wie,sig}) → {g,guete,sorte,schnitt} oder {mangel,guete}, AUGE.netz(teile,{sig}) → {g} */
-const AUGE=(()=>{const A={stand:'aus',womit:'',da:0,ganz:0,tote:0};let w=null,bereit=null,nr=0;const offen=new Map;
- const geht=()=>A.tote<3&&typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof DecompressionStream==='function'&&(huelle?kannHuelle('auge'):/^https?:$/.test(location.protocol)||!!self.AUGE_WO),
-  fehler=t=>Object.assign(Error(t),{auge:true}),weg=t=>{w?.terminate();w=null;bereit=null;A.stand='aus';A.tote++;for(const o of offen.values())o.x(fehler(t));offen.clear()};
+const AUGE=(()=>{const A={stand:'aus',womit:'',da:0,ganz:0,tote:0,stufe:0};let w=null,bereit=null,nr=0,ruhe=0;const offen=new Map,wann=3*864e5;
+ /* Wurde die Seite hinausgeworfen, während das Auge lief, geht es beim nächsten Mal schonender zu; nach zwei Malen am Handy und drei am Rechner bleibt es drei Tage aus, dann gibt es statt Hologrammen aus Bildern echte Fotos. */
+ {const m=lies('augstufe',null),s=m&&Date.now()-m.z<wann?m.s:0,riss=LEBT.riss?.was?.Hologramme;A.stufe=s+(riss&&(MOBIL||riss!=='bereit')?1:0);if(A.stufe!==(m?.s||0))leg('augstufe',{s:A.stufe,z:Date.now()})}
+ /* eng: kleine Netze, nichts auf Vorrat, nach kurzer Pause wieder heraus aus dem Speicher */
+ const eng=()=>!!self.AUGE_ENG||MOBIL||(navigator.deviceMemory||8)<=4||A.stufe>0;
+ const geht=()=>A.tote<3&&A.stufe<(MOBIL?2:3)&&typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof DecompressionStream==='function'&&(huelle?kannHuelle('auge'):/^https?:$/.test(location.protocol)||!!self.AUGE_WO),
+  fehler=t=>Object.assign(Error(t),{auge:true}),zu=()=>{clearTimeout(ruhe);w?.terminate();w=null;bereit=null;A.stand='aus';LEBT.marke('Hologramme','')},weg=t=>{zu();A.tote++;for(const o of offen.values())o.x(fehler(t));offen.clear()};
+ /* fertig gerechnet: am Handy den Speicher bald zurückgeben. Lief alles gut, ist ein früherer Rauswurf vergessen. */
+ const still=()=>{if(offen.size||A.stand!=='bereit')return;LEBT.marke('Hologramme','bereit');if(!eng())return;clearTimeout(ruhe);ruhe=setTimeout(()=>{if(offen.size)return;zu();if(A.stufe){A.stufe=0;leg('augstufe',null)}},self.AUGE_RUHE||2e4)};
  /* Stirbt der Arbeiter, startet er beim nächsten Wunsch neu, höchstens dreimal */
- function laden(){if(bereit)return bereit;if(!geht())return Promise.reject(fehler('Dieses Gerät kann aus Bildern keine Hologramme rechnen'));A.stand='laedt';return bereit=new Promise((f,x)=>{const wo=self.AUGE_WO||new URL('auge/',document.baseURI).href,aus=t=>{x(fehler(t));if(w===a)weg(t)};let a;try{a=w=new Worker(wo+'arbeiter.js',{type:'module'})}catch{return aus('Das Auge startet hier nicht')}
-  a.onerror=e=>{e.preventDefault?.();aus('Das Auge ist ausgestiegen')};a.onmessage=({data:d})=>{if(w!==a)return;if(d.art==='stand'){A.da=d.da;A.ganz=d.ganz;return}if(d.art==='bereit'){A.stand='bereit';A.womit=d.womit;return f(A)}const o=offen.get(d.id);if(d.art==='fehler'&&!o)return aus(d.text);if(!o)return;if(d.art==='schritt')return o.schritt?.(d.was);offen.delete(d.id);d.art==='gestalt'?o.f(d):d.art==='unsauber'?o.f({mangel:d.guete.mangel,guete:d.guete}):o.f({mangel:d.text||'das Bild ließ sich nicht lesen',guete:{}})};
-  a.postMessage({art:'laden',wo,jeder:!!self.AUGE_JEDER,lager:!huelle})})}
- const frage=async(o,sig,schritt)=>{await laden();if(sig?.aborted)throw new DOMException('Abbruch','AbortError');const id=++nr;return new Promise((f,x)=>{offen.set(id,{f,x,schritt});sig?.addEventListener('abort',()=>{if(!offen.delete(id))return;w?.postMessage({art:'halt',id});x(new DOMException('Abbruch','AbortError'))},{once:true});w.postMessage({...o,id})})};
+ function laden(){if(bereit)return bereit;if(!geht())return Promise.reject(fehler('Dieses Gerät kann aus Bildern keine Hologramme rechnen'));A.stand='laedt';LEBT.marke('Hologramme','lädt');return bereit=new Promise((f,x)=>{const wo=self.AUGE_WO||new URL('auge/',document.baseURI).href,aus=t=>{x(fehler(t));if(w===a)weg(t)};let a;try{a=w=new Worker(wo+'arbeiter.js',{type:'module'})}catch{return aus('Das Auge startet hier nicht')}
+  a.onerror=e=>{e.preventDefault?.();aus('Das Auge ist ausgestiegen')};a.onmessage=({data:d})=>{if(w!==a)return;if(d.art==='stand'){A.da=d.da;A.ganz=d.ganz;return}if(d.art==='bereit'){A.stand='bereit';A.womit=d.womit;f(A);return still()}const o=offen.get(d.id);if(d.art==='fehler'&&!o)return aus(d.text);if(!o)return;if(d.art==='schritt')return o.schritt?.(d.was);offen.delete(d.id);still();d.art==='gestalt'?o.f(d):d.art==='unsauber'?o.f({mangel:d.guete.mangel,guete:d.guete}):o.f({mangel:d.text||'das Bild ließ sich nicht lesen',guete:{}})};
+  a.postMessage({art:'laden',wo,jeder:!!self.AUGE_JEDER,lager:!huelle,eng:eng()})})}
+ const frage=async(o,sig,schritt)=>{await laden();if(sig?.aborted)throw new DOMException('Abbruch','AbortError');const id=++nr;return new Promise((f,x)=>{clearTimeout(ruhe);LEBT.marke('Hologramme','rechnet');offen.set(id,{f,x,schritt});sig?.addEventListener('abort',()=>{if(!offen.delete(id))return;w?.postMessage({art:'halt',id});still();x(new DOMException('Abbruch','AbortError'))},{once:true});w.postMessage({...o,id})})};
  const gestalt=(bild,{kasten=null,streng=false,wie='',sig,schritt}={})=>frage({art:'bild',bild,kasten,streng,wie,n:KERN.seite**2},sig,schritt),netz=(teile,{sig}={})=>frage({art:'netz',teile,n:KERN.seite**2},sig);
- /* in Ruhe vorab holen, nach der Stimme: Beim ersten Wunsch soll es sofort losgehen */
- beimStart(()=>{if(!geht()||sparsam())return;const u=setInterval(()=>{if(A.stand!=='aus')return clearInterval(u);if(/sucht|laedt/.test(kehle.stand)||B.z!=='ruhe'||document.hidden||document.querySelector('#auftakt'))return;clearInterval(u);laden().catch(()=>{})},2500)});
+ /* In Ruhe vorab, nach der Stimme: Beim ersten Wunsch soll es sofort losgehen. Am Handy kommen nur die Dateien schon herunter, geöffnet wird erst auf Wunsch. */
+ const hole=()=>new Promise(f=>{let a;const aus=()=>{a?.terminate();f()};try{const wo=self.AUGE_WO||new URL('auge/',document.baseURI).href;a=new Worker(wo+'arbeiter.js',{type:'module'});a.onerror=e=>{e.preventDefault?.();aus()};a.onmessage=({data:d})=>{if(/geholt|fehler/.test(d.art))aus()};a.postMessage({art:'laden',wo,lager:true,eng:true,holen:true})}catch{aus()}});
+ beimStart(()=>{if(!geht()||sparsam())return;const u=setInterval(()=>{if(A.stand!=='aus')return clearInterval(u);if(/sucht|laedt/.test(kehle.stand)||B.z!=='ruhe'||document.hidden||document.querySelector('#auftakt'))return;clearInterval(u);if(!eng())laden().catch(()=>{});else if(!huelle)hole()},2500)});
  return Object.assign(A,{geht,laden,gestalt,netz})})();
 /* Bilder am Hologramm: Vom Punkt auf der Karte (oder vom Ding, vom Kern) zeichnet sich ein Strich ins Feld zum Thema, dort setzt sich das Bild zusammen. Auf jedem Gerät gleich.
    Gezeigt wird, worum die Frage geht, und danach jeder Name genau dann, wenn Leo ihn ausspricht.

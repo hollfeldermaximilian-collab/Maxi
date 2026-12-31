@@ -100,6 +100,13 @@ function neuesGespraech(){setzFrei(false);halt();dialog=null;zuletzt=null;entwur
 
 /* Protokoll: Zeit, was, Art, Ergebnis. Ein Schlüssel k hält mehrere Stände derselben Sache auf einer Zeile. */
 const notiere=(x,a='',s='',k,m)=>protokoll.merke({t:Date.now(),x,...(a?{a}:{}),...(s?{s}:{}),...(k?{k}:{}),...(m?{m}:{})});
+/* Lebenszeichen: Wirft das Gerät die Seite mitten im Betrieb hinaus (am Handy meist, weil der Speicher nicht reicht), erfährt sie es sonst nie. Beim nächsten Öffnen steht im Protokoll, was gerade lief.
+   LEBT.marke('Hologramme','lädt') · '' löscht die Marke · LEBT.riss: {nach,was} oder null */
+const LEBT=(()=>{const A={riss:null,marke(){}};if(huelle)return A;let ich='';try{ich=sessionStorage.getItem('ion.fenster')||neueId();sessionStorage.setItem('ion.fenster',ich)}catch{}
+ const alt=lies('lebt',null),t=Date.now(),was={},fort=()=>{try{localStorage.removeItem('ion.lebt')}catch{}},an=()=>document.hidden?fort():leg('lebt',{f:ich,t,z:Date.now(),was});
+ /* dasselbe Fenster oder lange still: Das war kein zweites, das nebenher offen ist */
+ if(alt?.z&&(alt.f===ich||t-alt.z>2e4)){A.riss={nach:Math.round((alt.z-alt.t)/1e3),was:alt.was||{}};notiere('Unerwartet beendet','L.E.O.',[`nach ${A.riss.nach} Sekunden`,...Object.entries(A.riss.was).map(([k,v])=>`${k} ${v}`),IOS?'iPhone oder iPad':ANDROID?'Android':'Rechner'].join(' · '))}
+ A.marke=(k,v)=>{if(v)was[k]=v;else delete was[k];an()};an();setInterval(an,4e3);document.addEventListener('visibilitychange',an);addEventListener('pagehide',fort);addEventListener('pageshow',an);return A})();
 const protokollListe=(anzahl=80)=>{const a=protokoll.zeilen();if(a.length<anzahl)protokoll.mehr();return a.slice(-anzahl).reverse().map(z=>({zeit:z.t,text:z.x,art:z.a||'',stand:z.s||''}))};
 
 /* Freigaben: Der Befehl des Nutzers ist immer Voraussetzung. „befehl“ führt ihn sofort aus, „fragen“ wartet auf ein Ja, „nie“ lässt es. */

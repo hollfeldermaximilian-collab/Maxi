@@ -125,19 +125,19 @@ async function kehleLaden(ja){if(huelle||/sucht|laedt|bereit/.test(kehle.stand))
  const m=lies('kehlmass',null);if(!ja&&m?.v===kennung()&&m.f>LAHM&&Date.now()-m.z<6048e5){kehle.je=m.f;kehle.fest=0;return kehleAus('langsam')}
  /* Ist das Gerät beim Laden zweimal ausgestiegen, etwa mangels Speicher, versucht es Leo nicht noch einmal ungefragt */
  const probe=ja?0:lies('kehlprobe',0);if(probe>1)return kehleAus('kaputt');leg('kehlprobe',probe+1);
- kehle.stand='laedt';kehle.start=performance.now();kehle.da=0;kehle.mal=0;kehleZeig();try{const neuer=()=>new Worker(wo+'arbeiter.js',{type:'module'}),w=kehle.w=neuer();let port=null;
+ kehle.stand='laedt';LEBT.marke('Stimme','lädt');kehle.start=performance.now();kehle.da=0;kehle.mal=0;kehleZeig();try{const neuer=()=>new Worker(wo+'arbeiter.js',{type:'module'}),w=kehle.w=neuer();let port=null;
   /* ab sechs Kernen rechnet ein zweiter Arbeiter mit, am Handy nicht: Dort reicht der Speicher für zwei nicht sicher */
   if(!MOBIL&&navigator.hardwareConcurrency>5){const k=new MessageChannel(),n=kehle.w2=neuer();n.onerror=e=>e.preventDefault();n.postMessage({art:'neben',port:k.port2},[k.port2]);port=k.port1}
   w.onmessage=({data:d})=>{if(kehle.w===w)KEHLRUF[d.art]?.(d)};w.onerror=e=>{e.preventDefault();if(kehle.w===w)kehleStirbt()};w.postMessage({art:'laden',wo,port},port?[port]:[])}catch{kehleAus('kaputt')}}
 /* Bricht sie mitten im Betrieb weg, startet sie neu und spricht dort weiter, wo sie war. Erst beim dritten Mal gilt sie als kaputt. */
 function kehleStirbt(){if(!kehle.war||++kehle.tote>2)return kehleAus('kaputt');kehleAus('aus');kehleLaden(true)}
 addEventListener('pagehide',()=>{if(kehle.stand==='laedt')leg('kehlprobe',0)});
-function kehleAus(s){if(s!=='sucht'&&s!=='laedt')leg('kehlprobe',s==='kaputt'?lies('kehlprobe',0):0);if(s!=='wartet'){kehle.w?.terminate();kehle.w2?.terminate();kehle.w=kehle.w2=null;kehle.ruf.clear()}kehle.stand=s;if(rede?.weg==='eigen'&&rede.st)kehleBricht(rede.st);stimmwahl();zeigTon();zeigSysteme()}
+function kehleAus(s){if(s!=='sucht'&&s!=='laedt')leg('kehlprobe',s==='kaputt'?lies('kehlprobe',0):0);if(s!=='wartet'){kehle.w?.terminate();kehle.w2?.terminate();kehle.w=kehle.w2=null;kehle.ruf.clear();LEBT.marke('Stimme','')}kehle.stand=s;if(rede?.weg==='eigen'&&rede.st)kehleBricht(rede.st);stimmwahl();zeigTon();zeigSysteme()}
 /* Fällt ein Stück aus, ist erst zu hören, was schon fertig ist. Dann setzt sie am Satzanfang neu an (kehleTakt). */
 const kehleBricht=l=>{for(const s of l)if(!s.b&&!s.fertig)s.weg=true;taktUhr||=setInterval(takt,40)};
 const KEHLRUF={stand(d){kehle.da=d.da;kehle.ganz=d.ganz;kehleZeig()},ton:d=>kehleTon(d),hat(d){kehle.hat.add(d.text)},
  /* „zu langsam“ gilt erst nach vier Messungen im Abstand: Beim Start ist oft noch anderes los. Das Ergebnis merkt sich das Gerät. */
- bereit(d){kehle.fest=d.fest;kehle.je=d.je;const f=last2(),zu=f>LAHM;kehle.war=true;leg('kehlprobe',0);if(zu&&++kehle.mal<4){kehle.stand='bereit';setTimeout(()=>kehle.w?.postMessage({art:'miss'}),2e4*kehle.mal)}else{leg('kehlmass',{v:kennung(),f:Math.round(f*100)/100,z:Date.now()});if(zu)return kehleAus('langsam');kehle.mal=0;kehle.stand='bereit';if(ttsTon?.war&&!ttsTon.on){E.vorlesen=false;leg('einst',E)}}stimmwahl();zeigTon();zeigSysteme();kehleVorrat()},
+ bereit(d){kehle.fest=d.fest;kehle.je=d.je;const f=last2(),zu=f>LAHM;kehle.war=true;leg('kehlprobe',0);LEBT.marke('Stimme','bereit');if(zu&&++kehle.mal<4){kehle.stand='bereit';setTimeout(()=>kehle.w?.postMessage({art:'miss'}),2e4*kehle.mal)}else{leg('kehlmass',{v:kennung(),f:Math.round(f*100)/100,z:Date.now()});if(zu)return kehleAus('langsam');kehle.mal=0;kehle.stand='bereit';if(ttsTon?.war&&!ttsTon.on){E.vorlesen=false;leg('einst',E)}}stimmwahl();zeigTon();zeigSysteme();kehleVorrat()},
  fehler(d){if(d.id==null)return kehleStirbt();const s=kehle.ruf.get(d.id);kehle.ruf.delete(d.id);if(s&&s.z.r===rede)kehleBricht([s])}};
 /* kurze Sätze, die oft fallen, liegen fertig bereit */
 const OFT=[...BRUECKE.sonst,...BRUECKE.netz,'Kurz abwägen.','Ich rechne kurz.','Ich formuliere kurz.','Ich höre.','Gut.','Erledigt.','Gern.','Ja.','Verstanden.','Notiert.','Gemerkt.','Gelöscht.','Läuft.','Aus.','Es geht weiter.','Gut, dann nicht.','Dann nicht.','Dann lasse ich es.','Dann bleibt alles.','Wieder wie zuvor.','Alles wieder da.','Ich bin ganz Ohr.','Keine Ursache.','Ich bleibe still.','So?','So besser?','Gut, schneller.','Und weiter?','Wen soll ich anrufen?','Was ist zu tun?','Um wie viel Uhr?','An wen?','Wie lange?','Die Zeit ist um.','Es läuft kein Timer.'];

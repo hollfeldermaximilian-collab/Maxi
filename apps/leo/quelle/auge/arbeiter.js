@@ -1,11 +1,12 @@
 /* Auge: rechnet im Hintergrund auf diesem Gerät, kein Bild verlässt es. Aus einem beliebigen Bild wird eine Gestalt für den Schwarm.
-   herein   laden {wo,jeder,lager}     Bausteine holen, prüfen, behalten (nicht bei lager:false, dort liegen sie schon auf dem Gerät); jeder: auch ein nachgeahmter Grafikchip ist recht (nur zum Prüfen)
+   herein   laden {wo,jeder,lager,eng,holen}  Bausteine holen, prüfen, behalten (nicht bei lager:false, dort liegen sie schon auf dem Gerät); eng: mit wenig Speicher auskommen; holen: nur ins Lager legen, dann heraus „geholt“;
+                                jeder: auch ein nachgeahmter Grafikchip ist recht (nur zum Prüfen)
             bild {id,bild,n,kasten}    bild: Blob oder ImageBitmap, n: Zahl der Punkte, kasten: wo die Sache sitzt [links,oben,rechts,unten], Anteile 0 bis 1
             wie (bei bild): 'szene' nimmt das ganze Bild als Ansicht mit Tiefe, 'flach' löst Gezeichnetes und Zeichen vom einfarbigen Grund
             netz {id,teile,n}          volles 3D: Dreiecksnetz abtasten
             halt {id}                  dieses Ergebnis wird nicht mehr gebraucht
             streng (bei bild): Wird es nicht sauber, kommt keine Gestalt, sondern unsauber {id,guete}
-   heraus   stand {da,ganz} · bereit {womit} · schritt {id,was} · gestalt {id,g,mass,sorte,guete,schnitt,zeit} · fehler {id?,text} */
+   heraus   stand {da,ganz} · geholt · bereit {womit} · schritt {id,was} · gestalt {id,g,mass,sorte,guete,schnitt,zeit} · fehler {id?,text} */
 import * as ort from './ort.js';
 /*GESTALT*/
 const melde = (art, o = {}, t = []) => postMessage({ art, ...o }, t), weg = new Set();
@@ -13,28 +14,35 @@ let teile = null, womit = '', S = {}, reihe = Promise.resolve();
 
 /* ---------- Laden: jeder Baustein liegt unter seiner Prüfsumme im Lager ---------- */
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-async function laden(wo, jeder, lager) {
-  const inhalt = await fetch(wo + 'inhalt.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error('Das Auge fehlt'); return r.json() });
+/* Zwei Sätze Netze: die großen für den Grafikchip, die kleinen (acht Bit, halber Speicher) für den Prozessor. eng, für Handys: immer die kleinen, jedes erst geöffnet, wenn es gebraucht wird, und nie zwei Dateien zugleich im Speicher. Sonst wirft das Gerät die Seite hinaus. */
+let offen = null;
+async function laden({ wo, jeder, lager = true, eng, holen }) {
+  const inhalt = await fetch(wo + 'inhalt.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error('Das Auge fehlt'); return r.json() }), T = Object.fromEntries(inhalt.teile.map(t => [t.datei, t]));
   const L = lager && self.caches ? await caches.open('leo-auge').catch(() => null) : null, fach = t => new URL('/leo-auge/' + t.sha256, location.origin === 'null' ? 'https://leo.invalid' : location.origin).href, soll = new Set(inhalt.teile.map(fach));
   for (const q of await L?.keys().catch(() => []) || []) if (!soll.has(q.url)) await L.delete(q).catch(() => { });
-  let da = 0; const B = {};
-  await Promise.all(inhalt.teile.map(async t => {
-    let b = await L?.match(fach(t)).then(r => r?.arrayBuffer()).catch(() => null);
-    if (b?.byteLength === t.bytes) { da += t.bytes; melde('stand', { da, ganz: inhalt.bytes }) }
+  let da = 0, ganz = 0; const mit = new Set, hier = new Map, dazu = N => { for (const n of N) if (!mit.has(n)) { mit.add(n); ganz += T[n].bytes } }, stand = z => { da += z; melde('stand', { da, ganz }) };
+  const gib = async n => {
+    const t = T[n], neu = !hier.has(n); if (hier.get(n)) return hier.get(n); let b = await L?.match(fach(t)).then(r => r?.arrayBuffer()).catch(() => null), fest = !!L;
+    if (b?.byteLength === t.bytes) { if (neu) stand(t.bytes) }
     else {
       const r = await fetch(wo + t.datei); if (!r.ok) throw Error('Ein Baustein des Auges fehlt');
       const l = r.body.getReader(), z = new Uint8Array(t.bytes); let n = 0;
-      for (; ;) { const { done, value } = await l.read(); if (done) break; if (n + value.length > z.length) throw Error('Ein Baustein des Auges ist beschädigt'); z.set(value, n); n += value.length; da += value.length; melde('stand', { da, ganz: inhalt.bytes }) }
+      for (; ;) { const { done, value } = await l.read(); if (done) break; if (n + value.length > z.length) throw Error('Ein Baustein des Auges ist beschädigt'); z.set(value, n); n += value.length; if (neu) stand(value.length) }
       if (n !== t.bytes || self.crypto?.subtle && hex(await crypto.subtle.digest('SHA-256', z)) !== t.sha256) throw Error('Ein Baustein des Auges ist beschädigt');
-      b = z.buffer; await L?.put(fach(t), new Response(z)).catch(() => { })
+      b = z.buffer; await L?.put(fach(t), new Response(z)).catch(() => { fest = false })
     }
-    B[t.datei] = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
-  }));
-  ort.env.wasm.wasmBinary = B['ort.wasm']; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) >> 1)) : 1; ort.env.logLevel = 'error';
-  let chip = null; try { chip = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }) } catch { }
-  if (!jeder && (chip?.info?.isFallbackAdapter || chip?.isFallbackAdapter)) chip = null;
-  const auf = async p => { const s = {}; for (const n of ['frei', 'tiefe']) s[n] = await ort.InferenceSession.create(B[n + '.wasm'], { executionProviders: p, graphOptimizationLevel: 'all' }); return s };
-  try { if (!chip) throw 0; S = await auf(['webgpu', 'wasm']); womit = 'webgpu'; await probe() } catch (e) { if (chip) console.warn('Auge ohne Grafikchip: ' + (e.message || e)); S = await auf(['wasm']); womit = 'wasm' }
+    hier.set(n, fest || !lager ? null : b); return b
+  }, aus = async n => new Uint8Array(await new Response(new Blob([await gib(n)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const GROSS = ['frei.wasm', 'tiefe.wasm'], KLEIN = ['frei-klein.wasm', 'tiefe-klein.wasm'];
+  let chip = null; if (!eng) { try { chip = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }) } catch { } if (!jeder && (chip?.info?.isFallbackAdapter || chip?.isFallbackAdapter)) chip = null }
+  const N = ['ort.wasm', ...chip ? GROSS : KLEIN]; dazu(N); if (eng) for (const n of N) await gib(n); else await Promise.all(N.map(gib)); if (holen) { melde('geholt'); return }
+  ort.env.wasm.wasmBinary = await aus('ort.wasm'); ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) >> 1)) : 1; ort.env.logLevel = 'error';
+  const auf = async (n, p) => ort.InferenceSession.create(await aus(n), { executionProviders: p, graphOptimizationLevel: 'all', ...eng ? { enableCpuMemArena: false, enableMemPattern: false } : {} });
+  try { if (!chip) throw 0; for (const n of ['frei', 'tiefe']) S[n] = await auf(n + '.wasm', ['webgpu', 'wasm']); offen = async n => S[n]; womit = 'webgpu'; await probe() }
+  catch (e) {
+    if (chip) { console.warn('Auge ohne Grafikchip: ' + (e.message || e)); for (const n in S) await S[n].release().catch(() => { }); S = {}; dazu(KLEIN) } womit = 'wasm';
+    offen = async n => { if (S[n]) return S[n]; return S[n] = await auf(n + '-klein.wasm', ['wasm']) }; await offen('frei'); if (!eng) await offen('tiefe')
+  }
   teile = 1; melde('bereit', { womit })
 }
 /* ein leerer Durchgang: Der erste ist immer der langsamste und zeigt, ob der Chip richtig rechnet */
@@ -51,7 +59,7 @@ async function rechne(netz, bild, w, h, spitze) {
   const [, x] = leinwand(w, h); x.imageSmoothingQuality = 'high'; x.drawImage(bild, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, n = w * h, t = new Float32Array(3 * n); let m = 255;
   if (spitze) { m = 1; for (let i = 0; i < d.length; i++) if (i % 4 < 3 && d[i] > m) m = d[i] }
   for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) t[c * n + i] = (d[i * 4 + c] / m - M[c]) / A[c];
-  const s = S[netz], r = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', t, [1, 3, h, w]) }), v = r[s.outputNames[0]].data; let min = 1 / 0, max = -1 / 0;
+  const s = await offen(netz), r = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', t, [1, 3, h, w]) }), v = r[s.outputNames[0]].data; let min = 1 / 0, max = -1 / 0;
   for (const u of v) { if (u < min) min = u; if (u > max) max = u } return { v, w, h, min, max }
 }
 /* Werte weich auf eine andere Größe bringen */
@@ -132,7 +140,7 @@ async function ausBild({ id, bild, n, kasten, streng, wie }) {
 
 onmessage = ({ data: d }) => {
   if (d.art === 'halt') { weg.add(d.id); return }
-  if (d.art === 'laden') { laden(d.wo, d.jeder, d.lager !== false).catch(e => melde('fehler', { text: e.message || String(e) })); return }
+  if (d.art === 'laden') { laden(d).catch(e => melde('fehler', { text: e.message || String(e) })); return }
   const f = d.art === 'bild' ? ausBild : ({ id, teile, n }) => { const g = GESTALT.ausNetz(teile, n); melde('gestalt', { id, g, mass: GESTALT.rahmen(g.orte).mass, sorte: 'netz', guete: { mangel: '' }, zeit: [] }, [g.orte.buffer, g.farben.buffer, g.normalen.buffer]) };
   reihe = reihe.then(() => weg.has(d.id) ? 0 : f(d)).catch(e => melde('fehler', { id: d.id, text: e.message || String(e) })).then(() => weg.delete(d.id))
 };
