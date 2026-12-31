@@ -122,6 +122,24 @@ public enum Ordnen {
         let n = frei(alt) { da(ordner + "/" + $0) }
         return Plan(ordner: ordner, zuege: [Zug(von: pfad, nach: ordner + "/" + n)], worte: "„\(alt)“ käme nach „\(wo)“" + (n == alt ? "." : ", dort als „\(n)“."))
     }
+
+    /// Mehrere Dateien auf einmal, etwa alle ausgewählten. Was schon dort liegt, bleibt, wo es ist.
+    public static func verschiebe(_ pfade: [String], nach ordner: String, da: (String) -> Bool) throws -> Plan {
+        if pfade.count == 1 { return try verschiebe(pfade[0], nach: ordner, da: da) }
+        var war: Set<String> = [], vergeben: Set<String> = [], zuege: [Zug] = [], neu = 0
+        for p in pfade where (p as NSString).deletingLastPathComponent != ordner && war.insert(p.lowercased()).inserted {
+            let alt = (p as NSString).lastPathComponent, n = frei(alt) { vergeben.contains($0.lowercased()) || da(ordner + "/" + $0) }
+            vergeben.insert(n.lowercased())
+            if n != alt { neu += 1 }
+            zuege.append(Zug(von: p, nach: ordner + "/" + n))
+        }
+        guard let erste = zuege.first else { throw LeoFehler.fehler("Sie liegen schon dort.") }
+        let schon = pfade.count - zuege.count, z = zuege.count, wo = (ordner as NSString).lastPathComponent
+        var t = (z == 1 ? "„\((erste.von as NSString).lastPathComponent)“ käme" : "\(z) Dateien kämen") + " nach „\(wo)“"
+        t += neu == 0 ? "." : ", \(neu == 1 ? "eine davon" : "\(neu) davon") mit neuer Nummer, weil es den Namen dort schon gibt."
+        if schon > 0 { t += schon == 1 ? " Eine liegt schon dort." : " \(schon) liegen schon dort." }
+        return Plan(ordner: ordner, zuege: zuege, worte: t)
+    }
 }
 
 /// Was geschehen würde. Der Plan ändert nichts, er wird gezeigt und vorgelesen.
@@ -197,6 +215,14 @@ public final class Ordnungswerk {
         var p = ordner.standardizedFileURL.path
         while p.count > 1, p.hasSuffix("/") { p.removeLast() }
         return try Ordnen.nummeriere(try lies(ordner), in: p, stamm: stamm, gruppe: gruppe, jetzt: jetzt) { self.da($0) }
+    }
+
+    /// Nur diese Dateien, etwa die im Finder ausgewählten. Sie sind ausdrücklich gemeint, auch wenn sie eben erst entstanden sind.
+    public func nummeriere(_ pfade: [String], stamm: String) throws -> Plan {
+        let o = (pfade[0] as NSString).deletingLastPathComponent, namen = Set(pfade.map { ($0 as NSString).lastPathComponent })
+        guard pfade.allSatisfy({ ($0 as NSString).deletingLastPathComponent == o }) else { throw LeoFehler.nichtErlaubt("Sie liegen in verschiedenen Ordnern. Zusammen umbenennen kann ich nur, was in einem Ordner liegt.") }
+        let dateien = try lies(URL(fileURLWithPath: o)).filter { namen.contains($0.name) }
+        return try Ordnen.nummeriere(dateien, in: o, stamm: stamm, jetzt: Date().addingTimeInterval(660)) { self.da($0) }
     }
 
     /// Verschiebt genau das, was im Plan steht. Was inzwischen fehlt oder nicht geht, bleibt liegen und wird gezählt.

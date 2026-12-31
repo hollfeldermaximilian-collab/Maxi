@@ -55,7 +55,7 @@ internal sealed class Dateidienst
         h.Biete("ordner.anlegen", async a =>
         {
             string name = a.Pflicht("name", "wie der Ordner heißen soll");
-            string[] wo = [.. eigene.Select(Orte.Bekannt).OfType<string>()];
+            var wo = Eigene();
             var ort = await Ort(a["ordner"].Wort ?? "Schreibtisch", wo);
             angelegt = await Nebenbei.Tu(() => Ordnerwahl.Anlegen(name, ort, Orte.Zuhause, wo));
             return Wert.O(("name", Path.GetFileName(angelegt)), ("wo", Path.GetFileName(Path.GetDirectoryName(angelegt)!)));
@@ -127,7 +127,7 @@ internal sealed class Dateidienst
     // ---- Aufräumen
 
     /// <summary>Der gemeinte Ordner: einer der drei großen, ein genauer Pfad oder ein eigener beim Namen.</summary>
-    private static async Task<string> Ort(string gesagt, string[] wo)
+    internal static async Task<string> Ort(string gesagt, string[] wo)
     {
         var ort = Ordnerwahl.Name(gesagt) is { } n ? Orte.Bekannt(n) : Path.IsPathFullyQualified(gesagt) ? Path.GetFullPath(gesagt) : null;
         if (ort is null && !gesagt.AsSpan().ContainsAny('\\', '/'))
@@ -140,9 +140,17 @@ internal sealed class Dateidienst
         return ort;
     }
 
+    /// <summary>Ein Ordner, in den er etwas legen darf.</summary>
+    internal static async Task<string> Ziel(string gesagt, string[] wo)
+    {
+        var o = await Ort(gesagt, wo);
+        return Ordnerwahl.Erlaubt(o, Orte.Zuhause, wo) ? o : throw LeoFehler.NichtErlaubt("Dorthin lege ich nichts, nur in deine eigenen Ordner.");
+    }
+    internal static string[] Eigene() => [.. eigene.Select(Orte.Bekannt).OfType<string>()];
+
     private async Task<Wert> Vorschau(Wert a)
     {
-        string[] wo = [.. eigene.Select(Orte.Bekannt).OfType<string>()];
+        var wo = Eigene();
         Plan p;
         if (a["papierkorb"].Elemente is { Count: > 0 } l)
         {
@@ -156,6 +164,20 @@ internal sealed class Dateidienst
                 if (Korb(q) is null) throw LeoFehler.NichtErlaubt("Für dieses Laufwerk ist der Papierkorb abgeschaltet. Dann wäre die Datei endgültig weg, und das mache ich nicht.");
             }
             p = new(Path.GetDirectoryName(pfade[0])!, [.. pfade.Select(q => new Ordnen.Zug(q, ""))], new Dictionary<string, int>(), true);
+        }
+        else if (a["dateien"].Elemente is { Count: > 0 } viele)
+        {
+            // Mehrere genannte Dateien, etwa die Auswahl im Explorer: zusammen verschieben oder durchnummerieren.
+            if (viele.Count > 200) throw LeoFehler.NichtErlaubt("Das sind über 200 Dateien. So viele auf einmal nehme ich nicht.");
+            string[] pfade = [.. viele.Select(w => w.Text).OfType<string>().Where(Path.IsPathFullyQualified).Select(Path.GetFullPath)];
+            if (pfade.Length == 0) throw LeoFehler.Fehler("Es fehlt: welche Datei.");
+            foreach (var q in pfade)
+            {
+                if (!Ordnungswerk.Da(q)) throw LeoFehler.NichtDa($"„{Path.GetFileName(q)}“ gibt es nicht mehr.");
+                if (!File.Exists(q) || !Ordnerwahl.Erlaubt(q, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Das mache ich nur mit einzelnen Dateien aus deinen eigenen Ordnern.");
+            }
+            if (a["stamm"].Wort is { } stamm) p = await Nebenbei.Tu(() => Ordnungswerk.Nummeriere(pfade, stamm));
+            else p = Ordnen.Verschiebe(pfade, Path.TrimEndingDirectorySeparator(await Ziel(a.Pflicht("ordner", "der neue Name oder ein Ordner"), wo)), Ordnungswerk.Da);
         }
         else if (a["datei"].Wort is { } roh)
         {
@@ -176,7 +198,7 @@ internal sealed class Dateidienst
             var gesagt = a.Pflicht("ordner", "welcher Ordner");
             var ort = await Ort(gesagt, wo);
             if (!Ordnerwahl.Erlaubt(ort, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Dort räume ich nicht auf, nur in deinen eigenen Ordnern.");
-            p = await Nebenbei.Tu(() => a["stamm"].Wort is { } stamm ? Ordnungswerk.Nummeriere(ort, stamm, Ordnen.Art(a["art"].Wort)) : Ordnungswerk.Plane(ort, a["nach"].Wort == "monat"));
+            p = await Nebenbei.Tu(() => a["stamm"].Wort is { } name ? Ordnungswerk.Nummeriere(ort, name, Ordnen.Art(a["art"].Wort)) : Ordnungswerk.Plane(ort, a["nach"].Wort == "monat"));
         }
         foreach (var alt in plaene.Where(e => (DateTime.UtcNow - e.Value.Zeit).TotalMinutes > 10).Select(e => e.Key).ToList()) plaene.Remove(alt);
         var k = Guid.NewGuid().ToString();

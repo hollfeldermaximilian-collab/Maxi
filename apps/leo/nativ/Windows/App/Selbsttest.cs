@@ -43,7 +43,9 @@ internal static class Selbsttest
     public static void Sperre(Huelle h)
     {
         string[] draussen = ["anordnung.legen", "arbeit.", "besitzer.pruefen", "telefon.", "nachricht.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "blickschutz.setze", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "projekt.", "spiele.start", "spiele.dazu", "spiele.weg", "spiele.zeigen", "spielstand.sichern", "spielstand.zurueck", "spielstand.zeigen", "leistung.modus", "leistung.schliessen", "leistung.raeume", "leistung.zurueck", "leistung.autostart.setze", "leistung.einstellung", "steuern.erlauben", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "musik.tu", "anmeldung.", "mitteilung.", "system.lautstaerke", "ton.waehle", "ton.regle", "verstand.senden", "verstand.einrichten", "wetter.", "boerse.", "ort."];
-        foreach (var n in h.Kann.Where(n => draussen.Any(d => n.StartsWith(d, StringComparison.Ordinal)))) h.Sperre(n, _ => throw LeoFehler.NichtErlaubt("Im Selbsttest gesperrt."));
+        // Auf dem Wegwerfrechner sieht er wirklich hin und fasst eine eigene Prüfdatei an: Blick() und Markiert().
+        bool Echt(string n) => github && (n is "bildschirm.sehen" or "blickschutz.setze" or "datei.auswahl" or "datei.packen" or "datei.zurueck");
+        foreach (var n in h.Kann.Where(n => !Echt(n) && draussen.Any(d => n.StartsWith(d, StringComparison.Ordinal)))) h.Sperre(n, _ => throw LeoFehler.NichtErlaubt("Im Selbsttest gesperrt."));
         h.Sperre("verstand.vorwaermen", _ => Task.FromResult(Wert.Leer));
     }
 
@@ -120,7 +122,7 @@ internal static class Selbsttest
 
         // ---- Brücke
         string[] kann = [.. ((await js("return [...__ionHuelle.kann]")).Elemente ?? []).Select(w => w.Text ?? "")];
-        string[] soll = ["ablage.alles", "ablage.lies", "ablage.loesche", "ablage.setze", "ablage.uebernimm", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.sichern", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "fenster.zieh", "freigabe.frage", "freigabe.oeffne", "freigabe.stand", "hintergrund",
+        string[] soll = ["datei.auswahl", "datei.doppelte", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.alles", "ablage.lies", "ablage.loesche", "ablage.setze", "ablage.uebernimm", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.sichern", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "fenster.zieh", "freigabe.frage", "freigabe.oeffne", "freigabe.stand", "hintergrund",
             "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "rechner.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab",
             "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck",
             "stimme.sprich", "system.lautstaerke", "system.stand", "takt.warte", "telefon.anrufen", "ton.geraete", "ton.regle", "ton.programme", "ton.waehle", "verstand.senden", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"];
@@ -195,7 +197,7 @@ internal static class Selbsttest
         grund.Hide();
         await Bedienen(l, f, js);
         await Foto(l, f);
-        if (github) { await Blick(l); await Hologramm(s, js); }
+        if (github) { await Blick(l); await Markiert(l); await Hologramm(s, js); }
 
         // ---- Programme und Stimme
         var p = await Programmdienst.Lies();
@@ -569,6 +571,31 @@ internal static class Selbsttest
             using var g = new Bitmap(m);
             Lege(n, g);
         }
+    }
+    /// <summary>Eine Prüfdatei im echten Explorer markieren: „diese Datei“ muss genau sie sein. Danach als Zip packen und zurücknehmen.</summary>
+    private static async Task Markiert(Leitung l)
+    {
+        var dort = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Prüfordner Auswahl");
+        Directory.CreateDirectory(dort);
+        var datei = Path.Combine(dort, "Rechnung März.txt");
+        await File.WriteAllTextAsync(datei, "Prüfdatei");
+        try
+        {
+            using (Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{datei}\"") { UseShellExecute = true })) { }
+            Wert a = Wert.Leer;
+            for (var z = Stopwatch.StartNew(); z.Elapsed.TotalSeconds < 20; await Task.Delay(700))
+            {
+                try { a = await l.Huelle.Tu("datei.auswahl", Wert.Leer); } catch (LeoFehler e) { a = Wert.O(("fehler", e.Message)); }
+                if (a["zahl"].Zahl > 0) break;
+            }
+            var eins = a["dateien"][0];
+            Punkt("„Diese Datei“ ist, was im Explorer markiert ist", a["zahl"].Zahl == 1 && string.Equals(eins["pfad"].Text, datei, StringComparison.OrdinalIgnoreCase) && eins["eigen"].Ja == true, a.Json(), streng: false);
+            var zip = await l.Huelle.Tu("datei.packen", Wert.O(("pfade", Wert.L(datei))));
+            var neu = zip["neu"][0]["pfad"].Text;
+            Punkt("Als Zip gepackt und wieder zurückgenommen", File.Exists(neu) && (await l.Huelle.Tu("datei.zurueck", Wert.Leer))["getan"].Zahl == 1 && !File.Exists(neu) && File.Exists(datei), neu is null ? zip.Json() : Path.GetFileName(neu));
+        }
+        catch (Exception e) { Punkt("Auswahl im Explorer", false, e.Message); }
+        finally { try { Directory.Delete(dort, true); } catch (IOException) { } }
     }
     private static async Task<string?> Scheitert(Leitung l, string was, Wert womit)
     {

@@ -98,6 +98,11 @@ Grundsätze:
 | 55-serie | `SERIE` Serientermine ändern und löschen: fragt „nur diesen oder alle?“, nie still nur den Einzelnen. Google kennt den Einzelnen und die ganze Serie (nur Uhrzeit, kein „ab jetzt“), der Mac dazu `umfang:'ab'` |
 | 55-post | `POSTFACH` wer bei Mail gemeint ist (`mit(name,dann)` fragt bei Gleichnamigen, nie still der erste), ganze Verläufe auswerten mit wörtlicher Fundstelle, auf Antworten warten (Liste `warteauf`), Entwurf ablegen, archivieren. Mailadressen aus der Vorschau von Gmail sind ohne Punkte: Vor dem Senden immer `postHole(m)`, erst dann gilt `m.adresse` (`m.sicher`) |
 | 55-woche | Wochenrückblick aus Kalender, Aufgaben und Protokoll; fehlende Quellen nennt er. Prüfung für alle drei: `node test/post2.js [serie\|faden\|warten\|ablage\|namen\|woche]` |
+| 55-tabelle | `TABELLE` liest .xlsx und .csv und rechnet selbst: Summe, Schnitt, Vergleich, je Monat. Zu jeder Zahl gehört ihre Zelle. Claude wählt höchstens die Rechnung (Werkzeug `tabelle_rechnen`), nie das Ergebnis |
+| 55-pdf | `PDFBAU.sichere(titel,text)` setzt Briefe und Texte als PDF (Umbruch, Listen, Tabellen, Anschriftfeld), `PDFBAU.ablege(name,blob,…)` legt eine Datei ab: App über `datei.binaer`, Browser über den Sichern-Knopf |
+| 55-pdfteile | `PDFTEILE.nimm(dateien)` fügt PDFs zusammen und zählt am Ergebnis nach. Geschützte und beschädigte lehnt er mit Grund ab |
+| 55-vergleich | `PAPIERE.nimm([a,b])` vergleicht zwei Papiere Wort für Wort, jede Stelle mit Seite, Paragraf oder Zelle. `PAPIERE.merk(datei)` für „Vergleich das mit dem alten“ |
+| 55-dateien | `AUSWAHL` „diese Datei“ ist, was im Finder oder Explorer markiert ist: umbenennen, verschieben, kopieren, als Zip packen, öffnen, lesen, Papierkorb. Dazu Doppelte und Große suchen. Werkzeug `dateien` |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
@@ -282,7 +287,14 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | zeigen.weg (Mac) | `{id?}` | `{offen}` |
 | datei.binaer | `{name, daten}` | sichert, was kein Text ist (PowerPoint, Clip), als Base64 über den Dialog des Systems |
 | ordner.anlegen, .weg | `{name, ordner?}` | legt einen Ordner an, ohne Ort auf dem Schreibtisch; `ordner.weg` nimmt nur den zuletzt selbst angelegten weg und nur, solange er leer ist |
-| ordnen.vorschau, .tu, .zurueck | `{ordner?, nach?, papierkorb?, plan?}`, umbenennen `{datei, name}`, verschieben `{datei, ordner}`, nummerieren `{ordner, stamm, art?}` | erst ein Plan mit Satz, dann nach einem Ja die Ausführung; nie endgültig löschen. `ordner` nimmt auch den Namen eines eigenen Ordners. Die Vorschau nennt dazu `ordner`, `kennung` und `zuege:[{name,quelle,ziel}]` (höchstens 2000), die Ausführung `dort:[ja\|nein]` in derselben Reihenfolge, am Laufwerk nachgesehen |
+| ordnen.vorschau, .tu, .zurueck | `{ordner?, nach?, papierkorb?, plan?}`, umbenennen `{datei, name}`, verschieben `{datei, ordner}`, nummerieren `{ordner, stamm, art?}`, mehrere genannte Dateien `{dateien:[Pfad], ordner}` oder `{dateien:[Pfad], stamm}` (höchstens 200) | erst ein Plan mit Satz, dann nach einem Ja die Ausführung; nie endgültig löschen. `ordner` nimmt auch den Namen eines eigenen Ordners. Die Vorschau nennt dazu `ordner`, `kennung` und `zuege:[{name,quelle,ziel}]` (höchstens 2000), die Ausführung `dort:[ja\|nein]` in derselben Reihenfolge, am Laufwerk nachgesehen |
+| datei.auswahl | | `{programm:'Finder'\|'Explorer', ort, zahl, dateien:[{id,name,pfad,ordner,groesse,geaendert,eigen}]}`: was gerade markiert ist, leer heißt nichts. `zahl` zählt auch, was keinen Pfad hat. `eigen:false`: liegt außerhalb der eigenen Ordner |
+| datei.holen | `{id}` | `{name, daten, geaendert}`, Inhalt in Base64. Nur aus der letzten Auswahl, zehn Minuten lang, bis 40 MB, nur aus eigenen Ordnern. Einen Pfad nimmt er nicht |
+| datei.kopieren, .packen | `{pfade\|ordner, nach?, name?}`, `name` nur beim Packen | `{neu:[{name,pfad}], wo, dateien, groesse, verweise}`. Ohne `nach` neben der ersten Datei. Überschreibt nie, bei einem Fehler bleibt nichts Halbes liegen, das Zip wird zur Probe gelesen. `verweise`: ausgelassene Verknüpfungen |
+| datei.zurueck | | `{getan, geblieben}`, legt das zuletzt Kopierte oder Gepackte in den Papierkorb; was inzwischen geändert wurde, bleibt |
+| datei.zeigen | `{pfad}` | `{name}`, markiert sie im Finder oder Explorer |
+| datei.doppelte | `{ordner?, art?}` oder `{pfade}` zum Nachprüfen | `{gesehen, alles, ab, zahl, zu?, gruppen:[{groesse, dateien:[{name,pfad,ordner,groesse,geaendert}]}]}`. Byte für Byte verglichen, erst ab `ab` Bytes. `alles:false`: die 45 Sekunden reichten nicht. `zu` (Mac): Ordner ohne Freigabe. Projektordner, Verborgenes und was nur in der Cloud liegt, lässt er aus |
+| datei.grosse | `{ordner?, art?, monate?}` | `{gesehen, alles, ganz, zu?, dateien:[…]}`, die 60 größten ab 1 MB; `monate`: so lange nicht geändert |
 | papier.lesen | `{id, teil, mehr?, seiten?, zeichen?, bilder?}`, `teil` ist ein Stück der Datei in Base64 | `{seiten, texte, bilder}` oder `{grund:'kennwort'\|'kaputt'}`; fremder Inhalt, nur Auskunft |
 | auftakt.lied | `{tun?:'waehlen'\|'weg'}` | `{da, eigenes}`; abgespielt wird immer `klang/auftakt.mp3` |
 | stimme.sprich, .stopp, .leise, .halt, .weiter | `{id,text,tempo,sprecher}` | |
@@ -353,6 +365,8 @@ In der App stellt `00-huelle` außerdem `self.claude.use(name)` für `sample`, `
 `python3 quelle/bau.py --pruefe` schreibt `index.html` und `quelle/test/seite.html`. Prüfungen liegen in `quelle/test`; keine davon berührt einen echten Dienst (Ausnahme: `boerse.js echt`).
 
 **Word-Dateien (`46-word.js`).** `WORD.docx(titel,text)` baut die Datei aus Text mit `##`, `-`, `1.`, `**fett**` und Tabellen, `WORD.lies(datei)` liest eine fremde (nur Text, nichts wird ausgeführt). Der Text einer fremden Datei geht wie ein PDF als Auskunft an Claude, nie als Anweisung. `[Platzhalter]` werden gelb. Prüfung: `node test/word.js`.
+
+**Papiere und Dateien (`55-*.js`).** Gerechnet und verglichen wird auf der Seite, Claude bekommt den Inhalt nur als Auskunft. Welche Dateien gemeint sind, entscheidet `AUSWAHL.deute(satz)`; „das“ allein reicht nicht, „dieses Bild“ meint beim Lesen das Bild in L.E.O., erst „das markierte Bild“ das im Finder. Ist schon ein Papier offen, gilt es weiter, solange dieselbe Datei markiert ist. `PDFTEILE.auswahl` und `PAPIERE.auswahl` greifen auf die Markierung zu, wenn sie passt, sonst öffnet sich wie bisher die Dateiwahl. Zurück aus einer Regel, die erst nachsehen muss, ob sie zuständig ist: `null` geht an Claude, `weiter(satz)` an die übrigen Regeln. Bei Doppelten bleibt immer eine liegen: die ohne „Kopie“ im Namen, nicht in den Downloads, die älteste; vor dem Papierkorb wird noch einmal verglichen. Prüfung: `node test/papier2.js [tabelle,saetze,claude,pdf,teile,vergleich,dateien]`, mit `PDFJS=<Ordner von pdf.js 3.11.174>` auch die Fälle mit fremden PDFs.
 
 **Training (`48-strivon-*.js`, `48-strivon.js`).** Die STRIVON-App als Bereich `training` im Rahmen `BEREICH`: Heute, Training, Übungen, Essen, Ausdauer, Fortschritt, Coach. Der Coach ist L.E.O. selbst.
 
