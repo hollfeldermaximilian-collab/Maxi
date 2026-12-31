@@ -65,7 +65,7 @@ const frag = (eingabe, o = {}) => p.evaluate(async ({ eingabe, o }) => {
   const ab = new AbortController(); if (o.abNach) setTimeout(() => ab.abort(), o.abNach);
   try { const r = await s(eingabe, { ...o, tools: o.tools && tools, signal: ab.signal, onText: ({ text }) => zeigt.push(text) }); return { ...r, zeigt } } catch (e) { return { code: e.code, satz: e.message, teil: e.text, zeigt } }
 }, { eingabe, o });
-const setze = f => p.evaluate(`self.modell=${f}`), gesendet = () => p.evaluate(() => appRufe('verstand.senden').map(a => a.anfrage)), waechst = l => l.every((t, i) => !i || t.startsWith(l[i - 1]));
+const setze = f => p.evaluate(`self.modell=${f}`), /* ohne die Nachrichten, die sich die Seite beim Start selbst holt */ gesendet = () => p.evaluate(() => appRufe('verstand.senden').map(a => a.anfrage).filter(a => !/^Heute ist .*nur mit JSON-Objekten, eines je Zeile/.test(a.messages[0].content))), waechst = l => l.every((t, i) => !i || t.startsWith(l[i - 1]));
 const antwortDa = t => warte(t => document.body.dataset.z !== 'denkt' && [...document.querySelectorAll('.er')].at(-1)?.textContent.includes(t), t);
 
 const T = {
@@ -76,7 +76,7 @@ const T = {
     ok('nur Beständiges vorgewärmt', /^Du bist L\.E\.O\./.test(warm.stabil) && !/^(?:STAND|MODUS):/m.test(warm.stabil), warm.stabil.slice(-160)); ok('Suchwerkzeug der Seite fehlt, dafür gibt es die eingebaute Websuche', warm.tools.length > 20 && !warm.tools.some(t => t.name === 'im_netz_suchen') && !/im_netz_suchen/.test(warm.stabil), warm.tools.length);
     await p.evaluate(() => { __ion.frage('Erklär mir den Unterschied zwischen Wetter und Klima') }); ok('Antwort kommt an', await antwortDa('Sie kommt aus der App'));
     await p.evaluate(() => { antwort = 'Bitcoin steht gut.'; __ion.frage('Was kostet Bitcoin aktuell') }); ok('Netzfrage kommt an', await antwortDa('Bitcoin steht gut'));
-    /* Nebenanfragen (Stichpunkte zum Thema) stehen für sich und zählen hier nicht */ const [a1, a2] = (await gesendet()).filter(a => !a.einzeln); ok('Anweisung und Werkzeuge bleiben gleich, damit nichts neu beginnt', a1.stabil === warm.stabil && a2.stabil === warm.stabil && JSON.stringify(a1.tools) === JSON.stringify(warm.tools) && JSON.stringify(a2.tools) === JSON.stringify(warm.tools));
+    const [a1, a2] = await gesendet(); ok('Anweisung und Werkzeuge bleiben gleich, damit nichts neu beginnt', a1.stabil === warm.stabil && a2.stabil === warm.stabil && JSON.stringify(a1.tools) === JSON.stringify(warm.tools) && JSON.stringify(a2.tools) === JSON.stringify(warm.tools));
     ok('Websuche ist immer dabei', a1.websuche && a2.websuche && !a1.einzeln); ok('Veränderliches kommt getrennt', /STAND: /.test(a1.wechselnd) && /KONTAKTE: Papa/.test(a1.wechselnd), a1.wechselnd.slice(0, 200));
     gleich('Verlauf geht mit', a2.messages.map(m => [m.role, m.content.slice(0, 22)]), [['user', 'Erklär mir den Untersc'], ['assistant', 'Das ist die Antwort. S'], ['user', 'Was kostet Bitcoin akt']]);
     await setze(`async(a,m)=>{m.start();await m.text('Ich notiere das. ');m.ruf('x','mcp__ion__aufgaben_anlegen','{}');m.stop('tool_use');self.zurueck=await m.dort('aufgaben_anlegen',{aufgaben:[{text:'Zelt lüften'}]});m.start();await m.text('Es steht auf der Liste.');m.stop('end_turn');m.ende()}`);

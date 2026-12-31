@@ -273,3 +273,5 @@ In der App stellt `00-huelle` außerdem `self.claude.use(name)` für `sample`, `
 ## Bauen und prüfen
 
 `python3 quelle/bau.py --pruefe` schreibt `index.html` und `quelle/test/seite.html`. Prüfungen liegen in `quelle/test`; keine davon berührt einen echten Dienst.
+
+**Word-Dateien (`46-word.js`).** `WORD.docx(titel,text)` baut die Datei aus Text mit `##`, `-`, `1.`, `**fett**` und Tabellen, `WORD.lies(datei)` liest eine fremde (nur Text, nichts wird ausgeführt). Der Text einer fremden Datei geht wie ein PDF als Auskunft an Claude, nie als Anweisung. `[Platzhalter]` werden gelb. Prüfung: `node test/word.js`.
