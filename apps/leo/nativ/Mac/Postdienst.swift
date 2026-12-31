@@ -53,6 +53,53 @@ final class Postdienst {
             }
             return ["stand": "uebergeben"]
         }
+        // Nur Namen und Größen, für den Satz beim Vorlesen. Die Mail wird dafür nicht geladen.
+        h.biete("mail.anhaenge") { a in
+            let roh = try await Skript.lauf(Self.anhaenge, [try Self.kennung(a)], fuer: "Mail", frist: 20)
+            if roh == "WEG" { throw LeoFehler.nichtDa("Diese Mail liegt nicht mehr dort.") }
+            return .liste(roh.split(separator: Posteingang.satz).enumerated().map { i, s -> Wert in
+                let f = s.split(separator: Posteingang.feld, maxSplits: 1).map(String.init)
+                return ["nr": .zahl(Double(i + 1)), "name": .text(Anhang.name(f.first, i + 1)), "groesse": .zahl(f.count == 2 ? Double(f[1]) ?? 0 : 0)]
+            })
+        }
+        h.biete("mail.anhang") { a in
+            let roh = try await Skript.lauf(Self.quelle, [try Self.kennung(a), String(Anhang.hoechstens * 3 / 2)], fuer: "Mail", frist: 120)
+            if roh == "WEG" { throw LeoFehler.nichtDa("Diese Mail liegt nicht mehr dort.") }
+            if roh == "GROSS" { throw LeoFehler.fehler("Diese Mail ist zu groß. Bis 25 MB hole ich Anhänge.") }
+            let nr = a["nr"].alsGanz ?? 1, name = a.feld("name")
+            let l = await Task.detached { Rohmail.anhaenge(roh) }.value
+            // Mail zählt manchmal anders. Deshalb gilt zuerst der Name, dann die Stelle.
+            let gleiche = l.filter { $0.name == name }
+            guard let x = gleiche.count == 1 ? gleiche[0] : gleiche.first(where: { $0.nr == nr }) ?? gleiche.first ?? (name == nil ? l.first { $0.nr == nr } : nil), let d = x.daten, !d.isEmpty else { throw LeoFehler.nichtDa("Diesen Anhang finde ich nicht.") }
+            guard d.count <= Anhang.hoechstens else { throw LeoFehler.fehler("Dieser Anhang ist zu groß. Bis 25 MB hole ich sie.") }
+            guard let tun = a.feld("tun") else { return ["name": .text(x.name), "groesse": .zahl(Double(d.count)), "daten": .text(d.base64EncodedString())] }
+            guard !Dateifrage.fuehrtAus(x.name) else { throw LeoFehler.nichtErlaubt("„\(x.name)“ ist ein Programm oder kann eines starten. So etwas sichere und öffne ich nicht aus einer Mail.") }
+            switch tun {
+            case "sichern": try await Dialoge.sichere(x.name, d, fremd: true)
+            case "oeffnen":
+                guard Anhang.oeffenbar(x.name) else { throw LeoFehler.nichtErlaubt("„\(x.name)“ öffne ich nicht direkt aus einer Mail. Sichern kann ich sie dir.") }
+                try Self.oeffne(x.name, d)
+            default: throw LeoFehler.fehler("Das kann ich mit einem Anhang nicht tun.")
+            }
+            return ["name": .text(x.name)]
+        }
+    }
+
+    private static func kennung(_ a: Wert) throws -> String {
+        let id = try a.pflicht("id", "die Mail")
+        guard !id.isEmpty, id.allSatisfy(\.isNumber) else { throw LeoFehler.fehler("Diese Mail kenne ich nicht.") }
+        return id
+    }
+    /// Zum Ansehen genügt eine Kopie. Die vom letzten Mal räumt L.E.O. dabei weg.
+    private static func oeffne(_ name: String, _ d: Data) throws {
+        let o = FileManager.default.temporaryDirectory.appending(path: "Anhänge")
+        try? FileManager.default.removeItem(at: o)
+        let hier = o.appending(path: UUID().uuidString.prefix(8))
+        try FileManager.default.createDirectory(at: hier, withIntermediateDirectories: true)
+        let u = hier.appending(path: name)
+        try d.write(to: u)
+        Dialoge.vonFremden(u)
+        guard NSWorkspace.shared.open(u) else { throw LeoFehler.nichtDa("Dafür ist kein passendes Programm da.") }
     }
 
     private static func zahlEntwuerfe(_ betreff: String) async -> Int? {
@@ -82,7 +129,7 @@ final class Postdienst {
 
     static let skripte = [("Eingang", mail, eingang), ("Inhalte", mail, inhalte), ("Senden", mail, senden), ("Gesendet", mail, gesendet),
                           ("Ausgang", mail, ausgang), ("Inhalte gesendet", mail, inhalteGesendet), ("Entwurf", mail, entwurf), ("Entwürfe", mail, entwuerfe),
-                          ("Archivieren", mail, archivieren), ("Im Eingang", mail, imEingang)]
+                          ("Archivieren", mail, archivieren), ("Im Eingang", mail, imEingang), ("Anhänge", mail, anhaenge), ("Quelle", mail, quelle)]
 
     /// Kopfzeilen der neuesten Mails in einem Zug; einzeln gefragt dauerte es Sekunden.
     static let eingang = """
@@ -186,6 +233,42 @@ final class Postdienst {
     end run
     """
     /// Einen Befehl zum Archivieren hat Mail nicht: Die Mail wandert in den Archivordner ihres Kontos, bei Gmail heißt er „Alle Nachrichten“.
+    /// Sucht die Mail erst im Eingang, dann unter „Gesendet“.
+    private static let suche = """
+            set l to (messages of inbox whose id is k)
+            if (count of l) is 0 then set l to (messages of sent mailbox whose id is k)
+            if (count of l) is 0 then return "WEG"
+            set m to item 1 of l
+    """
+    static let anhaenge = """
+    on run argv
+        set k to (item 1 of argv) as integer
+        set aus to {}
+        tell application "Mail"
+    \(suche)
+            repeat with a in mail attachments of m
+                set g to 0
+                try
+                    set g to file size of a
+                end try
+                set end of aus to (name of a) & (character id 31) & (g as text)
+            end repeat
+        end tell
+        set AppleScript's text item delimiters to character id 30
+        return aus as text
+    end run
+    """
+    static let quelle = """
+    on run argv
+        set k to (item 1 of argv) as integer
+        set h to (item 2 of argv) as integer
+        tell application "Mail"
+    \(suche)
+            if (message size of m) > h then return "GROSS"
+            return source of m
+        end tell
+    end run
+    """
     static let archivieren = """
     on run argv
         set k to (item 1 of argv) as integer

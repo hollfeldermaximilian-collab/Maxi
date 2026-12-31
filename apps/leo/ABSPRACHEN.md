@@ -120,6 +120,7 @@ Grundsätze:
 | 59-pckalender | Kalender in der PC-App über die private Adresse (iCalendar), nur lesen: „Verbinde meinen Kalender“, „Noch einen Kalender verbinden“, „Welche Kalender liest du?“, „Trenne den Kalender …“. `kalPc` nennt die verbundenen, `kalWeg()` ist dann `pc`. Die Adresse kommt nie in die Seite |
 | 59-pcpost | Postfach in der PC-App (IMAP, SMTP): „Verbinde mein Postfach“, „Welches Postfach ist verbunden?“, „Trenne mein Postfach“. `postPc` ist die verbundene Adresse. Solange keine da ist, nimmt `postPcIst` die Aufrufe `mail.*` aus `huelle.kann`: Alles andere fragt weiter nur `kannHuelle('mail.lesen')`. Kennwörter kommen nie in die Seite |
 | 60-besprechung | „Tritt dem Meeting bei“, „Öffne den Link zum nächsten Termin“: `BESPRECHUNG.link(x)` liest beim Übernehmen jedes Termins (`termineAus`) den Link eines bekannten Anbieters heraus. Neue Anbieter an drei Stellen eintragen: hier, `Kern/…/Treffpunkt.swift`, `Kern/Treffpunkt.cs` |
+| 60-anhang | Was an einer Mail hängt: „Welche Anhänge hat die Mail?“, „Lies den Anhang vor“, „Öffne den zweiten Anhang“, „Sichere alle Anhänge“. `ANHANG.aus(liste)` bringt sie auf eine Form (`mailsAus` ruft es), `ANHANG.dazu(m)` ist der Satzteil beim Vorlesen, `ANHANG.los(tun,…)` der Weg für Claude. Gelesen wird über `AUSWAHL.nimm(File,Satz)`. Programme werden weder geholt noch gesichert; `zier` ist ein Logo im Text und zählt nur, wenn sonst nichts dranhängt |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
@@ -276,7 +277,9 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | mail.stand (PC) | `{}` | `{adresse?}`; dasselbe als Ereignis `mail.neu` nach Verbinden und Trennen |
 | mail.verbinden (PC) | `{}` | wie `mail.stand`. Fragt in einem Fenster der App nach Adresse und Kennwort; gilt erst, wenn die Anmeldung an beiden Servern ging. Angaben aus der Seite zählen nicht |
 | mail.trennen (PC) | `{}` | `{}`; löscht den Zugang |
-| mail.lesen | `{ungelesen?,suche?,anzahl?}` | `[{id,von,betreff,zeit,auszug,ungelesen}]` |
+| mail.lesen | `{ungelesen?,suche?,anzahl?}` | `[{id,von,betreff,zeit,auszug,ungelesen,anhaenge?}]`, `anhaenge` nur am PC, dort immer: `[{nr,name,groesse,zier}]` |
+| mail.anhaenge (Mac) | `{id}` | wie `anhaenge` bei `mail.lesen`, die Mail wird dafür nicht geladen |
+| mail.anhang | `{id,nr,name?,tun?}` | ohne `tun`: `{name,groesse,daten}` in Base64, bis 25 MB; `tun` „sichern“ fragt nach dem Ort, „oeffnen“ öffnet eine Kopie, beides mit dem Vermerk „von außen“ und nie bei Programmen |
 | mail.senden | `{an,betreff,text}` | `{stand}` |
 | mail.gesendet (Mac) | wie `mail.lesen` | wie `mail.lesen`, dazu `an` und `gesendet:true` |
 | mail.entwurf (Mac) | `{an?,betreff,text}` | `{stand:'abgelegt'\|'uebergeben'}`; abgelegt erst, wenn er unter „Entwürfe“ zu sehen ist |

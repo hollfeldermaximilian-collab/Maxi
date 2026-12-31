@@ -78,11 +78,13 @@ internal static class Dialoge
         return ok && e.Item1.Length > 0 && e.Text.Length > 0 ? e : null;
     }
     /// <summary>Speichert dort, wo der Nutzer es möchte.</summary>
-    public static void Sichere(string name, byte[] daten)
+    /// <param name="fremd">Kommt von außen. Windows und Office sind damit dann vorsichtig.</param>
+    public static void Sichere(string name, byte[] daten, bool fremd = false)
     {
         using var t = new SaveFileDialog { FileName = name, OverwritePrompt = true, Filter = "Alle Dateien|*.*", AddExtension = false, RestoreDirectory = true };
         if (t.ShowDialog() != DialogResult.OK) throw LeoFehler.Abgebrochen;
         Dateien.Schreibe(t.FileName, daten);
+        if (fremd) Dateien.VonFremden(t.FileName);
     }
     public static string Ordner(string satz)
     {

@@ -41,6 +41,24 @@ public class PostProben
     [Fact] public void AusHtmlWirdText() => Assert.Equal("Hallo & guten Tag\nzweite Zeile\nEnde", string.Join('\n', Postfach.Klartext("<html><head><title>T</title><style>p{color:red}</style></head><body><!-- weg --><p>Hallo &amp; guten Tag</p><div>zweite<b> Zeile</b></div><script>alert(1)</script>Ende</body></html>").Split('\n').Select(z => z.Trim()).Where(z => z.Length > 0)));
     [Fact] public async Task OhneZugang() => Assert.Equal("nicht_da", (await Assert.ThrowsAsync<LeoFehler>(() => new Postfach(() => null).Lies(Wert.Leer))).Code);
 
+    [Theory]
+    [InlineData("Rechnung März.pdf", "Rechnung März.pdf")]
+    [InlineData("../../Autostart/los.txt", "los.txt")]
+    [InlineData(@"C:\Windows\los.txt", "los.txt")]
+    [InlineData("rechnung\u202Efdp.exe", "rechnungfdp.exe")]
+    [InlineData("a:b*c?.pdf", "a-b-c-.pdf")]
+    [InlineData("bild.exe. .", "bild.exe")]
+    [InlineData("..", "Anhang 3")]
+    [InlineData(" ", "Anhang 3")]
+    [InlineData(null, "Anhang 3")]
+    public void AnhangName(string? roh, string soll) => Assert.Equal(soll, Anhang.Name(roh, 3));
+    [Fact] public void AnhangArten()
+    {
+        Assert.EndsWith(".pdf", Anhang.Name(new string('x', 400) + ".pdf", 1)); Assert.Equal(120, Anhang.Name(new string('x', 400) + ".pdf", 1).Length);
+        foreach (var n in new[] { "a.pdf", "A.DOCX", "foto.jpeg" }) Assert.True(Anhang.Oeffenbar(n), n);
+        foreach (var n in new[] { "a.exe", "a.docm", "a.html", "a.zip", "a", "a.pdf.lnk", "a.svg" }) Assert.False(Anhang.Oeffenbar(n), n);
+    }
+
     // ---- gegen einen echten Mailserver (Dovecot) auf diesem Rechner
 
     private static readonly string? server = Environment.GetEnvironmentVariable("LEO_PROBE_POST");
@@ -80,6 +98,26 @@ public class PostProben
         Assert.Equal("Kuchen am Sonntag", await such("eva@beispiel.example")); Assert.Equal("", await such("\") OR ALL (\" kuchen Raumschiff"));
         // Lesen allein macht nichts „gelesen“.
         Assert.Equal(2, (await f.Lies(Wert.O(("ungelesen", true)))).Elemente.Count());
+    }
+    [Fact] public async Task Anhaenge()
+    {
+        if (server is null) return;
+        var z = Zugang(Neu("anhang")); var p = Fach(z); byte[] pdf = [.. Enumerable.Range(0, 200_000).Select(i => (byte)(i * 7))];
+        MimePart teil(string art, string name, byte[] d, string wie, string? cid = null) => new(art) { Content = new MimeContent(new MemoryStream(d)), ContentDisposition = new(wie), FileName = name, ContentTransferEncoding = ContentEncoding.Base64, ContentId = cid };
+        var brief = new Multipart("mixed") { new TextPart("plain") { Text = "Anbei die Rechnung." }, teil("application/pdf", "Rechnung März.pdf", pdf, "attachment"), teil("image/png", "logo.png", new byte[900], "inline", "logo@beispiel"), teil("image/jpeg", "urlaub.jpg", new byte[90_000], "inline", "foto@beispiel"),
+            new MessagePart { Message = new MimeMessage { Subject = "innen", Body = new TextPart("plain") { Text = "weitergeleitet" } }, ContentDisposition = new("attachment") }, new TextPart("plain") { Text = "Grüße", ContentDisposition = new("attachment"), FileName = "notiz.txt" } };
+        await Lege(z, "INBOX", true, "Tom <tom@beispiel.example>", "Ohne", "2026-12-29T10:00:00+01:00", new TextPart("plain") { Text = "nichts dran" });
+        await Lege(z, "INBOX", false, "Lena <lena@beispiel.example>", "Rechnung", "2026-12-30T10:00:00+01:00", brief);
+        var l = await p.Lies(Wert.Leer); var m = l[0]; var a = m["anhaenge"].Elemente.ToList();
+        Assert.Equal("Anbei die Rechnung.", m["text"].Text); Assert.Empty(l[1]["anhaenge"].Elemente); Assert.Contains("\"anhaenge\":[]", l[1].Json());
+        Assert.Equal(["Rechnung März.pdf", "logo.png", "urlaub.jpg", "Anhang 4", "notiz.txt"], a.Select(x => x["name"].Text!)); Assert.Equal([false, true, false, false, false], a.Select(x => x["zier"].Ja == true));
+        Assert.InRange(a[0]["groesse"].Zahl!.Value, 190_000, 210_000);
+        Task<(string Name, byte[] Daten)> hole(string id, int nr) => p.Hole(Wert.O(("id", id), ("nr", nr)));
+        var id = m["id"].Text!; var r = await hole(id, 1); Assert.Equal("Rechnung März.pdf", r.Name); Assert.Equal(pdf, r.Daten);
+        Assert.Equal("Grüße", System.Text.Encoding.UTF8.GetString((await hole(id, 5)).Daten).Trim()); Assert.Contains("weitergeleitet", System.Text.Encoding.UTF8.GetString((await hole(id, 4)).Daten));
+        Assert.True((await p.Lies(Wert.O(("ungelesen", true)))).Elemente.Count() == 1, "Die Mail muss ungelesen bleiben.");
+        foreach (var (i, n) in new[] { (id, 6), (id, 0), ("1.1", 1), (id + "9", 1), ("g" + id, 1) }) Assert.Equal("nicht_da", (await Assert.ThrowsAsync<LeoFehler>(() => hole(i, n))).Code);
+        Assert.Equal("fehler", (await Assert.ThrowsAsync<LeoFehler>(() => hole("quatsch", 1))).Code);
     }
     [Fact] public async Task SendenEntwerfenArchivieren()
     {

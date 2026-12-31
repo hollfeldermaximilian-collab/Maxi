@@ -67,4 +67,12 @@ public static class Dateien
         using (var s = new FileStream(neben, FileMode.Create, FileAccess.Write, FileShare.None)) { s.Write(daten); s.Flush(true); }
         File.Move(neben, pfad, true);
     }
+    /// <summary>Kennzeichnet eine Datei als von außen gekommen, wie es Browser und Mailprogramme tun. Office öffnet sie dann in der geschützten Ansicht.</summary>
+    public static void VonFremden(string pfad)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try { File.WriteAllText(pfad + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n"); }
+        // Ein USB-Stick mit FAT kennt solche Vermerke nicht.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException) { }
+    }
 }

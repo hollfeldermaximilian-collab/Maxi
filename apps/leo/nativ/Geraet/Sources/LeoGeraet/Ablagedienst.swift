@@ -52,13 +52,20 @@ public final class Ablagedienst {
 public enum Dialoge {
     public static var fenster: () -> NSWindow? = { NSApp.keyWindow ?? NSApp.mainWindow }
 
-    static func sichere(_ name: String, _ d: Data) async throws {
+    /// `fremd`: Kommt von außen. macOS ist damit dann so vorsichtig wie mit Dateien aus Mail oder Safari.
+    public static func sichere(_ name: String, _ d: Data, fremd: Bool = false) async throws {
         let t = NSSavePanel()
         t.nameFieldStringValue = name
         t.canCreateDirectories = true
         NSApp.activate()
         guard await t.begin() == .OK, let u = t.url else { throw LeoFehler.abgebrochen }
         try d.write(to: u, options: .atomic)
+        if fremd { vonFremden(u) }
+    }
+    public static func vonFremden(_ wo: URL) {
+        var u = wo, v = URLResourceValues()
+        v.quarantineProperties = [kLSQuarantineTypeKey as String: kLSQuarantineTypeEmailAttachment as String, kLSQuarantineAgentNameKey as String: "L.E.O."]
+        do { try u.setResourceValues(v) } catch { Protokoll.fehler("Vermerk „von außen“: \(error)") }
     }
 
     static func waehle(_ arten: [UTType], _ satz: String) async throws -> URL {

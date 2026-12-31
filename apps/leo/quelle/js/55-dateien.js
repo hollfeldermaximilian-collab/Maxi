@@ -37,7 +37,9 @@ const AUSWAHL=(()=>{
  const lesbar=n=>istPapier({name:n})||TEXTE.test(n)||!!BILDER[endung(n)];
  async function lese1(d,satz,neu){if(d.ordner)return`${nm(d)} ist ein Ordner. Markier eine einzelne Datei daraus.`;if(!lesbar(d.name))return`${nm(d)} kann ich nicht lesen. Es gehen PDF, Word, Excel, CSV, Text und Bilder.`;if(!d.eigen)return`${nm(d)} liegt nicht in deinen eigenen Ordnern, etwa Dokumente, Downloads oder Schreibtisch. Dort lese ich nichts.`;if(d.groesse>LESEMAX)return`${nm(d)} ist mit ${gr(d.groesse)} zu groß, bis 40 MB lese ich.`;
   const tab=TABELLE.ist({name:d.name}),bild=BILDER[endung(d.name)];if(!sample&&!tab)return'Zum Lesen brauche ich Claude, und das ist gerade nicht erreichbar.';if(bild&&!grenzen.images)return'Bilder kann ich hier nicht ansehen.';
-  const n=nr;setz('denkt',`Ich lese ${DAUER.kurz(d.name,30)}`);const f=await datei(d);if(n!==nr)return'';gelesen=d.pfad;fremdGelesen();if(!bild)PAPIERE.merk(f);
+  const n=nr;setz('denkt',`Ich lese ${DAUER.kurz(d.name,30)}`);const f=await datei(d);if(n!==nr)return'';gelesen=d.pfad;return nimm(f,satz,neu)}
+ /* f: eine Datei, die schon da ist, vom Rechner oder aus einer Mail */
+ async function nimm(f,satz,neu){const d=f,n=nr,tab=TABELLE.ist({name:f.name}),bild=BILDER[endung(f.name)];fremdGelesen();if(!bild)PAPIERE.merk(f);
   if(tab)return TABELLE.nimm(f,satz.replace(new RegExp('(?:(?<!\\p{L})(?:in|aus|von|auf) )?'+WAS.source,'iu'),'in der Tabelle'));
   /* über einen neuen Satz: nach einer Rückfrage oder wenn Claude es angestoßen hat */
   if(neu){if(TEXTE.test(f.name)){papier=await alsPapier(f);papier.jetzt=true;frage(satz,{direkt:true})}else{f.ansage=`Ich lese ${nm(d)}.`;bildDatei=f;frage(satz)}return{text:'',ruhe:true}}
@@ -133,4 +135,4 @@ const AUSWAHL=(()=>{
    if(i.was==='lesen'){const s=laufend?.text||'Was steht darin?';return L.length===1?lese1(L[0],s,true):eine(L,s)}if(i.was==='kopieren')return kopiere(L,{pfade:P},o);if(i.was==='packen')return packe(L,{pfade:P},n);if(i.was==='papierkorb')return L.length>KORBMAX?`Mehr als ${KORBMAX} auf einmal lege ich nicht in den Papierkorb.`:ordneDateien({papierkorb:P});
    if(i.was==='umbenennen'){if(!n)throw Error('Es fehlt der neue Name');return ordneDateien(L.length===1?{datei:P[0],name:n}:{dateien:P,stamm:n})}if(i.was==='verschieben'){if(!o)throw Error('Es fehlt der Ordner');return ordneDateien({dateien:P,ordner:o})}throw Error('Das gibt es nicht')}});
  beimStart(()=>{if(kannHuelle('datei.auswahl'))SAGEN.splice(-1,0,['Dateien',[`Was habe ich im ${app()} markiert?`,'Fass diese Datei zusammen','Benenne diese Dateien in Urlaub um','Kopier diese Datei auf den Schreibtisch','Pack diese Dateien als Zip','Finde doppelte Dateien','Was sind die größten Dateien in Downloads?','Zeig mir große Dateien, die seit einem Jahr nicht geändert wurden']])});
- return{hol,datei,satz,deute,kopieName,get liste(){return D}}})();
+ return{hol,datei,satz,deute,kopieName,lesbar,nimm,get liste(){return D}}})();

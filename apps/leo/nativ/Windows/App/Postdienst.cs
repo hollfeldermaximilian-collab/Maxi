@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Leo;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace Leo;
 internal static class Postdienst
 {
     private const string anleitung =
-        "L.E.O. liest deine Mails, legt Entwürfe ab und sendet, wenn du Ja sagst.\n\n" +
+        "L.E.O. liest deine Mails samt Anhängen, legt Entwürfe ab und sendet, wenn du Ja sagst.\n\n" +
         "Gmail: Hier gilt nicht dein gewöhnliches Kennwort. Schalte im Google-Konto die Bestätigung in zwei Schritten ein und erstelle unter myaccount.google.com/apppasswords ein App-Passwort.\n\n" +
         "iCloud: ebenso ein App-Passwort, von account.apple.com.\n\n" +
         "GMX und WEB.DE: zuerst im Browser unter E-Mail, Einstellungen, „POP3/IMAP Abruf“ den Zugriff erlauben.\n\n" +
@@ -37,5 +39,35 @@ internal static class Postdienst
         h.Biete("mail.entwurf", p.Entwurf);
         h.Biete("mail.archivieren", p.Archiviere);
         h.Biete("mail.senden", p.Sende);
+        h.Biete("mail.anhang", async a =>
+        {
+            var (name, daten) = await p.Hole(a);
+            var tun = a["tun"].Wort;
+            if (tun is not null && Dateifrage.FuehrtAus(name)) throw LeoFehler.NichtErlaubt($"„{name}“ ist ein Programm oder kann eines starten. So etwas sichere und öffne ich nicht aus einer Mail.");
+            switch (tun)
+            {
+                case null: return Wert.O(("name", name), ("groesse", daten.Length), ("daten", Convert.ToBase64String(daten)));
+                case "sichern": Dialoge.Sichere(name, daten, true); break;
+                case "oeffnen":
+                    if (!Anhang.Oeffenbar(name)) throw LeoFehler.NichtErlaubt($"„{name}“ öffne ich nicht direkt aus einer Mail. Sichern kann ich sie dir.");
+                    Oeffne(name, daten);
+                    break;
+                default: throw LeoFehler.Fehler("Das kann ich mit einem Anhang nicht tun.");
+            }
+            return Wert.O(("name", name));
+        });
+    }
+
+    private static readonly string anhaenge = Path.Combine(Path.GetTempPath(), "L.E.O. Anhänge");
+    /// <summary>Zum Ansehen genügt eine Kopie. Die vom letzten Mal räumt L.E.O. dabei weg, soweit sie niemand mehr offen hat.</summary>
+    private static void Oeffne(string name, byte[] daten)
+    {
+        try { if (Directory.Exists(anhaenge)) foreach (var d in Directory.GetDirectories(anhaenge)) Directory.Delete(d, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        var o = Directory.CreateDirectory(Path.Combine(anhaenge, Guid.NewGuid().ToString("N")[..8])).FullName;
+        var pfad = Path.Combine(o, name);
+        File.WriteAllBytes(pfad, daten);
+        Dateien.VonFremden(pfad);
+        try { Process.Start(new ProcessStartInfo(pfad) { UseShellExecute = true })?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception) { throw LeoFehler.NichtDa("Dafür ist kein passendes Programm da."); }
     }
 }

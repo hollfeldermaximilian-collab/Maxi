@@ -77,11 +77,48 @@ public sealed partial class Postfach(Func<Postzugang?> zugang, Action<MailServic
     }
 
     public Task<Wert> Lies(Wert a) => Im(40, async (c, t) => Wert.Liste((await Briefe(c.Inbox, a, t).ConfigureAwait(false)).Select(b => Wert.O(
-        ("id", b.Id), ("von", Wer(b.Kopf.From)), ("betreff", b.Kopf.Subject ?? ""), ("zeit", b.Zeit), ("ungelesen", !b.Gelesen), ("auszug", Anfang(b.Text, 240)), ("text", b.Text)))));
+        ("id", b.Id), ("von", Wer(b.Kopf.From)), ("betreff", b.Kopf.Subject ?? ""), ("zeit", b.Zeit), ("ungelesen", !b.Gelesen), ("auszug", Anfang(b.Text, 240)), ("text", b.Text), ("anhaenge", b.Anhaenge)))));
 
     /// <summary>Der Ordner „Gesendet“: Wo sonst der Absender steht, stehen hier die Empfänger.</summary>
     public Task<Wert> Gesendet(Wert a) => Im(40, async (c, t) => Wert.Liste((await Briefe(Ordner(c, SpecialFolder.Sent) ?? throw LeoFehler.NichtDa("In diesem Postfach finde ich den Ordner „Gesendet“ nicht."), a, t, false).ConfigureAwait(false)).Select(b => Wert.O(
-        ("id", b.Id), ("von", "Ich"), ("an", Wer(b.Kopf.To)), ("betreff", b.Kopf.Subject ?? ""), ("zeit", b.Zeit), ("ungelesen", false), ("gesendet", true), ("auszug", Anfang(b.Text, 240)), ("text", b.Text)))));
+        ("id", b.Id), ("von", "Ich"), ("an", Wer(b.Kopf.To)), ("betreff", b.Kopf.Subject ?? ""), ("zeit", b.Zeit), ("ungelesen", false), ("gesendet", true), ("auszug", Anfang(b.Text, 240)), ("text", b.Text), ("anhaenge", b.Anhaenge)))));
+
+    /// <summary>Holt einen Anhang. Die Mail bleibt dabei, wie sie ist, auch ungelesen.</summary>
+    public async Task<(string Name, byte[] Daten)> Hole(Wert a)
+    {
+        var (id, nr) = (Kennung().Match(a.Pflicht("id", "die Mail").TrimStart('g')), a["nr"].Ganz ?? 1);
+        if (!id.Success) throw LeoFehler.Fehler("Diese Mail kenne ich nicht.");
+        (string, byte[])? fund = null;
+        await Im(120, async (c, t) =>
+        {
+            var o = a["id"].Wort!.StartsWith('g') ? Ordner(c, SpecialFolder.Sent) ?? throw LeoFehler.NichtDa("In diesem Postfach finde ich den Ordner „Gesendet“ nicht.") : c.Inbox;
+            await o.OpenAsync(FolderAccess.ReadOnly, t).ConfigureAwait(false);
+            var uid = new UniqueId(uint.Parse(id.Groups[2].Value));
+            var k = o.UidValidity.ToString() == id.Groups[1].Value ? (await o.FetchAsync([uid], MessageSummaryItems.UniqueId | MessageSummaryItems.BodyStructure, t).ConfigureAwait(false)).FirstOrDefault() : null;
+            if (k is null) throw LeoFehler.NichtDa("Diese Mail liegt nicht mehr dort.");
+            var l = Teile(k);
+            if (nr < 1 || nr > l.Count) throw LeoFehler.NichtDa("Diesen Anhang finde ich nicht.");
+            if (Groesse(l[nr - 1]) > Anhang.Hoechstens) throw LeoFehler.Fehler("Dieser Anhang ist zu groß. Bis 25 MB hole ich sie.");
+            using var m = new MemoryStream();
+            switch (await o.GetBodyPartAsync(uid, l[nr - 1], t).ConfigureAwait(false))
+            {
+                case MessagePart { Message: { } b }: await b.WriteToAsync(m, t).ConfigureAwait(false); break;
+                case MimePart { Content: { } b }: await b.DecodeToAsync(m, t).ConfigureAwait(false); break;
+                default: throw LeoFehler.Fehler("Dieser Anhang ist leer.");
+            }
+            fund = (Anhang.Name(l[nr - 1].FileName, nr), m.ToArray());
+            return Wert.Leer;
+        }).ConfigureAwait(false);
+        return fund!.Value;
+    }
+
+    /// <summary>Was an der Mail hängt: ausdrücklich angehängt oder mit Namen versehen.</summary>
+    private static List<BodyPartBasic> Teile(IMessageSummary k) => [.. k.BodyParts.Where(t => t.IsAttachment || t.FileName is { Length: > 0 })];
+    // Base64 macht aus drei Zeichen vier und bricht die Zeilen um.
+    private static long Groesse(BodyPartBasic t) => string.Equals(t.ContentTransferEncoding, "base64", StringComparison.OrdinalIgnoreCase) ? (long)(t.Octets / 1.37) : t.Octets;
+    /// <summary>„zier“: ein kleines Bild, das nur zur Gestaltung im Text steht, etwa das Logo unter der Mail.</summary>
+    private static Wert AlsWert(BodyPartBasic t, int i) => Wert.O(("nr", i + 1), ("name", Anhang.Name(t.FileName, i + 1)), ("groesse", Groesse(t)),
+        ("zier", !t.IsAttachment && t.ContentId is not null && t.ContentType.IsMimeType("image", "*") && Groesse(t) < 50_000));
 
     public Task<Wert> Entwurf(Wert a) => Im(30, async (c, t) =>
     {
@@ -189,7 +226,7 @@ public sealed partial class Postfach(Func<Postzugang?> zugang, Action<MailServic
 
     // ---- Lesen
 
-    private sealed record Fund(string Id, Envelope Kopf, string Zeit, bool Gelesen, string Text);
+    private sealed record Fund(string Id, Envelope Kopf, string Zeit, bool Gelesen, string Text, Wert Anhaenge);
 
     private static IMailFolder? Ordner(ImapClient c, SpecialFolder f)
     {
@@ -219,7 +256,7 @@ public sealed partial class Postfach(Func<Postzugang?> zugang, Action<MailServic
                 try { if (await o.GetBodyPartAsync(k.UniqueId, teil, t).ConfigureAwait(false) is TextPart p) text = Glatt(p.IsHtml ? Klartext(p.Text) : p.Text); }
                 catch (Exception e) when (e is FormatException or NotSupportedException or ArgumentException) { }
             // Nummern gelten nur in ihrem Ordner. Das „g“ verhindert, dass eine gesendete Mail für eine aus dem Eingang gehalten wird.
-            l.Add(new($"{(eingang ? "" : "g")}{o.UidValidity}.{k.UniqueId.Id}", k.Envelope!, Zeit.Text((k.InternalDate ?? k.Envelope!.Date ?? DateTimeOffset.UnixEpoch).ToLocalTime()), k.Flags?.HasFlag(MessageFlags.Seen) == true, Anfang(text, textlaenge)));
+            l.Add(new($"{(eingang ? "" : "g")}{o.UidValidity}.{k.UniqueId.Id}", k.Envelope!, Zeit.Text((k.InternalDate ?? k.Envelope!.Date ?? DateTimeOffset.UnixEpoch).ToLocalTime()), k.Flags?.HasFlag(MessageFlags.Seen) == true, Anfang(text, textlaenge), Wert.Liste(Teile(k).Select(AlsWert))));
         }
         return l;
     }
