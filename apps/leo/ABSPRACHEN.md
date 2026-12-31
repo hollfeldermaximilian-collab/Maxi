@@ -51,6 +51,7 @@ Grundsätze:
 | 30-regie | das stehende Hologramm verändern: Röntgen, Schnitt, Zerlegen, Teile färben, Material, Stile, Lupe, Licht, Einfrieren, Schritt zurück, Regal, Museum, Mini. `REGIE.befehl/hand/lage` |
 | 31 bis 39 | je eine Fähigkeit nach dem Baukasten unten |
 | 40-uhr | Uhrzeit, Timer und Stoppuhr als Ziffern aus Lichtpunkten: `ZEITBILD.zeige(art)`, `ZEITBILD.klingelt(timer)` |
+| 42-koennen | `WACHE` beobachtet Themen im Netz und meldet nur belegte Änderungen; `FORSCHER` recherchiert in bis zu drei Runden, jeder Satz mit Quelle; `ABLAEUFE` eigene Befehlsfolgen auf Zuruf; `MUSTER` lernt aus ausdrücklichem Lob; `SCHUTZ.um(sample)` bewacht jeden Werkzeuglauf (nichts doppelt, keine Schleifen, nichts Privates in Suchen). Eigener Code, Anregung aus OpenJarvis |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
