@@ -43,7 +43,7 @@ const verbinde=l=>{let a='';for(let t of l){t=t.trim();if(!t)continue;const x=a.
 
 /* ---- Das Ohr: ein Lauf, nie zwei ---- */
 let ohr=null,ohrGeht=null,ohrNach=0,ohrKurz=0,uhrO=0,marke={i:0,n:0,w:'',z:0},rufAn=false;
-const ohrSprache=()=>dolmetsch?LOKAL[dolmetsch.ab]:LOKAL[HAKEN.ohr?.()]||'de-DE',erkennung=()=>OHRAPP||!!SR&&!srSperr||eigenes()||diktatLauf();
+const ohrSprache=()=>dolmetsch?LOKAL[dolmetsch.ab]:LOKAL[HAKEN.ohr?.()]||/* js/56-ohrsprache.js: eingestellt, sonst Deutsch */LOKAL[OHRSPRACHE.jetzt()]||'de-DE',erkennung=()=>OHRAPP||!!SR&&!srSperr||eigenes()||diktatLauf();
 /* Rufwort auf diesem Gerät: der Baustein im Browser (13-rufwort) oder die eigene App */
 const rufBau=()=>{try{return rufOhr.da()?rufOhr:null}catch{return null}},rufDa=()=>kannHuelle('ohr.modus')||!!rufBau();
 /* '' heißt zu, 'text' heißt verstehen, 'ruf' heißt: nur das Rufwort auf diesem Gerät */
@@ -86,6 +86,7 @@ function ohrEnde(o){if(ohr!==o)return;ohr=null;clearTimeout(uhrO);if(duplex())uh
  if(hoert&&!duplex()){if(o.genug||ANDROID||!t||!OFFEN.test(t)||TRENNV.test(t)||Date.now()-letztesWort>1800)return ohrZu();vorspann=t}else if(hoert&&t)vorspann=t;
  ohrKurz=dauer<2000&&!o.l.length?ohrKurz+1:0;ohrNach=setTimeout(()=>{ohrNach=0;ohrPflege()},!ohrKurz?120:ohrKurz>6?6e4:Math.min(8e3,300*2**ohrKurz))}
 function ohrFehler(o,c){if(ohr!==o)return;const zu=()=>{ohrZumachen();ohrWeg();einwurfWeg();setz('ruhe')};
+ if(c==='language-not-supported'&&OHRSPRACHE.kannNicht()){ohrZumachen();return ohrPflege()}
  if((o.spur||o.ruf)&&!o.l.length&&/not-allowed|audio-capture|language-not/.test(c)){if(o.spur)spurNein=true;ohrZumachen();return ohrPflege()}
  if(/not-allowed|service-not-allowed/.test(c)){if(!hoert&&!dabei()){ohrZumachen();wach=false;zeigOhr();return insel()}zu();setzFrei(false);einmal=0;
   if(srOk&&!OHRAPP)return melde('Anklicken, dann höre ich weiter');

@@ -19,18 +19,19 @@ Beispiele: „Ruf Papa an“, „Schreib Mama, dass ich später komme“, „Neu
 
 ## Was wo geht
 
-| | Browser | Mac |
-| --- | --- | --- |
-| Anruf | mit einem Klick | über FaceTime oder ein iPhone als Leitung |
-| WhatsApp, SMS | vorbereitet, ein Klick zum Senden | ja, nach Vorlesen und Ja |
-| Selbst telefonieren und Termin vereinbaren | über Lautsprecher daneben | im laufenden Anruf |
-| Mail | Gmail, Microsoft 365 nur lesend | Mail-Programm |
-| Kalender | Google Kalender | Kalender des Geräts |
-| Training und Schlaf | Strava, athletedata | – |
-| Licht und Geräte | – | Kurzbefehl „Leo Haus“ |
-| Bildschirm sehen und bedienen | – | nur auf Befehl |
-| „Hey Leo“ | solange die Seite offen ist, auch in einem anderen Tab | immer, ab der Anmeldung |
-| Musik | Spotify | Spotify, Musik |
+| | Browser | Mac | PC |
+| --- | --- | --- | --- |
+| Anruf | mit einem Klick | über FaceTime oder ein iPhone als Leitung | über den Smartphone-Link, dort bestätigst du |
+| WhatsApp | vorbereitet, ein Klick zum Senden | ja, nach Vorlesen und Ja | ja, nach Vorlesen und Ja, wenn das Bedienen erlaubt ist |
+| SMS | vorbereitet, ein Klick zum Senden | ja, nach Vorlesen und Ja | – |
+| Selbst telefonieren und Termin vereinbaren | über Lautsprecher daneben | im laufenden Anruf | über Lautsprecher daneben |
+| Mail | Gmail, Microsoft 365 nur lesend | Mail-Programm | Entwurf im Mailprogramm, kein Lesen |
+| Kalender | Google Kalender | Kalender des Geräts | eigene Termine in L.E.O. |
+| Training und Schlaf | Strava, athletedata | – | – |
+| Licht und Geräte | – | Kurzbefehl „Leo Haus“ | – |
+| Bildschirm sehen und bedienen | – | nur auf Befehl | nur auf Befehl |
+| „Hey Leo“ | solange die Seite offen ist, auch in einem anderen Tab | immer, ab der Anmeldung | immer, ab der Anmeldung |
+| Musik | Spotify | Spotify, Musik | was gerade läuft, ein bestimmtes Lied öffnet Spotify |
 
 Was fehlt, sagt L.E.O. selbst, samt dem, was es bräuchte.
 

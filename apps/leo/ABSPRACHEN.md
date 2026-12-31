@@ -107,6 +107,14 @@ Grundsätze:
 | 55-pdfteile | `PDFTEILE.nimm(dateien)` fügt PDFs zusammen und zählt am Ergebnis nach. Geschützte und beschädigte lehnt er mit Grund ab |
 | 55-vergleich | `PAPIERE.nimm([a,b])` vergleicht zwei Papiere Wort für Wort, jede Stelle mit Seite, Paragraf oder Zelle. `PAPIERE.merk(datei)` für „Vergleich das mit dem alten“ |
 | 55-dateien | `AUSWAHL` „diese Datei“ ist, was im Finder oder Explorer markiert ist: umbenennen, verschieben, kopieren, als Zip packen, öffnen, lesen, Papierkorb. Dazu Doppelte und Große suchen. Werkzeug `dateien` |
+| 56-listen | `CHECK` wiederverwendbare Checklisten (Liste `checklisten`, `{name,art:'check'\|'pack',punkte:[{t,ok,eigen?}],mal,fertig,reise?}`), Karte über `kkZeig('plan',…)`. Packliste aus Ziel, Tagen, Abreise und Art; Wetter nur aus echter Vorhersage, sonst sagt er es und lässt es weg. „Einkaufsliste“ und Aufgaben gehören weiter 10-wissen, „Packliste“ erst, wenn es hier eine gibt |
+| 56-mitschrift | `MITPOST` Uhrzeit je Abschnitt (`wortlaut`), danach Nachricht oder Mail aus dem Ergebnis. `11-verstand` übergibt es mit `merke(…)`, es bleibt nur im Arbeitsspeicher. Solange der Entwurf offen ist, hebt `STUFE_ZU` Nachricht und Mail auf „fragen“ |
+| 56-frist | `BEFRISTET` Merken auf Zeit: Feld `bis` am Eintrag in `gedaechtnis`; danach gelöscht, 14 Tage lang in `verfallen`, damit er sagen kann „galt nur bis …“ |
+| 56-merkseite | `MERKSEITE` gemerkte Adressen (Liste `lesezeichen`). Quelle: Link im Satz, sonst vordere Browserseite aus `arbeit.lesen`, sonst der zuletzt gezeigte Link, sonst Rückfrage. Anhänge mit Zugangsdaten nie |
+| 56-aufheben | `AUFHEBEN` Frist für Chat und Protokoll (`E.aufhebenChat`, `E.aufhebenProt` in Tagen, 0 = für immer). Erst nach einem Ja mit genannter Zahl; `tagebuch.vor(tag,streich)` zählt oder löscht |
+| 56-verlauf | `LAEUFE` wann lief ein Ablauf oder eine Routine und mit welchem Ergebnis, 30 je Sache. Aufzeichnen: `const n=HAKEN.lauf?.({art:'Ablauf'\|'Routine',zu:id,name,erg,schief?})`, später `n?.({erg,antw})` |
+| 56-mahlzeit | `MAHLZEIT` hüllt `papierVon`: Bild plus „Schätz meine Mahlzeit“ ergibt Spannen, eingetragen erst nach einem Ja, mit `geschaetzt:true,von,bis`. Kalorien nur für Erwachsene, nie Ziele |
+| 56-ohrsprache | `OHRSPRACHE` in welcher Sprache er zuhört (`E.hoersprache`); `ohrSprache()` fragt es nach Dolmetscher und `HAKEN.ohr`. Eigenes Gehör und PC-App: nur Deutsch, das sagt er. Prüfung für alle acht: `node test/alltag3.js [listen\|packen\|mitschrift\|frist\|seite\|aufheben\|verlauf\|mahlzeit\|ohr\|werkzeug\|frei]` |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
