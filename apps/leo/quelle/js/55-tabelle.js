@@ -199,4 +199,4 @@ const TABELLE=(()=>{
  beimStart(()=>SAGEN.splice(-1,0,['Tabellen',['Lies eine Excel-Tabelle','Wie viel habe ich im Januar ausgegeben?','Was ist die Summe der Spalte Betrag?','Welche Kategorie war am teuersten?','Vergleiche Januar mit Februar','Durchschnitt pro Monat','Was steht in Zelle C7?']]));
  /* als Text für andere Wege, etwa Folien */
  const alsText=(r,n=14000)=>r.blaetter.map(B=>`${B.name?`[${B.name}]\n`:''}${[B.S.map(s=>s.name).join('; '),...[...B.Z,...B.summen].sort((a,b)=>a.nr-b.nr).map(z=>B.S.map(s=>zeigZ(z.c[s.i],s)).join('; '))].join('\n')}`).join('\n\n').slice(0,n);
- return{ist,lies,nimm,meint,frage:frageT,rechne:ausClaude,alsText,plane:t=>plane(T.blaetter[T.b],t),zu:()=>{T=null},get offen(){return da()?T:null}}})();
+ return{ist,lies,nimm,meint,frage:frageT,rechne:ausClaude,alsText,zeig:zeigZ,bst,plane:t=>plane(T.blaetter[T.b],t),zu:()=>{T=null},get offen(){return da()?T:null}}})();

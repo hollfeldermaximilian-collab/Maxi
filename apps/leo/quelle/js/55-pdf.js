@@ -3,7 +3,7 @@
    PDFBAU.ablege(name,daten,satz,quelle) sichert über den vorhandenen Weg, erst auf Klick
    Kennt die eingebaute Schrift ein Zeichen nicht (kyrillisch, Emoji), wird diese eine Seite zum Bild, und das wird gesagt. */
 const PDFBAU=(()=>{
- const W=595.28,H=841.89,RAND=70.9,OBEN=70.9,UNTEN=62,BREITE=W-2*RAND,GR=11,ZL=1.36,BLAU=[31,58,95],GRAU=[122,130,140],{code,breit,oct,hex16,zahl}=FOLIEN.hilf,sauber1=t=>String(t).normalize('NFC').replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g,'').replace(/\t/g,' ').replace(/\u2212/g,'-');
+ const W=595.28,H=841.89,RAND=70.9,OBEN=70.9,UNTEN=62,BREITE=W-2*RAND,GR=11,ZL=1.36,BLAU=[31,58,95],GRAU=[122,130,140],{code,breit,oct,hex16,zahl}=FOLIEN.hilf,sauber1=t=>String(t).normalize('NFC').replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g,'').replace(/[\t\u2002-\u2006\u2008-\u200a\u205f\u3000]/g,' ').replace(/[\u2007\u202f]/g,"\u00a0").replace(/[\u2010-\u2012\u2015\u2212]/g,'-').replace(/[→←≤≥]/g,c=>({'→':'->','←':'<-','≤':'<=','≥':'>='})[c]);
 
  /* ---- Satz: aus Absätzen werden Zeilen, aus Zeilen Seiten ---- */
  /* Zeilen aus Stücken: [{t,b,k,gelb,w}] je Zeile, gleiche Nachbarn zusammengezogen */
