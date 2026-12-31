@@ -64,6 +64,7 @@ Grundsätze:
 | 50-fern | `FERN` Aufträge vom Handy an den Mac, siehe „Unterwegs beauftragen“ am Ende |
 | 50-gast | `GAST` Gastmodus, `B.gast`. Eigene Ansagen (`antworte`, `ansage`, `toast`, `mitteile`), Fenster und Freigaben sind dann zu. Neue Flächen außerhalb der Spalten müssen bei `body[data-gast]` verschwinden |
 | 50-gedanken | `GEDANKEN.ordne(text)` teilt Gesagtes in Aufgaben, Termine und Notizen und fragt; eingetragen wird erst nach dem Ja. Sammelt über `mitschrift.gedanken`, die Rückschau liegt in `ion.gedanken` |
+| 50-fundbuero | `FUNDBUERO.liste()` → `{ding,ort,v}` aus dem Gedächtnis („Ding: Ort“). Die einfachen Sätze stehen weiter in `10-wissen` |
 | 50-wowar | `WOWAR` „Wo war ich?“ und „Mach da weiter, wo ich war“. In den Apps alle zwei Minuten `arbeit.lesen`, behalten in der Liste `arbeitsstand` (nur auf dem Gerät, höchstens drei Sitzungen, geht nie an Claude); im Browser aus Chat, Projekten und Aufgaben |
 
 | 48-boerse-kern | `BKERN` Rechenwege der Börse, aus `packages/core` übernommen: Score, RSI, MACD, Schnitte, Trend, Schwankung, größter Rückgang, Beta, Modellwert, Stückzahl, Depotbuch. Rechnet nur, holt nichts. Neue Rechenwege nur mit Sollwert aus `packages/core` |

@@ -99,6 +99,15 @@ const T = {
     for (const s of ['Was sind deine Gedanken zum Klima?', 'Gedankenstrich', 'Der Bericht ist noch nicht fertig']) ok('nicht gefangen: ' + s, !/eintragen\?|drauflos|Schreib mir alles/.test(String(await an(s => sag(s), s))));
     /* mit Kalender */ await neu({ opt: { verbunden: ['Google Calendar'] } }); await an(() => { self.antwort = self.netzAntwort = JSON.stringify({ eintraege: [{ art: 'termin', text: 'Friseur', wann: 'Freitag um drei' }] }) }); r = await fr('Gedanken: Freitag um drei Friseur'); ok('sagt, dass der Kalender dabei ist', /auch in deinem Kalender\?$/.test(r), r); const k0 = await an(() => termine.length); r = await fr('Ja'); ok('Termin steht im Kalender', await wart(k => termine.length === k + 1, k0), r);
   },
+  async fund() {
+    await neu({ dichte: 2 }); const s = t => an(t => sag(t), t), nur = async (t, re) => { const r = await s(t); ok(t, re.test(String(r)), r); return r };
+    await nur('Der Pass liegt in der Schublade', /Gemerkt/); await nur('Der Pass ist jetzt im Rucksack', /im Rucksack/); await nur('Wo ist mein Pass?', /^Pass, im Rucksack\.$/); ok('nur ein Ort je Sache', await an(() => FUNDBUERO.liste().filter(e => e.ding === 'Pass').length === 1)); await nur('Ich finde meinen Pass nicht', /im Rucksack.*heute/);
+    await nur('Ich habe Papa die Bohrmaschine geliehen', /verliehen an Papa/); await nur('Wem habe ich die Bohrmaschine geliehen?', /^Papa/); await nur('Was habe ich verliehen?', /Bohrmaschine an Papa/); await nur('Papa hat die Bohrmaschine zurückgegeben', /wieder bei dir/); await nur('Was habe ich verliehen?', /nichts/);
+    await nur('Ich habe mir von Oma den Koffer geliehen', /geliehen von Oma/); await nur('Was muss ich zurückgeben?', /Koffer von Oma/); await nur('Meine Winterreifen sind im Keller', /im Keller/); await nur('Was liegt im Keller?', /Winterreifen/); await nur('Wo sind meine Schlüssel?', /nicht gesagt/); await nur('Zeig mir das Fundbüro', /3 Sachen/); ok('Übersicht', /Koffer/.test(await an(() => karteT())), await an(() => karteT()));
+    if (BILD) { await pause(500); await p.screenshot({ path: BILD + 'fund.png' }) }
+    for (const t of ['Berlin liegt an der Spree', 'Das Problem liegt am Motor', 'Die Kinder sind im Garten', 'Die Alpen liegen in Europa', 'Ich finde das nicht gut', 'Was ist im Fernsehen?', 'Papa ist wieder da', 'Wer hat meine Tickets?']) { const n = await an(() => gedaechtnis.items.length), r = await s(t); ok('nicht gefangen: ' + t, r == null && await an(() => gedaechtnis.items.length) === n, r) }
+    ok('nichts davon ging an Claude', await an(() => !/Rucksack|Bohrmaschine/.test(JSON.stringify(anfragen)))); await s('Vergiss das mit dem Koffer'); ok('löschbar', await an(() => !FUNDBUERO.liste().some(e => e.ding === 'Koffer')));
+  },
 };
 (async () => {
   b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const w = process.argv.slice(2).filter(n => T[n]);
