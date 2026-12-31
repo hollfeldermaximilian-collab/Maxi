@@ -60,6 +60,9 @@ Grundsätze:
 | 46-bereich | `BEREICH.neu/oeffne/zu` ganze Programme in L.E.O. (Kopf der Datei). `46-zeile` zeigt darin, was er sagt oder fragt, mit „Ja“, „Nein“ oder den Vorschlägen als Knöpfen: Ein Bereich braucht dafür nichts Eigenes |
 | 48-spiele | `SPIELE` installierte Spiele, Spielmodus, Programme schließen, Aufräumen, Autostart. `SPIELE.dazu({name,titel,text,knopf,tu})` hängt ein eigenes Skript in den Reiter „Leistung“ und macht es auf Zuruf startbar; `tu()` gibt den Satz zurück, den er sagt |
 | 48-werke | `WERKE` was für den Nutzer je gebaut wurde: finden, öffnen, in den Unterlagen nachschlagen. Die Listen `werke` und `werkwissen` liegen nur im privaten Speicher, im Quelltext steht kein Name und keine Adresse |
+| 49-kontrollraum | `KONTROLLE.zeig()` Rechner, laufende Arbeit und Server als Kugeln, gefüllt bis zum gemessenen Stand; was Hilfe braucht, pulsiert. `KONTROLLE.doktor()` „Warum ist er so langsam?“, nur gemessene Ursachen (`SPIELE.bremst(tun, frei)`; `frei` lässt den Bereich zu) |
+| 49-probe | `PROBE.frag({…})` spielt eine Änderung als Hologramm vor, fragt, führt nach dem Ja aus, sieht nach und kann zurück; siehe Baukasten |
+| 49-szenen | `ZURUF` „Filmabend“, „Leseabend“, „Spieleabend“ ohne Vorarbeit: nur Schritte, die auf diesem Gerät gehen, erst als Probe, danach als Ablauf gemerkt. Eigene Abläufe und Lichtstimmungen gehen vor. „Zeig mir meine Wohnung“ zeigt nur eingetragene Räume |
 
 | 48-boerse-kern | `BKERN` Rechenwege der Börse, aus `packages/core` übernommen: Score, RSI, MACD, Schnitte, Trend, Schwankung, größter Rückgang, Beta, Modellwert, Stückzahl, Depotbuch. Rechnet nur, holt nichts. Neue Rechenwege nur mit Sollwert aus `packages/core` |
 | 48-boerse-netz | `BDATEN` Verzeichnis der Werte, Namen in Alltagssprache, Kurse, Verlauf, Geschäftszahlen. Jede Zahl trägt Quelle und Zeitpunkt, was fehlt, bleibt leer und nennt den Grund |
@@ -148,6 +151,7 @@ SZENE.anders(szene,{hoch:.8})       // andere Werte derselben Szene, ohne neuen 
 - Sofort-Befehle, die ohne Claude gehen, kommen mit `regel`/`zuerst` dazu. Jede Regel gibt `undefined` zurück, wenn sie nicht gemeint ist, und fängt keine Alltagssätze ab.
 - Farben mit Bedeutung haben eine Legende. Punkte #65B7FF, Kontur #DBF4FF, Fokus Weiß, früher Bernstein #EFB75B, Politik Türkis #39D6C1, Wasser #4E9DFF.
 - Zahlen und Tatsachen kommen aus einer Quelle mit Stand, oder es heißt „nicht verfügbar“. Lehrmodelle und Schätzungen heißen auch so, auf der Tafel und im Satz.
+- Wer mehrere Dinge auf einmal ändert, nimmt `PROBE.frag`: `dinge:[{name,neu?,von,nach,g?}]` sind die Lichtpunkte, `merkmal` ist der Fingerabdruck des Plans. `neu()` rechnet ihn beim Ja noch einmal; weicht er ab, gilt das Ja nicht und die Frage kommt neu. `tun(melde)` gibt `dort` je Ding zurück: `true` nachgesehen, `false` liegen geblieben, `null` ausgeführt, aber nicht bestätigt. Ohne Nachsehen bleibt der Punkt matt.
 - Kein Code für einzelne Gegenstände, keine Liste erlaubter Dinge: Eine Fähigkeit kann mit allem umgehen, was der Nutzer nennt, oder sie sagt, was fehlt.
 - Neue Namen auf oberster Ebene dürfen noch nirgends vorkommen (`grep` in `quelle/js`). Gemeinsame Dateien ändert nur, wer muss, und dann in möglichst wenigen Zeilen.
 - Prüfungen: eigene Datei `quelle/test/name.js` nach dem Muster von `test/szene.js`, in Teilen unter einer Minute. `__ion.sieh('NAME')` reicht jeden Namen der Seite herein.
@@ -238,7 +242,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | zeigen.male (Mac) | `{nr}` oder `{x, y, b?, h?}`, dazu `notiz?, farbe?, art?:'kreis'\|'rahmen', dazu?` | `{stand:'gezeigt', id, merkt}`. Durchsichtig über allen Programmen, lässt Klicks durch, zieht mit dem Element mit. `merkt`: Die App meldet den Klick des Nutzers |
 | zeigen.weg (Mac) | `{id?}` | `{offen}` |
 | datei.binaer | `{name, daten}` | sichert, was kein Text ist (PowerPoint, Clip), als Base64 über den Dialog des Systems |
-| ordnen.vorschau, .tu, .zurueck | `{ordner?, nach?, papierkorb?, plan?}`, umbenennen `{datei, name}`, verschieben `{datei, ordner}`, nummerieren `{ordner, stamm, art?}` | erst ein Plan mit Satz, dann nach einem Ja die Ausführung; nie endgültig löschen |
+| ordnen.vorschau, .tu, .zurueck | `{ordner?, nach?, papierkorb?, plan?}`, umbenennen `{datei, name}`, verschieben `{datei, ordner}`, nummerieren `{ordner, stamm, art?}` | erst ein Plan mit Satz, dann nach einem Ja die Ausführung; nie endgültig löschen. `ordner` nimmt auch den Namen eines eigenen Ordners. Die Vorschau nennt dazu `ordner`, `kennung` und `zuege:[{name,quelle,ziel}]` (höchstens 2000), die Ausführung `dort:[ja\|nein]` in derselben Reihenfolge, am Laufwerk nachgesehen |
 | papier.lesen | `{id, teil, mehr?, seiten?, zeichen?, bilder?}`, `teil` ist ein Stück der Datei in Base64 | `{seiten, texte, bilder}` oder `{grund:'kennwort'\|'kaputt'}`; fremder Inhalt, nur Auskunft |
 | auftakt.lied | `{tun?:'waehlen'\|'weg'}` | `{da, eigenes}`; abgespielt wird immer `klang/auftakt.mp3` |
 | stimme.sprich, .stopp, .leise, .halt, .weiter | `{id,text,tempo,sprecher}` | |
@@ -255,9 +259,9 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | spiele.bild | `{id}` | `{bild}` als Data-URL, nur was schon auf dem Rechner liegt, sonst `nicht_da` |
 | spiele.start | `{id}` | `{name, quelle, laeuft?}`; `id` nur aus der letzten Liste, einen Pfad nimmt er nicht. `laeuft:false`: übergeben, aber noch nicht zu sehen |
 | spiele.dazu, .weg, .zeigen | `{name}`, `{id}`, – | `{name}`, `{name}`, `{zahl}`; aufnehmen, ausblenden, alles Ausgeblendete zurückholen |
-| leistung.stand | | `{an, seit?, spiel?, fehlt?, plan?:{name,hoechst,gibt}, windows?, rang?, ruhe?, akku?, wach?, sparsam, ram:{frei,ganz}, prozesse, laufwerke:[{name,titel?,frei,ganz}]}`. `plan`, `windows`, `rang`, `ruhe`, `akku` nur auf dem PC, `wach` nur auf dem Mac |
+| leistung.stand | | `{an, seit?, spiel?, fehlt?, plan?:{name,hoechst,gibt}, windows?, rang?, ruhe?, akku?, wach?, sparsam, ram:{frei,ganz}, prozesse, laufwerke:[{name,titel?,frei,ganz}]}`. `plan`, `windows`, `rang`, `ruhe`, `akku` nur auf dem PC, `wach` nur auf dem Mac. `laeuft` Sekunden seit dem Start; nur auf dem Mac `waerme` 0 bis 3, `druck` 1, 2 oder 4 (Speicherdruck; dort zählt er, nicht der freie Speicher) und `ausgelagert` in Bytes |
 | leistung.modus | `{an, plan?, ruhe?, rang?}` | wie `leistung.stand`. Beim Ausschalten, nach einem Absturz und beim Beenden der App steht wieder der alte Energieplan |
-| leistung.programme | | `{stand, programme:[{id,name,ram,cpu,fenster,sperre?,rolle?}], dahinter:[{name,ram,cpu}]}`; mit `sperre` wird es nie geschlossen |
+| leistung.programme | | `{stand, programme:[{id,name,ram,cpu,fenster,sperre?,rolle?}], dahinter:[{name,ram,cpu}], last?}`, `last` ist die Auslastung des ganzen Prozessors in Prozent (Mac); mit `sperre` wird es nie geschlossen |
 | leistung.schliessen | `{stand, ids}` | `{zu, offen}`. Nur aus der gezeigten Liste, nur höflich: Fragt ein Programm nach ungesicherter Arbeit, bleibt es offen |
 | leistung.reste, .raeume | –, `{stand, ids}` | `{stand, reste:[{id,name,text,groesse,zahl,wie:'loeschen'\|'korb'\|'leeren',sperre?}]}`, `{frei, weg, korb, geblieben}` |
 | leistung.zurueck | | `{zurueck, geblieben}`, holt aus dem Papierkorb, was `raeume` hineingelegt hat |
