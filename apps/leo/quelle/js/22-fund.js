@@ -88,7 +88,7 @@ Denk nicht nach und wäge nichts ab. Schreib sofort das JSON, das erste Zeichen 
  /* dieselbe Sache wird nur einmal gesucht, auch wenn Hologramm und Bildtafel sie zugleich brauchen */
  function gefunden(q,wunsch,sig,zuerst){const k=schlicht(`${q}|${wunsch}`);let e=merk.get(k);if(!e){const c=new AbortController;e={c,n:0,h:[]};const e1=e;e.p=wahl(q,wunsch,c.signal,null,v=>{e1.erst=v;e1.h.splice(0).forEach(f=>f(v))});merk.set(k,e);e.p.then(r=>{e.fertig=1;if(!r.V.length)merk.delete(k)},()=>merk.delete(k));if(merk.size>14)merk.delete(merk.keys().next().value)}
   if(zuerst)e.erst?zuerst(e.erst):e.h.push(zuerst);e.n++;return new Promise((f,x)=>{const ab=()=>{x(new DOMException('Abbruch','AbortError'));if(!--e.n&&!e.fertig){e.c.abort();merk.delete(k)}};if(sig?.aborted)return ab();sig?.addEventListener('abort',ab,{once:true});e.p.then(f,x)})}
- async function suche(name,{wunsch='',sig,zuerst}={}){const q=klar(name).slice(0,90),w=klar(wunsch).slice(0,120),r=await gefunden(q,w,sig,zuerst);return{...r,q,w,r,L:r.L,mess:r.mess}}
+ async function suche(name,{wunsch='',sig,zuerst}={}){AUGE.vor();const q=klar(name).slice(0,90),w=klar(wunsch).slice(0,120),r=await gefunden(q,w,sig,zuerst);return{...r,q,w,r,L:r.L,mess:r.mess}}
  /* Mehr Bilder, wenn aus den bisherigen nichts sauber wurde: erst, was Claude noch genannt hat, dann das zweite Paket, zuletzt eine neue Suche mit anderen Worten. Hängt sie an F.L an und sagt, wie viele. */
  async function mehr(F,sig){const E=F.r,n=F.L.length,neu=()=>{F.foto||=E.foto;return F.L.length-n};if(F.nichts||F.ort)return 0;await E.fertig;abbruch(sig);if(neu())return neu();
   /* der erste Blick war flüchtig: dieselben Bilder und das zweite Paket noch einmal in Ruhe */

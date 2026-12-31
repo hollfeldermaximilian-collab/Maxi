@@ -5716,7 +5716,7 @@ zuerst(/^was (?:weißt du|wissen sie|hast du|hast du dir)(?: alles)?(?: über mi
 zuerst(/^vergiss (?!es$|das$|alles|den chat|(?:die |meine )?vorlieb|nicht(?![\wäöüß]))(.+)$/i,(m,t)=>{const x=m[1].replace(/^(?:bitte |das mit |dass |was ich (?:über|zu[mr]?) )+/i,'');return profilFeld(x)||[gedaechtnis,projekte,gewohnheiten,entscheidungen].some(l=>treffer(l.items,x).length)?vergissBefehl(x):undefined});
 zuerst(/^ich bin (?:(\d{1,2})(?: jahre alt)?|([\wäöüß]+) jahre alt|(volljährig|minderjährig|erwachsen))$/i,m=>{const a=m[1]||m[3]||String(wortzahl(m[2]));if(!m[3]&&!(+a>5&&+a<111))return;E.alter=/erwachsen/i.test(a)?'volljährig':a.toLowerCase();sichere();return'Danke, das merke ich mir.'});
 /* Auge auf der Seite: hält den Arbeiter (auge/arbeiter.js), der aus einem echten Bild eine Gestalt für den Schwarm macht. Alles rechnet auf diesem Gerät.
-   AUGE.geht(), AUGE.laden(), AUGE.gestalt(bild,{kasten,streng,wie,sig}) → {g,guete,sorte,schnitt} oder {mangel,guete}, AUGE.netz(teile,{sig}) → {g} */
+   AUGE.geht(), AUGE.laden(), AUGE.vor(), AUGE.gestalt(bild,{kasten,streng,wie,sig}) → {g,guete,sorte,schnitt} oder {mangel,guete}, AUGE.netz(teile,{sig}) → {g} */
 const AUGE=(()=>{const A={stand:'aus',womit:'',da:0,ganz:0,tote:0,stufe:0};let w=null,bereit=null,nr=0,ruhe=0;const offen=new Map,wann=3*864e5;
  /* Wurde die Seite hinausgeworfen, während das Auge lief, geht es beim nächsten Mal schonender zu; nach zwei Malen am Handy und drei am Rechner bleibt es drei Tage aus, dann gibt es statt Hologrammen aus Bildern echte Fotos. */
  {const m=lies('augstufe',null),s=m&&Date.now()-m.z<wann?m.s:0,riss=LEBT.riss?.was?.Hologramme;A.stufe=s+(riss&&(MOBIL||riss!=='bereit')?1:0);if(A.stufe!==(m?.s||0))leg('augstufe',{s:A.stufe,z:Date.now()})}
@@ -5724,8 +5724,8 @@ const AUGE=(()=>{const A={stand:'aus',womit:'',da:0,ganz:0,tote:0,stufe:0};let w
  const eng=()=>!!self.AUGE_ENG||MOBIL||(navigator.deviceMemory||8)<=4||A.stufe>0;
  const geht=()=>A.tote<3&&A.stufe<(MOBIL?2:3)&&typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof DecompressionStream==='function'&&(huelle?kannHuelle('auge'):/^https?:$/.test(location.protocol)||!!self.AUGE_WO),
   fehler=t=>Object.assign(Error(t),{auge:true}),zu=()=>{clearTimeout(ruhe);w?.terminate();w=null;bereit=null;A.stand='aus';LEBT.marke('Hologramme','')},weg=t=>{zu();A.tote++;for(const o of offen.values())o.x(fehler(t));offen.clear()};
- /* fertig gerechnet: am Handy den Speicher bald zurückgeben. Lief alles gut, ist ein früherer Rauswurf vergessen. */
- const still=()=>{if(offen.size||A.stand!=='bereit')return;LEBT.marke('Hologramme','bereit');if(!eng())return;clearTimeout(ruhe);ruhe=setTimeout(()=>{if(offen.size)return;zu();if(A.stufe){A.stufe=0;leg('augstufe',null)}},self.AUGE_RUHE||2e4)};
+ /* fertig gerechnet: am Handy den Speicher bald zurückgeben, am Rechner nach zehn stillen Minuten (es sind über tausend Megabyte). Lief alles gut, ist ein früherer Rauswurf vergessen. */
+ const still=()=>{if(offen.size||A.stand!=='bereit')return;LEBT.marke('Hologramme','bereit');clearTimeout(ruhe);ruhe=setTimeout(()=>{if(offen.size)return;zu();if(A.stufe){A.stufe=0;leg('augstufe',null)}},self.AUGE_RUHE||(eng()?2e4:6e5))};
  /* Stirbt der Arbeiter, startet er beim nächsten Wunsch neu, höchstens dreimal */
  function laden(){if(bereit)return bereit;if(!geht())return Promise.reject(fehler('Dieses Gerät kann aus Bildern keine Hologramme rechnen'));A.stand='laedt';LEBT.marke('Hologramme','lädt');return bereit=new Promise((f,x)=>{const wo=self.AUGE_WO||new URL('auge/',document.baseURI).href,aus=t=>{x(fehler(t));if(w===a)weg(t)};let a;try{a=w=new Worker(wo+'arbeiter.js',{type:'module'})}catch{return aus('Das Auge startet hier nicht')}
   a.onerror=e=>{e.preventDefault?.();aus('Das Auge ist ausgestiegen')};a.onmessage=({data:d})=>{if(w!==a)return;if(d.art==='stand'){A.da=d.da;A.ganz=d.ganz;return}if(d.art==='bereit'){A.stand='bereit';A.womit=d.womit;f(A);return still()}const o=offen.get(d.id);if(d.art==='fehler'&&!o)return aus(d.text);if(!o)return;if(d.art==='schritt')return o.schritt?.(d.was);offen.delete(d.id);still();d.art==='gestalt'?o.f(d):d.art==='unsauber'?o.f({mangel:d.guete.mangel,guete:d.guete}):o.f({mangel:d.text||'das Bild ließ sich nicht lesen',guete:{}})};
@@ -5734,8 +5734,10 @@ const AUGE=(()=>{const A={stand:'aus',womit:'',da:0,ganz:0,tote:0,stufe:0};let w
  /* ohne Grafikbeschleunigung zeichnet die 2D-Leinwand, dann reichen ihre Punkte */const zahl=()=>KERN.seite?KERN.seite**2:KERN.N,gestalt=(bild,{kasten=null,streng=false,wie='',sig,schritt}={})=>frage({art:'bild',bild,kasten,streng,wie,n:zahl()},sig,schritt),netz=(teile,{sig}={})=>frage({art:'netz',teile,n:zahl()},sig);
  /* In Ruhe vorab, nach der Stimme: Beim ersten Wunsch soll es sofort losgehen. Am Handy kommen nur die Dateien schon herunter, geöffnet wird erst auf Wunsch. */
  const hole=()=>new Promise(f=>{let a;const aus=()=>{a?.terminate();f()};try{const wo=self.AUGE_WO||new URL('auge/',document.baseURI).href;a=new Worker(wo+'arbeiter.js',{type:'module'});a.onerror=e=>{e.preventDefault?.();aus()};a.onmessage=({data:d})=>{if(/geholt|fehler/.test(d.art))aus()};a.postMessage({art:'laden',wo,lager:true,eng:true,holen:true})}catch{aus()}});
+ /* gleich wird es gebraucht: Während die Bilder noch gesucht werden, geht es schon auf. Mit wenig Speicher erst, wenn eines da ist. */
+ const vor=()=>{if(geht()&&!eng())laden().catch(()=>{})};
  beimStart(()=>{if(!geht()||sparsam())return;const u=setInterval(()=>{if(A.stand!=='aus')return clearInterval(u);if(/sucht|laedt/.test(kehle.stand)||B.z!=='ruhe'||document.hidden||document.querySelector('#auftakt'))return;clearInterval(u);if(!eng())laden().catch(()=>{});else if(!huelle)hole()},2500)});
- return Object.assign(A,{geht,laden,gestalt,netz})})();
+ return Object.assign(A,{geht,laden,vor,gestalt,netz})})();
 /* Bilder am Hologramm: Vom Punkt auf der Karte (oder vom Ding, vom Kern) zeichnet sich ein Strich ins Feld zum Thema, dort setzt sich das Bild zusammen. Auf jedem Gerät gleich.
    Gezeigt wird, worum die Frage geht, und danach jeder Name genau dann, wenn Leo ihn ausspricht.
    Quellen: deutsche Wikipedia (Artikel, Vorschaubild, Koordinaten), Wikidata (Flagge, Hauptstadt, Staats- und Regierungschef), Commons (Urheber, Lizenz, Suche).
@@ -6094,7 +6096,7 @@ Denk nicht nach und wäge nichts ab. Schreib sofort das JSON, das erste Zeichen 
  /* dieselbe Sache wird nur einmal gesucht, auch wenn Hologramm und Bildtafel sie zugleich brauchen */
  function gefunden(q,wunsch,sig,zuerst){const k=schlicht(`${q}|${wunsch}`);let e=merk.get(k);if(!e){const c=new AbortController;e={c,n:0,h:[]};const e1=e;e.p=wahl(q,wunsch,c.signal,null,v=>{e1.erst=v;e1.h.splice(0).forEach(f=>f(v))});merk.set(k,e);e.p.then(r=>{e.fertig=1;if(!r.V.length)merk.delete(k)},()=>merk.delete(k));if(merk.size>14)merk.delete(merk.keys().next().value)}
   if(zuerst)e.erst?zuerst(e.erst):e.h.push(zuerst);e.n++;return new Promise((f,x)=>{const ab=()=>{x(new DOMException('Abbruch','AbortError'));if(!--e.n&&!e.fertig){e.c.abort();merk.delete(k)}};if(sig?.aborted)return ab();sig?.addEventListener('abort',ab,{once:true});e.p.then(f,x)})}
- async function suche(name,{wunsch='',sig,zuerst}={}){const q=klar(name).slice(0,90),w=klar(wunsch).slice(0,120),r=await gefunden(q,w,sig,zuerst);return{...r,q,w,r,L:r.L,mess:r.mess}}
+ async function suche(name,{wunsch='',sig,zuerst}={}){AUGE.vor();const q=klar(name).slice(0,90),w=klar(wunsch).slice(0,120),r=await gefunden(q,w,sig,zuerst);return{...r,q,w,r,L:r.L,mess:r.mess}}
  /* Mehr Bilder, wenn aus den bisherigen nichts sauber wurde: erst, was Claude noch genannt hat, dann das zweite Paket, zuletzt eine neue Suche mit anderen Worten. Hängt sie an F.L an und sagt, wie viele. */
  async function mehr(F,sig){const E=F.r,n=F.L.length,neu=()=>{F.foto||=E.foto;return F.L.length-n};if(F.nichts||F.ort)return 0;await E.fertig;abbruch(sig);if(neu())return neu();
   /* der erste Blick war flüchtig: dieselben Bilder und das zweite Paket noch einmal in Ruhe */
