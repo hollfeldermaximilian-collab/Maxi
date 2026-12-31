@@ -57,7 +57,7 @@ const FORM=(()=>{
  }})();
 
 /* ---- Ablauf ---- */
-const HOLO={jetzt:null,gerufen:false,seit:0,aktiv:0,zug:null,wort:'',eigen:0,karten:[],w:0,v:.12,fass:null,quelle:'',sache:null,dx:0,dy:0,vx:0,zx:0,zy:0,grund:0,woran:'',neig:.42,pz:0,fahrt:0,nah:0,frei:0,marken:[]};
+const HOLO={jetzt:null,gerufen:false,seit:0,aktiv:0,zug:null,wort:'',eigen:0,karten:[],w:0,v:.12,fass:null,quelle:'',sache:null,dx:0,dy:0,vx:0,zx:0,zy:0,grund:0,woran:'',neig:.42,pz:0,fahrt:0,weit:0,nah:0,frei:0,marken:[]};
 /* bleibt nach der Antwort länger stehen als die kleinen Bilder */
 const SACHLICH=/^(?:ding|szene|land|wetterkarte|wirbel)$/;
 const holoDarf=()=>B.form!=='klein'&&!document.hidden&&E.modus!=='notfall';
@@ -69,7 +69,7 @@ function holo(form,daten={},selbst){if(!holoDarf()||!FORM[form])return false;if(
  let o;try{o=FORM[form](daten||{})}catch(e){console.warn('Hologramm '+form+': '+e.message);return false}if(!o)return false;
  const h=HOLO,K=KERN,alt=h.jetzt,/* liegt die neue Karte nah an der alten, fährt der Blick hinüber, statt neu vom Globus zu kommen */sanft=!!o.karte&&!!alt?.karte&&h.nah>.6&&kartenAbstand(alt,o)<24,dort=gleicheKarte(alt,o);h.gerufen=!selbst;if(!selbst){h.eigen=nr;h.zug=zug;h.davor=zuletzt?.zeit}h.jetzt={form,daten:daten||{},...o};h.seit=h.aktiv=Date.now();K.uhrBogen=null;if(o.suche){K.strahl=0}K.setze(form,o.f);if(o.ziel){K.zielDreh=o.ziel[1]*T/360;K.zielNeig=o.karte?o.ziel[0]*T/360:klemm(o.ziel[0]*T/360,-.9,.9)}else{K.zielDreh=null;K.zielNeig=o.neig??(o.koerper?.2:.42)}
  /* Haltung: Körper beginnen in ihrer besten Ansicht, Karten fahren vom Globus heran (nicht noch einmal, wenn dieselbe Karte nur neue Werte bekommt) */
- h.vx=h.zx=h.zy=h.pz=0;if(!dort){h.dx=h.dy=0;if(!sanft){h.fahrt=h.nah=0;h.zo=null}}if(!sanft){h.neig=K.neig;h.grund=K.dreh}else if((o.um||alt.um)&&!dort)LAND.werk.anfahrt(h,alt,o);if(o.koerper){h.grund=o.start??-.35;h.neig=o.neig??.2}if(!o.bahn)K.bahnen=null;if(!o.karte||!dort&&h.nah===0)K.karte=[1,0,0,0];
+ h.vx=h.zx=h.zy=h.pz=0;if(!dort){h.dx=h.dy=0;if(!sanft){h.fahrt=h.nah=0;h.zo=null}}h.weit=0;if(!sanft){h.neig=K.neig;h.grund=K.dreh}else if((o.um||alt.um)&&!dort)LAND.werk.anfahrt(h,alt,o);if(o.koerper){h.grund=o.start??-.35;h.neig=o.neig??.2}if(!o.bahn)K.bahnen=null;if(!o.karte||!dort&&h.nah===0)K.karte=[1,0,0,0];
  if(ruhig){if(o.ziel)h.grund=K.zielDreh;h.neig=K.zielNeig;h.nah=1;h.zo=null}haltung(o);marken(o.marken);KARTENBILD.setze(o.bild||null,dort);
  B.h=form;schildern(o);if(ruhig)zeichne();return true}
 function holoWeg(){const h=HOLO;kartenWeg();h.bau?.abort();h.bau=null;if(h.sache)h.sache={nr:h.sache.nr,form:''};if(!h.jetzt)return;h.jetzt=null;KERN.bahnen=null;KERN.setze('',null);KERN.karte=[1,0,0,0];delete B.h;schildern();marken();KARTENBILD.setze(null)}
@@ -92,7 +92,7 @@ KERN.nachForm=dt=>{const o=HOLO.jetzt,K=KERN;K.suche.auf(o?.suche&&!HOLO.karten.
   /* ziehen, mit Schwung loslassen, nach einer Weile zurück in die Grundhaltung */
   if(fest){h.dx+=h.zx;h.dy=klemm(h.dy+h.zy,-1.3,1.3);h.vx=h.vx*.6+h.zx/Math.max(dt,.004)*.4;h.frei=0}else{h.frei+=dt;h.dx+=h.vx*dt;h.vx*=Math.exp(-dt*1.7);const z=Math.min(1,dt*klemm(h.frei-1.2,0,1)*1.6);h.dy-=h.dy*z;if(o.karte||o.pendel||K.zielDreh!=null){h.dx=((h.dx%T)+T*1.5)%T-T/2;h.dx-=h.dx*z}}h.zx=h.zy=0;
   if(o.koerper){if(!fest&&!K.eis&&!h.still)o.pendel?h.pz+=dt*.5:h.grund+=dt*(o.dreht??.34)}
-  else if(K.zielDreh!=null){const u=((K.zielDreh-h.grund)%T+T*1.5)%T-T/2;h.grund+=u*Math.min(1,dt*(o.karte?4.2:3));if(o.karte){h.fahrt+=dt;if(h.fahrt>1.3||h.fahrt>.7&&Math.abs(u)<.09)h.nah=Math.min(1,h.nah+dt/1.7)}}
+  else if(K.zielDreh!=null){const u=((K.zielDreh-h.grund)%T+T*1.5)%T-T/2;h.grund+=u*Math.min(1,dt*(o.karte?4.2:3));if(o.karte){/* weit: so lange bleibt der Blick auf der ganzen Kugel, eine offene Karte fährt dafür erst hinaus */if(h.weit>0){h.weit-=dt;h.fahrt=0;h.nah=Math.max(0,h.nah-dt/1.1)}else{h.fahrt+=dt;if(h.fahrt>1.3||h.fahrt>.7&&Math.abs(u)<.09)h.nah=Math.min(1,h.nah+dt/1.7)}}}
   else h.grund+=dt*(o.dreht||0)+(h.karten.length&&(h.fass!=null||Math.abs(h.v)>.3)?h.v*dt*.8:0);
   if(o.karte){const z=Math.log(o.karte.zoom*(h.lupe||1));h.zo=h.zo==null||h.nah<.02||ruhig?z:h.zo+(z-h.zo)*Math.min(1,dt*3)}
   h.neig+=((K.zielNeig??.42)-h.neig)*Math.min(1,dt*(o.karte?4.2:3));if(h.karten.length&&o.koerper)h.dx+=(h.fass!=null||Math.abs(h.v)>.3?h.v*dt*.6:0);haltung(o)}
