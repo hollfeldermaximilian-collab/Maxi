@@ -57,6 +57,9 @@ Grundsätze:
 | 45-leitstand | `BUCH` Aufgabenprotokoll: `beginne(text,art)`, `stand`, `ende`, `begleite(promise)`; was beim Schließen lief, heißt danach „Ausgang unbekannt“ und wird nie von selbst wiederholt. `LEITSTAND.lage()` alles Laufende, `LEITSTAND.wege` hält alles an: **Wer eine neue Dauerarbeit baut, trägt sie dort ein**. `PLANER` Routinen und Beobachtungen mit Nummer, Pause, nächstem und verpasstem Mal, Herkunft und Ausgabe des Gedächtnisses |
 | 45-folien | `FOLIEN` Präsentation aus Notizen, Dateien oder Diktat im ganzen Bildschirm, je Folie änderbar (auch während des Baus), eigenes PDF und PPTX ohne fremde Pakete |
 | 48-strivon-* | Training, Übungen, Essen, Ausdauer und Fortschritt aus der STRIVON-App als Bereich, L.E.O. ist der Coach; Einzelheiten unter „Training“ am Ende |
+| 46-bereich | `BEREICH.neu/oeffne/zu` ganze Programme in L.E.O. (Kopf der Datei). `46-zeile` zeigt darin, was er sagt oder fragt, mit „Ja“, „Nein“ oder den Vorschlägen als Knöpfen: Ein Bereich braucht dafür nichts Eigenes |
+| 48-spiele | `SPIELE` installierte Spiele, Spielmodus, Programme schließen, Aufräumen, Autostart. `SPIELE.dazu({name,titel,text,knopf,tu})` hängt ein eigenes Skript in den Reiter „Leistung“ und macht es auf Zuruf startbar; `tu()` gibt den Satz zurück, den er sagt |
+| 48-werke | `WERKE` was für den Nutzer je gebaut wurde: finden, öffnen, in den Unterlagen nachschlagen. Die Listen `werke` und `werkwissen` liegen nur im privaten Speicher, im Quelltext steht kein Name und keine Adresse |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
@@ -90,6 +93,8 @@ Vorgabe in den Apps ist `bereit`, auf der Webseite erst nach einmaligem Einschal
 - `mundHalt()`, `mundWeiter()`: anhalten und an derselben Stelle weiterreden.
 - `gesprochen()`: `{ganz, bis, satz, letzte}`; ganzer Text, wie viele Zeichen davon zu hören waren, laufender Satz, Wortlaut der letzten zwölf Sekunden.
 - `stimmPegel()`: 0 bis 1, der wirkliche Pegel, wenn es einen gibt.
+- Grundtempo ist `GANG` (0,88); `redetempo()` verrechnet die Einstellung des Nutzers, `pausenmass()` kürzt Pausen nur mit der Wurzel. Die Pausen je Zeichen stehen an drei Stellen und müssen gleich bleiben: `kehlePause` (zwischen Sätzen) und `satzzeichen` in `stimme/arbeiter.js` (im Satz), in den Apps `Saetze`/`Satzzeichen` (Swift und C#).
+- `EIGENNAMEN` und `FREMDNAMEN` (12-stimme) sind gemessene Schreibweisen: gesprochen und wieder abgehört. `‹…›` liest die eigene Stimme englisch, `‹it:…›`, `‹es:…›`, `‹fr:…›` in der genannten Sprache.
 
 ## Gehör und Gespräch (13, 11-verstand) bieten
 
@@ -241,12 +246,24 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | ort.lesen | | `{ort, breite, laenge, text, karte}`, wo das Gerät ist, auf zwei Stellen; ohne Freigabe `nicht_da` |
 | anmeldung.start | `{an?}` | `{an}`, Start mit dem Rechner, Vorgabe an |
 | rechner.stand (PC) | | `{cpu, kerne:[…], takt?, name, ram:{voll,ganz}, gpu?:{prozent,name,voll?,ganz?}, netz?:{rein,raus,wie}, platte?:{liest,schreibt}, laufwerke:[{name,frei,ganz}], akku?:{prozent,laedt,rest?}, laeuft, prozesse:{zahl,faeden}, programme:[{name,cpu,ram}], grosse:[…]}`. Anteile in Prozent, Größen in Bytes (je Sekunde), `takt` in GHz, `laeuft` in Sekunden. Was Windows nicht nennt, fehlt; Temperaturen gibt es nicht |
+| spiele.liste | `{neu?}` | `{spiele:[{id, name, quelle:'Steam'\|'Epic'\|'GOG'\|'Xbox'\|'Startmenü'\|'Programme'\|'Von dir', zuletzt?, groesse?, laeuft}], fehler:[Quelle]}`; `zuletzt` in Millisekunden, `groesse` in Bytes |
+| spiele.bild | `{id}` | `{bild}` als Data-URL, nur was schon auf dem Rechner liegt, sonst `nicht_da` |
+| spiele.start | `{id}` | `{name, quelle, laeuft?}`; `id` nur aus der letzten Liste, einen Pfad nimmt er nicht. `laeuft:false`: übergeben, aber noch nicht zu sehen |
+| spiele.dazu, .weg, .zeigen | `{name}`, `{id}`, – | `{name}`, `{name}`, `{zahl}`; aufnehmen, ausblenden, alles Ausgeblendete zurückholen |
+| leistung.stand | | `{an, seit?, spiel?, fehlt?, plan?:{name,hoechst,gibt}, windows?, rang?, ruhe?, akku?, wach?, sparsam, ram:{frei,ganz}, prozesse, laufwerke:[{name,titel?,frei,ganz}]}`. `plan`, `windows`, `rang`, `ruhe`, `akku` nur auf dem PC, `wach` nur auf dem Mac |
+| leistung.modus | `{an, plan?, ruhe?, rang?}` | wie `leistung.stand`. Beim Ausschalten, nach einem Absturz und beim Beenden der App steht wieder der alte Energieplan |
+| leistung.programme | | `{stand, programme:[{id,name,ram,cpu,fenster,sperre?,rolle?}], dahinter:[{name,ram,cpu}]}`; mit `sperre` wird es nie geschlossen |
+| leistung.schliessen | `{stand, ids}` | `{zu, offen}`. Nur aus der gezeigten Liste, nur höflich: Fragt ein Programm nach ungesicherter Arbeit, bleibt es offen |
+| leistung.reste, .raeume | –, `{stand, ids}` | `{stand, reste:[{id,name,text,groesse,zahl,wie:'loeschen'\|'korb'\|'leeren',sperre?}]}`, `{frei, weg, korb, geblieben}` |
+| leistung.zurueck | | `{zurueck, geblieben}`, holt aus dem Papierkorb, was `raeume` hineingelegt hat |
+| leistung.autostart, .autostart.setze | –, `{id, an}` | `[{id,name,an,darf,grund?}]`, `{name, an}`. Umgeschaltet wird nur, was dem Nutzer allein gehört |
+| leistung.einstellung | `{seite:'autostart'\|'energie'\|'speicher'\|'spielmodus'}` | öffnet die Seite des Systems; `spielmodus` nur auf dem PC |
 | hintergrund.stand (PC) | | `{an, zeigt, grund?, schirme:[{nr, name, breite, hoehe, haupt}]}`. `zeigt` ist die Zahl der Bildschirme, auf denen er wirklich hängt, `grund` sagt, warum es keiner ist |
 | hintergrund.setze (PC) | `{an}` | wie `hintergrund.stand`; bleibt gespeichert, Vorgabe an. Fehler mit Satz, wenn er nicht erscheint |
 | hintergrund.sag (PC) | beliebiges Objekt | `{}`, geht an alle Hintergrundfenster |
 | tag.gemeldet | `{tag}` | `{ok}`, Tagesbericht für heute erledigt |
 
-Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}` (`grund:'sprache'` auch bei offenem Mikrofon: Die Sprache versteht das Gerät nicht), `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `fenster.auf` (das große Fenster geht neu auf, vorher war es zu oder klein: Der Auftakt läuft), `ohr.ruf {rest?}` („Hey Leo“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `steuern.pause` und `steuern.weiter` (der Nutzer benutzt Maus oder Tastatur selbst, danach ist wieder Ruhe), `steuern.halt {grund:'esc'|'still'}` (die Übernahme ist schon beendet), `zeigen.klick {id}` (der Nutzer hat auf das Gezeigte geklickt), `zeigen.weg {id, grund:'kreuz'|'fenster'}` (Zeichnung weggenommen, oder darunter liegt etwas anderes), `ablage.neu {liste}`.
+Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}` (`grund:'sprache'` auch bei offenem Mikrofon: Die Sprache versteht das Gerät nicht), `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `fenster.auf` (das große Fenster geht neu auf, vorher war es zu oder klein: Der Auftakt läuft), `ohr.ruf {rest?}` („Hey Leo“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `steuern.pause` und `steuern.weiter` (der Nutzer benutzt Maus oder Tastatur selbst, danach ist wieder Ruhe), `steuern.halt {grund:'esc'|'still'}` (die Übernahme ist schon beendet), `zeigen.klick {id}` (der Nutzer hat auf das Gezeigte geklickt), `zeigen.weg {id, grund:'kreuz'|'fenster'}` (Zeichnung weggenommen, oder darunter liegt etwas anderes), `ablage.neu {liste}`, `spiele.laeuft {id,name,an,minuten?}` (ein Spiel aus der Liste ist gestartet oder zu Ende).
 
 **Unterschiede auf dem PC** (`art:'windows'`, Quelltext in `nativ/Windows`). „(Mac)“ in der Tabelle heißt: nicht im Browser; alles davon außer `nachricht.lesen` und `telefon.auflegen` gibt es auch auf dem PC. Nicht angeboten, weil Windows es nicht hergibt oder es noch nicht gebaut ist: `kalender.*`, `kontakte.suchen`, `mail.*`, `nachricht.lesen`, `telefon.auflegen`, `kurzbefehl.starten`, `ort.lesen`, `papier.lesen` (PDF liest die Seite selbst) und `ohr.paket`. `telefon.anrufen` antwortet immer `tippen`, der Smartphone-Link will eine Bestätigung. `nachricht.senden` kennt nur `whatsapp`. Zusätzlich: `takt.warte {ms}`, `fenster.zieh`, `steuern.erlauben`.
 
@@ -287,3 +304,9 @@ In der App stellt `00-huelle` außerdem `self.claude.use(name)` für `sample`, `
 - Freunde, Konto, Mitteilungen und Barcode bleiben in der eigenen STRIVON-App; „Öffne STRIVON“ zeigt den Knopf dorthin.
 
 Prüfung: `node test/strivon.js [Bildordner] [Teil …]`, Teile: bestand, einheit, plan, essen, auswertung, uebernahme, schmal, mitschrift.
+
+**Meine Werke (`48-werke.js`).** Einlesen lässt sich eine JSON-Datei `{werke:[{id,name,art,datum,link,worte,reihe}], wissen:[{id,werk,z:[{t,x}]}]}`: `art` Webseite, Web-App, Design, Dokument oder Folien, `link` nur auf claude.ai, `reihe` fasst Zusammengehöriges in einem Feld zusammen, `z` sind die Abschnitte einer Unterlage mit Überschrift und Text (eine Unterlage höchstens 170 000 Zeichen). Eine solche Datei gehört nie ins Repo.
+
+Prüfungen: `node test/spiele.js`, `node test/werke.js`.
+
+**Programmieren (`47-projekt.js`).** `WERKBANK` arbeitet in den Apps an einem freigegebenen Ordner (`projekt.*`): lesen, vorschlagen, nach dem Ja schreiben, prüfen, zurücknehmen. Claude läuft dafür getrennt vom Gespräch (`sample({eigen:true})`), Änderungen stehen erst nach Zustimmung in den Dateien. Prüfung: `node test/projekt.js`.

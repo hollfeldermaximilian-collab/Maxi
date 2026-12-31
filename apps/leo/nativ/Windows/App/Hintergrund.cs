@@ -62,6 +62,8 @@ internal sealed class Hintergrund : IDisposable
         for (var u = Stopwatch.StartNew(); werk is { Haengt: 0 } w; await Task.Delay(100))
             if (u.Elapsed.TotalSeconds > (w.Grund is null ? 20 : 3)) throw LeoFehler.Fehler(w.Grund ?? "Der Hintergrund braucht ungewöhnlich lange. Er erscheint, sobald der Schreibtisch bereit ist.");
     }
+    /// <summary>Hält an, solange jemand spielt. Der Wunsch des Nutzers bleibt gespeichert, danach geht es damit weiter.</summary>
+    public void Ruhe(bool an) { if (an) Dispose(); else Beginne(); }
     public void Dispose() { werk?.Ende(); werk = null; bedarf = Bedarf.Nichts; beiBedarf(bedarf); }
 #if PRUEFUNG
     public Task<T> Drin<T>(Func<IReadOnlyList<Tafel>, Task<T>> f) => werk!.Drin(f);

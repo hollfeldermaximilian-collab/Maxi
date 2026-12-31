@@ -78,6 +78,8 @@ internal sealed class Leitung : ApplicationContext
         var rechner = new Rechnerdienst(h);
         dienste.AddRange([musik, rechner]);
         Hintergrund.Verbinde(rechner, musik);
+        var spiele = new Spieldienst(h);
+        dienste.AddRange([new Leistungsdienst(h, Hintergrund, spiele), spiele]);
         Kontaktwege.Biete(h, Freigaben);
         var sicht = new Bildschirm(h, Freigaben, () => Fenster);
         dienste.Add(new Steuerdienst(h, sicht, Freigaben));

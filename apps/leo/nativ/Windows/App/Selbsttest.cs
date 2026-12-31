@@ -42,7 +42,7 @@ internal static class Selbsttest
     /// <summary>Sperrt alles, was außerhalb dieses Programms etwas bewirkt.</summary>
     public static void Sperre(Huelle h)
     {
-        string[] draussen = ["telefon.", "nachricht.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "projekt.", "steuern.erlauben", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "musik.tu", "anmeldung.", "mitteilung.", "system.lautstaerke", "verstand.senden", "verstand.einrichten", "wetter.", "ort."];
+        string[] draussen = ["telefon.", "nachricht.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "projekt.", "spiele.start", "spiele.dazu", "spiele.weg", "spiele.zeigen", "leistung.modus", "leistung.schliessen", "leistung.raeume", "leistung.zurueck", "leistung.autostart.setze", "leistung.einstellung", "steuern.erlauben", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "musik.tu", "anmeldung.", "mitteilung.", "system.lautstaerke", "verstand.senden", "verstand.einrichten", "wetter.", "ort."];
         foreach (var n in h.Kann.Where(n => draussen.Any(d => n.StartsWith(d, StringComparison.Ordinal)))) h.Sperre(n, _ => throw LeoFehler.NichtErlaubt("Im Selbsttest gesperrt."));
         h.Sperre("verstand.vorwaermen", _ => Task.FromResult(Wert.Leer));
     }
@@ -66,6 +66,28 @@ internal static class Selbsttest
         _ = Task.Delay(TimeSpan.FromSeconds(github ? 800 : 240)).ContinueWith(_ => l.Hauptfaden(() => { if (aus) return; Punkt("Zeitgrenze", false, "nicht fertig geworden"); Schluss(l); }), TaskScheduler.Default);
         try { await Alles(l, s); } catch (Exception e) { Protokoll.Fehler("Selbsttest", e); Punkt("Selbsttest lief durch", false, e.GetType().Name + ": " + e.Message); }
         Schluss(l);
+    }
+    /// <summary>Spiele und Leistung: lesen mit den echten Diensten, ändern nur gesperrt. Ins Ergebnis kommen Zahlen, keine Namen.</summary>
+    private static async Task Leistung(Func<string, Task<Wert>> js)
+    {
+        var g = await js("const r=await __ionHuelle.tu('spiele.liste');return {n:r.spiele.length,gut:r.spiele.every(s=>s.id&&s.name&&s.quelle),fehler:r.fehler}");
+        Punkt("Die Spieleliste lässt sich lesen", g["gut"].Ja == true && g["fehler"].Elemente.Count == 0, g.Json());
+        var s = await js("return await __ionHuelle.tu('leistung.stand')");
+        Punkt("Laufwerke, Speicher und Energieplan stehen da", s["an"].Ja == false && s["laufwerke"].Elemente.Any(d => d["ganz"].Zahl > d["frei"].Zahl) && s["ram"]["frei"].Zahl > 1e7 && s["prozesse"].Zahl > 10 && s["plan"]["name"].Wort is not null, $"{s["laufwerke"].Elemente.Count} Laufwerke, Plan {s["plan"].Json()}");
+        var a = await js("const l=await __ionHuelle.tu('leistung.autostart');return {n:l.length,gut:l.every(e=>e.id&&e.name&&typeof e.an==='boolean')}");
+        Punkt("Der Autostart lässt sich lesen", a["gut"].Ja == true, a.Json());
+        var p = await js("const l=await __ionHuelle.tu('leistung.programme'),r=await __ionHuelle.tu('leistung.reste');return {offen:l.programme.length,dahinter:l.dahinter.length,explorer:l.programme.every(p=>p.id!=='explorer'||p.sperre),reste:r.reste.length,groesse:r.reste.every(x=>x.groesse>=0&&x.zahl>0)}");
+        Punkt("Programme und Zwischenspeicher lassen sich zählen, Windows selbst ist geschützt", p["explorer"].Ja == true && p["groesse"].Ja == true, p.Json());
+        Punkt("Ändern ist im Selbsttest gesperrt", (await js("const n=[];for(const f of ['spiele.start','leistung.modus','leistung.raeume','leistung.schliessen','leistung.autostart.setze'])try{await __ionHuelle.tu(f,{});n.push(f)}catch(e){if(!e.message.startsWith('nicht_erlaubt|'))n.push(f)}return n.join(' ')")).Text == "");
+        Punkt("Ein Programm gibt sein Zeichen her", Win32.Zeichen(Path.Combine(Environment.SystemDirectory, "notepad.exe")) is { Length: > 200 } z && z[1] == 'P');
+        // Der Energieplan wechselt wirklich und kommt zurück. Nur auf dem Wegwerfrechner.
+        if (!github) return;
+        var strom = new Win32.Energie();
+        var vorher = strom.Aktiv;
+        var w = new Energiewechsel(strom, new(null));
+        var grund = w.Beginne();
+        var hoch = strom.Aktiv == Energiewechsel.Hoechst;
+        Punkt("Höchstleistung geht an und wieder aus", (hoch || grund is not null) && w.Ende() is null && strom.Aktiv == vorher, grund);
     }
     private static async Task<bool> Warte(double sekunden, Func<bool> bis) { var u = Stopwatch.StartNew(); while (u.Elapsed.TotalSeconds < sekunden) { if (bis()) return true; await Task.Delay(50); } return bis(); }
 
@@ -95,7 +117,8 @@ internal static class Selbsttest
         // ---- Brücke
         string[] kann = [.. ((await js("return [...__ionHuelle.kann]")).Elemente ?? []).Select(w => w.Text ?? "")];
         string[] soll = ["ablage.alles", "ablage.lies", "ablage.loesche", "ablage.setze", "ablage.uebernimm", "adresse.oeffnen", "anmeldung.start", "auftakt.lied", "bildschirm.sehen", "bildschirm.vorne", "datei.binaer", "datei.oeffnen", "datei.sichern", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "fenster.zieh", "freigabe.frage", "freigabe.oeffne", "freigabe.stand", "hintergrund",
-            "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "rechner.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab",
+            "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "rechner.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab",
+            "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen",
             "stimme.sprich", "system.lautstaerke", "system.stand", "takt.warte", "telefon.anrufen", "verstand.senden", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"];
         Punkt("Alle Aufrufe der Absprachen sind da", soll.All(kann.Contains), string.Join(' ', soll.Except(kann)));
         string[] nicht = ["kalender.lesen", "kontakte.suchen", "mail.lesen", "nachricht.lesen", "kurzbefehl.starten", "telefon.auflegen"];
@@ -112,6 +135,7 @@ internal static class Selbsttest
         Punkt("Geheimes liegt verschlüsselt und kommt zurück", Schluesselbund.Text("probe") == "Grüße 😀" && !System.Text.Encoding.UTF8.GetString(roh).Contains("Gr"));
         Schluesselbund.Setze("probe", null);
         await Dateien();
+        await Leistung(js);
 
         // ---- Fenster
         Punkt("Zweiter Start: nichts im Weg, er kommt auf Zuruf", f is { Form: Fenster.Gestalt.Klein, Versteckt: true } && !f.Klein.Visible && !f.Gross.Visible);
