@@ -53,10 +53,12 @@ internal sealed record Schirm(string Name, Feld Nutzbar, double Mal)
         var a = s.WorkingArea;
         return new(s.DeviceName, new(a.X / k, a.Y / k, a.Width / k, a.Height / k), k);
     }
-    /// <summary>Der mit dem Mauszeiger.</summary>
-    public static Schirm BeimZeiger() => Von(Screen.FromPoint(Cursor.Position));
+    /// <summary>Der linke. Nur dort zeigt sich L.E.O. von selbst.</summary>
+    public static Schirm Links() => Von(Screen.AllScreens.OrderBy(s => s.Bounds.X).ThenBy(s => s.Bounds.Y).First());
     public static Schirm Bei(Rectangle r) => Von(Screen.FromRectangle(r));
-    public static Schirm Genannt(string? name) => Von(Screen.AllScreens.FirstOrDefault(s => s.DeviceName == name) ?? Screen.PrimaryScreen ?? Screen.AllScreens[0]);
+    public static Schirm Genannt(string? name) => Screen.AllScreens.FirstOrDefault(s => s.DeviceName == name) is { } s ? Von(s) : Links();
+    /// <summary>Die Mitte liegt auf diesem Bildschirm.</summary>
+    public bool Hat(Rectangle r) => Echt(Nutzbar).Contains(r.X + r.Width / 2, r.Y + r.Height / 2);
     public Rectangle Echt(Feld f) { var r = f.Mal(Mal); return new((int)r.X, (int)r.Y, (int)r.B, (int)r.H); }
     public Feld Gedacht(Rectangle r) => new(r.X / Mal, r.Y / Mal, r.Width / Mal, r.Height / Mal);
 }

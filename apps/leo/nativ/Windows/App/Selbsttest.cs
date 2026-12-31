@@ -244,7 +244,14 @@ internal static class Selbsttest
         await Task.Delay(4000);
         var felder = await dort("const n=s=>[...document.querySelectorAll(s)].map(e=>e.dataset.f);return {l:n('.ws-l>.w'),r:n('.ws-r>.w'),m:n('.ws-m>.w'),leo:__wand.W.motiv==='kern',cpu:document.querySelector('[data-f=cpu]')?.innerText??'',fehler:self.__wandfehler?.message??''}");
         Punkt("Auf jedem Bildschirm links und rechts mindestens vier Anzeigen", felder.All(w => w["l"].Elemente.Count >= 4 && w["r"].Elemente.Count >= 4 && w["fehler"].Text == ""), string.Join(" · ", felder.Select(w => w.Json())));
-        Punkt("L.E.O. steht genau einmal da, auf dem Hauptbildschirm", felder.Count(w => w["leo"].Ja == true) == 1 && felder[schirme.FindIndex(p => p.Schirm.Haupt)]["leo"].Ja == true);
+        Punkt("L.E.O. steht genau einmal da, auf dem linken Bildschirm", felder.Count(w => w["leo"].Ja == true) == 1 && felder[0]["leo"].Ja == true);
+        // Jeder Bildschirm fährt im Takt des Auftakts hoch. Hier ohne Lied, nur das Bild: mitten darin und am Ende.
+        await js("await __ionHuelle.tu('hintergrund.sag',{art:'auftakt',um:Date.now()})");
+        await Task.Delay(1600);
+        var start = await dort("return __wand.W.s");
+        if (schirm) { using var b = Schirmfoto(); Lege("schirm-hintergrund-start", b); }
+        await Task.Delay(9500);
+        Punkt("Jeder Bildschirm hat seine Startanimation, danach steht alles", start.All(w => w.Zahl is > .5 and < 9.4) && (await dort("return __wand.W.s")).All(w => w.Zahl == 99), string.Join(" · ", start.Select(w => w.Json())));
         Punkt("Der Prozessor steht mit seinem Wert da", felder.Any(w => (w["cpu"].Text ?? "").Any(char.IsAsciiDigit)), string.Join(" · ", felder.Select(w => w["cpu"].Text)));
         // Ein erfundenes Lied. Der Klick geht den ganzen Weg bis zum Musikdienst, dort endet er: Im Selbsttest ist er gesperrt.
         await js("await __ionHuelle.tu('hintergrund.sag',{art:'musik',titel:'Probelied',von:'Probeband',album:'',laeuft:true,wo:'Probe',kann:['pause','vorheriges','naechstes','stelle'],dauer:200,tempo:1,stelle:65,um:Date.now()})");

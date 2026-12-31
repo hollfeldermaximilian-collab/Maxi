@@ -11,20 +11,21 @@ public sealed class HintergrundProben
         // Hochkant links vom Hauptbildschirm, einer darüber, einer rechts, der Hauptbildschirm zusätzlich gespiegelt.
         var l = Wand.Ordne([S("haupt", 0, 0, 2560, 1440, true, 1.5), S("rechts", 2560, 200, 1920, 1080), S("oben", 0, -1080, 1920, 1080), S("hochkant", -1080, -300, 1080, 1920), S("spiegel", 0, 0, 2560, 1440), S("aus", 9, 9, 0, 0)]);
         Assert.Equal(["hochkant", "oben", "haupt", "rechts"], l.Select(p => p.Schirm.Name));
-        Assert.Equal(["?hintergrund=0&von=4&haupt=0&bei=2", "?hintergrund=1&von=4&haupt=0&bei=2", "?hintergrund=2&von=4&haupt=1&bei=2", "?hintergrund=3&von=4&haupt=0&bei=2"], l.Select(p => p.Frage));
+        Assert.Equal(["?hintergrund=0&von=4", "?hintergrund=1&von=4", "?hintergrund=2&von=4", "?hintergrund=3&von=4"], l.Select(p => p.Frage));
         Assert.Equal(Wert.Lies("""{"nr":2,"name":"Bildschirm 3","breite":2560,"hoehe":1440,"haupt":true}"""), l[2].Stand);
         Assert.Empty(Wand.Ordne([]));
     }
 
     [Fact]
-    public void LeoIstImmerAufGenauEinemBildschirmUndWandertMit()
+    public void GenauEinerIstDerHauptbildschirm()
     {
         static int[] haupt(params Bildflaeche[] s) => [.. Wand.Ordne(s).Where(p => p.Schirm.Haupt).Select(p => p.Nr)];
         Bildflaeche a = S("a", 0, 0, 1920, 1080, true), b = S("b", 1920, 0, 2560, 1440), c = S("c", -1920, 0, 1920, 1080);
         Assert.Equal([0], haupt(a, b));
-        // Windows nennt jetzt den anderen: Alle Fragen ändern sich, also bauen sich alle Bildschirme neu auf.
         Assert.Equal([1], haupt(a with { Haupt = false }, b with { Haupt = true }));
-        Assert.Empty(Wand.Ordne([a, b]).Select(p => p.Frage).Intersect(Wand.Ordne([a with { Haupt = false }, b with { Haupt = true }]).Select(p => p.Frage)));
+        // L.E.O. steht links, gleich welchen Windows zum Hauptbildschirm macht. Deshalb muss sich dann auch nichts neu aufbauen.
+        Assert.Equal(Wand.Ordne([a, b]).Select(p => p.Frage), Wand.Ordne([a with { Haupt = false }, b with { Haupt = true }]).Select(p => p.Frage));
+        Assert.Equal(["c", "a", "b"], Wand.Ordne([a, b, c]).Select(p => p.Schirm.Name));
         // Der Hauptbildschirm wird abgezogen, und Windows hat noch keinen neuen genannt.
         Assert.Equal([0], haupt(b));
         Assert.Equal([1], haupt(a with { Haupt = false }, b, c));
