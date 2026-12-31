@@ -16,6 +16,8 @@ internal sealed class Bildschirm
         h.Biete("bildschirm.sehen", async _ =>
         {
             Erbitte();
+            // Liegt ein Programm für Passwörter oder Geld vorn, sieht er gar nicht erst hin.
+            if (Fremdes.Vorn() is { } p && Steuern.Unsichtbar(p.Kennung, p.Name) && Steuern.Gesperrt(p.Kennung, p.Name, p.Titel) is { } satz) return Wert.O(("programm", p.Name), ("gesperrt", satz));
             var s = Schirm(Fremdes.Vorn()?.F);
             using var rahmen = new Leuchtrahmen(s, null);
             using var b = await Foto(s);

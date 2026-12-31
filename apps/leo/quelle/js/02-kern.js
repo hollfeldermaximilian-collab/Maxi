@@ -30,7 +30,8 @@ const KERN=(()=>{
  const farbZahl=(r,g,b)=>r>.8&&b<.6?2:r>.5?1:0,FARBE=[[.18,.62,1],[.72,.94,1],[1,.70,.36]];
  /* Stichprobe aus einer Gestalt oder aus einer Formel f(i,s0,s1,s2,s3) → [x,y,z,Helligkeit,Farbe,Art] (Karten, Weltkugel) */
  const fuelle=(g,f)=>{if(f){for(let i=0;i<N;i++){const p=f(i,s[i*4],s[i*4+1],s[i*4+2],s[i*4+3]);b.set([p[0],p[1],p[2],p[3]],i*4);d.set([p[4]||0,p[5]||0,p[6]||0],i*3)}return}
-  const n=g.orte.length/3,k=n/N;for(let i=0;i<N;i++){const q=Math.min(n-1,(i+s[i*4+1])*k|0)*3;b.set([g.orte[q],g.orte[q+1],g.orte[q+2],(g.hell?g.hell[q/3]:1)*.9],i*4);d.set([farbZahl(g.farben[q],g.farben[q+1],g.farben[q+2]),1,0],i*3)}};
+  /* Die Punkte liegen der Reihe nach im Raum. Zeichnet die 2D-Leinwand nur einen Teil davon, muss er über die ganze Form verteilt sein, sonst fehlen Stücke. */
+  const n=g.orte.length/3,M=x2&&K.n||N,k=n/M;for(let i=0;i<M;i++){const q=Math.min(n-1,(i+s[i*4+1])*k|0)*3;b.set([g.orte[q],g.orte[q+1],g.orte[q+2],(g.hell?g.hell[q/3]:1)*.9],i*4);d.set([farbZahl(g.farben[q],g.farben[q+1],g.farben[q+2]),1,0],i*3)}};
 
  /* dieselbe Bewegung wie im Schattierer, für Namen an der Karte und die 2D-Leinwand */
  const q=[0,0,0,0];const dr=(i,j,w)=>{const c=Math.cos(w),e=Math.sin(w),u=q[i],v=q[j];q[i]=c*u-e*v;q[j]=e*u+c*v};

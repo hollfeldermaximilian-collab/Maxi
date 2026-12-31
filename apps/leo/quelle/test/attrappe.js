@@ -67,11 +67,12 @@ module.exports = opt => {
   };
   sample.json = async (i, o) => { const r = await sample(i, o); return JSON.parse(r.text) };
   sample.limits = async () => ({ maxPromptBytes: 2e5, tools: { maxCount: opt.werkzeuge || (opt.huelle ? 64 : 16) }, webSearch: { maxSearches: 5 }, images: { maxCount: 4, mediaTypes: ['image/jpeg', 'image/png'] } });
+  self.spotify = { playback_status: 'PLAYING', progress_ms: 6e4, device: { volume_percent: 40 } };
   const daten = {
     vidiq_tiktok_my_post_analytics: { posts: [{ id: '1', title: 'Erster Beitrag', create_time: 2, view_count: 1840, like_count: 96, comment_count: 7 }, { id: '2', title: 'Zweiter Beitrag', create_time: 1, view_count: 920, like_count: 51, comment_count: 3 }], _credits: { used: 5 } },
     search: { entities: [{ name: 'Back In Black', uri: 'spotify:track:x', entity_type: 'MUSIC', creators: [{ name: 'AC/DC' }], url: 'https://open.spotify.com/track/x', playback: { status: 'PLAYABLE', play_uri: 'spotify:nl:x' } }] },
     get_devices: { devices: [{ id: 'd1', name: 'iPhone', type: 'SMARTPHONE', is_active: true }, { id: 'd2', name: 'Wohnzimmer', type: 'SPEAKER', is_active: false }] },
-    get_currently_playing: { currently_playing_entity: { name: 'Back In Black', uri: 'spotify:track:x', creators: [{ name: 'AC/DC' }] } }, get_playback_state: { playback_status: 'PLAYING', progress_ms: 6e4, device: { volume_percent: 40 } }, get_queue: { upcoming: [{ entity: { name: 'Thunderstruck', creators: [{ name: 'AC/DC' }] } }] },
+    get_currently_playing: { currently_playing_entity: { name: 'Back In Black', uri: 'spotify:track:x', creators: [{ name: 'AC/DC' }] } }, get get_playback_state() { return self.spotify }, get_queue: { upcoming: [{ entity: { name: 'Thunderstruck', creators: [{ name: 'AC/DC' }] } }] },
     list_services: { services: [{ id: 's1', name: 'Alpha', kind: 'gameserver', status: 'active' }, { id: 's2', name: 'Beta', kind: 'vps', status: 'active' }], domains: [{ id: 'd', name: 'beispiel.de', status: 'active', expires_at: '2027-05-01' }] },
     get_account_overview: { open_invoices: { count: 0 }, balance: { amount: 7, currency: 'EUR' } },
     get_gameserver_live_status: { state: 'running', memory: { percent: 41 }, cpu: { percent_of_limit: 12 }, uptime_seconds: 90000, game: { answers: true, players: 3, max_players: 20 }, warnings: [] },

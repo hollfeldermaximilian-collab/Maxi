@@ -16,10 +16,17 @@ final class Bildschirm {
                 CGRequestScreenCaptureAccess()
                 throw LeoFehler.nichtErlaubt(Self.fehlt)
             }
-            let v = vorne(), s = Self.schirm(Vordergrund.eins.programm?.processIdentifier), rahmen = s.map { Rahmen($0) }
+            let p = Vordergrund.eins.programm, kennung = p?.bundleIdentifier ?? "", name = p?.localizedName ?? ""
+            // Liegt ein Programm für Passwörter oder Geld vorn, sieht er gar nicht erst hin.
+            if Steuern.unsichtbar(kennung: kennung, programm: name), let satz = Steuern.gesperrt(kennung: kennung, programm: name) {
+                return ["programm": .text(name), "gesperrt": .text(satz)]
+            }
+            let v = vorne(), s = Self.schirm(p?.processIdentifier), rahmen = s.map { Rahmen($0) }
             defer { rahmen?.weg() }
             var w = Self.wert(v)
-            w["bild"] = .text(try Self.jpeg(try await Self.foto(s).bild))
+            // Liegen sie weiter hinten, fehlen sie auf dem Bild.
+            let foto = try await Self.foto(s, ohne: { Steuern.unsichtbar(kennung: $0.bundleIdentifier, programm: $0.applicationName) })
+            w["bild"] = .text(try Self.jpeg(foto.bild))
             return w
         }
         // Ob schon einmal gefragt wurde, verrät das System nicht. Deshalb gilt „nein“ erst nach der ersten Frage als abgelehnt.

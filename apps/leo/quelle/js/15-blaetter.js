@@ -59,7 +59,10 @@ function zeigSysteme(){zeigZustand();if(offenT()!=='Verbindungen')return;
  const VL=verbindungsListe(),da=v=>/bereit|app/.test(v.stand),zV=v=>el('div',{class:da(v)||v.knopf?'':'fehlt'},el('span',{},v.name,v.text?el('small',{text:v.text}):null),v.knopf?el('button',{class:'taste'+(v.stand==='anmelden'?' haupt':''),text:v.knopf.text,on:{click:()=>v.knopf.tun()}}):el('span',{class:'wert'+(v.stand==='bereit'?' da2':''),text:da(v)?'Bereit':''}));
  $('l-systeme').replaceChildren(...[['Bereit',VL.filter(da)],['Verbinden',VL.filter(v=>!da(v)&&v.knopf)],[huelle?'Hier nicht möglich':'Nur in der App',VL.filter(v=>!da(v)&&!v.knopf)]].filter(g=>g[1].length).flatMap(([n,l])=>[h2(n),gr(...l.map(zV))]))}
 const exportiere=async()=>sichereDatei(`leo-daten-${iso(jetzt())}.json`,JSON.stringify({leo:await datenSicherung(),einstellungen:E},null,1));
-function allesWeg(){speicherLeeren();Object.assign(E,{name:'',ort:'',wa:'',freigaben:{}});sichere();leg('mgesehen',[]);zuege=[];zuletzt=null;zug=null;letzteAntwort='';zeigAlles()}
+function allesWeg(){const fertig=speicherLeeren(),leer={ton:'',alter:'',land:'',umstaende:'',interessen:'',hier:null,lagen:{},presse:'',presseBericht:true,merken:true,credits:false};merkerWeg();
+ Object.assign(E,GRUND,leer,{m:{...MGRUND},freigaben:{},anredestand:2,tempostand:2});sichere();leg('weg',1);zuege=[];zuletzt=null;zug=null;letzteAntwort='';zeigAlles();
+ /* Manches steht noch im Arbeitsspeicher. Erst ein neuer Anfang räumt auch das weg, nachdem der Satz gesagt und der Speicher leer ist. */
+ fertig.catch(()=>{}).then(async()=>{await schlafe(2500);for(let i=0;i<40&&/^(?:denkt|spricht)$/.test(B.z);i++)await schlafe(250);leg('weg',1);location.reload()})}
 
 /* Kleine Schwebeform der eigenen App: Kern, zwei Knöpfe, bei Bedarf eine Sprechblase. Die Fenstergröße bestimmt die Hülle. */
 let blaseWeg=0;
