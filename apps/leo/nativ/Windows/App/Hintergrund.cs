@@ -326,6 +326,8 @@ internal sealed class Hintergrund : IDisposable
             var r = await u.CreateCoreWebView2ControllerAsync(Handle);
             if (zu) { r.Close(); return; }
             regler = r;
+            // Entsteht der Browserkern in einem noch versteckten Fenster, hält er sich selbst für versteckt und zeichnet nie. Man muss es ihm sagen.
+            r.IsVisible = true;
             r.DefaultBackgroundColor = dunkel;
             // Das Fenster gehört zum Schreibtisch, und der rechnet mit dem Hauptbildschirm. Darum sagt Leo selbst, wie fein dieser hier auflöst.
             r.ShouldDetectMonitorScaleChanges = false;
