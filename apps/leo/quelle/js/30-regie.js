@@ -412,7 +412,7 @@ const REGIE=(()=>{
  const teilname=(s,name)=>{const N=schlicht(name),kern=N.replace(/ (?:mit|auf|am|im|in|an|aus|bei|vor|hinter|unter|über|von|vom|für) .*$/u,''),V=namensWorte(kern),neben=namensWorte(N.slice(kern.length)).filter(v=>!steckt(v,V)),W=s.split(' '),o=[];
   for(let i=0;i<W.length;i++){if(!/^(?:den|die|das|dem|der|dies\p{L}*)$/u.test(W[i])){o.push(W[i]);continue}let a=i+1,ganz=/^ganze[nmrs]?$/.test(W[a]||'')&&++a;if(new RegExp(`^${EINFARBE}e[nmrs]$`,'u').test(W[a]||'')&&W[a+1])a++;let n=Math.min(4,W.length-a);for(;n>0;n--){const w=W.slice(a,a+n).join(' ');if(gemeint(w)&&namensWorte(W[a+n-1]).length&&!namensWorte(w).some(v=>steckt(v,neben)))break}if(n>0){o.push(ganz?'alles':'es');i=a+n-1}else o.push(W[i])}return o.join(' ')};
  /* Will der Satz eine andere Farbe? {name, von: nur diese Farbe tauschen, alles, wo: ein Teil} */
- function farbsatz(s,d,nackt,vor=s){let m;for(const r of TAUSCH)if((m=vor.match(r))&&m[1]!==m[2])return{name:m[2],von:m[1]};if(m=vor.match(UMTAUSCH))return{name:m[1],von:m[2]};if(m=s.match(WIEFARBE))return{name:m[1]};
+ function farbsatz(s,d,nackt,vor=s){const ton=w=>grundton(w)in FARBTON||/^(?:weiß|schwarz|grau|silber)$/.test(grundton(w));let m;for(const r of TAUSCH)if((m=vor.match(r))&&m[1]!==m[2]&&ton(m[1]))return{name:m[2],von:m[1]};if((m=vor.match(UMTAUSCH))&&ton(m[2]))return{name:m[1],von:m[2]};if(m=s.match(WIEFARBE))return{name:m[1]};
   /* „nur das Rot“: die zuletzt gewünschte Farbe, aber nur dort */
   if(d?.gefaerbt&&(m=vor.match(NURDAS)))return{name:d.gefaerbt.name,von:m[1]};
   const alles=ALLES.test(s),u=alles?s.replace(new RegExp(ALLES.source,'gu'),' ').replace(/\s+/g,' ').trim():s,f=u.match(FARBRE);if((nackt||alles)&&(m=u.match(FARBNAME)))return{name:m[1],alles};
