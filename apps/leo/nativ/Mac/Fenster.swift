@@ -543,8 +543,11 @@ final class Grossfenster: NSWindow {
     /// Von selbst säßen die Knöpfe zu hoch. Im Vollbild ordnet das System sie.
     func rueckeKnoepfe() {
         guard !styleMask.contains(.fullScreen), let zu = standardWindowButton(.closeButton), let ab = standardWindowButton(.miniaturizeButton), let zoom = standardWindowButton(.zoomButton), let leiste = zu.superview?.superview else { return }
-        let hoehe = 82.0, schritt = max(20, ab.frame.minX - zu.frame.minX)
+        let hoehe: CGFloat = 82, schritt: CGFloat = max(20, ab.frame.minX - zu.frame.minX)
         leiste.frame = NSRect(x: leiste.frame.minX, y: frame.height - hoehe, width: leiste.frame.width, height: hoehe)
-        for (i, k) in [zu, ab, zoom].enumerated() { k.setFrameOrigin(NSPoint(x: 24 + Double(i) * schritt, y: (hoehe - k.frame.height) / 2)) }
+        for (i, k) in [zu, ab, zoom].enumerated() {
+            let x: CGFloat = 24 + CGFloat(i) * schritt, y: CGFloat = (hoehe - k.frame.height) / 2
+            k.setFrameOrigin(NSPoint(x: x, y: y))
+        }
     }
 }
