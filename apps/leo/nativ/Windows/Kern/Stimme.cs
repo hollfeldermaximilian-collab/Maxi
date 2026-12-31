@@ -74,10 +74,11 @@ public sealed class Stimme : IDisposable
         h.Biete("stimme.sprich", a =>
         {
             Sprich(a["id"].Text ?? "", a["text"].Text ?? "", a["tempo"].Zahl ?? 1, a["hoehe"].Zahl ?? 1, a["sprecher"], Sprachen.Kuerzel(a["sprache"].Wort ?? "de"));
+            if (a["laut"].Zahl is { } l) Stelle(l);
             return Wert.O(("id", a["id"]));
         });
         h.Biete("stimme.stopp", _ => { Stopp(); return Wert.Leer; });
-        h.Biete("stimme.leise", a => { Band.StelleStaerke(a["an"].Ja ?? true ? 0.22f : 1); return Wert.Leer; });
+        h.Biete("stimme.leise", a => { gedaempft = a["an"].Ja ?? true; Stelle(a["laut"].Zahl ?? eigen); return Wert.Leer; });
         h.Biete("stimme.halt", _ => { if (Spricht) { haelt = true; Band.Halte(true); } return Wert.Leer; });
         h.Biete("stimme.weiter", _ => { Weiter(); return Wert.Leer; });
         h.Biete("stimme.liste", async _ =>
@@ -113,6 +114,11 @@ public sealed class Stimme : IDisposable
         return (ton, (DateTime.UtcNow - von).TotalSeconds);
     }
 
+    private float eigen = 1;
+    private bool gedaempft;
+    /// <summary>So laut spricht Leo selbst, unabhängig vom Lautsprecher. Redet jemand dazwischen, wird es davon noch einmal deutlich leiser.</summary>
+    private void Stelle(double laut) { eigen = (float)Math.Clamp(laut, 0.05, 1); Band.StelleStaerke(gedaempft ? 0.22f * eigen : eigen); }
+
     // ---- Befehle
 
     public void Sprich(string id, string text, double tempo = 1, double hoehe = 1, Wert stimme = default, string sprache = "de")
@@ -141,7 +147,8 @@ public sealed class Stimme : IDisposable
         gemeldet = -1;
         haelt = rechnet = tickt = false;
         Band.Verwirf();
-        Band.StelleStaerke(1);
+        gedaempft = false;
+        Stelle(eigen);
         Spricht = false;
     }
     private void Weiter()
@@ -150,7 +157,8 @@ public sealed class Stimme : IDisposable
         haelt = false;
         if (spuren.FirstOrDefault(x => x.Bis > Band.Stelle) is { } s) Band.HoleAus(s.Von);
         Band.Halte(false);
-        Band.StelleStaerke(1);
+        gedaempft = false;
+        Stelle(eigen);
     }
     /// <summary>Was in den letzten fünfzehn Sekunden zu hören war, für den Vergleich mit dem Mikrofon.</summary>
     public string ZuletztGesagt => string.Join(' ', gesagt.Where(g => DateTime.UtcNow - g.Zeit < TimeSpan.FromSeconds(15)).Select(g => g.Text));

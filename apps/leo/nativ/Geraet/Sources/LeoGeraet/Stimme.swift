@@ -12,6 +12,7 @@ public final class Stimme {
     private var sprecher: Sprecher?
     private var laden: Task<Sprecher?, Never>?, laedt = false
 
+    private var eigen: Float = 1, gedaempft = false
     private struct Auftrag { let id: String, stimme: Wert, tempo: Double, hoehe: Double, sprache: String; var stuecke: [Saetze.Stueck] }
     private struct Spur { let id: String, stueck: Saetze.Stueck, ton: Range<Int>, letztes: Bool }
     private struct Fertig { let id: String, stueck: Saetze.Stueck, ton: [Float], pause: Double, letztes: Bool }
@@ -40,10 +41,15 @@ public final class Stimme {
         h.biete("stimme.sprich") { [self] a in
             await werk.warte()
             try sprich(a.feld("id") ?? "", a["text"].alsText ?? "", tempo: a["tempo"].alsZahl ?? 1, hoehe: a["hoehe"].alsZahl ?? 1, stimme: a["sprecher"], sprache: Sprachen.kuerzel(a.feld("sprache") ?? "de"))
+            if let l = a["laut"].alsZahl { stelle(l) }
             return ["id": a["id"]]
         }
         h.biete("stimme.stopp") { [self] _ in stopp(); return [:] }
-        h.biete("stimme.leise") { [self] a in leise(a["an"].alsJa ?? true); return [:] }
+        h.biete("stimme.leise") { [self] a in
+            gedaempft = a["an"].alsJa ?? true
+            stelle(a["laut"].alsZahl ?? Double(eigen))
+            return [:]
+        }
         h.biete("stimme.halt") { [self] _ in halt(); return [:] }
         h.biete("stimme.weiter") { [self] _ in weiter(); return [:] }
         h.biete("stimme.liste") { [self] _ in
@@ -119,19 +125,24 @@ public final class Stimme {
         haelt = false
         rechnet = false
         band.verwirf()
-        band.stelleStaerke(1)
+        leise(false)
         takt?.cancel()
         takt = nil
         spricht = false
     }
-    func leise(_ an: Bool) { band.stelleStaerke(an ? 0.22 : 1) }
+    /// So laut spricht Leo selbst, unabhängig vom Lautsprecher. Redet jemand dazwischen, wird es davon noch einmal deutlich leiser.
+    private func stelle(_ laut: Double) {
+        eigen = Float(min(1, max(0.05, laut)))
+        band.stelleStaerke(gedaempft ? 0.22 * eigen : eigen)
+    }
+    func leise(_ an: Bool) { gedaempft = an; stelle(Double(eigen)) }
     func halt() { guard spricht else { return }; haelt = true; band.halte(true) }
     func weiter() {
         guard haelt else { return }
         haelt = false
         if let s = spuren.first(where: { $0.ton.upperBound > band.stelle }) { band.holeAus(nichtVor: s.ton.lowerBound) }
         band.halte(false)
-        band.stelleStaerke(1)
+        leise(false)
     }
 
     /// Was in den letzten fünfzehn Sekunden zu hören war, für den Vergleich mit dem Mikrofon.
