@@ -140,6 +140,8 @@ module.exports = opt => {
     describeTool: async (s, w) => { if (!SCHEMA[s]?.[w]) throw { code: 'not_granted' }; return { name: w, inputSchema: SCHEMA[s][w] } },
     callTool: async (s, w, e) => {
     mcpRufe.push([s, w, e]); if (self.mcpLangsam) await new Promise(r => setTimeout(r, self.mcpLangsam));
+    /* ein Spotify mit Gedächtnis, siehe playlist.js */
+    if (s === 'Spotify' && self.spotifyListen?.[w] && !fehler[w]) return { payload: await self.spotifyListen[w](e) };
     if (fehler[w]) throw fehler[w]; if (self.mcpKaputt === w) throw { code: 'upstream_error', message: 'gestört' };
     if (s === 'Parallel Search' && SCHEMA[s]) { const f = (SCHEMA[s][w]?.required || ['Werkzeug']).find(k => !(k in e)); if (f) throw { code: 'tool_error', message: 'missing ' + f }; return SUCHE[w](e) }
     if (/^widgets-/.test(w)) return { content: [{ type: 'text', text: self.dienstText?.[w] || '' }] };
