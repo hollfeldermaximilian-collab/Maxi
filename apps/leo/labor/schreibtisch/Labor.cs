@@ -55,12 +55,12 @@ static class Labor
     static CoreWebView2Environment u;
     static int nr;
     const uint KIND = 0x40000000, STAPEL = 0x80000, RUHIG = 0x10;
-    static async Task Probe(string name, bool web, bool stapel, bool umzug, IntPtr eltern, Func<IntPtr, Task> danach = null, uint exmehr = 0)
+    static async Task Probe(string name, bool web, bool stapel, bool umzug, IntPtr eltern, Func<IntPtr, Task> danach = null, uint exmehr = 0, int an = 1)
     {
         nr++;
         var c = Color.FromArgb(200 - nr * 9, 20 + nr * 12, 160);
         var s = Screen.PrimaryScreen.Bounds;
-        var kl = new Klasse { proz = proz, name = "Labor" + nr, pinsel = CreateSolidBrush((uint)(c.R | c.G << 8 | c.B << 16)) };
+        var kl = new Klasse { proz = proz, name = "Labor" + nr, pinsel = web ? CreateSolidBrush(0) : CreateSolidBrush((uint)(c.R | c.G << 8 | c.B << 16)) };
         RegisterClassW(ref kl);
         var f = CreateWindowExW((stapel ? STAPEL : 0) | 0x08000000 | exmehr, kl.name, "", (umzug ? 0x80000000 : KIND) | 0x06000000, 0, 0, s.Width, s.Height, umzug ? 0 : eltern, 0, 0, 0);
         var fehl = Marshal.GetLastWin32Error();
@@ -70,6 +70,7 @@ static class Labor
         if (web)
         {
             r = await u.CreateCoreWebView2ControllerAsync(f);
+            if (an == 1) r.IsVisible = true;
             r.DefaultBackgroundColor = Color.FromArgb(4, 7, 13);
             r.Bounds = new(0, 0, s.Width, s.Height);
             var fertig = new TaskCompletionSource(); r.CoreWebView2.NavigationCompleted += (_, _) => fertig.TrySetResult();
@@ -83,8 +84,9 @@ static class Labor
         }
         SetWindowPos(f, eltern == tisch ? symbole : 0, 0, 0, s.Width, s.Height, RUHIG | 0x40);
         if (danach is not null) await danach(f);
+        if (r is not null && an == 2) r.IsVisible = true;
         await Task.Delay(1500);
-        var a = Anteil(c, nr is 1 or 2 or 4 ? "labor-" + nr : null);
+        var a = Anteil(c, nr is 1 or 2 or 3 ? "labor-" + nr : null);
         Console.WriteLine($"## {nr} {name}: {a:0} % zu sehen");
         if (nr is 1 or 4 or 5 || a > 20) Baum(tisch, 1);
         r?.Close(); DestroyWindow(f); RedrawWindow(tisch, 0, 0, 0x85);
@@ -97,24 +99,12 @@ static class Labor
         SendMessageTimeoutW(tisch, 0x52C, 0xD, 1, 2, 1000, out _); await Task.Delay(500);
         Suche(); Console.WriteLine($"Danach: tisch {tisch:X} symbole {symbole:X} hinten {hinten:X}"); Baum(tisch, 1);
         u = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Path.GetTempPath(), "labor-wv"));
-        await Probe("Seite, gestapelt, gleich als Kind (wie jetzt)", true, true, false, tisch);
-        await Probe("nur Farbe, gestapelt, gleich als Kind", false, true, false, tisch);
-        await Probe("nur Farbe, ungestapelt, Kind", false, false, false, tisch);
-        await Probe("Seite, gestapelt, erst frei, dann umgezogen", true, true, true, tisch);
-        await Probe("Seite, ungestapelt, Kind", true, false, false, tisch);
-        await Probe("Seite, ungestapelt, umgezogen", true, false, true, tisch);
-        await Probe("Seite, gestapelt, Kind, WorkerW ganz nach hinten", true, true, false, tisch, async f => { SetWindowPos(hinten, 1, 0, 0, 0, 0, 0x13); await Task.CompletedTask; });
-        await Probe("Seite, gestapelt, Kind, ganz vorn", true, true, false, tisch, async f => { SetWindowPos(f, 0, 0, 0, 0, 0, 0x13); await Task.CompletedTask; });
-        await Probe("Seite, gestapelt, umgezogen, ganz vorn", true, true, true, tisch, async f => { SetWindowPos(f, 0, 0, 0, 0, 0, 0x13); await Task.CompletedTask; });
-        await Probe("nur Farbe, gestapelt, umgezogen", false, true, true, tisch);
-        if (hinten != 0)
-        {
-            await Probe("Seite, Kind von WorkerW", true, false, false, hinten);
-            await Probe("Seite, gestapelt, Kind von WorkerW", true, true, false, hinten);
-            await Probe("nur Farbe, Kind von WorkerW", false, false, false, hinten);
-        }
-        await Probe("Seite, gestapelt, Kind, eigene Fläche (NOREDIRECTIONBITMAP)", true, true, false, tisch, null, 0x200000);
-        await Probe("Seite, Kind, eigene Fläche ohne Stapel", true, false, false, tisch, null, 0x200000);
+        await Probe("Seite, gestapelt, Kind, ohne IsVisible (wie jetzt)", true, true, false, tisch, null, 0, 0);
+        await Probe("Seite, gestapelt, Kind, IsVisible gleich", true, true, false, tisch);
+        await Probe("Seite, gestapelt, Kind, IsVisible erst nach dem Zeigen", true, true, false, tisch, null, 0, 2);
+        await Probe("Seite, ungestapelt, Kind, IsVisible", true, false, false, tisch);
+        await Probe("Seite, ungestapelt, Kind von WorkerW, IsVisible", true, false, false, hinten);
+        await Probe("Seite, gestapelt, Kind von WorkerW, IsVisible", true, true, false, hinten);
     }
     [STAThread]
     static void Main()
