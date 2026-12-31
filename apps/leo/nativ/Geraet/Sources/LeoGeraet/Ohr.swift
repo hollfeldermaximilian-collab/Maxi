@@ -39,6 +39,7 @@ public final class Ohr {
         stimme = s
         modus = Merker.text("ohr").flatMap(Ohrmodus.init) ?? .bereit
         w.beiMikrofon = { [weak self] _, g in self?.grund = g; self?.meldeStand() }
+        w.beiBereit = { [weak self] in self?.richte() }
         w.aufnahme.setze(wache: wache) { [weak self] n, sicher in Task { @MainActor in self?.geweckt(n, sicher) } }
         s.beiWechsel = { [weak self] an in
             guard let self else { return }
@@ -58,6 +59,7 @@ public final class Ohr {
             guard modus != .stumm else { throw LeoFehler.nichtErlaubt("Ich bin stumm geschaltet.") }
             await frage()
             guard erlaubt else { throw LeoFehler.nichtErlaubt("Das Mikrofon darf ich noch nicht benutzen.") }
+            await werk.warte()
             sprache = a.feld("sprache") ?? "de-DE"
             if !auf {
                 auf = true

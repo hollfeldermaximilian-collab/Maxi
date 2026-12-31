@@ -154,7 +154,7 @@ enum Selbsttest {
             wesentliches = true
 
             // Stimme
-            if await Stimme.tonGehtAuf(12) {
+            if await l.ion.stimme.tonGehtAuf(12) {
                 ereignisse = []
                 let los = Date()
                 _ = try? await l.ion.huelle.tu("stimme.sprich", ["id": "p1", "text": "Guten Morgen. Das ist eine Probe."])
