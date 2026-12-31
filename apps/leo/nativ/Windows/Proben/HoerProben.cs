@@ -113,10 +113,12 @@ public class HoerProben
     [Fact]
     public void PausenPassenZumSatzzeichen()
     {
-        Assert.Equal([0.5, 0.58, 0.5, 0.8, 0.1], Saetze.Teile("Guten Abend. Wie geht es? „Gut!“ Ein Absatz\nund Schluss").Select(x => x.Pause));
+        Assert.Equal([0.58, 0.66, 0.58, 0.9, 0.1], Saetze.Teile("Guten Abend. Wie geht es? „Gut!“ Ein Absatz\nund Schluss").Select(x => x.Pause));
         var lang = Saetze.Teile("Wir fahren am Morgen los, damit wir den Zug noch erreichen, der um halb neun am Gleis vier abfährt.", 60);
         Assert.Equal(["Wir fahren am Morgen los, damit wir den Zug noch erreichen,", "der um halb neun am Gleis vier abfährt."], Texte(lang));
-        Assert.Equal(0.12, lang[0].Pause);
+        Assert.Equal(0.22, lang[0].Pause);
+        Assert.False(Fluss.Satz(Fluss.Pause(0.22, 0.6)));
+        Assert.True(Fluss.Satz(Fluss.Pause(0.38, 1.4)));
         // Die Anrede steht nie allein.
         Assert.Equal("Das Wetter ist heute wirklich schön, Sörr,", Saetze.Teile("Das Wetter ist heute wirklich schön, Sörr, aber am Abend ziehen Wolken auf und es regnet.", 45)[0].Text);
         // Ohne Komma trennt ein Bindewort, und die Ränder greifen ineinander.
@@ -128,6 +130,27 @@ public class HoerProben
         Assert.Equal(3, s.Count);
         Assert.True(s[0].Text.Length <= 111);
         Assert.Equal(satz, s[2].Text);
+    }
+    [Fact]
+    public void SatzzeichenSindZuHoeren()
+    {
+        double[] pausen(string t) => [.. Satzzeichen.Lies(t).Luft.Select(x => Math.Round(x.Pause, 2))];
+        Assert.Equal([0.66, 0.74, 0.46, 0.33], pausen("Ja. Geht das? Gut: Morgen kommt er, und dann reden wir."));
+        Assert.Equal("Morgen kommt er; und dann reden wir.", Satzzeichen.Lies("Morgen kommt er, und dann reden wir.").Text);
+        Assert.Equal("Auf der Liste stehen Brot, Milch, Eier und Käse.", Satzzeichen.Lies("Auf der Liste stehen Brot, Milch, Eier und Käse.").Text.Replace(';', ','));
+        Assert.All(["Das sind 3,5 Prozent.", "Nur ein Satz.", "Das ist z. B. heute so.", "Guten Tag Dr. Berger."], t => Assert.Empty(pausen(t)));
+        // Auch schnell gesprochen bleiben die Pausen hörbar.
+        Assert.True(Satzzeichen.Lies("Morgen kommt er, und dann reden wir. Gut.", 1.32).Luft[0].Pause > 0.26);
+        // Die Pause gehört zum Zeichen und nicht zum Knacken eines Mitlauts.
+        Assert.Equal(new Dictionary<int, int> { [1] = 0 }, Satzzeichen.Zuordnen([(0.5, 0.57), (1.5, 1.9), (2.6, 2.67)], [new(15, 0.33)], 3.4, 32));
+        // Eine Sekunde Ton, 0,15 Sekunden Stille, eine Sekunde Ton: Die Stille wächst auf ihr Maß, der Ton bleibt.
+        const int rate = 44_100;
+        float[] ton = [.. Enumerable.Repeat(0.5f, rate), .. new float[rate * 15 / 100], .. Enumerable.Repeat(0.5f, rate)];
+        Assert.Equal([(201 * 220, 230 * 220)], Satzzeichen.Pausen(ton, rate));
+        var lang = Satzzeichen.Dehne(ton, rate, [new(10, 0.6)], 20);
+        Assert.InRange(lang.Length, rate * 2.6 - 660, rate * 2.6 + 660);
+        Assert.Equal(2 * rate, lang.Count(x => x == 0.5f));
+        Assert.Same(ton, Satzzeichen.Dehne(ton, rate, [], 20));
     }
     [Fact]
     public void NahtUndTempo()
@@ -144,9 +167,10 @@ public class HoerProben
         Assert.Equal(0.937, Fluss.Takt(satz, 3.8), 0.01);
         Assert.True(Fluss.Takt(satz, 3) > 1.05);
         Assert.Equal((1.15, 0.88, 1.0), (Fluss.Takt(satz, 1), Fluss.Takt(satz, 30), Fluss.Takt(satz, 0)));
+        Assert.Equal((0.3, 0.0), (Fluss.Raum(1.8), Fluss.Raum(3.4)));
     }
     /// <summary>Spielt eine Rede nach: ein Rechner, der <paramref name="je"/> Sekunden je Sekunde Ton braucht, und ein Band.</summary>
-    private static (double Beginn, List<double> Still) Spiele(double[] dauern, double je, double pause = 0.26)
+    private static (double Beginn, List<double> Still) Spiele(double[] dauern, double je, double pause = 0.58)
     {
         double uhr = 0, bandEnde = -1, beginn = -1;
         List<double> da = [], still = [];
@@ -175,18 +199,18 @@ public class HoerProben
             var r = Spiele(rede, je);
             Assert.True(r.Beginn < je * (rede[0] + Fluss.Rand) + 0.05);
             Assert.Equal(5, r.Still.Count);
-            Assert.True(r.Still.Max() < 0.27);
+            Assert.True(r.Still.Max() < 0.59);
         }
         var vorher = 0d;
         foreach (var je in new[] { 0.8, 0.9, 1, 1.15, 1.3 })
         {
             var r = Spiele(rede, je);
             Assert.Equal(5, r.Still.Count);
-            Assert.True(r.Still.Max() < 0.26 + Fluss.Atem + 0.061, $"keine Lücke bei Faktor {je}");
+            Assert.True(r.Still.Max() < 0.58 + Fluss.Atem + 0.061, $"keine Lücke bei Faktor {je}");
             Assert.True(r.Beginn >= vorher && r.Beginn < je * rede.Sum(d => d + Fluss.Rand));
             vorher = r.Beginn;
         }
-        Assert.Equal((0, 0), Fluss.Plan([new(2, 0.26, true)], 2));
+        Assert.Equal((0, 0), Fluss.Plan([new(2, 0.58, true)], 2));
         Assert.Equal(0, Fluss.Plan([], 1).Warte);
     }
 

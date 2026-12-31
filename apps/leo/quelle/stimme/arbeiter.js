@@ -111,15 +111,15 @@ const TAUSCH = { '–': '-', '‑': '-', '—': '-', '_': ' ', '“': '"', '”'
 function zeichen(t, lang) {
   t = t.normalize('NFKD').replace(/[–‑—_“”„‘’´`[\]|/#→←]/g, c => TAUSCH[c]).replace(/[\u2600-\u27bf♥☆♡©\\]|[\ud800-\udfff]/g, '').replace(/ ([,.!?;:'])/g, '$1').replace(/\s+/g, ' ').trim();
   if (!/[.!?;:,'")\]}…]›?$/.test(t)) t += '.';
-  /* fremd: welche Zeichen englisch klingen sollen. Beide Fassungen sind gleich lang, nur das Sprachkürzel ist ein anderes. */
-  const fremd = []; let z = '', von = -1; for (const c of t) { if (c === '‹') von = lang !== 'en' ? z.length : -1; else if (c === '›') { for (let i = von; von >= 0 && i < z.length; i++)fremd.push(i + lang.length + 2); von = -1 } else z += c }
+  /* fremd: welche Zeichen in einer anderen Sprache klingen sollen, ‹so› englisch, ‹it:so› italienisch. Alle Fassungen sind gleich lang, nur das Sprachkürzel ist ein anderes. */
+  const orte = new Map(); let z = '', von = -1, spr = 'en'; t = t.replace(/‹(?!\p{Ll}{2}:)/gu, '‹en:'); for (let k = 0; k < t.length; k++) { const c = t[k]; if (c === '‹') { spr = t.slice(k + 1, k + 3); von = spr === lang || lang.length !== 2 ? -1 : z.length; k += 3 } else if (c === '›') { for (let i = von; von >= 0 && i < z.length; i++) { if (!orte.has(spr)) orte.set(spr, []); orte.get(spr).push(i + lang.length + 2) } von = -1 } else z += c }
   const ids = l => { const u = `<${l}>${z}</${l}>`; return BigInt64Array.from({ length: u.length }, (_, i) => BigInt(tafel[u.charCodeAt(i)] || 0)) };
-  return { ids: ids(lang), fremd, englisch: fremd.length && lang.length === 2 ? ids('en') : null };
+  return { ids: ids(lang), fremd: [...orte].map(([l, stellen]) => ({ ids: ids(l), stellen })) };
 }
 /* Gleiches Tempo über alle Stücke: Der Taktgeber des Modells streut je Satz um acht Prozent, mal gehetzt, mal gedehnt. Aus Buchstaben und
    Kommas folgt, wie lange ein deutscher Satz dieser Stimmen im Mittel dauert; davon weicht er danach nur noch um drei ab. */
 function takt(d, t, lang) {
-  if (lang !== 'de') return d; const w = t.normalize('NFC').replace(/[‹›]/g, ''), soll = .786 + .0656 * (w.match(/[\p{L}\p{N}]/gu) || []).length + .134 * (w.match(/[,;:]\s/g) || []).length;
+  if (lang !== 'de') return d; const w = t.normalize('NFC').replace(/‹(?:\p{Ll}{2}:)?|›/gu, ''), soll = .786 + .0656 * (w.match(/[\p{L}\p{N}]/gu) || []).length + .134 * (w.match(/[,;:]\s/g) || []).length;
   return d * Math.max(.88, Math.min(1.15, (soll / d) ** .6));
 }
 /* eine Richtung des Schätzers; ohne Text und Klang ist es die Rechnung ohne Vorgabe */
@@ -139,12 +139,12 @@ const zeiten = () => { const p = plan('schnell'), fest = kosten(p, 0) / 1e3; ret
 let runde = 0, bis = 0; const abbruch = Symbol('weg');
 async function rechne(j) {
   const r = runde, v0 = inhalt.stimmen[j.stil] || inhalt.stimmen[0], st = stile[j.stil] || stile[0], hoehe = j.hoehe * (v0.hoehe || 1), start = performance.now(), z1 = { voll: 0, halb: 0, ton: 0, text: 0 }, noch = () => { if (!j.probe && (r !== runde || j.vor && schlange.length)) throw abbruch };
-  const { ids, fremd, englisch } = zeichen(j.text, j.lang), z = ids.length, it = new ort.Tensor('int64', ids, [1, z]), tm = T(eins(z), [1, 1, z]);
-  /* kurze Sätze bekommen bis zu einer Viertelsekunde mehr Raum: gemessen deutlicher und natürlicher */
-  const d = takt((await dauer.run({ text_ids: it, style_dp: T(st.takt, [1, 8, 16]), text_mask: tm })).duration.data[0], j.text, j.lang), s = Math.max(.1, (d + .25 * Math.max(0, Math.min(1, 2.4 - d))) / j.tempo * hoehe);
+  const { text: gelesen, luft: ruhen } = satzzeichen(j.text, j.tempo), { ids, fremd } = zeichen(gelesen, j.lang), z = ids.length, it = new ort.Tensor('int64', ids, [1, z]), tm = T(eins(z), [1, 1, z]);
+  /* Kurze Sätze bekommen bis zu drei Zehntelsekunden mehr Raum: In „Das hier ist …“ verschluckt sich die Stimme sonst, verstanden wurde „dass sie es“ */
+  const d = takt((await dauer.run({ text_ids: it, style_dp: T(st.takt, [1, 8, 16]), text_mask: tm })).duration.data[0], gelesen, j.lang) + ruhen.reduce((n, l) => n + Math.min(.3, l[1]), 0), s = Math.max(.1, (d + .3 * Math.max(0, Math.min(1, (3.2 - d) / 1.2))) / j.tempo * hoehe);
   const lies = async t => (await textwerk.run({ text_ids: t, style_ttl: T(st.klang, [1, 50, 256]), text_mask: tm })).text_emb.data, text = await lies(it);
-  /* englische Wörter: derselbe Satz noch einmal englisch gelesen, übernommen werden nur ihre Stellen. So bleibt die Satzmelodie deutsch und ungeteilt. */
-  if (englisch) { const e = await lies(new ort.Tensor('int64', englisch, [1, z])); for (let c = 0; c < 256; c++) for (const i of fremd) text[c * z + i] = e[c * z + i] }
+  /* fremde Wörter: derselbe Satz noch einmal in ihrer Sprache gelesen, übernommen werden nur ihre Stellen. So bleibt die Satzmelodie deutsch und ungeteilt. */
+  for (const f of fremd) { const e = await lies(new ort.Tensor('int64', f.ids, [1, z])); for (let c = 0; c < 256; c++) for (const i of f.stellen) text[c * z + i] = e[c * z + i] }
   z1.text = performance.now() - start;
   const n = Math.floor(s * HZ), l = Math.ceil(n / BLOCK), frei = bis - performance.now(), p = plan(j.plan || (j.probe ? 'schnell' : j.vor || kosten(plan('gut'), s) < Math.max(frei * .8, kosten(plan('schnell'), s) + 150) ? 'gut' : frei > -200 && kosten(plan('schnell'), s) > frei + 500 ? 'eilig' : 'schnell')), g = new Set(p.fuehrung);
   const x = Float32Array.from(rauschen(TIEF * l, j.saat ?? inhalt.saaten?.[j.text] ?? saatVon(j.text))), punkt = i => { const u = i / p.schritte; return u + p.kurve * (Math.cos(Math.PI / 2 * u) - 1 + u) };
@@ -159,7 +159,7 @@ async function rechne(j) {
   if (!Number.isFinite(roh[n >> 1])) throw Error('Rechenfehler');
   const rechen = performance.now() - start; if (!j.probe) last = last * .6 + .4 * Math.min(5, Math.max(.3, rechen * last / kosten(p, s)));
   const fertig = schliff(roh, hoehe, j.hz, v0.waerme);
-  return { ...dehne(fertig.ton, j.hz, fertig.pausen, satzRuhe(j.text, j.tempo)), hz: fertig.hz, rechen: Math.round(rechen), schritte: p.schritte, ...(j.probe && { zeiten: z1, dauer: s }) };
+  return { ...dehne(fertig.ton, j.hz, fertig.pausen, ruhen, buchstaben(j.text)), hz: fertig.hz, rechen: Math.round(rechen), schritte: p.schritte, ...(j.probe && { zeiten: z1, dauer: s }) };
 }
 
 /* ---------- Schliff: Stille ab, Lautstärke angleichen, auf die Abtastrate des Geräts bringen ---------- */
@@ -191,13 +191,37 @@ function schliff(roh, hoehe, hz, waerme) {
   return { ton: aus, hz, pausen };
 }
 
-/* Zwischen zwei Sätzen in einem Stück lässt das Modell oft kaum Luft. Dort wird die Stille so lang wie zwischen zwei Stücken (kehlePause in 12-stimme.js).
-   Die längsten Pausen sind die Satzgrenzen; findet sich nicht zu jeder Grenze eine, bleibt der Rest, wie er ist. */
-function satzRuhe(text, tempo = 1) { return [...text.trim().matchAll(/([.!?…:])[›"“”)\]]*\s+(?=\S)/g)].map(m => (m[1] === '?' ? .68 : m[1] === ':' ? .44 : .6) / tempo) }
-function dehne(ton, hz, pausen, soll) {
-  if (!soll.length || !pausen.length) return { ton, pausen };
-  const wahl = pausen.map((p, i) => [p[1] - p[0], i]).sort((a, b) => b[0] - a[0]).slice(0, soll.length).map(x => x[1]).sort((a, b) => a - b), mehr = new Map();
-  wahl.forEach((i, k) => { const p = pausen[i], fehlt = Math.round((soll[k] - (p[1] - p[0])) * hz); if (fehlt > 0) mehr.set(i, fehlt) });
+/* Satzzeichen sollen zu hören sein. Das Modell liest über ein Komma meist hinweg, über ein Semikolon nicht: gemessen eine Pause an jedem zweiten Komma gegen
+   eine an jedem. Also bekommt es Semikolons zu lesen und je Zeichen etwas mehr Zeit; dehne() bringt die Pause danach auf ihr Maß.
+   Ein einzelnes Wort zwischen zwei Zeichen, eine Anrede oder ein Glied einer Aufzählung, behält sein Komma und eine kurze Pause.
+   Heraus: der Text für das Modell und zu jedem Zeichen [Buchstaben davor, Sekunden Pause] */
+const RUHIG = .88, NEBEN = /^(?:dass|ob|weil|wenn|wie|was|wo|wer|als|denn|der|die|das|dem|den|deren|dessen|welche[rnms]?|damit|sodass|obwohl|bevor|nachdem|während)(?![\p{L}])/iu;
+const buchstaben = t => (t.replace(/‹(?:\p{Ll}{2}:)?/gu, '').match(/[\p{L}\p{N}]/gu) || []).length;
+function satzzeichen(t, tempo = RUHIG) {
+  const mass = Math.max(.8, Math.min(1.3, Math.sqrt(RUHIG / tempo))), luft = [], buch = i => buchstaben(t.slice(0, i));
+  const text = t.replace(/([.!?…]+|[,;:])([›"“”)\]]*)\s+(?=\S)|\s[–—-]\s+(?=\S)/gu, (a, z, zu, i) => {
+    const nach = t.slice(i + a.length), k = z ? z.at(-1) : '–'; if (/[.…]/.test(k) && /^[‹„"“(]?\p{Ll}/u.test(nach) || k === '.' && /(?<!\p{L})(?:\p{L}|Dr|St|Nr|Prof)$/u.test(t.slice(0, i))) return a;
+    const wort = /^[‹„"“(]?[^\s,;.:!?]+›?[,;.:!?]/u.test(nach) || k === ',' && !/\s/.test(t.slice(0, i).split(/[.!?…:;]\s/).at(-1).split(', ').at(-1).trim()) && /,/.test(t.slice(0, i).split(/[.!?…:;]\s/).at(-1));
+    const s = /[.!]/.test(k) ? .66 : k === '…' ? .7 : k === '?' ? .74 : k === ':' ? .46 : k === ',' ? wort ? .17 : NEBEN.test(nach.replace(/^[‹„"“(]/, '')) ? .25 : .33 : .38;
+    luft.push([buch(i), s * mass]); return k === ',' && !wort ? ';' + (zu || '') + ' ' : a;
+  });
+  return { text, luft };
+}
+/* Welche Stille gehört zu welchem Zeichen? Verglichen wird, wie viel bis dahin gesprochen ist, mit dem Anteil der Buchstaben davor; die Reihenfolge bleibt.
+   Findet sich zu einem Zeichen keine Stille, bleibt die Stelle, wie sie ist: Eine Pause mitten im Wort klänge schlimmer als keine. */
+function zuordnen(pausen, luft, laenge, buchstaben) {
+  let still = 0; const ort = pausen.map(([a, b]) => { const o = a - still; still += b - a; return o }), rede = Math.max(.1, laenge - still), P = pausen.length, L = luft.length;
+  const W = Array.from({ length: P + 1 }, () => new Float64Array(L + 1).fill(1e9)), H = Array.from({ length: P + 1 }, () => new Uint8Array(L + 1)); W[0][0] = 0;
+  for (let i = 0; i <= P; i++) for (let k = 0; k <= L; k++) {
+    if (i && W[i - 1][k] + .1 + (pausen[i - 1][1] - pausen[i - 1][0]) < W[i][k]) { W[i][k] = W[i - 1][k] + .1 + pausen[i - 1][1] - pausen[i - 1][0]; H[i][k] = 1 }
+    if (k && W[i][k - 1] + .55 < W[i][k]) { W[i][k] = W[i][k - 1] + .55; H[i][k] = 2 }
+    if (i && k) { const w = W[i - 1][k - 1] + Math.abs(ort[i - 1] - luft[k - 1][0] / buchstaben * rede); if (w < W[i][k]) { W[i][k] = w; H[i][k] = 3 } }
+  }
+  const m = new Map(); for (let i = P, k = L; i || k;) { const h = H[i][k]; if (h === 3) m.set(--i, --k); else if (h === 1) i--; else k-- } return m;
+}
+function dehne(ton, hz, pausen, luft, buchstaben) {
+  if (!luft.length || !pausen.length) return { ton, pausen };
+  const mehr = new Map(); for (const [i, k] of zuordnen(pausen, luft, ton.length / hz, buchstaben)) { const fehlt = Math.round((luft[k][1] - (pausen[i][1] - pausen[i][0])) * hz); if (fehlt > 0) mehr.set(i, fehlt) }
   let n = 0; for (const v of mehr.values()) n += v; if (!n) return { ton, pausen };
   const aus = new Float32Array(ton.length + n), neu = [], weich = Math.round(hz * .008); let von = 0, dazu = 0;
   pausen.forEach(([a, b], i) => {

@@ -12,9 +12,11 @@ public enum Fluss {
     /// So viel länger darf eine Pause zwischen zwei Sätzen werden, und so lange darf der Beginn höchstens auf sich warten lassen.
     public static let atem = 0.32, warten = 5.0
     /// Endet hier ein Satz? Nur dort lässt sich eine Pause unauffällig dehnen.
-    public static func satz(_ pause: Double) -> Bool { pause > 0.12 }
+    public static func satz(_ pause: Double) -> Bool { pause > 0.295 }
+    /// Pausen werden mit dem Tempo nur wenig kürzer. Wo keine steht (negativ), bleibt es dabei.
+    public static func pause(_ p: Double, tempo: Double) -> Double { p > 0 ? p * Satzzeichen.mass(tempo) : p }
     /// So lange dauert dieser Text ungefähr. Zum Rechnen kommt fast eine halbe Sekunde Rand, der später abgeschnitten wird.
-    public static func dauer(_ text: String, tempo: Double = 1) -> Double { (0.25 + 0.06 * Double(text.utf16.count)) / max(0.1, tempo) }
+    public static func dauer(_ text: String, tempo: Double = 1) -> Double { (0.12 + 0.067 * Double(text.utf16.count)) / max(0.1, tempo) }
     public static let rand = 0.45
 
     /// Rechnet aus, wie lange mit dem ersten dieser Stücke noch zu warten ist und um wie viel jede Pause zwischen zwei Sätzen länger wird, damit danach nichts abreißt.
@@ -45,12 +47,17 @@ public enum Fluss {
     /// Das Ergebnis ist der Faktor, um den das Stück länger werden soll.
     public static func takt(_ text: String, dauer d: Double) -> Double {
         guard d > 0.05 else { return 1 }
+        return min(1.15, max(0.88, pow(soll(text) / d, 0.6)))
+    }
+    /// So lange braucht die Stimme für diesen deutschen Text im Mittel, bei Tempo 1.
+    public static func soll(_ text: String) -> Double {
         let z = Array(text.precomposedStringWithCanonicalMapping.unicodeScalars)
         let laute = z.filter { CharacterSet.alphanumerics.contains($0) && !CharacterSet.nonBaseCharacters.contains($0) }.count
         let kommas = z.indices.dropLast().filter { ",;:".unicodeScalars.contains(z[$0]) && CharacterSet.whitespacesAndNewlines.contains(z[$0 + 1]) }.count
-        let soll = 0.786 + 0.0656 * Double(laute) + 0.134 * Double(kommas)
-        return min(1.15, max(0.88, pow(soll / d, 0.6)))
+        return 0.786 + 0.0656 * Double(laute) + 0.134 * Double(kommas)
     }
+    /// Kurze Sätze verschluckt die Stimme sonst: So viele Sekunden mehr Raum bekommen sie.
+    public static func raum(_ soll: Double) -> Double { 0.3 * min(1, max(0, (3.2 - soll) / 1.2)) }
 }
 
 public extension Klang {

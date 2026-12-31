@@ -153,7 +153,7 @@ public final class Stimme {
                 guard n == self.lauf else { return }
                 if a.stuecke.isEmpty { self.offen.removeFirst() } else { self.offen[0] = a }
                 self.seit = Date()
-                self.bereit.append(Fertig(id: a.id, stueck: s, ton: ton, pause: s.pause / a.tempo, letztes: a.stuecke.isEmpty))
+                self.bereit.append(Fertig(id: a.id, stueck: s, ton: ton, pause: Fluss.pause(s.pause, tempo: a.tempo), letztes: a.stuecke.isEmpty))
                 self.gibFrei()
             }
             if let self, n == self.lauf { self.rechnet = false; if !self.offen.isEmpty { self.rechne() } }
@@ -169,7 +169,7 @@ public final class Stimme {
             var atem = 0.0
             if satz {
                 let l = bereit.map { Fluss.Stueck(dauer: Double($0.ton.count) / Band.rate, pause: $0.pause, fertig: true) }
-                    + offen.flatMap { a in a.stuecke.map { Fluss.Stueck(dauer: Fluss.dauer($0.text, tempo: a.tempo), pause: $0.pause / a.tempo, fertig: false) } }
+                    + offen.flatMap { a in a.stuecke.map { Fluss.Stueck(dauer: Fluss.dauer($0.text, tempo: a.tempo), pause: Fluss.pause($0.pause, tempo: a.tempo), fertig: false) } }
                 let p = Fluss.plan(l, je: je * 1.15, gerechnet: -seit.timeIntervalSinceNow, ab: steht ? 0 : vorrat, nachSatz: !steht && letztePause != nil)
                 if steht {
                     let von = wartet ?? Date()

@@ -173,7 +173,7 @@ public sealed class Stimme : IDisposable
             if (n != lauf) return;
             if (a.Stuecke.Count == 0) offen.RemoveAt(0);
             seit = DateTime.UtcNow;
-            bereit.Enqueue(new(a.Id, s, ton, s.Pause / a.Tempo, a.Stuecke.Count == 0));
+            bereit.Enqueue(new(a.Id, s, ton, Fluss.Pause(s.Pause, a.Tempo), a.Stuecke.Count == 0));
             GibFrei();
         }
         if (n == lauf) rechnet = false;
@@ -189,7 +189,7 @@ public sealed class Stimme : IDisposable
             var atem = 0d;
             if (letztePause is not { } lp || Fluss.Satz(lp))
             {
-                List<Fluss.Stueck> l = [.. bereit.Select(x => new Fluss.Stueck((double)x.Ton.Length / Band.Rate, x.Pause, true)), .. offen.SelectMany(a => a.Stuecke.Select(x => new Fluss.Stueck(Fluss.Dauer(x.Text, a.Tempo), x.Pause / a.Tempo, false)))];
+                List<Fluss.Stueck> l = [.. bereit.Select(x => new Fluss.Stueck((double)x.Ton.Length / Band.Rate, x.Pause, true)), .. offen.SelectMany(a => a.Stuecke.Select(x => new Fluss.Stueck(Fluss.Dauer(x.Text, a.Tempo), Fluss.Pause(x.Pause, a.Tempo), false)))];
                 var p = Fluss.Plan(l, je * 1.15, (DateTime.UtcNow - seit).TotalSeconds, steht ? 0 : vorrat, !steht && letztePause is not null);
                 if (steht)
                 {

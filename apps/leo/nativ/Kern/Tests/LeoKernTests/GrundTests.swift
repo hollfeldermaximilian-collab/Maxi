@@ -122,10 +122,11 @@ final class SaetzeTests: XCTestCase {
 
 final class FlussTests: XCTestCase {
     func testPausenPassenZumSatzzeichen() {
-        XCTAssertEqual(Saetze.teile("Guten Abend. Wie geht es? „Gut!“ Ein Absatz\nund Schluss").map(\.pause), [0.5, 0.58, 0.5, 0.8, 0.1])
+        XCTAssertEqual(Saetze.teile("Guten Abend. Wie geht es? „Gut!“ Ein Absatz\nund Schluss").map(\.pause), [0.58, 0.66, 0.58, 0.9, 0.1])
         let lang = Saetze.teile("Wir fahren am Morgen los, damit wir den Zug noch erreichen, der um halb neun am Gleis vier abfährt.", hoechstens: 60)
         XCTAssertEqual(lang.map(\.text), ["Wir fahren am Morgen los, damit wir den Zug noch erreichen,", "der um halb neun am Gleis vier abfährt."])
-        XCTAssertEqual(lang[0].pause, 0.12)
+        XCTAssertEqual(lang[0].pause, 0.22)
+        XCTAssertFalse(Fluss.satz(Fluss.pause(0.22, tempo: 0.6))); XCTAssertTrue(Fluss.satz(Fluss.pause(0.38, tempo: 1.4)))
         XCTAssertEqual(Saetze.teile("Das Wetter ist heute wirklich schön, Sörr, aber am Abend ziehen Wolken auf und es regnet.", hoechstens: 45).first?.text, "Das Wetter ist heute wirklich schön, Sörr,", "die Anrede steht nie allein")
         // Ohne Komma trennt ein Bindewort, und die Ränder greifen ineinander.
         let ohne = Saetze.teile("Der Techniker prüft heute die Heizung im Keller und danach schaut er sich noch die Lüftung an.", hoechstens: 70)
@@ -153,9 +154,26 @@ final class FlussTests: XCTestCase {
         XCTAssertEqual(Fluss.takt(satz, dauer: 3.8), 0.937, accuracy: 0.01, "gedehnt: wird kürzer")
         XCTAssertGreaterThan(Fluss.takt(satz, dauer: 3), 1.05)
         XCTAssertEqual(Fluss.takt(satz, dauer: 1), 1.15); XCTAssertEqual(Fluss.takt(satz, dauer: 30), 0.88); XCTAssertEqual(Fluss.takt(satz, dauer: 0), 1)
+        XCTAssertEqual(Fluss.raum(1.8), 0.3, accuracy: 1e-9); XCTAssertEqual(Fluss.raum(3.4), 0)
+    }
+    func testSatzzeichenSindZuHoeren() {
+        func pausen(_ t: String) -> [Double] { Satzzeichen.lies(t).luft.map { ($0.pause * 100).rounded() / 100 } }
+        XCTAssertEqual(pausen("Ja. Geht das? Gut: Morgen kommt er, und dann reden wir."), [0.66, 0.74, 0.46, 0.33])
+        XCTAssertEqual(Satzzeichen.lies("Morgen kommt er, und dann reden wir.").text, "Morgen kommt er; und dann reden wir.")
+        XCTAssertEqual(Satzzeichen.lies("Auf der Liste stehen Brot, Milch, Eier und Käse.").text.replacingOccurrences(of: ";", with: ","), "Auf der Liste stehen Brot, Milch, Eier und Käse.")
+        for t in ["Das sind 3,5 Prozent.", "Nur ein Satz.", "Das ist z. B. heute so.", "Guten Tag Dr. Berger."] { XCTAssertEqual(pausen(t), [], t) }
+        XCTAssertGreaterThan(Satzzeichen.lies("Morgen kommt er, und dann reden wir. Gut.", tempo: 1.32).luft[0].pause, 0.26, "auch schnell gesprochen hörbar")
+        let m = Satzzeichen.zuordnen([(0.5, 0.57), (1.5, 1.9), (2.6, 2.67)], [.init(15, 0.33)], laenge: 3.4, buchstaben: 32)
+        XCTAssertEqual(m, [1: 0], "die Pause gehört zum Zeichen und nicht zum Knacken eines Mitlauts")
+        let rate = 44_100, laut = [Float](repeating: 0.5, count: rate), ton = laut + [Float](repeating: 0, count: rate * 15 / 100) + laut
+        XCTAssertEqual(Satzzeichen.pausen(ton, rate: 44_100), [201 * 220..<230 * 220])
+        let lang = Satzzeichen.dehne(ton, rate: 44_100, luft: [.init(10, 0.6)], buchstaben: 20)
+        XCTAssertEqual(Double(lang.count), Double(rate) * 2.6, accuracy: 660)
+        XCTAssertEqual(lang.filter { $0 == 0.5 }.count, 2 * rate, "der Ton bleibt unverändert")
+        XCTAssertEqual(Satzzeichen.dehne(ton, rate: 44_100, luft: [], buchstaben: 20), ton)
     }
     /// Spielt eine Rede nach: ein Rechner, der `je` Sekunden je Sekunde Ton braucht, und ein Band. Liefert den Beginn und jede Stille zwischen zwei Stücken.
-    private func spiele(_ dauern: [Double], je: Double, pause: Double = 0.26) -> (beginn: Double, still: [Double]) {
+    private func spiele(_ dauern: [Double], je: Double, pause: Double = 0.58) -> (beginn: Double, still: [Double]) {
         var uhr = 0.0, da: [Double] = [], bandEnde = -1.0, beginn = -1.0, still: [Double] = [], naechstes = 0
         for d in dauern { uhr += je * (d + Fluss.rand); da.append(uhr) }
         var t = 0.0
@@ -179,20 +197,20 @@ final class FlussTests: XCTestCase {
         for je in [0.1, 0.2, 0.4] {
             let r = spiele(rede, je: je)
             XCTAssertLessThan(r.beginn, je * (rede[0] + Fluss.rand) + 0.05, "sofort, sobald das erste Stück fertig ist")
-            XCTAssertEqual(r.still.count, 5); XCTAssertLessThan(r.still.max()!, 0.27)
+            XCTAssertEqual(r.still.count, 5); XCTAssertLessThan(r.still.max()!, 0.59)
         }
         var vorher = 0.0
         for je in [0.8, 0.9, 1, 1.15, 1.3] {
             let r = spiele(rede, je: je)
             XCTAssertEqual(r.still.count, 5, "\(je)")
             // Vier Hundertstel sind im Plan erlaubt, zwei misst diese Uhr ungenau.
-            XCTAssertLessThan(r.still.max()!, 0.26 + Fluss.atem + 0.061, "keine Lücke bei Faktor \(je)")
+            XCTAssertLessThan(r.still.max()!, 0.58 + Fluss.atem + 0.061, "keine Lücke bei Faktor \(je)")
             XCTAssertGreaterThanOrEqual(r.beginn, vorher); vorher = r.beginn
             XCTAssertLessThan(r.beginn, je * rede.reduce(0) { $0 + $1 + Fluss.rand }, "nicht erst, wenn alles gerechnet ist")
         }
     }
     func testPlanOhneOffenes() {
-        let p = Fluss.plan([.init(dauer: 2, pause: 0.26, fertig: true)], je: 2)
+        let p = Fluss.plan([.init(dauer: 2, pause: 0.58, fertig: true)], je: 2)
         XCTAssertEqual(p.warte, 0); XCTAssertEqual(p.atem, 0)
         XCTAssertEqual(Fluss.plan([], je: 1).warte, 0)
     }

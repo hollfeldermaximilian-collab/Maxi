@@ -13,10 +13,10 @@ public static class Saetze
     private static readonly HashSet<string> kurz = ["z", "b", "u", "a", "d", "h", "o", "s", "ä", "dr", "prof", "nr", "st", "bzw", "ca", "etc", "evtl", "ggf", "inkl", "usw", "vgl", "zzgl", "mr", "mrs", "str", "tel", "min", "max", "mio", "mrd", "abs", "art", "jh", "geb", "ing"];
     private static readonly HashSet<string> bindewort = ["und", "aber", "oder", "denn", "sondern", "dass", "weil", "wenn", "damit", "sobald", "bis", "während", "obwohl", "sodass", "doch", "danach", "dann", "falls", "nachdem", "bevor"];
     private static readonly string[] monate = ["januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"];
-    private const double absatz = 0.8;
+    private const double absatz = 0.9;
     private static double Pause(string t) => t.LastOrDefault(c => !"“”\"»)』」）".Contains(c)) switch
     {
-        '?' or '？' => 0.58, '.' or '!' or '…' or '。' or '！' => 0.5, ':' or '：' => 0.34, ',' or ';' or '–' or '—' or '，' or '、' or '；' => 0.12, _ => -0.055
+        '?' or '？' => 0.66, '.' or '!' or '…' or '。' or '！' => 0.58, ':' or '：' => 0.38, ',' or ';' or '–' or '—' or '，' or '、' or '；' => 0.22, _ => -0.055
     };
     private static bool Leer(char c) => c is ' ' or '\n' or '\r' or '\t' or '\u00A0';
 
@@ -108,9 +108,11 @@ public static class Fluss
     /// <summary>So viel länger darf eine Pause zwischen zwei Sätzen werden, und so lange darf der Beginn höchstens auf sich warten lassen.</summary>
     public const double Atem = 0.32, Warten = 5, Rand = 0.45;
     /// <summary>Endet hier ein Satz? Nur dort lässt sich eine Pause unauffällig dehnen.</summary>
-    public static bool Satz(double pause) => pause > 0.12;
+    public static bool Satz(double pause) => pause > 0.295;
+    /// <summary>Pausen werden mit dem Tempo nur wenig kürzer. Wo keine steht (negativ), bleibt es dabei.</summary>
+    public static double Pause(double pause, double tempo) => pause > 0 ? pause * Satzzeichen.Mass(tempo) : pause;
     /// <summary>So lange dauert dieser Text ungefähr. Zum Rechnen kommt fast eine halbe Sekunde <see cref="Rand"/>, der später abgeschnitten wird.</summary>
-    public static double Dauer(string t, double tempo = 1) => (0.25 + 0.06 * t.Length) / Math.Max(0.1, tempo);
+    public static double Dauer(string t, double tempo = 1) => (0.12 + 0.067 * t.Length) / Math.Max(0.1, tempo);
 
     /// <summary>Wie lange mit dem ersten dieser Stücke noch zu warten ist und um wie viel jede Pause zwischen zwei Sätzen länger wird, damit danach nichts abreißt.</summary>
     /// <param name="je">Rechenzeit für eine Sekunde Ton.</param>
@@ -143,9 +145,16 @@ public static class Fluss
     public static double Takt(string text, double dauer)
     {
         if (dauer <= 0.05) return 1;
+        return Math.Clamp(Math.Pow(Soll(text) / dauer, 0.6), 0.88, 1.15);
+    }
+    /// <summary>So lange braucht die Stimme für diesen deutschen Text im Mittel, bei Tempo 1.</summary>
+    public static double Soll(string text)
+    {
         var z = text.Normalize(NormalizationForm.FormC);
         int laute = z.EnumerateRunes().Count(r => Rune.IsLetterOrDigit(r) && Rune.GetUnicodeCategory(r) is not (UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark));
         var kommas = Enumerable.Range(0, Math.Max(0, z.Length - 1)).Count(i => z[i] is ',' or ';' or ':' && char.IsWhiteSpace(z[i + 1]));
-        return Math.Clamp(Math.Pow((0.786 + 0.0656 * laute + 0.134 * kommas) / dauer, 0.6), 0.88, 1.15);
+        return 0.786 + 0.0656 * laute + 0.134 * kommas;
     }
+    /// <summary>Kurze Sätze verschluckt die Stimme sonst: So viele Sekunden mehr Raum bekommen sie.</summary>
+    public static double Raum(double soll) => 0.3 * Math.Clamp((3.2 - soll) / 1.2, 0, 1);
 }

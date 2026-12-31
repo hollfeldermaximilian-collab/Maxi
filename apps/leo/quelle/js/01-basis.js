@@ -22,7 +22,9 @@ E.m={fristen:true,rechnungen:true,konflikte:true,gesundheit:true,begruessung:tru
 /* Was zur Person gehört, liegt im Konto und gilt auf jedem Gerät. Ton, Rufwort, Modus und Abrufe, die etwas kosten, bleiben am Gerät. */
 /* L.E.O. duzt. Früher waren „Sie“ und „Sir“ voreingestellt, ohne dass sie jemand gewählt hätte: Das wird einmal umgestellt, danach gilt, was gewählt wird. Wer sich mit Herr, Frau oder einem Titel ansprechen lässt, bleibt beim Sie. */
 const FOERMLICH=/^(?:herrn?|frau|dr|doktor|prof\w*)(?![\wäöüß])/i,ds=(sie,du)=>E.duzen?du:sie,aufDu=()=>{if(/^sir$/i.test(E.anrede))E.anrede='';if(!FOERMLICH.test(E.anrede))E.duzen=true;E.anredestand=2;leg('einst',E)};if(E.anredestand!==2)aufDu();
-const KONTOFELDER=['name','anrede','anredestand','ort','wa','stimme','tempo','tiefe','toene','laenge','humor','freigaben','umzug','tagesbericht'];let einstNeu=()=>{};
+/* Seit dem 31.12. spricht L.E.O. von sich aus ruhiger. Ein früher eingestelltes höheres Tempo machte ihn unverständlich und wird einmal zurückgenommen, danach gilt, was gewählt wird. */
+const ruhigReden=()=>{if(E.tempostand===2)return;E.tempo=Math.min(1,E.tempo||1);E.tempostand=2;leg('einst',E)};ruhigReden();
+const KONTOFELDER=['name','anrede','anredestand','ort','wa','stimme','tempo','tempostand','tiefe','toene','laenge','humor','freigaben','umzug','tagesbericht'];let einstNeu=()=>{};
 const sichere=()=>{const stand=Date.now();leg('einst',E);leg('einststand',stand);einst.setze({id:'haupt',stand,...Object.fromEntries(KONTOFELDER.map(k=>[k,E[k]]))});zeigAlles()};
 const jetzt=()=>new Date(),uhr=d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}),lang=d=>d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+', '+uhr(d)+' Uhr';
 const gross=s=>String(s).replace(/^\s*./,c=>c.toUpperCase()),wahl=(...a)=>a[Math.floor(Math.random()*a.length)],aufzaehl=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' und '+l.at(-1),teile=s=>s.split(/\s*[,;]\s*(?:und\s+)?|\s+und\s+(?:noch\s+)?/).map(v=>v.trim()).filter(Boolean);
@@ -73,7 +75,7 @@ function tagebuch(name,neu){
  return l}
 let malt=0;function zeigAlles(){if(!malt)malt=requestAnimationFrame(()=>{malt=0;zeigListen();insel()})}
 const kontakte=liste('kontakte'),gedaechtnis=liste('gedaechtnis'),erinnerungen=liste('erinnerungen'),aufgaben=liste('aufgaben'),fristen=liste('fristen'),routinen=liste('routinen'),vorgaenge=liste('vorgaenge'),entscheidungen=liste('entscheidungen'),mitteilungen=liste('mitteilungen');
-const einst=liste('einst',l=>{const v=l.find(q=>q.id==='haupt');if(!(v?.stand>lies('einststand',0)))return;for(const k of KONTOFELDER)if(v[k]!==undefined)E[k]=v[k];if(!v.freigaben&&v.stufe<3)E.freigaben=ausStufe(v.stufe);if(v.anredestand!==2)aufDu();leg('einst',E);leg('einststand',v.stand);einstNeu()});
+const einst=liste('einst',l=>{const v=l.find(q=>q.id==='haupt');if(!(v?.stand>lies('einststand',0)))return;for(const k of KONTOFELDER)if(v[k]!==undefined)E[k]=v[k];if(!v.freigaben&&v.stufe<3)E.freigaben=ausStufe(v.stufe);if(v.anredestand!==2)aufDu();if(v.tempostand!==2)E.tempostand=0;ruhigReden();leg('einst',E);leg('einststand',v.stand);einstNeu()});
 einst.fertig.then(()=>{if(!einst.items.length&&lies('einst',null))sichere()});
 mitteilungen.fertig.then(()=>mitteilungen.items.filter(m=>Date.now()-m.zeit>60*864e5).forEach(m=>mitteilungen.loesche(m.id)));
 

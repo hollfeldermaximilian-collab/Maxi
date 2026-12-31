@@ -49,17 +49,19 @@ public sealed class Sprecher : ISprecher, IDisposable
     {
         var art = Wahl.Stimmen[stimme];
         var ton = hoehe * art.Hoehe;
-        // Kurze Sätze bekommen etwas mehr Raum: So klingen sie deutlicher und natürlicher.
-        double dauer = Math.Max(0.5, text.Length / 15.0), mehr = 0.25 * Math.Clamp(2.4 - dauer, 0, 1);
+        var (gelesen, luft) = sprache == "de" ? Satzzeichen.Lies(text, tempo) : (text, []);
+        // Kurze Sätze bekommen etwas mehr Raum, und jedes Satzzeichen auch: So klingen sie deutlicher und natürlicher.
+        var dauer = sprache == "de" ? Fluss.Soll(gelesen) : Math.Max(0.5, text.Length / 15.0);
+        var mehr = sprache == "de" ? Fluss.Raum(dauer) + luft.Sum(x => Math.Min(0.3, x.Pause)) : 0.25 * Math.Clamp(2.4 - dauer, 0, 1);
         var g = new OfflineTtsGenerationConfig { SilenceScale = 1, Sid = stimme, NumSteps = schritte ?? Wahl.Schritte, Speed = (float)(Wahl.Tempo * tempo / ton * dauer / (dauer + mehr)), Extra = new Hashtable { ["lang"] = sprache } };
-        float[] roh() { var a = werk.GenerateWithConfig(text, g, null!); try { return a.NumSamples > 0 ? a.Samples : []; } finally { a.Dispose(); } }
+        float[] roh() { var a = werk.GenerateWithConfig(gelesen, g, null!); try { return a.NumSamples > 0 ? a.Samples : []; } finally { a.Dispose(); } }
         var x = roh();
-        if (angleichen && sprache == "de" && Fluss.Takt(text, x.Length / rate * g.Speed) is var f && Math.Abs(f - 1) > 0.04)
+        if (angleichen && sprache == "de" && Fluss.Takt(gelesen, x.Length / rate * g.Speed) is var f && Math.Abs(f - 1) > 0.04)
         {
             g.Speed /= (float)f;
             if (roh() is { Length: > 0 } neu) x = neu;
         }
-        return Klang.Schliff(x, rate, ton, art.Waerme);
+        return Satzzeichen.Dehne(Klang.Schliff(x, rate, ton, art.Waerme), rate, luft, Satzzeichen.Buchstaben(gelesen));
     }
     public void Dispose() => werk.Dispose();
 }
