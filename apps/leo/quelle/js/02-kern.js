@@ -151,7 +151,10 @@ if(R1.x>.001){float e=1.-abs(o);if(mt>4.5)c=mix(c,(c4.rgb*.7+vec3(.35,.26,.14))*
 if(R1.y>.001){vorn=mix(vorn,max(vorn,.5),R1.y);{float e=1.-abs(o);c=mix(c,vec3(.30,.62,1.)*(.05+.85*pow(e,1.7))*(.4+.6*g)*h*z,dunst);}c+=vec3(.7,.92,1.)*kante*1.1*min(1.,h)*(1.-.55*dunst);}
 if(R1.z>.001)c=mix(c,mix(B*(.25+1.1*g)*h*(.10+.35*rand),c*1.35+vec3(.5,.7,.8)*g*h*.22*strahl,strahl),R1.z);
 if(R4.z>.5&&tl>.5)c*=mix(1.,abs(tl-R4.z)<.5?1.18:.26,R4.w);
-c=mix(c,vec3(.10,.22,.42)*(.4+g),M.y*.85);w=vec4(c*mix(.06,1.,vorn)*M.x*matt,1.);gl_PointSize=max(1.,gross*(.7+.6*s)*f);weich=0.;
+c=mix(c,vec3(.10,.22,.42)*(.4+g),M.y*.85);
+/* Dreht sich eine Fläche weg, rücken ihre Punkte zusammen. Ihr Licht addiert sich, also gibt jeder entsprechend weniger, sonst brennt die Seite weiß aus. */
+bool relief=A<.5&&l>.5&&n4.z>.02*l;if(relief)c*=clamp(abs(o)*l/max(n4.z,.25*l),.2,1.);
+w=vec4(c*mix(.06,1.,vorn)*M.x*matt,1.);gl_PointSize=max(1.,gross*(relief?.93+.14*s:.7+.6*s)*f);weich=0.;
 /* Vorlauf für hintereinander Stehendes: Was vorn und dicht ist, verdeckt, was dahinter liegt */if(St.w>.5){if(vorn<.5||h<.3||dunst>.15||ruht>.003){gl_Position=vec4(2.,2.,0.,1.);return;}gl_PointSize*=2.6;}
 if(ruht>.003){/* so leuchtet der Kern: ein Punkt je Platz, die übrigen sind still */float q=1.,H=texelFetch(zP,i,0).w,E=1.-ruht;if(A>18.5)lebt(texelFetch(zP,i,0).xyz,e4,q);else H=h;H*=q*mix(.2,1.,smoothstep(-1.05,.95,p.z))*(1.16+Z.x*.25+Z.z*Q.z*.7+Z.y*.35)*(1.-Z.w*.42)*M.w*1.22*erster;
 float D=max(1.6,V.w*(2.8+4.4*e4.w*e4.w)*f*clamp(V.z/V.w/185.,.46,1.5)*(1.3+.3*Z.z*Q.z)*(1.-.34*fein));w=erster>.5?vec4(mix(w.rgb,ton(max(k0,min(1.,k0+Z.z*Q.z*.35)),e4.z),ruht),mix(1.,H,ruht)):vec4(w.rgb*E,1.);gl_PointSize=mix(gl_PointSize,D,ruht*erster);weich=ruht*erster;}}`,

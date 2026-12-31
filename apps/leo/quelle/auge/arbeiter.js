@@ -149,7 +149,7 @@ async function ausBild({ id, bild, n, kasten, streng, wie }) {
   const g = GESTALT.ausBild(B, d, n, { tief: sorte === 'szene' ? .7 : wie === 'flach' ? .22 : Math.min(.55, .9 * Math.min(B.width, B.height) / Math.max(B.width, B.height)) }), mass = GESTALT.rahmen(g.orte).mass;
   /* der Ausschnitt auf Schwarz, damit Claude das Ergebnis beurteilen kann */
   const [v, z] = leinwand(...[B.width, B.height].map(q => Math.max(1, Math.round(q * Math.min(1, 512 / Math.max(B.width, B.height)))))); z.fillStyle = '#000'; z.fillRect(0, 0, v.width, v.height); z.drawImage(r, 0, 0, v.width, v.height);
-  melde('gestalt', { id, g, mass, sorte, guete, schnitt: await v.convertToBlob({ type: 'image/jpeg', quality: .85 }), zeit: [t1 - t0, t2 - t1, performance.now() - t2].map(Math.round) }, [g.orte.buffer, g.farben.buffer, g.normalen.buffer])
+  melde('gestalt', { id, g, mass, sorte, guete, schnitt: await v.convertToBlob({ type: 'image/jpeg', quality: .85 }), zeit: [t1 - t0, t2 - t1, performance.now() - t2].map(Math.round) }, [g.orte.buffer, g.farben.buffer, g.normalen.buffer, g.hell.buffer])
 }
 
 onmessage = ({ data: d }) => {
