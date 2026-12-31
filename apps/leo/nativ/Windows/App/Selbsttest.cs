@@ -468,7 +468,7 @@ internal static class Selbsttest
         try
         {
             await File.WriteAllBytesAsync(halb, new byte[2000]);
-            var laeuftNoch = await js("self.__neu=[];__ionHuelle.an('ordner.neu',d=>__neu.push(d));return (await __ionHuelle.tu('ordner.wache',{orte:['Downloads']})).orte[0].laufend");
+            var laeuftNoch = await js("self.__neu=[];const a=self.__ionEreignis;self.__ionEreignis=(n,d)=>{if(n==='ordner.neu')__neu.push(d);a?.(n,d)};return (await __ionHuelle.tu('ordner.wache',{orte:['Downloads']})).orte[0].laufend");
             Punkt("Ein laufender Download wird gesehen", laeuftNoch.Ganz == 1, laeuftNoch.Json());
             await Task.Delay(7000);
             Punkt("Halbe Dateien meldet er nicht", (await js("return __neu.length")).Ganz == 0);

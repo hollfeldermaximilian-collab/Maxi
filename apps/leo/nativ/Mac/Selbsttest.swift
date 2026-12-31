@@ -282,7 +282,7 @@ enum Selbsttest {
         try? FileManager.default.createDirectory(at: wo, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: wo) }
         try? Data(count: 2000).write(to: halb)
-        let laufend = await js("self.__neu=[];__ionHuelle.an('ordner.neu',d=>__neu.push(d));try{return (await __ionHuelle.tu('ordner.wache',{orte:['leo-probe-ordner']})).orte[0].laufend}catch(e){return e.message}")
+        let laufend = await js("self.__neu=[];const a=self.__ionEreignis;self.__ionEreignis=(n,d)=>{if(n==='ordner.neu')__neu.push(d);a?.(n,d)};try{return (await __ionHuelle.tu('ordner.wache',{orte:['leo-probe-ordner']})).orte[0].laufend}catch(e){return e.message}")
         punkt("Ein laufender Download wird gesehen", (laufend as? NSNumber)?.intValue == 1, laufend.map { "\($0)" })
         try? await Task.sleep(for: .seconds(7))
         punkt("Halbe Dateien meldet er nicht", (await js("return __neu.length") as? NSNumber)?.intValue == 0)
