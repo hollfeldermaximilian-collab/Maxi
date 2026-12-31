@@ -128,7 +128,7 @@ function setzGruppe(name,wen,dazu){const G=merkL().gruppen,q=grName(name),da=[],
 const ruftGruppe=(g,o)=>g.leute.length?rufeReihe(g.leute,o.weg):`Von ${aufzaehl(g.alle)} habe ich keine Nummer.`;
 
 /* ---- Nachrichten ---- */
-const alsBrief=(k,text,v)=>{if(v)schliesse(v,'als Mail weitergeführt');const y=text.replace(/^\s+|\s+$/g,'');return mailKarte({an:k.name,adresse:k.mail||mailVon(k.name),betreff:betreffAus(y),text:alsMail(y,k.name)})};
+const alsBrief=(k,text,v)=>{if(v)schliesse(v,'als Mail weitergeführt');const y=text.replace(/^\s+|\s+$/g,'');return POSTFACH.mit(k,q=>mailKarte({an:q.name,adresse:q.mail,betreff:betreffAus(y),text:alsMail(y,q.name)}))};
 const WEGE='whatsapp(?:-?\\s?nachricht)?|sms|imessage|i-message|textnachricht|nachrichten|e-?mail|mail',wegAus=s=>/whats/i.test(s)?'whatsapp':/mail/i.test(s)?'mail':/sms|message|nachrichten/i.test(s)?'sms':undefined;
 /* Vorgemerkt: geht zur Zeit hinaus, auf diesem Gerät, und nur mit dem Ja von vorhin. Der Vermerk dazu liegt nur hier, nicht im gemeinsamen Speicher. */
 const postSiegel=p=>JSON.stringify([p.an.map(k=>norm(k.nummer)),p.text,p.weg||'']);

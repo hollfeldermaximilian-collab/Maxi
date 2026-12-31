@@ -108,6 +108,12 @@ public struct Brief: Equatable, Sendable {
         return .aus(["id": .text(id), "von": .text(von), "betreff": .text(betreff), "zeit": .text(Zeit.text(zeit)), "ungelesen": .ja(!gelesen),
                      "auszug": .text(String(t.prefix(240))), "text": t.isEmpty ? nil : .text(String(t.prefix(8000)))])
     }
+    /// Aus „Gesendet“: In `von` stehen dort die Empfänger.
+    public var wertGesendet: Wert {
+        let t = Posteingang.glatt(text)
+        return .aus(["id": .text(id), "von": .text("Ich"), "an": .text(von), "betreff": .text(betreff), "zeit": .text(Zeit.text(zeit)), "ungelesen": .ja(false),
+                     "gesendet": .ja(true), "auszug": .text(String(t.prefix(240))), "text": t.isEmpty ? nil : .text(String(t.prefix(8000)))])
+    }
 }
 
 /// Liest, was das Skript aus Mail zurückgibt: ein Satz je Mail, Felder und Sätze durch Steuerzeichen getrennt.
