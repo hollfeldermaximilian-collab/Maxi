@@ -60,6 +60,7 @@ Grundsätze:
 | 46-bereich | `BEREICH.neu/oeffne/zu` ganze Programme in L.E.O. (Kopf der Datei). `46-zeile` zeigt darin, was er sagt oder fragt, mit „Ja“, „Nein“ oder den Vorschlägen als Knöpfen: Ein Bereich braucht dafür nichts Eigenes |
 | 48-spiele | `SPIELE` installierte Spiele, Spielmodus, Programme schließen, Aufräumen, Autostart. `SPIELE.dazu({name,titel,text,knopf,tu})` hängt ein eigenes Skript in den Reiter „Leistung“ und macht es auf Zuruf startbar; `tu()` gibt den Satz zurück, den er sagt |
 | 48-werke | `WERKE` was für den Nutzer je gebaut wurde: finden, öffnen, in den Unterlagen nachschlagen. Die Listen `werke` und `werkwissen` liegen nur im privaten Speicher, im Quelltext steht kein Name und keine Adresse |
+| 50-fern | `FERN` Aufträge vom Handy an den Mac, siehe „Unterwegs beauftragen“ am Ende |
 | 50-wowar | `WOWAR` „Wo war ich?“ und „Mach da weiter, wo ich war“. In den Apps alle zwei Minuten `arbeit.lesen`, behalten in der Liste `arbeitsstand` (nur auf dem Gerät, höchstens drei Sitzungen, geht nie an Claude); im Browser aus Chat, Projekten und Aufgaben |
 
 | 48-boerse-kern | `BKERN` Rechenwege der Börse, aus `packages/core` übernommen: Score, RSI, MACD, Schnitte, Trend, Schwankung, größter Rückgang, Beta, Modellwert, Stückzahl, Depotbuch. Rechnet nur, holt nichts. Neue Rechenwege nur mit Sollwert aus `packages/core` |
@@ -206,7 +207,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | ablage.setze, ablage.loesche | `{liste, id, daten?}` | Eintrag schreiben, Eintrag löschen |
 | ablage.uebernimm | `{daten}` | gesicherte Daten der Webseite übernehmen |
 | datei.sichern | `{name, text}` | Datei über den Sichern-Dialog ablegen |
-| kalender.lesen | `{von,bis}` | `[{id,titel,beginn,ende,ganztaegig,ort,kalender,notiz}]` |
+| kalender.lesen | `{von,bis,frisch?}` | `[{id,titel,beginn,ende,ganztaegig,ort,kalender,notiz}]`; `frisch` holt vorher aus dem Netz nach. Die `notiz` ist auf 500 Zeichen gekürzt, nur bei „L.E.O. Auftrag“ nicht |
 | kalender.eintragen | `{titel,beginn,ende,ganztaegig?,ort?,notiz?}` | `{id}` |
 | kalender.aendern, kalender.loeschen | `{id,…}` | `{id}` |
 | kontakte.suchen | `{name}` | `[{name,nummern:[{art,nummer}],mails:[…],geburtstag?}]` |
@@ -322,3 +323,13 @@ Prüfungen: `node test/spiele.js`, `node test/werke.js`.
 **Börse (`48-boerse*.js`).** Zwei Wege. In den Apps: Yahoo Finance über `boerse.lesen`, Krypto von CoinGecko und Devisen von der EZB direkt aus der Seite. Im Browser sind fremde Hosts gesperrt, dort kommen Kurse aus der Websuche und nur mit einem Satz, den die Quelle wörtlich hergibt; Verlauf, Technik und Score gibt es dort nicht. Marktinformation ja, Geld nein: kein Konto, kein Kauf, keine Empfehlung für einzelne Werte, keine Prognose ohne dieses Wort, für Minderjährige keine Score- und Modellwerte. Depot und Merkliste enthalten nur, was der Nutzer selbst genannt hat (Listen `boersenmerk`, `boersenalarme`, `depot`). Kursalarme prüft `BOERSE.takt()`, solange L.E.O. läuft.
 
 Prüfung: `node test/boerse.js [kern saetze fern app browser alarm depot alter werkzeug fehler tastatur]` mit der erfundenen Börse aus `test/boerse-attrappe.js`. `node test/boerse.js echt` fragt einmal die echten Quellen und läuft nur, wenn es genannt wird. Die Sollwerte in `test/boerse-werte.json` rechnet `test/boerse-werte.py` mit `packages/core` aus.
+
+## Unterwegs beauftragen (50-fern)
+
+Die Seite am Handy und die Mac-App haben keinen gemeinsamen Speicher. Der einzige Weg, den beide mit vorhandenen Mitteln lesen und schreiben, ist der eigene Kalender: am Handy über Google Kalender im Claude-Konto, am Mac über `kalender.lesen` und `kalender.aendern`. Voraussetzung: Das Google-Konto steht im Kalender des Macs. Der PC hat keinen Kalenderzugang und nimmt deshalb nichts an; das sagt er auch.
+
+- **Ein Eintrag je Auftrag**, Titel „L.E.O. Auftrag“, Beschreibung `LEO1.<A|B>.<base64url>`: AES-256-GCM, Schlüssel per HKDF aus dem Kopplungscode (16 Zeichen, 80 Bit), A vom Handy, B vom Mac. Was sich nicht öffnen lässt, wird übergangen. Der Code liegt in der Liste `kopplung`, nie in Chat, Protokoll oder Sicherung.
+- **Höchstens einmal:** Der Mac hält die Kennung fest, bevor er beginnt. Bricht er ab, meldet er „Ausgang unbekannt“ und wiederholt nichts. Älter als sieben Tage zählt nicht.
+- **Strenger als gesprochen:** Während eines Auftrags hebt `STUFE_ZU` alles außer Programmen und Musik auf „fragen“. Die Rückfrage geht mit Empfänger und Wortlaut ans Handy, das Ja gilt für genau diese eine Rückfrage und höchstens einen Tag. Hat sich der Entwurf geändert, wird nichts gesendet.
+- **Eigene Kalenderanzeige:** `kalLesen` lässt diese Einträge weg.
+- `STUFE_ZU.push((art,stufe)=>stufe)` in 01-basis: Einträge dürfen eine Freigabe nur strenger machen, nie lockerer.
