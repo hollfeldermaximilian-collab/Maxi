@@ -24,6 +24,8 @@ public final class Leo {
         kontakte = Kontaktdienst(h)
         mitteiler = Mitteiler(h)
         wetter = Wetterdienst(h)
+        let boerse = Boerse()
+        h.biete("boerse.lesen") { try await boerse.lies($0.feld("pfad")) }
         system = Systemdienst(h)
         let modell = teile.appending(path: "Stimme", directoryHint: .isDirectory)
         stimme = Stimme(h, werk, modell: FileManager.default.fileExists(atPath: modell.appending(path: "stimme.json").path(percentEncoded: false)) ? modell : nil)

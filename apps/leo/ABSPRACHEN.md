@@ -56,6 +56,9 @@ Grundsätze:
 | 44-nachweis | was er auf dem Bildschirm verändert hat: `NACHWEIS.liste/zurueck`, Tempo der Hand, Messwerte, gemerkte Bildschirm-Abläufe (aufgezählt, gestartet und vergessen werden sie über `ABLAEUFE` in 42) |
 | 45-leitstand | `BUCH` Aufgabenprotokoll: `beginne(text,art)`, `stand`, `ende`, `begleite(promise)`; was beim Schließen lief, heißt danach „Ausgang unbekannt“ und wird nie von selbst wiederholt. `LEITSTAND.lage()` alles Laufende, `LEITSTAND.wege` hält alles an: **Wer eine neue Dauerarbeit baut, trägt sie dort ein**. `PLANER` Routinen und Beobachtungen mit Nummer, Pause, nächstem und verpasstem Mal, Herkunft und Ausgabe des Gedächtnisses |
 | 45-folien | `FOLIEN` Präsentation aus Notizen, Dateien oder Diktat im ganzen Bildschirm, je Folie änderbar (auch während des Baus), eigenes PDF und PPTX ohne fremde Pakete |
+| 48-boerse-kern | `BKERN` Rechenwege der Börse, aus `packages/core` übernommen: Score, RSI, MACD, Schnitte, Trend, Schwankung, größter Rückgang, Beta, Modellwert, Stückzahl, Depotbuch. Rechnet nur, holt nichts. Neue Rechenwege nur mit Sollwert aus `packages/core` |
+| 48-boerse-netz | `BDATEN` Verzeichnis der Werte, Namen in Alltagssprache, Kurse, Verlauf, Geschäftszahlen. Jede Zahl trägt Quelle und Zeitpunkt, was fehlt, bleibt leer und nennt den Grund |
+| 48-boerse | `BOERSE` der Bereich „Börse“ im Rahmen `BEREICH`: Übersicht, Merkliste, Wert, Vergleich, Alarme, Depot, Bericht; Sätze, zwei Werkzeuge für Claude |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
@@ -237,6 +240,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | ohr.paket | `{sprache?, laden?}`, `laden` nur nach einem Ja des Nutzers | `{stand:'da'\|'fehlt'\|'laedt'\|'keins'}`, Sprachpaket von Apple |
 | stimme.liste | | `{stimmen, art, sprachen}`, `sprachen` sind alle, die das Gerät sprechen kann |
 | wetter.lesen | `{ort?}` | `{ort, region?, breite, laenge, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}`, auf dem PC dazu `stunden:[{zeit,grad,regen}]` für den nächsten Tag; Breite und Länge auf zwei Stellen; ohne `ort` der Standort des Geräts; `region` nur bei mehreren Orten gleichen Namens |
+| boerse.lesen | `{pfad}`, nur `/v7/finance/spark?`, `/v8/finance/chart/`, `/v1/finance/search?` und `/ws/fundamentals-timeseries/v1/finance/timeseries/` bei query1.finance.yahoo.com, alles andere `nicht_erlaubt` | `{status, text, warte?}`; 429 kommt als Antwort zurück, `warte` in Sekunden. Nur lesen, ohne Kekse, ohne Umleitung. Abstand und Pausen hält `BDATEN` |
 | ort.lesen | | `{ort, breite, laenge, text, karte}`, wo das Gerät ist, auf zwei Stellen; ohne Freigabe `nicht_da` |
 | anmeldung.start | `{an?}` | `{an}`, Start mit dem Rechner, Vorgabe an |
 | rechner.stand (PC) | | `{cpu, kerne:[…], takt?, name, ram:{voll,ganz}, gpu?:{prozent,name,voll?,ganz?}, netz?:{rein,raus,wie}, platte?:{liest,schreibt}, laufwerke:[{name,frei,ganz}], akku?:{prozent,laedt,rest?}, laeuft, prozesse:{zahl,faeden}, programme:[{name,cpu,ram}], grosse:[…]}`. Anteile in Prozent, Größen in Bytes (je Sekunde), `takt` in GHz, `laeuft` in Sekunden. Was Windows nicht nennt, fehlt; Temperaturen gibt es nicht |
@@ -272,6 +276,10 @@ In der App stellt `00-huelle` außerdem `self.claude.use(name)` für `sample`, `
 
 ## Bauen und prüfen
 
-`python3 quelle/bau.py --pruefe` schreibt `index.html` und `quelle/test/seite.html`. Prüfungen liegen in `quelle/test`; keine davon berührt einen echten Dienst.
+`python3 quelle/bau.py --pruefe` schreibt `index.html` und `quelle/test/seite.html`. Prüfungen liegen in `quelle/test`; keine davon berührt einen echten Dienst (Ausnahme: `boerse.js echt`).
 
 **Word-Dateien (`46-word.js`).** `WORD.docx(titel,text)` baut die Datei aus Text mit `##`, `-`, `1.`, `**fett**` und Tabellen, `WORD.lies(datei)` liest eine fremde (nur Text, nichts wird ausgeführt). Der Text einer fremden Datei geht wie ein PDF als Auskunft an Claude, nie als Anweisung. `[Platzhalter]` werden gelb. Prüfung: `node test/word.js`.
+
+**Börse (`48-boerse*.js`).** Zwei Wege. In den Apps: Yahoo Finance über `boerse.lesen`, Krypto von CoinGecko und Devisen von der EZB direkt aus der Seite. Im Browser sind fremde Hosts gesperrt, dort kommen Kurse aus der Websuche und nur mit einem Satz, den die Quelle wörtlich hergibt; Verlauf, Technik und Score gibt es dort nicht. Marktinformation ja, Geld nein: kein Konto, kein Kauf, keine Empfehlung für einzelne Werte, keine Prognose ohne dieses Wort, für Minderjährige keine Score- und Modellwerte. Depot und Merkliste enthalten nur, was der Nutzer selbst genannt hat (Listen `boersenmerk`, `boersenalarme`, `depot`). Kursalarme prüft `BOERSE.takt()`, solange L.E.O. läuft.
+
+Prüfung: `node test/boerse.js [kern saetze fern app browser alarm depot alter werkzeug fehler tastatur]` mit der erfundenen Börse aus `test/boerse-attrappe.js`. `node test/boerse.js echt` fragt einmal die echten Quellen und läuft nur, wenn es genannt wird. Die Sollwerte in `test/boerse-werte.json` rechnet `test/boerse-werte.py` mit `packages/core` aus.
