@@ -12,6 +12,7 @@ module.exports = [
 
   /* freie Zeiten, noch ohne Vorlieben. Morgen 9:30 Zahnarzt. */
   ['#neu ⏎ wann habe ich morgen zeit', '^Morgen hast du bis 9:30 Uhr und ab 10:30 Uhr Zeit'], ['#neu ⏎ wann bin ich morgen frei', '^Morgen hast du'], ['#neu ⏎ wann hätte ich morgen vormittag zeit', '^Morgen hast du bis 9:30 Uhr und ab 10:30 Uhr Zeit'], ['#neu ⏎ wann passt es mir am samstag', '^Am Samstag hast du den ganzen Tag Zeit'], ['#neu ⏎ freie zeiten morgen', frei], ['#neu ⏎ wann habe ich nächste woche nachmittags zeit', '^Den ganzen Nachmittag frei bist du am Montag, am Dienstag, am Mittwoch, 6\\. Januar'],
+  ['#neu ⏎ finde einen termin nächste woche für eine stunde', '^Frei wären: .*Welche Zeit passt'], ['#neu ⏎ finde einen termin nächste woche für eine stunde ⏎ erstelle aus meinen unterlagen ein konzept', claude], ['#neu ⏎ finde einen termin für den friseur nächste woche ⏎ den ersten ⏎ mach die letzte änderung rückgängig', '„Friseur“ ist wieder gestrichen'], ['#neu ⏎ schreib das gespräch mit', 'Sind alle Anwesenden einverstanden'],
   ['#neu ⏎ finde einen termin für den friseur nächste woche', 'Für „Friseur“ wären frei: .*Welche Zeit passt'], ['#neu ⏎ finde einen termin für den friseur nächste woche ⏎ den ersten', '„Friseur“ steht für'], ['#neu ⏎ schlag mir einen termin mit lena vor', 'Für „Lena“ wären frei|Für „.*Lena.*“ wären frei'], ['#neu ⏎ finde zeit für sport am samstag', 'Für „Sport“'],
 
   /* bundesweiter Feiertag: eingetragen wird trotzdem, gesagt wird es */
