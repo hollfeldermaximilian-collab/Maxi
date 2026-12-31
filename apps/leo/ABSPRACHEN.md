@@ -73,6 +73,17 @@ Grundsätze:
 | 48-boerse-kern | `BKERN` Rechenwege der Börse, aus `packages/core` übernommen: Score, RSI, MACD, Schnitte, Trend, Schwankung, größter Rückgang, Beta, Modellwert, Stückzahl, Depotbuch. Rechnet nur, holt nichts. Neue Rechenwege nur mit Sollwert aus `packages/core` |
 | 48-boerse-netz | `BDATEN` Verzeichnis der Werte, Namen in Alltagssprache, Kurse, Verlauf, Geschäftszahlen. Jede Zahl trägt Quelle und Zeitpunkt, was fehlt, bleibt leer und nennt den Grund |
 | 48-boerse | `BOERSE` der Bereich „Börse“ im Rahmen `BEREICH`: Übersicht, Merkliste, Wert, Vergleich, Alarme, Depot, Bericht; Sätze, zwei Werkzeuge für Claude |
+| 52-kartei | `KARTEI` Karteikarten aus eigenen Unterlagen, jede mit wörtlicher Belegstelle; Abfrage nach festen Abständen, Bereich „Karteikarten“. `KARTEI.dazu(name,[{f,a}],{quelle})` legt Karten an, `KARTEI.gleich(antwort,soll)` vergleicht Antworten |
+| 52-gespraech | `GESPRAECH` geführtes Gespräch mit eigener Rolle; darauf bauen `MEINUNGEN` (Optimist, Kritiker, Praktiker, Fazit), `LEHRLING` (du erklärst, er fragt) und `ROLLE` (Rollenspiele, Sprachen, Gespräch mit der Geschichte, immer als nachgestellt gekennzeichnet) |
+| 52-kueche | `KUECHE` Kochmodus: Schritt für Schritt, umgerechnete Mengen, mehrere benannte Timer. `KUECHE.ziffern(text)` liefert Schriftpunkte für Szenen |
+| 53-palast | `PALAST` Gedächtnispalast: Dinge an Orten eines Weges, danach Abfrage |
+| 53-schach-regel | `SCHACHREGEL` vollständige Schachregeln ohne Oberfläche, läuft auch im Worker; Prüfung `node test/schach.js` |
+| 53-schach | `SCHACH` Holo-Schach per Stimme und Klick, Gegner rechnet in einem Worker |
+| 53-raetselraum | `RAETSELRAUM` fünf Rätsel, Lösungen vor Beginn eingefroren und mit Prüfsumme belegt |
+| 54-charakter | `HUMOR` Regler 0 bis 100, bei Trauer, Krankheit und Notfall aus; `FLUESTER` leiser und kürzer; `KLAENGE` kurze Töne für Zustände |
+| 54-galaxie | `GALAXIE` echte Projekte als Planeten, offene Aufgaben als Monde |
+| 54-druck | `DRUCK` Hologramm als wasserdichte STL-Datei in mm, Rückseite flach |
+| 54-vorschau | `APPBILD` Entwurf eines App-Bildschirms aus festen Bausteinen im Handyrahmen, auf Zuruf änderbar |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
@@ -342,3 +353,6 @@ Die Seite am Handy und die Mac-App haben keinen gemeinsamen Speicher. Der einzig
 - **Strenger als gesprochen:** Während eines Auftrags hebt `STUFE_ZU` alles außer Programmen und Musik auf „fragen“. Die Rückfrage geht mit Empfänger und Wortlaut ans Handy, das Ja gilt für genau diese eine Rückfrage und höchstens einen Tag. Hat sich der Entwurf geändert, wird nichts gesendet.
 - **Eigene Kalenderanzeige:** `kalLesen` lässt diese Einträge weg.
 - `STUFE_ZU.push((art,stufe)=>stufe)` in 01-basis: Einträge dürfen eine Freigabe nur strenger machen, nie lockerer.
+**Lernen, Küche, Spiele, Charakter (`52-*.js` bis `54-*.js`).** Eine offene Frage kann bei „Stopp“ selbst antworten: `dialog.stopp=()=>'Satz'` (sonst „Gut, dann nicht.“). `HAKEN.ohr` nennt die Sprache, in der gerade zugehört wird, `HAKEN.wach` hält den Bildschirm an. Der Humor steht als Zahl in `E.humorzahl`.
+
+Prüfungen: `node test/lernen.js [Teil …]`, Teile stehen am Ende der Datei, `BILD=ordner` speichert Bilder; `node test/schach.js` rechnet die Regeln gegen bekannte Zugzahlen.
