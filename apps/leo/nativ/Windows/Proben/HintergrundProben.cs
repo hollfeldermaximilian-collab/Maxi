@@ -11,9 +11,69 @@ public sealed class HintergrundProben
         // Hochkant links vom Hauptbildschirm, einer darüber, einer rechts, der Hauptbildschirm zusätzlich gespiegelt.
         var l = Wand.Ordne([S("haupt", 0, 0, 2560, 1440, true, 1.5), S("rechts", 2560, 200, 1920, 1080), S("oben", 0, -1080, 1920, 1080), S("hochkant", -1080, -300, 1080, 1920), S("spiegel", 0, 0, 2560, 1440), S("aus", 9, 9, 0, 0)]);
         Assert.Equal(["hochkant", "oben", "haupt", "rechts"], l.Select(p => p.Schirm.Name));
-        Assert.Equal(["?hintergrund=0&von=4&haupt=0", "?hintergrund=1&von=4&haupt=0", "?hintergrund=2&von=4&haupt=1", "?hintergrund=3&von=4&haupt=0"], l.Select(p => p.Frage));
+        Assert.Equal(["?hintergrund=0&von=4&haupt=0&bei=2", "?hintergrund=1&von=4&haupt=0&bei=2", "?hintergrund=2&von=4&haupt=1&bei=2", "?hintergrund=3&von=4&haupt=0&bei=2"], l.Select(p => p.Frage));
         Assert.Equal(Wert.Lies("""{"nr":2,"name":"Bildschirm 3","breite":2560,"hoehe":1440,"haupt":true}"""), l[2].Stand);
         Assert.Empty(Wand.Ordne([]));
+    }
+
+    [Fact]
+    public void LeoIstImmerAufGenauEinemBildschirmUndWandertMit()
+    {
+        static int[] haupt(params Bildflaeche[] s) => [.. Wand.Ordne(s).Where(p => p.Schirm.Haupt).Select(p => p.Nr)];
+        Bildflaeche a = S("a", 0, 0, 1920, 1080, true), b = S("b", 1920, 0, 2560, 1440), c = S("c", -1920, 0, 1920, 1080);
+        Assert.Equal([0], haupt(a, b));
+        // Windows nennt jetzt den anderen: Alle Fragen ändern sich, also bauen sich alle Bildschirme neu auf.
+        Assert.Equal([1], haupt(a with { Haupt = false }, b with { Haupt = true }));
+        Assert.Empty(Wand.Ordne([a, b]).Select(p => p.Frage).Intersect(Wand.Ordne([a with { Haupt = false }, b with { Haupt = true }]).Select(p => p.Frage)));
+        // Der Hauptbildschirm wird abgezogen, und Windows hat noch keinen neuen genannt.
+        Assert.Equal([0], haupt(b));
+        Assert.Equal([1], haupt(a with { Haupt = false }, b, c));
+        Assert.Equal([1], haupt(c, a, b));
+        // Gespiegelt: Der Hauptbildschirm bleibt übrig, auch wenn der andere zuerst genannt wird. Zwei gemeldete zählen als einer.
+        Assert.Equal([0], haupt(S("spiegel", 0, 0, 1920, 1080), a));
+        Assert.Single(haupt(a, b with { Haupt = true }));
+    }
+
+    [Fact]
+    public void StelleRandUndSymboleInDenMassenDerSeite()
+    {
+        var p = Wand.Ordne([S("haupt", 0, 0, 1920, 1080, true, 1.25), S("rechts", 1920, 0, 2560, 1440, mal: 1.5)]);
+        Assert.Equal((768, 432), p[0].Dort(960, 540));
+        Assert.Equal((20, 40), p[1].Dort(1950, 60));
+        Assert.Equal(Wert.Lies("""{"l":0,"o":0,"r":0,"u":38}"""), p[0].Rand);
+        List<Feld> symbole = [new(10, 10, 100, 125), new(1950, 60, 90, 120), new(-400, 10, 90, 90), new(5, 5, 0, 0)];
+        Assert.Equal(Wert.Lies("[[8,8,80,100]]"), p[0].Symbole(symbole));
+        Assert.Equal(Wert.Lies("[[20,40,60,80]]"), p[1].Symbole(symbole));
+    }
+
+    [Fact]
+    public void NurEinKlickAufFreiemSchreibtischZaehlt()
+    {
+        var k = new Wandklick();
+        bool klick(double x, double y, double dauer, bool unten = true, bool oben = true) { k.Runter(100, 100, unten, t0); return k.Hoch(x, y, oben, t0.AddSeconds(dauer)); }
+        Assert.True(klick(103, 98, .1));
+        Assert.False(klick(140, 100, .1)); // ein Auswahlrahmen
+        Assert.False(klick(100, 100, 1.5)); // lange gehalten
+        Assert.False(klick(100, 100, .1, unten: false)); // auf einem Fenster begonnen
+        Assert.False(klick(100, 100, .1, oben: false)); // auf einem Fenster beendet
+        Assert.False(k.Hoch(100, 100, true, t0)); // losgelassen, ohne hier gedrückt zu haben
+    }
+
+    [Fact]
+    public void GemessenWirdNurWasJemandSieht()
+    {
+        var musik = Bedarf.Aus(Wert.Lies("""{"musik":true,"klang":true,"maus":true}"""));
+        Assert.Equal(new(false, true, true, true), musik);
+        Assert.Equal(new(true, true, true, true), musik.Und(new(true, false, false, false)));
+        Assert.Equal(Bedarf.Nichts, Bedarf.Aus(Wert.Leer));
+        var r = new Wandruhe();
+        bool sieht(Verdeckung v, double s, bool weg = false, bool spar = false) { r.Pruefe(v, weg, spar, t0.AddSeconds(s)); return r.Sichtbar; }
+        Assert.True(sieht(Verdeckung.Frei, 0));
+        Assert.True(sieht(Verdeckung.Frei, 1, spar: true)); // sparsam steht das Bild, die Werte stimmen trotzdem
+        Assert.False(sieht(Verdeckung.Frei, 2, weg: true));
+        sieht(Verdeckung.Arbeitsflaeche, 3);
+        Assert.False(sieht(Verdeckung.Arbeitsflaeche, 4));
+        Assert.True(sieht(Verdeckung.Frei, 4.1));
     }
 
     [Fact]

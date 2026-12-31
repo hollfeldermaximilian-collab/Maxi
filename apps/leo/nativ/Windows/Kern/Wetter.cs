@@ -52,19 +52,20 @@ public sealed partial class Wetter(HttpMessageHandler? transport = null)
 
     private static string Grob(double x) => x.ToString("0.00", CultureInfo.InvariantCulture);
     public async Task<Wert> Bericht(Ort o) => Wertung(await Hole("api.open-meteo.com/v1/forecast", ("latitude", Grob(o.Breite)), ("longitude", Grob(o.Laenge)),
-        ("current", "temperature_2m,apparent_temperature,weather_code,wind_speed_10m"), ("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"), ("timezone", "auto"), ("forecast_days", "7")), o);
+        ("current", "temperature_2m,apparent_temperature,weather_code,wind_speed_10m"), ("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"), ("hourly", "temperature_2m,precipitation_probability"), ("forecast_hours", "24"), ("timezone", "auto"), ("forecast_days", "7")), o);
 
     /// <summary>Was der Dienst nicht nennt, fehlt. Breite und Länge nur auf rund einen Kilometer genau, wie sie auch hinausgehen.</summary>
     internal static Wert Wertung(Wert j, Ort o)
     {
         static Wert rund(Wert w) => w.Zahl is { } z ? Math.Round(z, MidpointRounding.AwayFromZero) : default(Wert);
         static Wert grob(double x) => Math.Round(x * 100) / 100;
-        Wert a = j["current"], d = j["daily"];
+        Wert a = j["current"], d = j["daily"], h = j["hourly"];
         var tage = d["time"].Elemente.Select((t, i) => Wert.O(("tag", t), ("min", rund(d["temperature_2m_min"][i])), ("max", rund(d["temperature_2m_max"][i])), ("lage", Lage(d["weather_code"][i].Ganz)), ("regen", rund(d["precipitation_probability_max"][i]))));
+        var stunden = h["time"].Elemente.Select((t, i) => Wert.O(("zeit", t.Text is { Length: >= 16 } z ? z[11..16] : t), ("grad", rund(h["temperature_2m"][i])), ("regen", rund(h["precipitation_probability"][i])))).ToList();
         var s = j["utc_offset_seconds"].Ganz ?? 0;
         return Wert.O(("ort", o.Name), ("region", o.Region is { } r ? r : default(Wert)), ("breite", grob(o.Breite)), ("laenge", grob(o.Laenge)),
             ("stand", a["time"].Text is { } t ? $"{t}:00{(s < 0 ? '-' : '+')}{Math.Abs(s) / 3600:00}:{Math.Abs(s) % 3600 / 60:00}" : default(Wert)),
-            ("jetzt", Wert.O(("grad", rund(a["temperature_2m"])), ("gefuehlt", rund(a["apparent_temperature"])), ("lage", Lage(a["weather_code"].Ganz)), ("wind", rund(a["wind_speed_10m"])))), ("tage", Wert.Liste(tage)));
+            ("jetzt", Wert.O(("grad", rund(a["temperature_2m"])), ("gefuehlt", rund(a["apparent_temperature"])), ("lage", Lage(a["weather_code"].Ganz)), ("wind", rund(a["wind_speed_10m"])))), ("tage", Wert.Liste(tage)), ("stunden", stunden.Count > 0 ? Wert.Liste(stunden) : default));
     }
 
     private static Wert Lage(int? code) => code switch

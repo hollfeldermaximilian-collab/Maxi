@@ -95,7 +95,7 @@ internal static class Selbsttest
         // ---- Brücke
         string[] kann = [.. ((await js("return [...__ionHuelle.kann]")).Elemente ?? []).Select(w => w.Text ?? "")];
         string[] soll = ["ablage.alles", "ablage.lies", "ablage.loesche", "ablage.setze", "ablage.uebernimm", "adresse.oeffnen", "anmeldung.start", "auftakt.lied", "bildschirm.sehen", "bildschirm.vorne", "datei.oeffnen", "datei.sichern", "datei.suchen", "fenster.ecke", "fenster.form", "fenster.lage", "fenster.zieh", "freigabe.frage", "freigabe.oeffne", "freigabe.stand",
-            "hintergrund", "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "stimme.sprich", "system.lautstaerke", "system.stand", "takt.warte", "telefon.anrufen",
+            "hintergrund", "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "rechner.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "stimme.sprich", "system.lautstaerke", "system.stand", "takt.warte", "telefon.anrufen",
             "verstand.senden", "verstand.stand", "wetter.lesen", "zwischenablage.lesen", "zwischenablage.schreiben"];
         Punkt("Alle Aufrufe der Absprachen sind da", soll.All(kann.Contains), string.Join(' ', soll.Except(kann)));
         string[] nicht = ["kalender.lesen", "kontakte.suchen", "mail.lesen", "nachricht.lesen", "kurzbefehl.starten", "telefon.auflegen"];
@@ -235,7 +235,33 @@ internal static class Selbsttest
         if (schirm) { using var b = Schirmfoto(); Lege("schirm-hintergrund", b); }
         async Task<List<Wert>> dort(string t) => await h.Drin(async l => { List<Wert> w = []; foreach (var x in l) w.Add(await x.FuehreAus(t)); return w; });
         var d = await dort("const r=await __ionHuelle.tu('hintergrund.bereit');let e='';try{await __ionHuelle.tu('ablage.lies',{liste:'probe'})}catch(x){e=x.message}return [__ionHuelle.kann.join(' '),e.slice(0,8),localStorage.getItem('ion.probe'),location.search,r.nr,innerWidth*devicePixelRatio]");
-        Punkt("Dort gibt es keinen Dienst, aber dieselben Einstellungen", d.Select((w, i) => w[0].Text == "hintergrund.bereit" && w[1].Text == "nicht_da" && w[2].Text == "7" && w[3].Text == schirme[i].Frage && w[4].Zahl == i && Math.Abs((w[5].Zahl ?? 0) - schirme[i].Schirm.Ganz.B) < 3).All(g => g), string.Join(" · ", d.Select(w => w.Json())));
+        Punkt("Dort gibt es keinen Dienst, aber dieselben Einstellungen", d.Select((w, i) => w[0].Text == "hintergrund.bereit hintergrund.will hintergrund.musik" && w[1].Text == "nicht_da" && w[2].Text == "7" && w[3].Text == schirme[i].Frage && w[4].Zahl == i && Math.Abs((w[5].Zahl ?? 0) - schirme[i].Schirm.Ganz.B) < 3).All(g => g), string.Join(" · ", d.Select(w => w.Json())));
+
+        // Die Anzeigen: echte Werte, je Seite mindestens vier, L.E.O. genau einmal.
+        var r = await js("return await __ionHuelle.tu('rechner.stand')");
+        Punkt("Der PC nennt echte Werte", r["cpu"].Zahl is >= 0 and <= 100 && r["kerne"].Elemente.Count == Environment.ProcessorCount && r["ram"]["ganz"].Zahl > r["ram"]["voll"].Zahl && r["ram"]["voll"].Zahl > 1e8 && r["laeuft"].Zahl > 0 && r["programme"].Elemente.Count > 0 && r["laufwerke"].Elemente.Count > 0, r.Json());
+        Punkt("Ohne Akku und Grafikchip steht auch nichts davon da", (r["akku"].IstNichts || r["akku"]["prozent"].Zahl is >= 0 and <= 100) && (r["gpu"].IstNichts || r["gpu"]["prozent"].Zahl is >= 0 and <= 100), $"Akku {r["akku"].Json()}, Grafik {r["gpu"].Json()}");
+        await Task.Delay(4000);
+        var felder = await dort("const n=s=>[...document.querySelectorAll(s)].map(e=>e.dataset.f);return {l:n('.ws-l>.w'),r:n('.ws-r>.w'),m:n('.ws-m>.w'),leo:__wand.W.motiv==='kern',cpu:document.querySelector('[data-f=cpu]')?.innerText??'',fehler:self.__wandfehler?.message??''}");
+        Punkt("Auf jedem Bildschirm links und rechts mindestens vier Anzeigen", felder.All(w => w["l"].Elemente.Count >= 4 && w["r"].Elemente.Count >= 4 && w["fehler"].Text == ""), string.Join(" · ", felder.Select(w => w.Json())));
+        Punkt("L.E.O. steht genau einmal da, auf dem Hauptbildschirm", felder.Count(w => w["leo"].Ja == true) == 1 && felder[schirme.FindIndex(p => p.Schirm.Haupt)]["leo"].Ja == true);
+        Punkt("Der Prozessor steht mit seinem Wert da", felder.Any(w => (w["cpu"].Text ?? "").Any(char.IsAsciiDigit)), string.Join(" · ", felder.Select(w => w["cpu"].Text)));
+        // Ein erfundenes Lied. Der Klick geht den ganzen Weg bis zum Musikdienst, dort endet er: Im Selbsttest ist er gesperrt.
+        await js("await __ionHuelle.tu('hintergrund.sag',{art:'musik',titel:'Probelied',von:'Probeband',album:'',laeuft:true,wo:'Probe',kann:['pause','vorheriges','naechstes','stelle'],dauer:200,tempo:1,stelle:65,um:Date.now()})");
+        await Task.Delay(600);
+        var lied = await dort("const k=document.querySelector('[data-tu=pause]');if(!k)return null;const z=document.querySelector('.wzeit span')?.textContent,q=k.getBoundingClientRect();__ionEreignis('hintergrund.klick',{x:q.left+q.width/2,y:q.top+q.height/2});await new Promise(r=>setTimeout(r,900));return [z,document.querySelector('.ws-m')?.innerText??'']");
+        Punkt("Das Lied steht mit seiner Minute da, und ein Klick auf Pause kommt bei der App an", lied.Count(w => (w[0].Text ?? "").StartsWith("1:0", StringComparison.Ordinal) && (w[1].Text ?? "").Contains("gesperrt")) == 1, string.Join(" · ", lied.Select(w => w.Json())));
+        // Der wirkliche Weg: die Maus über freiem Schreibtisch. Gedrückt wird nur auf dem Wegwerfrechner.
+        if (github)
+        {
+            await dort("self.__klick=[];const a=self.__ionEreignis;self.__ionEreignis=(n,d)=>{if(n==='hintergrund.klick')__klick.push(d);a?.(n,d)}");
+            var haupt = schirme.First(p => p.Schirm.Haupt).Schirm.Ganz;
+            int kx = (int)(haupt.X + haupt.B / 2), ky = (int)(haupt.Y + haupt.H / 2);
+            await new Hand(() => { }).Klicke(new(kx, ky), Steuern.Klick.Einfach);
+            await Task.Delay(700);
+            Punkt("Ein echter Klick auf den freien Schreibtisch kommt auf der Seite an", (await dort("return __klick.length")).Sum(w => w.Zahl ?? 0) == 1, string.Join(" · ", (await dort("return __klick")).Select(w => w.Json())), streng: false);
+        }
+        if (schirm) { using var b = Schirmfoto(); Lege("schirm-hintergrund-anzeigen", b); }
 
         // Eine Farbe je Bildschirm, damit man auf dem Foto zählen kann. Dazu merken, was ankommt.
         await dort("self.__post=[];const a=self.__ionEreignis;self.__ionEreignis=(n,d)=>{__post.push([n,d]);a?.(n,d)};const e=document.createElement('div');e.id='farbprobe';e.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgb(200,30,160)';(document.querySelector('dialog[open]')||document.body).append(e)");

@@ -25,8 +25,9 @@ Bei „Smart App Control“ (Windows 11, neu aufgesetzte Rechner) sperrt Windows
 - **Denken:** über das Claude Code, das auf dem PC angemeldet ist, oder einen eigenen API-Schlüssel. Der Schlüssel liegt mit DPAPI verschlüsselt auf dem PC und kommt nie in die Seite.
 - **Programme und Dateien:** „Öffne den Editor“, „Fenster nach links“, „Räum die Downloads auf“. Beim Ordnen zeigt L.E.O. erst, was wohin käme. Gelöscht wird nie, höchstens nach einem Ja in den Papierkorb gelegt.
 - **Bildschirm bedienen:** Vor dem ersten Mal fragt L.E.O. selbst um Erlaubnis, weil Windows das nicht tut. Esc, eine eigene Mausbewegung oder irgendeine Taste hält sofort an. Kaufen, bezahlen, Kennwörter, Bank- und Kennwortprogramme, Eingabeaufforderung und Systemabfragen fasst es nie an.
-- **Musik:** steuert, was gerade spielt. Ein bestimmtes Lied öffnet es in Spotify.
-- **Lebendiger Hintergrund:** Auf jedem Bildschirm läuft hinter den Symbolen ein eigenes Motiv. Er kommt nach der Anmeldung als Erstes. Es gibt fünf (Hologramm, Seide, Erde, Gebirge, Glas), der Hauptbildschirm bekommt das erste, ein Lichtstrom läuft über alle durch. Wechseln und ausschalten: Einstellungen, „Wechsle den Hintergrund“, „Hintergrund aus“ oder Infobereich. Ihr eigenes Hintergrundbild ändert L.E.O. nicht, es ist gleich wieder zu sehen, auch wenn Sie L.E.O. beenden. Unter einem Vollbild, bei gesperrtem PC und im Stromsparmodus steht er still.
+- **Musik:** steuert, was gerade spielt. „Bei welcher Minute ist das Lied?“, „Spring zu Minute 2“. Ein bestimmtes Lied öffnet es in Spotify.
+- **Auslastung:** „Wie ausgelastet ist mein PC?“, „Was braucht am meisten Leistung?“, „Wie viel Arbeitsspeicher ist frei?“
+- **Lebendiger Hintergrund:** Hinter den Symbolen läuft auf dem Hauptbildschirm L.E.O. selbst, auf jedem weiteren ein eigenes Motiv. Links und rechts stehen je mindestens vier Anzeigen: Uhr, Wetter, Termine, Aufgaben, Speicher, Grafik, Netz und mehr. Der zweite Bildschirm zeigt die Musik mit Cover, laufender Minute und Knöpfen, dazu Prozessor, Kerne und Programme. Er kommt nach der Anmeldung als Erstes. Es gibt fünf (Hologramm, Seide, Erde, Gebirge, Glas), der Hauptbildschirm behält das Hologramm, ein Lichtstrom läuft über alle durch. Die Knöpfe der Musik sind anklickbar, wo weder Fenster noch Symbol darüberliegt. Umstellen: „Musik auf Bildschirm zwei“, „Zeig den Prozessor auf dem Hauptbildschirm“, „Tausch die Bildschirme“, „Nimm den Mond vom Hintergrund“, „Anzeigen aus“. Wechseln und ausschalten: Einstellungen, „Wechsle den Hintergrund“, „Hintergrund aus“ oder Infobereich. Ihr eigenes Hintergrundbild ändert L.E.O. nicht, es ist gleich wieder zu sehen, auch wenn Sie L.E.O. beenden. Unter einem Vollbild, bei gesperrtem PC und im Stromsparmodus steht er still.
 - **WhatsApp:** öffnet den Chat mit fertigem Text und schickt nach Ihrem Ja ab, wenn das Bedienen erlaubt ist. Sonst drücken Sie dort selbst auf Senden. „Gesendet“ sagt L.E.O. nur, wenn es den Text im Verlauf wiederfindet.
 
 ## Was auf dem PC nicht geht
@@ -34,6 +35,8 @@ Bei „Smart App Control“ (Windows 11, neu aufgesetzte Rechner) sperrt Windows
 - SMS, FaceTime und Auflegen. Anrufe gehen an den Smartphone-Link, dort bestätigen Sie sie.
 - Kalender, Kontakte und Mails des PCs lesen. L.E.O. führt eigene Termine und Kontakte, Mails öffnet es als Entwurf im Mailprogramm.
 - Licht und Geräte. Kurzbefehle gibt es unter Windows nicht.
+- Temperaturen und Lüfter. Windows nennt sie ohne Zusatzprogramm nicht, deshalb stehen sie auch nicht auf dem Hintergrund.
+- Die Warteschlange von Spotify auf dem Hintergrund. Die Mediensteuerung von Windows kennt nur das laufende Lied.
 - Andere Sprachen als Deutsch verstehen.
 - Programme bedienen, die mit Administratorrechten laufen, und die Sicherheitsabfrage von Windows.
 

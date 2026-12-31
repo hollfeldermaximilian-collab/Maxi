@@ -9,10 +9,10 @@ hier = pathlib.Path(__file__).parent
 lies = lambda p: (hier / p).read_text(encoding='utf-8')
 js = '\n'.join(p.read_text(encoding='utf-8').strip() for p in sorted((hier / 'js').glob('*.js')))
 assert '</script' not in js.lower()
-# Der lebendige Hintergrund (wand.js) laeuft ohne die uebrige Seite und braucht nur die Umrisse der Laender. Darum stehen beide in einem eigenen Teil davor.
+# Der lebendige Hintergrund (wand.js, die Anzeigen darauf in wandfelder.js) laeuft ohne die uebrige Seite und braucht nur die Umrisse der Laender. Darum stehen beide in einem eigenen Teil davor.
 land = next(z for z in js.split('\n') if z.startswith('const LANDBOGEN='))
 js = js.replace(land + '\n', '', 1)
-wand = land + '\n' + lies('wand.js').strip()
+wand = land + '\n' + lies('wand.js').strip() + '\n' + lies('wandfelder.js').strip()
 # Grenzen, Fluesse, Staedte: grosser Textblock am Ende der Seite, gelesen wird er erst, wenn eine Karte ihn braucht (js/16-karten.js).
 karten = lies('karten/daten.json').strip()
 assert '</' not in karten and '<!--' not in karten

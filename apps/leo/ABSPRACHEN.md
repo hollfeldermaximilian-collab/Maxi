@@ -192,7 +192,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | telefon.auflegen (Mac) | `{}` | `{stand:'beendet'\|'offen'}` |
 | mail.lesen | `{ungelesen?,suche?,anzahl?}` | `[{id,von,betreff,zeit,auszug,ungelesen}]` |
 | mail.senden | `{an,betreff,text}` | `{stand}` |
-| musik.tu, musik.stand | `{aktion,suche?,wert?}` | `{titel,von,laeuft,lautstaerke}` |
+| musik.tu, musik.stand | `{aktion,suche?,wert?}` | `{titel,von,laeuft,lautstaerke}`, auf dem PC dazu `stelle` und `dauer` in Sekunden, wenn der Spieler sie nennt. `aktion:'stelle'` mit `wert` in Sekunden springt dorthin (PC) |
 | bildschirm.sehen | | `{bild:dataURL,programm,titel}` |
 | bildschirm.vorne | | `{programm,titel}` |
 | programm.oeffnen, datei.suchen, datei.oeffnen, adresse.oeffnen | `{name\|frage\|pfad\|url}` | `{…}` |
@@ -217,9 +217,10 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | ohr.modus | `{modus:'stumm'\|'bereit'\|'offen'}` | `{modus}` |
 | ohr.paket | `{sprache?, laden?}`, `laden` nur nach einem Ja des Nutzers | `{stand:'da'\|'fehlt'\|'laedt'\|'keins'}`, Sprachpaket von Apple |
 | stimme.liste | | `{stimmen, art, sprachen}`, `sprachen` sind alle, die das Gerät sprechen kann |
-| wetter.lesen | `{ort?}` | `{ort, region?, breite, laenge, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}`, Breite und Länge auf zwei Stellen; ohne `ort` der Standort des Geräts; `region` nur bei mehreren Orten gleichen Namens |
+| wetter.lesen | `{ort?}` | `{ort, region?, breite, laenge, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}`, auf dem PC dazu `stunden:[{zeit,grad,regen}]` für den nächsten Tag; Breite und Länge auf zwei Stellen; ohne `ort` der Standort des Geräts; `region` nur bei mehreren Orten gleichen Namens |
 | ort.lesen | | `{ort, breite, laenge, text, karte}`, wo das Gerät ist, auf zwei Stellen; ohne Freigabe `nicht_da` |
 | anmeldung.start | `{an?}` | `{an}`, Start mit dem Rechner, Vorgabe an |
+| rechner.stand (PC) | | `{cpu, kerne:[…], takt?, name, ram:{voll,ganz}, gpu?:{prozent,name,voll?,ganz?}, netz?:{rein,raus,wie}, platte?:{liest,schreibt}, laufwerke:[{name,frei,ganz}], akku?:{prozent,laedt,rest?}, laeuft, prozesse:{zahl,faeden}, programme:[{name,cpu,ram}], grosse:[…]}`. Anteile in Prozent, Größen in Bytes (je Sekunde), `takt` in GHz, `laeuft` in Sekunden. Was Windows nicht nennt, fehlt; Temperaturen gibt es nicht |
 | hintergrund.stand (PC) | | `{an, zeigt, grund?, schirme:[{nr, name, breite, hoehe, haupt}]}`. `zeigt` ist die Zahl der Bildschirme, auf denen er wirklich hängt, `grund` sagt, warum es keiner ist |
 | hintergrund.setze (PC) | `{an}` | wie `hintergrund.stand`; bleibt gespeichert, Vorgabe an. Fehler mit Satz, wenn er nicht erscheint |
 | hintergrund.sag (PC) | beliebiges Objekt | `{}`, geht an alle Hintergrundfenster |
@@ -231,10 +232,20 @@ Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grun
 
 In der Seite sagt `RECHNER` „PC“ oder „Mac“, und `WIN` ist auf dem PC wahr. Neue Texte, die Menüleiste, Dock, Kurzbefehle, FaceTime oder SMS nennen, brauchen deshalb eine zweite Fassung; `test/pc.js` sucht danach und liest die Liste der Aufrufe aus dem Quelltext der App.
 
-**Hintergrund auf dem PC.** Je Bildschirm läuft die Seite noch einmal, mit `?hintergrund=<Nummer ab 0>&von=<Anzahl>&haupt=<0|1>`, gezählt von links nach rechts, dann von oben nach unten. Dort ist sie stumm, bekommt weder Maus noch Tastatur, und `kann` enthält nur `hintergrund.bereit` (`{nr, von, name, breite, hoehe, haupt, ruhe}`). `localStorage` ist dasselbe wie in der Hauptseite. Zwei Ereignisse kommen an:
+**Hintergrund auf dem PC.** Je Bildschirm läuft die Seite noch einmal, mit `?hintergrund=<Nummer ab 0>&von=<Anzahl>&haupt=<0|1>&bei=<Nummer des Hauptbildschirms>`, gezählt von links nach rechts, dann von oben nach unten. Wechselt der Hauptbildschirm oder wird einer abgezogen, bauen sich alle neu auf, und L.E.O. zieht mit um: Es steht immer genau einmal da, auf dem Hauptbildschirm. Dort ist die Seite stumm, bekommt weder Maus noch Tastatur, und `kann` enthält nur diese drei:
 
-- `hintergrund.sag`: was die Hauptseite geschickt hat. Ein neues Fenster bekommt zuerst den letzten Stand je Art. Dieselbe Art sind Nachrichten mit denselben Feldern und demselben `art`.
+- `hintergrund.bereit`: `{nr, von, name, breite, hoehe, haupt, ruhe, rand:{l,o,r,u}, symbole:[[x,y,b,h]]}`, Taskleiste und Schreibtischsymbole in den Maßen der Seite.
+- `hintergrund.will {rechner, klang, maus, musik}`: was sie gerade zeigt. Nur das misst und meldet die App, und nur, solange der Bildschirm zu sehen ist.
+- `hintergrund.musik {aktion, wert?}`: nur `pause`, `weiter`, `naechstes`, `vorheriges`, `stelle`.
+
+`localStorage` ist dasselbe wie in der Hauptseite. Diese Ereignisse kommen an:
+
+- `hintergrund.sag`: was die Hauptseite geschickt hat (`art:'leo'` Zustand, `'plan'` Termine, Aufgaben, Timer und Sonne, `'wetter'`), dazu unmittelbar aus der App `'rechner'` (jede Sekunde), `'musik'`, `'cover'` und `'klang'` (Pegel). Ein neues Fenster bekommt zuerst den letzten Stand je Art. Dieselbe Art sind Nachrichten mit denselben Feldern und demselben `art`.
 - `hintergrund.ruhe {ruhe}`: Ein maximiertes Fenster oder ein Vollbild verdeckt den Bildschirm, der PC ist gesperrt, der Bildschirm ist aus oder der Stromsparmodus läuft. Dann keine Bewegung mehr, das letzte Bild bleibt stehen, denn im Sparmodus sieht man es. Ist gar nichts zu sehen, hält die App die Seite eine halbe Sekunde später ganz an; Verpasstes kommt danach je Art einmal nach.
+- `hintergrund.symbole {felder}`: Die Symbole auf dem Schreibtisch liegen jetzt anders. Die Anzeigen weichen ihnen aus.
+- `hintergrund.maus {x,y}` oder `{}`, `hintergrund.klick {x,y}`: die Maus über freiem Schreibtisch. Windows gibt dem Hintergrund selbst keine Klicks; die App liest die Mauslage mit und prüft, dass an der Stelle weder Fenster noch Symbol liegt. Sie schluckt nichts: Symbole, Doppelklick und Auswahlrahmen gehen wie immer.
+
+**Anzeigen darauf** (`quelle/wandfelder.js`). Je Bildschirm links und rechts mindestens vier, nie dieselbe zweimal. Eine Anzeige ohne echte Werte fehlt, dafür rückt die nächste nach. Ab zwei Bildschirmen stehen Musik und Prozessor auf dem zweiten. Umgestellt wird in `ion.wandfelder`: `{an, wo:{feld:Bildschirm|'alle'}, aus:[feld], tausch}`, Bildschirm 0 ist der Hauptbildschirm. Eine neue Anzeige: ein Eintrag in `F` und ihr Name in den Plänen `PLAN`, dazu das Wort in `FELD` (`29-rechner.js`).
 
 Einträge aller Listen tragen `id` und `geaendert` (Millisekunden); Gelöschtes bleibt 90 Tage als `{id, weg:true, geaendert}` stehen, damit eine eingelesene Sicherung es nicht zurückholt. Die Ablage der App schreibt `weg` nur über `ablage.loesche`; `00-huelle` übersetzt ein `set` mit `weg:true` dorthin.
 

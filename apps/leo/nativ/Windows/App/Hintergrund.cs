@@ -12,9 +12,15 @@ internal sealed class Hintergrund : IDisposable
 {
     private const string merker = "hintergrund";
     private Werk? werk;
+    private Bedarf bedarf = Bedarf.Nichts;
+    private Action<Bedarf> beiBedarf = static _ => { };
+    private readonly Huelle huelle;
+    /// <summary>Was ein Knopf auf dem Hintergrund auslösen darf, mehr nicht.</summary>
+    private static readonly HashSet<string> erlaubt = ["pause", "weiter", "naechstes", "vorheriges", "stelle"];
 
     public Hintergrund(Huelle h)
     {
+        huelle = h;
         h.Biete("hintergrund", _ => Stand());
         h.Biete("hintergrund.stand", _ => Stand());
         h.Biete("hintergrund.setze", async a => { await Stelle(a["an"].Ja ?? true); return Stand(); });
@@ -25,8 +31,28 @@ internal sealed class Hintergrund : IDisposable
     public static bool An => Orte.Merker.Ja(merker, true);
     private Wert Stand() => Wert.O(("an", An), ("zeigt", werk?.Haengt ?? 0), ("grund", werk?.Grund), ("schirme", Wert.Liste(Wand.Ordne(Win32.Bildschirme()).Select(p => p.Stand))));
 
+    /// <summary>Was auf dem Hintergrund steht, kommt von hier: die Werte des Rechners und die Musik. Beide arbeiten nur, solange es jemand sieht.</summary>
+    public void Verbinde(Rechnerdienst rechner, Musikdienst musik)
+    {
+        rechner.BeiStand = Sag;
+        musik.BeiWand = Sag;
+        beiBedarf = b => { rechner.Stelle(b.Rechner); musik.Stelle(b.Musik, b.Klang); };
+        beiBedarf(bedarf);
+    }
+    private void Sag(Wert d) => werk?.Sag(d);
+    private void Bedarfe(Bedarf b) => huelle.Hauptfaden(() => { if (b == bedarf) return; bedarf = b; beiBedarf(b); });
+    /// <summary>Ein Knopf auf dem Hintergrund. Er darf nur, was in <see cref="erlaubt"/> steht, und geht denselben Weg wie ein gesprochener Wunsch.</summary>
+    private Task<Wert> Musik(Wert a)
+    {
+        var was = a.Pflicht("aktion", "was ich tun soll");
+        if (!erlaubt.Contains(was)) throw LeoFehler.NichtErlaubt("Das geht vom Hintergrund aus nicht.");
+        var z = new TaskCompletionSource<Wert>(TaskCreationOptions.RunContinuationsAsynchronously);
+        huelle.Hauptfaden(async () => { try { z.SetResult(await huelle.Tu("musik.tu", Wert.O(("aktion", was), ("wert", a["wert"])))); } catch (Exception e) { z.SetException(e); } });
+        return z.Task;
+    }
+
     /// <summary>Beim Start der App, ohne auf etwas zu warten.</summary>
-    public void Beginne() { if (An) werk ??= Werk.Beginne(); }
+    public void Beginne() { if (An) werk ??= Werk.Beginne(this); }
     /// <summary>Schaltet um und sagt es, wenn der Hintergrund nicht erscheint.</summary>
     public async Task Stelle(bool an)
     {
@@ -36,7 +62,7 @@ internal sealed class Hintergrund : IDisposable
         for (var u = Stopwatch.StartNew(); werk is { Haengt: 0 } w; await Task.Delay(100))
             if (u.Elapsed.TotalSeconds > (w.Grund is null ? 20 : 3)) throw LeoFehler.Fehler(w.Grund ?? "Der Hintergrund braucht ungewöhnlich lange. Er erscheint, sobald der Schreibtisch bereit ist.");
     }
-    public void Dispose() { werk?.Ende(); werk = null; }
+    public void Dispose() { werk?.Ende(); werk = null; bedarf = Bedarf.Nichts; beiBedarf(bedarf); }
 #if PRUEFUNG
     public Task<T> Drin<T>(Func<IReadOnlyList<Tafel>, Task<T>> f) => werk!.Drin(f);
 #endif
@@ -85,7 +111,10 @@ internal sealed class Hintergrund : IDisposable
         private Thread faden = null!;
         private SynchronizationContext takt = null!;
         private System.Windows.Forms.Timer uhr = null!, bald = null!;
+        private readonly Hintergrund chef;
         private CoreWebView2Environment? umgebung;
+        private Wandmaus? maus;
+        private DateTime symbolZeit;
         private Traeger? traeger;
         private List<Bildflaeche> schirme = [];
         private bool dabei, nochmal, neu, zu, gesperrt, dunkel;
@@ -98,9 +127,10 @@ internal sealed class Hintergrund : IDisposable
         /// <summary>Warum nichts zu sehen ist.</summary>
         public string? Grund => grund;
 
-        public static Werk Beginne()
+        private Werk(Hintergrund c) => chef = c;
+        public static Werk Beginne(Hintergrund c)
         {
-            var w = new Werk();
+            var w = new Werk(c);
             w.faden = new(w.Laufe) { IsBackground = true, Name = "Hintergrund" };
             w.faden.SetApartmentState(ApartmentState.STA);
             w.faden.Start();
@@ -139,6 +169,7 @@ internal sealed class Hintergrund : IDisposable
                 strom = Win32.RegisterPowerSettingNotification(Handle, anzeige, 0);
                 haken.Add(Win32.SetWinEventHook(3, 3, 0, ruf, 0, 0, 0));
                 haken.Add(Win32.SetWinEventHook(0x16, 0x17, 0, ruf, 0, 0, 0));
+                maus = new(Handle, (x, y) => tafeln.Find(t => t.Regel.Sichtbar && t.Will.Maus && x >= t.Platz.Schirm.Ganz.X && x < t.Platz.Schirm.Ganz.Rechts && y >= t.Platz.Schirm.Ganz.Y && y < t.Platz.Schirm.Ganz.Unten));
                 uhr = new() { Interval = 1000 };
                 uhr.Tick += (_, _) => Sieh();
                 bald = new();
@@ -149,6 +180,7 @@ internal sealed class Hintergrund : IDisposable
             }
             catch (Exception e) { Protokoll.Fehler("Hintergrund", e); grund = "Der Hintergrund ließ sich nicht starten."; }
             zu = true;
+            maus?.Dispose();
             uhr?.Dispose();
             bald?.Dispose();
             foreach (var h in haken) Win32.UnhookWinEvent(h);
@@ -160,7 +192,8 @@ internal sealed class Hintergrund : IDisposable
 
         protected override unsafe void WndProc(ref Message m)
         {
-            if (m.Msg == 0x7E) Bald(600);
+            if (m.Msg == 0xFF) maus?.Nimm(m.LParam);
+            else if (m.Msg == 0x7E) Bald(600);
             // Der Explorer ist neu gestartet, die alten Fenster gingen mit ihm unter.
             else if (m.Msg == (int)taskleisteNeu) { neu = true; Bald(1000); }
             else if (m.Msg == 0x2B1 && (int)m.WParam is 7 or 8) { gesperrt = (int)m.WParam == 7; if (!dabei) Ruhe(); }
@@ -203,7 +236,7 @@ internal sealed class Hintergrund : IDisposable
             for (var i = 0; i < plan.Count && !zu; i++)
             {
                 if (i < tafeln.Count) { tafeln[i].Rueck(plan[i], tr.Lage); continue; }
-                var t = new Tafel(tr, plan[i], takt);
+                var t = new Tafel(tr, plan[i], takt, chef.Musik, () => { symbolZeit = default; if (!dabei) Ruhe(); });
                 tafeln.Add(t);
                 await t.Baue(umgebung, letzte.Alle);
             }
@@ -218,6 +251,14 @@ internal sealed class Hintergrund : IDisposable
             bool unsichtbar = gesperrt || dunkel, sparsam = Win32.Sparsam;
             var fenster = unsichtbar ? [] : Davor();
             foreach (var t in tafeln) { var (ruhe, schlaf) = t.Regel.Pruefe(Wand.Verdeckt(t.Platz.Schirm, fenster), unsichtbar, sparsam, DateTime.UtcNow); t.Stelle(ruhe, schlaf); }
+            var b = tafeln.Where(t => t.Regel.Sichtbar).Aggregate(Bedarf.Nichts, (b, t) => b.Und(t.Will));
+            maus?.Stelle(b.Maus);
+            chef.Bedarfe(b);
+            // Die Anzeigen weichen den Symbolen aus. Die wandern selten, darum genügt ein Blick ab und zu.
+            if (b == Bedarf.Nichts || DateTime.UtcNow - symbolZeit < TimeSpan.FromSeconds(12)) return;
+            symbolZeit = DateTime.UtcNow;
+            var symbole = Wandmaus.Symbole();
+            foreach (var t in tafeln) t.Weiche(symbole);
         }
         /// <summary>Alle Fenster, die etwas verdecken können. Überlagerungen, durch die man klickt, und Werkzeugfenster zählen nicht.</summary>
         private static List<Feld> Davor()
@@ -231,7 +272,7 @@ internal sealed class Hintergrund : IDisposable
             return l;
         }
 
-        private void Leere() { haengt = 0; foreach (var t in tafeln) t.Schliesse(); tafeln.Clear(); }
+        private void Leere() { haengt = 0; foreach (var t in tafeln) t.Schliesse(); tafeln.Clear(); maus?.Stelle(false); chef.Bedarfe(Bedarf.Nichts); symbolZeit = default; }
         /// <summary>Schließt alles und lässt den Schreibtisch sein eigenes Bild neu zeichnen.</summary>
         private void Raeume()
         {
@@ -255,6 +296,9 @@ internal sealed class Hintergrund : IDisposable
         private Feld lage;
         private int stuerze;
         private bool zu;
+        private Wert symbole;
+        /// <summary>Was die Anzeigen auf diesem Bildschirm brauchen.</summary>
+        public Bedarf Will { get; private set; } = Bedarf.Nichts;
         public Wandplatz Platz { get; private set; }
         public Wandruhe Regel { get; } = new();
         public bool Ruht { get; private set; }
@@ -262,15 +306,18 @@ internal sealed class Hintergrund : IDisposable
         public bool Schlaeft { get; private set; }
         public bool Lebt => Handle != 0 && Win32.IsWindow(Handle);
 
-        public Tafel(Traeger t, Wandplatz p, SynchronizationContext takt)
+        /// <param name="musik">ein Knopf für die Musik</param><param name="neuerBedarf">Die Seite braucht jetzt anderes als vorher.</param>
+        public Tafel(Traeger t, Wandplatz p, SynchronizationContext takt, Func<Wert, Task<Wert>> musik, Action neuerBedarf)
         {
             (traeger, Platz, this.takt) = (t, p, takt);
             lage = Wand.Darin(p.Schirm.Ganz, t.Lage);
-            // Kind, beschneidet Nachbarn, nimmt weder Maus noch Tastatur. Im durchsichtigen Schreibtisch ab 24H2 braucht es eine eigene Zeichenfläche (geschichtet).
+            // Kind, beschneidet Nachbarn, nimmt weder Maus noch Tastatur (siehe Wandmaus). Im durchsichtigen Schreibtisch ab 24H2 braucht es eine eigene Zeichenfläche (geschichtet).
             CreateHandle(new() { Parent = t.F, X = (int)lage.X, Y = (int)lage.Y, Width = (int)lage.B, Height = (int)lage.H, Style = 0x40000000 | 0x04000000 | 0x02000000 | 0x08000000, ExStyle = 0x08000000 | 0x4 | (t.Symbole != 0 ? 0x80000 : 0) });
             if (t.Symbole != 0) Win32.SetLayeredWindowAttributes(Handle, 0, 255, 2);
             huelle.Hauptfaden = f => takt.Post(_ => { if (!zu) f(); }, null);
-            huelle.Biete("hintergrund.bereit", _ => Platz.Stand.Mit("von", Platz.Von).Mit("ruhe", Ruht));
+            huelle.Biete("hintergrund.bereit", _ => Platz.Stand.Mit("von", Platz.Von).Mit("ruhe", Ruht).Mit("rand", Platz.Rand).Mit("symbole", symbole));
+            huelle.Biete("hintergrund.will", a => { Will = Bedarf.Aus(a); neuerBedarf(); return Wert.Leer; });
+            huelle.Biete("hintergrund.musik", musik);
             bruecke = new(huelle, t => Versuche(() => regler?.CoreWebView2.PostWebMessageAsJson(t)));
         }
 
@@ -303,6 +350,7 @@ internal sealed class Hintergrund : IDisposable
         private void Lade(IReadOnlyList<Wert> letzte) => Versuche(() =>
         {
             bruecke.Neu();
+            Will = Bedarf.Nichts;
             foreach (var d in letzte) huelle.Melde("hintergrund.sag", d);
             if (Ruht) huelle.Melde("hintergrund.ruhe", Wert.O(("ruhe", true)));
             regler?.CoreWebView2.Navigate(Seitenlader.Start + Platz.Frage);
@@ -325,6 +373,15 @@ internal sealed class Hintergrund : IDisposable
         }
         private void Passe() => Versuche(() => { if (regler is not { } r) return; r.RasterizationScale = Platz.Schirm.Mal; r.Bounds = new(0, 0, (int)lage.B, (int)lage.H); });
 
+        /// <summary>Etwas nur für diesen Bildschirm. Schläft er, ist es verfallen.</summary>
+        public void Melde(string was, Wert d) { if (!Schlaeft && !zu) huelle.Melde(was, d); }
+        public void Weiche(IEnumerable<Feld> alle)
+        {
+            var s = Platz.Symbole(alle);
+            if (s == symbole) return;
+            symbole = s;
+            Melde("hintergrund.symbole", Wert.O(("felder", s)));
+        }
         public void Sag(Wert d) { if (Schlaeft) verpasst.Merke(d); else huelle.Melde("hintergrund.sag", d); }
         public void Stelle(bool ruhe, bool schlaf)
         {
