@@ -52,10 +52,10 @@ const stauLos=s=>{if(s)s.ende!=null?s.M.ende(s.ende):s.setz!=null&&s.M.setz(s.se
 
 /* Ein Wortwechsel: erst das Bordwissen, dann Claude. o.f: eigener Weg statt Bordwissen, o.direkt: gleich zu Claude, o.einwurf: Damit wurde Leo unterbrochen. */
 async function frage(text,o={}){const wie=String(text||'').trim();text=nameRein(wie);const bild=bildDatei;if(!text&&!bild)return;if(telefonat&&!bild&&!o.f)return telefonat.gehoert(text);if(dolmetsch&&!bild&&!o.f&&!o.direkt&&!/^\s*\/|^(?:notruf|112)[.!]?$/i.test(text))return uebertrage(text);if(!bild&&!dialog&&!o.f&&!mitschrift)text=versprecher(text);
- if(getippt)einmal=0;wechsel();const n=nr;bildDatei=null;$('foto').classList.remove('an');befehlDazu=null;const pdf=istPdf(bild);text=text||(pdf?`Dokument „${String(bild.name||'PDF').replace(/\.pdf$/i,'')}“`:'Was ist auf diesem Bild zu sehen?');
+ if(getippt)einmal=0;wechsel();const n=nr;bildDatei=null;$('foto').classList.remove('an');befehlDazu=null;const pdf=istPapier(bild);text=text||(pdf?`Dokument „${String(bild.name||'PDF').replace(/\.(?:pdf|docx|xlsx|xlsm|csv|tsv)$/i,'')}“`:'Was ist auf diesem Bild zu sehen?');
  const d0=dialog,buehne=[...$('log').childNodes],k0=buehne.filter(k=>k.classList?.contains('karte')),t0=$('tat').firstChild,L=neueBitte(text,{zurueck:[buehne,zug,t0]});uhrAnzeige=null;neuerZug(text&&nameRein(wie)===text?wie:text,bild&&!pdf&&URL.createObjectURL(bild));funde=[];offenerRest='';
  const M=strom=mundFuer(n,zug.u),da=()=>n===nr;let P=null;const aufraeumen=()=>{const bleibt=dialog&&dialog===d0;if($('tat').firstChild===t0&&t0){if(bleibt){if(!$('log').querySelector('.karte'))$('log').append(...k0)}else tat()}};
- try{if(bild){if(!sample)return await denke(n,text,M,null,'',text);satzJetzt=text;fremdGelesen();P=await papierVon(bild);if(!da())return;aufraeumen();if(P.foto)fotoKnopf();if(P.satz)return await liefere(n,text,P.satz,M);papier=P}
+ try{if(bild){if(!sample&&!TABELLE.ist(bild))return await denke(n,text,M,null,'',text);satzJetzt=text;fremdGelesen();P=await papierVon(bild);if(!da())return;aufraeumen();if(P.foto)fotoKnopf();if(P.satz)return await liefere(n,text,P.satz,M);papier=P}
   let r=bild||o.direkt?null:(o.f||(()=>bord(text)))();if(r?.then){if(B.z!=='denkt')setz('denkt');L.bord=true;try{r=await r}finally{L.bord=false}}
   /* überholt: Was noch gewirkt hat, wird leise gemeldet */
   if(!da()){const t=typeof r==='string'?r:r?.text;if(t&&!istFrage(text+' '))toast(t);return}
