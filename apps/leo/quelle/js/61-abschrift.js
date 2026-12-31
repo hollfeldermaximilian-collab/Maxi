@@ -16,9 +16,9 @@ const ABSCHRIFT=(()=>{const HZ=16e3,TON=/\.(?:mp3|m4a|m4b|aac|wav|ogg|oga|opus|f
   /* Kein Abschnitt beginnt vor dem Ende des vorigen */for(let i=1;i<L.length;i++)L[i].ab=Math.max(L[i].ab,L[i-1].bis);return L}
  const pack=x=>{const y=new Int16Array(x.length);for(let i=0;i<x.length;i++)y[i]=Math.max(-1,Math.min(1,x[i]))*32767;return in64(new Blob([y]))};
 
- /* ---- Abschreiben ---- weiter(bei) sagt mit false, dass Schluss ist */
+ /* ---- Abschreiben ---- weiter(bei) sagt mit false, dass Schluss ist. Scheitert ein Stück, bleibt das bisher Verstandene: eine Lücke, beim zweiten Mal hintereinander gilt der ganze Rest als Lücke. */
  async function schreibe(x,weiter){const S=schnitte(x),T=[];/* leise Aufnahmen anheben, höchstens achtfach */let g=0;for(const s of S)for(let i=s.ab;i<s.bis;i+=7)g=Math.max(g,Math.abs(x[i]));const v=g>0?Math.min(8,Math.max(1,.5/g)):1;
-  for(const s of S){if(weiter(s.ab/HZ)===false)return null;const t=x.slice(s.ab,s.bis);if(v>1.05)for(let i=0;i<t.length;i++)t[i]*=v;const r=await huelle.tu('ohr.abschrift',{ton:await pack(t),sprache:'de-DE'}),w=String(r.text||'').replace(/\s+/g,' ').trim();T.push({von:s.ab/HZ,bis:s.bis/HZ,text:w,unklar:!w||r.sicher>0&&r.sicher<.45})}return T}
+  for(const s of S){if(weiter(s.ab/HZ)===false)return null;const t=x.slice(s.ab,s.bis);if(v>1.05)for(let i=0;i<t.length;i++)t[i]*=v;let r;const ton=await pack(t);try{r=await huelle.tu('ohr.abschrift',{ton,sprache:'de-DE'})}catch(e){if(!T.some(a=>a.text))throw e;const l=T[T.length-1];if(l.aus){l.bis=S[S.length-1].bis/HZ;return T}r={aus:1}}const w=String(r.text||'').replace(/\s+/g,' ').trim();T.push({von:s.ab/HZ,bis:s.bis/HZ,text:w,unklar:!w||r.sicher>0&&r.sicher<.45,...(r.aus?{aus:1}:{})})}return T}
  const glatt1=t=>t.text+(/[.!?…:,]$/.test(t.text)?'':'.'),luecke=t=>`[nicht verstanden, ${zeit(t.von)} bis ${zeit(t.bis)}]`,alles=()=>A.teile.map(t=>t.text?glatt1(t):luecke(t)).join(' '),mitZeit=()=>A.teile.map(t=>`${zeit(t.von)}  ${t.text?glatt1(t)+(t.unklar?' [undeutlich]':''):luecke(t)}`).join('\n');
  const kopf=()=>`Abschrift von ${A.name}\nLänge ${zeit(A.dauer)}, abgeschrieben am ${new Date(A.zeit).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'})}\nVon L.E.O. gehört, nicht von Hand geprüft.\n\n`;
  /* Untertitel: höchstens zwei Zeilen zu 42 Zeichen. Innerhalb eines Abschnitts nach Textlänge verteilt. */

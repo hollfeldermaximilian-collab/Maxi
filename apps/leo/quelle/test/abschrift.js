@@ -1,5 +1,5 @@
 /* Aufnahmen abschreiben. Der Ton wird hier erzeugt, alles darin ist erfunden.   node abschrift.js <schneiden|kurz|lang|danach|mail|saetze|seite> [-v] */
-/* Teile: schneiden kurz lang danach mail saetze seite */
+/* Teile: ausfall schneiden kurz lang danach mail saetze seite */
 process.env.TZ = 'Europe/Berlin';
 const { chromium } = require('playwright'), attrappe = require('./attrappe.js'), teil = process.argv[2] || 'kurz', viel = process.argv.includes('-v'), seite = 'https://leo.pruef.example/';
 let gut = 0, schlecht = 0, b, p; const ok = (n, w, info = '') => { w ? gut++ : schlecht++; if (!w || viel) console.log(`${w ? 'ok' : 'XX'} ${n}${info === '' ? '' : '\n      ' + (typeof info === 'string' ? info : JSON.stringify(info))}`) };
@@ -37,6 +37,13 @@ const T = {
       await markiere(['a.mp3', 'b.mp3'], kurz(), ['Eins.', 'Zwei.']); a = await sag('Schreib die Aufnahme ab'); ok(`${h}: fragt bei zweien`, /Welche\?/.test(a), a); a = await sag('Die zweite'); ok(`${h}: nimmt die genannte`, /Eins\. Zwei/.test(a) && (await an(() => self.geholt.at(-1))) === 'b.mp3', a);
       await an(() => { huelleFehler['ohr.abschrift'] = 'nicht_da|Mein Gehör ist nicht da.' }); await markiere('memo.m4a', kurz()); a = await sag('Schreib die Aufnahme ab'); ok(`${h}: Fehler als Satz`, /Gehör ist nicht da/.test(a), a); ok(`${h}: keine Fehler`, !p.fehler.length, p.fehler)
     }
+  },
+  /* Das Gehör antwortet mittendrin nicht: Was schon verstanden ist, bleibt */
+  async ausfall() {
+    await neu('mac'); const ton = wav(Array.from({ length: 6 }, () => [[7, 1], [1, 0]]).flat()), mit = async (welche, w) => { await markiere(w, ton, ['Eins.', 'Zwei.', 'Drei.', 'Vier.', 'Fünf.', 'Sechs.']); await an(L => { self.__alt ??= __ionHuelle.tu; let i = 0; __ionHuelle.tu = async (n, a) => { if (n === 'ohr.abschrift' && L.includes(++i)) throw Error('fehler|Die Spracherkennung antwortet nicht.'); return __alt(n, a) } }, welche); const a = await sag('Schreib die Aufnahme ab'), T = await an(() => { const l = __ion.sieh('ABSCHRIFT').letzte; return (typeof l === 'function' ? l() : l)?.teile ?? null }); return [a, T] };
+    let [a, T] = await mit([3], 'eins.wav'); ok('ein Stück fehlt, der Rest steht da', T?.length === 6 && !T[2].text && T[3].text !== '' && /Eins\. Zwei\. … /.test(a) && /einer Stelle/.test(a), [a, T]);
+    [a, T] = await mit([3, 4, 5, 6], 'zwei.wav'); ok('fällt es aus, bleibt das Bisherige', T?.length === 3 && T[1].text === 'Zwei.' && !T[2].text && T[2].bis > 45 && /Eins\. Zwei\. …/.test(a), [a, T]);
+    [a, T] = await mit([1, 2, 3, 4, 5, 6], 'drei.wav'); ok('gar nichts gehört: sagt es', /antwortet nicht/.test(a), a); ok('keine Fehler', !p.fehler.length, p.fehler)
   },
   async lang() {
     await neu('windows'); const l = []; for (let i = 0; i < 22; i++)l.push([8, 1], [1, 0]); await markiere('interview.wav', wav(l), Array.from({ length: 30 }, (_, i) => `Satz ${i + 1}.`)); await an(() => { const t = __ionHuelle.tu; __ionHuelle.tu = async (n, a) => { if (n === 'ohr.abschrift') await new Promise(r => setTimeout(r, 250)); return t(n, a) } });

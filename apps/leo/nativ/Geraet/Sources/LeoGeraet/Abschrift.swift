@@ -7,7 +7,10 @@ import Speech
 enum Abschrift {
     /// Neben dem laufenden Zuhören ein eigener Erkenner, sonst käme das eine dem anderen ins Wort.
     private static var bereit: (sprache: String, erkenner: any Erkenner)?
-    private static var wartet: [Int: CheckedContinuation<String, Never>] = [:], nr = 0
+    private static var wartet: [Int: CheckedContinuation<String?, Never>] = [:], nr = 0
+    /// Ein Stück dauert höchstens 40 Sekunden und rechnet weit schneller. Kommt so lange nichts, kommt nichts mehr.
+    private static let geduld = Duration.seconds(45)
+    private static let stumm = LeoFehler.fehler("Die Spracherkennung von macOS antwortet gerade nicht. Versuch es in ein paar Minuten noch einmal.")
 
     static func melde(_ h: Huelle) {
         h.biete("ohr.abschrift") { a in
@@ -30,18 +33,24 @@ enum Abschrift {
             if let e = bereit?.erkenner {
                 nr += 1
                 let n = nr
-                return await withCheckedContinuation { f in
+                let t: String? = await withCheckedContinuation { f in
                     wartet[n] = f
                     e.beginne(n, ton)
                     e.ende()
-                    // Bleibt das Ergebnis ganz aus, ist dieses Stück eben leer. Die Seite kennzeichnet die Lücke.
-                    Task { try? await Task.sleep(for: .seconds(60)); nimm(n, "") }
+                    Task { try? await Task.sleep(for: geduld); nimm(n, nil) }
                 }
+                guard let t else {
+                    // Beim nächsten Stück ein frischer Erkenner.
+                    e.verwirf()
+                    bereit = nil
+                    throw stumm
+                }
+                return t
             }
         }
         return try await alt(ton, sprache)
     }
-    private static func nimm(_ n: Int, _ t: String) { wartet.removeValue(forKey: n)?.resume(returning: t) }
+    private static func nimm(_ n: Int, _ t: String?) { wartet.removeValue(forKey: n)?.resume(returning: t) }
 
     /// Die ältere Erkennung, nur wenn sie auf dem Gerät rechnet: Eine fremde Aufnahme geht nicht an Apple.
     private static func alt(_ ton: [Float], _ sprache: String) async throws -> String {
@@ -56,12 +65,15 @@ enum Abschrift {
         r.append(p)
         r.endAudio()
         let einmal = Einmal(e)
-        return await withCheckedContinuation { f in
+        let t: String? = await withCheckedContinuation { f in
             // Ein Fehler heißt hier meist nur: In diesem Stück spricht niemand.
-            e.recognitionTask(with: r) { @Sendable g, fehler in
+            let auftrag = e.recognitionTask(with: r) { @Sendable g, fehler in
                 if let g, g.isFinal { einmal.tu { f.resume(returning: g.bestTranscription.formattedString) } } else if fehler != nil { einmal.tu { f.resume(returning: "") } }
             }
+            Task { try? await Task.sleep(for: geduld); einmal.tu { auftrag.cancel(); f.resume(returning: nil) } }
         }
+        guard let t else { throw stumm }
+        return t
     }
     private final class Einmal: @unchecked Sendable {
         private let sperre = NSLock()

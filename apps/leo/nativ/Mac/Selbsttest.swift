@@ -4,6 +4,7 @@ import AVFoundation
 import LeoGeraet
 import LeoKern
 import PDFKit
+import Speech
 import WebKit
 
 /// Prüffassung der Mac-App: `Leo --selbsttest <Ordner> [--fotos] [--netz]`. Sie sieht nach, ob Seite, Brücke, Fenster und Stimme zusammenspielen,
@@ -310,7 +311,7 @@ enum Selbsttest {
         // Fragt macOS nach, antwortet hier niemand: nach einer Minute weiter.
         let ton = d[(a + 4)...].base64EncodedString(), los = Date()
         let text = await js("return await Promise.race([__ionHuelle.tu('ohr.abschrift',{ton:'\(ton)'}).then(r=>r.text,e=>'Fehler: '+e.message),new Promise(f=>setTimeout(()=>f('keine Antwort'),60000))])") as? String
-        punkt("Schreibt eine Aufnahme ab", text?.contains("Morgen") == true && text?.contains("Termin") == true, String(format: "%.1f s: ", -los.timeIntervalSinceNow) + (text ?? ""), streng: false)
+        punkt("Schreibt eine Aufnahme ab", text?.contains("Morgen") == true && text?.contains("Termin") == true, String(format: "%.1f s: ", -los.timeIntervalSinceNow) + (text ?? "") + (SFSpeechRecognizer.authorizationStatus() == .authorized ? "" : " (macOS fragt hier nach der Erlaubnis, und niemand antwortet)"), streng: false)
     }
     private static func pdf(_ text: String?) -> Data {
         let d = NSMutableData()
