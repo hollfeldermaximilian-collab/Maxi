@@ -30,6 +30,16 @@ public class SteuerProben
             Assert.Throws<LeoFehler>(() => Lies(w));
     }
 
+    /// <summary>Eine Handlung gilt nur für den Blick, auf dem sie beruht, und nur für das Fenster darunter.</summary>
+    [Fact] public void VorbedingungBlickUndFenster()
+    {
+        Assert.Null(Steuern.Ueberholt(7, 7, true, "Editor"));
+        Assert.Null(Steuern.Ueberholt(null, 7, true, "Editor"));
+        Assert.Contains("nicht mehr aktuell", Steuern.Ueberholt(6, 7, true, "Editor"));
+        Assert.Contains("nicht mehr aktuell", Steuern.Ueberholt(8, 7, true, "Editor"));
+        Assert.Contains("Editor", Steuern.Ueberholt(7, 7, false, "Editor"));
+        Assert.Contains("etwas anderes", Steuern.Ueberholt(7, 7, false, ""));
+    }
     [Fact] public void TastenAufDeutsch()
     {
         static Tastendruck? t(string s) => Tastendruck.Gesagt(s);

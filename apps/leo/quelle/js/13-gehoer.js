@@ -36,7 +36,7 @@ const geduld=(t,fertig)=>{t=t.trim().replace(/[.,!?]+$/,'');const n=t.split(/\s+
  if(einwurf){/* still ist er längst, hier geht es nur darum, ob noch etwas folgt */if(STOPP.test(t)||WARTE.test(t))return fertig?300:800;if(FALSCH.test(t))return 900;if(ZUSTIMMUNG.test(t))return fertig?300:600}
  if(dialog?.art==='nummer')return 1500;if(dolmetsch)return fertig?900:1300;if(TRENNV.test(t))return fertig?380:620;if(OFFEN.test(t)&&!NEBENSATZ.test(t))return 2300;if(HALB.test(t))return 1500;if(RUND.test(t))return fertig?380:650;if(/^(?:schreib|sag|richte|merk|notier|erzähl)/i.test(t))return fertig?1100:1500;
  return duplex()?fertig?(n>12?750:480):(n>12?1100:820):fertig?(n>12?900:650):(n>12?1300:1050)};
-const teil=t=>{live=t;if(mitschrift){melde('Ich höre');if(mitschrift.teile.length||t)zeigMit(t);if(t)stoss=Math.min(.7,stoss+.25);return knopf()}const m=$('mitschrift'),steht=B.s==='gespraech'&&!!$('log').children.length;if(t)B.l='';else delete B.l;melde(steht&&!t?'Ich höre':'');m.textContent=t?gross(t):steht?'':'Ich höre';m.classList.toggle('leer',!t);m.classList.toggle('lang',t.length>120);if(t)stoss=Math.min(.7,stoss+.25);if('b'in B)blattZeile();knopf()};
+const teil=t=>{live=t;if(huelle)STEUER.vorab(t);if(mitschrift){melde('Ich höre');if(mitschrift.teile.length||t)zeigMit(t);if(t)stoss=Math.min(.7,stoss+.25);return knopf()}const m=$('mitschrift'),steht=B.s==='gespraech'&&!!$('log').children.length;if(t)B.l='';else delete B.l;melde(steht&&!t?'Ich höre':'');m.textContent=t?gross(t):steht?'':'Ich höre';m.classList.toggle('leer',!t);m.classList.toggle('lang',t.length>120);if(t)stoss=Math.min(.7,stoss+.25);if('b'in B)blattZeile();knopf()};
 const still=ms=>{clearTimeout(uhrStill);uhrStill=setTimeout(ohrStopp,Math.max(60,ms))};
 /* Android liefert denselben Satz mehrfach und länger werdend */
 const verbinde=l=>{let a='';for(let t of l){t=t.trim();if(!t)continue;const x=a.toLowerCase(),y=t.toLowerCase();a=!a||y.startsWith(x)?t:x.endsWith(y)?a:a+' '+t}return a.replace(/\s+/g,' ')};
@@ -281,7 +281,9 @@ function einordnen(t,e){const k=ohneRuf(t).replace(/[\s.,!?…]+$/,''),gerufenDa
  if(!k&&gerufenDa&&!e.gerufen){e.gerufen=true;klang(...TON.an);return dranBleiben(e,7000)}
  if(!k){if(e.gerufen)return stoppen();return weiterReden(e)}
  if(WARTE.test(k)){e.wartet=Date.now();return dranBleiben(e,9e4)}
- if(STOPP.test(k))return stoppen();
+ if(STOPP.test(k)){ZEIGEN.aus();return stoppen()}
+ /* Er bedient gerade: Was dazukommt, ändert den Auftrag, statt ihn abzubrechen (25-steuern) */
+ if(STEUER.dazu(k))return weiterReden(e);
  if(WEITER.test(k)||!rueckfrage()&&ZUSTIMMUNG.test(k)||!gerufenDa&&anAndere(k))return weiterReden(e);
  if(SPRECHTEMPO.test(k)){bord1(klar(k),k);return weiterReden(e)}
  getippt=false;if(FALSCH.test(k)&&!rueckfrage()&&!(laufend?.offen||laufend?.bord)&&!(dialog&&NEIN.test(k)))return nachgefragt(k);

@@ -52,9 +52,12 @@ Das ist je Fassung einmal nötig. Auch nach Mikrofon, Bildschirm und Bedienungsh
 
 **Programme und Dateien**, nur auf Befehl: „Öffne Safari“, „Schließ Safari“, „Safari nach links“, „Was ist in der Zwischenablage?“, „Räum die Downloads auf“. Beim Ordnen zeigt L.E.O. erst, was wohin käme, und wartet auf ein Ja. „Mach das rückgängig“ legt die Dateien zurück; geht das bei einer nicht, sagt L.E.O. es. L.E.O. löscht nie; höchstens legt es etwas nach einem Ja in den Papierkorb.
 
-**Bildschirm bedienen**, nur auf Befehl: „Übernimm meinen Bildschirm und öffne Bluetooth“, „Klick auf Anmelden“, „Scroll runter“, „Tipp da rein: …“, „Füll das Formular aus“, „Mach das für mich“. Solange L.E.O. bedient, leuchtet ein Rahmen um den Bildschirm.
+**Bildschirm bedienen**, nur auf Befehl: „Übernimm meinen Bildschirm und öffne Bluetooth“, „Klick auf Anmelden“, „Scroll runter“, „Tipp da rein: …“, „Füll das Formular aus“, „Mach das für mich“. Solange L.E.O. bedient, leuchtet ein Rahmen um den Bildschirm, ein Lichtpunkt zeigt, wohin er greift, und die kleine Form liegt als Leiste oben. Sie lässt sich in beide oberen Ecken ziehen.
 
-- **Anhalten:** Esc drücken, die Maus bewegen, irgendeine Taste drücken oder „Stopp“ sagen. Dann ist sofort Schluss, und L.E.O. sagt, was bis dahin getan ist.
+- **Beenden:** Esc, „Stopp“ oder der Knopf in der Leiste. Dann ist sofort Schluss, und L.E.O. sagt, was bis dahin getan ist.
+- **Dazwischen selbst etwas tun:** Maus bewegen oder tippen hält ihn an. Nach anderthalb Sekunden Ruhe sieht er neu hin und macht weiter.
+- **Mitreden:** „Doch lieber rechts“ ändert den laufenden Auftrag, statt ihn abzubrechen.
+- **Zeigen statt tun:** „Zeig mir, wo ich den Dunkelmodus einschalte“, „Wo klicke ich hier?“, „Bring mir das Speichern in diesem Programm bei“. Ein Ring mit Notiz zeigt die Stelle, das X oder „weg damit“ nimmt ihn weg, „mach du das“ lässt es L.E.O. tun.
 - **Zwei Freigaben**, beide unter Systemeinstellungen, Datenschutz & Sicherheit: „Bedienungshilfen“ zum Klicken und Tippen, „Bildschirmaufnahme“ zum Hinsehen (danach L.E.O. einmal neu starten). Für „Klick auf …“, „Scroll …“ und „Tipp …“ genügen die Bedienungshilfen. Einen Eintrag in den App-Angaben brauchen beide nicht.
 - **Fragt vorher:** Senden, Löschen, Veröffentlichen, Installieren, Schalter in den Systemeinstellungen. Ein Ja gilt für genau diesen einen Klick.
 - **Tut er nie:** kaufen, bezahlen, Kennwörter, PINs oder Kartendaten tippen, Bank- und Kennwortprogramme, Terminals und Abfragen des Systems bedienen, seine eigenen Freigaben ändern.
@@ -86,5 +89,5 @@ Aufträge nimmt L.E.O. nur in der App an, nie über eine Adresse. Sonst könnte 
 Prüfungen bei jedem Push: Logik unter Linux, die App auf einem Mac von GitHub, dort auch gestartet und fotografiert. **Noch nicht geprüft:**
 
 - Erscheinen über einem Programm im Vollbild, Fenster anordnen und Dateien ordnen mit den echten Freigaben.
-- den Bildschirm bedienen, also echte Klicks und Tasten in fremden Programmen, die Liste der Elemente, das Anhalten durch Maus und Esc, der Rahmen und mehrere Bildschirme. Geprüft ist nur die Logik dahinter.
+- den Bildschirm bedienen, also echte Klicks und Tasten in fremden Programmen, die Liste der Elemente, das Anhalten durch Maus und Esc, der Rahmen, der Lichtpunkt, das Zeigen und mehrere Bildschirme. Geprüft ist nur die Logik dahinter.
 - echte Anrufe und Nachrichten, das Mikrofon im Raum.

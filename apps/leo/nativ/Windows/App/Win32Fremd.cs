@@ -113,6 +113,33 @@ internal static unsafe partial class Win32
         DeleteObject(h);
         DeleteDC(d);
     }
+    [LibraryImport("user32.dll")] private static partial IntPtr GetDC(IntPtr f);
+    [LibraryImport("user32.dll")] private static partial int ReleaseDC(IntPtr f, IntPtr d);
+    [LibraryImport("gdi32.dll")] private static partial int SetStretchBltMode(IntPtr d, int wie);
+    [LibraryImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool StretchBlt(IntPtr d, int x, int y, int b, int h, IntPtr q, int qx, int qy, int qb, int qh, uint wie);
+    [LibraryImport("user32.dll")] public static partial short GetAsyncKeyState(int taste);
+    /// <summary>Ein winziges Graubild einer Stelle des Bildschirms, um Bewegung zu merken. Es bleibt im Speicher und verlässt das Gerät nie.</summary>
+    public static byte[] Graubild(Rectangle r, int b = 48, int h = 30)
+    {
+        using var klein = new Bitmap(b, h, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+        using (var g = Graphics.FromImage(klein))
+        {
+            IntPtr d = g.GetHdc(), q = GetDC(0);
+            _ = SetStretchBltMode(d, 4);
+            StretchBlt(d, 0, 0, b, h, q, r.X, r.Y, r.Width, r.Height, 0x00CC0020);
+            _ = ReleaseDC(0, q);
+            g.ReleaseHdc(d);
+        }
+        var aus = new byte[b * h];
+        var l = klein.LockBits(new(0, 0, b, h), System.Drawing.Imaging.ImageLockMode.ReadOnly, klein.PixelFormat);
+        for (var y = 0; y < h; y++)
+        {
+            var z = (byte*)l.Scan0 + y * l.Stride;
+            for (var x = 0; x < b; x++) aus[y * b + x] = (byte)((z[4 * x] + 2 * z[4 * x + 1] + z[4 * x + 2]) / 4);
+        }
+        klein.UnlockBits(l);
+        return aus;
+    }
     public static void Deckkraft(IntPtr f, byte w) => UpdateLayeredWindow(f, 0, null, null, 0, null, 0, new Mischung { Deckkraft = w, Format = 1 }, 2);
 
     // Zuständige Programme und Papierkorb

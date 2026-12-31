@@ -23,6 +23,7 @@ internal sealed class Leitung : ApplicationContext
     public Seite? Seite { get; private set; }
     public Freigaben Freigaben { get; }
     public Hintergrund Hintergrund { get; }
+    public Zeigedienst Zeigedienst { get; }
     private readonly Leitfenster leitfenster;
     private readonly Kuerzel kuerzel;
     private readonly Tonwerk werk;
@@ -79,6 +80,7 @@ internal sealed class Leitung : ApplicationContext
         Kontaktwege.Biete(h, Freigaben);
         var sicht = new Bildschirm(h, Freigaben, () => Fenster);
         dienste.Add(new Steuerdienst(h, sicht, Freigaben));
+        dienste.Add(Zeigedienst = new(h, sicht));
         Fremdes.Beginne();
         Anmeldung.Biete(h);
         Leo.Fenster.Biete(h, () => Fenster);

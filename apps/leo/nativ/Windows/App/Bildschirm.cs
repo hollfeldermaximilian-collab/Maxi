@@ -29,15 +29,28 @@ internal sealed class Bildschirm
     /// <summary>Der Bildschirm, auf dem gearbeitet wird: der mit dem vorderen Fenster, sonst der mit dem Mauszeiger.</summary>
     public static Screen Schirm(IntPtr? f) => f is { } w && !Win32.IsIconic(w) ? Screen.FromHandle(w) : Screen.FromPoint(Cursor.Position);
 
-    /// <summary>Ein Foto des Bildschirms, längste Seite höchstens 1568 Punkte. Leo selbst ist nie darauf; Programme für Passwörter und Geld sind abgedeckt.</summary>
-    public async Task<Bitmap> Foto(Screen s)
+    public const int Kante = 1568;
+    private HashSet<IntPtr>? verborgen;
+    private static IEnumerable<IntPtr> Eigene => Application.OpenForms.Cast<Form>().Where(f => f is { IsHandleCreated: true, Visible: true } and not Blatt).Select(f => f.Handle);
+    private sealed class Danach(Action f) : IDisposable { public void Dispose() => f(); }
+    /// <summary>Hält Leos eigene Fenster für einen ganzen Auftrag aus allen Fotos heraus. Dann muss er nicht vor jedem Bild darauf warten.</summary>
+    public IDisposable Verbirg()
     {
-        IntPtr[] eigene = [.. Application.OpenForms.Cast<Form>().Where(f => f is { IsHandleCreated: true, Visible: true }).Select(f => f.Handle)];
+        var l = verborgen = [.. Eigene];
+        foreach (var f in l) Win32.SetWindowDisplayAffinity(f, 0x11);
+        return new Danach(() => { if (verborgen == l) verborgen = null; foreach (var f in l) if (Win32.IsWindow(f)) Win32.SetWindowDisplayAffinity(f, 0); });
+    }
+
+    /// <summary>Ein Foto des Bildschirms, längste Seite höchstens 1568 Punkte. Leo selbst ist nie darauf; Programme für Passwörter und Geld sind abgedeckt.</summary>
+    public async Task<Bitmap> Foto(Screen s, int kante = Kante)
+    {
+        var fest = verborgen;
+        IntPtr[] eigene = [.. Eigene.Where(f => fest?.Contains(f) != true)];
         foreach (var f in eigene) Win32.SetWindowDisplayAffinity(f, 0x11);
         try
         {
             // Erst mit dem nächsten Bild des Systems sind sie wirklich fort.
-            await Task.Delay(60);
+            if (eigene.Length > 0) { await Task.Delay(60); if (fest is not null && verborgen == fest) { fest.UnionWith(eigene); eigene = []; } }
             var r = s.Bounds;
             using var ganz = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppRgb);
             using (var g = Graphics.FromImage(ganz))
@@ -58,18 +71,18 @@ internal sealed class Bildschirm
                     davor.Add(lage);
                 }
             }
-            var m = Math.Min(1, 1568.0 / Math.Max(r.Width, r.Height));
+            var m = Math.Min(1, (double)kante / Math.Max(r.Width, r.Height));
             var klein = new Bitmap((int)Math.Round(r.Width * m), (int)Math.Round(r.Height * m), PixelFormat.Format24bppRgb);
             using (var g = Graphics.FromImage(klein)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.DrawImage(ganz, new Rectangle(Point.Empty, klein.Size)); }
             return klein;
         }
         finally { foreach (var f in eigene) Win32.SetWindowDisplayAffinity(f, 0); }
     }
-    public static string Jpeg(Bitmap b)
+    public static string Jpeg(Bitmap b, long guete = 74)
     {
         using var s = new MemoryStream();
         using var wie = new EncoderParameters(1);
-        wie.Param[0] = new(System.Drawing.Imaging.Encoder.Quality, 74L);
+        wie.Param[0] = new(System.Drawing.Imaging.Encoder.Quality, guete);
         b.Save(s, ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid), wie);
         return "data:image/jpeg;base64," + Convert.ToBase64String(s.GetBuffer(), 0, (int)s.Length);
     }
@@ -79,14 +92,6 @@ internal sealed class Bildschirm
 /// <summary>Rahmen um den Bildschirm, solange Leo hinsieht oder bedient, auf Wunsch mit einem Satz. Liegt über allem und nimmt keinen Klick an.</summary>
 internal sealed class Leuchtrahmen : IDisposable
 {
-    /// <summary>Ein Stück Bild ohne Fenster darum.</summary>
-    private sealed class Blatt : Form
-    {
-        public Blatt() { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None; Text = "L.E.O."; }
-        // geschichtet, durchlässig, immer oben, nicht in der Taskleiste, wird nie aktiv
-        protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x080800A8; return p; } }
-        protected override bool ShowWithoutActivation => true;
-    }
     private readonly List<Blatt> blaetter = [];
     private readonly Blatt? schild;
     private readonly double mass;
@@ -94,7 +99,7 @@ internal sealed class Leuchtrahmen : IDisposable
     private readonly System.Windows.Forms.Timer uhr = new() { Interval = 40 };
     private double hell;
     private DateTime? ende;
-    private bool angehalten;
+    private bool angehalten, ruht;
     public Screen Schirm { get; }
 
     /// <param name="satz">Was oben in der Mitte steht. Null: nur der Rahmen.</param>
@@ -102,7 +107,7 @@ internal sealed class Leuchtrahmen : IDisposable
     {
         Schirm = s;
         var r = s.Bounds;
-        mass = Win32.GetDpiForMonitor(Win32.MonitorFromPoint(new() { X = r.X + r.Width / 2, Y = r.Y + r.Height / 2 }, 2), 0, out var x, out _) == 0 ? x / 96.0 : 1;
+        mass = Blatt.Mass(new(r.X + r.Width / 2, r.Y + r.Height / 2));
         var d = (int)(30 * mass);
         foreach (var f in new Rectangle[] { new(0, 0, r.Width, d), new(0, r.Height - d, r.Width, d), new(0, d, d, r.Height - 2 * d), new(r.Width - d, d, d, r.Height - 2 * d) })
         {
@@ -116,11 +121,9 @@ internal sealed class Leuchtrahmen : IDisposable
     }
     private Blatt Neu(Bitmap b, Point wo)
     {
-        var f = new Blatt { Bounds = new(wo, b.Size) };
+        var f = new Blatt();
         blaetter.Add(f);
-        Win32.Zeige(f.Handle, b, wo, 0);
-        f.Show();
-        Win32.SetWindowPos(f.Handle, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOSIZE | Win32.SWP_NOMOVE | Win32.SWP_NOACTIVATE);
+        f.Lege(b, wo, 0);
         return f;
     }
     private void Male(Graphics g, Size s)
@@ -156,9 +159,8 @@ internal sealed class Leuchtrahmen : IDisposable
             p.AddArc(1, 1, h - 2, h - 2, 90, 180);
             p.AddArc(b - h + 1, 1, h - 2, h - 2, 270, 180);
             p.CloseFigure();
-            using (var grund = new SolidBrush(Color.FromArgb(226, 14, 22, 36))) g.FillPath(grund, p);
-            using (var rand = new Pen(Color.FromArgb(90, 153, 224, 255), (float)mass)) g.DrawPath(rand, p);
-            using var weiss = new SolidBrush(Color.FromArgb(230, 245, 255));
+            using (var grund = new SolidBrush(Color.FromArgb(236, 20, 21, 25))) g.FillPath(grund, p);
+            using var weiss = new SolidBrush(Color.FromArgb(245, 245, 247));
             g.DrawString(satz, schrift, weiss, (b - t.Width) / 2, (h - t.Height) / 2);
         }
         var f = Schirm.WorkingArea;
@@ -176,8 +178,10 @@ internal sealed class Leuchtrahmen : IDisposable
         }
         else soll = alter < 0.16 ? alter / 0.16 : Fenster.Ruhig ? 1 : 0.78 + 0.22 * Math.Cos((alter - 0.16) * Math.PI / 1.3);
         hell = soll;
-        foreach (var b in blaetter) Win32.Deckkraft(b.Handle, (byte)Math.Round(255 * (b == schild && ende is null ? Math.Min(1, alter / 0.16) : soll)));
+        foreach (var b in blaetter) b.Hell(b == schild && ende is null ? Math.Min(1, alter / 0.16) : soll * (ruht && ende is null ? .3 : 1));
     }
+    /// <summary>Solange der Nutzer selbst dran ist, leuchtet er nur schwach.</summary>
+    public void Ruht(bool r) => ruht = r;
     /// <summary>Mindestens eine knappe Sekunde, damit man es auch bei einem einzelnen Klick wahrnimmt.</summary>
     public void Dispose()
     {

@@ -175,6 +175,10 @@ public static class Steuern
     /// <param name="Standard">Aufschrift des Knopfs, den die Eingabetaste drückt</param>
     public sealed record Umstand(string Kennung = "", string Programm = "", string Titel = "", string Adresse = "", bool Eigenes = false, Teil? Ziel = null, Teil? Fokus = null, string Standard = "", string? Ja = null);
 
+    /// <summary>Beruht die Handlung noch auf dem, was gerade zu sehen ist? Null heißt ja.</summary>
+    public static string? Ueberholt(double? blick, int letzter, bool selbesFenster, string vorn) =>
+        blick is { } b && (int)b != letzter ? "Das Bild ist nicht mehr aktuell." : selbesFenster ? null : $"Inzwischen liegt {(vorn.Length > 0 ? vorn : "etwas anderes")} vorn.";
+
     private const string geldSatz = "Kaufen und bezahlen bleibt bei dir. Das drücke ich nicht.", geheimSatz = "Passwörter, PINs und Zahlungsdaten tippst du bitte selbst.",
         eigenSatz = "Mein eigenes Fenster und meine Freigaben bediene ich nicht.", endgueltigSatz = "Endgültig löschen überlasse ich dir.", schlussSatz = "Abmelden, sperren und herunterfahren überlasse ich dir.";
 
@@ -499,6 +503,8 @@ public sealed class Uebernahme(string id, DateTime jetzt)
         zuletzt = jetzt;
         if (tut && getan++ >= Schritte) throw new LeoFehler("abgebrochen", "Das waren zu viele Schritte auf einmal. Ich höre hier auf.");
     }
+    /// <summary>Der Nutzer ist gerade selbst dran. Die Zeit läuft solange nicht gegen den Auftrag.</summary>
+    public void Ruhe(DateTime jetzt) { if (Ende is null) zuletzt = jetzt; }
     public void Halt(string grund) => Ende ??= grund;
 }
 
