@@ -151,11 +151,11 @@ public class GespraechsProben : IDisposable
     }
 }
 
-/// <summary>Spielt das Band in Echtzeit ab, wie es sonst der Tonfaden von Windows tut.</summary>
+/// <summary>Spielt das Band in Echtzeit ab, wie es sonst der Tonfaden von Windows tut. Kommt er zu spät dran, holt er wie ein echter Lautsprecher nichts in einem Schwung nach.</summary>
 internal sealed class Lautsprecher : IDisposable
 {
     private volatile bool zu;
-    public Lautsprecher(Band b) => new Thread(() => { var s = new float[441]; var u = System.Diagnostics.Stopwatch.StartNew(); for (long n = 0; !zu;) { if (n * 10 <= u.ElapsedMilliseconds) { b.Spiele(s); n++; } else Thread.Sleep(2); } }) { IsBackground = true }.Start();
+    public Lautsprecher(Band b) => new Thread(() => { var s = new float[441]; var u = System.Diagnostics.Stopwatch.StartNew(); for (long dran = 0; !zu;) { var jetzt = u.ElapsedMilliseconds; if (dran <= jetzt) { b.Spiele(s); dran = Math.Max(dran + 10, jetzt - 20); } else Thread.Sleep(2); } }) { IsBackground = true }.Start();
     public void Dispose() => zu = true;
 }
 /// <summary>Ein Hauptfaden wie im Fenster: Alles nach einem <c>await</c> läuft wieder hier.</summary>
