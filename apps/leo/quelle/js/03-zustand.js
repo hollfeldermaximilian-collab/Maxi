@@ -27,7 +27,7 @@ function insel(){ohrZeile();const i=$('insel'),n=Date.now(),t=laufende()[0];let 
  if(alarme.size)a=['glocke',[...alarme.values()][0].text,'Stopp',alarmAus,1];
  else if(E.pause)a=['pause','Angehalten','Weiter',()=>{weitermachen();toast('Es geht weiter.')}];
  else if(dolmetsch)a=['sprache',`Deutsch, ${SPRACHEN[dolmetsch.b][0]}`,'Ende',()=>dolmetschAus()];
- else if(mitschrift)a=['notiz','Mitschrift läuft','Fertig',()=>mitschriftAus()];
+ else if(mitschrift)a=['notiz',mitschrift.vortrag?'Ich höre zu':'Mitschrift läuft','Fertig',()=>mitschriftAus()];
  else if(t)a=['uhr',t.text==='Timer'?'':t.text,t.pausiert?'Pause':kurzZeit(t.faellig-n),()=>uhrKarte()];
  else if(HAKEN.laeuft())a=HAKEN.laeuft();
  else if(stoppuhr.an||stoppuhr.summe)a=['uhr','Stoppuhr',kurzZeit(stoppuhr.summe+(stoppuhr.an?n-stoppuhr.an:0)-999),()=>antworte(stoppuhrTun('stand'))];

@@ -61,8 +61,8 @@ fi
 # Auge: rechnet Hologramme aus Bildern. Es entsteht aus quelle/auge/hole.py (braucht numpy und onnx) und liegt danach als Ordner „auge“ in der Beilage.
 augenlicht=$(/usr/bin/python3 -I $PWD/../quelle/auge/pruefe.py $beilage/auge 2>&1) || fehlt+=("auge ($augenlicht), 106 MB, Hologramme aus Bildern
           selbst bauen: python3 apps/leo/quelle/auge/hole.py apps/leo/nativ/beilage/auge")
-# Hände: erkennt Hände und Kopf vor der Kamera, ebenso gebaut (braucht nichts weiter als Python).
-handwerk=$(/usr/bin/python3 -I $PWD/../quelle/haende/pruefe.py $beilage/haende 2>&1) || fehlt+=("haende ($handwerk), 10 MB, Steuerung mit den Händen
+# Hände: erkennt Hände, Kopf und Körper vor der Kamera, ebenso gebaut (braucht nichts weiter als Python).
+handwerk=$(/usr/bin/python3 -I $PWD/../quelle/haende/pruefe.py $beilage/haende 2>&1) || fehlt+=("haende ($handwerk), 15 MB, Steuerung mit den Händen und Formcheck
           selbst bauen: python3 apps/leo/quelle/haende/hole.py apps/leo/nativ/beilage/haende")
 
 (( $#fehlt )) || exit 0
