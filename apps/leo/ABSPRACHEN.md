@@ -121,6 +121,10 @@ Grundsätze:
 | 59-pcpost | Postfach in der PC-App (IMAP, SMTP): „Verbinde mein Postfach“, „Welches Postfach ist verbunden?“, „Trenne mein Postfach“. `postPc` ist die verbundene Adresse. Solange keine da ist, nimmt `postPcIst` die Aufrufe `mail.*` aus `huelle.kann`: Alles andere fragt weiter nur `kannHuelle('mail.lesen')`. Kennwörter kommen nie in die Seite |
 | 60-besprechung | „Tritt dem Meeting bei“, „Öffne den Link zum nächsten Termin“: `BESPRECHUNG.link(x)` liest beim Übernehmen jedes Termins (`termineAus`) den Link eines bekannten Anbieters heraus. Neue Anbieter an drei Stellen eintragen: hier, `Kern/…/Treffpunkt.swift`, `Kern/Treffpunkt.cs` |
 | 60-anhang | Was an einer Mail hängt: „Welche Anhänge hat die Mail?“, „Lies den Anhang vor“, „Öffne den zweiten Anhang“, „Sichere alle Anhänge“. `ANHANG.aus(liste)` bringt sie auf eine Form (`mailsAus` ruft es), `ANHANG.dazu(m)` ist der Satzteil beim Vorlesen, `ANHANG.los(tun,…)` der Weg für Claude. Gelesen wird über `AUSWAHL.nimm(File,Satz)`. Programme werden weder geholt noch gesichert; `zier` ist ein Logo im Text und zählt nur, wenn sonst nichts dranhängt |
+| 60-drucken | „Druck die Einkaufsliste aus“, „Druck diese Datei“, „Druck den Anhang“, „Druck den letzten Text aus“. `PAPIERDRUCK.datei(File)`, `PAPIERDRUCK.text(titel,text)`. Er öffnet das Druckfenster und sagt nie, es sei gedruckt. Im Artefakt gibt es Listen und Texte als PDF. „3D-Druck“ bleibt bei `DRUCK` in 54-druck |
+| 60-geraet | Nur in den Apps. `HELLIGKEIT.stelle({wert|plus})`: „Mach den Bildschirm heller“, „Helligkeit auf 40 Prozent“, „Noch dunkler“, zurücknehmbar je Bildschirm. `ORDNERWACHE`: „Sag Bescheid, wenn der Download fertig ist“ (einmal), „Beobachte den Ordner Rechnungen“ (bis auf Widerruf, `ordnerwache` im Speicher). „Beobachte den Preis …“ bleibt bei `WACHE` |
+| 61-abschrift | Nur in den Apps: „Schreib die Sprachnachricht ab“, „Fass die Aufnahme zusammen“, „Sicher die Abschrift als Untertitel“. Quelle ist die markierte Datei, eine hineingezogene oder ein Mailanhang. `ABSCHRIFT.datei(File)` öffnet den Ton, schneidet in den Pausen (`schnitte`), schreibt ab; über drei Minuten nebenher. Lücken stehen als Lücke da, Sprecher unterscheidet er nicht |
+| 61-bildmass | „Schneide das Bild quadratisch zu“, „Mach die markierten Bilder kleiner“, „Speicher das Foto als PNG“, drehen, spiegeln, schwarzweiß, heller. Rechnet im Fenster, das Original bleibt; gesichert wird eine neue Datei ohne Aufnahmeort. Zuschnitte zeigt er erst (Folgewünsche: „weiter links“, „zurück“, „passt“), Verkleinern und Umwandeln sichert er gleich. Ein Satz ist nur seiner, wenn `BILDMASS.lies` keinen Rest übrig lässt |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
@@ -263,6 +267,8 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | ablage.setze, ablage.loesche | `{liste, id, daten?}` | Eintrag schreiben, Eintrag löschen |
 | ablage.uebernimm | `{daten}` | gesicherte Daten der Webseite übernehmen |
 | datei.sichern | `{name, text}` | Datei über den Sichern-Dialog ablegen |
+| datei.drucken | `{name, daten}` in Base64 | `{name,stand:"offen"}`: öffnet den Druckdialog des Systems mit Vorschau, druckt nie von selbst. PDF, Bilder, Text; anderes `nicht_erlaubt` |
+| ordner.wache | `{orte:[…]}`, die ganze Liste, höchstens 6 | `{orte:[{ort,name,laufend}]}`, `laufend`: halbe Downloads. Danach Ereignis `ordner.neu` `{ort,name,zahl,dateien:[{name,groesse}]}`, erst wenn eine Datei fertig ist; nur Namen und Größe, keine Unterordner |
 | kalender.lesen | `{von,bis,frisch?}` | `[{id,titel,beginn,ende,ganztaegig,ort,kalender,link?,notiz,serie?}]`; `frisch` holt vorher aus dem Netz nach. Die `notiz` ist auf 500 Zeichen gekürzt, nur bei „L.E.O. Auftrag“ nicht; `link` ist der Besprechungslink aus dem ganzen Text |
 | kalender.stand (PC) | `{}` | `{kalender:[{name,fehlt}]}`; `fehlt`: beim letzten Lesen kam keine Antwort. Dasselbe als Ereignis `kalender.stand`, `kalender.neu` nach Verbinden und Trennen |
 | kalender.verbinden (PC) | `{}` | öffnet das verdeckte Feld der App für die private Adresse, liest den Kalender einmal und antwortet `{name, kalender}`. Eine Adresse aus der Seite wird nicht angenommen |
@@ -293,6 +299,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | system.stand | | `{akku?,laedt?,kopfhoerer:[{name,akku}],lautstaerke?,netz}` |
 | lage.stand | | `{vollbild,spiel,vorfuehrung,mikrofon,kamera,akku,sparsam}`, je ja, nein oder `null` (weiß das Gerät nicht). `mikrofon` und `kamera` heißt: ein fremdes Programm benutzt sie, welches, steht nicht da. `akku`: läuft gerade ohne Netzteil. Am Mac bleiben `spiel`, `vorfuehrung` und `kamera` immer `null` |
 | system.lautstaerke | `{wert}` | `{wert}` |
+| system.helligkeit | `{wert}`, `{plus}`, `{werte:[…]}` oder nichts (nur lesen) | `{werte,vorher}` in Prozent, ein Wert je Bildschirm, nie unter 5; `nicht_da`, wenn keiner sich stellen lässt (PC: DDC/CI, Mac: eingebaute und Apple) |
 | mitteilung.planen, .loeschen | `{id,titel,text,zeit}` | `{id}` |
 | kurzbefehl.starten | `{name,eingabe?}`, für Licht und Geräte `name:'Leo Haus'` mit dem Wortlaut | `{stand,ausgabe?}` |
 | fenster.form | `{form,breite?,hoehe?}` | `{form}` |
@@ -325,6 +332,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | auftakt.lied | `{tun?:'waehlen'\|'weg'}` | `{da, eigenes}`; abgespielt wird immer `klang/auftakt.mp3` |
 | stimme.sprich, .stopp, .leise, .halt, .weiter | `{id,text,tempo,sprecher}` | |
 | ohr.auf, ohr.zu | `{sprache}` | |
+| ohr.abschrift | `{ton, sprache?}`: 16 kHz, eine Spur, 16 Bit in Base64, höchstens 40 s | `{text, sicher?}`; leer heißt: nichts verstanden. Rechnet nur auf dem Gerät, legt nichts ab. PC nur Deutsch (`nicht_da`), Mac braucht die Spracherkennung |
 | ohr.modus | `{modus:'stumm'\|'bereit'\|'offen'}` | `{modus}` |
 | ohr.paket | `{sprache?, laden?}`, `laden` nur nach einem Ja des Nutzers | `{stand:'da'\|'fehlt'\|'laedt'\|'keins'}`, Sprachpaket von Apple |
 | stimme.liste | | `{stimmen, art, sprachen}`, `sprachen` sind alle, die das Gerät sprechen kann |

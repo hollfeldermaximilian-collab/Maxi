@@ -139,6 +139,7 @@ internal sealed class Systemdienst : IDisposable
     public Systemdienst(Huelle h)
     {
         h.Biete("system.stand", async _ => await Stand());
+        h.Biete("system.helligkeit", Anzeige.Stelle);
         h.Biete("system.lautstaerke", a => Wert.O(("wert", a["wert"].Zahl is { } w ? Tongeraete.Setze((int)Math.Round(w)) : Tongeraete.Lautstaerke ?? throw LeoFehler.NichtDa("Es ist kein Lautsprecher angeschlossen."))));
         takt = new(async _ =>
         {

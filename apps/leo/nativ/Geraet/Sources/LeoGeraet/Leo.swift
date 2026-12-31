@@ -31,6 +31,7 @@ public final class Leo {
         let modell = teile.appending(path: "Stimme", directoryHint: .isDirectory)
         stimme = Stimme(h, werk, modell: (try? modell.appending(path: "stimme.json").checkResourceIsReachable()) == true ? modell : nil)
         ohr = Ohr(h, werk, stimme, wache: Rufkern(teile.appending(path: "ruf.bin")))
+        Abschrift.melde(h)
         verstand = Verstanddienst(h, ordner: ordner)
         tag = Tagdienst(h, ablage.ablage, kalender)
         lage = Lagedienst(h)

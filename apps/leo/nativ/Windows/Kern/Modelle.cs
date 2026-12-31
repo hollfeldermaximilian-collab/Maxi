@@ -95,6 +95,37 @@ public sealed class Gehoer : IDisposable
     /// <summary>Bauer für diese Sprache, <c>null</c>, wenn das Gehör sie nicht versteht.</summary>
     public async Task<Func<Action<int, string, bool>, IErkenner>?> Waehle(string sprache) =>
         Sprachen.Kuerzel(sprache) == "de" && await laden is { } v ? melde => new Erkenner(v, rechner, melde) : null;
+    /// <summary>
+    /// Schreibt ein Stück aus einer Aufnahme ab. In kleinen Schritten, damit er dabei weiter zuhören kann. Wo geschnitten wird, entscheidet die Seite, sie kennt die Pausen.
+    /// </summary>
+    public async Task<(string Text, double Sicher)> Abschrift(float[] ton)
+    {
+        if (await laden is not { } v) throw LeoFehler.NichtDa("Mein Gehör ist nicht da, ohne das kann ich nichts abschreiben.");
+        Verstehen.Satz? s = null;
+        try
+        {
+            const int stueck = Aufnahme.Rate * 13 / 10;
+            for (var ab = 0; ; ab += stueck)
+            {
+                var (von, ende) = (ab, ab + stueck >= ton.Length);
+                var r = await rechner.Tu(() => v.OhneWoerter(() => { s ??= new(v); s.Gib(ton.AsSpan(von, Math.Min(stueck, ton.Length - von))); return s.Rechne(ende, false); }));
+                if (ende) return r;
+            }
+        }
+        finally { if (s is not null) _ = rechner.Tu(() => { s.Dispose(); return true; }); }
+    }
+    /// <summary><c>ohr.abschrift</c>: Ton als ganze Zahlen mit 16 Bit, 16 kHz, eine Spur, in Base64, höchstens 40 Sekunden je Aufruf. Der Ton bleibt auf dem Gerät und wird nicht abgelegt.</summary>
+    public void Biete(Huelle h) => h.Biete("ohr.abschrift", async a =>
+    {
+        if (Sprachen.Kuerzel(a["sprache"].Wort ?? "de-DE") != "de") throw LeoFehler.NichtDa("Abschreiben kann ich am PC nur Deutsch.");
+        byte[] d;
+        try { d = Convert.FromBase64String(a["ton"].Text ?? ""); } catch (FormatException) { d = []; }
+        if (d.Length is < 640 or > Aufnahme.Rate * 2 * 40) throw LeoFehler.Fehler("Mit diesem Stück Ton kann ich nichts anfangen.");
+        var ton = new float[d.Length / 2];
+        for (var i = 0; i < ton.Length; i++) ton[i] = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(d.AsSpan(i * 2)) / 32768f;
+        var (text, sicher) = await Abschrift(ton);
+        return Wert.O(("text", text), ("sicher", sicher));
+    });
     public void Dispose() { _ = rechner.Tu(() => { if (laden.IsCompletedSuccessfully) laden.Result?.Dispose(); return true; }); rechner.Dispose(); }
 
     private sealed class Erkenner(Verstehen v, Rechner rechner, Action<int, string, bool> melde) : IErkenner

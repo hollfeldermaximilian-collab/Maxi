@@ -3,6 +3,7 @@ import AppKit
 import AVFoundation
 import LeoGeraet
 import LeoKern
+import PDFKit
 import WebKit
 
 /// Prüffassung der Mac-App: `Leo --selbsttest <Ordner> [--fotos] [--netz]`. Sie sieht nach, ob Seite, Brücke, Fenster und Stimme zusammenspielen,
@@ -28,7 +29,7 @@ enum Selbsttest {
 
     /// Sperrt alles, was außerhalb dieses Programms etwas bewirkt.
     static func sperre(_ h: Huelle) {
-        for n in h.kann where ["anordnung.legen", "arbeit.", "besitzer.pruefen", "telefon.", "nachricht.", "mail.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "blickschutz.setze", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "projekt.", "spiele.start", "spiele.dazu", "spiele.weg", "spiele.zeigen", "spielstand.sichern", "spielstand.zurueck", "spielstand.zeigen", "leistung.modus", "leistung.schliessen", "leistung.raeume", "leistung.zurueck", "leistung.autostart.setze", "leistung.einstellung", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "kurzbefehl.", "anmeldung.", "musik.tu", "system.lautstaerke", "ton.waehle", "verstand.senden", "verstand.einrichten"].contains(where: n.hasPrefix) {
+        for n in h.kann where ["anordnung.legen", "arbeit.", "besitzer.pruefen", "telefon.", "nachricht.", "mail.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "blickschutz.setze", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "projekt.", "spiele.start", "spiele.dazu", "spiele.weg", "spiele.zeigen", "spielstand.sichern", "spielstand.zurueck", "spielstand.zeigen", "leistung.modus", "leistung.schliessen", "leistung.raeume", "leistung.zurueck", "leistung.autostart.setze", "leistung.einstellung", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "kurzbefehl.", "anmeldung.", "musik.tu", "system.helligkeit", "system.lautstaerke", "ton.waehle", "verstand.senden", "verstand.einrichten"].contains(where: n.hasPrefix) {
             h.biete(n) { _ in throw LeoFehler.nichtErlaubt("Im Selbsttest gesperrt.") }
         }
         h.biete("verstand.vorwaermen") { _ in [:] }
@@ -126,7 +127,7 @@ enum Selbsttest {
 
             // Brücke
             let kann = (await js("return [...__ionHuelle.kann]") as? [String]) ?? []
-            let soll = ["datei.auswahl", "datei.doppelte", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.setze", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.suchen", "datei.teilen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.anhaenge", "mail.anhang", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ort.lesen", "papier.lesen", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "ton.geraete", "ton.waehle", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"]
+            let soll = ["datei.auswahl", "datei.doppelte", "datei.drucken", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.setze", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.suchen", "datei.teilen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.anhaenge", "mail.anhang", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.abschrift", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ort.lesen", "papier.lesen", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "ordner.wache", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.helligkeit", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "ton.geraete", "ton.waehle", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"]
             punkt("Alle Aufrufe der Absprachen sind da", soll.allSatisfy(kann.contains), soll.filter { !kann.contains($0) }.joined(separator: " "))
             punkt("Aufruf und Antwort", (await js("const s=await __ionHuelle.tu('system.stand');return typeof s.netz==='string'&&Array.isArray(s.kopfhoerer)")) as? Bool == true)
             // Aufträge vom Handy und das Codewort brauchen die Verschlüsselung des Browserkerns. Den gibt es nur an sicheren Adressen, und ob „ion“ dazu zählt, entscheidet WebKit.
@@ -197,6 +198,10 @@ enum Selbsttest {
             await papier(l)
             if CommandLine.arguments.contains("--netz") { await netz(js); await hologramm(l, s, js) }
 
+            // Vor der Stimme: Die rechnet auf den Bau-Rechnern so lange, dass danach oft nichts mehr drankommt.
+            await geraet(js)
+            await abschreiben(js)
+
             // Last in Ruhe
             let last = await verbrauch(s)
             punkt("Last in Ruhe", true, last)
@@ -249,6 +254,63 @@ enum Selbsttest {
         punkt("Scan kommt als Seitenbild", (b?.size.height ?? 0) > (b?.size.width ?? 0), b.map { "\(Int($0.size.width)) × \(Int($0.size.height))" })
         let kaputt = await lies(Data("%PDF-1.4 kaputt".utf8))
         punkt("Kaputtes PDF wird erkannt", kaputt["grund"].alsText == "kaputt", kaputt["grund"].alsText)
+    }
+    /// Drucken bis kurz vor den Dialog: Er schreibt das Blatt in eine PDF-Datei statt an einen Drucker. Dazu ein echter „Download“ in einen beobachteten Ordner und die Helligkeit, nur gelesen.
+    private static func geraet(_ js: (String) async -> Any?) async {
+        let ordner = FileManager.default.temporaryDirectory.appending(path: "leo-probe-\(UUID().uuidString.prefix(8))")
+        try? FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: ordner) }
+        for (name, daten) in [("Einkaufsliste.pdf", pdf("Einkaufsliste: Milch, Brot, Eier")), ("Notiz.txt", Data("Grüße aus dem Selbsttest".utf8))] {
+            let ziel = ordner.appending(path: "blatt-\(name).pdf")
+            do {
+                let o = try Druckdienst.bereite(name, daten)
+                o.showsPrintPanel = false
+                o.showsProgressPanel = false
+                let info = o.printInfo
+                info.jobDisposition = .save
+                info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = ziel
+                o.printInfo = info
+                let gut = o.run(), text = PDFDocument(url: ziel)?.string ?? ""
+                punkt("Blatt zum Drucken stimmt: \(name)", gut && text.contains(name.hasPrefix("E") ? "Milch" : "Grüße"), String(text.prefix(60)))
+            } catch { punkt("Blatt zum Drucken stimmt: \(name)", false, "\(error)") }
+        }
+        do { _ = try Druckdienst.bereite("brief.docx", Data([1])); punkt("Fremde Dateien druckt er nicht", false) } catch { punkt("Fremde Dateien druckt er nicht", (error as? LeoFehler)?.code == "nicht_erlaubt", "\(error)") }
+        do { let h = try Helligkeit.stelle([:]); punkt("Helligkeit lesen", true, "\(h)") } catch { punkt("Helligkeit lesen", (error as? LeoFehler)?.code == "nicht_da", "\(error)") }
+        // Nicht „Downloads“: Dafür fragt macOS nach, und hier antwortet niemand.
+        guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else { return }
+        let wo = URL(filePath: NSHomeDirectory()).appending(path: "leo-probe-ordner"), halb = wo.appending(path: "leo-probe.bin.crdownload"), fertig = wo.appending(path: "leo-probe.bin")
+        try? FileManager.default.createDirectory(at: wo, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: wo) }
+        try? Data(count: 2000).write(to: halb)
+        let laufend = await js("self.__neu=[];__ionHuelle.an('ordner.neu',d=>__neu.push(d));try{return (await __ionHuelle.tu('ordner.wache',{orte:['leo-probe-ordner']})).orte[0].laufend}catch(e){return e.message}")
+        punkt("Ein laufender Download wird gesehen", (laufend as? NSNumber)?.intValue == 1, laufend.map { "\($0)" })
+        try? await Task.sleep(for: .seconds(7))
+        punkt("Halbe Dateien meldet er nicht", (await js("return __neu.length") as? NSNumber)?.intValue == 0)
+        try? FileManager.default.moveItem(at: halb, to: fertig)
+        for _ in 0..<20 {
+            if ((await js("return __neu.length") as? NSNumber)?.intValue ?? 0) > 0 { break }
+            try? await Task.sleep(for: .seconds(1))
+        }
+        let neu = await js("return __neu.map(d=>[d.ort,d.zahl,...d.dateien.map(x=>x.name+' '+x.groesse)].join(' ')).join(' | ')") as? String
+        punkt("Der fertige Download wird gemeldet, einmal", neu == "leo-probe-ordner 1 leo-probe.bin 2000", neu)
+        _ = await js("await __ionHuelle.tu('ordner.wache',{orte:[]})")
+    }
+    /// Abschreiben: Vorgelesen von macOS, das geht auch auf langsamen Rechnern. Ob hier die Spracherkennung erlaubt ist, steht nicht fest, deshalb nur ein Hinweis. Dazu die zwei Formate, in denen Sprachnachrichten meist ankommen, je eine halbe Sekunde Ton.
+    private static func abschreiben(_ js: (String) async -> Any?) async {
+        let formate = await js("const L=[];for(const b of ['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'])try{const x=await new OfflineAudioContext(1,1,16000).decodeAudioData(Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer);L.push(x.duration>.4&&x.sampleRate===16000?'ja':'leer')}catch(e){L.push(e.name)}return L.join(' ')") as? String
+        punkt("Sprachnachrichten gehen auf (Opus, M4A)", formate == "ja ja", formate, streng: false)
+        let ziel = FileManager.default.temporaryDirectory.appending(path: "leo-probe-\(UUID().uuidString.prefix(8)).wav")
+        defer { try? FileManager.default.removeItem(at: ziel) }
+        let p = Process()
+        p.executableURL = URL(filePath: "/usr/bin/say")
+        p.arguments = ["-v", "Anna", "-o", ziel.path, "--data-format=LEI16@16000", "Guten Morgen. Heute wird es in Köln sonnig. Um zehn Uhr hast du einen Termin."]
+        try? p.run()
+        for _ in 0..<60 where p.isRunning { try? await Task.sleep(for: .milliseconds(500)) }
+        guard !p.isRunning, let d = try? Data(contentsOf: ziel), let a = d.range(of: Data("data".utf8))?.upperBound, d.count > a + 32_000 else { return punkt("Schreibt eine Aufnahme ab", false, "Hier gibt es keine deutsche Systemstimme zum Vorlesen.", streng: false) }
+        // Fragt macOS nach, antwortet hier niemand: nach einer Minute weiter.
+        let ton = d[(a + 4)...].base64EncodedString(), los = Date()
+        let text = await js("return await Promise.race([__ionHuelle.tu('ohr.abschrift',{ton:'\(ton)'}).then(r=>r.text,e=>'Fehler: '+e.message),new Promise(f=>setTimeout(()=>f('keine Antwort'),60000))])") as? String
+        punkt("Schreibt eine Aufnahme ab", text?.contains("Morgen") == true && text?.contains("Termin") == true, String(format: "%.1f s: ", -los.timeIntervalSinceNow) + (text ?? ""), streng: false)
     }
     private static func pdf(_ text: String?) -> Data {
         let d = NSMutableData()

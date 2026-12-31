@@ -21,6 +21,7 @@ public final class Systemdienst {
         }
         wache.start(queue: .global(qos: .utility))
         h.biete("system.stand") { [self] _ in await stand() }
+        h.biete("system.helligkeit") { try Helligkeit.stelle($0) }
         h.biete("system.lautstaerke") { a in
             guard let w = a["wert"].alsZahl else {
                 guard let l = Tongeraete.lautstaerke else { throw LeoFehler.nichtDa("Dieser Ausgang nennt seine Lautstärke nicht.") }

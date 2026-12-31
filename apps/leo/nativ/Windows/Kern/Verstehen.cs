@@ -48,6 +48,7 @@ public sealed class Verstehen : IDisposable
     private readonly Complex[] f = new Complex[punkte];
     private readonly double[] roh = new double[fensterbreite];
     private Knoten baum = new();
+    private readonly Knoten leer = new();
 
     /// <param name="ordner">Enthält encoder.onnx, decoder.onnx, joiner.onnx und tokens.txt.</param>
     public Verstehen(string ordner)
@@ -83,6 +84,8 @@ public sealed class Verstehen : IDisposable
         }
         baum = neu;
     }
+    /// <summary>Rechnet ohne Wortliste. In fremden Aufnahmen kommen „Hey Leo“ und die Befehlswörter nicht öfter vor als alles andere.</summary>
+    internal T OhneWoerter<T>(Func<T> tu) { var b = baum; baum = leer; try { return tu(); } finally { baum = b; } }
     private Folge Folgt(Knoten ort, double soll, string t)
     {
         static (Knoten Ort, double Gut)? geh(Knoten q, string t) { var p = 0d; foreach (var c in t) { if (!q.Kinder.TryGetValue(c, out var n)) return null; q = n; p += q.Gut; } return (q, p); }
@@ -203,7 +206,8 @@ public sealed class Verstehen : IDisposable
             }
         }
         /// <summary>Rechnet volle Blöcke und den Blick voraus. <paramref name="ende"/>: auch den Rest, dann ist der Satz abgeschlossen.</summary>
-        public (string Text, double Sicher) Rechne(bool ende)
+        /// <param name="voraus">Ohne den Blick voraus kommt erst am Ende Text, dafür geht es schneller.</param>
+        public (string Text, double Sicher) Rechne(bool ende, bool voraus = true)
         {
             if (ende) Gib(new float[(int)(hz * .4)]);
             while (da - fertig >= v.lang)
@@ -213,6 +217,7 @@ public sealed class Verstehen : IDisposable
                 merkmale.AsSpan(v.block * baender, (da - fertig - v.block) * baender).CopyTo(merkmale);
                 fertig += v.block;
             }
+            if (!ende && !voraus) return ("", 0);
             var s = z;
             if (da - fertig is var rest && rest >= 14)
             {

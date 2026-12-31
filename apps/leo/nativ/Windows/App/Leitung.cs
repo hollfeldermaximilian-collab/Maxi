@@ -65,6 +65,7 @@ internal sealed class Leitung : ApplicationContext
         var stimmordner = Modellordner.Stimme(Orte.Teile);
         Stimme = new(h, () => werk.Laeuft, File.Exists(Path.Combine(stimmordner, "stimme.json")) ? () => new Sprecher(stimmordner, Path.Combine(Orte.Eigene, "stimme.bin")) : null, new Windowsstimme());
         if (Directory.Exists(Modellordner.Gehoer(Orte.Teile))) gehoer = new(Modellordner.Gehoer(Orte.Teile));
+        gehoer?.Biete(h);
         rufkern = Rufkern.Lade(Modellordner.Ruf(Orte.Teile));
         Ohr = new(h, werk, Stimme, Orte.Merker, rufkern, s => gehoer?.Waehle(s) ?? Task.FromResult<Func<Action<int, string, bool>, IErkenner>?>(null));
         werk.BeiGeraet = Ohr.Richte;
@@ -80,6 +81,8 @@ internal sealed class Leitung : ApplicationContext
         Anordnungsdienst.Biete(h);
         _ = new Dateidienst(h);
         _ = new Auswahldienst(h);
+        Druckdienst.Biete(h);
+        dienste.Add(new Ordnerdienst(h));
         _ = new Projektdienst(h);
         Arbeitsdienst.Biete(h, () => Fenster is { } f ? f.Form == Fenster.Gestalt.Gross ? f.Gross.Handle : f.Klein.Handle : 0);
         var musik = new Musikdienst(h);

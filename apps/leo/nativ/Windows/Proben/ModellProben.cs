@@ -49,6 +49,24 @@ public class ModellProben(ITestOutputHelper aus)
         }
     }
     [Fact]
+    public async Task AufnahmeAbschreiben()
+    {
+        if (ordner is null) return;
+        Huelle h = new("windows") { Hauptfaden = f => f() };
+        gehoer.Value.Biete(h);
+        const string gesagt = "Hallo, hier ist Tom. Ich komme heute zwanzig Minuten später, weil der Zug steht. Bestell mir bitte schon mal eine Pizza.";
+        var ton = Rausche(Sag(gesagt));
+        var d = new byte[ton.Length * 2];
+        for (var i = 0; i < ton.Length; i++) System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(d.AsSpan(i * 2), (short)(Math.Clamp(ton[i], -1, 1) * 32767));
+        var u = Stopwatch.StartNew();
+        var r = await h.Tu("ohr.abschrift", Wert.O(("ton", Convert.ToBase64String(d))));
+        aus.WriteLine($"{ton.Length / 16000.0:0.0} s Ton in {u.Elapsed.TotalSeconds:0.00} s, sicher {r["sicher"].Zahl:0.00}: {r["text"].Text}");
+        string[] worte(string t) => [.. new string([.. t.ToLowerInvariant().Where(c => char.IsLetter(c) || c == ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries)];
+        Assert.True(worte(gesagt).Count(worte(r["text"].Text!).Contains) >= worte(gesagt).Length * 0.8, r["text"].Text);
+        Assert.Equal("nicht_da", (await Assert.ThrowsAsync<LeoFehler>(() => h.Tu("ohr.abschrift", Wert.O(("ton", Convert.ToBase64String(d)), ("sprache", "fr-FR"))))).Code);
+        Assert.Equal("", (await h.Tu("ohr.abschrift", Wert.O(("ton", Convert.ToBase64String(new byte[64000])))))["text"].Text);
+    }
+    [Fact]
     public async Task HeyLeoWecktUndDerBefehlKommtAn()
     {
         if (ordner is null) return;

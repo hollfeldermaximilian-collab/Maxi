@@ -44,7 +44,7 @@ internal static class Selbsttest
     /// <summary>Sperrt alles, was außerhalb dieses Programms etwas bewirkt.</summary>
     public static void Sperre(Huelle h)
     {
-        string[] draussen = ["anordnung.legen", "arbeit.", "besitzer.pruefen", "telefon.", "nachricht.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "blickschutz.setze", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "projekt.", "spiele.start", "spiele.dazu", "spiele.weg", "spiele.zeigen", "spielstand.sichern", "spielstand.zurueck", "spielstand.zeigen", "leistung.modus", "leistung.schliessen", "leistung.raeume", "leistung.zurueck", "leistung.autostart.setze", "leistung.einstellung", "steuern.erlauben", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "musik.tu", "anmeldung.", "mitteilung.", "system.lautstaerke", "ton.waehle", "ton.regle", "verstand.senden", "verstand.einrichten", "wetter.", "boerse.", "ort."];
+        string[] draussen = ["anordnung.legen", "arbeit.", "besitzer.pruefen", "telefon.", "nachricht.", "freigabe.frage", "freigabe.oeffne", "bildschirm.sehen", "blickschutz.setze", "adresse.", "programm.", "datei.", "zwischenablage.", "ordnen.", "projekt.", "spiele.start", "spiele.dazu", "spiele.weg", "spiele.zeigen", "spielstand.sichern", "spielstand.zurueck", "spielstand.zeigen", "leistung.modus", "leistung.schliessen", "leistung.raeume", "leistung.zurueck", "leistung.autostart.setze", "leistung.einstellung", "steuern.erlauben", "steuern.sehen", "steuern.tu", "steuern.vorab", "zeigen.sehen", "zeigen.male", "musik.tu", "anmeldung.", "mitteilung.", "system.helligkeit", "system.lautstaerke", "ton.waehle", "ton.regle", "verstand.senden", "verstand.einrichten", "wetter.", "boerse.", "ort."];
         // Auf dem Wegwerfrechner sieht er wirklich hin und fasst eine eigene Prüfdatei an: Blick() und Markiert().
         bool Echt(string n) => github && (n is "bildschirm.sehen" or "blickschutz.setze" or "datei.auswahl" or "datei.packen" or "datei.zurueck");
         foreach (var n in h.Kann.Where(n => !Echt(n) && draussen.Any(d => n.StartsWith(d, StringComparison.Ordinal)))) h.Sperre(n, _ => throw LeoFehler.NichtErlaubt("Im Selbsttest gesperrt."));
@@ -124,10 +124,10 @@ internal static class Selbsttest
 
         // ---- Brücke
         string[] kann = [.. ((await js("return [...__ionHuelle.kann]")).Elemente ?? []).Select(w => w.Text ?? "")];
-        string[] soll = ["datei.auswahl", "datei.doppelte", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.alles", "ablage.lies", "ablage.loesche", "ablage.setze", "ablage.uebernimm", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.sichern", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "fenster.zieh", "freigabe.frage", "freigabe.oeffne", "freigabe.stand", "hintergrund",
-            "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "kalender.lesen", "kalender.stand", "kalender.trennen", "kalender.verbinden", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.anhang", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mail.stand", "mail.trennen", "mail.verbinden", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "rechner.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab",
+        string[] soll = ["datei.auswahl", "datei.doppelte", "datei.drucken", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.alles", "ablage.lies", "ablage.loesche", "ablage.setze", "ablage.uebernimm", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.sichern", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "fenster.zieh", "freigabe.frage", "freigabe.oeffne", "freigabe.stand", "hintergrund",
+            "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "kalender.lesen", "kalender.stand", "kalender.trennen", "kalender.verbinden", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.anhang", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mail.stand", "mail.trennen", "mail.verbinden", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.abschrift", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ordner.wache", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "rechner.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab",
             "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck",
-            "stimme.sprich", "system.lautstaerke", "system.stand", "takt.warte", "telefon.anrufen", "ton.geraete", "ton.regle", "ton.programme", "ton.waehle", "verstand.senden", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"];
+            "stimme.sprich", "system.helligkeit", "system.lautstaerke", "system.stand", "takt.warte", "telefon.anrufen", "ton.geraete", "ton.regle", "ton.programme", "ton.waehle", "verstand.senden", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"];
         Punkt("Alle Aufrufe der Absprachen sind da", soll.All(kann.Contains), string.Join(' ', soll.Except(kann)));
         string[] nicht = ["kalender.eintragen", "kontakte.suchen", "nachricht.lesen", "kurzbefehl.starten", "telefon.auflegen"];
         Punkt("Was Windows nicht hergibt, wird nicht angeboten", !nicht.Any(kann.Contains), string.Join(' ', nicht.Intersect(kann)));
@@ -145,6 +145,7 @@ internal static class Selbsttest
         await Kalender(s, js);
         await Post(js);
         await Dateien();
+        await Geraet(js);
         await Leistung(js);
 
         // ---- Fenster
@@ -442,6 +443,44 @@ internal static class Selbsttest
         File.Delete(d);
     }
 
+    /// <summary>Drucken bis kurz vor den Dialog, ein echter „Download“ in einen beobachteten Ordner, Helligkeit nur lesen.</summary>
+    private static async Task Geraet(Func<string, Task<Wert>> js)
+    {
+        const string text = "BT /F1 24 Tf 60 760 Td (Einkaufsliste: Milch, Brot, Eier) Tj ET";
+        string[] teile = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>", $"<</Length {text.Length}>>stream\n{text}\nendstream", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
+        var pdf = "%PDF-1.4\n" + string.Concat(teile.Select((t, i) => $"{i + 1} 0 obj{t}endobj\n")) + "trailer<</Root 1 0 R/Size 6>>\n%%EOF";
+        foreach (var (name, daten) in new[] { ("Einkaufsliste.pdf", System.Text.Encoding.ASCII.GetBytes(pdf)), ("Notiz.txt", System.Text.Encoding.UTF8.GetBytes("Grüße aus dem Selbsttest")) })
+            try
+            {
+                using var f = await Druckdienst.Zeige(name, daten, false);
+                f.TopMost = true;
+                await Task.Delay(github ? 2500 : 600);
+                using (var b = new Bitmap(f.Width, f.Height)) { using (var g = Graphics.FromImage(b)) g.CopyFromScreen(f.Location, Point.Empty, f.Size); if (github) Lege("druck-" + Path.GetExtension(name)[1..], b); }
+                Punkt($"Blatt zum Drucken zeigt sich: {name}", f.Visible);
+                f.Close();
+            }
+            catch (LeoFehler e) { Punkt($"Blatt zum Drucken zeigt sich: {name}", false, e.Satz); }
+        try { (await Druckdienst.Zeige("brief.docx", [1], false)).Close(); Punkt("Fremde Dateien druckt er nicht", false); } catch (LeoFehler e) { Punkt("Fremde Dateien druckt er nicht", e.Code == "nicht_erlaubt", e.Satz); }
+        try { Punkt("Helligkeit lesen", true, (await Anzeige.Stelle(Wert.Leer)).Json()); } catch (LeoFehler e) { Punkt("Helligkeit lesen", e.Code == "nicht_da", e.Satz); }
+        if (!github) return;
+        var ziel = await Dateidienst.Ziel("Downloads", Dateidienst.Eigene());
+        var (halb, fertig) = (Path.Combine(ziel, "leo-probe.bin.crdownload"), Path.Combine(ziel, "leo-probe.bin"));
+        try
+        {
+            await File.WriteAllBytesAsync(halb, new byte[2000]);
+            var laeuftNoch = await js("self.__neu=[];__ionHuelle.an('ordner.neu',d=>__neu.push(d));return (await __ionHuelle.tu('ordner.wache',{orte:['Downloads']})).orte[0].laufend");
+            Punkt("Ein laufender Download wird gesehen", laeuftNoch.Ganz == 1, laeuftNoch.Json());
+            await Task.Delay(7000);
+            Punkt("Halbe Dateien meldet er nicht", (await js("return __neu.length")).Ganz == 0);
+            File.Move(halb, fertig);
+            for (var i = 0; i < 20 && (await js("return __neu.length")).Ganz is not > 0; i++) await Task.Delay(1000);
+            var neu = await js("return JSON.stringify(__neu)");
+            Punkt("Der fertige Download wird gemeldet, einmal", neu.Text == "[{\"ort\":\"Downloads\",\"name\":\"Downloads\",\"zahl\":1,\"dateien\":[{\"name\":\"leo-probe.bin\",\"groesse\":2000}]}]", neu.Text);
+            await js("await __ionHuelle.tu('ordner.wache',{orte:[]})");
+        }
+        finally { File.Delete(halb); File.Delete(fertig); }
+    }
+
     /// <summary>Hinter der kleinen Form liegt eine farbige Fläche. Neben dem Kern muss sie durchscheinen.</summary>
     private static async Task Durchsicht(Fenster f, Color grund)
     {
@@ -681,6 +720,19 @@ internal static class Selbsttest
         if (await l.Stimme.Probe("Guten Morgen. Heute wird es in Köln sonnig, bei höchstens achtzehn Grad. Um zehn Uhr hast du einen Termin.") is not { } p) return;
         var dauer = p.Ton.Length / (double)Band.Rate;
         Punkt("Rechnet schneller, als gesprochen wird", p.Sekunden < dauer, $"{dauer:0.0} s Ton in {p.Sekunden:0.0} s", streng: !github);
+        // Abschreiben: Die eigene Stimme ist die Aufnahme. Dazu die zwei Formate, in denen Sprachnachrichten meist ankommen, je eine halbe Sekunde Ton.
+        var leise = new Wandler(Band.Rate, 16000).Nimm(p.Ton);
+        var bytes = new byte[leise.Length * 2];
+        for (var i = 0; i < leise.Length; i++) BitConverter.TryWriteBytes(bytes.AsSpan(i * 2), (short)(Math.Clamp(leise[i], -1, 1) * 32767));
+        var schreibt = Stopwatch.StartNew();
+        try
+        {
+            var text = (await l.Huelle.Tu("ohr.abschrift", Wert.O(("ton", Convert.ToBase64String(bytes)))))["text"].Text ?? "";
+            Punkt("Schreibt eine Aufnahme ab", text.Contains("Guten Morgen") && text.Contains("Köln") && text.Contains("Termin"), $"{schreibt.Elapsed.TotalSeconds:0.0} s: {text}");
+        }
+        catch (LeoFehler e) { Punkt("Schreibt eine Aufnahme ab", false, e.Message); }
+        var formate = (await js("const L=[];for(const b of ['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'])try{const x=await new OfflineAudioContext(1,1,16000).decodeAudioData(Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer);L.push(x.duration>.4&&x.sampleRate===16000?'ja':'leer')}catch(e){L.push(e.name)}return L.join(' ')")).Text;
+        Punkt("Sprachnachrichten gehen auf (Opus, M4A)", formate == "ja ja", formate);
         // Dieselbe Probe dient als Auftaktlied: ohne geht es auch, übernommen kommt es bei der Seite an, entfernt ist es wieder weg.
         var datei = Path.Combine(ordner, "stimme.wav");
         using (var w = new WaveFileWriter(datei, new WaveFormat(Band.Rate, 16, 1))) w.WriteSamples([.. p.Ton], 0, p.Ton.Length);

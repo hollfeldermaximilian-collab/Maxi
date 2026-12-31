@@ -12,6 +12,22 @@ public sealed class DateiProben : IDisposable
     private static long Platz(string _) => long.MaxValue / 2;
     public DateiProben() { Directory.CreateDirectory(A); Directory.CreateDirectory(B); }
     public void Dispose() => Directory.Delete(ort, true);
+
+    [Fact]
+    public void OrdnerblickMeldetErstFertiges()
+    {
+        var b = new Ordnerblick();
+        string S(params (string, long)[] l) => string.Join(' ', b.Sieh(l).Select(d => $"{d.Name}:{d.Groesse}"));
+        Assert.Equal("", S(("alt.pdf", 5), ("leer.zip", 0)));
+        Assert.Equal("", S(("alt.pdf", 9), ("leer.zip", 0), ("neu.pdf.crdownload", 3), ("~$brief.docx", 1), ("desktop.ini", 1)));
+        Assert.Equal("", S(("alt.pdf", 9), ("leer.zip", 40), ("neu.pdf", 7)));
+        Assert.Equal("neu.pdf:7", S(("alt.pdf", 9), ("leer.zip", 60), ("neu.pdf", 7)));
+        Assert.Equal("leer.zip:60", S(("leer.zip", 60), ("neu.pdf", 7)));
+        // Was weg war und wiederkommt, ist neu.
+        Assert.Equal("", S(("alt.pdf", 9), ("leer.zip", 60), ("neu.pdf", 7)));
+        Assert.Equal("alt.pdf:9", S(("alt.pdf", 9), ("leer.zip", 60), ("neu.pdf", 7)));
+        Assert.True(Ordnerblick.Unfertig("Film.mp4.CRDOWNLOAD") && Ordnerblick.Unfertig("Unbestätigt 12.part") && !Ordnerblick.Unfertig("part.pdf"));
+    }
     private string Lege(string n, string inhalt = "x", int tage = 1)
     {
         var p = Path.Combine(ort, n); Directory.CreateDirectory(Path.GetDirectoryName(p)!); File.WriteAllText(p, inhalt); File.SetLastWriteTime(p, DateTime.Now.AddDays(-tage)); return p;
