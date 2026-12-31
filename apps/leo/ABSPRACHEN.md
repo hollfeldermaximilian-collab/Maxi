@@ -56,6 +56,7 @@ Grundsätze:
 | 44-nachweis | was er auf dem Bildschirm verändert hat: `NACHWEIS.liste/zurueck`, Tempo der Hand, Messwerte, gemerkte Bildschirm-Abläufe (aufgezählt, gestartet und vergessen werden sie über `ABLAEUFE` in 42) |
 | 45-leitstand | `BUCH` Aufgabenprotokoll: `beginne(text,art)`, `stand`, `ende`, `begleite(promise)`; was beim Schließen lief, heißt danach „Ausgang unbekannt“ und wird nie von selbst wiederholt. `LEITSTAND.lage()` alles Laufende, `LEITSTAND.wege` hält alles an: **Wer eine neue Dauerarbeit baut, trägt sie dort ein**. `PLANER` Routinen und Beobachtungen mit Nummer, Pause, nächstem und verpasstem Mal, Herkunft und Ausgabe des Gedächtnisses |
 | 45-folien | `FOLIEN` Präsentation aus Notizen, Dateien oder Diktat im ganzen Bildschirm, je Folie änderbar (auch während des Baus), eigenes PDF und PPTX ohne fremde Pakete |
+| 48-strivon-* | Training, Übungen, Essen, Ausdauer und Fortschritt aus der STRIVON-App als Bereich, L.E.O. ist der Coach; Einzelheiten unter „Training“ am Ende |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
@@ -275,3 +276,14 @@ In der App stellt `00-huelle` außerdem `self.claude.use(name)` für `sample`, `
 `python3 quelle/bau.py --pruefe` schreibt `index.html` und `quelle/test/seite.html`. Prüfungen liegen in `quelle/test`; keine davon berührt einen echten Dienst.
 
 **Word-Dateien (`46-word.js`).** `WORD.docx(titel,text)` baut die Datei aus Text mit `##`, `-`, `1.`, `**fett**` und Tabellen, `WORD.lies(datei)` liest eine fremde (nur Text, nichts wird ausgeführt). Der Text einer fremden Datei geht wie ein PDF als Auskunft an Claude, nie als Anweisung. `[Platzhalter]` werden gelb. Prüfung: `node test/word.js`.
+
+**Training (`48-strivon-*.js`, `48-strivon.js`).** Die STRIVON-App als Bereich `training` im Rahmen `BEREICH`: Heute, Training, Übungen, Essen, Ausdauer, Fortschritt, Coach. Der Coach ist L.E.O. selbst.
+
+- `48-strivon-daten.js` und `48-strivon-regeln.js` sind erzeugt (`strivon/bau.mjs` aus `apps/strivon/js/data` und `js/core`), nie von Hand ändern. Welche Regeln mitkommen, steht in `strivon/regeln.mjs`. Übungen und Lebensmittel liegen gepackt vor und werden beim ersten Gebrauch ausgepackt.
+- `STRIVON_WERK` rechnet und speichert, `STRIVON_BILD` zeichnet, `STRIVON` tut, spricht und meldet die Werkzeuge `training` und `essen_tagebuch` an.
+- Ein Datenbestand: Einheiten in `SPORT.trainings` (Kraft zusätzlich `titel`, `von`, `bis`, `saetze:[{i,n,s}]`), Wochenplan in `SPORT.plan` (zusätzlich `titel`, `uebungen`), Körperwerte in `REIHEN`. `s` ist Text, ein Satz je `;`, darin `Art,kg,Wdh,Sek,Meter,Reserve`, weil der Speicher keine Listen in Listen kennt; lesen mit `STRIVON_WERK.entpacke`. Neue Listen: `essen` (ein Eintrag je Dokument, Wasser unter `wasser-DATUM`), `vorlagen`, `strivon` (Angaben zum Training). Die laufende Einheit liegt auf dem Gerät (`strivonlauf`) und übersteht ein Neuladen.
+- `STRIVON_WERK.erwachsen()` entscheidet über Kalorien und Abnehmziele: unter 18 oder ohne bekanntes Alter erscheinen keine. Nährwerte tragen immer ihre Quelle; was nicht in der Tabelle steht, wird im Netz nachgeschlagen und geprüft, sonst steht es ohne Werte da.
+- „Übernimm meine STRIVON-Daten“ liest „Alles als JSON“ aus der App (`STRIVON_WERK.einlesen`): nur bekannte Felder, begrenzte Mengen, alles als Text, zweimal einlesen ändert nichts.
+- Freunde, Konto, Mitteilungen und Barcode bleiben in der eigenen STRIVON-App; „Öffne STRIVON“ zeigt den Knopf dorthin.
+
+Prüfung: `node test/strivon.js [Bildordner] [Teil …]`, Teile: bestand, einheit, plan, essen, auswertung, uebernahme, schmal, mitschrift.
