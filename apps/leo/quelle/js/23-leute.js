@@ -139,7 +139,7 @@ const postBauen=p=>p.an.length>1?sammelKarte(p.an,p.text,p.weg):postKarte(p.an[0
 function postFaellig(r){const p=r.post,wer=aufzaehl(p.an.map(k=>k.name)),meins=p.geraet===GERAET,weg=()=>{const V=lies('vorgemerkt',{});delete V[r.id];leg('vorgemerkt',V);erinnerungen.loesche(r.id)},spaet=Date.now()-r.faellig;
  /* ein anderes Gerät ist zuständig: erst nach zwei Minuten nachsehen, ob es das getan hat */
  if(!meins&&spaet<12e4)return void setTimeout(()=>{if(erinnerungen.items.some(x=>x.id===r.id))postFaellig({...r,post:{...p,geraet:GERAET,fremd:1}})},12e4);
- const darf=!p.fremd&&lies('vorgemerkt',{})[r.id]===postSiegel(p)&&kannHuelle('nachricht.senden')&&spaet<9e5&&stufe('nachricht')!=='nie';weg();
+ const darf=!E.pause&&!p.fremd&&lies('vorgemerkt',{})[r.id]===postSiegel(p)&&kannHuelle('nachricht.senden')&&spaet<9e5&&stufe('nachricht')!=='nie';weg();
  if(darf)return void wennRuhig(async()=>{let x=postBauen(p);if(dialog?.art==='entwurf'&&dialog.senden)x=dialog.senden();x=await x;fensterMelde(`Nachricht an ${wer}: ${x}`);ansage(typeof x==='string'?x:x.text,null,true)});
  if(stufe('nachricht')==='nie'){const x=`Die vorgemerkte Nachricht an ${wer} geht nicht hinaus. ${NEIN_STUFE('nachricht')}`;fensterMelde(x);return ansage(x,null,true)}
  const satz=kannHuelle('nachricht.senden')?`${spaet>9e4?`Um ${uhrS(new Date(r.faellig))} sollte eine Nachricht hinaus, da war ich nicht da. `:''}An ${wer}: „${p.text}“ Soll ich jetzt senden?`:`Die Nachricht an ${wer} ist jetzt fällig. Ein Klick genügt.`;fensterMelde(satz);ansage(satz,()=>postBauen(p),true)}

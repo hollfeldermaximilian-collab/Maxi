@@ -53,7 +53,9 @@ Grundsätze:
 | 40-uhr | Uhrzeit, Timer und Stoppuhr als Ziffern aus Lichtpunkten: `ZEITBILD.zeige(art)`, `ZEITBILD.klingelt(timer)` |
 | 42-koennen | `WACHE` beobachtet Themen im Netz und meldet nur belegte Änderungen; `FORSCHER` recherchiert in bis zu drei Runden, jeder Satz mit Quelle; `ABLAEUFE` eigene Befehlsfolgen auf Zuruf; `MUSTER` lernt aus ausdrücklichem Lob; `SCHUTZ.um(sample)` bewacht jeden Werkzeuglauf (nichts doppelt, keine Schleifen, nichts Privates in Suchen). Eigener Code, Anregung aus OpenJarvis |
 | 43-zeigen | zeigen statt tun: `ZEIGEN.zeig(frage,{schule})`, Schritt für Schritt, `ZEIGEN.tuEs()` macht aus dem Gezeigten einen Auftrag |
-| 44-nachweis | was er auf dem Bildschirm verändert hat: `NACHWEIS.liste/zurueck`, Tempo der Hand, Messwerte, gemerkte Abläufe |
+| 44-nachweis | was er auf dem Bildschirm verändert hat: `NACHWEIS.liste/zurueck`, Tempo der Hand, Messwerte, gemerkte Bildschirm-Abläufe (aufgezählt, gestartet und vergessen werden sie über `ABLAEUFE` in 42) |
+| 45-leitstand | `BUCH` Aufgabenprotokoll: `beginne(text,art)`, `stand`, `ende`, `begleite(promise)`; was beim Schließen lief, heißt danach „Ausgang unbekannt“ und wird nie von selbst wiederholt. `LEITSTAND.lage()` alles Laufende, `LEITSTAND.wege` hält alles an: **Wer eine neue Dauerarbeit baut, trägt sie dort ein**. `PLANER` Routinen und Beobachtungen mit Nummer, Pause, nächstem und verpasstem Mal, Herkunft und Ausgabe des Gedächtnisses |
+| 45-folien | `FOLIEN` Präsentation aus Notizen, Dateien oder Diktat im ganzen Bildschirm, je Folie änderbar (auch während des Baus), eigenes PDF und PPTX ohne fremde Pakete |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.

@@ -259,7 +259,7 @@ const leiseAus=()=>{clearTimeout(uhrLeise);clearTimeout(uhrNach);fremdAb=0;fremd
 function rueckfrage(){const t=gesprochen().ganz.trimEnd(),da=gehoertBis()>=([0,...satzEnden(t+' ')].filter(i=>i<t.length).at(-1)||0);return da&&(dialog&&dialog.art!=='entwurf'?Date.now()-dialog.zeit<18e4:!getippt&&/\?["“”]?$/.test(t))}
 /* Während Leo eine getippte Bitte beantwortet oder etwas ansagt, zählt nur ein klares Halt */
 const KLARHALT=/^(?:(?:hey |okay )?leo[,\s]+)?(?:stopp?(?: alles)?|halt|ruhe|still|psst+|pscht|sei (?:still|ruhig|leise)|leise|höre? auf|genug|abbrechen|schluss)[.!]?$/i;
-function zuruf(a,o){const r=nurNutzer(a);if(!r.n||!KLARHALT.test(r.kurz))return false;verbrauche(a,o);halt();return true}
+function zuruf(a,o){const r=nurNutzer(a);if(r.n&&LEITSTAND.istStopp(r.kurz)){verbrauche(a,o);frage('Stoppe alles');return true}if(!r.n||!KLARHALT.test(r.kurz))return false;verbrauche(a,o);halt();return true}
 /* Leo spricht oder denkt, und jemand sagt etwas. Beim ersten fremden Wort leiser, bei einem Einwurf still. */
 function dazwischen(a,o){const r=nurNutzer(a),n=Date.now();if(!r.n){if(!leise)fremdAb=0;if(o.fertig&&!r.schwach||a.length>24)echoWeg(a,o);return}
  if(!fremdAb)fremdAb=n;if(B.z==='spricht'&&!leise){leise=true;mundLeise(true)}
@@ -281,6 +281,8 @@ function einordnen(t,e){const k=ohneRuf(t).replace(/[\s.,!?…]+$/,''),gerufenDa
  if(!k&&gerufenDa&&!e.gerufen){e.gerufen=true;klang(...TON.an);return dranBleiben(e,7000)}
  if(!k){if(e.gerufen)return stoppen();return weiterReden(e)}
  if(WARTE.test(k)){e.wartet=Date.now();return dranBleiben(e,9e4)}
+ /* „Stoppe alles“ meint jede Arbeit, „Stopp“ nur das, was er gerade sagt oder tut (45-leitstand) */
+ if(LEITSTAND.istStopp(k))return frage('Stoppe alles');if(LEITSTAND.nebenbei(k))return weiterReden(e);
  if(STOPP.test(k)){ZEIGEN.aus();return stoppen()}
  /* Er bedient gerade: Was dazukommt, ändert den Auftrag, statt ihn abzubrechen (25-steuern) */
  if(STEUER.dazu(k))return weiterReden(e);
