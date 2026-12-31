@@ -176,6 +176,8 @@ internal sealed class Steuerdienst : IDisposable
         Wach();
         var p = await NachVorn();
         if (Rechte(p) is { } r) throw LeoFehler.NichtErlaubt(r);
+        // Vorbedingung: Die Handlung gehört zum letzten Blick und zu dem Fenster, das er dabei sah. Drängt sich ein fremder Dialog davor, wird nichts gedrückt.
+        if (h is not (Steuern.Handlung.Programm or Steuern.Handlung.Warten) && Steuern.Ueberholt(a["blick"].Zahl, auge.Folge, auge.Fenster == 0 || p.F == auge.Fenster, p.Name) is { } alt) throw LeoFehler.NichtDa(alt);
         var ja = a["ja"].Wort;
         tempo = Tempo.Gesagt(a["tempo"].Wort);
         var sicht = Auge.Sicht(p);
@@ -240,7 +242,9 @@ internal sealed class Steuerdienst : IDisposable
                     await Task.Delay(160);
                 }
                 // Erst jetzt zählt, wo der Text wirklich landet.
-                var u = await Lage(await NachVorn(), null);
+                var jetzt = await NachVorn();
+                if (jetzt.Pid != p.Pid) throw LeoFehler.NichtDa($"Inzwischen liegt {jetzt.Name} vorn.");
+                var u = await Lage(jetzt, null);
                 if (pruefe([u]) is { } f) return f;
                 if (!(await Task.Run(Abtaster.NimmtText) ?? t.Wo is not null)) throw LeoFehler.NichtDa("Dort ist gerade kein Textfeld aktiv.");
                 if (t.Ersetzen) await hand.Druecke(new(0, 'a', Zusatz.Strg));

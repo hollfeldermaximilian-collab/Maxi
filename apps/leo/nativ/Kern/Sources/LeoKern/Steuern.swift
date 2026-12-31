@@ -423,6 +423,16 @@ public struct Uebernahme: Equatable, Sendable {
         getan += 1
     }
     public mutating func halt(_ grund: String) { if ende == nil { ende = grund } }
+    /// Solange der Nutzer selbst dran ist, läuft die Stille nicht ab.
+    public mutating func ruhe(_ jetzt: Date) { if ende == nil { zuletzt = jetzt } }
+}
+
+extension Steuern {
+    /// Beruht die Handlung noch auf dem, was gerade zu sehen ist? `nil` heißt ja.
+    public static func ueberholt(_ blick: Double?, letzter: Int, selbesFenster: Bool, vorn: String) -> String? {
+        if let b = blick, b != Double(letzter) { return "Das Bild ist nicht mehr aktuell." }
+        return selbesFenster ? nil : "Inzwischen liegt \(vorn.isEmpty ? "etwas anderes" : vorn) vorn."
+    }
 }
 
 /// Merkt, ob der Nutzer selbst eingreift. Ein Stoß gegen den Tisch bewegt die Maus auch, deshalb zählt erst ein echtes Stück Weg.

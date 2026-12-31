@@ -12,6 +12,8 @@ internal sealed class Auge(Bildschirm bildschirm)
     public Schirmbild? Blick { get; private set; }
     /// <summary>Das Fenster, das er zuletzt angesehen hat.</summary>
     public IntPtr Fenster { get; private set; }
+    /// <summary>Zählt die Blicke. Eine Handlung nennt den, auf dem sie beruht, und gilt nur für diesen.</summary>
+    public int Folge { get; private set; }
 
     public void Vergiss() { geweckt.Clear(); (Fund, Blick, Fenster, vorrat) = (new(), null, 0, null); }
 
@@ -45,6 +47,7 @@ internal sealed class Auge(Bildschirm bildschirm)
         else { await Wecke(p); Fund = await Task.Run(() => Abtaster.Lies(p.F, flaeche)); }
         vorrat = null;
         Fenster = p.F;
+        w = w.Mit("blick", ++Folge);
         wach();
         if (Steuern.GesperrteSeite(Fund.Titel, Fund.Adresse) is { } seite) return w.Mit("gesperrt", seite);
         var bild = new Schirmbild(flaeche, flaeche.B, flaeche.H);
