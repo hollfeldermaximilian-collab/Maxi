@@ -23,7 +23,7 @@ const PROBE=(()=>{
   const g=D.map(d=>d.g||0),gm=g.reduce((a,x)=>a+x,0)/D.length,L=D.map(d=>({d,a:0,z:0,h:1,hz:1,ab:0,r:Math.min(spalte?.085:benannt?.065:1,s*.4)*(gm?klemm(cb((d.g||0)/gm),.62,1.5):1),v:h(d.von),n:h(d.nach),still:d.von===d.nach,rang:d.rang??0,ton:d.von===d.nach?WEISS:TON[Math.max(0,namen.indexOf(d.nach)-von.length)%TON.length]}));
   /* wer bleibt, liegt innen; in der Spalte zählt die Reihenfolge */
   const reihe=(l,q,k0)=>{const P=spalte?l.map((_,i)=>[0,((l.length-1)/2-i)*1,0]):plaetze(l.length),f=spalte?STUFE(l.length):s;if(spalte)l.sort((a,b)=>a.rang-b.rang);l.forEach((o,i)=>{o[k0]=[q.x+P[i][0]*f,q.y+P[i][1]*f,P[i][2]*f]})};
-  for(const q of H){const b=L.filter(o=>o.still&&o.v===q),ganz=Math.max(q.vor,q.dann);reihe([...b,...L.filter(o=>!o.still&&o.v===q)],q,'p0');reihe([...b,...L.filter(o=>!o.still&&o.n===q)],q,'p1');q.um=n=>spalte?STUFE(n)*Math.max(0,n-1)/2+.06:s*(n<2?.4:n<7?.5/Math.sin(Math.PI/n)+.4:DICHT*cb(n)+.4);q.r=q.um(q.vor)}
+  for(const q of H){const b=L.filter(o=>o.still&&o.v===q);reihe([...b,...L.filter(o=>!o.still&&o.v===q)],q,'p0');reihe([...b,...L.filter(o=>!o.still&&o.n===q)],q,'p1');q.um=n=>spalte?STUFE(n)*Math.max(0,n-1)/2+.06:s*(n<2?.4:n<7?.5/Math.sin(Math.PI/n)+.4:DICHT*cb(n)+.4);q.r=q.um(q.vor)}
   return{H,L,spalte,benannt}}
 
  function szene(o){
@@ -128,7 +128,7 @@ const PROBE=(()=>{
  /* nach dem Ja genügt ein „zurück“; sonst meint es etwas anderes */
  zuerst(HEIM,()=>{const z=zuletzt;if(!z?.probe||Date.now()-z.zeit>3e5)return undefined;zuletzt=null;return z.rueck()});
  /* „Probelauf Filmabend“, „Spiel mir Filmabend erst vor“ */
- const los=x=>{x=rein(x).replace(/^(?:für|von|mit|den ablauf|ablauf)\s+/i,'').replace(/^(?:den ablauf|ablauf)\s+/i,'');const a=ABLAEUFE.hol(x.replace(/^(?:starte?|mach)\s+/i,''));if(a)return frag(ablauf(a));if(/^(?:räum|ordne|sortier|benenn|verschieb|leg|schließ|schliess|mach .* zu)/i.test(x)){/* diese fragen ohnehin mit Vorschau nach */const v=dialog,r=bord0(x);return r}
+ const los=x=>{x=rein(x).replace(/^(?:für|von|mit|den ablauf|ablauf)\s+/i,'').replace(/^(?:den ablauf|ablauf)\s+/i,'');const a=ABLAEUFE.hol(x.replace(/^(?:starte?|mach)\s+/i,''));if(a)return frag(ablauf(a));if(/^(?:räum|ordne|sortier|benenn|verschieb|leg|schließ|schliess|mach .* zu)/i.test(x)){/* diese fragen ohnehin mit Vorschau nach */return bord0(x)}
    return fragJa('Vorspielen kann ich das nicht, nur ausführen. Soll ich?',()=>{const r=bord0(x);if(r==null){offenerRest=x;return''}return r},'Gut, dann nicht.')};
  zuerst(new RegExp(`^${VOR}(?:probelauf|trockenlauf|probedurchlauf)(?:\\s*[:,–-]\\s*|\\s+)(.{2,120})$`,'iu'),m=>los(m[1]));
  zuerst(/^(?:bitte )?spiele? (?:mir )?(?:bitte )?(.{3,60}?) (?:erst(?:mal)?|zuerst|vorher|einmal) (?:nur )?vor$/iu,m=>ABLAEUFE.hol(m[1].replace(/^(?:den ablauf|ablauf)\s+/i,''))?los(m[1]):undefined);
