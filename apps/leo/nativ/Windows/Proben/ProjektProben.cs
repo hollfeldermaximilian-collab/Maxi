@@ -6,7 +6,7 @@ public sealed class ProjektProben : IDisposable
     private readonly string ort = Directory.CreateTempSubdirectory("projekt-").FullName, o;
     private readonly string? git = Prueflauf.Finde("git");
     public ProjektProben() { o = Path.Combine(ort, "p"); Directory.CreateDirectory(o); }
-    public void Dispose() { foreach (var f in Directory.EnumerateFiles(ort, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 })) File.SetAttributes(f, FileAttributes.Normal); Directory.Delete(ort, true); }
+    public void Dispose() { foreach (var f in Directory.EnumerateFiles(ort, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })) File.SetAttributes(f, FileAttributes.Normal); Directory.Delete(ort, true); }
     private Projektwerk Neu(params (string Name, string Text)[] l) { foreach (var (n, t) in l) Schreib(n, t); return new(o, Path.Combine(ort, "daten", "sicherung.json"), git); }
     private void Schreib(string n, string t) { var u = Path.Combine(o, n); Directory.CreateDirectory(Path.GetDirectoryName(u)!); File.WriteAllText(u, t); }
     private string? Lies(string n) => Path.Combine(o, n) is var u && File.Exists(u) ? File.ReadAllText(u) : null;
