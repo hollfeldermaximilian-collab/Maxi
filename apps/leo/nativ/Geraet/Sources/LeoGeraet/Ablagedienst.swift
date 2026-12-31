@@ -65,7 +65,7 @@ public enum Dialoge {
     public static func vonFremden(_ wo: URL) {
         var u = wo, v = URLResourceValues()
         v.quarantineProperties = [kLSQuarantineTypeKey as String: kLSQuarantineTypeEmailAttachment as String, kLSQuarantineAgentNameKey as String: "L.E.O."]
-        do { try u.setResourceValues(v) } catch { Protokoll.fehler("Vermerk „von außen“: \(error)") }
+        do { try u.setResourceValues(v) } catch { protokoll.error("Vermerk „von außen“: \(error)") }
     }
 
     static func waehle(_ arten: [UTType], _ satz: String) async throws -> URL {
