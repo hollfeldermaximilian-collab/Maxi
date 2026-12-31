@@ -3,8 +3,8 @@ import Foundation
 /// Macht Satzzeichen hörbar. Regeln und Werte wie `satzzeichen()`, `zuordnen()` und `dehne()` in `quelle/stimme/arbeiter.js`.
 /// Das Modell liest über ein Komma meist hinweg, über ein Semikolon nicht. Also bekommt es Semikolons zu lesen, und jede Pause wird danach auf ihr Maß gebracht.
 public enum Satzzeichen {
-    /// L.E.O.s ruhiges Grundtempo. Schneller gesprochen werden die Pausen nur wenig kürzer.
-    public static let ruhig = 0.88
+    /// L.E.O.s Grundtempo. Schneller gesprochen werden die Pausen nur wenig kürzer.
+    public static let ruhig = 1.12
     public struct Luft: Equatable, Sendable {
         /// Buchstaben und Ziffern vor dem Zeichen; so lange soll es danach still sein, in Sekunden.
         public let davor: Int, pause: Double
@@ -45,12 +45,12 @@ public enum Satzzeichen {
             }
             let s: Double
             switch k {
-            case ".", "!": s = 0.66
-            case "…": s = 0.7
-            case "?": s = 0.74
-            case ":": s = 0.46
-            case ",": s = wort ? 0.17 : passt(nebensatz, nach) ? 0.25 : 0.33
-            default: s = 0.38
+            case ".", "!": s = 0.46
+            case "…": s = 0.5
+            case "?": s = 0.52
+            case ":": s = 0.32
+            case ",": s = wort ? 0.12 : passt(nebensatz, nach) ? 0.17 : 0.22
+            default: s = 0.26
             }
             luft.append(Luft(buchstaben(vor), s * m))
             text += k == "," && !wort ? ";" + n.substring(with: f.range(at: 2)) + " " : ganz

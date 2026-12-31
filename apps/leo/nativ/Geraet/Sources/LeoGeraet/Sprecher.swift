@@ -50,7 +50,7 @@ final class Sprecher: @unchecked Sendable {
         let deutsch = sprache == "de", (gelesen, luft) = deutsch ? Satzzeichen.lies(text, tempo: tempo) : (text, [])
         // Kurze Sätze bekommen etwas mehr Raum, und jedes Satzzeichen auch: So klingen sie deutlicher und natürlicher.
         let dauer = deutsch ? Fluss.soll(gelesen) : max(0.5, Double(text.count) / 15)
-        let zeichen = luft.reduce(0.0) { $0 + min(0.3, $1.pause) }
+        let zeichen = luft.reduce(0.0) { $0 + min(0.2, $1.pause) }
         let mehr = deutsch ? Fluss.raum(dauer) + zeichen : 0.25 * min(1, max(0, 2.4 - dauer))
         let zusatz = Wert.objekt(["lang": .text(sprache)]).json()
         return zusatz.withCString { z in

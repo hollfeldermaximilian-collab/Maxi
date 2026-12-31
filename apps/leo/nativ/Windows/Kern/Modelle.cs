@@ -52,7 +52,7 @@ public sealed class Sprecher : ISprecher, IDisposable
         var (gelesen, luft) = sprache == "de" ? Satzzeichen.Lies(text, tempo) : (text, []);
         // Kurze Sätze bekommen etwas mehr Raum, und jedes Satzzeichen auch: So klingen sie deutlicher und natürlicher.
         var dauer = sprache == "de" ? Fluss.Soll(gelesen) : Math.Max(0.5, text.Length / 15.0);
-        var mehr = sprache == "de" ? Fluss.Raum(dauer) + luft.Sum(x => Math.Min(0.3, x.Pause)) : 0.25 * Math.Clamp(2.4 - dauer, 0, 1);
+        var mehr = sprache == "de" ? Fluss.Raum(dauer) + luft.Sum(x => Math.Min(0.2, x.Pause)) : 0.25 * Math.Clamp(2.4 - dauer, 0, 1);
         var g = new OfflineTtsGenerationConfig { SilenceScale = 1, Sid = stimme, NumSteps = schritte ?? Wahl.Schritte, Speed = (float)(Wahl.Tempo * tempo / ton * dauer / (dauer + mehr)), Extra = new Hashtable { ["lang"] = sprache } };
         float[] roh() { var a = werk.GenerateWithConfig(gelesen, g, null!); try { return a.NumSamples > 0 ? a.Samples : []; } finally { a.Dispose(); } }
         var x = roh();

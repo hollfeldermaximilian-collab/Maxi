@@ -13,10 +13,10 @@ public static class Saetze
     private static readonly HashSet<string> kurz = ["z", "b", "u", "a", "d", "h", "o", "s", "ä", "dr", "prof", "nr", "st", "bzw", "ca", "etc", "evtl", "ggf", "inkl", "usw", "vgl", "zzgl", "mr", "mrs", "str", "tel", "min", "max", "mio", "mrd", "abs", "art", "jh", "geb", "ing"];
     private static readonly HashSet<string> bindewort = ["und", "aber", "oder", "denn", "sondern", "dass", "weil", "wenn", "damit", "sobald", "bis", "während", "obwohl", "sodass", "doch", "danach", "dann", "falls", "nachdem", "bevor"];
     private static readonly string[] monate = ["januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"];
-    private const double absatz = 0.9;
+    private const double absatz = 0.7;
     private static double Pause(string t) => t.LastOrDefault(c => !"“”\"»)』」）".Contains(c)) switch
     {
-        '?' or '？' => 0.66, '.' or '!' or '…' or '。' or '！' => 0.58, ':' or '：' => 0.38, ',' or ';' or '–' or '—' or '，' or '、' or '；' => 0.22, _ => -0.055
+        '?' or '？' => 0.5, '.' or '!' or '…' or '。' or '！' => 0.44, ':' or '：' => 0.3, ',' or ';' or '–' or '—' or '，' or '、' or '；' => 0.16, _ => -0.055
     };
     private static bool Leer(char c) => c is ' ' or '\n' or '\r' or '\t' or '\u00A0';
 
@@ -108,7 +108,7 @@ public static class Fluss
     /// <summary>So viel länger darf eine Pause zwischen zwei Sätzen werden, und so lange darf der Beginn höchstens auf sich warten lassen.</summary>
     public const double Atem = 0.32, Warten = 5, Rand = 0.45;
     /// <summary>Endet hier ein Satz? Nur dort lässt sich eine Pause unauffällig dehnen.</summary>
-    public static bool Satz(double pause) => pause > 0.295;
+    public static bool Satz(double pause) => pause > 0.225;
     /// <summary>Pausen werden mit dem Tempo nur wenig kürzer. Wo keine steht (negativ), bleibt es dabei.</summary>
     public static double Pause(double pause, double tempo) => pause > 0 ? pause * Satzzeichen.Mass(tempo) : pause;
     /// <summary>So lange dauert dieser Text ungefähr. Zum Rechnen kommt fast eine halbe Sekunde <see cref="Rand"/>, der später abgeschnitten wird.</summary>

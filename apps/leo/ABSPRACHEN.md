@@ -93,7 +93,7 @@ Vorgabe in den Apps ist `bereit`, auf der Webseite erst nach einmaligem Einschal
 - `mundHalt()`, `mundWeiter()`: anhalten und an derselben Stelle weiterreden.
 - `gesprochen()`: `{ganz, bis, satz, letzte}`; ganzer Text, wie viele Zeichen davon zu hören waren, laufender Satz, Wortlaut der letzten zwölf Sekunden.
 - `stimmPegel()`: 0 bis 1, der wirkliche Pegel, wenn es einen gibt.
-- Grundtempo ist `GANG` (0,88); `redetempo()` verrechnet die Einstellung des Nutzers, `pausenmass()` kürzt Pausen nur mit der Wurzel. Die Pausen je Zeichen stehen an drei Stellen und müssen gleich bleiben: `kehlePause` (zwischen Sätzen) und `satzzeichen` in `stimme/arbeiter.js` (im Satz), in den Apps `Saetze`/`Satzzeichen` (Swift und C#).
+- Grundtempo ist `GANG` (1,12); `redetempo()` verrechnet die Einstellung des Nutzers, `pausenmass()` kürzt Pausen nur mit der Wurzel. Die Pausen je Zeichen stehen an drei Stellen und müssen gleich bleiben: `kehlePause` (zwischen Sätzen) und `satzzeichen` in `stimme/arbeiter.js` (im Satz), in den Apps `Saetze`/`Satzzeichen` (Swift und C#).
 - `EIGENNAMEN` und `FREMDNAMEN` (12-stimme) sind gemessene Schreibweisen: gesprochen und wieder abgehört. `‹…›` liest die eigene Stimme englisch, `‹it:…›`, `‹es:…›`, `‹fr:…›` in der genannten Sprache.
 
 ## Gehör und Gespräch (13, 11-verstand) bieten

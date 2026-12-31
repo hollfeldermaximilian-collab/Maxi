@@ -141,7 +141,7 @@ async function rechne(j) {
   const r = runde, v0 = inhalt.stimmen[j.stil] || inhalt.stimmen[0], st = stile[j.stil] || stile[0], hoehe = j.hoehe * (v0.hoehe || 1), start = performance.now(), z1 = { voll: 0, halb: 0, ton: 0, text: 0 }, noch = () => { if (!j.probe && (r !== runde || j.vor && schlange.length)) throw abbruch };
   const { text: gelesen, luft: ruhen } = satzzeichen(j.text, j.tempo), { ids, fremd } = zeichen(gelesen, j.lang), z = ids.length, it = new ort.Tensor('int64', ids, [1, z]), tm = T(eins(z), [1, 1, z]);
   /* Kurze Sätze bekommen bis zu drei Zehntelsekunden mehr Raum: In „Das hier ist …“ verschluckt sich die Stimme sonst, verstanden wurde „dass sie es“ */
-  const d = takt((await dauer.run({ text_ids: it, style_dp: T(st.takt, [1, 8, 16]), text_mask: tm })).duration.data[0], gelesen, j.lang) + ruhen.reduce((n, l) => n + Math.min(.3, l[1]), 0), s = Math.max(.1, (d + .3 * Math.max(0, Math.min(1, (3.2 - d) / 1.2))) / j.tempo * hoehe);
+  const d = takt((await dauer.run({ text_ids: it, style_dp: T(st.takt, [1, 8, 16]), text_mask: tm })).duration.data[0], gelesen, j.lang) + ruhen.reduce((n, l) => n + Math.min(.2, l[1]), 0), s = Math.max(.1, (d + .3 * Math.max(0, Math.min(1, (3.2 - d) / 1.2))) / j.tempo * hoehe);
   const lies = async t => (await textwerk.run({ text_ids: t, style_ttl: T(st.klang, [1, 50, 256]), text_mask: tm })).text_emb.data, text = await lies(it);
   /* fremde Wörter: derselbe Satz noch einmal in ihrer Sprache gelesen, übernommen werden nur ihre Stellen. So bleibt die Satzmelodie deutsch und ungeteilt. */
   for (const f of fremd) { const e = await lies(new ort.Tensor('int64', f.ids, [1, z])); for (let c = 0; c < 256; c++) for (const i of f.stellen) text[c * z + i] = e[c * z + i] }
@@ -195,14 +195,14 @@ function schliff(roh, hoehe, hz, waerme) {
    eine an jedem. Also bekommt es Semikolons zu lesen und je Zeichen etwas mehr Zeit; dehne() bringt die Pause danach auf ihr Maß.
    Ein einzelnes Wort zwischen zwei Zeichen, eine Anrede oder ein Glied einer Aufzählung, behält sein Komma und eine kurze Pause.
    Heraus: der Text für das Modell und zu jedem Zeichen [Buchstaben davor, Sekunden Pause] */
-const RUHIG = .88, NEBEN = /^(?:dass|ob|weil|wenn|wie|was|wo|wer|als|denn|der|die|das|dem|den|deren|dessen|welche[rnms]?|damit|sodass|obwohl|bevor|nachdem|während)(?![\p{L}])/iu;
+const RUHIG = 1.12, NEBEN = /^(?:dass|ob|weil|wenn|wie|was|wo|wer|als|denn|der|die|das|dem|den|deren|dessen|welche[rnms]?|damit|sodass|obwohl|bevor|nachdem|während)(?![\p{L}])/iu;
 const buchstaben = t => (t.replace(/‹(?:\p{Ll}{2}:)?/gu, '').match(/[\p{L}\p{N}]/gu) || []).length;
 function satzzeichen(t, tempo = RUHIG) {
   const mass = Math.max(.8, Math.min(1.3, Math.sqrt(RUHIG / tempo))), luft = [], buch = i => buchstaben(t.slice(0, i));
   const text = t.replace(/([.!?…]+|[,;:])([›"“”)\]]*)\s+(?=\S)|\s[–—-]\s+(?=\S)/gu, (a, z, zu, i) => {
     const nach = t.slice(i + a.length), k = z ? z.at(-1) : '–'; if (/[.…]/.test(k) && /^[‹„"“(]?\p{Ll}/u.test(nach) || k === '.' && /(?<!\p{L})(?:\p{L}|Dr|St|Nr|Prof)$/u.test(t.slice(0, i))) return a;
     const wort = /^[‹„"“(]?[^\s,;.:!?]+›?[,;.:!?]/u.test(nach) || k === ',' && !/\s/.test(t.slice(0, i).split(/[.!?…:;]\s/).at(-1).split(', ').at(-1).trim()) && /,/.test(t.slice(0, i).split(/[.!?…:;]\s/).at(-1));
-    const s = /[.!]/.test(k) ? .66 : k === '…' ? .7 : k === '?' ? .74 : k === ':' ? .46 : k === ',' ? wort ? .17 : NEBEN.test(nach.replace(/^[‹„"“(]/, '')) ? .25 : .33 : .38;
+    const s = /[.!]/.test(k) ? .46 : k === '…' ? .5 : k === '?' ? .52 : k === ':' ? .32 : k === ',' ? wort ? .12 : NEBEN.test(nach.replace(/^[‹„"“(]/, '')) ? .17 : .22 : .26;
     luft.push([buch(i), s * mass]); return k === ',' && !wort ? ';' + (zu || '') + ' ' : a;
   });
   return { text, luft };

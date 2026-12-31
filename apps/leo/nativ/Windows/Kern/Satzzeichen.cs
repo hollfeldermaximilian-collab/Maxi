@@ -6,8 +6,8 @@ namespace Leo;
 /// Das Modell liest über ein Komma meist hinweg, über ein Semikolon nicht. Also bekommt es Semikolons zu lesen, und jede Pause wird danach auf ihr Maß gebracht.</summary>
 public static partial class Satzzeichen
 {
-    /// <summary>L.E.O.s ruhiges Grundtempo. Schneller gesprochen werden die Pausen nur wenig kürzer.</summary>
-    public const double Ruhig = 0.88;
+    /// <summary>L.E.O.s Grundtempo. Schneller gesprochen werden die Pausen nur wenig kürzer.</summary>
+    public const double Ruhig = 1.12;
     /// <param name="Davor">Buchstaben und Ziffern vor dem Zeichen.</param>
     /// <param name="Pause">So lange soll es danach still sein, in Sekunden.</param>
     public readonly record struct Luft(int Davor, double Pause);
@@ -34,7 +34,7 @@ public static partial class Satzzeichen
             if (k is '.' or '…' && Klein().IsMatch(nach) || k == '.' && Abkuerzung().IsMatch(vor)) return m.Value;
             var satz = Ende().Split(vor)[^1];
             var wort = EinWort().IsMatch(nach) || k == ',' && satz.Contains(',') && !satz.Split(", ")[^1].Trim().Any(char.IsWhiteSpace);
-            var s = k switch { '.' or '!' => 0.66, '…' => 0.7, '?' => 0.74, ':' => 0.46, ',' => wort ? 0.17 : Nebensatz().IsMatch(nach) ? 0.25 : 0.33, _ => 0.38 };
+            var s = k switch { '.' or '!' => 0.46, '…' => 0.5, '?' => 0.52, ':' => 0.32, ',' => wort ? 0.12 : Nebensatz().IsMatch(nach) ? 0.17 : 0.22, _ => 0.26 };
             luft.Add(new(Buchstaben(vor), s * mass));
             return k == ',' && !wort ? ";" + m.Groups[2].Value + " " : m.Value;
         });

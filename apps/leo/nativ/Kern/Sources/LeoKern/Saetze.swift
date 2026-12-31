@@ -12,13 +12,13 @@ public enum Saetze {
 
     private static let kurz: Set<String> = ["z", "b", "u", "a", "d", "h", "o", "s", "ä", "dr", "prof", "nr", "st", "bzw", "ca", "etc", "evtl", "ggf", "inkl", "usw", "vgl", "zzgl", "mr", "mrs", "str", "tel", "min", "max", "mio", "mrd", "abs", "art", "jh", "geb", "ing"]
 
-    private static let absatz = 0.9, bindewort: Set<String> = ["und", "aber", "oder", "denn", "sondern", "dass", "weil", "wenn", "damit", "sobald", "bis", "während", "obwohl", "sodass", "doch", "danach", "dann", "falls", "nachdem", "bevor"]
+    private static let absatz = 0.7, bindewort: Set<String> = ["und", "aber", "oder", "denn", "sondern", "dass", "weil", "wenn", "damit", "sobald", "bis", "während", "obwohl", "sodass", "doch", "danach", "dann", "falls", "nachdem", "bevor"]
     private static func pause(_ t: String) -> Double {
         switch t.last(where: { !"“”\"»)』」）".contains($0) }) {
-        case "?", "？": 0.66
-        case ".", "!", "…", "。", "！": 0.58
-        case ":", "：": 0.38
-        case ",", ";", "–", "—", "，", "、", "；": 0.22
+        case "?", "？": 0.5
+        case ".", "!", "…", "。", "！": 0.44
+        case ":", "：": 0.3
+        case ",", ";", "–", "—", "，", "、", "；": 0.16
         default: -0.055
         }
     }

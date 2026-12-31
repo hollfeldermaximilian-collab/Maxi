@@ -148,7 +148,7 @@ const KEHLRUF={stand(d){kehle.da=d.da;kehle.ganz=d.ganz;kehleZeig()},ton:d=>kehl
 /* kurze Sätze, die oft fallen, liegen fertig bereit */
 const OFT=[...BRUECKE.sonst,...BRUECKE.netz,'Kurz abwägen.','Ich rechne kurz.','Ich formuliere kurz.','Ich höre.','Gut.','Erledigt.','Gern.','Ja.','Verstanden.','Notiert.','Gemerkt.','Gelöscht.','Läuft.','Aus.','Es geht weiter.','Gut, dann nicht.','Dann nicht.','Dann lasse ich es.','Dann bleibt alles.','Wieder wie zuvor.','Alles wieder da.','Ich bin ganz Ohr.','Keine Ursache.','Ich bleibe still.','So?','So besser?','Gut, schneller.','Und weiter?','Wen soll ich anrufen?','Was ist zu tun?','Um wie viel Uhr?','An wen?','Wie lange?','Die Zeit ist um.','Es läuft kein Timer.'];
 /* „Tempo 1“ in den Einstellungen ist L.E.O.s ruhiges Grundtempo; das Modell selbst redet bei 1 deutlich schneller. Pausen werden mit dem Tempo nur wenig kürzer. */
-const GANG=.88,redetempo=()=>klemm(E.tempo*GANG,.6,1.4),pausenmass=()=>klemm(Math.sqrt(1/E.tempo),.8,1.3);
+const GANG=1.12,redetempo=()=>klemm(E.tempo*GANG,.6,1.4),pausenmass=()=>klemm(Math.sqrt(1/E.tempo),.8,1.3);
 const kehleArt=()=>({stil:ionStimme()-1,tempo:redetempo(),hoehe:stimmhoehe(),hz:tonwerk().hz});
 function kehleVorrat(){if(kehle.stand!=='bereit'||!ac)return;const a=kehleArt(),k=JSON.stringify(a);if(k===kehle.art)return;kehle.art=k;kehle.hat.clear();kehle.w.postMessage({art:'vorrat',lang:'de',...a,texte:[...OFT,`${gruss()}${anrede()}.`].map(t=>lautschrift(sprechbar(t),'de',true))})}
 function kehleFrag(immer){if(kehle.stand!=='wartet'||/^g:/.test(E.stimme)||!immer&&(kehle.gefragt||!E.vorlesen||lies('stimmfrage',0)>2))return;kehle.gefragt=true;leg('stimmfrage',lies('stimmfrage',0)+1);toast(`Meine eigene Stimme lädt einmalig ${megabyte(kehle.ganz)} Megabyte.`,'Laden',()=>kehleLaden(true))}
@@ -162,7 +162,7 @@ let tonw=null;function tonwerk(){tonAuf();if(tonw?.ac!==ac){const l=ac.createGai
 const blende=(p,z,s)=>{const t=ac.currentTime;p.cancelScheduledValues(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(z,t+s)};
 /* Schneidet nur zwischen Sätzen: Jedes Stück bekommt eine eigene Satzmelodie, ein zerteilter Satz klingt abgehackt.
    Mitten im Satz nur, wenn sonst länger als HOECHSTENS Sekunden Stille wäre, dann am Komma, und an einem Bindewort nur im Notfall. */
-const BINDEWORT=/\s(?=(?:und|aber|oder|denn|sondern|dass|weil|wenn|damit|sobald|bis|während|obwohl|sodass|doch|danach|dann|falls|nachdem|bevor)\s+\S+\s+\S)/g,HOECHSTENS=1.5;
+const BINDEWORT=/\s(?=(?:und|aber|oder|denn|sondern|dass|weil|wenn|damit|sobald|bis|während|obwohl|sodass|doch|danach|dann|falls|nachdem|bevor)\s+\S+\s+\S)/g,HOECHSTENS=1.35;
 function kehleTeile(t,vor,sp){const zps=15*redetempo(),l=[],S=[...new Set([...satzEnden(t),t.length])].filter(i=>i===t.length||LESBAR.test(t.slice(i))),stille=n=>rechnet(n/zps)-vor;
  for(let a=0;a<t.length;){const saetze=S.filter(i=>i>a);let b=saetze[0];
   /* ein fertiger kurzer Satz vorneweg überbrückt die Rechenzeit, sonst so viele ganze Sätze, wie ohne Warten fertig werden */
@@ -183,11 +183,11 @@ function kehleTon(d){const s=kehle.ruf.get(d.id),n=d.ton.length/d.hz;if(!s)retur
  /* Schwankt die Rechenzeit, plant die nächste Zeit mehr Vorsprung ein */const q=(performance.now()-kehle.seit)/1e3/kostet(s);kehle.rand=Math.max(kehle.sorge,Math.min(2.2,Math.max(q,kehle.rand*.9)));kehle.seit=performance.now();kehle.fest=d.fest;kehle.je=d.je;const r=s.z.r;if(r!==rede||r.weg!=='eigen')return;s.b=ac.createBuffer(1,d.ton.length,d.hz);s.b.copyToChannel(d.ton,0);s.dauer=n;s.pausen=d.pausen;kehlePlan(r)}
 /* Stille zwischen zwei Stücken, passend zum Satzzeichen. Jedes Stück bringt vorn 30 und hinten 70 Millisekunden eigene Stille mit.
    Steht an der Naht kein Zeichen, greifen die Ränder ineinander: Sonst wäre dort eine Zehntelsekunde Loch, wo niemand Luft holt. */
-const kehlePause=s=>{const e=s.roh.trim().replace(/["“”)]+$/,'').at(-1);return/\n\s*$/.test(s.roh)?.9*pausenmass():e==='?'?.66*pausenmass():/[.!…]/.test(e)?.58*pausenmass():e===':'?.38*pausenmass():/[,;–—]/.test(e)?.22*pausenmass():-.055};
+const kehlePause=s=>{const e=s.roh.trim().replace(/["“”)]+$/,'').at(-1);return/\n\s*$/.test(s.roh)?.7*pausenmass():e==='?'?.5*pausenmass():/[.!…]/.test(e)?.44*pausenmass():e===':'?.3*pausenmass():/[,;–—]/.test(e)?.16*pausenmass():-.055};
 const kehleLos=(s,wann,r)=>{s.an=wann;s.q=ac.createBufferSource();s.q.buffer=s.b;s.q.connect(r.g);s.q.start(wann,s.ab||0)};
 /* Damit nichts hakt: Rechnet das Gerät knapp, werden zuerst alle Pausen zwischen den Sätzen gleichmäßig länger, höchstens um ATEM Sekunden, so spricht
    auch ein bedächtiger Mensch. Reicht das nicht, beginnt die Rede später, höchstens um WARTEN. fluss() rechnet beides aus, ab dem Stück i, das in „ab“ Sekunden an der Reihe wäre. */
-const ATEM=.32,WARTEN=5,satzAuf=v=>!v||kehlePause(v)>.3*pausenmass();
+const ATEM=.32,WARTEN=5,satzAuf=v=>!v||kehlePause(v)>.225*pausenmass();
 function fluss(r,i,ab){let fertig=(kehle.seit-performance.now())/1e3,t=ab,n=i&&ab&&satzAuf(r.st[i-1])?1:0,erst=true,atem=0;const L=[];
  for(const s of r.st.slice(i)){if(s.weg)break;if(!s.b){const k=kostet(s)*kehle.rand;fertig=erst?Math.max(k*.15,fertig+k):fertig+k;erst=false;L.push([fertig-t,n])}t+=(s.b?s.dauer:s.soll)+kehlePause(s);if(satzAuf(s))n++}
  const w=e=>Math.max(0,...L.map(([f,n])=>f-n*e));while(atem<ATEM&&w(atem)>.04)atem+=.08;return{warte:w(atem),atem,ton:t-ab}}
