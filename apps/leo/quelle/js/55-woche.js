@@ -11,7 +11,7 @@
  const imTag=(f,von,bis)=>{const d=tagAus(f.datum);return d&&d>=von&&d<bis?d:null};
  async function sammle(s){const{von,bis}=s,F=[];await Promise.all([aufgaben.fertig,fristen.fertig,protokoll.fertig]);
   let T=fristen.items.filter(f=>f.art==='Termin').map(f=>({f,d:imTag(f,von,bis)})).filter(x=>x.d).map(({f,d})=>({titel:nameVon(f),d,ganz:!/T/.test(f.datum),id:f.extern?.id||''})),fremd=null;
-  if(kalWeg())try{fremd=await kalLesen(von,bis);fremdGelesen()}catch(e){F.push('Den Kalender konnte ich gerade nicht lesen, gezählt sind nur die Termine, die bei mir stehen.')}else F.push('Ein Kalender ist nicht verbunden, gezählt sind nur die Termine, die bei mir stehen.');
+  if(await kalBereit()&&kalWeg())try{fremd=await kalLesen(von,bis);fremdGelesen()}catch(e){F.push('Den Kalender konnte ich gerade nicht lesen, gezählt sind nur die Termine, die bei mir stehen.')}else F.push('Ein Kalender ist nicht verbunden, gezählt sind nur die Termine, die bei mir stehen.');
   if(fremd)T=[...fremd.filter(t=>t.d>=von&&t.d<bis),...T.filter(t=>!fremd.some(x=>t.id&&x.id===t.id||Math.abs(x.d-t.d)<6e4&&fastGleich(x.titel,t.titel)))];
   T.sort((a,b)=>a.d-b.d);const in_=t=>+t>=+von&&+t<+bis,P=protokoll.zeilen().filter(z=>in_(z.t)&&z.x),SICHER=/^(?:gesendet|bestätigt|gestartet|erledigt)/,weg=(...a)=>P.filter(z=>a.includes(z.a)&&SICHER.test(z.s||''));
   return{T,fertig:aufgaben.items.filter(a=>+a.erledigt>1e12&&in_(a.erledigt)&&!LISTE.test(a.projekt||'')).sort((a,b)=>a.erledigt-b.erledigt),

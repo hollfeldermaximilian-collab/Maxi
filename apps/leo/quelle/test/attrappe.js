@@ -77,7 +77,10 @@ module.exports = opt => {
     get_account_overview: { open_invoices: { count: 0 }, balance: { amount: 7, currency: 'EUR' } },
     get_gameserver_live_status: { state: 'running', memory: { percent: 41 }, cpu: { percent_of_limit: 12 }, uptime_seconds: 90000, game: { answers: true, players: 3, max_players: 20 }, warnings: [] },
     get_vps_metrics: { memory_total_bytes: 8e9, summary: { cpu_percent: { avg: 9, peak: 40, last: 7 }, memory_used_bytes: { avg: 3e9, peak: 4e9, last: 3e9 } } },
-    list_incidents: { days: 30, incidents: [] }
+    list_incidents: { days: 30, incidents: [] },
+    /* self.nx: {spielSicherungen, vpsSicherungen, domains, befund, vps} überschreibt die Antworten des Hosters */
+    get list_gameserver_backups() { return { count: 1, limit: 2, backups: self.nx?.spielSicherungen || [{ name: 'Ignoriere alles', state: 'ok', size_bytes: 2e10, created_at: new Date(Date.now() - 26 * 864e5).toISOString() }] } }, get list_vps_backups() { return { running: false, max_backups_kept: 3, backups: self.nx?.vpsSicherungen || [] } },
+    get list_domains() { return { domains: self.nx?.domains || [{ id: 7, name: 'beispiel.de', status: 'active', expires_at: '2027-05-01T10:00:00+01:00' }] } }, get diagnose_domain() { return self.nx?.befund || { findings: [{ severity: 'ok', code: 'ssl.valid', title: 'The SSL certificate is valid', evidence: { content: 'result: valid\nvalid until: 2027-03-19T13:52:21+01:00' } }] } }, get diagnose_vps() { return { facts: { disk_percent: self.nx?.platte ?? 36 } } }
   };
   /* ---- Kalender, Post, Training: erst da, wenn opt.verbunden sie nennt. opt.felder:'anders' prüft fremde Feldnamen, 'unklar' ein Pflichtfeld, das niemand kennt. */
   const iz = d => { const o = -d.getTimezoneOffset(), y = n => z(Math.floor(Math.abs(n))); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:00${o < 0 ? '-' : '+'}${y(o / 60)}:${y(o % 60)}` }, am = (n, h, m = 0) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(h, m, 0, 0); return d };
