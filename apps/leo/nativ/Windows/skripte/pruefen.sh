@@ -21,7 +21,8 @@ app() {
     if (( lauf == 1 )); then set --; else set -- --leise; fi
     # Bleibt er hängen, beendet ihn die Uhr.
     timeout 560 bau/pruefung/Leo/Leo.exe --selbsttest $ordner --schirm "$@" || code=$?
-    "$py" -I - $ordner/ergebnis$lauf.json $code > $ordner/lauf$lauf.txt <<'P' || schlecht=1
+    # Ohne -X utf8 bricht die Ausgabe auf Windows am ersten Zeichen ab, das dort nicht in den Zeichensatz passt, etwa einem Pfeil.
+    "$py" -I -X utf8 - $ordner/ergebnis$lauf.json $code > $ordner/lauf$lauf.txt <<'P' || schlecht=1
 import json, pathlib, sys
 d = pathlib.Path(sys.argv[1])
 if not d.exists(): sys.exit(print(f'FEHL  Lauf ohne Ergebnis, beendet mit {sys.argv[2]}') or 1)
