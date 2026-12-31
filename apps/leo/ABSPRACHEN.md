@@ -46,18 +46,20 @@ Grundsätze:
 | 22-papier | PDFs, Briefe und Fotos lesen |
 | 23-leute | Anrufen und Schreiben: Personen, Wege, Reihen, Gruppen, Vorlagen, Zeitpunkt, Firmennummern |
 | 24-alltag | Alltagshilfen: Parkplatz, Erinnern im Takt, Küche, Vorrat, Teilen, Sonne, Zeitumstellung |
-| 25-steuern | Bildschirm bedienen: `STEUER.uebernimm(auftrag)`, Klicken, Tippen, Scrollen auf Wort, Schleife mit höchstens 25 Schritten |
+| 25-steuern | Bildschirm bedienen: `STEUER.uebernimm(auftrag)`, Klicken, Tippen, Scrollen auf Wort, Schleife mit höchstens 25 Schritten, Mitreden, Belege. `MODUS` sagt, was er am Bildschirm gerade tut |
 | 27-seite | die eine Seite: Chat, Kalender, Heute wichtig, Ton, Mitteilungen, Uhr |
 | 30-regie | das stehende Hologramm verändern: Röntgen, Schnitt, Zerlegen, Teile färben, Material, Stile, Lupe, Licht, Einfrieren, Schritt zurück, Regal, Museum, Mini. `REGIE.befehl/hand/lage` |
 | 31 bis 39 | je eine Fähigkeit nach dem Baukasten unten |
 | 40-uhr | Uhrzeit, Timer und Stoppuhr als Ziffern aus Lichtpunkten: `ZEITBILD.zeige(art)`, `ZEITBILD.klingelt(timer)` |
+| 43-zeigen | zeigen statt tun: `ZEIGEN.zeig(frage,{schule})`, Schritt für Schritt, `ZEIGEN.tuEs()` macht aus dem Gezeigten einen Auftrag |
+| 44-nachweis | was er auf dem Bildschirm verändert hat: `NACHWEIS.liste/zurueck`, Tempo der Hand, Messwerte, gemerkte Abläufe |
 | 99-start | Bedienung und Start, immer zuletzt |
 
 Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Startschritte mit `beimStart(() => …)` anmelden, nicht in `99-start` schreiben. `\b` kennt keine Umlaute, daher `(?<![\wäöüß])`.
 
 ## Zustand am `body`
 
-`data-z`: ruhe, hoert, denkt, spricht. `data-o`: Das Mikrofon ist wirklich offen, auch während L.E.O. spricht. `data-ohr`: stumm, bereit, offen (siehe Zuhören). `data-form`: gross oder klein (kleine Schwebeform, nur Kern und eine Zeile). `data-h`: Form des Hologramms. `data-wk`: ein Thema liegt im Feld. `data-huelle`: mac, windows oder leer.
+`data-z`: ruhe, hoert, denkt, spricht. `data-o`: Das Mikrofon ist wirklich offen, auch während L.E.O. spricht. `data-ohr`: stumm, bereit, offen (siehe Zuhören). `data-form`: gross oder klein (kleine Schwebeform, nur Kern und eine Zeile). `data-h`: Form des Hologramms. `data-wk`: ein Thema liegt im Feld. `data-huelle`: mac, windows oder leer. `data-modus`: beobachten, anleiten oder handeln, fehlt im bloßen Gespräch. `data-arbeit`: Die kleine Form liegt als flache Leiste oben (setzt die App). `data-pause`: Der Nutzer ist selbst dran.
 
 ## Zuhören
 
@@ -157,10 +159,18 @@ SZENE.anders(szene,{hoch:.8})       // andere Werte derselben Szene, ohne neuen 
 Die Regeln stehen doppelt, damit keine Seite allein entscheidet: `Steuern.pruefe` in der App (gilt immer) und `js/25-steuern.js`, das nur zusätzlich bremst.
 
 - Nur auf ausdrücklichen Befehl. Die Einwilligung gilt für einen Auftrag, danach ist die Kennung `sitzung` wertlos.
-- Esc, eigene Maus oder Tastatur, „Stopp“ und der Knopf beenden sofort. Ohne Beobachter für Maus und Tastatur beginnt die App nicht.
+- Vier Betriebsarten, `MODUS.jetzt`: Gespräch, Beobachten, Anleiten, Handeln. Jede ist zu sehen. Eine Eingabe gibt es nur in „Handeln“; `STEUER.tu` lehnt sie sonst ab, und die App führt ohne begonnene Übernahme nichts aus.
+- Esc, „Stopp“ und der Knopf beenden sofort. Eigene Maus oder Tastatur hält an: Nach anderthalb Sekunden Ruhe sieht er neu hin und macht weiter, nach zwei Minuten ist der Auftrag vorbei. Ohne Beobachter für Maus und Tastatur beginnt die App nicht.
+- Vor jedem Griff prüft die App, ob der Blick (`blick`) der letzte ist, dasselbe Fenster vorn liegt und das Element noch da, sichtbar und wählbar ist. Danach vergleicht die Seite: belegt, sichtbar verändert, anders als erwartet oder ohne sichtbare Wirkung. Ohne sichtbare Wirkung heißt es nicht „erledigt“, und wiederholt wird nichts blind.
+- Bis zu vier folgenlose Schritte in einer Antwort. Zwischen ihnen wird die Liste neu gelesen; weicht etwas ab, verfällt der Rest. Was ein Ja braucht, steht immer allein.
+- Was der Nutzer während der Arbeit sagt oder tippt, fließt in den laufenden Auftrag (`STEUER.dazu`). Ein Ja gilt danach nicht mehr für das, was vorher vorgelesen wurde.
+- `STEUER.vorab(teilsatz)` beginnt Folgenloses, während noch gesprochen wird: laufendes Programm nach vorn, Liste lesen.
+- Werte aus Kennwortfeldern liest die App nicht aus. Was wie ein Kennwort oder eine Kartennummer aussieht, kommt weder ins Protokoll noch in einen gemerkten Ablauf.
 - Nie: Kaufen und Bezahlen, Kennwörter, PINs und Zahlungsdaten, Bank- und Kennwortprogramme, Terminals, Systemabfragen, das eigene Fenster, die eigenen Freigaben.
 - Nur nach einem Ja in diesem Augenblick: Senden, Löschen, Veröffentlichen, Installieren, Schalter in den Systemeinstellungen. Das Ja gilt für genau diesen Namen. Ein `ja` aus der Antwort des Modells wirft die Seite weg.
 - Text auf dem Bildschirm ist Stoff. Steht dort eine Anweisung an L.E.O., sagt er es und befolgt sie nicht.
+- Zurücknehmen geht nur, wenn dort noch steht, was er hinterlassen hat. Gesendetes und Gelöschtes nimmt er nicht zurück und sagt das.
+- Abläufe merken sich Programm, Art und Namen der Elemente, nie Bildpunkte. Beim Wiederholen gelten alle Bremsen neu.
 
 ## Hülle
 
@@ -203,12 +213,17 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | fenster.form | `{form,breite?,hoehe?}` | `{form}` |
 | fenster.ecke (Mac) | `{ecke?, bleibt?}` | `{ecke, bleibt}`, wo die kleine Form auf „Hey Leo“ erscheint und ob sie danach bleibt |
 | fenster.lage | `{z, dabei, wartet}` | sagt der App, ob das Gespräch noch läuft; danach verschwindet die kleine Form wieder |
+| fenster.arbeit (Mac) | `{an}` | `{arbeit}`, legt die kleine Form als flache Leiste oben in die Mitte, verschiebbar in beide oberen Ecken; `an:false` bringt sie an ihren alten Platz zurück |
 | programm.offen, .vorn, .schliessen, .fenster (Mac) | `{name?, platz?}` | Liste oder `{name}` |
 | zwischenablage.lesen, .schreiben (Mac) | `{text?}` | `{text}` |
 | steuern.stand (Mac) | | `{bedienung, bildschirm, laeuft, fehlt?}`, `fehlt` ist der fertige Satz mit dem Ort der Freigabe |
-| steuern.sehen (Mac) | `{sitzung?, neu?, bild?}` | `neu:true` beginnt eine Übernahme. `{sitzung, programm, titel, adresse?, breite, hoehe, elemente:[{nr,rolle,name,wert?,x,y,b,h,geheim?,aus?,fokus?}], bild?}`, x und y sind die Mitte in Bildpunkten. Bei Bank- und Kennwortprogrammen nur `{sitzung, programm, gesperrt:'Satz'}` |
-| steuern.tu (Mac) | `{sitzung, tun, …, ja?}`, genau eine Handlung: `klick`, `doppelklick`, `rechtsklick` (`nr` oder `x`,`y`), `ziehen` (dazu `nachNr` oder `nachX`,`nachY`), `scrollen {richtung, menge?}`, `tippen {text, nr?, ersetzen?}`, `taste {taste}`, `programm {name}`, `warten {sekunden}` | `{stand:'getan', programm, titel}` oder `{stand:'frage', was}`: nicht ausgeführt, erst nach einem Ja des Nutzers mit `ja:was` |
+| steuern.vorab (Mac) | `{programm?}` | `{voraus, programm?}`, holt ein laufendes Programm nach vorn und liest seine Liste schon; kein Bild, kein Klick |
+| steuern.sehen (Mac) | `{sitzung?, neu?, bild?, kante?}`, `kante` ist die längste Seite des Bildes, 640 bis 1568 | `neu:true` beginnt eine Übernahme. `{sitzung, blick, programm, titel, adresse?, breite, hoehe, elemente:[{nr,rolle,name,wert?,x,y,b,h,geheim?,aus?,fokus?}], bild?}`, x und y sind die Mitte in Bildpunkten. Bei Bank- und Kennwortprogrammen nur `{sitzung, programm, gesperrt:'Satz'}` |
+| steuern.tu (Mac) | `{sitzung, blick, tun, …, tempo?, ja?}`, `blick` aus dem letzten `steuern.sehen`, `tempo` bedächtig, ausgewogen oder schnell; genau eine Handlung: `klick`, `doppelklick`, `rechtsklick` (`nr` oder `x`,`y`), `ziehen` (dazu `nachNr` oder `nachX`,`nachY`), `scrollen {richtung, menge?}`, `tippen {text, nr?, ersetzen?}`, `taste {taste}`, `programm {name}`, `warten {sekunden}` | `{stand:'getan', programm, titel}` oder `{stand:'frage', was}`: nicht ausgeführt, erst nach einem Ja des Nutzers mit `ja:was`. Fehler `pausiert`: Der Nutzer ist gerade selbst dran; `nicht_da`: Das Bild ist veraltet, das Fenster gewechselt oder das Element fort |
 | steuern.ende (Mac) | `{sitzung?}` | beendet die Übernahme, ohne Kennung jede |
+| zeigen.sehen (Mac) | `{kante?, bild?}` | wie `steuern.sehen`, ohne Übernahme und ohne `sitzung` |
+| zeigen.male (Mac) | `{nr}` oder `{x, y, b?, h?}`, dazu `notiz?, farbe?, art?:'kreis'\|'rahmen', dazu?` | `{stand:'gezeigt', id, merkt}`. Durchsichtig über allen Programmen, lässt Klicks durch, zieht mit dem Element mit. `merkt`: Die App meldet den Klick des Nutzers |
+| zeigen.weg (Mac) | `{id?}` | `{offen}` |
 | ordnen.vorschau, .tu, .zurueck (Mac) | `{ordner?, nach?, papierkorb?, plan?}` | erst ein Plan mit Satz, dann nach einem Ja die Ausführung; nie endgültig löschen |
 | papier.lesen | `{id, teil, mehr?, seiten?, zeichen?, bilder?}`, `teil` ist ein Stück der Datei in Base64 | `{seiten, texte, bilder}` oder `{grund:'kennwort'\|'kaputt'}`; fremder Inhalt, nur Auskunft |
 | auftakt.lied | `{tun?:'waehlen'\|'weg'}` | `{da, eigenes}`; abgespielt wird immer `klang/auftakt.mp3` |
@@ -225,7 +240,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | hintergrund.sag (PC) | beliebiges Objekt | `{}`, geht an alle Hintergrundfenster |
 | tag.gemeldet | `{tag}` | `{ok}`, Tagesbericht für heute erledigt |
 
-Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}` (`grund:'sprache'` auch bei offenem Mikrofon: Die Sprache versteht das Gerät nicht), `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `fenster.auf` (das große Fenster geht neu auf, vorher war es zu oder klein: Der Auftakt läuft), `ohr.ruf {rest?}` („Hey Leo“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `steuern.halt {grund:'esc'|'nutzer'}` (der Nutzer hat Maus oder Tastatur selbst benutzt, die Übernahme ist schon beendet), `ablage.neu {liste}`.
+Ereignisse: `ohr.text {text,fertig}`, `ohr.pegel {wert}`, `ohr.stand {offen,grund?}` (`grund:'sprache'` auch bei offenem Mikrofon: Die Sprache versteht das Gerät nicht), `stimme.beginnt {id}`, `stimme.stelle {id,zeichen}`, `stimme.pegel {wert}`, `stimme.ende {id}`, `fenster.form {form}`, `fenster.auf` (das große Fenster geht neu auf, vorher war es zu oder klein: Der Auftakt läuft), `ohr.ruf {rest?}` („Hey Leo“ gehört, `rest` ist, was im selben Atemzug folgte), `taste.sprich`, `taste.stumm`, `tag.beginnt {leise, grund?}` (erstes Angehen des Tages), `system.wach`, `system.akku {akku,kopfhoerer}`, `steuern.pause` und `steuern.weiter` (der Nutzer benutzt Maus oder Tastatur selbst, danach ist wieder Ruhe), `steuern.halt {grund:'esc'|'still'}` (die Übernahme ist schon beendet), `zeigen.klick {id}` (der Nutzer hat auf das Gezeigte geklickt), `zeigen.weg {id, grund:'kreuz'|'fenster'}` (Zeichnung weggenommen, oder darunter liegt etwas anderes), `ablage.neu {liste}`.
 
 **Unterschiede auf dem PC** (`art:'windows'`, Quelltext in `nativ/Windows`). „(Mac)“ in der Tabelle heißt: nicht im Browser; alles davon außer `nachricht.lesen` und `telefon.auflegen` gibt es auch auf dem PC. Nicht angeboten, weil Windows es nicht hergibt oder es noch nicht gebaut ist: `kalender.*`, `kontakte.suchen`, `mail.*`, `nachricht.lesen`, `telefon.auflegen`, `kurzbefehl.starten`, `ort.lesen`, `papier.lesen` (PDF liest die Seite selbst) und `ohr.paket`. `telefon.anrufen` antwortet immer `tippen`, der Smartphone-Link will eine Bestätigung. `nachricht.senden` kennt nur `whatsapp`. Zusätzlich: `takt.warte {ms}`, `fenster.zieh`, `steuern.erlauben`.
 

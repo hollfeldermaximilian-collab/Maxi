@@ -5,7 +5,7 @@ import QuartzCore
 /// Der Mac zählt Fenster von unten links, Mausereignisse und Bedienungshilfen von oben links. Gerechnet wird in Leo von oben links.
 @MainActor
 enum Tisch {
-    static var hoehe: Double { NSScreen.screens.first?.frame.height ?? 0 }
+    static var hoehe: Double { Double(NSScreen.screens.first?.frame.height ?? 0) }
     static func fenster(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: hoehe - r.maxY, width: r.width, height: r.height) }
     static func oben(_ p: NSPoint) -> CGPoint { CGPoint(x: p.x, y: hoehe - p.y) }
     static var maus: CGPoint { oben(NSEvent.mouseLocation) }
@@ -71,6 +71,7 @@ final class Zeiger {
         ring.strokeColor = NSColor(srgbRed: 0.745, green: 0.918, blue: 1, alpha: 1).cgColor
         ring.lineWidth = 2.4
         ring.opacity = 0
+        ring.contentsScale = 2
         v.layer?.addSublayer(ring)
         // Ein dunkler Hauch darunter, damit man den Punkt auch auf weißen Seiten sieht.
         for (r, f) in [(8.6, NSColor(srgbRed: 0.016, green: 0.055, blue: 0.1, alpha: 0.35)), (6.6, akzent), (3.4, NSColor(srgbRed: 0.94, green: 0.98, blue: 1, alpha: 1))] {
@@ -78,6 +79,7 @@ final class Zeiger {
             l.frame = v.bounds
             l.path = kreis(r)
             l.fillColor = f.cgColor
+            l.contentsScale = 2
             v.layer?.addSublayer(l)
         }
         blatt.lege(v, rahmen(wo))
