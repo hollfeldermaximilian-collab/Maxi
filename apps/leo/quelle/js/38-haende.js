@@ -3,7 +3,7 @@
    Dazu Blick (der Kopf verschiebt die Perspektive) und Schaufenster (jemand kommt näher, L.E.O. wacht auf).
    Die Kamera geht nur auf ausdrücklichen Wunsch an, ist sichtbar angezeigt und mit einem Klick aus. Gerechnet wird in haende/arbeiter.js auf diesem Gerät: Kein Bild verlässt es, keines wird behalten.
    HAENDE.gesten()  erkennt aus Handstellen die Geste, ohne Kamera prüfbar · HAENDE.groesse(f) .drehe(x,y) .wirf(x,y) .teile(an)  die Handlungen
-   HAENDE.stelle()  worauf zuletzt gezeigt wurde · Flächen mit data-hand bekommen Griff und Bewegung der Hand als gewöhnliche Zeigerereignisse */
+   HAENDE.stelle()  worauf zuletzt gezeigt wurde · HAENDE.stelleUm(zeit)  worauf um diese Zeit gezeigt wurde · Flächen mit data-hand bekommen Griff und Bewegung der Hand als gewöhnliche Zeigerereignisse */
 Object.assign(PFADE,{hand:'M7.500 12.500V6.700a1.400 1.400 0 012.800 0V11M10.300 11V4.900a1.400 1.400 0 012.800 0V11M13.100 11V5.900a1.400 1.400 0 012.800 0v5.600M15.900 11.500V8.400a1.400 1.400 0 012.800 0V14c0 4-2.600 6.500-6.200 6.500-2.900 0-4.500-1.300-5.900-3.700l-2.300-4a1.400 1.400 0 012.300-1.500l.9 1.200',auge2:'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 14.800a2.800 2.800 0 100-5.600 2.800 2.800 0 000 5.600z'});
 const HAENDE=(()=>{
  const h=HOLO,K=KERN;
@@ -45,7 +45,13 @@ body[data-h] :is(#buehne,#kern){touch-action:none;-webkit-user-select:none;user-
 body[data-schau=zu] :is(#bild,#schein,#kegel){opacity:.16!important;transition:opacity 1.6s}body[data-schau] :is(#bild){transition:opacity .7s}
 `}));
  const finger=new Map;let zwei=null,start=null,lang=0,letzteStelle=null;
- const zuK=(x,y)=>[(x-K.x)/K.r,-(y-K.y)/K.r],merkStelle=(x,y,wie)=>{letzteStelle={x,y,wie,zeit:Date.now()}};
+ const zuK=(x,y)=>[(x-K.x)/K.r,-(y-K.y)/K.r],merkStelle=(x,y,wie,art)=>{letzteStelle={x,y,wie,zeit:Date.now()};spur(x,y,wie,art)};
+ /* ---- Der Weg des Zeigers in den letzten Sekunden: Gemeint ist die Stelle beim Wort „das“, nicht die am Ende des Satzes ---- */
+ const SPUR=[];function spur(x,y,wie,art){const n=Date.now(),l=SPUR.at(-1);if(l&&l.wie===wie&&l.art===art&&Math.hypot(l.x-x,l.y-y)<3&&(wie!=='hand'||n-l.zeit<45)){l.bis=n;return}SPUR.push({x,y,wie,art,zeit:n,bis:n});while(SPUR.length>240||SPUR.length>1&&n-SPUR[1].zeit>9e3)SPUR.shift()}
+ /* wo der Zeiger um diese Zeit am längsten ruhte. Eine Maus liegt still, auch wenn sie nichts meldet; ein Finger gilt noch kurz, nachdem er weg ist; eine Hand nur, solange sie zu sehen ist. → {x,y,wie,zeit: zuletzt bewegt} */
+ function stelleUm(t=Date.now(),vor=1150,nach=350){const von=t-vor,bis=Math.min(Date.now(),t+nach),HALT={hand:180,touch:9e3,pen:9e3},L=[];SPUR.forEach((p,i)=>{const e=Math.min(SPUR[i+1]?.zeit??Infinity,p.bis+(HALT[p.wie]??6e4)),a=Math.max(p.zeit,von),b=Math.min(e,bis);if(b>=a)L.push({...p,a,b})});const Z=L.some(p=>p.art==='zeigt')?L.filter(p=>p.art==='zeigt'):L;let best=null;
+  for(const p of Z){let w=0,x=0,y=0;for(const q of Z){if(q.wie!==p.wie||Math.hypot(q.x-p.x,q.y-p.y)>42)continue;const m=(q.a+q.b)/2,g=(q.b-q.a+8)*Math.exp(-Math.abs(m-t)/650);w+=g;x+=q.x*g;y+=q.y*g}if(!best||w>best.w)best={w,x:x/w,y:y/w,wie:p.wie,art:p.art,zeit:p.zeit}}
+  return best&&{x:best.x,y:best.y,wie:best.wie,art:best.art,zeit:best.zeit}}
  const abstand=()=>{const[a,b]=[...finger.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
  const langHalt=()=>{clearTimeout(lang);lang=0};
  function runter(e){if(e.button>0||!h.jetzt||e.pointerId>=900)return;finger.set(e.pointerId,{x:e.clientX,y:e.clientY});merkStelle(e.clientX,e.clientY,e.pointerType);
@@ -100,7 +106,7 @@ body[data-schau=zu] :is(#bild,#schein,#kegel){opacity:.16!important;transition:o
   if(haende.length>1)for(const z of Z.values())if(z.dreht)laesst(z);h.hand=Z.size>0;
   const aufFlaeche=[...Z.values()].some(z=>z.ziel);if(!aufFlaeche)for(const e of ereignisse){if(e.art==='wisch')wirf(e.x,e.y);else if(e.art==='zu')stauche(true);else if(e.art==='los')stauche(false);else if(e.art==='auf'){if(gestaucht){stauche(false);teile()}}else if(e.art==='zwei'){if(e.neu)zweiF=zielM;groesse(zweiF*e.v)}}
   if(!haende.length&&!Z.size)K.finger=null}
- function folge(z,e){const x=z.x,y=z.y;z.x+=(z.zx-z.x)*e;z.y+=(z.zy-z.y)*e;z.e.style.transform=`translate(${z.x.toFixed(1)}px,${z.y.toFixed(1)}px)`;merkStelle(z.x,z.y,'hand');if(z.ziel)ereignis(window,'pointermove',z);else if(z.dreht&&!gestaucht){/* fest gegriffen und ruhig gehalten: dasselbe wie langes Drücken */if(z.art==='griff'&&!z.lang&&Date.now()-z.ab>1100){z.lang=true;if(Math.hypot(z.x-z.x0,z.y-z.y0)<24){laesst(z);AN.lang?.(z.x,z.y);return}}drehe((z.x-x)/Math.max(60,K.r)*.95,(z.y-y)/Math.max(60,K.r)*.7)}else if(z.art!=='griff'&&z.art!=='faust'){const f=zuK(z.x,z.y);K.finger=Math.hypot(...f)<1.6&&z.art==='zeigt'?f:null}}
+ function folge(z,e){const x=z.x,y=z.y;z.x+=(z.zx-z.x)*e;z.y+=(z.zy-z.y)*e;z.e.style.transform=`translate(${z.x.toFixed(1)}px,${z.y.toFixed(1)}px)`;merkStelle(z.x,z.y,'hand',z.art);if(z.ziel)ereignis(window,'pointermove',z);else if(z.dreht&&!gestaucht){/* fest gegriffen und ruhig gehalten: dasselbe wie langes Drücken */if(z.art==='griff'&&!z.lang&&Date.now()-z.ab>1100){z.lang=true;if(Math.hypot(z.x-z.x0,z.y-z.y0)<24){laesst(z);AN.lang?.(z.x,z.y);return}}drehe((z.x-x)/Math.max(60,K.r)*.95,(z.y-y)/Math.max(60,K.r)*.7)}else if(z.art!=='griff'&&z.art!=='faust'){const f=zuK(z.x,z.y);K.finger=Math.hypot(...f)<1.6&&z.art==='zeigt'?f:null}}
  /* je Bild: Die Hand kommt fünfzehnmal in der Sekunde, der Schwarm läuft schneller. Dazwischen gleitet der Zeiger. */
  function je(dt){if(Z.size)for(const z of Z.values())folge(z,1-Math.exp(-dt*16));if(C?.will.blick)blickJe(dt)}
 
@@ -165,5 +171,5 @@ body[data-schau=zu] :is(#bild,#schein,#kegel){opacity:.16!important;transition:o
  re('(?:setze?|baue?|füge?) es (?:wieder )?zusammen|wieder zusammensetzen',()=>{if(!steht()||!offenIst())return;haelt();return teile(false)||undefined});
  SAGEN.splice(-1,0,['Mit den Händen',['Steuerung mit den Händen','Folge meinem Kopf','Schaufenster an','Welche Gesten gibt es?','Kamera aus']]);
  return{gesten,haltungVon,groesse,drehe,wirf,hole,stauche,teile,an,aus,zu,steht,gestalt,mess,schau,blick,wirke,STATT,AN,hilfe,
-  stelle:(ms=9e3)=>letzteStelle&&Date.now()-letzteStelle.zeit<ms?letzteStelle:null,merkStelle,schauNimm,blickNimm,offen:offenIst,get mass(){return zielM},get kamera(){return C},get gestaucht(){return gestaucht}}})();
+  stelle:(ms=9e3)=>letzteStelle&&Date.now()-letzteStelle.zeit<ms?letzteStelle:null,stelleUm,spur,merkStelle,schauNimm,blickNimm,offen:offenIst,get mass(){return zielM},get kamera(){return C},get gestaucht(){return gestaucht}}})();
 Object.assign(HOLO.hilf,{HAENDE});
