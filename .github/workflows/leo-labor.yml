@@ -1,0 +1,17 @@
+# Kurzer Versuch auf einem echten Windows: Auf welchem Weg ist der Hintergrund hinter den Symbolen zu sehen?
+name: Leo-Labor
+on:
+  push:
+    paths: ["apps/leo/labor/**", ".github/workflows/leo-labor.yml"]
+permissions:
+  contents: read
+jobs:
+  schreibtisch:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet run --project apps/leo/labor/schreibtisch -c Release
