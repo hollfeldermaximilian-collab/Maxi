@@ -60,7 +60,9 @@ Grundsätze:
 | 46-bereich | `BEREICH.neu/oeffne/zu` ganze Programme in L.E.O. (Kopf der Datei). `46-zeile` zeigt darin, was er sagt oder fragt, mit „Ja“, „Nein“ oder den Vorschlägen als Knöpfen: Ein Bereich braucht dafür nichts Eigenes |
 | 48-spiele | `SPIELE` installierte Spiele, Spielmodus, Programme schließen, Aufräumen, Autostart. `SPIELE.dazu({name,titel,text,knopf,tu})` hängt ein eigenes Skript in den Reiter „Leistung“ und macht es auf Zuruf startbar; `tu()` gibt den Satz zurück, den er sagt |
 | 48-werke | `WERKE` was für den Nutzer je gebaut wurde: finden, öffnen, in den Unterlagen nachschlagen. Die Listen `werke` und `werkwissen` liegen nur im privaten Speicher, im Quelltext steht kein Name und keine Adresse |
+| 50-besitz | `BESITZ.pruefe(grund)` → true/false (Touch ID, Windows Hello oder Codewort), `BESITZ.schutz(art)` → '' oder ein Satz, warum es nicht geht. Greift bei `server`, `schloss`, `loeschen`, wenn „Gefährliches absichern“ an ist. Wer etwas Unwiderrufliches ohne `freigabe` tut, fragt `schutz` nach dem Ja selbst |
 | 50-fern | `FERN` Aufträge vom Handy an den Mac, siehe „Unterwegs beauftragen“ am Ende |
+| 50-gast | `GAST` Gastmodus, `B.gast`. Eigene Ansagen (`antworte`, `ansage`, `toast`, `mitteile`), Fenster und Freigaben sind dann zu. Neue Flächen außerhalb der Spalten müssen bei `body[data-gast]` verschwinden |
 | 50-wowar | `WOWAR` „Wo war ich?“ und „Mach da weiter, wo ich war“. In den Apps alle zwei Minuten `arbeit.lesen`, behalten in der Liste `arbeitsstand` (nur auf dem Gerät, höchstens drei Sitzungen, geht nie an Claude); im Browser aus Chat, Projekten und Aufgaben |
 
 | 48-boerse-kern | `BKERN` Rechenwege der Börse, aus `packages/core` übernommen: Score, RSI, MACD, Schnitte, Trend, Schwankung, größter Rückgang, Beta, Modellwert, Stückzahl, Depotbuch. Rechnet nur, holt nichts. Neue Rechenwege nur mit Sollwert aus `packages/core` |

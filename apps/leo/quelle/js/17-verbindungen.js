@@ -200,7 +200,7 @@ function planeGeraet(){if(!kannHuelle('mitteilung.planen'))return;const n=Date.n
  /* im Takt: die nächsten sechs, auch wenn die App zu bleibt */
  for(const r of erinnerungen.items)if(r.takt&&r.faellig>n+5e3)for(let i=0,z=r.faellig;i<6;i++){z=taktNach(z,r.takt);T.push([`takt-${r.id}-${i}`,'Erinnerung',r.text,z])}
  for(const r of routinen.items)if(!r.aus&&r.art)for(let i=0,k=0;i<8&&k<3;i++){const d=tagAus(iso(plusTage(tagNull(),i))+'T'+r.zeit);if(+d>n+5e3&&passtTag(r.tage,d)){k++;T.push([`routinen-${r.id}-${iso(d)}`,r.art==='wecker'?'Wecker':'Erinnerung',r.text,+d])}}
- T.sort((a,b)=>a[3]-b[3]);for(const[id,titel,text,zeit]of T.slice(0,50)){neu[id]=`${zeit}|${text}`;if(alt[id]!==neu[id])huelle.tu('mitteilung.planen',{id,titel,text,zeit:isoZ(new Date(zeit))}).catch(()=>{})}
+ T.sort((a,b)=>a[3]-b[3]);for(let[id,titel,text,zeit]of T.slice(0,50)){if(B.gast)text='Für den Besitzer';neu[id]=`${zeit}|${text}`;if(alt[id]!==neu[id])huelle.tu('mitteilung.planen',{id,titel,text,zeit:isoZ(new Date(zeit))}).catch(()=>{})}
  for(const id in alt)if(!neu[id])huelle.tu('mitteilung.loeschen',{id}).catch(()=>{});leg('geplant',neu)}
 let planUhr=0;const planeBald=()=>{if(!planUhr)planUhr=setTimeout(()=>{planUhr=0;planeGeraet()},800)};
 
