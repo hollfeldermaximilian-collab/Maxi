@@ -163,7 +163,7 @@ public final class ClaudeCodeQuelle: Verstandsquelle, @unchecked Sendable {
         regeln + "\u{1}" + Wert.liste(werkzeuge).json(geordnet: true) + (netz ? "\u{1}n" : "")
     }
 
-    private func starte(_ regeln: String, _ werkzeuge: [Wert], netz: Bool) throws -> Vorgang {
+    private func starte(_ regeln: String, _ werkzeuge: [Wert], netz: Bool, aufwand: String = "low") throws -> Vorgang {
         guard let p = holeProgramm() else { throw Lauffehler("", "Claude Code ist auf diesem Mac nicht installiert.") }
         let v = Vorgang(Self.kennung(regeln, werkzeuge, netz), werkzeuge, modellNr)
         var a = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
@@ -174,7 +174,7 @@ public final class ClaudeCodeQuelle: Verstandsquelle, @unchecked Sendable {
         let frei = (werkzeuge.isEmpty ? [] : ["mcp__ion"]) + (netz ? ["WebSearch"] : [])
         if !frei.isEmpty { a += ["--allowedTools", frei.joined(separator: ",")] }
         a += ["--system-prompt", regeln]
-        wenn("--effort", "low")
+        wenn("--effort", aufwand)
         if !Self.modelle[modellNr].isEmpty { a += ["--model", Self.modelle[modellNr]] }
         wenn("--no-session-persistence")
         wenn("--setting-sources", "")
@@ -265,6 +265,10 @@ public final class ClaudeCodeQuelle: Verstandsquelle, @unchecked Sendable {
         if a["einzeln"].alsJa == true {
             let netz = a["websuche"].alsJa == true
             if netz, let r = reserve, r.modell == modellNr, r.lauf == nil { v = r; reserve = nil } else { v = try starte(Self.einzelregeln, [], netz: netz) }
+        } else if a["eigen"].alsJa == true {
+            // Ein längerer Auftrag mit eigenen Werkzeugen, etwa Programmieren: Er läuft neben dem Gespräch, verdrängt es nicht und endet mit seinem Vorgang.
+            let w = a["effort"].alsText ?? "low"
+            v = try starte(a["stabil"].alsText ?? "", a["tools"].elemente, netz: a["websuche"].alsJa == true, aufwand: ["low", "medium", "high"].contains(w) ? w : "low")
         } else { v = try gespraechFuer(a) }
         v.lauf = lauf
         v.melde = { [weak self] e in
@@ -297,7 +301,7 @@ public final class ClaudeCodeQuelle: Verstandsquelle, @unchecked Sendable {
 
     /// Was der Vorgang noch nicht weiß: das Gespräch seit seiner letzten Antwort und geänderte Zeilen des Standes.
     private func neuigkeiten(_ v: Vorgang, _ a: Wert, _ bisher: ArraySlice<Wert>) -> String {
-        guard a["einzeln"].alsJa != true else { return "" }
+        guard a["einzeln"].alsJa != true, a["eigen"].alsJa != true else { return "" }
         var t = ""
         let paare = Self.paare(bisher), neu = Self.fehlend(paare, v.kennt)
         if !neu.isEmpty { t += "<bisher>\n" + neu.map { p in (p.ich.isEmpty ? "" : "Nutzer: \(p.ich)\n") + (p.er.isEmpty ? "" : "L.E.O.: \(p.er)") }.joined(separator: "\n") + "\n</bisher>\n\n" }

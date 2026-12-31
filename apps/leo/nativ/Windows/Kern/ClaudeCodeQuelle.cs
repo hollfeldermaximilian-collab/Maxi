@@ -172,7 +172,7 @@ public sealed partial class ClaudeCodeQuelle : IVerstandsquelle, IDisposable
 
     private static string Kennung(string regeln, IReadOnlyList<Wert> werkzeuge, bool netz) => regeln + "\u0001" + Wert.Liste(werkzeuge).Json(true) + (netz ? "\u0001n" : "");
 
-    private Vorgang Starte(string regeln, IReadOnlyList<Wert> werkzeuge, bool netz)
+    private Vorgang Starte(string regeln, IReadOnlyList<Wert> werkzeuge, bool netz, string aufwand = "low")
     {
         var p = HoleProgramm() ?? throw new Lauffehler("", nichtDa);
         var v = new Vorgang(Kennung(regeln, werkzeuge, netz), werkzeuge, modellNr);
@@ -192,7 +192,7 @@ public sealed partial class ClaudeCodeQuelle : IVerstandsquelle, IDisposable
             a.AddRange(["--system-prompt-file", v.Regeldatei]);
         }
         else a.AddRange(["--system-prompt", regeln]);
-        wenn("--effort", "low");
+        wenn("--effort", aufwand);
         if (modelle[modellNr].Length > 0) a.AddRange(["--model", modelle[modellNr]]);
         wenn("--no-session-persistence");
         wenn("--setting-sources", "");
@@ -275,6 +275,8 @@ public sealed partial class ClaudeCodeQuelle : IVerstandsquelle, IDisposable
             var netz = a["websuche"].Ja == true;
             if (netz && reserve is { Lauf: null } r && r.Modell == modellNr) { v = r; reserve = null; } else v = Starte(einzelregeln, [], netz);
         }
+        // Ein längerer Auftrag mit eigenen Werkzeugen, etwa Programmieren: Er läuft neben dem Gespräch, verdrängt es nicht und endet mit seinem Vorgang.
+        else if (a["eigen"].Ja == true) v = Starte(a["stabil"].Text ?? "", a["tools"].Elemente, a["websuche"].Ja == true, a["effort"].Text is "medium" or "high" ? a["effort"].Text! : "low");
         else v = GespraechFuer(a);
         v.Lauf = lauf;
         v.Melde = e =>
@@ -305,7 +307,7 @@ public sealed partial class ClaudeCodeQuelle : IVerstandsquelle, IDisposable
     /// <summary>Was der Vorgang noch nicht weiß: das Gespräch seit seiner letzten Antwort und geänderte Zeilen des Standes.</summary>
     private static string Neuigkeiten(Vorgang v, Wert a, IEnumerable<Wert> bisher)
     {
-        if (a["einzeln"].Ja == true) return "";
+        if (a["einzeln"].Ja == true || a["eigen"].Ja == true) return "";
         var t = new StringBuilder();
         var neu = Fehlend(Paare(bisher), v.Kennt);
         if (neu.Count > 0) t.Append("<bisher>\n").AppendJoin('\n', neu.Select(p => (p.Ich.Length == 0 ? "" : $"Nutzer: {p.Ich}\n") + (p.Er.Length == 0 ? "" : $"L.E.O.: {p.Er}"))).Append("\n</bisher>\n\n");

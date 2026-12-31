@@ -71,12 +71,12 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
 
  async function denker(eingabe,o={}){
   const N=typeof eingabe==='string'?[{role:'user',content:eingabe}]:eingabe.map(n=>({...n})),regel=o.system||(N.length>1&&N[0].role==='user'&&N[1].role==='user'&&typeof N[0].content==='string'?N.shift().content:''),einzeln=!regel;
-  const W=o.tools||(einzeln?[]:alleWerkzeuge()),[stabil,wechselnd]=regel?teilen(regel.replaceAll('im_netz_suchen','der Websuche')):['',''];
+  const W=o.tools||(einzeln?[]:alleWerkzeuge()),[stabil,wechselnd]=o.eigen?[regel,'']:regel?teilen(regel.replaceAll('im_netz_suchen','der Websuche')):['',''];
   if(o.images?.length){const l=N.at(-1);l.content=[...await Promise.all([...o.images].slice(0,4).map(bildTeil)),{type:'text',text:String(l.content)}]}
-  const A={stabil,wechselnd,messages:N,tools:formen(W),websuche:!einzeln||!!o.webSearch,einzeln,effort:o.effort||'low'},h=sammler(o,W);let stop='',pausen=0;
+  const A={stabil,wechselnd,messages:N,tools:formen(W),websuche:!einzeln&&!o.eigen||!!o.webSearch,einzeln,/* ein langer Auftrag neben dem Gespräch, mit eigenen Werkzeugen */...(o.eigen?{eigen:true}:{}),effort:o.effort||'low'},h=sammler(o,W);let stop='',pausen=0;
   try{for(let runde=0;;runde++){const r=await einmal(A,h,o.signal);h.zeig();stop=r.stop;if(r.dort)break;if(r.container)A.container=r.container;
     if(stop==='pause_turn'&&pausen++<5){const l=A.messages.at(-1),c=zurueck(r.inhalt);A.messages=l.role==='assistant'?[...A.messages.slice(0,-1),{role:'assistant',content:[...l.content,...c]}]:[...A.messages,{role:'assistant',content:c}];continue}
-    const rufe=r.inhalt.filter(b=>b?.type==='tool_use');if(stop!=='tool_use'||!rufe.length||runde>11)break;
+    const rufe=r.inhalt.filter(b=>b?.type==='tool_use');if(stop!=='tool_use'||!rufe.length||runde>(o.runden||11))break;
     /* nacheinander, denn zwei Werkzeuge können dieselbe Rückfrage stellen */
     const E=[];for(const b of rufe){const w=await h.werkzeug(b.name,b.input,b.kaputt);if(o.signal?.aborted)throw ABBRUCH();E.push({type:'tool_result',tool_use_id:b.id,content:w.inhalt,...(w.fehler?{is_error:true}:{})})}
     A.messages=[...A.messages,{role:'assistant',content:zurueck(r.inhalt)},{role:'user',content:E}]}}

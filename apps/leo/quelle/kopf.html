@@ -90,6 +90,8 @@ body[data-l] #log>:not(.karte){display:none}
 .quellen{display:flex;flex-wrap:wrap;gap:0 16px;justify-content:center;font-size:15px}.quellen a{padding:10px 0;color:var(--matt)}body[data-q] .quellen{display:none}
 .klein{font-size:15px;color:var(--matt)}
 .karte{display:grid;gap:12px;padding:18px;background:var(--karte);border-radius:26px;box-shadow:var(--tiefe)}.karte p{margin:0}
+/* Änderungen am Code: was wegfällt und was dazukommt, mit Zeichen und Farbe */
+.diff{display:grid;gap:8px;max-height:min(420px,calc(46*var(--vh)));overflow:auto;text-align:left;font-size:15px}.diff b{font-weight:600;overflow-wrap:anywhere}.diff pre{margin:0 0 6px;padding:10px 12px;border-radius:14px;background:var(--f2);font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre;tab-size:2}.diff pre span{display:block;min-width:max-content}.diff .weg{color:#efb75b}.diff .dazu{color:#39d6c1}
 .person{font-size:23px;font-weight:600;letter-spacing:-.022em;line-height:1.16}.person small{display:block;margin-top:4px;font-size:16px;font-weight:400;letter-spacing:-.01em;color:var(--matt)}.klein2{font-size:17px;font-weight:600;color:var(--matt)}
 .kacheln{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.kachel{display:grid;justify-items:center;align-content:center;gap:5px;min-height:66px;padding:10px 4px 8px;border-radius:18px;background:var(--f2);color:var(--ink);text-decoration:none;font-size:14px;line-height:1.2;transition:transform .35s var(--k)}.kachel svg.i{width:22px;height:22px;color:var(--akz)}.kachel:active{transform:scale(.95)}
 .code{font:500 20px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}

@@ -225,6 +225,23 @@ final class ClaudeCodeTests: XCTestCase {
         q.schliesse()
     }
 
+    /// Programmieren läuft neben dem Gespräch: eigener Vorgang, eigene Anweisung, eigene Werkzeuge, kein Netz, gründlicher, und das Gespräch bleibt, wo es war.
+    func testEigenerAuftragNebenDemGespraech() async throws {
+        let (v, q, s) = try bau()
+        _ = try await v.senden("1", frage("Hallo")); _ = await s.warte("verstand.ende", "1")
+        _ = try await v.senden("2", ["eigen": true, "stabil": "Du programmierst.", "wechselnd": "", "effort": "medium", "websuche": false, "tools": [["name": "projekt_lesen", "description": "x"]], "messages": [["role": "user", "content": "WERKZEUG"]]])
+        let w = await s.warte("verstand.werkzeug"); XCTAssertEqual(w?["lauf"], "2")
+        // Während der Auftrag auf sein Werkzeug wartet, wird weitergeredet.
+        _ = try await v.senden("3", frage("Und jetzt?", [("Hallo", "Guten Abend.")])); let e3 = await s.warte("verstand.ende", "3"); XCTAssertTrue(e3!["fehler"].istNichts)
+        v.antwort("2", id: "tu1", inhalt: "Milch", fehler: false); let e2 = await s.warte("verstand.ende", "2"); XCTAssertTrue(e2!["fehler"].istNichts)
+        let e = eingaben(); XCTAssertEqual(e.count, 2, "Gespräch und Auftrag, sonst niemand")
+        XCTAssertTrue(e.contains { $0.contains("Hallo") && $0.contains("Und jetzt?") && !$0.contains("WERKZEUG") }, "Das Gespräch blieb im selben Vorgang")
+        let args = try FileManager.default.contentsOfDirectory(at: ordner, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.hasPrefix("args.") }.map { try String(contentsOf: $0, encoding: .utf8) }
+        let mein = args.first { $0.contains("Du programmierst.") }
+        XCTAssertTrue(mein?.contains("--effort\nmedium") == true); XCTAssertFalse(mein?.contains("WebSearch") == true); XCTAssertFalse(mein?.contains("Du bist Leo") == true)
+        q.schliesse()
+    }
+
     func testUnterbrechenUndWeiter() async throws {
         let (v, q, s) = try bau()
         _ = try await v.senden("1", frage("LANGSAM"))

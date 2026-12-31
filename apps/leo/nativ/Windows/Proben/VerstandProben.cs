@@ -172,6 +172,23 @@ public sealed class ClaudeCodeProben : IDisposable
         Assert.Empty(Directory.GetFiles(Path.Combine(ordner, "leer")));
     }
 
+    /// <summary>Programmieren läuft neben dem Gespräch: eigener Vorgang, eigene Anweisung, kein Netz, gründlicher, und das Gespräch bleibt, wo es war.</summary>
+    [Fact] public async Task EigenerAuftragNebenDemGespraech()
+    {
+        var (v, q, s) = Bau();
+        using var _q = q;
+        await v.Senden("1", Frage("Hallo")); await s.Ende("1");
+        await v.Senden("2", Wert.Lies("""{"eigen":true,"stabil":"Du programmierst.","wechselnd":"","effort":"medium","websuche":false,"tools":[{"name":"projekt_lesen","description":"x"}],"messages":[{"role":"user","content":"WERKZEUG"}]}"""));
+        var w = await s.Warte("verstand.werkzeug"); Assert.Equal("2", w["lauf"].Text);
+        // Während der Auftrag auf sein Werkzeug wartet, wird weitergeredet.
+        await v.Senden("3", Frage("Und jetzt?", [("Hallo", "Guten Abend, schöner Gruß.")])); Assert.True((await s.Ende("3")).IstNichts);
+        v.Antwort("2", "tu1", "Milch", false); Assert.True((await s.Ende("2")).IstNichts);
+        var e = Akten("ein"); Assert.Equal(2, e.Length);
+        Assert.Contains(e, x => x.Contains("Hallo") && x.Contains("Und jetzt?") && !x.Contains("WERKZEUG"));
+        Assert.Contains(Akten("args"), x => x.Contains("medium") && !x.Contains("WebSearch"));
+        Assert.Contains(Akten("regeln"), x => x.StartsWith("Du programmierst.") && !x.Contains("Du bist Leo"));
+    }
+
     [Fact] public async Task WerkzeugQuellenUndSchalter()
     {
         var (v, q, s) = Bau();
