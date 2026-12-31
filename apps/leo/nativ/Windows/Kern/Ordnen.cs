@@ -116,6 +116,25 @@ public static class Ordnen
         var n = Frei(alt, x => da(Path.Combine(ordner, x)));
         return new(ordner, [new(pfad, Path.Combine(ordner, n))], new Dictionary<string, int>(), Worte: $"„{alt}“ käme nach „{Path.GetFileName(ordner)}“" + (n == alt ? "." : $", dort als „{n}“."));
     }
+    /// <summary>Mehrere Dateien auf einmal, etwa alle ausgewählten. Was schon dort liegt, bleibt, wo es ist.</summary>
+    public static Plan Verschiebe(IReadOnlyList<string> pfade, string ordner, Func<string, bool> da)
+    {
+        string[] mit = [.. pfade.Distinct(StringComparer.OrdinalIgnoreCase).Where(p => !string.Equals(Path.GetDirectoryName(p), ordner, StringComparison.OrdinalIgnoreCase))];
+        if (pfade.Count == 1) return Verschiebe(pfade[0], ordner, da);
+        if (mit.Length == 0) throw LeoFehler.Fehler("Sie liegen schon dort.");
+        HashSet<string> vergeben = new(StringComparer.OrdinalIgnoreCase);
+        List<Zug> zuege = [];
+        var neu = 0;
+        foreach (var p in mit)
+        {
+            string alt = Path.GetFileName(p), n = Frei(alt, x => vergeben.Contains(x) || da(Path.Combine(ordner, x)));
+            vergeben.Add(n);
+            if (n != alt) neu++;
+            zuege.Add(new(p, Path.Combine(ordner, n)));
+        }
+        int schon = pfade.Count - mit.Length, z = zuege.Count;
+        return new(ordner, zuege, new Dictionary<string, int>(), Worte: (z == 1 ? $"„{Path.GetFileName(mit[0])}“ käme" : $"{z} Dateien kämen") + $" nach „{Path.GetFileName(ordner)}“" + (neu == 0 ? "." : $", {(neu == 1 ? "eine davon" : $"{neu} davon")} mit neuer Nummer, weil es den Namen dort schon gibt.") + (schon == 0 ? "" : schon == 1 ? " Eine liegt schon dort." : $" {schon} liegen schon dort."));
+    }
     public static string? Art(string? a) => arten.Any(x => x.Name == a) ? a : null;
 }
 
@@ -183,6 +202,14 @@ public sealed class Ordnungswerk(string tagebuch, Func<string, string> papierkor
     {
         var o = Path.TrimEndingDirectorySeparator(Path.GetFullPath(ordner));
         return Ordnen.Nummeriere(Lies(o), o, stamm, gruppe, jetzt ?? DateTime.UtcNow, Da);
+    }
+    /// <summary>Nur diese Dateien, etwa die im Explorer ausgewählten. Sie sind ausdrücklich gemeint, auch wenn sie eben erst entstanden sind.</summary>
+    public static Plan Nummeriere(IReadOnlyList<string> pfade, string stamm)
+    {
+        var o = Path.GetDirectoryName(pfade[0])!;
+        if (pfade.Any(p => !string.Equals(Path.GetDirectoryName(p), o, StringComparison.OrdinalIgnoreCase))) throw LeoFehler.NichtErlaubt("Sie liegen in verschiedenen Ordnern. Zusammen umbenennen kann ich nur, was in einem Ordner liegt.");
+        var namen = pfade.Select(p => Path.GetFileName(p)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Ordnen.Nummeriere(Lies(o).Where(d => namen.Contains(d.Name)), o, stamm, null, DateTime.UtcNow.AddMinutes(11), Da);
     }
     /// <summary>Derselbe Ort, nur anders geschrieben, etwa „plan.pdf“ und „Plan.pdf“.</summary>
     private static bool Gleich(Ordnen.Zug z) => z.Von.Equals(z.Nach, StringComparison.OrdinalIgnoreCase);

@@ -177,14 +177,14 @@ final class Bediendienst {
         }
     }
     /// Dateien fasst er abseits der Oberfläche an. Beim ersten Mal fragt das System, ob Leo den Ordner sehen darf.
-    nonisolated private static func abseits<T: Sendable>(_ f: @escaping @Sendable () throws -> T) async throws -> T {
+    nonisolated static func abseits<T: Sendable>(_ f: @escaping @Sendable () throws -> T) async throws -> T {
         do { return try await Task.detached(priority: .userInitiated, operation: f).value } catch let e as CocoaError where [.fileReadNoPermission, .fileWriteNoPermission].contains(e.code) {
             throw LeoFehler.nichtErlaubt("Diesen Ordner darf ich noch nicht anfassen. Bitte erlaub es in den Systemeinstellungen unter Datenschutz & Sicherheit, Dateien und Ordner.")
         }
     }
 
     /// Der gemeinte Ordner: einer der drei großen, ein genauer Pfad oder ein eigener beim Namen.
-    private static func ort(_ gesagt: String, zuhause: String) async throws -> URL {
+    static func ort(_ gesagt: String, zuhause: String) async throws -> URL {
         if let n = Ordnerwahl.name(gesagt) {
             return URL(filePath: zuhause).appending(path: n, directoryHint: .isDirectory)
         } else if gesagt.contains("/") {
@@ -195,6 +195,13 @@ final class Bediendienst {
             guard l.count == 1 else { throw LeoFehler.nichtDa("„\(gesagt)“ gibt es mehrmals, in \(l.prefix(4).map { "„" + (($0 as NSString).deletingLastPathComponent as NSString).lastPathComponent + "“" }.joined(separator: " und in ")). Sag mir bitte den genauen Ort.") }
             return URL(filePath: o, directoryHint: .isDirectory)
         }
+    }
+    /// Ein Ordner, in den er etwas legen darf.
+    static func ziel(_ gesagt: String, zuhause: String) async throws -> String {
+        let o = try await ort(gesagt, zuhause: zuhause).standardizedFileURL.path(percentEncoded: false)
+        let p = o.hasSuffix("/") ? String(o.dropLast()) : o
+        guard Ordnerwahl.erlaubt(p, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Dorthin lege ich nichts, nur in deine eigenen Ordner.") }
+        return p
     }
     private func vorschau(_ a: Wert) async throws -> Wert {
         let zuhause = NSHomeDirectory(), p: Plan
@@ -209,6 +216,23 @@ final class Bediendienst {
             }
             guard let erste = pfade.first else { throw LeoFehler.fehler("Es fehlt: welche Datei.") }
             p = Plan(ordner: (erste as NSString).deletingLastPathComponent, zuege: pfade.map { Ordnen.Zug(von: $0, nach: "") }, papierkorb: true)
+        } else if !a["dateien"].elemente.isEmpty {
+            // Mehrere genannte Dateien, etwa die Auswahl im Finder: zusammen verschieben oder durchnummerieren.
+            guard a["dateien"].elemente.count <= 200 else { throw LeoFehler.nichtErlaubt("Das sind über 200 Dateien. So viele auf einmal nehme ich nicht.") }
+            let pfade = a["dateien"].elemente.compactMap(\.alsText).map { URL(filePath: ($0 as NSString).expandingTildeInPath).standardizedFileURL.path(percentEncoded: false) }
+            for q in pfade {
+                var ordner: ObjCBool = false
+                guard FileManager.default.fileExists(atPath: q, isDirectory: &ordner) else { throw LeoFehler.nichtDa("„\((q as NSString).lastPathComponent)“ gibt es nicht mehr.") }
+                guard !ordner.boolValue, Ordnerwahl.erlaubt(q, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Das mache ich nur mit einzelnen Dateien aus deinen eigenen Ordnern.") }
+            }
+            guard !pfade.isEmpty else { throw LeoFehler.fehler("Es fehlt: welche Datei.") }
+            if let stamm = a.feld("stamm") {
+                let t = tagebuch
+                p = try await Self.abseits { try Self.werk(t).nummeriere(pfade, stamm: stamm) }
+            } else {
+                let ort = try await Self.ziel(try a.pflicht("ordner", "der neue Name oder ein Ordner"), zuhause: zuhause)
+                p = try Ordnen.verschiebe(pfade, nach: ort) { FileManager.default.fileExists(atPath: $0) }
+            }
         } else if let roh = a.feld("datei") {
             // Eine genannte Datei: neuer Name oder anderer Ordner.
             let q = URL(filePath: (roh as NSString).expandingTildeInPath).standardizedFileURL.path(percentEncoded: false)
