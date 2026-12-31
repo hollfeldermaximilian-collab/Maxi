@@ -280,5 +280,5 @@ let entsperrt=false;addEventListener('pointerdown',()=>{if(entsperrt)return;ents
 for(const e of['pointerup','touchend','keydown'])addEventListener(e,()=>{if(/laedt|bereit/.test(kehle.stand)&&ac?.state!=='running')try{tonwerk()}catch{}},{capture:true,passive:true});
 /* Bildschirm wach halten, solange gesprochen, mitgeschrieben oder gezählt wird */
 let sperre=null,wachWunsch=false,wachNein=!navigator.wakeLock||document.featurePolicy?.allowsFeature?.('screen-wake-lock')===false;
-async function wachBleiben(){wachWunsch=frei||!!mitschrift||wach||laufende().length>0;if(!wachWunsch)return wachAus();if(wachNein||sperre||document.hidden)return;try{sperre=await navigator.wakeLock.request('screen')||null;sperre?.addEventListener('release',()=>sperre=null)}catch(e){sperre=null;if(e?.name==='NotAllowedError'&&!document.hidden)wachNein=true}}
+async function wachBleiben(){wachWunsch=frei||!!mitschrift||wach||laufende().length>0||!!HAKEN.wach?.();if(!wachWunsch)return wachAus();if(wachNein||sperre||document.hidden)return;try{sperre=await navigator.wakeLock.request('screen')||null;sperre?.addEventListener('release',()=>sperre=null)}catch(e){sperre=null;if(e?.name==='NotAllowedError'&&!document.hidden)wachNein=true}}
 function wachAus(){const s=sperre;sperre=null;s?.release?.().catch?.(()=>{})}
