@@ -1,17 +1,36 @@
-# Kurzer Versuch auf einem echten Windows: Auf welchem Weg ist der Hintergrund hinter den Symbolen zu sehen?
+# Versuch: Worauf wartet die Mac-App auf den virtuellen Rechnern, wenn das große Fenster kommt? Wird nach der Auswertung wieder gelöscht.
 name: Leo-Labor
 on:
   push:
-    paths: ["apps/leo/labor/**", ".github/workflows/leo-labor.yml"]
+    paths: ["apps/leo/labor/**"]
 permissions:
   contents: read
+  actions: read
+concurrency:
+  group: labor-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  schreibtisch:
-    runs-on: windows-latest
-    timeout-minutes: 12
+  mac:
+    name: Mitschnitt
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mac: macos-26-intel, art: normal }
+          - { mac: macos-26-intel, art: ohne-intro }
+          - { mac: macos-26-intel, art: ohne-glas }
+          - { mac: macos-26, art: normal }
+          - { mac: macos-15, art: normal }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 40
+    env:
+      LEO_LADEN: ja
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: 10.0.x }
-      - run: dotnet run --project apps/leo/labor/schreibtisch -c Release
+      - uses: actions/download-artifact@v4
+        with: { name: leo-auge, path: apps/leo/nativ/beilage, run-id: "52878511598", github-token: "${{ github.token }}" }
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - name: Bauen und mitschneiden
+        run: apps/leo/labor/mitschnitt.sh ${{ matrix.art }}
