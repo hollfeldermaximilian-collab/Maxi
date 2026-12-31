@@ -14,7 +14,7 @@ const sag = async (s, ms = 9e3) => { const n = await an(s => { const n = gesagt.
 const offen = () => an(() => { const L = huelleRufe.filter(r => r[0] === 'adresse.oeffnen').map(r => r[1].url); huelleRufe.length = 0; return L });
 async function app(h, W) {
   await neu(h); await offen(); for (const [s, u, t] of W) { const a = await sag(s), L = await offen(); ok(`${h}: ${s}`, L.length === (u ? 1 : 0) && (!u || L[0] === u) && (!t || t.test(a)), [a, L]) }
-  for (const s of ['Öffne die Einstellungen', 'Gibt es ein Update?', 'Schalte die Musik aus', 'Verbinde Spotify', 'Was ist Bluetooth?', 'Trenn die Ausgaben nach Monaten', 'Öffne Spotify']) { await sag(s); const L = await offen(); ok(`${h}: nicht gemeint: ${s}`, !L.some(u => /^ms-settings|^x-apple/.test(u)), L); await sag('Abbrechen') } ok(`${h}: keine Fehler`, !p.fehler.length, p.fehler)
+  for (const s of ['Öffne die Einstellungen', 'Gibt es ein Update?', 'Schalte die Musik aus', 'Verbinde Spotify', 'Verbinde mein Handy', 'Kopple mein Handy', 'Verbinde meinen Mac', 'Was ist Bluetooth?', 'Trenn die Ausgaben nach Monaten', 'Öffne Spotify']) { await sag(s); const L = await offen(); ok(`${h}: nicht gemeint: ${s}`, !L.some(u => /^ms-settings|^x-apple/.test(u)), L); await sag('Abbrechen') } ok(`${h}: keine Fehler`, !p.fehler.length, p.fehler)
 }
 const M = 'x-apple.systempreferences:com.apple.', W = 'ms-settings:';
 const T = {

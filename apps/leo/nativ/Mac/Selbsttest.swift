@@ -232,6 +232,7 @@ enum Selbsttest {
             }
             if fotos { await skripte() }
             await fehler(js)
+            if fotos { await auftaktGanz(l, s, js) }
             schluss(l)
         }
     }
@@ -244,6 +245,30 @@ enum Selbsttest {
         await bild(l, s, "auftakt")
         let weg = await js(warten + "const b=document.body.dataset;b.z='hoert';await w(300);b.z='ruhe';document.getElementById('e-auftakt').click();for(let i=0;i<40&&document.getElementById('auftakt');i++)await w(50);return !document.getElementById('auftakt')") as? Bool == true
         punkt("Beim Öffnen fährt er hoch und räumt danach auf", da && weg, "\(da), \(weg)")
+    }
+
+    /// Auf den Rechnern von GitHub ist „Bewegung reduzieren“ an, da zeigt der Auftakt nur kurz den Namen. Deshalb läuft er zum Schluss noch einmal ganz, wie auf einem gewöhnlichen Mac: Seite neu laden, drei Bilder, Dauer und gemalte Bilder zählen.
+    private static func auftaktGanz(_ l: Leitung, _ s: Seite, _ js: (String) async -> Any?) async {
+        _ = await js("const e=document.getElementById('e-auftakt');if(!e.checked)e.click();await new Promise(r=>setTimeout(r,500))")
+        l.fenster.zeige(.gross)
+        let skript = """
+        (()=>{const m=matchMedia.bind(self);self.matchMedia=q=>/reduced-motion/.test(q)?{matches:false,media:q,onchange:null,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}:m(q);
+        const P=self.__lauf={ruhig:m('(prefers-reduced-motion:reduce)').matches,da:0,offen:0,weg:0,bilder:0,luecke:0,schlicht:false,alt:0};
+        const z=t=>{const f=document.getElementById('auftakt');if(f){P.da||=t;P.bilder++;if(P.alt)P.luecke=Math.max(P.luecke,t-P.alt);P.alt=t;P.schlicht||=f.classList.contains('schlicht');if(!P.offen&&f.classList.contains('offen'))P.offen=t}else if(P.da)P.weg=t;if(!P.weg)requestAnimationFrame(z)};requestAnimationFrame(z)})()
+        """
+        s.ansicht.configuration.userContentController.addUserScript(WKUserScript(source: skript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        s.ansicht.reload()
+        try? await Task.sleep(for: .seconds(1))
+        let warten = "const w=ms=>new Promise(r=>setTimeout(r,ms));"
+        _ = await js(warten + "for(let i=0;i<200&&!self.__lauf?.da;i++)await w(100)")
+        for (nr, ms) in [(1, 5000), (2, 9000), (3, 14_000)] {
+            _ = await js(warten + "for(let i=0;i<200&&!__lauf.weg&&performance.now()-__lauf.da<\(ms);i++)await w(50)")
+            await bild(l, s, "auftakt-\(nr)", warten: false)
+        }
+        let r = await js(warten + "const P=__lauf;for(let i=0;i<300&&!P.weg;i++)await w(100);return [P.weg-P.da,P.offen-P.da,P.bilder,P.luecke,P.schlicht?1:0,P.ruhig?1:0].map(Math.round)")
+        let z = (r as? [Any])?.compactMap { ($0 as? NSNumber)?.intValue } ?? []
+        punkt("Der ganze Auftakt läuft im großen Fenster", z.count == 6 && z[0] > 13_000 && z[4] == 0, z.count == 6 ? "\(z[0]) ms, öffnet nach \(z[1]) ms, \(z[2]) Bilder, längste Lücke \(z[3]) ms, schlicht \(z[4]), Bewegung hier reduziert \(z[5])" : r, streng: false)
+        await fehler(js)
     }
 
     /// PDF: Text kommt als Text, ein Scan als Bild, Kaputtes wird erkannt. Alles auf dem Gerät.
@@ -535,7 +560,7 @@ enum Selbsttest {
 
     @MainActor private final class Aufnahme { var bild: NSImage?; var da = false }
     /// Bild der eigenen Seite, auf Schwarz gelegt, weil sie durchsichtig ist. Mit `--fotos` wartet der Lauf, bis draußen der ganze Schirm fotografiert ist.
-    private static func bild(_ l: Leitung, _ s: Seite, _ name: String) async {
+    private static func bild(_ l: Leitung, _ s: Seite, _ name: String, warten: Bool = true) async {
         let k = WKSnapshotConfiguration()
         k.afterScreenUpdates = true
         // Kommt die Seite nicht zum Zeichnen, antwortet das System nie. Dann geht es nach einer halben Minute ohne Bild weiter.
@@ -547,7 +572,7 @@ enum Selbsttest {
             if let t = g.tiffRepresentation, let d = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { try? d.write(to: ordner.appending(path: "seite-\(name).png")) }
             punkt("Bild \(name)", true, "\(Int(b.size.width)) × \(Int(b.size.height))")
         } else { punkt("Bild \(name)", false) }
-        guard fotos else { return }
+        guard fotos, warten else { return }
         let fertig = ordner.appending(path: "weiter-\(name)").path(percentEncoded: false)
         FileManager.default.createFile(atPath: ordner.appending(path: "bereit-\(name)").path(percentEncoded: false), contents: nil)
         for _ in 0..<60 where !FileManager.default.fileExists(atPath: fertig) { try? await Task.sleep(for: .milliseconds(250)) }

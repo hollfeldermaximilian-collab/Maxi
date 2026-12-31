@@ -474,8 +474,8 @@ internal static class Selbsttest
             Punkt("Halbe Dateien meldet er nicht", (await js("return __neu.length")).Ganz == 0);
             File.Move(halb, fertig);
             for (var i = 0; i < 20 && (await js("return __neu.length")).Ganz is not > 0; i++) await Task.Delay(1000);
-            var neu = await js("return JSON.stringify(__neu)");
-            Punkt("Der fertige Download wird gemeldet, einmal", neu.Text == "[{\"ort\":\"Downloads\",\"name\":\"Downloads\",\"zahl\":1,\"dateien\":[{\"name\":\"leo-probe.bin\",\"groesse\":2000}]}]", neu.Text);
+            var neu = await js("return __neu.map(n=>[n.ort,n.name,n.zahl,...n.dateien.map(d=>d.name+' '+d.groesse)].join('|')).join(';')");
+            Punkt("Der fertige Download wird gemeldet, einmal", neu.Text == "Downloads|Downloads|1|leo-probe.bin 2000", neu.Text);
             await js("await __ionHuelle.tu('ordner.wache',{orte:[]})");
         }
         finally { File.Delete(halb); File.Delete(fertig); }

@@ -148,6 +148,10 @@ public sealed class OrdnenProben : IDisposable
         Lege("Urlaub/x.jpg"); Lege("Schule 2025/y.pdf"); Lege(".geheim/z");
         Assert.Equal([Path.Combine(Downloads, "Urlaub")], Ordnerwahl.Finde("den Ordner Urlaub", ort)); Assert.Single(Ordnerwahl.Finde("schule 2025", ort));
         foreach (var n in new[] { "Garage", "der Ordner", ".geheim" }) Assert.Empty(Ordnerwahl.Finde(n, ort));
+        Assert.Single(Ordnerwahl.Finde("Urlaub", ort, [Path.Combine(Downloads, "Urlaub")]));
+        Lege("Foto Ordner/a.jpg"); Lege("Mein Ordner/b.txt"); Lege("Urlaub Ordner/c.txt");
+        foreach (var (gesagt, name) in new[] { ("Foto Ordner", "Foto Ordner"), ("den Foto-Ordner", "Foto Ordner"), ("foto", "Foto Ordner"), ("mein Ordner", "Mein Ordner"), ("Urlaub", "Urlaub"), ("den Ordner Urlaub", "Urlaub"), ("Urlaub Ordner", "Urlaub Ordner") })
+            Assert.Equal([Path.Combine(Downloads, name)], Ordnerwahl.Finde(gesagt, ort));
         Lege("../Papierkorb/Urlaub/y"); Assert.Equal(2, Ordnerwahl.Finde("Urlaub", ort).Count);
     }
     [Fact] public void HinUndZurueck()

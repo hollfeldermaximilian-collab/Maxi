@@ -289,22 +289,24 @@ public static class Ordnerwahl
     public static List<string> Finde(string gesagt, string zuhause, IEnumerable<string>? eigene = null)
     {
         string[] egal = ["ordner", "der", "die", "das", "den", "dem", "mein", "meine", "meinen", "meinem"], wo = [.. eigene ?? []];
-        var q = string.Join(' ', Namenssuche.Woerter(gesagt).Where(w => !egal.Contains(w)));
-        if (q.Length == 0) return [];
+        (string Ganz, string Knapp) namen(string t) { var w = Namenssuche.Woerter(t).ToList(); return (string.Join(' ', w), string.Join(' ', w.Where(x => !egal.Contains(x)))); }
+        var q = namen(gesagt);
+        if (q.Ganz.Length == 0) return [];
         IEnumerable<string> unter(string o)
         {
             try { return [.. new DirectoryInfo(o).EnumerateDirectories().Where(d => !d.Attributes.HasFlag(FileAttributes.ReparsePoint) && !d.Attributes.HasFlag(FileAttributes.Hidden) && Erlaubt(d.FullName, zuhause, wo)).Select(d => d.FullName)]; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
         }
-        bool heisst(string o) => string.Join(' ', Namenssuche.Woerter(Path.GetFileName(o))) == q;
-        List<string> t = [];
-        foreach (var o in unter(zuhause).Concat(wo.Where(Directory.Exists)).Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal))
+        var gleich = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        // Zweimal einmalig: „Bilder“ liegt vielleicht in OneDrive und steht zugleich unter den eigenen Ordnern.
+        var alle = unter(zuhause).Concat(wo.Where(Directory.Exists)).Distinct(gleich).SelectMany(o => unter(o).Prepend(o)).Distinct(gleich).Select(o => (Pfad: o, Name: namen(Path.GetFileName(o)))).ToList();
+        // „Foto Ordner“ heißt vielleicht genau so, vielleicht nur „Foto“: Der genauere Treffer geht vor.
+        foreach (var passt in new Func<(string Ganz, string Knapp), bool>[] { n => n.Ganz == q.Ganz, n => n.Ganz == q.Knapp, n => q.Knapp.Length > 0 && n.Knapp == q.Knapp })
         {
-            if (heisst(o)) t.Add(o);
-            t.AddRange(unter(o).Where(heisst));
+            var t = alle.Where(o => passt(o.Name)).Select(o => o.Pfad).Order(StringComparer.Ordinal).ToList();
+            if (t.Count > 0) return t;
         }
-        t.Sort(StringComparer.Ordinal);
-        return t;
+        return [];
     }
     /// <summary>Legt einen Ordner an. Gibt es dort schon etwas mit diesem Namen, bleibt alles, wie es ist.</summary>
     public static string Anlegen(string name, string ort, string zuhause, IEnumerable<string>? eigene = null)

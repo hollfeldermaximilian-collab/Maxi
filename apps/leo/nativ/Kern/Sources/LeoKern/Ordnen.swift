@@ -291,17 +291,20 @@ public enum Ordnerwahl {
     }
     /// Ein eigener Ordner beim Namen genannt, etwa „Urlaub“: gesucht in den großen Ordnern und eine Ebene darunter. Mehrere Treffer heißt: nachfragen, nicht raten.
     public static func finde(_ gesagt: String, zuhause: String, fm: FileManager = .default) -> [String] {
-        let q = Namenssuche.woerter(gesagt).filter { !["ordner", "der", "die", "das", "den", "dem", "mein", "meine", "meinen", "meinem"].contains($0) }.joined(separator: " ")
-        guard !q.isEmpty else { return [] }
+        let egal: Set = ["ordner", "der", "die", "das", "den", "dem", "mein", "meine", "meinen", "meinem"]
+        func namen(_ t: String) -> (ganz: String, knapp: String) { let w = Namenssuche.woerter(t); return (w.joined(separator: " "), w.filter { !egal.contains($0) }.joined(separator: " ")) }
+        let q = namen(gesagt)
+        guard !q.ganz.isEmpty else { return [] }
         func unter(_ o: String) -> [String] {
             ((try? fm.contentsOfDirectory(atPath: o)) ?? []).map { o + "/" + $0 }.filter { var d: ObjCBool = false; return erlaubt($0, zuhause: zuhause) && fm.fileExists(atPath: $0, isDirectory: &d) && d.boolValue && (try? fm.destinationOfSymbolicLink(atPath: $0)) == nil }
         }
-        var treffer: [String] = []
-        for o in unter(zuhause) {
-            if Namenssuche.woerter((o as NSString).lastPathComponent).joined(separator: " ") == q { treffer.append(o) }
-            for k in unter(o) where Namenssuche.woerter((k as NSString).lastPathComponent).joined(separator: " ") == q { treffer.append(k) }
+        let alle = unter(zuhause).flatMap { [$0] + unter($0) }.map { ($0, namen(($0 as NSString).lastPathComponent)) }
+        // „Foto Ordner“ heißt vielleicht genau so, vielleicht nur „Foto“: Der genauere Treffer geht vor.
+        for passt in [{ $0.ganz == q.ganz }, { $0.ganz == q.knapp }, { !q.knapp.isEmpty && $0.knapp == q.knapp }] as [((ganz: String, knapp: String)) -> Bool] {
+            let t = alle.filter { passt($0.1) }.map(\.0)
+            if !t.isEmpty { return t.sorted() }
         }
-        return treffer.sorted()
+        return []
     }
     /// Legt einen Ordner an. Gibt es dort schon etwas mit diesem Namen, bleibt alles, wie es ist.
     public static func anlegen(_ name: String, in ort: String, zuhause: String, fm: FileManager = .default) throws -> String {

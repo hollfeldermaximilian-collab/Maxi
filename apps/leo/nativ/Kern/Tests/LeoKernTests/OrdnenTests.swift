@@ -166,5 +166,9 @@ final class OrdnenTests: XCTestCase {
         XCTAssertEqual(Ordnerwahl.finde("Garage", zuhause: z), [])
         XCTAssertEqual(Ordnerwahl.finde("der Ordner", zuhause: z), [])
         XCTAssertEqual(Ordnerwahl.finde("Kurs.app", zuhause: z), [], "ein Paket ist kein Ordner")
+        try lege("Foto Ordner/a.jpg"); try lege("Mein Ordner/b.txt"); try lege("Urlaub Ordner/c.txt")
+        for (gesagt, name) in [("Foto Ordner", "Foto Ordner"), ("den Foto-Ordner", "Foto Ordner"), ("foto", "Foto Ordner"), ("mein Ordner", "Mein Ordner"), ("Urlaub", "Urlaub"), ("den Ordner Urlaub", "Urlaub"), ("Urlaub Ordner", "Urlaub Ordner")] {
+            XCTAssertEqual(Ordnerwahl.finde(gesagt, zuhause: z).map { ($0 as NSString).lastPathComponent }, [name], gesagt)
+        }
     }
 }
