@@ -10,9 +10,9 @@ kopf = fremd.sub('', s)
 erstes = re.search(r'<style\b', kopf)
 if not erstes:
     sys.exit('FEHLT: In der Seite gibt es keine Stelle für die Schrift.')
-# Nur vom Bauserver: Nummer, Lauf und Ablage dieser Fassung. Daran erkennt L.E.O., ob es eine neuere gibt (js/57-fassung.js).
-bau = [os.environ.get(n, '') for n in ('GITHUB_RUN_NUMBER', 'GITHUB_RUN_ID', 'GITHUB_REPOSITORY')]
-marke = f'<meta name="leo-bau" content="{"|".join(bau)}">\n' if re.fullmatch(r'\d+\|\d+\|[\w.-]+/[\w.-]+', '|'.join(bau)) else ''
+# Nur vom Bauserver: Nummer, Lauf, Ablage und Zweig dieser Fassung. Daran erkennt L.E.O., ob es eine neuere gibt (js/57-fassung.js).
+bau = [os.environ.get(n, '') for n in ('GITHUB_RUN_NUMBER', 'GITHUB_RUN_ID', 'GITHUB_REPOSITORY', 'GITHUB_REF_NAME')]
+marke = f'<meta name="leo-bau" content="{"|".join(bau)}">\n' if re.fullmatch(r'\d+\|\d+\|[\w.-]+/[\w.-]+\|[\w./-]+', '|'.join(bau)) else ''
 kopf = kopf[:erstes.start()] + marke + f'<style>{eigen}</style>\n' + kopf[erstes.start():]
 rest = re.findall(r'<(?:script|link|img|iframe)\b[^>]*\b(?:src|href)="https?://[^"]*"', kopf)
 if rest:

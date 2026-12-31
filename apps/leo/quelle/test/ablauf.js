@@ -139,7 +139,7 @@ const T = {
   /* jeder Satz, den die Seite als Beispiel zeigt, muss auch wirklich etwas tun */
   async sagen() {
     await neu(); const L = await p.evaluate(() => __ion.SAGEN.flatMap(v => v[1])), CLAUDE = /Wärmepumpe|^Plan für|Kündigung|^Schau dir|Gegenmeinung|Welche KI|^Wie habe ich geschlafen/ /* Schlaf: erst mit verbundenem Dienst fest */;
-    for (const s of L) { const r = await p.evaluate(async s => { __ion.dialog = null; let v; try { v = await __ion.bord(s) } catch (e) { return 'FEHLER ' + e.message } const tot = [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href')).filter(h => !/^(?:https:\/\/|tel:|sms:|mailto:)/.test(h)); if (tot.length) return 'FEHLER toter Knopf ' + tot; __ion.halt(); return v == null ? null : typeof v === 'string' ? v : v.text ?? '' }, s); ok(s, CLAUDE.test(s) ? r === null || !/^FEHLER/.test(r) : r !== null && !/^FEHLER|kenne ich nicht|nicht verstanden/.test(r), r === null ? 'an Claude' : r) }
+    for (const s of L) { const r = await p.evaluate(async s => { __ion.dialog = null; /* ein laufender Dolmetscher nähme jeden weiteren Satz */ __ion.sieh('dolmetschAus')?.(); let v; try { v = await __ion.bord(s) } catch (e) { return 'FEHLER ' + e.message } const tot = [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href')).filter(h => !/^(?:https:\/\/|tel:|sms:|mailto:)/.test(h)); if (tot.length) return 'FEHLER toter Knopf ' + tot; __ion.halt(); return v == null ? null : typeof v === 'string' ? v : v.text ?? '' }, s); ok(s, CLAUDE.test(s) ? r === null || !/^FEHLER/.test(r) : r !== null && !/^FEHLER|kenne ich nicht|nicht verstanden/.test(r), r === null ? 'an Claude' : r) }
   },
   async ansicht() {
     const pruef = () => p.evaluate(() => {

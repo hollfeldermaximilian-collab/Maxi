@@ -6,9 +6,9 @@ const TON={an:[[587,587,.1],[880,880,.17]],aus:[[784,784,.1],[523,523,.18]],fert
 
 /* Zustand: ruhe, hoert, denkt, spricht */
 let live='';
-const LAGE={ruhe:'',hoert:'',denkt:'',spricht:''},TASTE={stopp:['Stopp','Unterbrechen'],hoch:['Fertig','Fertig gesprochen'],mikro:['Sprechen','Mit L.E.O. sprechen'],leise:['Stummschalten','Stummschalten'],stumm:['Stumm','Stumm aufheben und sprechen']};
-/* Das Mikrofon ist der einzige Schalter: sprechen, und im Gespräch stummschalten. Nur ohne laufendes Gespräch heißt es auch einmal „Stopp“ oder „Fertig“. */
-function knopf(){const s=frei&&!mitschrift?'leise':B.z==='hoert'?(live.trim()?'hoch':'mikro'):/denkt|spricht/.test(B.z)?'stopp':B.ohr==='stumm'?'stumm':'mikro';const k=s+B.mik;if(k===knopf.s)return;knopf.s=k;const z={leise:'mikrov',mikro:B.mik==='aus'?'stummv':'mikrov',stumm:'stummv'}[s]||s;$('sprich').firstElementChild.replaceChildren(icon(z));$('sprich').lastElementChild.textContent=TASTE[s][0];$('bmikro').replaceChildren(icon(z));for(const i of['sprich','bmikro'])$(i).setAttribute('aria-label',TASTE[s][1])}
+const LAGE={ruhe:'',hoert:'',denkt:'',spricht:''},TASTE={stopp:['Stopp','Unterbrechen'],hoch:['Fertig','Fertig gesprochen'],mikro:['Sprechen','Mit L.E.O. sprechen'],ende:['Fertig','Gespräch beenden']};
+/* Der Mikrofonknopf beginnt das Gespräch, unterbricht L.E.O. und hört wieder auf. Stumm schaltet nur „Stumm“ daneben, und nur den Nutzer. */
+function knopf(){const s=B.ohr==='stumm'?/denkt|spricht/.test(B.z)?'stopp':'mikro':mitschrift?'ende':B.z==='hoert'?(live.trim()?'hoch':frei?'ende':'mikro'):/denkt|spricht/.test(B.z)?'stopp':frei?'ende':'mikro';const k=s+B.mik+frei;if(k===knopf.s)return;knopf.s=k;const z=s==='stopp'||s==='hoch'&&!frei?s:'mikrov';$('sprich').firstElementChild.replaceChildren(icon(z));$('sprich').lastElementChild.textContent=TASTE[s][0];$('bmikro').replaceChildren(icon(z));for(const i of['sprich','bmikro'])$(i).setAttribute('aria-label',TASTE[s][1])}
 function melde(t){const l=$('lage');l.textContent=t||'';l.hidden=!t;ohrZeile()}
 let seitZ=Date.now();function setz(z,text){if(z!==B.z&&z==='hoert')welle(T/2);seitZ=Date.now();B.z=z;wortZeig();melde(text||LAGE[z]);if(z==='denkt')holoDenkt(text);if(z!=='hoert'){$('mitschrift').textContent='';delete B.l}if('b'in B)blattZeile();knopf();zeigZustand();zeichne()}
 /* Müssen Worte auf der Bühne stehen? Sonst gehören sie in den Chat. */
@@ -17,7 +17,7 @@ function geh(s){if(B.s!==s){B.s=s;setTimeout(zeichne,40)}}
 /* Für Vorleseprogramme: was Leo gerade wirklich tut. Zu sehen sind oben nur Uhr und Datum. */
 function zeigZustand(){const z=$('zustand'),t={hoert:'Hört zu',denkt:'Denkt nach',spricht:'Spricht'}[B.z]||(B.ohr==='stumm'?'Stumm':E.pause?'Angehalten':!bereit?'Startet':'Bereit');if(z.textContent!==t)z.textContent=t}
 /* Ob das Mikrofon offen ist, sagt allein die Farbe des Knopfs: an (Gespräch), wartet (hört nur auf „Hey Leo“), aus. Für Vorleseprogramme steht es im Namen des Knopfs. */
-function ohrZeile(){const o=B.ohr,k=$('kstumm'),p=String(o==='stumm'),m=frei||mitschrift||B.z==='hoert'||o==='offen'?'an':o!=='stumm'&&(o==='bereit'||'o'in B||wach)?'wartet':'aus';if(B.mik!==m)B.mik=m;if(k.getAttribute('aria-pressed')!==p)k.setAttribute('aria-pressed',p);knopf()}
+function ohrZeile(){const o=B.ohr,k=$('kstumm'),p=String(o==='stumm'),m=frei||mitschrift||B.z==='hoert'||o==='offen'?'an':o!=='stumm'&&(o==='bereit'||'o'in B||wach)?'wartet':'aus';if(B.mik!==m)B.mik=m;for(const e of[k,$('stumm')])if(e.getAttribute('aria-pressed')!==p)e.setAttribute('aria-pressed',p);knopf()}
 let uhrMeldung=0;function toast(t,knopf,f,dauer){if((B.w==='Mitteilungen'||/* mitten im Vortrag */B.fo)&&knopf==='Ansehen')return;const m=$('meldung'),b=m.lastElementChild;/* wer noch „Rückgängig“ sagen kann, soll das auch können: Der nächste Hinweis wartet */if(!m.hidden&&b.textContent==='Rückgängig'&&knopf!=='Rückgängig')return void setTimeout(()=>toast(t,knopf,f,dauer),700);m.firstElementChild.textContent=t;b.textContent=knopf||'';b.hidden=!knopf;b.onclick=()=>{m.hidden=true;f?.()};m.hidden=true;void m.offsetWidth;m.hidden=false;clearTimeout(uhrMeldung);uhrMeldung=setTimeout(()=>m.hidden=true,dauer||(knopf?7000:4500))}
 
 /* Die Insel oben zeigt, was gerade läuft. Ein Klick beendet oder öffnet es. */

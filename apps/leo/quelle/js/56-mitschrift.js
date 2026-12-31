@@ -17,7 +17,7 @@ const MITPOST=(()=>{const{wort}=DAUER;let L=null,zwang=0;const um=d=>uhr(new Dat
   if((x=s.match(new RegExp(`^(?:mach|schreib|formulier|erstell|bau)\\p{L}*(?: mir| bitte| mal)* (daraus|aus (?:der mitschrift|dem (?:gespräch|meeting|treffen)|der besprechung)) (?:eine?n? )?(?:entwurf für eine )?(${ART})(?: (?:an|für) (.+))?$`,I)))&&da(/daraus/i.test(x[1])?18e5:432e5))return entwerfe(x[3],WEG1(x[2]));
   if(!da(432e5))return;
   if(x=s.match(new RegExp(`^(?:schick|send|schreib|mail)\\p{L}*(?: bitte| mal)* (?:die |das |den )?(?:${DAS})${VOM}${PER} an (.+?)${PER}$`,I)))return entwerfe(x[2],WEG1(x[1]||x[3]));
-  if(x=s.match(new RegExp(`^(?:schick|send|schreib|mail)\\p{L}* (\\p{L}[\\p{L} -]{1,40}?)(?: bitte| mal)* (?:die|das) (?:${DAS})${VOM}${PER}$`,I)))return entwerfe(x[1],WEG1(x[2]));
+  if(x=s.match(new RegExp(`^(?:schick|send|schreib|mail)\\p{L}* (?:(?:bitte|mal|jetzt) )*(?!(?:mir|uns|bitte|mal|jetzt|noch|die|das|den)(?: |$))(\\p{L}[\\p{L} -]{1,40}?)(?: bitte| mal)* (?:die|das) (?:${DAS})${VOM}${PER}$`,I)))return entwerfe(x[1],WEG1(x[2]));
   if(/^(?:wann|um wie viel uhr) (?:begann|fing|endete|war) (?:die )?(?:mitschrift|besprechung)/i.test(s))return`Von ${um(L.von)} bis ${um(L.von+L.min*6e4)} Uhr.`}]);
  beimStart(()=>SAGEN.splice(-1,0,['Nach der Mitschrift',['Mach aus der Mitschrift eine Nachricht','Schick die Mitschrift an Tom']]));
  return{wortlaut,merke:v=>{L={...v,zeit:Date.now()}},text,entwerfe,get letzte(){return L}}})();

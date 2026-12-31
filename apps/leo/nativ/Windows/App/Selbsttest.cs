@@ -30,6 +30,8 @@ internal static class Selbsttest
         Orte.Eigene = Path.Combine(ordner, "Daten");
         Directory.CreateDirectory(Orte.Eigene);
         zweiter = File.Exists(Path.Combine(ordner, "ergebnis1.json"));
+        // Eine Rückfrage, die niemand beantwortet, hielte den ganzen Lauf an.
+        Dialoge.ImTest = t => Punkt("Rückfrage, die hier niemand beantwortet", false, t);
         return true;
     }
 
@@ -65,7 +67,7 @@ internal static class Selbsttest
     public static async void Laufe(Leitung l, Seite s)
     {
         // Was auch geschieht: Nach vier Minuten ist Schluss, auf GitHub nach gut dreizehn.
-        _ = Task.Delay(TimeSpan.FromSeconds(github ? 800 : 240)).ContinueWith(_ => l.Hauptfaden(() => { if (aus) return; Punkt("Zeitgrenze", false, "nicht fertig geworden"); Schluss(l); }), TaskScheduler.Default);
+        _ = Task.Delay(TimeSpan.FromSeconds(github ? 540 : 240)).ContinueWith(_ => l.Hauptfaden(() => { if (aus) return; Punkt("Zeitgrenze", false, "nicht fertig geworden"); Schluss(l); }), TaskScheduler.Default);
         try { await Alles(l, s); } catch (Exception e) { Protokoll.Fehler("Selbsttest", e); Punkt("Selbsttest lief durch", false, e.GetType().Name + ": " + e.Message); }
         Schluss(l);
     }
@@ -536,6 +538,8 @@ internal static class Selbsttest
         const string wen = "Prüfblatt";
         var datei = Path.Combine(ordner, wen + ".txt");
         await File.WriteAllTextAsync(datei, string.Concat(Enumerable.Repeat("Prüfzeile für den Blickschutz\r\n", 60)));
+        // Sonst fragt er hier, ob er hinsehen darf, und niemand klickt. Gilt nur in den Einstellungen dieses Selbsttests.
+        Orte.Merker.Setze("darf.bildschirm", true);
         using var p = Process.Start(new ProcessStartInfo("notepad.exe", $"\"{datei}\"") { UseShellExecute = true });
         try
         {
@@ -562,7 +566,7 @@ internal static class Selbsttest
             Punkt("Ein Bildschirm, den es nicht gibt, bleibt eine Auskunft", Screen.AllScreens.Length > 1 || await Scheitert(l, "bildschirm.sehen", Wert.O(("schirm", "rechts"))) is { Length: > 0 });
         }
         catch (Exception e) { Punkt("Blickschutz", false, e.Message); }
-        finally { foreach (var x in Process.GetProcessesByName("notepad")) try { x.Kill(); } catch (Exception) { } }
+        finally { Orte.Merker.Setze("darf.bildschirm", false); foreach (var x in Process.GetProcessesByName("notepad")) try { x.Kill(); } catch (Exception) { } }
 
         static void Beleg(string n, Wert w)
         {

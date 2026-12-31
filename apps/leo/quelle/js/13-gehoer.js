@@ -162,8 +162,8 @@ function diktatDa(v){diktat=v;if(!v)return;delete B.k;v.onPartial(({text})=>{con
 /* Kein Mikrofon in dieser Ansicht: dann wird geschrieben */
 function ohneOhr(t){setzFrei(false);const erst=!('k'in B);B.k='';tippe(true);zeigListen();if(t)toast(t);else if(erst)toast(OHNEOHR,0,0,9e3)}
 const OHNEOHR='Das Mikrofon ist in dieser Ansicht gesperrt. '+(MOBIL?'Diktieren geht über die Tastatur, ich schicke es von selbst ab.':'Schreiben geht immer.');
-/* Der Mikrofonknopf: sprechen, und im Gespräch stummschalten. Dann ist Leo weg: Er hört auf zu reden, das Mikrofon ist zu. */
-function anruf(){if(!frei||mitschrift)return taste();if(dolmetsch){dolmetsch=null;tat()}halt();stummSchalten(true,1);klang(...TON.aus);if(!('a'in B))geh('zentrale');ohrZeile();insel()}
+/* Der Mikrofonknopf: sprechen, L.E.O. unterbrechen, aufhören. Danach wartet er wieder auf seinen Namen. */
+function anruf(){if(!frei||mitschrift)return taste();if(/denkt|spricht/.test(B.z)||live.trim())return taste(true);if(dolmetsch){dolmetsch=null;tat()}setzFrei(false);halt();klang(...TON.aus);if(!('a'in B))geh('zentrale');ohrPflege();insel()}
 /* mitte: auf das Hologramm getippt. Im Gespräch unterbricht das Leo, es legt nie auf. */
 function taste(mitte){mitte=mitte===true;if(ohrHolt)return;if(!ohrDa()&&bereit&&!srDa()){ohneOhr();return}if(alarme.size&&!hoert){alarmAus();halt();return}if(ohrStumm)stummSchalten(false,1);
  if(hoert){if(mitschrift)mitschriftAus();else if(live.trim())ohrStopp();else if(mitte&&frei)return;else{setzFrei(false);halt();if(!('a'in B)&&!$('log').children.length)geh('zentrale');klang(...TON.aus)}return}
@@ -171,11 +171,18 @@ function taste(mitte){mitte=mitte===true;if(ohrHolt)return;if(!ohrDa()&&bereit&&
  getippt=false;tippe(false);setzFrei(true);hoere()}
 
 /* ---- Stumm, bereit, offen ---- */
-/* Stumm heißt: Mikrofon aus und freigegeben, auch nach einem Neustart. Eine laufende Mitschrift ruht so lange. */
-function stummSchalten(an=true,leise){an=!!an;if(an===ohrStumm)return;ohrStumm=an;leg('stumm',an);if(an){const e=einwurf;if(hoert&&mitschrift&&live.trim())mitGehoert(live);if(hoert)ohrWeg();setzFrei(false);einmal=0;if(e)weiterReden(e);else if(B.z==='hoert')setz('ruhe');ohrZumachen()}
- ohrPflege();if(!leise){klang(...(an?TON.aus:TON.an));toast(an?'Stumm. Ich höre nicht mehr zu.':wach?'Ich höre auf „Hey L.E.O.“.':'Anklicken, dann höre ich zu.')}}
+/* Stumm heißt: Mikrofon aus und freigegeben, auch nach einem Neustart. L.E.O. redet zu Ende. Eine laufende Mitschrift ruht so lange. */
+let stummVon=0,stummUhr=0;const stummSatz=()=>toast(ohrStumm?ds('Sie sind stumm.','Du bist stumm.')+' Ich höre nichts mehr.':frei?'Ich höre '+ds('Sie','dich')+' wieder.':wach?'Ich höre auf „Hey L.E.O.“.':'Auf „Sprechen“ tippen, dann höre ich zu.');
+function stummSchalten(an=true,leise){an=!!an;if(an===ohrStumm)return;ohrStumm=an;leg('stumm',an);clearTimeout(stummUhr);leg('stummbis',0);stummVon=an&&frei?Date.now():0;if(an){const e=einwurf;if(hoert&&mitschrift&&live.trim())mitGehoert(live);if(hoert)ohrWeg();setzFrei(false);einmal=0;if(e)weiterReden(e);else if(B.z==='hoert')setz('ruhe');ohrZumachen()}
+ ohrPflege();if(!leise){klang(...(an?TON.aus:TON.an));stummSatz()}}
+/* Der Nutzer schaltet sich stumm wie am Telefon: Lief gerade ein Gespräch, geht es beim Aufheben weiter. */
+function michStumm(an=!ohrStumm,leise){const g=!an&&stummVon&&Date.now()-stummVon<18e5;if(g&&ohrStumm){stummSchalten(false,1);getippt=false;setzFrei(true);if(B.z==='ruhe')hoere(true);ohrPflege()}else stummSchalten(an,1);klang(...(an?TON.aus:TON.an));if(!leise)stummSatz()}
+/* Auf Zeit: Danach wartet er nur wieder auf seinen Namen, er hört nie ungefragt mit. */
+const stummStell=b=>{clearTimeout(stummUhr);leg('stummbis',b);stummUhr=setTimeout(()=>{if(!ohrStumm)return;stummVon=0;stummSchalten(false,1);klang(...TON.an);toast(wach?'Die Zeit ist um. Ich höre wieder auf „Hey L.E.O.“.':'Die Zeit ist um, '+ds('Sie sind','du bist')+' nicht mehr stumm.')},Math.min(2147e6,Math.max(0,b-Date.now())))};
 /* Freies Gespräch: bis „Das war’s“, Stummschalten oder fünf Minuten Stille es beenden */
 function bleibDran(an=true){if(an){if(ohrStumm)stummSchalten(false,1);getippt=false;setzFrei(true)}else setzFrei(false);ohrPflege()}
+/* „Schreib mit“, „Hör dir meinen Vortrag an“, Untertitel: Wer das verlangt, will gehört werden */
+const zuhoerenAn=()=>{if(ohrStumm)stummSchalten(false,1);setzFrei(true)};
 /* Rufwort im Browser: nur mit Zustimmung, solange die Seite geöffnet ist, auch verdeckt. In der eigenen App ist es die Vorgabe. */
 const rufEin=()=>{if(ohrStumm)stummSchalten(false,1);wach=true;ohrPflege();if(ohrwerk.da())ohrwerk.laden().then(ohrPflege);return'Ab jetzt genügt „Hey L.E.O.“.'};
 function rufwortAn(){if(OHRAPP)return rufEin();if(!erkennung()||diktatLauf())return'Dafür brauche ich das Mikrofon, und das ist in dieser Ansicht nicht frei.';if(MOBIL)return'Auf dem Telefon lässt der Browser dauerndes Zuhören nicht zuverlässig zu. Ein Fingertipp auf das Mikrofon genügt.';
@@ -308,13 +315,22 @@ setInterval(ohrTakt,100);new MutationObserver(ohrPflege).observe(document.body,{
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(hoert&&verdeckt()){setzFrei(false);einmal=0;ohrWeg();einwurfWeg();setz('ruhe')}}else{wachBleiben();ohrKurz=0;clearTimeout(ohrNach);ohrNach=0;tick()}ohrPflege()});
 if(huelle){huelle.an('ohr.text',({text,fertig}={})=>{const o=ohr;if(!o||!text)return;ohrOffen(o);const l=o.l,q={t:String(text),f:!!fertig};if(l.length&&!l.at(-1).f)l[l.length-1]=q;else l.push(q);if(l.length>40&&marke.i>20){l.splice(0,20);o.zeit.splice(0,20);marke.i-=20}hoerText(o,l)});
  huelle.an('ohr.stand',({offen,grund}={})=>{if(offen){if(ohr)ohrOffen(ohr);else if(rufAn)B.o='';return}if(!ohr)return void delete B.o;grund==='nicht_erlaubt'?ohrFehler(ohr,'not-allowed'):ohrEnde(ohr)});
- huelle.an('ohr.pegel',({wert}={})=>appPegel=[Date.now(),Math.max(0,Math.min(1,+wert||0))]);huelle.an('ohr.ruf',d=>gerufen(d||{}));huelle.an('taste.sprich',()=>anruf());huelle.an('taste.stumm',()=>stummSchalten(!ohrStumm));huelle.an('system.wach',()=>{ohrKurz=0;clearTimeout(ohrNach);ohrNach=0;ohrPflege()})}
-beimStart(()=>{if(OHRAPP)wach=true;mikPruefen();ohrPflege();
+ huelle.an('ohr.pegel',({wert}={})=>appPegel=[Date.now(),Math.max(0,Math.min(1,+wert||0))]);huelle.an('ohr.ruf',d=>gerufen(d||{}));huelle.an('taste.sprich',()=>anruf());huelle.an('taste.stumm',({an}={})=>michStumm(typeof an==='boolean'?an:!ohrStumm));huelle.an('system.wach',()=>{ohrKurz=0;clearTimeout(ohrNach);ohrNach=0;ohrPflege()})}
+beimStart(()=>{if(OHRAPP)wach=true;{const b=lies('stummbis',0);if(ohrStumm&&b)b<=Date.now()?stummSchalten(false,1):stummStell(b)}mikPruefen();ohrPflege();
  /* Braucht es das eigene Gehör, lädt es gleich im Hintergrund, damit das erste Gespräch nicht warten muss */
  ohrwerk.suche().then(da=>{if(!da)return;zeigSysteme();if((eigenes()||E.rufwort&&!MOBIL)&&!sparsam())setTimeout(()=>ohrwerk.laden().then(ja=>{if(ja&&E.rufwort&&!MOBIL)wach=true;ohrPflege()}),2500)})});
 
+/* „Schalte mich stumm“, „Mikro aus“, „Hör eine halbe Stunde weg“: alles dasselbe, nämlich das Mikrofon. Ob L.E.O. vorliest, regelt „Ton aus“. */
+const STUMMSATZ=(()=>{const W='(?: bitte| mal| jetzt| kurz| gerade| eben| wieder)*',MI='(?:mein |das |dein )?mi[kc]ro(?:f|ph)?(?:on)?',ZU=[`(?:schalte?|stelle?|mache?|setze?)${W} (?:mich|dich)${W} (?:auf )?stumm`,`(?:schalte?|stelle?|mache?|setze?)${W} ${MI}${W} (?:auf )?(?:stumm|aus|ab)`,`${MI} (?:aus|stumm|ab)`,`(?:mich|dich|${MI})${W} (?:stumm ?|aus|ab)(?:schalten|stellen|machen)`,'stumm(?: ?schalten| ?stellen| ?machen| ?schaltung| an)?','stummschaltung (?:an|ein)','(?:mute|mute mich|mute mein mikro)',`höre?${W} weg`,`höre?${W} (?:mir )?${W}nicht(?: mehr)?(?: (?:hin|zu|mit))`,'nicht (?:mehr )?(?:mithören|zuhören)',`ich (?:will|möchte|muss|würde)${W}(?: gern)?(?: mich)?${W} stumm ?(?:schalten|sein|stellen)`],
+ AUF=['stumm(?: ?schaltung)? (?:aus|aufheben|beenden|weg)',`hebe?${W} (?:die |meine )?stummschaltung${W} auf`,`(?:nicht mehr|nicht länger) stumm`,`(?:schalte?|stelle?|mache?)${W} (?:mich|dich)${W} (?:nicht mehr stumm|laut|an|ein|frei|hörbar)`,`(?:schalte?|stelle?|mache?)${W} ${MI}${W} (?:an|ein|frei)`,`${MI}${W} (?:an|ein|frei)(?: ?(?:schalten|machen|geben|stellen))?`,`(?:mich|dich)${W} laut ?(?:schalten|stellen|machen)`,`höre?${W} wieder (?:zu|mit|hin)`,`höre? mir${W} wieder zu`,'(?:unmute|unmute mich)'],
+ re=l=>new RegExp('^(?:'+l.join('|')+')$','i'),Z=re(ZU),A=re(AUF),VOR=/^(?:bitte |kannst du |könntest du |würdest du |du kannst )+/i;
+ return roh=>{let s=glatt(String(roh).replace(/[.!?]+/g,' '));if(!/stumm|mi[kc]ro|hör|mute|laut|\b(?:mich|dich) /i.test(s)||s.length>90)return;
+  if(/^bin ich (?:gerade |noch |jetzt |eigentlich )*stumm(?: ?geschaltet)?$|^ist (?:mein|das|dein) mi[kc]ro(?:fon|phon)? (?:an|aus|stumm)$|^h[öo]rst du mich(?: noch| gerade| jetzt)?$/i.test(s))return ohrStumm?ds('Sie sind stumm.','Du bist stumm.')+' Ich höre nichts, bis '+ds('Sie','du')+' „Stumm“ noch einmal '+ds('antippen','antippst')+'.':ohrDa()&&(frei||ohr||hoert)?'Ich höre '+ds('Sie','dich')+'.':wach?'Nicht stumm. Ich warte auf „Hey L.E.O.“.':'Nicht stumm. Zum Reden '+ds('tippen Sie','tipp')+' auf „Sprechen“.';
+  let d=/\d|ein|zw|dr|vier|fünf|sech|sieb|acht|neun|zehn|elf|halb|minute|stunde/i.test(s)?dauerAus(' '+s):null;if(d)s=glatt(d.rest.replace(/(?:^| )(?:für|die nächsten?|in den nächsten|lang)(?= |$)/gi,' '));s=glatt(s.replace(VOR,'').replace(/ bitte$/i,''));
+  if(!d&&A.test(s)){if(!ohrStumm)return!E.vorlesen&&/stumm/i.test(s)?undefined:'Das Mikrofon ist nicht stumm.'+(wach?' „Hey L.E.O.“ genügt.':'');michStumm(false,1);return frei?'Ich höre '+ds('Sie','dich')+' wieder.':wach?'Ich höre wieder mit. „Hey L.E.O.“ genügt.':'Ein Klick auf „Sprechen“ genügt, dann höre ich zu.'}
+  if(!Z.test(s))return;setTimeout(()=>{michStumm(true,1);if(d)stummStell(Date.now()+d.ms)},0);
+  return ds('Sie sind','Du bist')+' stumm'+(d?`, ${sagDauer(d.ms)} lang`:'')+'. '+(huelle?`Aufheben ${ds('können Sie','kannst du')} es mit „Stumm“, hier oder ${WIN?'im Infobereich':'in der Menüleiste'}.`:'„Stumm“ noch einmal antippen, dann höre ich '+ds('Sie','dich')+' wieder.')}})();
 /* ---- Was man dem Gehör sagen kann ---- */
 REGELN.unshift([/^(?:bleibe?(?: bitte| mal| kurz| noch)* (?:dran|in der leitung|am apparat|am telefon)|(?:freies gespräch|gesprächsmodus)(?: an)?|lass uns (?:frei )?reden|höre? (?:mir )?(?:weiter|durchgehend) zu)$/i,()=>{if(!ohrDa())return'Dafür brauche ich das Mikrofon, und das ist in dieser Ansicht nicht frei.';bleibDran(true);return'Ich bleibe dran.'}],
- [/^(?:(?:schalte?|stelle?|mache?) (?:dich|das mikro(?:fon)?) (?:bitte |mal |jetzt )*(?:auf )?(?:stumm|aus)|stumm(?:schalten| schalten| stellen)?|sei stumm|(?:schalte?|mache?) (?:das )?mikro(?:fon)? aus|mikro(?:fon)? (?:aus|stumm)|höre? (?:bitte |jetzt |mal )*(?:weg|nicht mehr (?:mit|zu|hin))|nicht (?:mehr )?(?:mithören|zuhören))$/i,()=>{setTimeout(()=>stummSchalten(true,1),0);return'Ich höre nicht mehr zu. Der Knopf schaltet mich wieder ein.'}],
- [/^(?:stumm(?:schaltung)? (?:aus|aufheben)|nicht mehr stumm|(?:schalte?|mache?) (?:das )?mikro(?:fon)? (?:wieder )?an|mikro(?:fon)? (?:wieder )?an|höre? (?:bitte |jetzt )*wieder (?:zu|mit|hin))$/i,()=>{stummSchalten(false,1);return wach?'Ich höre wieder mit. „Hey L.E.O.“ genügt.':'Ein Klick genügt, dann höre ich zu.'}],
+ [/^/,(m,s,roh)=>STUMMSATZ(roh||s)],
  [WEITER,()=>{const u=letzteUnterbrechung;if(E.pause||!u||!u.rest||Date.now()-u.zeit>6e5||thema?.musik&&thema.zeit>u.zeit)return;if(u.unvollstaendig)return null;letzteUnterbrechung=null;return u.rest}]);

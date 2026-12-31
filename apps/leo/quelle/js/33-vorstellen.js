@@ -87,7 +87,7 @@ punkte: ein bis zwei Stichpunkte, je höchstens fünf Wörter. werte: zwei bis v
   w=hintenAb(w).trim();if(w.length<3||w.length>60||KEINBAU.test(w)||BLOSS.test(w)||ROLLE.test(w)||eigenName(w)||!hauptwort(roh,w))return;const wer=/^(?:und )?wer /.test(s),name=geschrieben(roh,w);let a=null;try{a=sacheVon(roh)}catch{}
   /* „das Auto“, während eins dasteht: Claude entscheidet, ob es genau dieses ist */if(da&&!wer&&!/ /.test(w)&&schlicht(da)!==w&&/(?<!\p{L})(?:das|den|die|dem|der|diese\p{L}*) /u.test(s))return{name,dies:da};
   if(a?.form&&!/^(?:land|globus)$/.test(a.form))return;if(!a&&wer)a={bauen:w,name};return{name:a?.name||name,a}}
- function satz(roh){if(!sample||dialog||dolmetsch||telefonat||mitschrift||!holoDarf())return;const v=wovon(roh);return v&&WISSEN.los('portraet',v.name,v)}
+ function satz(roh){/* ohne Netz: der gewohnte Weg sagt es sofort und merkt sich die Frage */if(navigator.onLine===false||!sample||dialog||dolmetsch||telefonat||mitschrift||!holoDarf())return;const v=wovon(roh);return v&&WISSEN.los('portraet',v.name,v)}
  /* ganz hinten: erst wenn weder Dialog noch Befehl den Satz genommen haben */
  beimStart(()=>{const alt=bordFolge,nach=(r,roh)=>{if(r!=null)return r;try{return satz(roh)??r}catch(e){console.warn('Vorstellen: '+(e.stack||e.message));return r}};bordFolge=roh=>{const r=alt(roh);return r?.then?r.then(x=>nach(x,roh)):nach(r,roh)}});
  document.head.append(el('style',{text:'.sk-thema .wk-punkte li.vs-neu{animation:s-an .7s var(--k) both}@media(prefers-reduced-motion:reduce){.sk-thema .wk-punkte li.vs-neu{animation:none}}/* Foto, Werte und Stichpunkte zugleich: Das Feld wird so hoch, wie es dafür nötig ist */@media(min-width:1000px){.sk-heute.sk-thema:has(.vs-werte,.vs-liste){flex:0 1 auto;max-height:100%}}'}));

@@ -34,8 +34,8 @@ const spracheVon=t=>{t=String(t||'').toLowerCase();for(const[c,r]of[['ja',/[\u30
 /* ---- Das laufende Gespräch: immer abwechselnd ---- */
 const richtung=()=>tat({text:`Hört ${SPRACHEN[dolmetsch.ab][0]}`,zeichen:'sprache',klick:()=>{dolmetsch.ab=dolmetsch.ab==='de'?dolmetsch.b:'de';richtung();lausche(dolmetsch.ab)}});
 /* Hört die Sprache oder sagt ehrlich, dass er es nicht kann, und lässt tippen */
-function lausche(c){stillen=0;if(hoertSprache(c)){tippe(false);if(hoert)ohrWeg();setzFrei(true);return hoere()}setzFrei(false);if(hoert)ohrWeg();toast(ohrDa()?`${SPRACHEN[c][0]} verstehe ich auf diesem Gerät nicht. Bitte die Antwort tippen lassen.`:'Das Mikrofon ist hier nicht frei. Bitte tippen.',null,null,7000);tippe(true)}
-function dolmetschAn(c){if(!c)return'Diese Sprache kann ich nicht.';if(c==='de')return fragText('Deutsch ist gesetzt. Und die andere Sprache?',t=>dolmetschAn(spr(t)),1);if(!sample)return'Zum Dolmetschen brauche ich Claude, und das ist gerade nicht erreichbar.';dolmetsch={b:c,ab:'de',stimme:!getippt&&ohrDa(),taub:dolmetsch?.taub||[]};if(dolmetsch.stimme)setzFrei(true);insel();if(E.fuerzwei)HAKEN.ut?.auf(dolmetsch);setTimeout(()=>dolmetsch&&richtung(),0);
+function lausche(c){stillen=0;/* stumm bleibt stumm, die Antwort lässt sich trotzdem tippen */if(ohrStumm&&hoertSprache(c)){setzFrei(false);return}if(hoertSprache(c)){tippe(false);if(hoert)ohrWeg();setzFrei(true);return hoere()}setzFrei(false);if(hoert)ohrWeg();toast(ohrDa()?`${SPRACHEN[c][0]} verstehe ich auf diesem Gerät nicht. Bitte die Antwort tippen lassen.`:'Das Mikrofon ist hier nicht frei. Bitte tippen.',null,null,7000);tippe(true)}
+function dolmetschAn(c){if(!c)return'Diese Sprache kann ich nicht.';if(c==='de')return fragText('Deutsch ist gesetzt. Und die andere Sprache?',t=>dolmetschAn(spr(t)),1);if(!sample)return'Zum Dolmetschen brauche ich Claude, und das ist gerade nicht erreichbar.';dolmetsch={b:c,ab:'de',stimme:!getippt&&ohrDa(),taub:dolmetsch?.taub||[]};if(dolmetsch.stimme&&!ohrStumm)setzFrei(true);insel();if(E.fuerzwei)HAKEN.ut?.auf(dolmetsch);setTimeout(()=>dolmetsch&&richtung(),0);
  return`Ich dolmetsche zwischen Deutsch und ${SPRACHEN[c][0]}. ${ds('Sie beginnen.','Du beginnst.')}${hoertSprache(c)?'':` Sprechen kann ich es, ${SPRACHEN[c][0]} hören kann ich auf diesem Gerät nicht: Die Antwort müsste getippt werden.`} „Fertig“ beendet es.`}
 function dolmetschAus(){if(!dolmetsch)return'';const war=dolmetsch.live;dolmetsch=null;HAKEN.ut?.zu();setzFrei(false);halt();tat();insel();antworte(war?'Untertitel aus.':'Dolmetscher beendet.');return''}
 /* Die App merkt erst nach dem Öffnen, dass sie eine Sprache nicht versteht */
@@ -52,7 +52,7 @@ const lautschriftVon=async()=>{const u=letzteUeb;if(!u)return;const r=await samp
 async function dolmetsche(x,von,zu,art){const d=dolmetsch;let t;HAKEN.ut?.satz(x,von);try{t=await uebertragen(x,von,zu,art)}catch(e){strom?.sprache('de');throw e}
  if(!t){strom?.sprache('de');return NICHTVERSTANDEN}if(dolmetsch!==d)return'';letzteUeb={x,t,c:zu};d.ab=zu;HAKEN.ut?.ziel(t,zu);hinhalten(t,zu,x);richtung();ohneStimme(zu);
  /* gleich nach dem Sprechen ist die andere Seite dran */
- if(!hoertSprache(zu)){setzFrei(false);nachher=()=>lausche(zu)}else if(d.stimme)setzFrei(true);return{text:t,sprache:zu}}
+ if(!hoertSprache(zu)){setzFrei(false);nachher=()=>lausche(zu)}else if(d.stimme&&!ohrStumm)setzFrei(true);return{text:t,sprache:zu}}
 async function uebertrage(text){const d=dolmetsch,x=text.trim();if(DAUS.test(x)){dolmetschAus();return}if(HAKEN.ut?.sagt(x))return;if(d.live)return HAKEN.ut.live(x);
  if(NOCHMALS.test(x)&&letzteUeb)return frage(text,{f:()=>(hinhalten(letzteUeb.t,letzteUeb.c,letzteUeb.x),{text:letzteUeb.t,sprache:letzteUeb.c})});if(LAUTFRAGE.test(x)&&letzteUeb&&letzteUeb.c!=='de')return frage(text,{f:lautschriftVon});
  if(WECHSEL.test(x)){d.ab=d.ab==='de'?d.b:'de';richtung();return lausche(d.ab)}

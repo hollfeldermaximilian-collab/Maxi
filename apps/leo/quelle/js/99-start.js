@@ -1,8 +1,8 @@
 /* Bedienung */
 for(const[i,n]of Object.entries({zu:'weg2',rueck:'heim',kstumm:'stumm',kgross:'weit'}))$(i).append(icon(n));
-for(const[i,n]of Object.entries({foto:'kamerav',tippen:'tastaturv'}))$(i).firstElementChild.append(icon(n));
+for(const[i,n]of Object.entries({foto:'kamerav',tippen:'tastaturv',stumm:'stummv'}))$(i).firstElementChild.append(icon(n));
 const auf=(i,f,e='click')=>$(i).addEventListener(e,f);
-auf('kstumm',()=>{stummSchalten(!istStumm());ohrZeile()});auf('kgross',()=>formSetzen('gross',1));
+for(const i of['stumm','kstumm'])auf(i,()=>{michStumm(!istStumm(),1);ohrZeile()});auf('kgross',()=>formSetzen('gross',1));
 auf('sprich',anruf);auf('bmikro',anruf);auf('insel',()=>inselTun?.());
 auf('kern',e=>{if(HOLO.gezogen)return;if(e.detail)welle();taste(true)});
 auf('e-vorlesen',()=>{if(E.vorlesen)ttsNein=false;else{const r=rede;mundZu();if(B.z==='spricht'){setz('ruhe');r&&nachRede(nr)}}zeigLaut();toast(E.vorlesen?'Ich spreche.':'Ich antworte schriftlich.')},'change');auf('e-lautheit',()=>{mundLeise(false);probe()},'change');
@@ -36,6 +36,7 @@ new MutationObserver(()=>{if(offenT())felderNach()}).observe(document.body,{attr
 /* Das Fenster lässt sich am Kopf verschieben, ist das Programm schmal, zieht man es nach unten weg. */
 {const g=$('griff'),b=$('blatt');let y=null,x=0,fx=0,fy=0;g.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;y=e.clientY;x=e.clientX;fx=FORT.x;fy=FORT.y;g.setPointerCapture(e.pointerId);if(!breit())b.style.transition='none'});g.addEventListener('pointermove',e=>{if(y==null)return;if(breit()){FORT.x=fx+e.clientX-x;FORT.y=fy+e.clientY-y;fensterRand()}else b.style.transform=`translateY(${Math.max(0,e.clientY-y)}px)`});const los=e=>{if(y==null)return;b.style.transition=b.style.transform='';if(!breit()&&e.clientY-y>110)fensterZu();y=null};g.addEventListener('pointerup',los);g.addEventListener('pointercancel',los)}
 addEventListener('keydown',e=>{if(e.key==='Escape'){if('b'in B||$('app').inert||offenT()&&$('blatt').contains(document.activeElement)){e.preventDefault();fensterZu()}else if(B.z!=='ruhe'){setzFrei(false);halt()}else if(document.activeElement===SEITE.feld)tippe(false);else if(offenT())fensterZu();else if(HOLO.jetzt)holoWeg()}
+ else if(e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&e.code==='KeyM'){e.preventDefault();if(!e.repeat)michStumm()}
  else if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&!/INPUT|TEXTAREA|SELECT|BUTTON|^A$/.test(e.target.tagName)&&!('b'in B)){if(e.code==='Space'){e.preventDefault();if(!e.repeat)frei?taste(true):taste()}else if(e.key.length===1)tippe(true)}});
 /* rückt die Bühne, gleiten die Worte hinterher statt zu springen */
 if(!ruhig&&self.ResizeObserver){const m=document.querySelector('main');let o=0,b=0;new ResizeObserver(()=>{const n=m.offsetTop,d=o-n;if(o&&b===innerWidth&&Math.abs(d)>3&&Math.abs(d)<600)m.animate([{translate:`0 ${d}px`},{translate:'0 0'}],{duration:520,easing:'cubic-bezier(.32,.72,0,1)'});o=n;b=innerWidth}).observe(m)}
@@ -54,3 +55,5 @@ claudeDa('permissions').then(async v=>{const s=await v?.state?.('speech');const 
 navigator.getBattery?.().then(b=>{akku=b;zeigSysteme();akkuMelden();b.addEventListener('levelchange',()=>{zeigSysteme();akkuMelden()})}).catch(()=>{});
 /* was die Module selbst beim Start brauchen */
 for(const f of START)try{f()}catch(e){console.error(e)}
+/* Muster übersetzt der Browser erst beim ersten Gebrauch. Im Leerlauf vorab, in kleinen Happen, damit schon die erste Frage sofort beantwortet wird. */
+{const L=[...GANZES,...REGELN].map(x=>x[0]),leer=self.requestIdleCallback||setTimeout,happen=()=>{for(let i=0;i<40&&L.length;i++){const r=L.pop();if(!r.global&&!r.sticky)r.test('warum ist der himmel blau')}if(L.length)leer(happen)};setTimeout(()=>leer(happen),1200)}

@@ -55,15 +55,22 @@ internal sealed class Bildschirm
         if (Win32.IsHungAppWindow(w.F)) throw LeoFehler.Fehler($"{w.Name} reagiert gerade nicht.");
         if (r.Width < 8 || r.Height < 8 || !Win32.GetWindowRect(w.F, out var ganz)) throw LeoFehler.NichtDa($"Von {w.Name} ist gerade kein Fenster zu sehen.");
         using var rahmen = new Leuchtrahmen(r, null);
-        using var b = new Bitmap(Math.Max(1, ganz.R - ganz.L), Math.Max(1, ganz.U - ganz.O), PixelFormat.Format32bppRgb);
-        var ging = await Nebenbei.Tu(() =>
+        var malt = Nebenbei.Tu(() =>
         {
-            using var g = Graphics.FromImage(b);
+            var bild = new Bitmap(Math.Max(1, ganz.R - ganz.L), Math.Max(1, ganz.U - ganz.O), PixelFormat.Format32bppRgb);
+            using var g = Graphics.FromImage(bild);
             var dc = g.GetHdc();
             // 2: auch, was die Grafikkarte zeichnet. Sonst bliebe jeder Browser schwarz.
-            try { return Win32.PrintWindow(w.F, dc, 2); } finally { g.ReleaseHdc(dc); }
+            var ging = false;
+            try { ging = Win32.PrintWindow(w.F, dc, 2); } finally { g.ReleaseHdc(dc); }
+            if (ging) return bild;
+            bild.Dispose();
+            return null;
         });
-        if (!ging || Leer(b)) throw LeoFehler.Fehler($"{w.Name} gibt kein Bild von seinem Fenster her. Sag „Schau auf meinen Bildschirm“, dann sehe ich den ganzen.");
+        // Das fremde Programm malt selbst. Hängt es dabei, wartet er nicht mit.
+        if (await Task.WhenAny(malt, Task.Delay(5000)) != malt) throw LeoFehler.Fehler($"{w.Name} reagiert gerade nicht.");
+        using var b = await malt;
+        if (b is null || Leer(b)) throw LeoFehler.Fehler($"{w.Name} gibt kein Bild von seinem Fenster her. Sag „Schau auf meinen Bildschirm“, dann sehe ich den ganzen.");
         // In der Zwischenzeit könnte daraus ein privates Fenster geworden sein.
         if (await Grund(Fremdes.Von(w.F)) is { } nun) return Wert.O(("programm", w.Name), ("gesperrt", nun));
         using var klein = Kleiner(b, new(r.X - ganz.L, r.Y - ganz.O, r.Width, r.Height), Kante);

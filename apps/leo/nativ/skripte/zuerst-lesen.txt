@@ -16,5 +16,8 @@ API-Schlüssel) und dein Lied zum Hochfahren. Jede lässt sich überspringen, au
 Mitteilungen fragt es erst, wenn du etwas davon brauchst. Die Stimme und „Hey Leo“ liegen bei, zum Verstehen nimmt es die
 Spracherkennung des Macs. L.E.O. lädt nichts von selbst nach.
 
+Dich stumm schalten: auf „Stumm“ klicken oder aus jedem Programm heraus Wahl + Umschalt + Leertaste. L.E.O. hört dann nichts mehr, bis du es
+aufhebst. „Stumm“ steht auch in der Menüleiste.
+
 Mit jeder neuen Testversion fragt macOS erneut nach Mikrofon, Bildschirm und Bedienungshilfen. Steht „Leo“ dort schon in der Liste und es
 geht trotzdem nicht: den alten Eintrag mit „–“ entfernen und „Leo“ neu erlauben.

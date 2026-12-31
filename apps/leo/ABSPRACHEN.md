@@ -96,8 +96,8 @@ Grundsätze:
 | 51-zeigen, 51-formen, 51-formcheck, 51-vortrag, 51-geist | Zeigen und reden (`DEUTEN`), Hologramm mit den Händen formen (`FORMEN`), Wiederholungen zählen (`FORMCHECK`), Vortragstrainer (`VORTRAG`), Geist-Modus (`GEIST`); Einzelheiten unter „Hände, Körper, Stimme“ am Ende |
 | 57-blick | `BLICK.setze(programm,an)`, `BLICK.liste()`: „Schau auf den rechten Bildschirm“, „Schau auf das Excel-Fenster“, „Schau nie auf Discord“, „Was deckst du ab?“. Private Fenster erkennt die App nur am Titel. Prüfung: `node test/blick.js` |
 | 57-airdrop | `LUFTPOST.los()`: öffnet AirDrop mit den markierten Dateien (`datei.teilen` {pfade} → {stand,zahl}, nur Mac). Den Empfänger wählt der Nutzer. Prüfung: `node test/neben.js airdrop` |
-| 57-ausloeser | `AUSLOESER.sieh()`, `.liste` [{wann:'an'\|'aus',satz}]: Kopfhörer verbunden oder getrennt → der Satz des Nutzers läuft über `frage`. Sieht nur nach, solange einer gesetzt ist (`ion.ausloeser`). Prüfung: `node test/neben.js kopf` |
-| 57-fassung | `FASSUNG.pruefe(laut)`, `.bericht()`: Nummer aus `<meta name="leo-bau">` (nativ/skripte/seite.py, nur vom Bauserver), einmal am Tag Abfrage bei GitHub, nie ein Download. Der Bericht enthält nichts Persönliches. Prüfung: `node test/neben.js fassung bericht` |
+| 57-ausloeser | `AUSLOESER.sieh()`, `.liste` [{wann:'an'\|'aus',satz}]: Kopfhörer verbunden oder getrennt → der Satz des Nutzers läuft über `frage`. Senden, anrufen, löschen und alles nach außen fragt dann immer erst. Sieht nur nach, solange einer gesetzt ist (`ion.ausloeser`). Prüfung: `node test/neben.js kopf` |
+| 57-fassung | `FASSUNG.pruefe(laut)`, `.bericht()`: Nummer, Lauf, Verzeichnis und Zweig aus `<meta name="leo-bau">` (nativ/skripte/seite.py, nur vom Bauserver); gemeldet wird nur, was denselben Zweig hat und den Selbsttest bestanden hat, einmal am Tag Abfrage bei GitHub, nie ein Download. Der Bericht enthält nichts Persönliches. Prüfung: `node test/neben.js fassung bericht` |
 | 57-server | `SERVERWACHE.sicherungen(name,art)`, `.domains(name)`, `.grenze({name,art,was,ab})`: eigene Server und Domains, nur lesend. Misst alle 15 Minuten, solange die Seite offen ist (`ion.servergrenzen`), meldet je Anstieg einmal. Braucht im Artefakt `list_gameserver_backups`, `list_vps_backups`, `list_domains`, `diagnose_domain`, `diagnose_vps`. Prüfung: `node test/server.js` |
 | 55-serie | `SERIE` Serientermine ändern und löschen: fragt „nur diesen oder alle?“, nie still nur den Einzelnen. Google kennt den Einzelnen und die ganze Serie (nur Uhrzeit, kein „ab jetzt“), der Mac dazu `umfang:'ab'` |
 | 55-post | `POSTFACH` wer bei Mail gemeint ist (`mit(name,dann)` fragt bei Gleichnamigen, nie still der erste), ganze Verläufe auswerten mit wörtlicher Fundstelle, auf Antworten warten (Liste `warteauf`), Entwurf ablegen, archivieren. Mailadressen aus der Vorschau von Gmail sind ohne Punkte: Vor dem Senden immer `postHole(m)`, erst dann gilt `m.adresse` (`m.sicher`) |
@@ -127,7 +127,7 @@ Alle Module teilen einen Gültigkeitsbereich: keine doppelten Namen. Eigene Star
 
 | data-ohr | Mikrofon | L.E.O. reagiert |
 |---|---|---|
-| stumm | wirklich aus und freigegeben | auf nichts. Ende nur über Knopf, Tastenkürzel, Menüleiste oder Infobereich. Gilt auch nach einem Neustart. |
+| stumm | wirklich aus und freigegeben | auf nichts. L.E.O. redet dabei zu Ende. Ende nur über Knopf, Tastenkürzel, Menüleiste, Infobereich oder eine vorher genannte Zeit. Gilt auch nach einem Neustart. |
 | bereit | offen | nur auf „Hey Leo …“ am Satzanfang. Alles andere wird sofort verworfen: nicht gezeigt, nicht gespeichert, nicht gesendet, nicht beantwortet. |
 | offen | offen | auf alles, wie am Telefon. Beginnt mit einem Klick aufs Mikrofon oder „Hey Leo, bleib dran“, endet mit „Das war's“, einem Klick oder längerer Stille. |
 
@@ -135,7 +135,7 @@ Nach „Hey Leo, wie ist das Wetter?“ kommt genau diese Antwort. Ohne neues �
 
 Vorgabe in den Apps ist `bereit`, auf der Webseite erst nach einmaligem Einschalten mit dem Hinweis, wohin der Browser den Ton gibt. Bei `offen` gilt zusätzlich: Ist ein Satz erkennbar an jemand anderen gerichtet, schweigt L.E.O.
 
-`stummSchalten(an)`, `istStumm()`, `bleibDran(an)` (13). Das Rufwort erkennt, wenn vorhanden, ein Baustein auf dem Gerät: `rufOhr.auf()`, `rufOhr.zu()`, `rufOhr.da()`, Meldung an `gerufen({rest})`. Reihenfolge: eigene App (`ohr.ruf`), `13-rufwort.js` im Browser, sonst die Browser-Erkennung.
+`michStumm(an, leise)` (13) ist der Weg für Knopf, Alt+M, Tastenkürzel, Menüleiste und Sätze: Lief ein Gespräch, geht es beim Aufheben weiter. Stummschalten hat genau einen Knopf, `#stumm` (kleine Form: `#kstumm`). Der Mikrofonknopf heißt „Sprechen“, „Stopp“ oder „Fertig“ und schaltet nie stumm. „Ton aus“ und „Sei stumm“ meinen L.E.O.s Stimme, alles mit „mich“, „dich“ oder „Mikro“ das Mikrofon (`STUMMSATZ`). Darunter liegen `stummSchalten(an)`, `istStumm()`, `bleibDran(an)`. Das Rufwort erkennt, wenn vorhanden, ein Baustein auf dem Gerät: `rufOhr.auf()`, `rufOhr.zu()`, `rufOhr.da()`, Meldung an `gerufen({rest})`. Reihenfolge: eigene App (`ohr.ruf`), `13-rufwort.js` im Browser, sonst die Browser-Erkennung.
 
 ## Tagesbericht
 

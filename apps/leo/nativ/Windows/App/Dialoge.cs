@@ -29,14 +29,18 @@ internal static class Dialoge
         if (nein is { DialogResult: DialogResult.Cancel }) f.CancelButton = nein;
     }
 
+    /// <summary>Nur im Selbsttest gesetzt: Dort klickt niemand, also kommt gar kein Fenster, und die Antwort ist Nein.</summary>
+    public static Action<string>? ImTest;
     public static void Hinweis(string titel, string text)
     {
+        if (ImTest is { } nur) { nur(titel); return; }
         using var f = Blatt(titel, text, out var p);
         Leiste(f, p, Knopf("OK", DialogResult.OK));
         f.ShowDialog();
     }
     public static bool Frage(string titel, string text, string ja, string nein)
     {
+        if (ImTest is { } nur) { nur(titel); return false; }
         using var f = Blatt(titel, text, out var p);
         Leiste(f, p, Knopf(ja, DialogResult.OK), Knopf(nein, DialogResult.Cancel));
         return f.ShowDialog() == DialogResult.OK;
