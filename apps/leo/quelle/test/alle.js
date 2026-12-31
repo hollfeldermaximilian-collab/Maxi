@@ -5,7 +5,7 @@ const da = f => fs.existsSync(pfad.join(__dirname, f)), roh = process.argv.slice
 const zugleich = n >= 0 ? +roh.splice(n, 2)[1] : os.cpus().length + 1, nur = roh.filter(a => a[0] !== '-');
 const laeufe = [];
 for (const f of ['', '-f2', '-f3', '-f4', '-f5', '-f6', '-f7', '-f8', '-f9', '-f10']) if (da(f ? `faelle${f.slice(2)}.js` : 'faelle.js')) laeufe.push(['befehle.js', f], ['befehle.js', f, '-o']);
-laeufe.push(['satzbau.js'], ['zeit.test.js']);
+laeufe.push(['satzbau.js'], ['zeit.test.js'], ['gestalt.js']);
 /* Teile von ablauf.js stehen in seiner Kopfzeile, so geht keiner verloren */
 const kopf = fs.readFileSync(pfad.join(__dirname, 'ablauf.js'), 'utf8'), teile = [...kopf.matchAll(/^ {2}async (\w+)\(\)/gm)].map(v => v[1]);
 for (const t of teile) t === 'ansicht' ? ['schmal', 'mittel', 'breit'].forEach(b => laeufe.push(['ablauf.js', 'ansicht:' + b])) : laeufe.push(['ablauf.js', t]);
