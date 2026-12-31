@@ -37,7 +37,7 @@ const SERVERWACHE=(()=>{
  const wegG=(name,was)=>{const l=G(),q=(name||'').toLowerCase(),b=l.filter(g=>(!was||g.was===was)&&(!q||g.name.toLowerCase().includes(q)||g.kind===q||q==='server'));if(!b.length)return'So einen Grenzwert habe ich nicht.';setzG(l.filter(g=>!b.includes(g)));return`Gut. Auf ${aufzaehl(b.map(zeile))} achte ich nicht mehr.`};
  const wasIst=t=>/festplatte|platte|laufwerk|speicherplatz|ssd/i.test(t)?'platte':/prozessor|cpu/i.test(t)?'prozessor':/arbeitsspeicher|\bram\b|speicher/i.test(t)?'speicher':'',artIst=t=>/\bvps\b|v-?server/i.test(t)?'vps':/game|spiel/i.test(t)?'gameserver':'',namIst=t=>(t||'').replace(/(?:^|\s)(?:mein\p{L}*|dem|den|der|vom|von|auf|beim?|im|am|vps|v-?server|(?:game|spiele?)?-?servers?)(?=\s|$)/giu,' ').trim();
  /* ---- Sätze ---- */
- const WO='(?:\\s+(?:vom|von|auf|bei|beim|im|am|der|des|für)\\s+(.{2,40}?))?',R=(s,f)=>zuerst(new RegExp('^(?:bitte )?'+s+'(?: bitte)?$','iu'),ehrlich(f));
+ const WO='(?:\\s+(?:vom|von|auf|bei|beim|im|am|der|des|für)\\s+(.{2,40}?))?',R=(s,f)=>zuerst(new RegExp('^(?:bitte )?(?:'+s+')(?: bitte)?$','iu'),ehrlich(f));
  const eigene=t=>/server|vps|nexthosting/i.test(t);
  R(`(?:wie alt (?:ist|sind)|wann war|wie (?:steht es|sieht es) (?:mit|um)|gibt es|habe ich|zeige?(?: mir)?|prüfe?|welche)\\s+(?:die |das |mein |meine |den |ein |eine |es |noch )*(?:letzte[ns]? |neueste[ns]? |aktuelle[ns]? )*(?:server-?)?(?:sicherung(?:en)?|backups?)${WO}(?: aus)?`,(m,t)=>m[1]?eigene(m[1])?sicherungen(namIst(m[1]),artIst(m[1])):undefined:mcp?sicherungen():eigene(t)?sicherungen():undefined);
  R('(?:welche(?:r|s)? (?:server|dienste?) (?:hat|haben) (?:noch )?keine? (?:sicherung|backup)s?|sind (?:meine|die|alle) server gesichert|(?:server-?)?(?:sicherungen|backups))',()=>sicherungen());

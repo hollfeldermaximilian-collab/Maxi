@@ -10,6 +10,8 @@ final class Auswahldienst {
     private var marken: [String: String] = [:], gewaehlt = Date.distantPast
     /// Was er zuletzt selbst hingelegt hat, mit Abdruck: Nur das nimmt „Rückgängig“ wieder weg, und nur, wenn seitdem niemand daran war.
     private var hingelegt: [(pfad: String, abdruck: String)] = []
+    /// Bleibt gehalten, solange das Fenster von AirDrop offen ist.
+    private var teiler: NSSharingService?
 
     init(_ h: Huelle) {
         let zuhause = NSHomeDirectory()
@@ -54,6 +56,15 @@ final class Auswahldienst {
             hingelegt = []
             let weg = try await Bediendienst.abseits { l.filter { Dateiwerk.abdruck($0.pfad) == $0.abdruck && (try? FileManager.default.trashItem(at: URL(filePath: $0.pfad), resultingItemURL: nil)) != nil }.count }
             return ["getan": .zahl(Double(weg)), "geblieben": .zahl(Double(l.count - weg))]
+        }
+        // AirDrop: Er öffnet nur das Fenster des Systems. Wem etwas geschickt wird, wählt der Nutzer dort selbst.
+        h.biete("datei.teilen") { [self] a in
+            let urls = try await Self.quellen(a, zuhause).map { URL(filePath: $0) }
+            guard let d = NSSharingService(named: .sendViaAirDrop), d.canPerform(withItems: urls) else { throw LeoFehler.nichtDa("AirDrop ist auf diesem Mac gerade nicht möglich. Sind WLAN und Bluetooth an?") }
+            teiler = d
+            NSApp.activate()
+            d.perform(withItems: urls)
+            return ["stand": "offen", "zahl": .zahl(Double(urls.count))]
         }
         h.biete("datei.zeigen") { a in
             let p = try Self.genau(try a.pflicht("pfad", "welche Datei"))

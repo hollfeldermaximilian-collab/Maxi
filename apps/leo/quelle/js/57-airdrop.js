@@ -1,0 +1,9 @@
+/* „Schick diese Datei per AirDrop“: Er öffnet das Fenster von AirDrop mit den markierten Dateien. Wem sie geschickt werden, wählt der Nutzer dort selbst. Nur in der Mac-App (datei.teilen); er sagt nie, es sei etwas angekommen. */
+const LUFTPOST=(()=>{
+ const W='(?:(?:diese[ns]?|die|das|den|meine|markierte[ns]?|ausgewählte[ns]?|\\d+|zwei|drei) )*(?:datei(?:en)?|dokumente?|bild(?:er)?|fotos?|pdfs?|ordner|auswahl|markierte|ausgewählte)|das(?: hier)?|die hier|es',nenn=L=>L.length===1?`„${L[0].name}“`:L.length+' Dateien';
+ async function los(){if(!kannHuelle('datei.teilen'))return huelle?.art==='windows'?'AirDrop gibt es nur auf Geräten von Apple. Am PC kann ich die Datei an eine Mail hängen oder in einen Ordner legen.':NURAPP('Per AirDrop teilen');
+  const r=await AUSWAHL.hol(),L=r.dateien||[];if(!L.length)return'Im Finder ist gerade nichts markiert. Klick die Datei einmal an und sag es noch einmal.';const f=L.find(d=>!d.eigen);if(f)return`„${f.name}“ liegt nicht in deinen eigenen Ordnern. Die gebe ich nicht weiter.`;
+  await huelle.tu('datei.teilen',{pfade:L.map(d=>d.pfad)});notiere(`${nenn(L)} für AirDrop bereitgelegt`,'AirDrop','geöffnet');return`AirDrop ist mit ${nenn(L)} offen. Wähl dort das Gerät aus, dann geht ${L.length===1?'sie':'es'} los.`}
+ /* erst beim Start, damit diese Sätze vor der Dateiauswahl (js/55-dateien.js) an der Reihe sind */
+ beimStart(()=>GANZES.unshift([new RegExp(`^(?:bitte )?(?:(?:schicke?|sende?|teile?|gib)(?: mir)? (?:bitte )?(?:${W}) (?:(?:per|mit|über|via) airdrop|an mein(?:e[nm]?)? (?:iphone|ipad|handy)(?: per airdrop)?)(?: (?:an|zu|auf) .{2,40})?|(?:per )?airdrop(?:pe?)? (?:${W})|(?:öffne|starte?) airdrop(?: mit (?:${W}))?)$`,'iu'),ehrlich(()=>los())]));
+ beimStart(()=>{if(kannHuelle('datei.teilen'))SAGEN.splice(-1,0,['AirDrop',['Schick diese Datei per AirDrop']])});return{los}})();
