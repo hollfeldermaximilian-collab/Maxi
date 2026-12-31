@@ -53,7 +53,7 @@ function versprecher(roh){if(!roh||roh.length>240||/[\n"„“]/.test(roh)||/^\s
  const klein=s=>s.trim(),ART='(?:ein|eine|einen|nen|ne|den|die|das|der)',ruf=v=>(v.match(ZEIGWORT)?.[0]||'').trim();let m;
  /* „…, nein, zeig mir …“: Es gilt die letzte Bitte. Bezieht sie sich mit „es“ auf den Anfang, bleibt der Satz ganz. */
  if((m=t.match(new RegExp(`^(.*?)(?:^|[\\s,.;–-]+)(?:nein|nee|nö|quatsch|falsch|stopp?|halt|warte|sorry|moment)(?:[\\s,.!–-]+(?:nein|nee|nö|quatsch|falsch|stopp?|halt|warte|sorry|moment|doch|mal|so|aber|ich meine))*[\\s,.!–-]+(${BITTVERB}(?!\\p{L}).*)$`,'iu')))&&!/(?<!\p{L})(?:es|ihn|ihm|ihr|damit|davon|dazu)(?!\p{L})/iu.test(m[2]))return klein(m[2]);
- if((m=t.match(new RegExp(`^(.*?)(?:^|[\\s,.;–-]+)(?:(?:nein|nee|nö|quatsch|falsch|halt|sorry)[\\s,.!–-]+)+(?:lieber |doch |sondern )*(${ART}\\s+\\p{L}.*)$`,'iu')))&&(ruf(m[1])||!m[1]&&zeigGemeint()))return klein(`${ruf(m[1])||'zeig mir'} ${m[2]}`);
+ if((m=t.match(new RegExp(`^(.*?)(?:^|[\\s,.;–-]+)(?:(?:(?:nein|nee|nö|quatsch|falsch|sorry)|halt(?=\\s*[,.!–-]))[\\s,.!–-]+)+(?:lieber |doch |sondern )*(${ART}\\s+\\p{L}.*)$`,'iu')))&&(ruf(m[1])||!m[1]&&zeigGemeint()))return klein(`${ruf(m[1])||'zeig mir'} ${m[2]}`);
  /* „…, ich meine einen …“, „nicht den …, sondern einen …“ */
  if((m=t.match(new RegExp(`^(.*?)[\\s,.–-]*(?<!\\p{L})ich (?:meine?|meinte)(?: (?:natürlich|doch|eher|damit|jetzt|eigentlich|nur|einfach|ja))*[\\s,]+(${ART}\\s+[^,]+)$`,'iu')))||(m=t.match(new RegExp(`^(.*?)(?<!\\p{L})(?:nicht|kein\\p{L}*) .+?[\\s,]+sondern\\s+(${ART}\\s+[^,]+)$`,'iu'))))if(ruf(m[1])||zeigGemeint()&&!/(?<!\p{L})(?:wie|was|wann|wer|warum|termin\p{L}*|aufgabe\p{L}*)(?!\p{L})/iu.test(m[1]))return klein(`${ruf(m[1])||'zeig mir'} ${m[2]}`);
  return t}
