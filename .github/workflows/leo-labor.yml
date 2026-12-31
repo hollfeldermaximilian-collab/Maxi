@@ -1,5 +1,8 @@
 # Kurzer Versuch auf einem echten Mac: An welcher Stelle verlieren die Punkte eines Hologramms ihre Zahlen?
 name: Leo-Labor
+concurrency:
+  group: leo-labor
+  cancel-in-progress: true
 on:
   push:
     paths: ["apps/leo/labor/**", ".github/workflows/leo-labor.yml"]
@@ -11,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-26-intel, macos-15-intel, macos-26]
+        mac: [macos-26-intel, macos-15-intel, macos-26, macos-15]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 12
     steps:

@@ -21,8 +21,9 @@ import WebKit
         }
     }
 }
-let app = NSApplication.shared
-app.setActivationPolicy(.regular)
-let l = Lauf()
-app.delegate = l
-app.run()
+MainActor.assumeIsolated {
+    let app = NSApplication.shared, l = Lauf()
+    app.setActivationPolicy(.regular)
+    app.delegate = l
+    app.run()
+}
