@@ -141,12 +141,14 @@ function holoZug(z){const f=(z.ich||'').toLowerCase(),a=(z.u?.text||'').trim(),h
  if(/\bwürfel|\bmünze|\bkopf oder zahl|\bzufallszahl/.test(f)&&(m=a.match(/\b(Kopf|Zahl)\b|(\d+)(?!.*\d)/)))return['zahl',{text:m[1]||m[2]}];
  if(/\d|prozent|wurzel/.test(f)&&a.length<90&&(m=a.match(/-?\d[\d.]*(?:,\d+)?(?:\s?(?:€|%|Prozent|Euro))?/g))&&!/uhr|um \d|termin|erinner/.test(f))return['zahl',{text:m.at(-1).replace(/\s?Prozent/,' %').replace(/\s?Euro/,' €'),zeile:gross(f)}];
  return null}
+/* der neue Satz handelt noch von dem, was steht oder gerade entsteht */
+const bleibtDabei=t=>{let a=null;try{a=sacheVon(t)}catch{}return holoBleibt(t,a)};
 /* alle paar Augenblicke: neue Antwort? neue Quellen? Zeit zurückzufließen? */
 function holoTakt(){const h=HOLO,z=B.z,n=Date.now();if(!holoDarf()){if(h.jetzt)holoWeg();return}
  /* drehen mit dem Finger, ohne dass die Seite mitrutscht; scrollen geht weiter, wo es etwas zu scrollen gibt */
  const m=buehneM,ta=h.jetzt?.greif?m&&m.scrollHeight>m.clientHeight+6?'pan-y':'none':'';if(h.ta!==ta)$('buehne').style.touchAction=h.ta=ta;
  /* was vor dieser Frage geschah, gehört nicht zu ihr */
- if(zug!==h.zug){h.zug=zug;h.basis=h.davor;h.wort='';h.fest=false;if(h.jetzt&&h.eigen!==nr&&h.sache?.nr!==nr&&!h.jetzt.daten?.bleibt?.()&&!(h.jetzt.daten===h.letzte?.daten&&meintNoch(zug?.ich||'')))holoWeg();sacheZeigen()}h.davor=zuletzt?.zeit;
+ if(zug!==h.zug){h.zug=zug;h.basis=h.davor;h.wort='';h.fest=false;if(h.jetzt&&h.eigen!==nr&&h.sache?.nr!==nr&&!h.jetzt.daten?.bleibt?.()&&!(h.jetzt.daten===h.letzte?.daten&&meintNoch(zug?.ich||''))&&!bleibtDabei(zug?.ich||''))holoWeg();sacheZeigen()}h.davor=zuletzt?.zeit;
  if(zug&&!h.fest&&h.eigen!==nr&&z!=='denkt'&&!dolmetsch&&!mitschrift&&B.s==='gespraech'){const t=zug.u?.text||'';if(t&&t!==h.wort){h.wort=t;if(karteFuer(zug)){h.fest=true;h.bau?.abort();h.bau=null;if(h.jetzt&&!SACHLICH.test(h.jetzt.form))holoWeg();return}let a=holoZug(zug);if(a&&/^(?:zahl|liste|kalender)$/.test(a[0])&&h.sache?.nr===nr&&h.sache.form)a=null;if(a){h.fest=true;h.bau?.abort();h.bau=null;holo(a[0],a[1],1)}else if(a===null)h.fest=true;if(h.fest&&!a&&!sacheZeigen())sacheNach()}}
  if(funde.length&&z!=='denkt'&&zug?.ich&&!h.karten.length&&h.quellNr!==nr&&zug.u?.text){h.quellNr=nr;holoQuellen(funde)}
  if(!h.jetzt)return;if(/denkt|spricht/.test(z)||h.fass!=null||h.jetzt.daten?.bleibt?.())h.aktiv=n;

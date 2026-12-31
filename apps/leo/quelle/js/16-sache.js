@@ -87,7 +87,7 @@ const willSehen=t=>/(?<!\p{L})(?:zeig\p{L}*|hologramm|form\p{L}*|projizier\p{L}*
 /* Zeigt zur laufenden Frage ihre Sache. true, wenn eine zu sehen ist oder gerade entsteht */
 function sacheZeigen(){const h=HOLO;if(!zug||!zug.ich||!holoDarf()||dolmetsch||mitschrift||B.s!=='gespraech')return false;if(h.sache?.nr===nr)return!!h.sache.form;if(h.eigen===nr&&h.jetzt)return false;
  let a=null;try{a=sacheVon(zug.ich)}catch(e){console.warn('Sache: '+e.message)}
- const v=h.letzte,auf=()=>{if(h.zug!==zug){h.basis=h.davor;h.zug=zug;h.wort='';h.fest=false}};if(!a&&v&&Date.now()-v.zeit<18e4&&meintNoch(zug.ich))a=v;
+ const v=h.letzte,auf=()=>{if(h.zug!==zug){h.basis=h.davor;h.zug=zug;h.wort='';h.fest=false}};/* „Erzähl mir was über das Auto“, während eins steht oder entsteht (16-stand) */if(holoBleibt(zug.ich,a)){auf();const L=laeuft();if(L)L.nr=nr;h.sache={nr,form:h.jetzt?.form||'ding'};h.aktiv=Date.now();return true}if(!a&&v&&Date.now()-v.zeit<18e4&&meintNoch(zug.ich))a=v;
  h.sache={nr,form:''};if(!a||a.bauen&&(E.modus==='notfall'||!FUND.da()&&!willSehen(zug.ich)))return false;auf();
  if(!a.bauen){/* steht es noch, bleibt es stehen */if(h.jetzt&&h.jetzt.form===a.form&&h.jetzt.daten===a.daten)h.aktiv=Date.now();else if(!holo(a.form,a.daten,1))return false;h.sache={nr,form:a.form};h.letzte={form:a.form,daten:h.jetzt?.daten||a.daten,zeit:Date.now()};if(a.form!=='ding')holoFertig(a.form,a.daten,true);return true}
  if(B.z!=='denkt')return false;holoBaue(a,{laut:willSehen(zug.ich)});return!!h.sache.form}
