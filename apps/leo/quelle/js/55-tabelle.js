@@ -41,7 +41,7 @@ const TABELLE=(()=>{
  async function xlsx(f){const puffer=await f.arrayBuffer(),kopf=new Uint8Array(puffer.slice(0,2));if(kopf[0]===0xd0&&kopf[1]===0xcf)return{satz:'Diese Excel-Datei ist mit einem Kennwort geschützt oder in einem alten Format. Bitte in Excel als .xlsx ohne Schutz sichern.'};
   const P={arrayBuffer:async()=>puffer},hol=async p=>ohneVor(await WORD.teil(P,p)),wb=await hol('xl/workbook.xml');if(!wb)return{satz:'Diese Excel-Datei ist beschädigt oder keine.'};
   const rels=new Map(alle(await hol('xl/_rels/workbook.xml.rels')||'','Relationship').map(m=>[att(m[1],'Id'),(att(m[1],'Target')||'').replace(/^\/?(?:xl\/)?/,'xl/')])),v1904=/<workbookPr\b[^>]*date1904\s*=\s*"(?:1|true)"/.test(wb),texte=alle(await hol('xl/sharedStrings.xml')||'','si').map(m=>tText(m[2]||'')),st=await hol('xl/styles.xml')||'',
-   codes=new Map(alle(st,'numFmt').map(m=>[+att(m[1],'numFmtId'),att(m[1],'formatCode')||''])),stil=alle((st.match(/<cellXfs\b[\s\S]*?<\/cellXfs>/)||[''])[0],'xf').map(m=>{const i=+att(m[1],'numFmtId')||0;return format(i,codes.get(i))}),B=[];let leer=0;
+   codes=new Map(alle(st,'numFmt').map(m=>[+att(m[1],'numFmtId'),att(m[1],'formatCode')||''])),stil=alle((st.match(/<cellXfs\b[\s\S]*?<\/cellXfs>/)||[''])[0],'xf').map(m=>{const i=+att(m[1],'numFmtId')||0;return format(i,codes.get(i))}),B=[];
   for(const m of alle(wb,'sheet')){const name=att(m[1],'name')||'Blatt',pfad=rels.get(att(m[1],'\\w+:id'));if(!pfad||!/worksheets\//.test(pfad))continue;const x=await hol(pfad);if(x==null)return{satz:`Das Blatt „${name}“ ist zu groß für mich oder beschädigt.`};
    const R=[],roh=[];let nr=0;for(const z of x.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)){nr=+att(z[1],'r')||nr+1;if(R.length>ZEILEN)return{satz:`Das Blatt „${name}“ hat mehr als ${ZEILEN.toLocaleString('de-DE')} Zeilen. Das ist zu viel, und halb gelesen wäre jede Summe falsch.`};const c=[];let s=-1;
     for(const k of(z[2]||'').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){const ort=att(k[1],'r');s=ort?spNr(ort.replace(/\d+$/,'')):s+1;if(s>16383||k[2]==null)continue;const art=att(k[1],'t')||'n',w=k[2].match(/<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/),fo=k[2].match(/<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/),fm=stil[+att(k[1],'s')||0]||'';let v=w?ent(w[1]):null,q=null;
@@ -50,7 +50,7 @@ const TABELLE=(()=>{
      if(!q)continue;const sf=fo&&ent(fo[2]||'').match(/^\+?(?:SUM|SUBTOTAL)\((?:\d+,)?\$?([A-Z]+)\$?(\d+):\$?([A-Z]+)\$?(\d+)\)$/i);if(sf&&sf[1]===sf[3]&&sf[1].toUpperCase()===bst(s))q.summe=1;c[s]=q;if(q.roh)roh.push(q)}
     R.push({nr,c,weg:/(?:^|\s)hidden\s*=\s*"(?:1|true)"/.test(z[1])})}
    /* als Text eingetippte Zahlen und Tage zählen wie echte */const S=schreibweise(roh.map(q=>q.t),';');for(const q of roh){const n=alsZelle(q.t,S);if(n.a!=='text')Object.assign(q,n,{alsText:1})}
-   if(!R.some(z=>z.c.some(Boolean))){leer++;continue}B.push({name,R,versteckt:/(?:^|\s)state\s*=\s*"(?:very)?hidden"/i.test(m[1])})}
+   if(!R.some(z=>z.c.some(Boolean)))continue;B.push({name,R,versteckt:/(?:^|\s)state\s*=\s*"(?:very)?hidden"/i.test(m[1])})}
   return B.length?{blaetter:B,hinweis:''}:{satz:'In der Excel-Datei steht nichts.'}}
 
  /* ---- Aus Zeilen werden Spalten mit Namen ---- */
