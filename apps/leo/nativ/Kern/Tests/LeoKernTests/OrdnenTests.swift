@@ -97,10 +97,10 @@ final class OrdnenTests: XCTestCase {
         XCTAssertThrowsError(try Ordnen.umbenenne(von, in: "neu", da: { $0.lowercased().hasSuffix("/neu.jpg") }), "gibt es schon")
     }
     func testOrdnerAnlegen() throws {
-        let p = try Ordnerwahl.anlegen("Neue Reise", in: downloads.path, zuhause: zuhause.path)
+        let p = try Ordnerwahl.anlegen("Neue Reise", in: downloads.path, zuhause: ort.path)
         XCTAssertTrue(p.hasSuffix("/Neue Reise")); XCTAssertTrue(FileManager.default.fileExists(atPath: p))
-        XCTAssertThrowsError(try Ordnerwahl.anlegen("Neue Reise", in: downloads.path, zuhause: zuhause.path), "schon da")
-        XCTAssertThrowsError(try Ordnerwahl.anlegen("x", in: zuhause.path + "/Library", zuhause: zuhause.path), "nie in der Bibliothek")
+        XCTAssertThrowsError(try Ordnerwahl.anlegen("Neue Reise", in: downloads.path, zuhause: ort.path), "schon da")
+        XCTAssertThrowsError(try Ordnerwahl.anlegen("x", in: ort.path + "/Library", zuhause: ort.path), "nie in der Bibliothek")
         try Data("x".utf8).write(to: URL(fileURLWithPath: p + "/a.txt"))
         XCTAssertThrowsError(try Ordnerwahl.nimmLeerenWeg(p), "mit Inhalt bleibt er stehen")
         try FileManager.default.removeItem(atPath: p + "/a.txt"); try Ordnerwahl.nimmLeerenWeg(p)
