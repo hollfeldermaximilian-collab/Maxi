@@ -113,7 +113,7 @@ async function denke(n,text,M,P,vorher,ganz,u){const da=()=>n===nr,L=laufend,bil
  /* Ein Werkzeug lief noch, als der Nutzer dazwischenredete: erst sagen, was getan ist, dann auf ihn eingehen */
  L.schluss=()=>{if(!da()||L.fertig)return;const t=stand().trim(),f=L.danach.splice(0).join(', '),o={direkt:!dialog,einwurf:{frage:ganz,gehoert:t,rest:'',getan:L.getan,unvollstaendig:true,zeit:Date.now()}};c.abort();
   /* noch kein Wort gesagt: gleich beantworten, was dazukam, statt „erledigt“ zu melden */if(!t){L.fertig=true;return void frage(f,o)}liefere(n,ganz,t,M);danach(L,f,o)};
- const netz=!P&&!best&&Z?.art!=='plan'&&grenzen.webSearch&&(AKTUELL.test(text)||brauchtNetz(text)&&!(seitenName(text)&&NETZ.liest()))&&!TUT.test(text);
+ const netz=!P&&!best&&Z?.art!=='plan'&&grenzen.webSearch&&(AKTUELL.test(text)||brauchtNetz(text)&&!(seitenName(text)&&NETZ.liest()))&&!TUT.test(text)&&!amGeraet(text);
  clearTimeout(fuell);if(!getippt&&!vorher)fuell=setTimeout(()=>{if(da()&&!kam&&!einwurf)M.zwischen(fuellSatz(text,best?'best':P?'papier':netz?'netz':Z&&/^(?:wagnis|tief|sparring)$/.test(Z.art)?'wagnis':''))},BRUECKE_AB);
  const o={cache:false,effort:'low',signal:c.signal,onText:({text:t})=>{if(!da()||L.fertig)return;if(t.length<alt.length||!t.startsWith(alt)){const r=rest().trim();if(r)fest+=r+' ';ab=0}alt=t;zeig()}};
  let ohneHand=false;if(best||netz){setz('denkt','Ich sehe nach');o.webSearch=true}else if(P&&!TUT.test(text))ohneHand=true;else if(grenzen.tools){o.tools=mitHand(L)}else if(grenzen.webSearch&&!P)o.webSearch=true;if(bild)o.images=bild;if(/^(?:tief|plan|wagnis|sparring)$/.test(Z?.art))stufeFuer(o,'schwer');

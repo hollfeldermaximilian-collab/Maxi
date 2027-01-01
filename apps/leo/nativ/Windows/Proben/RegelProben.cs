@@ -289,6 +289,15 @@ public sealed class SeitenProben : IDisposable
         Assert.Equal(206, k.Status); Assert.Equal(10, k.Inhalt.Length); Assert.Contains("bytes 90-99/100", k.Kopfzeilen); Assert.Contains("audio/wav", k.Kopfzeilen);
         Assert.Equal(416, l.Liefere("https://ion.localhost/klang/auftakt.mp3", "bytes=100-").Status);
     }
+    [Fact] public void Auftaktlied()
+    {
+        static string? B(params string[] p) => Liedwahl.Beste(p);
+        Assert.Equal(@"C:\u\Music\06 Back In Black.mp3", B(@"C:\u\Music\06 Back In Black.mp3"));
+        Assert.Null(B(@"C:\u\Music\Back in Black\01 Hells Bells.mp3", @"C:\u\Back in Black.jpg", @"C:\u\Paint It Black.mp3"));
+        Assert.Equal(@"C:\u\Music\ACDC_-_Back_in_Black.m4a", B(@"C:\u\Back in Black (Live at Donington).mp3", @"C:\u\Back in Black Karaoke.mp3", @"C:\u\Music\ACDC_-_Back_in_Black.m4a"));
+        Assert.Equal(@"C:\u\Back in Black (Live).mp3", B(@"C:\u\Back in Black (Live).mp3"));
+        Assert.Null(B());
+    }
     [Fact] public void Teilstuecke()
     {
         foreach (var (t, von, bis) in new (string?, int?, int)[] { (null, null, 100), ("Quatsch", null, 100), ("bytes=9-3", null, 100), ("bytes=0-", 0, 100), ("bytes=0-1", 0, 2), ("bytes=90-500", 90, 100), ("bytes=-10", 90, 100), ("bytes=-1000", 0, 100) }) Assert.Equal((t, true, von, bis), (t, Seitenlader.Teilstueck(t, 100).Gut, Seitenlader.Teilstueck(t, 100).Von, Seitenlader.Teilstueck(t, 100).Bis));

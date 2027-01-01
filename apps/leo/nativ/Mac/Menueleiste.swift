@@ -7,6 +7,8 @@ import LeoKern
 final class Menueleiste: NSObject, NSMenuDelegate {
     private let platz = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let ion: Leo, fenster: Fenster, kuerzel: Kuerzel
+    /// Schaltet den lebendigen Hintergrund um.
+    var hintergrund: () -> Void = {}
     private var offen = false, alles = false
 
     init(_ i: Leo, _ f: Fenster, _ k: Kuerzel) {
@@ -44,17 +46,27 @@ final class Menueleiste: NSObject, NSMenuDelegate {
         }
     }
 
-    /// Ring mit Kern. Beim Zuhören gefüllt, stumm durchgestrichen, ohne Mikrofon nur der Ring.
+    /// Das L.E.O.-Zeichen in klein: drei Bögen mit dem L. Hört er zu, stehen dort Ausschläge, stumm sind die Bögen durchgestrichen, ohne Mikrofon bleiben nur die Bögen.
     static func bild(_ z: Zeichen) -> NSImage {
         let b = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
             NSColor.black.set()
-            let ring = NSBezierPath(ovalIn: NSRect(x: 2.25, y: 2.25, width: 13.5, height: 13.5))
-            ring.lineWidth = 1.5
-            ring.stroke()
-            if z != .zu {
-                let r = z == .hoert ? 4.6 : 2.4
-                NSBezierPath(ovalIn: NSRect(x: 9 - r, y: 9 - r, width: 2 * r, height: 2 * r)).fill()
+            for (a, b) in [(-60.0, 60.0), (116, 174), (186, 244)] {
+                let p = NSBezierPath()
+                p.appendArc(withCenter: NSPoint(x: 9, y: 9), radius: 7.5, startAngle: 90 - a, endAngle: 90 - b, clockwise: true)
+                p.lineWidth = 1.7
+                p.stroke()
             }
+            let innen = NSBezierPath()
+            innen.lineWidth = 1.7
+            if z == .hoert {
+                for (x, h) in [(6.2, 3.0), (9.0, 6.4), (11.8, 3.0)] { innen.move(to: NSPoint(x: x, y: 9 - h / 2)); innen.line(to: NSPoint(x: x, y: 9 + h / 2)) }
+                innen.lineCapStyle = .round
+            } else if z == .bereit {
+                innen.move(to: NSPoint(x: 7.6, y: 12.4))
+                innen.line(to: NSPoint(x: 7.6, y: 6.2))
+                innen.line(to: NSPoint(x: 11.6, y: 6.2))
+            }
+            innen.stroke()
             if z == .stumm {
                 let s = NSBezierPath()
                 s.move(to: NSPoint(x: 3, y: 15.5))
@@ -105,6 +117,7 @@ final class Menueleiste: NSObject, NSMenuDelegate {
         m.addItem(ecken)
         m.addItem(.separator())
         if !ion.ohr.erlaubt { punkt("Mikrofon erlauben …", #selector(mikrofon)) }
+        punkt("Lebendiger Hintergrund", #selector(hintergrundSchalten), an: Hintergrund.an)
         punkt("Mit dem Mac starten", #selector(starten), an: Anmeldung.an)
         punkt("Tastenkürzel …", #selector(kuerzelAendern))
         m.addItem(.separator())
@@ -117,6 +130,7 @@ final class Menueleiste: NSObject, NSMenuDelegate {
     @objc private func bleiben() { if fenster.bleibt { fenster.stelleBleibt(false) } else if fenster.form == .klein { fenster.stelleBleibt(true) } else { fenster.zeigeKleinUndBleib() } }
     @objc private func ecke(_ p: NSMenuItem) { if let t = p.representedObject as? String, let e = Platz.Ecke(rawValue: t) { fenster.stelleEcke(e) } }
     @objc private func mikrofon() { Task { if await ion.freigaben.stand("mikrofon") == "abgelehnt" { Freigaben.oeffne("mikrofon") } else { await ion.ohr.frage(); ion.ohr.richte() } } }
+    @objc private func hintergrundSchalten() { hintergrund() }
     @objc private func starten() {
         do { try Anmeldung.stelle(!Anmeldung.an) } catch { Hinweis.zeige("Start mit dem Mac", LeoFehler.aus(error).satz) }
     }

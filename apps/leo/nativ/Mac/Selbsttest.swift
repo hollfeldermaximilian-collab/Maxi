@@ -128,7 +128,7 @@ enum Selbsttest {
 
             // Brücke
             let kann = (await js("return [...__ionHuelle.kann]") as? [String]) ?? []
-            let soll = ["werk.antwort", "werk.beginne", "werk.dazu", "werk.halt", "werk.stand", "werk.tu", "werk.zurueck", "system.aussehen", "bildschirm.foto", "recht.stand", "recht.neu", "app.neustart", "datei.auswahl", "datei.doppelte", "datei.drucken", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.setze", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.suchen", "datei.teilen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.anhaenge", "mail.anhang", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.abschrift", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ort.lesen", "papier.lesen", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "ordner.wache", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.helligkeit", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "ton.geraete", "ton.waehle", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"]
+            let soll = ["werk.antwort", "werk.beginne", "werk.dazu", "werk.halt", "werk.stand", "werk.tu", "werk.zurueck", "system.aussehen", "bildschirm.foto", "recht.stand", "recht.neu", "app.neustart", "datei.auswahl", "datei.doppelte", "datei.drucken", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.setze", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.suchen", "datei.teilen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "hintergrund", "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "kontakte.suchen", "kurzbefehl.starten", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.anhaenge", "mail.anhang", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.abschrift", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ort.lesen", "papier.lesen", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "ordner.wache", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "rechner.stand", "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck", "start.fertig", "start.setze", "start.spielt", "start.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.helligkeit", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "ton.geraete", "ton.waehle", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"]
             punkt("Alle Aufrufe der Absprachen sind da", soll.allSatisfy(kann.contains), soll.filter { !kann.contains($0) }.joined(separator: " "))
             punkt("Aufruf und Antwort", (await js("const s=await __ionHuelle.tu('system.stand');return typeof s.netz==='string'&&Array.isArray(s.kopfhoerer)")) as? Bool == true)
             // Aufträge vom Handy und das Codewort brauchen die Verschlüsselung des Browserkerns. Den gibt es nur an sicheren Adressen, und ob „ion“ dazu zählt, entscheidet WebKit.
@@ -195,6 +195,8 @@ enum Selbsttest {
             await klicks(l, js, zahlen)
             await steuerung(l)
             if fotos { await leihgabe(l, s, js, warte) }
+            await startbild(l, s, js, warte)
+            await schreibtisch(l, js, warte)
 
             await papier(l)
             if CommandLine.arguments.contains("--netz") { await netz(js); await hologramm(l, s, js) }
@@ -248,7 +250,7 @@ enum Selbsttest {
         punkt("Beim Öffnen fährt er hoch und räumt danach auf", da && weg, "\(da), \(weg)")
     }
 
-    /// Auf den Rechnern von GitHub ist „Bewegung reduzieren“ an, da zeigt der Auftakt nur kurz den Namen. Deshalb läuft er zum Schluss noch einmal ganz, wie auf einem gewöhnlichen Mac: Seite neu laden, drei Bilder, Dauer und gemalte Bilder zählen.
+    /// Auf den Rechnern von GitHub ist „Bewegung reduzieren“ an, da zeigt der Auftakt nur kurz ein stilles Bild. Deshalb läuft er zum Schluss noch einmal ganz, wie auf einem gewöhnlichen Mac: Seite neu laden, drei Bilder, Dauer und gemalte Bilder zählen.
     private static func auftaktGanz(_ l: Leitung, _ s: Seite, _ js: (String) async -> Any?) async {
         _ = await js("const e=document.getElementById('e-auftakt');if(!e.checked)e.click();await new Promise(r=>setTimeout(r,500))")
         l.fenster.zeige(.gross)
@@ -353,7 +355,7 @@ enum Selbsttest {
         return d as Data
     }
 
-    /// Auftaktlied: ohne geht es auch, übernommen kommt es bei der Seite an und lässt sich entziffern, entfernt ist es wieder weg. Als Lied dient die eben gerechnete Probe.
+    /// Auftaktlied: ohne geht es auch, übernommen kommt es bei der Seite an und lässt sich entziffern, ohne Kopie ist es wieder still. Als Lied dient die eben gerechnete Probe.
     private static func lied(_ l: Leitung, _ js: (String) async -> Any?) async {
         let hole = "const r=await fetch('klang/auftakt.mp3');if(!r.ok)return 'keins';const b=await new OfflineAudioContext(2,1,44100).decodeAudioData(await r.arrayBuffer());return b.duration>1?'da':'leer'"
         let ohne = await js(hole) as? String
@@ -362,10 +364,13 @@ enum Selbsttest {
         // Wie in der App abseits vom Hauptfaden: Ohne Lautsprecher antwortet das Tonsystem erst nach zwei Minuten.
         do { try await Task.detached(priority: .userInitiated) { try Auftaktlied.uebernimm(probe) }.value } catch { punkt("Auftaktlied übernehmen", false, LeoFehler.aus(error).satz) }
         let mit = await js(hole) as? String, stand = try? await l.ion.huelle.tu("auftakt.lied")
-        punkt("Gewähltes Auftaktlied kommt bei der Seite an", mit == "da" && stand?["eigenes"].alsJa == true, mit)
-        _ = try? await l.ion.huelle.tu("auftakt.lied", ["tun": "weg"])
+        punkt("Das Auftaktlied kommt bei der Seite an", mit == "da" && stand?["eigenes"].alsJa == true, mit)
+        Auftaktlied.entferne()
         let danach = await js(hole) as? String
-        punkt("und lässt sich wieder entfernen", danach == "keins", danach)
+        punkt("und ist ohne Kopie wieder still", danach == "keins", danach)
+        // Auf diesem Rechner liegt kein solches Lied: Die Suche muss schnell und ohne Nachfrage zurückkommen.
+        let los = Date(), such = try? await l.ion.huelle.tu("auftakt.lied", ["tun": "suchen"])
+        punkt("Sucht „Back in Black“ selbst und hält sich dabei nicht auf", such?["da"].alsJa == false && such?["neu"].alsJa == false && -los.timeIntervalSinceNow < 10, String(format: "%.1f s", -los.timeIntervalSinceNow))
     }
 
     private static func fehler(_ js: (String) async -> Any?) async {
@@ -494,6 +499,101 @@ enum Selbsttest {
         punkt("und kehrt ins Fenster zurück, ohne es nach vorn zu holen", await warte(14) { !f.klein.isVisible && s.ansicht.window === f.gross } && f.form == .gross && f.gross.isVisible && !NSApp.isActive)
         f.zeige(.gross)
         _ = await warte(3) { f.gross.isKeyWindow }
+    }
+
+    /// Startet der Mac: Steht das Schwarz sofort über allem, läuft die Seite darin, und geht es wieder, auch wenn sie sich nie meldet?
+    private static func startbild(_ l: Leitung, _ s: Seite, _ js: (String) async -> Any?, _ warte: (Double, () -> Bool) async -> Bool) async {
+        let f = l.fenster!, b = l.start
+        b.beginne()
+        let alle = b.fenster
+        punkt("Startet der Mac, ist sofort jeder Bildschirm schwarz", alle.count == NSScreen.screens.count && alle.allSatisfy { w in w.isVisible && w.level == .screenSaver && NSScreen.screens.contains { $0.frame == w.frame } }, "\(alle.count) Fenster")
+        f.nimm(s, .gross, start: b)
+        b.lebenszeichen()
+        let stand = await js("const t=__ionHuelle.tu,s=await t('start.stand');await t('start.spielt');return [s.laeuft,s.an,document.hidden].join(' ')") as? String
+        punkt("Darin läuft die Seite", s.ansicht.window != nil && s.ansicht.window === alle.first && stand == "true true false", stand)
+        let ab = Date()
+        _ = await js("await __ionHuelle.tu('start.fertig')")
+        let weg = await warte(6) { !alle.contains { $0.isVisible } }
+        punkt("Danach gleitet es weg, und er steht im großen Fenster", weg && !b.laeuft && f.form == .gross && f.gross.isVisible && s.ansicht.window === f.gross, String(format: "%.1f s", -ab.timeIntervalSinceNow))
+        // Nie gemeldet, nie begonnen: Es darf den Mac trotzdem nicht versperren.
+        b.beginne()
+        let leer = b.fenster, los = Date()
+        let frei = await warte(Startuhr.laden + 4) { !b.laeuft && !leer.contains { $0.isVisible } }
+        punkt("Meldet sich die Seite nicht, geht es von selbst", !leer.isEmpty && frei, String(format: "%.1f s", -los.timeIntervalSinceNow))
+        f.zeige(.gross)
+        _ = await warte(3) { f.gross.isVisible }
+    }
+
+    /// Der lebendige Hintergrund: Liegt er unter den Symbolen, malt er wirklich, stimmen die Werte, kommt ein Klick auf einen Knopf an, und ist danach alles weg?
+    private static func schreibtisch(_ l: Leitung, _ js: (String) async -> Any?, _ warte: (Double, () -> Bool) async -> Bool) async {
+        let h = l.hintergrund!, zahl = NSScreen.screens.count
+        l.fenster.verstecke()
+        let los = Date()
+        let st = await js("const s=await __ionHuelle.tu('hintergrund.setze',{an:true}).catch(e=>({grund:e.message}));return [s.an,s.zeigt,(s.schirme||[]).length,s.grund||''].join(' ')") as? String
+        let alle = await warte(20) { h.tafeln.count == zahl && h.tafeln.allSatisfy { $0.zuSehen && $0.fenster.alphaValue > 0.98 } }
+        punkt("Hintergrund steht auf jedem Bildschirm", alle, "\(st ?? ""), nach " + String(format: "%.1f s", -los.timeIntervalSinceNow))
+        guard alle, let erste = h.tafeln.first else { _ = await js("await __ionHuelle.tu('hintergrund.setze',{an:false})"); return l.fenster.zeige(.gross) }
+        let unten = Int(CGWindowLevelForKey(.desktopWindow)), symbole = Int(CGWindowLevelForKey(.desktopIconWindow))
+        punkt("unter den Symbolen, so groß wie der Bildschirm, für Maus und Tastatur nicht da", h.tafeln.allSatisfy { t in
+            let f = t.fenster
+            return f.isVisible && f.level.rawValue == unten && unten < symbole && f.ignoresMouseEvents && !f.canBecomeKey && NSScreen.screens.contains { $0.frame == f.frame }
+        }, "Ebene \(erste.fenster.level.rawValue), Symbole \(symbole)")
+        try? await Task.sleep(for: .seconds(5))
+        // Zweimal gemessen: das Hologramm für sich und die ganze Seite, wie sie der Bildschirm zeigt.
+        func dort(_ t: Wandtafel, _ skript: String) async -> Any? { do { return try await t.seite.fuehreAus(skript) } catch { return "Fehler: \((error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? error.localizedDescription)" } }
+        let gemalt = await dort(erste, "const w=self.__wand;if(!w)return 'keine Wand';const v=w.W.bilder;await new Promise(r=>setTimeout(r,2500));const n=w.W.bilder-v;w.male();const k=document.createElement('canvas'),x=k.getContext('2d');k.width=96;k.height=54;x.drawImage(document.getElementById('wand'),0,0,96,54);const D=x.getImageData(0,0,96,54).data;let m=0;for(let i=0;i<D.length;i+=4)if(Math.max(D[i],D[i+1],D[i+2])>24)m++;return [n,Math.round(m/51.84),w.W.motiv,self.__wandfehler?.message||''].join(' ')")
+        let teile = (gemalt as? String)?.split(separator: " ").map(String.init) ?? []
+        let bilder = teile.first.flatMap(Int.init) ?? 0, hell = teile.count > 1 ? Int(teile[1]) ?? 0 : 0, ganz = await helles(erste.seite)
+        punkt("Was er malt, ist nicht schwarz", hell > 0 || ganz > 0.002, "\(gemalt ?? ""), ganze Seite \(String(format: "%.1f", ganz * 100)) % hell")
+        punkt("Er bewegt sich", bilder > 1, "\(bilder) Bilder in 2,5 s", streng: false)
+        let felder = await dort(erste, "const n=s=>document.querySelectorAll(s).length;return [n('.ws-l>.w'),n('.ws-r>.w'),__ionHuelle.kann.slice().sort().join(',')].join(' ')") as? String
+        let f = felder?.split(separator: " ").map(String.init) ?? []
+        punkt("Links und rechts stehen mindestens vier Anzeigen, und mehr als „hintergrund.“ gibt es dort nicht", f.count == 3 && (Int(f[0]) ?? 0) >= 4 && (Int(f[1]) ?? 0) >= 4 && f[2].split(separator: ",").allSatisfy { $0.hasPrefix("hintergrund.") }, felder)
+        let werte = await js("const r=await __ionHuelle.tu('rechner.stand');return [r.cpu>=0&&r.cpu<=100,r.kerne.length,r.ram.ganz>r.ram.voll&&r.ram.voll>1e8,r.laeuft>0,r.programme.length>0,r.laufwerke.length>0].join(' ')") as? String
+        punkt("Der Mac nennt echte Werte", werte == "true \(ProcessInfo.processInfo.activeProcessorCount) true true true true", werte)
+        await bild(l, erste.seite, "hintergrund")
+        punkt("Last mit Hintergrund", true, await verbrauch(erste.seite))
+
+        // Ein erfundenes Lied. Der Klick geht den ganzen Weg bis zum Musikdienst, dort endet er: Im Selbsttest ist er gesperrt.
+        _ = await js("await __ionHuelle.tu('hintergrund.sag',{art:'musik',titel:'Probelied',von:'Probeband',album:'',laeuft:true,wo:'Probe',kann:['pause','vorheriges','naechstes','stelle'],dauer:200,tempo:1,stelle:65,um:Date.now()})")
+        _ = await warte(6) { h.tafeln.contains { $0.klickfenster.count >= 3 } }
+        if let t = h.tafeln.first(where: { $0.klickfenster.count >= 3 }) {
+            let k = t.klickfenster, flaeche = k.reduce(0) { $0 + $1.frame.width * $1.frame.height } / (t.fenster.frame.width * t.fenster.frame.height)
+            _ = await dort(t, "self.__klick=[];const a=self.__ionEreignis;self.__ionEreignis=(n,d)=>{if(n==='hintergrund.klick')__klick.push(document.elementFromPoint(d.x,d.y)?.closest('[data-tu]')?.dataset.tu||'daneben');a?.(n,d)}")
+            for w in k.prefix(3) {
+                for art in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    if let e = NSEvent.mouseEvent(with: art, location: NSPoint(x: w.frame.width / 2, y: w.frame.height / 2), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: art == .leftMouseDown ? 1 : 0) { w.sendEvent(e) }
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(600))
+            let an = await dort(t, "return __klick.join(' ')") as? String
+            punkt("Ein Klick trifft genau den Knopf, alles daneben gehört dem Schreibtisch", an?.split(separator: " ").count == 3 && an?.contains("daneben") == false && flaeche < 0.08 && k.allSatisfy { $0.level.rawValue == symbole + 1 && !$0.canBecomeKey }, "\(an ?? ""), " + String(format: "%.1f %% der Fläche", flaeche * 100))
+        } else { punkt("Knöpfe auf dem Hintergrund", false, "keine gemeldet", streng: false) }
+        let schlecht = await dort(erste, "return __fehler.join(' · ')") as? String
+        punkt("Keine Fehler im Hintergrund", schlecht == "", schlecht, streng: false)
+
+        let aus = await js("const s=await __ionHuelle.tu('hintergrund.setze',{an:false});return [s.an,s.zeigt].join(' ')") as? String
+        punkt("Ausgeschaltet bleibt nichts zurück, das eigene Bild ist wieder da", aus == "false 0" && h.tafeln.isEmpty && !NSApp.windows.contains { ($0 is Wandfenster || $0 is Wandknopf) && $0.isVisible }, aus)
+        l.fenster.zeige(.gross)
+        _ = await warte(3) { l.fenster.gross.isVisible }
+    }
+    /// Wie viel von einer Seite heller als fast schwarz ist. −1, wenn sie gerade nicht zeichnet.
+    private static func helles(_ s: Seite) async -> Double {
+        var mehr = -1.0
+        for _ in 0..<4 {
+            let fund = Aufnahme(), k = WKSnapshotConfiguration()
+            k.snapshotWidth = 480
+            s.ansicht.takeSnapshot(with: k) { b, _ in fund.bild = b; fund.da = true }
+            for _ in 0..<60 where !fund.da { try? await Task.sleep(for: .milliseconds(100)) }
+            if let t = fund.bild?.tiffRepresentation, let r = NSBitmapImageRep(data: t) {
+                var alle = 0, hell = 0
+                for x in stride(from: 0, to: r.pixelsWide, by: 3) { for y in stride(from: 0, to: r.pixelsHigh, by: 3) { alle += 1; if (r.colorAt(x: x, y: y)?.brightnessComponent ?? 0) > 0.12 { hell += 1 } } }
+                mehr = max(mehr, Double(hell) / Double(max(1, alle)))
+            }
+            if mehr > 0.002 { break }
+            try? await Task.sleep(for: .seconds(1))
+        }
+        return mehr
     }
 
     /// Je ein echter Abruf bei den Diensten, von denen die Oberfläche lebt. Lehnt ein Dienst den Rechner ab, ist das ein Hinweis; kommt die Seite gar nicht hinaus, ein Fehler.

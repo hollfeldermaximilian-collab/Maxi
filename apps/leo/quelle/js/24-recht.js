@@ -53,5 +53,5 @@ const RECHT=(()=>{
  /* Bildschirm ansehen: erst die Erlaubnis, dann der Blick */
  const siehSonst=sieh;sieh=function(text,ziel={}){return!kannHuelle('bildschirm.sehen')||stufe('programme')==='nie'?siehSonst(text,ziel):mit(['bildschirm'],satzJetzt||text,()=>siehSonst(text,ziel))};
  zuerst(/^(?:(?:ach|nein|okay|ok|gut)[,\s]+)*(?:stopp?|halt|abbrechen|brich ab|vergiss (?:es|das)|lass (?:es|das|gut sein|mal)(?: (?:sein|bleiben))?|doch nicht|(?:ich )?mach(?:e)? (?:ich |das )*(?:später|nicht)|später|jetzt nicht)$/i,()=>aus()?'Gut, dann warte ich nicht länger darauf.':undefined);
- setTimeout(()=>{LEITSTAND.wege.push(()=>W?[{kopf:'Erlaubnis',text:`Schalter unter „${ORT[W.jetzt]||'Datenschutz'}“`,stand:'wartet auf dich',wie:'das Warten auf eine Erlaubnis',warte:true,halt:()=>aus()}]:[])},0);
+ setTimeout(()=>{LEITSTAND.wege.push(()=>W?[{kopf:'Erlaubnis',text:`Schalter unter „${ORT[W.jetzt]||'Datenschutz'}“`,stand:ds('wartet auf Sie','wartet auf dich'),wie:'das Warten auf eine Erlaubnis',warte:true,halt:()=>aus()}]:[])},0);
  return{stand,hole,mit,warteAuf,aus,wartet:()=>!!W,ORT}})();

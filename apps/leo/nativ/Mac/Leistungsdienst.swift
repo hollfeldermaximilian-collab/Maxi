@@ -70,7 +70,7 @@ final class Leistungsdienst {
         return .aus(["an": .ja(an != nil), "seit": seit, "spiel": spiel, "wach": .ja(wach != nil), "sparsam": .ja(ProcessInfo.processInfo.isLowPowerModeEnabled), "ram": ram, "prozesse": .zahl(Double(zahl)), "laufwerke": .liste(platten),
             "waerme": waerme, "druck": druck, "ausgelagert": ausgelagert, "laeuft": laeuft])
     }
-    nonisolated private static func kernwert<T>(_ name: String, _ leer: T) -> T? {
+    nonisolated static func kernwert<T>(_ name: String, _ leer: T) -> T? {
         var w = leer, n = MemoryLayout<T>.size
         return sysctlbyname(name, &w, &n, nil, 0) == 0 && n == MemoryLayout<T>.size ? w : nil
     }
@@ -90,7 +90,7 @@ final class Leistungsdienst {
         let seiten = Double(s.free_count) + Double(s.inactive_count) + Double(s.purgeable_count)
         return ["frei": .zahl(seiten * Double(getpagesize())), "ganz": .zahl(Double(ProcessInfo.processInfo.physicalMemory))]
     }
-    nonisolated private static func laufwerke() -> [Wert] {
+    nonisolated static func laufwerke() -> [Wert] {
         let k: Set<URLResourceKey> = [.volumeLocalizedNameKey, .volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey, .volumeIsLocalKey, .volumeIsReadOnlyKey]
         return (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: Array(k), options: .skipHiddenVolumes) ?? []).compactMap { u in
             guard let w = try? u.resourceValues(forKeys: k), w.volumeIsLocal == true, w.volumeIsReadOnly != true || u.path == "/", let ganz = w.volumeTotalCapacity, ganz > 0, let frei = w.volumeAvailableCapacityForImportantUsage else { return nil }
@@ -100,9 +100,9 @@ final class Leistungsdienst {
 
     // MARK: Programme
 
-    private struct Vorgang: Sendable { var pfad: String; var speicher: Double; var zeit: Double }
+    struct Vorgang: Sendable { var pfad: String; var speicher: Double; var zeit: Double }
     /// Alle Prozesse des Nutzers: wo sie liegen, wie viel Speicher ihnen gehört, wie lange sie gerechnet haben. Fremde gibt macOS nicht her.
-    nonisolated private static func vorgaenge() -> [Int32: Vorgang] {
+    nonisolated static func vorgaenge() -> [Int32: Vorgang] {
         var nrn = [Int32](repeating: 0, count: 8192), t = mach_timebase_info_data_t()
         let n = proc_listallpids(&nrn, Int32(nrn.count * MemoryLayout<Int32>.stride))
         mach_timebase_info(&t)
