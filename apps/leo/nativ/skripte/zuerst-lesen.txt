@@ -19,6 +19,22 @@ Spracherkennung des Macs. L.E.O. lädt nichts von selbst nach.
 Zum Hochfahren spielt L.E.O. immer „Back in Black“. Die Datei sucht es selbst auf dem Mac, im Zweifel in den Ordner „Musik“ legen.
 Liegt sie in „Downloads“, fragt macOS einmal nach der Erlaubnis. Gekaufte Lieder mit Kopierschutz gehen nicht.
 
+Verbindungen: L.E.O. benutzt die Dienste, die in deinem Claude-Konto verbunden sind (Gmail, Google Kalender, Spotify und andere). Dafür muss
+Claude Code auf dem Mac sein und mit diesem Konto angemeldet. Ob das so ist, steht in den Einstellungen unter „Verbindungen und
+Erlaubnisse“, dort liegt auch der Knopf zum Anmelden. „Verbinde Gmail“ geht auch. Was du neu verbindest, merkt L.E.O. von selbst.
+
+Mitarbeiten: L.E.O. sieht deinen Bildschirm und bedient Maus, Tastatur, Browser und Programme, wenn du es sagst: „Öffne Safari und geh auf
+YouTube“, „Hilf mir damit“, „Mach aus den Bildern auf dem Schreibtisch ein PDF“. Dafür in den Systemeinstellungen unter „Datenschutz &
+Sicherheit“ bei „Bedienungshilfen“ und „Bildschirmaufnahme“ „Leo“ einschalten. „Stopp“ hält es sofort an, „Mach das rückgängig“ holt
+geänderte Dateien zurück. Kennwörter liest es nie, gelöscht wird nur in den Papierkorb. Für ganze Aufträge mit Dateien braucht es Claude Code.
+
+Hintergrund: L.E.O. läuft hinter den Symbolen auf jedem Bildschirm mit, dein eigenes Hintergrundbild bleibt unberührt. „Hintergrund aus“
+schaltet es ab. Meldest du dich am Mac an, kommt zuerst der Start von L.E.O.; Esc oder ein Klick überspringt ihn. Das Apple-Zeichen und die
+Kennworteingabe davor gehören dem Mac und bleiben.
+
+Bilder: „Zeig mir Bilder vom Matterhorn“ hängt echte Fotos in die Mitte, ein Klick öffnet die Seite, von der das Bild stammt. „Zeig mir noch
+mehr“ holt weitere, „Bilder weg“ räumt sie ab.
+
 Dich stumm schalten: auf „Stumm“ klicken oder aus jedem Programm heraus Wahl + Umschalt + Leertaste. L.E.O. hört dann nichts mehr, bis du es
 aufhebst. „Stumm“ steht auch in der Menüleiste. L.E.O. selbst redet weiter, „Stopp“ unterbricht ihn.
 

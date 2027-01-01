@@ -44,7 +44,8 @@ Grundsätze:
 | 20-glas | Glas der Knöpfe und Felder |
 | 20-karten | was neben dem Hologramm erscheint: Karten zum Thema, Stichpunkte |
 | 21-akte | Profil, Projekte, Gewohnheiten, Schrägstrich-Befehle |
-| 22-bilder | Fotos und Flaggen am Hologramm |
+| 22-bilder | Wikipedia, Wikidata und Commons als Quelle; die Karte folgt den ausgesprochenen Orten. Zeigt selbst keine Fotos |
+| 22-moodboard | echte Fotos in der Mitte: `MOODBOARD.zeig(name,{…})` für einen Satz, `.haenge(…)`, `.reihe(L,name)` für fertige Fotos, `.weg()`, `.steht()`. Ohne Beschriftung, ein Klick öffnet die Fundseite (Nutzer am 01.01.) |
 | 22-papier | PDFs, Briefe und Fotos lesen |
 | 23-leute | Anrufen und Schreiben: Personen, Wege, Reihen, Gruppen, Vorlagen, Zeitpunkt, Firmennummern |
 | 24-alltag | Alltagshilfen: Parkplatz, Erinnern im Takt, Küche, Vorrat, Teilen, Sonne, Zeitumstellung |
@@ -193,7 +194,7 @@ Gibt `daten.bleibt()` wahr zurück, bleibt die Form stehen, auch wenn eine neue 
 
 Bühne: Unter jeder Form liegen zwei gegenläufige Ringe aus Lichtpunkten, eine schwache Spiegelung und ein paar steigende Punkte. Das ist ein zweiter, dünner Durchgang desselben Schwarms (`Sp` in 02-kern). Er entfällt auf Karten, in der kleinen Form und auf langsamen Rechnern.
 
-Nur wirkliche Werte. Fehlt einer, fehlt er auch im Bild. Sauber oder gar nicht: Was nicht sauber wird, zeigt das echte Foto rechts oben.
+Nur wirkliche Werte. Fehlt einer, fehlt er auch im Bild. Sauber oder gar nicht: Was nicht sauber wird, zeigt das echte Foto in der Mitte (`MOODBOARD.reihe`).
 
 ## Baukasten für neue Fähigkeiten (16-szene)
 
@@ -212,7 +213,7 @@ SZENE.anders(szene,{hoch:.8})       // andere Werte derselben Szene, ohne neuen 
 ```
 
 - Maße: Die Form liegt etwa in −1…1, y zeigt nach oben, z zum Betrachter. `N` ist im echten Betrieb rund 147 000: `bau` und `lebt` müssen je Aufruf unter 15 ms bleiben.
-- Ein Schwarm, eine Mitte: Es steht immer nur eine Sache da. Rechts oben liegt höchstens ein Feld (Foto oder Tafel). Was geht, räumt sich selbst weg.
+- Ein Schwarm, eine Mitte: Es steht immer nur eine Sache da. Rechts oben liegt höchstens ein Feld mit Werten und Stichpunkten, nie ein Foto (Nutzer am 01.01.). Was geht, räumt sich selbst weg.
 - Sofort-Befehle, die ohne Claude gehen, kommen mit `regel`/`zuerst` dazu. Jede Regel gibt `undefined` zurück, wenn sie nicht gemeint ist, und fängt keine Alltagssätze ab.
 - Farben mit Bedeutung haben eine Legende. Punkte #65B7FF, Kontur #DBF4FF, Fokus Weiß, früher Bernstein #EFB75B, Politik Türkis #39D6C1, Wasser #4E9DFF.
 - Zahlen und Tatsachen kommen aus einer Quelle mit Stand, oder es heißt „nicht verfügbar“. Lehrmodelle und Schätzungen heißen auch so, auf der Tafel und im Satz.
