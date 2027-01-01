@@ -10,10 +10,10 @@ async function seite(b, opt, groesse = { width: 1180, height: 780 }) {
 }
 const T = {
   async angebot(b) {
-    let p = await seite(b, { desktop: 'angebot' }); await p.evaluate(() => __ion.blatt('Einstellungen')); const k = p.locator('#fensterfeld button'); ok('Einstellungen bieten das Programm an', /installieren/.test(await k.innerText()), await k.innerText()); await k.click(); await p.waitForTimeout(80);
+    let p = await seite(b, { desktop: 'angebot' }); await p.evaluate(() => __ion.blatt('Mehr')); const k = p.locator('#fensterfeld button'); ok('Einstellungen bieten das Programm an', /installieren/.test(await k.innerText()), await k.innerText()); await k.click(); await p.waitForTimeout(80);
     ok('Installieren kommt aus dem Klick', (await rufe(p, 'request')).length === 1 && await p.evaluate(() => klickAktiv)); ok('Rückmeldung ohne Übertreibung', /wird installiert/.test(await text(p)), await text(p)); ok('danach: öffnen', /öffnen/.test(await k.innerText()));
     await p.evaluate(() => { __ion.fensterZu(); __ion.frage('mach dich klein') }); await p.waitForTimeout(400); ok('klein geht im Browser nicht, das sagt er', /eigenen Fenster/.test(await p.evaluate(() => document.getElementById('log').textContent)));
-    p = await seite(b, {}); await p.evaluate(() => { __ion.blatt('Einstellungen'); __ion.frage('installiere dich') }); await p.waitForTimeout(400); ok('ohne Claude-App kein Angebot', await p.locator('#fensterfeld').isHidden()); ok('aber der Weg dorthin', /Claude-App/.test(await p.evaluate(() => document.getElementById('log').textContent))); ok('keine Fehler', !p.fehler.length, p.fehler)
+    p = await seite(b, {}); await p.evaluate(() => { __ion.blatt('Mehr'); __ion.frage('installiere dich') }); await p.waitForTimeout(400); ok('ohne Claude-App kein Angebot', await p.locator('#fensterfeld').isHidden()); ok('aber der Weg dorthin', /Claude-App/.test(await p.evaluate(() => document.getElementById('log').textContent))); ok('keine Fehler', !p.fehler.length, p.fehler)
   },
   async fenster(b) {
     const p = await seite(b, { desktop: 'fenster' }); const o = await rufe(p, 'setOptions'); ok('Fensterangaben genau einmal', o.length === 1 && o[0][0].titleBarStyle === 'hiddenInset' && !o[0][0].transparent, o); const i = await rufe(p, 'setIcon'); ok('eigenes Symbol unter 256 KB', i.length === 1 && /^data:image\/png;base64,/.test(i[0][0]) && i[0][0].length * .75 < 256e3, i[0]?.[0]?.length);

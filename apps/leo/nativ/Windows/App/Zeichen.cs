@@ -8,7 +8,7 @@ internal static class Zeichen
     public enum Lage { Stumm, Zu, Bereit, Hoert }
     public static Icon App { get; } = new(typeof(Zeichen).Assembly.GetManifestResourceStream("leo.ico")!);
 
-    /// <summary>Ring mit Kern. Beim Zuhören gefüllt, stumm durchgestrichen, ohne Mikrofon nur der Ring.</summary>
+    /// <summary>Das L.E.O.-Zeichen in klein: drei Bögen mit dem L. Hört er zu, stehen dort Ausschläge, stumm sind die Bögen durchgestrichen, ohne Mikrofon bleiben nur die Bögen.</summary>
     public static Icon Bild(Lage l, bool hell)
     {
         var g = SystemInformation.SmallIconSize.Width;
@@ -19,9 +19,10 @@ internal static class Zeichen
             z.ScaleTransform(g / 18f, g / 18f);
             var farbe = hell ? Color.FromArgb(24, 32, 44) : Color.White;
             using var stift = new Pen(farbe, 1.7f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-            using var voll = new SolidBrush(farbe);
-            z.DrawEllipse(stift, 2.25f, 2.25f, 13.5f, 13.5f);
-            if (l != Lage.Zu) { var r = l == Lage.Hoert ? 4.6f : 2.6f; z.FillEllipse(voll, 9 - r, 9 - r, 2 * r, 2 * r); }
+            using var glatt = new Pen(farbe, 1.8f);
+            foreach (var (a, e) in new[] { (-60f, 60f), (116f, 174f), (186f, 244f) }) z.DrawArc(glatt, 1.5f, 1.5f, 15f, 15f, a - 90, e - a);
+            if (l == Lage.Hoert) foreach (var (x, lang) in new[] { (6.2f, 3f), (9f, 6.4f), (11.8f, 3f) }) z.DrawLine(stift, x, 9 - lang / 2, x, 9 + lang / 2);
+            else if (l == Lage.Bereit) z.DrawLines(glatt, new PointF[] { new(7.5f, 5.4f), new(7.5f, 11.9f), new(11.7f, 11.9f) });
             if (l == Lage.Stumm)
             {
                 z.CompositingMode = CompositingMode.SourceCopy;

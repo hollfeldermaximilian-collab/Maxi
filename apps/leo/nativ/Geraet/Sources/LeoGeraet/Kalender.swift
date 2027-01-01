@@ -7,8 +7,14 @@ import LeoKern
 public final class Kalenderdienst {
     nonisolated(unsafe) private let lager = EKEventStore()
     private let leser = DispatchQueue(label: "ion.kalender", qos: .userInitiated)
+    private var gemeldet = Date.distantPast
+    private var wartet = false
 
     public init(_ h: Huelle) {
+        // Ändert sich im Kalender etwas, ob am Mac oder auf dem iPhone, sieht die Seite gleich wieder hin.
+        NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: lager, queue: .main) { [weak self, weak h] _ in
+            MainActor.assumeIsolated { if let self, let h { self.melde(h) } }
+        }
         h.biete("kalender.lesen") { [self] a in
             try await darf(fragen: false)
             // Der Kalender im Netz kommt sonst nur im Takt des Systems nach.
@@ -44,6 +50,20 @@ public final class Kalenderdienst {
                 if rest.contains(where: { $0.eventIdentifier == k }) { throw LeoFehler.fehler("Die Serie steht noch im Kalender.") }
             } else if let da = lager.event(withIdentifier: k), !da.hasRecurrenceRules, da.startDate == wann { throw LeoFehler.fehler("Der Termin steht noch im Kalender.") }
             return ["id": a["id"]]
+        }
+    }
+
+    /// Das System meldet sich oft mehrmals hintereinander. Gesagt wird es einmal, höchstens alle fünf Sekunden.
+    private func melde(_ h: Huelle) {
+        guard !wartet, Self.stand() == "erlaubt" else { return }
+        wartet = true
+        let bald = max(1, 5 - Date().timeIntervalSince(gemeldet))
+        Task { [weak self, weak h] in
+            try? await Task.sleep(for: .seconds(bald))
+            guard let self, let h else { return }
+            self.wartet = false
+            self.gemeldet = Date()
+            h.melde("kalender.neu")
         }
     }
 

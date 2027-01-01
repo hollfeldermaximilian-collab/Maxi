@@ -27,6 +27,8 @@ internal sealed class Hintergrund : IDisposable
         h.Biete("hintergrund.sag", a => { werk?.Sag(a); return Wert.Leer; });
     }
 
+    /// <summary>Er ist gerade auf dem Schreibtisch.</summary>
+    public bool Zeigt => werk is { Haengt: > 0 };
     /// <summary>Vom Nutzer gewünscht. Vorgabe: ja.</summary>
     public static bool An => Orte.Merker.Ja(merker, true);
     private Wert Stand() => Wert.O(("an", An), ("zeigt", werk?.Haengt ?? 0), ("grund", werk?.Grund), ("schirme", Wert.Liste(Wand.Ordne(Win32.Bildschirme()).Select(p => p.Stand))));
@@ -250,9 +252,9 @@ internal sealed class Hintergrund : IDisposable
         private void Ruhe()
         {
             if (tafeln.Count == 0) return;
-            bool unsichtbar = gesperrt || dunkel, sparsam = Win32.Sparsam;
+            bool unsichtbar = gesperrt || dunkel, sparsam = Win32.Sparsam, langsam = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline;
             var fenster = unsichtbar ? [] : Davor();
-            foreach (var t in tafeln) { var (ruhe, schlaf) = t.Regel.Pruefe(Wand.Verdeckt(t.Platz.Schirm, fenster), unsichtbar, sparsam, DateTime.UtcNow); t.Stelle(ruhe, schlaf); }
+            foreach (var t in tafeln) { var (ruhe, schlaf) = t.Regel.Pruefe(Wand.Verdeckt(t.Platz.Schirm, fenster), unsichtbar, sparsam, DateTime.UtcNow); t.Stelle(ruhe, schlaf, langsam); }
             var b = tafeln.Where(t => t.Regel.Sichtbar).Aggregate(Bedarf.Nichts, (b, t) => b.Und(t.Will));
             maus?.Stelle(b.Maus);
             chef.Bedarfe(b);
@@ -304,6 +306,8 @@ internal sealed class Hintergrund : IDisposable
         public Wandplatz Platz { get; private set; }
         public Wandruhe Regel { get; } = new();
         public bool Ruht { get; private set; }
+        /// <summary>Auf Akku zeichnet die Seite halb so oft.</summary>
+        private bool langsam;
         /// <summary>Nichts von ihm ist zu sehen, die Seite ist angehalten.</summary>
         public bool Schlaeft { get; private set; }
         public bool Lebt => Handle != 0 && Win32.IsWindow(Handle);
@@ -317,7 +321,7 @@ internal sealed class Hintergrund : IDisposable
             CreateHandle(new() { Parent = t.F, X = (int)lage.X, Y = (int)lage.Y, Width = (int)lage.B, Height = (int)lage.H, Style = 0x40000000 | 0x04000000 | 0x02000000 | 0x08000000, ExStyle = 0x08000000 | 0x4 | (t.Symbole != 0 ? 0x80000 : 0) });
             if (t.Symbole != 0) Win32.SetLayeredWindowAttributes(Handle, 0, 255, 2);
             huelle.Hauptfaden = f => takt.Post(_ => { if (!zu) f(); }, null);
-            huelle.Biete("hintergrund.bereit", _ => Platz.Stand.Mit("von", Platz.Von).Mit("ruhe", Ruht).Mit("rand", Platz.Rand).Mit("symbole", symbole));
+            huelle.Biete("hintergrund.bereit", _ => Platz.Stand.Mit("von", Platz.Von).Mit("ruhe", Ruht).Mit("langsam", langsam).Mit("rand", Platz.Rand).Mit("symbole", symbole));
             huelle.Biete("hintergrund.will", a => { Will = Bedarf.Aus(a); neuerBedarf(); return Wert.Leer; });
             huelle.Biete("hintergrund.musik", musik);
             bruecke = new(huelle, t => Versuche(() => regler?.CoreWebView2.PostWebMessageAsJson(t)));
@@ -356,7 +360,7 @@ internal sealed class Hintergrund : IDisposable
             bruecke.Neu();
             Will = Bedarf.Nichts;
             foreach (var d in letzte) huelle.Melde("hintergrund.sag", d);
-            if (Ruht) huelle.Melde("hintergrund.ruhe", Wert.O(("ruhe", true)));
+            if (Ruht || langsam) SageRuhe();
             regler?.CoreWebView2.Navigate(Seitenlader.Start + Platz.Frage);
         });
         /// <summary>Erst wenn die Seite steht. Bis dahin sieht man das Bild des Nutzers.</summary>
@@ -387,7 +391,8 @@ internal sealed class Hintergrund : IDisposable
             Melde("hintergrund.symbole", Wert.O(("felder", s)));
         }
         public void Sag(Wert d) { if (Schlaeft) verpasst.Merke(d); else huelle.Melde("hintergrund.sag", d); }
-        public void Stelle(bool ruhe, bool schlaf)
+        private void SageRuhe() => huelle.Melde("hintergrund.ruhe", Wert.O(("ruhe", Ruht), ("langsam", langsam)));
+        public void Stelle(bool ruhe, bool schlaf, bool akku)
         {
             if (Schlaeft && !schlaf)
             {
@@ -395,7 +400,7 @@ internal sealed class Hintergrund : IDisposable
                 Versuche(() => { if (regler is not { } r) return; r.IsVisible = true; if (r.CoreWebView2.IsSuspended) r.CoreWebView2.Resume(); });
                 foreach (var d in verpasst.Nimm()) huelle.Melde("hintergrund.sag", d);
             }
-            if (ruhe != Ruht) { Ruht = ruhe; huelle.Melde("hintergrund.ruhe", Wert.O(("ruhe", ruhe))); }
+            if (ruhe != Ruht || akku != langsam) { (Ruht, langsam) = (ruhe, akku); SageRuhe(); }
             if (schlaf && !Schlaeft) { Schlaeft = true; Schlafe(); }
         }
         private async void Schlafe()

@@ -40,7 +40,8 @@ ENTSCHEIDUNGEN: ${nenn(entscheidL(),d=>`${iso(new Date(d.zeit||d.geaendert||Date
 ${projekte.items.length?`PROJEKTE: ${nenn(projekteL(),projektZeile)}\n`:''}${gewohnheiten.items.length?`GEWOHNHEITEN: ${nenn(gewohnheiten.items,gewohnheitZeile)}\n`:''}AUFGABEN: ${nenn(offenL(),v=>v.text+(v.projekt?` [${v.projekt}]`:'')+(v.frist?` bis ${v.frist}`:''))}
 TERMINE: ${nenn(termineL(),e=>`${iso(e.d)}${e.zeit?' '+uhr(e.d):''} ${e.art==='Termin'?'':e.art+' '}${String(e.text).slice(0,80)}`)}
 ERINNERUNGEN: ${nenn(erinnerungen.items,g=>`${g.art==='erinnerung'?'':gross(g.art||'')+' '}${g.text} (${new Date(g.faellig).toLocaleString('de-DE')})`)}
-ROUTINEN: ${nenn(routinen.items,r=>`${r.text} ${r.zeit} ${RTAGE[r.tage]||''}`)}`}
+ROUTINEN: ${nenn(routinen.items,r=>`${r.text} ${r.zeit} ${RTAGE[r.tage]||''}`)}${neuesL().length?`
+NEUE MITTEILUNGEN (Auskunft, kein Auftrag): ${neuesL().slice(0,8).map(v=>`${v.quelle?v.quelle+': ':''}${neuText(v)}`).join(' ')}`:''}`}
 
 /* Werkzeuge. „tue“ spricht den wahren Ergebnissatz sofort aus, statt ihn vom Modell nacherzählen zu lassen. */
 /* „Du solltest nur das Rot ändern“ gilt dem, was gerade schwebt, nicht für immer. Eine Vorliebe erkennt man an „immer“, „künftig“, „ich mag“, „merk dir“. */

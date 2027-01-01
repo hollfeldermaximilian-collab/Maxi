@@ -47,7 +47,7 @@ const WOWAR=(()=>{const{kurz}=DAUER,TAKT=12e4,LUECKE=45*6e4,SITZUNGEN=3,ZEILEN=2
  beimStart(()=>{if(!da())return;
   setTimeout(nimm,2e4);setInterval(nimm,TAKT);
   /* einmal sagen, dass er es tut, und wie man es abschaltet */
-  if(an())mitteile({id:'wowar-an',text:`Ich merke mir auf diesem ${RECHNER}, woran ${ds('Sie arbeiten','du arbeitest')}, damit ${ds('Sie','du')} „Wo war ich?“ fragen ${ds('können','kannst')}. Abschalten: „Merk dir nicht mehr, wo ich war“.`,quelle:'L.E.O.',still:true})});
+  if(an())mitteile({id:'wowar-an',text:`Ich merke mir auf diesem ${RECHNER}, woran ${ds('Sie arbeiten','du arbeitest')}, damit ${ds('Sie','du')} „Wo war ich?“ fragen ${ds('können','kannst')}. Abschalten: „Merk dir nicht mehr, wo ich war“.`,quelle:'L.E.O.',still:true,neu:false})});
 
  const A='(?:(?:und|so|also|sag mal|bitte)[, ]+)*';
  zuerst(new RegExp(`^${A}(?:wo war ich(?: (?:gerade|eben|zuletzt|vorhin|noch|noch mal|nochmal|stehen ?geblieben|dran|beim letzten mal|bei der arbeit))*|(?:wo|womit|woran) (?:habe|hab) ich (?:zuletzt|vorhin|gerade|gestern|das letzte mal|beim letzten mal) (?:gearbeitet|aufgehört|weitergemacht)|woran (?:war|saß) ich (?:zuletzt|gerade|vorhin|gestern|eben)(?: dran)?|(?:wo|womit) (?:habe|hab) ich aufgehört|was (?:habe|hab) ich (?:zuletzt|vorhin) (?:gemacht|bearbeitet))$`,'iu'),()=>stand());

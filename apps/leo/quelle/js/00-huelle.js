@@ -70,7 +70,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
  huelle.verstand=()=>stand;
 
  async function denker(eingabe,o={}){
-  const N=typeof eingabe==='string'?[{role:'user',content:eingabe}]:eingabe.map(n=>({...n})),regel=o.system||(N.length>1&&N[0].role==='user'&&N[1].role==='user'&&typeof N[0].content==='string'?N.shift().content:''),einzeln=!regel;
+  const N=typeof eingabe==='string'?[{role:'user',content:eingabe}]:eingabe.map(n=>({...n})),/* Ein Verlauf beginnt immer mit der Anweisung, auch wenn danach L.E.O. als Erster sprach (Begrüßung, Bericht) */regel=o.system||(N.length>1&&N[0].role==='user'&&typeof N[0].content==='string'?N.shift().content:''),einzeln=!regel;if(N[0]?.role==='assistant')N.unshift({role:'user',content:'(L.E.O. hat sich von selbst gemeldet.)'});
   const W=o.tools||(einzeln?[]:alleWerkzeuge()),[stabil,wechselnd]=o.eigen?[regel,'']:regel?teilen(regel.replaceAll('im_netz_suchen','der Websuche')):['',''];
   if(o.images?.length){const l=N.at(-1);l.content=[...await Promise.all([...o.images].slice(0,4).map(bildTeil)),{type:'text',text:String(l.content)}]}
   const A={stabil,wechselnd,messages:N,tools:formen(W),websuche:!einzeln&&!o.eigen||!!o.webSearch,einzeln,/* ein langer Auftrag neben dem Gespräch, mit eigenen Werkzeugen */...(o.eigen?{eigen:true}:{}),effort:o.effort||'low'},h=sammler(o,W);let stop='',pausen=0;

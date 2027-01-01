@@ -82,7 +82,7 @@ const ERLAUBT=(()=>{const MACOS=huelle?.art==='mac';
  /* Tafel „Verbindungen und Erlaubnisse“ */
  function zeig(){const w=$('l-erlaubnisse');if(!huelle){w.hidden=true;return}if(!w.firstChild)w.append(h2('Denken'),el('div',{class:'gruppe rechte'},claudeZeile()),schluessel(),...(da()?[h2(`Erlaubnisse auf diesem ${RECHNER}`),gruppe(Object.keys(ART))]:[]));hol();schau()}
  /* solange Zeilen zu sehen sind, kommt das Häkchen von selbst */
- beimStart(()=>{if(!huelle)return;let n=0;setInterval(()=>{if(document.visibilityState==='hidden')return;const auf=q=>[...document.querySelectorAll(q)].some(e=>e.offsetParent);if(auf('.rechte'))hol();if(++n%3===0&&auf('[data-claude]')&&!huelle.verstand().bereit)huelle.verstandNeu().then(schau)},1500)});
+ beimStart(()=>{if(!huelle)return;/* der Kalender des Geräts bleibt von selbst frisch (auf dem PC macht das 59-pckalender) */if(!WIN&&kannHuelle('kalender.lesen'))huelle.an('kalender.neu',()=>kalLaden(true));let n=0;setInterval(()=>{if(document.visibilityState==='hidden')return;const auf=q=>[...document.querySelectorAll(q)].some(e=>e.offsetParent);if(auf('.rechte'))hol();if(++n%3===0&&auf('[data-claude]')&&!huelle.verstand().bereit)huelle.verstandNeu().then(schau)},1500)});
  return{zeig,gruppe,claudeZeile,bitte,hol,stand:a=>S[a],ART}})();
 
 /* EINHÄNGESTELLE für den Zweig „Verbindungen“: die Dienste, die mit der Anmeldung bei Claude mitkommen (Gmail, Spotify …). Je Zeile {id,name,text,stand,knopf?} wie in

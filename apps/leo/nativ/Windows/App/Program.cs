@@ -31,7 +31,8 @@ internal static class Program
         if (!a.Contains("--nach-umzug") && Wohnort.Beziehe(einzeln.Schliesse)) return 0;
 #endif
         if (!einzeln.Nimm(a.Contains("--nach-umzug") ? 12 : 0)) { if (!a.Contains("--leise")) einzeln.Rufe(); return 0; }
-        using var l = new Leitung(a.Contains("--leise"));
+        // Nach einem Absturz kommt er still zurück. Hochfahren soll er nur, wenn der PC angeht.
+        using var l = new Leitung(a.Contains("--leise"), a.Contains("--leise") && !a.Contains("--nach-umzug"));
         einzeln.Hoere(() => l.Hauptfaden(l.Zeige), () => l.Hauptfaden(l.Ende));
         Application.Run(l);
         return 0;

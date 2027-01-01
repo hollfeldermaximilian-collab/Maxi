@@ -125,7 +125,7 @@ internal static class Selbsttest
         // ---- Brücke
         string[] kann = [.. ((await js("return [...__ionHuelle.kann]")).Elemente ?? []).Select(w => w.Text ?? "")];
         string[] soll = ["datei.auswahl", "datei.doppelte", "datei.drucken", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.alles", "ablage.lies", "ablage.loesche", "ablage.setze", "ablage.uebernimm", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.sichern", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "fenster.zieh", "freigabe.frage", "freigabe.oeffne", "freigabe.stand", "hintergrund",
-            "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "kalender.lesen", "kalender.stand", "kalender.trennen", "kalender.verbinden", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.anhang", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mail.stand", "mail.trennen", "mail.verbinden", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.abschrift", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ordner.wache", "ort.lesen", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "rechner.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab",
+            "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "kalender.lesen", "kalender.stand", "kalender.trennen", "kalender.verbinden", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.anhang", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mail.stand", "mail.trennen", "mail.verbinden", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.abschrift", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ordner.wache", "ort.lesen", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "rechner.stand", "start.fertig", "start.setze", "start.spielt", "start.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab",
             "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck",
             "stimme.sprich", "system.helligkeit", "system.lautstaerke", "system.stand", "takt.warte", "telefon.anrufen", "ton.geraete", "ton.regle", "ton.programme", "ton.waehle", "verstand.senden", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"];
         Punkt("Alle Aufrufe der Absprachen sind da", soll.All(kann.Contains), string.Join(' ', soll.Except(kann)));
@@ -209,6 +209,7 @@ internal static class Selbsttest
         Punkt("Installierte Programme sind lesbar", p.Count > 5 && Namenssuche.Beste("Editor", [.. p.Select(e => e.Namen)]) is var i1 && (i1 >= 0 || Namenssuche.Beste("Notepad", [.. p.Select(e => e.Namen)]) >= 0), p.Count, streng: false);
         using (var ich = Process.GetCurrentProcess()) Punkt("Last in Ruhe", true, $"Leo {ich.WorkingSet64 >> 20} MB");
         await Reden(l, js, ereignisse);
+        await Hochfahren(l, f, js);
         await Schreibtisch(l, f, js);
         await Seitenfehler(js);
     }
@@ -244,6 +245,38 @@ internal static class Selbsttest
     {
         var f = (await js("return __fehler")).Elemente;
         Punkt("Keine Fehler in der Seite", f is { Count: 0 }, f is null ? "unlesbar" : string.Join(" · ", f.Select(t => t.Text)));
+    }
+
+    /// <summary>Der PC geht an: Steht das Schwarz sofort über allem, läuft die Seite darin, und geht es wieder, auch wenn sie sich nie meldet?</summary>
+    private static async Task Hochfahren(Leitung l, Fenster f, Func<string, Task<Wert>> js)
+    {
+        var b = l.Start;
+        b.Beginne();
+        var alle = b.Tafeln.ToList();
+        var flaechen = Screen.AllScreens.Select(s => s.Bounds).ToList();
+        Punkt("Geht der PC an, ist sofort jeder Bildschirm schwarz", alle.Count == flaechen.Count && alle.All(t => t.Visible && t.TopMost && flaechen.Contains(t.Bounds)), string.Join(" · ", alle.Select(t => t.Bounds)));
+        await Task.Delay(400);
+        using (var foto = Schirmfoto()) { var dunkel = Anteil(foto, (x, y) => Nah(foto.GetPixel(x, y), Grossfenster.Dunkel)); Punkt("und man sieht nichts anderes mehr", dunkel > .97, $"{dunkel:P0}", streng: false); }
+        f.Nimm(b);
+        b.Lebenszeichen();
+        await Task.Delay(600);
+        var breite = flaechen.OrderBy(r => r.X).ThenBy(r => r.Y).First().Width;
+        var stand = await js("const t=__ionHuelle.tu,s=await t('start.stand');await t('start.spielt');return [s.laeuft,s.an,document.hidden,Math.round(innerWidth*devicePixelRatio)]");
+        Punkt("Darin läuft die Seite, so groß wie der linke Bildschirm", stand[0].Ja == true && stand[1].Ja == true && stand[2].Ja == false && Math.Abs((stand[3].Zahl ?? 0) - breite) < 3 && !f.Gross.Visible, stand.Json());
+        if (schirm) { using var foto = Schirmfoto(); Lege("schirm-start", foto); }
+        var u = Stopwatch.StartNew();
+        await js("await __ionHuelle.tu('start.fertig')");
+        var weg = await Warte(6, () => alle.All(t => t.IsDisposed));
+        Punkt("Danach gleitet es weg, und er steht im großen Fenster", weg && !b.Laeuft && f.Form == Fenster.Gestalt.Gross && f.Gross.Visible, $"{u.Elapsed.TotalSeconds:0.0} s");
+        // Esc geht, auch wenn die Seite noch gar nicht da ist. Und meldet sie sich nie, darf das Schwarz den PC trotzdem nicht versperren.
+        b.Beginne();
+        alle = [.. b.Tafeln];
+        Win32.PostMessage(alle[0].Handle, Win32.WM_HOTKEY, 1, 0);
+        Punkt("Esc nimmt es sofort weg", await Warte(3, () => alle.All(t => t.IsDisposed)) && !b.Laeuft);
+        b.Beginne();
+        alle = [.. b.Tafeln];
+        u.Restart();
+        Punkt("Meldet sich die Seite nicht, geht es von selbst", await Warte(Startuhr.Laden + 4, () => alle.All(t => t.IsDisposed)) && !b.Laeuft && u.Elapsed.TotalSeconds > Startuhr.Laden - 1, $"{u.Elapsed.TotalSeconds:0.0} s");
     }
 
     /// <summary>Der Hintergrund: Hängt er wirklich hinter den Symbolen, sieht man ihn, ruht er unter einem Vollbild, und ist danach alles wie vorher?</summary>
@@ -740,8 +773,16 @@ internal static class Selbsttest
         var ohne = (await js(hole)).Text;
         await Task.Run(() => Auftaktlied.Uebernimm(datei));
         var mit = (await js(hole)).Text;
-        await l.Huelle.Tu("auftakt.lied", Wert.O(("tun", "weg")));
-        Punkt("Gewähltes Auftaktlied kommt an und lässt sich entfernen", ohne == "keins" && mit == "da" && (await js(hole)).Text == "keins", $"{ohne}, {mit}");
+        Auftaktlied.Entferne();
+        Punkt("Das Auftaktlied kommt an, ohne Kopie ist es still", ohne == "keins" && mit == "da" && (await js(hole)).Text == "keins", $"{ohne}, {mit}");
+        // Der ganze Weg: eine Datei mit dem richtigen Namen im Musikordner, L.E.O. findet sie selbst.
+        if (Orte.Bekannt("Music") is { } musik && Directory.Exists(musik))
+        {
+            var da = Path.Combine(musik, "Probe - Back in Black.wav");
+            File.Copy(datei, da, true);
+            try { var s = await l.Huelle.Tu("auftakt.lied", Wert.O(("tun", "suchen"))); Punkt("Findet „Back in Black“ selbst und nimmt es", s["neu"].Ja == true && s["fest"].Ja == true && (await js(hole)).Text == "da", s.ToString()); }
+            finally { File.Delete(da); Auftaktlied.Entferne(); }
+        }
     }
 
     /// <summary>Bild der eigenen Seite, auf Schwarz gelegt, weil sie durchsichtig ist.</summary>

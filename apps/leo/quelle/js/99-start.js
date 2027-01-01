@@ -22,7 +22,7 @@ const FELDER=['laenge','humorzahl'];for(const k of FELDER){const e=$('e-'+k);e.v
 {const f=SEITE.feld;let u=0,echt=0,tasten=0,d=false;const neu=()=>{clearTimeout(u);d=false;tasten=0};
 f.addEventListener('keydown',e=>{tasten++;if(e.key!=='Unidentified'&&e.keyCode!==229)echt=Date.now()});f.addEventListener('paste',()=>{echt=Date.now()});f.form.addEventListener('submit',()=>{neu();if(MOBIL&&!('k'in B))f.blur()});
 f.addEventListener('input',e=>{clearTimeout(u);if(!f.value)return neu();const t=(e.data||'').trim(),tippt=Date.now()-echt<400;if(e.inputType==='insertDictationResult'||!tippt&&/^insert(?:Text|ReplacementText|CompositionText)$/.test(e.inputType||'')&&(/\S\s+\S/.test(t)||!tasten&&t.length>1))d=true;else if(tippt)d=false;if(d&&f.value.trim().length>2)u=setTimeout(()=>f.form.requestSubmit(),1800)})}
-$('e-rufwort').checked=E.rufwort;$('ruffeld').hidden=!erkennung()||MOBIL||diktatLauf();auf('e-rufwort',()=>{if($('e-rufwort').checked){$('e-rufwort').checked=false;blatt();frage2('Rufwort einschalten',rufwortAn)}else rufwortAus()},'change');
+$('e-rufwort').checked=E.rufwort;$('ruffeld').hidden=OHRAPP||!erkennung()||MOBIL||diktatLauf();auf('e-rufwort',()=>{if($('e-rufwort').checked){$('e-rufwort').checked=false;blatt();frage2('Rufwort einschalten',rufwortAn)}else rufwortAus()},'change');
 /* eigenes Gehör statt der Erkennung des Browsers, auf Zuruf: „Versteh mich nur auf diesem Gerät“ */
 function gehoerHier(an){if(!an){E.gehoer='';sichere();zeigSysteme();ohrPflege();return'Gut, es hört wieder die Erkennung des Browsers.'}
  if(OHRAPP)return'Das tue ich in der App ohnehin.';if(!SR||srSperr||!ohrwerk.da())return ohrwerk.bereit()?'Das tue ich schon.':'Mein eigenes Gehör ist in dieser Ansicht nicht dabei.';if(E.gehoer==='hier')return'Das tue ich schon.';
@@ -31,7 +31,7 @@ function gehoerHier(an){if(!an){E.gehoer='';sichere();zeigSysteme();ohrPflege();
 zuerst(/^(?:(?:versteh|hör)e? mich (?:bitte |ab jetzt |künftig )*nur (?:noch )?(?:auf diesem gerät|hier|lokal)|(?:nutz|nimm|lade?)e? (?:bitte )?(?:dein|das) eigenes? gehör)(?: bitte)?$/i,()=>gehoerHier(true));
 zuerst(/^(?:nutz|nimm)e? (?:bitte |wieder )*(?:die|das) (?:erkennung|gehör) des browsers$/i,()=>gehoerHier(false));
 /* Einstellungen, die per Stimme geändert wurden, auch in den Feldern zeigen */
-const felderNach=()=>{for(const k of FELDER){const e=$('e-'+k);if(document.activeElement===e)continue;e.value=E[k]}$('e-rufwort').checked=E.rufwort;$('ruffeld').hidden=!erkennung()||MOBIL||diktatLauf()};
+const felderNach=()=>{for(const k of FELDER){const e=$('e-'+k);if(document.activeElement===e)continue;e.value=E[k]}$('e-rufwort').checked=E.rufwort;$('ruffeld').hidden=OHRAPP||!erkennung()||MOBIL||diktatLauf()};
 einstNeu=()=>{stimmZeig();felderNach();zeigAlles()};
 new MutationObserver(()=>{if(offenT())felderNach()}).observe(document.body,{attributes:true,attributeFilter:['data-b','data-w']});
 

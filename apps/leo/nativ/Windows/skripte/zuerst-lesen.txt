@@ -18,6 +18,9 @@ womit es denken soll (Claude anmelden, Kalender, Kontakte) und was es am PC darf
 jederzeit, ändern kannst du alles später in den Einstellungen. Stimme, Gehör und „Hey Leo“ liegen bei und arbeiten auf dem PC.
 L.E.O. lädt nichts von selbst nach.
 
+Zum Hochfahren spielt L.E.O. immer „Back in Black“. Die Datei sucht es selbst auf dem PC, im Zweifel in den Ordner „Musik“ legen.
+Gekaufte Lieder mit Kopierschutz gehen nicht.
+
 Dich stumm schalten: auf „Stumm“ klicken oder aus jedem Programm heraus Strg + Alt + Umschalt + Leertaste. L.E.O. hört dann nichts mehr, bis
 du es aufhebst. „Stumm“ steht auch im Infobereich neben der Uhr. L.E.O. selbst redet weiter, „Stopp“ unterbricht ihn.
 

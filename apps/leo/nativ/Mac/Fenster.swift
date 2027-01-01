@@ -36,6 +36,8 @@ final class Fenster: NSObject, NSWindowDelegate {
 
     private let huelle: Huelle
     private weak var seite: Seite?
+    /// Solange der Mac startet, läuft die Seite dort. Danach gehört sie diesen Fenstern.
+    private weak var start: Startbild?
     private(set) var platz = Merker.text("platz").flatMap(Platz.init(gemerkt:)) ?? Platz()
     /// Der Bildschirm, auf dem die kleine Form liegt, solange sie nicht zu Besuch ist.
     /// Wohin der Nutzer die kleine Form gezogen hat. Beim nächsten Start ist sie wieder links.
@@ -110,24 +112,36 @@ final class Fenster: NSObject, NSWindowDelegate {
         }
     }
 
-    func nimm(_ s: Seite, _ f: Form) {
+    func nimm(_ s: Seite, _ f: Form, start b: Startbild? = nil) {
         seite = s
+        start = b
         farbe = s.ansicht.observe(\.themeColor, options: [.initial, .new]) { [weak self] a, _ in MainActor.assumeIsolated { self?.passeAn(a.themeColor) } }
         form = f
         versteckt = f == .klein && !bleibt
-        wechsle()
+        if let b { b.uebergib = { [weak self] in self?.uebernimm($0) }; b.nimm(s) } else { wechsle() }
         s.beiLeben = { [weak self] in
+            self?.start?.lebenszeichen()
             guard let self, self.form == .klein else { return }
             self.huelle.melde("fenster.form", ["form": "klein"])
             self.sageLage()
         }
     }
 
+    /// Das Startbild geht, die Seite zieht hierher um.
+    private func uebernimm(_ f: Form) {
+        start = nil
+        form = f
+        versteckt = f == .klein && !bleibt
+        if f == .klein { huelle.melde("fenster.form", ["form": "klein"]) } else { gross.nachLinks() }
+        wechsle()
+        beiWechsel()
+    }
+
     // MARK: Auf Zuruf
 
     /// „Hey Leo“, Tastenkürzel oder Menüleiste. Ist die Seite schon vor Augen, bleibt alles, wie es ist.
     func rufe() {
-        guard let s = NSScreen.linker else { return }
+        guard start == nil, let s = NSScreen.linker else { return }
         if let b = besuch {
             besuch?.auftritt.ruf(Date())
             huelle.melde("fenster.besuch")
@@ -146,6 +160,7 @@ final class Fenster: NSObject, NSWindowDelegate {
     func meldeSich() { if besuch == nil, form == .klein, versteckt, let s = NSScreen.linker { besuche(.weg, s) } }
 
     private func arbeite(_ an: Bool) {
+        if let b = start { b.schluss(.gross, sofort: true) }
         if !an { if let b = besuch, b.arbeit, !b.geht { geh() }; return }
         // Auch wenn er auf einem anderen Bildschirm arbeitet, bleibt er links. Dort sieht man nur seinen Zeiger.
         guard let s = NSScreen.linker else { return }
@@ -251,6 +266,7 @@ final class Fenster: NSObject, NSWindowDelegate {
 
     /// Von der App aus: Menüleiste, Schließknopf, Dock. Die Seite erfährt es und zeichnet sich passend.
     func zeige(_ f: Form) {
+        if let b = start { return b.schluss(f) }
         let neu = f != form
         // Wer nur zu Besuch in der Ecke war, macht nichts auf: Dann läuft das Gespräch schon.
         let auf = f == .gross && besuch == nil && (neu || !(gross.isVisible || gross.isMiniaturized))
@@ -276,6 +292,7 @@ final class Fenster: NSObject, NSWindowDelegate {
     /// Die kleine Form auf ausdrücklichen Wunsch: Sie bleibt liegen.
     func zeigeKleinUndBleib() { merkeBleibt(true); zeige(.klein) }
     func verstecke() {
+        if let b = start { merkeBleibt(false); return b.schluss(.klein) }
         merkeBleibt(false)
         if form == .gross { zeige(.klein) }
         endeBesuch()
@@ -296,11 +313,12 @@ final class Fenster: NSObject, NSWindowDelegate {
     private func merkeBleibt(_ b: Bool) { bleibt = b; Merker.setze("klein.bleibt", b) }
 
     /// Sieht der Nutzer die Seite gerade wirklich?
-    var wirdGesehen: Bool { form == .gross && gross.isKeyWindow && gross.occlusionState.contains(.visible) }
+    var wirdGesehen: Bool { start != nil || form == .gross && gross.isKeyWindow && gross.occlusionState.contains(.visible) }
 
     /// Die Seite bittet um eine Form: ein Knopf darin, „mach dich groß“, oder etwas, das nur im großen Fenster Platz hat.
     private func bitte(_ f: Form, blase b: Bool) {
         blase = f == .klein && b
+        if let b = start { if f == .klein { merkeBleibt(true); b.schluss(f) }; return }
         if f == form {
             // Zu Besuch ist das Fenster von Anfang an groß genug.
             if f == .klein, besuch == nil, !versteckt { lege() }

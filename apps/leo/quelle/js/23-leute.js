@@ -188,6 +188,8 @@ function schreibe2(t,klar=new Map()){let m=t.match(new RegExp(`^(${VERBP})\\s+(.
  let x=x1.replace(/^(?:bescheid|folgendes|mit)[,:\s]+/i,'').replace(/\s+(?:mit|bescheid)$/i,'').trim();if(/^(?:bescheid|bitte|was|etwas|eine nachricht|nachricht)$/i.test(x))x='';
  const l=L.leute;if(!l.length)return`Von ${aufzaehl(L.gruppe.alle)} habe ich keine Nummer.`;const kurzT=KURZTEXT.some(k=>k[0].test(x));
  if(/^(?:eine?n?|was|etwas|ein paar)\s+(?:\S+\s+){0,3}(?:entschuldigung|glückwunsch\w*|geburtstags\w+|absage|zusage|nettes|liebes|schönes|witziges|lustiges|witz\w*|gedicht|einladung|antwort|spruch|sprüche|reim|limerick|kompliment\w*|geschichte|gruß|grüße|gute[- ]?nacht\w*|worte?)(?![\wäöüß])/i.test(x))return null;
+ /* „Schreib Lena eine Mail: …“ meint die Mail. „… eine Mail, dass“ kennen die Mailsätze selbst, „… eine Mail wegen“ formuliert Claude. */
+ const em=!weg&&l.length<2&&!wann&&x.match(EINEMAIL);if(em){const n=l[0].name;if(!em[2])return fragText(`Was soll ich ${n} schreiben?`,t=>mailAn(n,wortlaut(t,n)));return/^:/.test(em[1])?mailAn(n,em[2]):undefined}
  if(nurMail(weg,l.length<2?l[0]:null))return NACHRICHTNEIN();
  if(l.length<2&&!wann&&!L.gruppe&&weg!=='mail'&&!kurzT&&!mein&&!eigen&&!/^ob\s/i.test(x))return;/* ohne Wortlaut formuliert Claude */
  if(weg==='mail'&&l.length<2&&!wann)return x?mailAn(l[0].name,x):undefined;

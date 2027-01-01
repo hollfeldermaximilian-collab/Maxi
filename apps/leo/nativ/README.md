@@ -43,12 +43,16 @@ Das ist je Fassung einmal nötig. Auch nach Mikrofon, Bildschirm und Bedienungsh
 ## Mac einrichten
 
 1. `nativ/fertig/Leo.app` in den Ordner Programme ziehen und öffnen. Von dort startet L.E.O. mit dem Mac; abschalten lässt sich das in der Menüleiste.
-2. L.E.O. fragt nach dem Mikrofon, womit es denken soll und nach einem Lied zum Hochfahren. Jede Frage lässt sich überspringen. Kalender, Kontakte und Mitteilungen kommen erst dran, wenn sie gebraucht werden, oder in den Einstellungen unter „Weitere Erlaubnisse“.
+2. Der Start hat vier Schritte: Über Sie (Name, Alter, Standort, Land), Ihr Alltag, Denken und Dienste (Claude, Kalender, Kontakte), Mitarbeiten (Mikrofon, Bildschirmaufnahme, Bedienungshilfen, Mitteilungen). Die ersten beiden sind Pflicht, der Rest geht auch später unter „Verbindungen und Erlaubnisse“.
 3. Zum Denken nimmt L.E.O. das Claude Code, das auf dem Mac angemeldet ist, oder einen eigenen API-Schlüssel. Der Schlüssel liegt im Schlüsselbund.
 4. Den Bildschirm sieht L.E.O. nur auf Befehl. macOS fragt beim ersten Mal nach der Bildschirmaufnahme.
 5. Fenster anordnen und den Bildschirm bedienen brauchen die Bedienungshilfen, Dateien ordnen den Zugriff auf Schreibtisch, Dokumente oder Downloads. Beides fragt macOS beim ersten Befehl.
 
 **Auf „Hey Leo“** erscheint das Hologramm in einer Ecke, auf dem Schirm mit dem Mauszeiger, und verschwindet nach dem Gespräch wieder. Vorgabe ist unten rechts; ändern lässt es sich in den Einstellungen oder durch Verschieben. War das große Fenster schon vorn, bleibt es.
+
+**Startet der Mac**, wird nach der Anmeldung jeder Bildschirm schwarz, und L.E.O. fährt darin hoch. Danach gleitet das Bild weg, und er steht im großen Fenster. Esc oder ein Klick überspringt; hängt etwas, verschwindet es nach wenigen Sekunden von selbst. „Startbild aus“ schaltet es ab. Apples Startbild mit dem Logo und die Kennworteingabe davor kann kein Programm ersetzen.
+
+**Lebendiger Hintergrund:** Hinter den Symbolen läuft auf dem linken Bildschirm L.E.O. selbst, auf jedem weiteren ein eigenes Motiv, dazu Uhr, Wetter, Termine, Prozessor, Speicher, Netz und Musik. Er ist von Anfang an da, „Hintergrund aus“, der Schalter in den Einstellungen oder die Menüleiste beenden ihn. Ihr eigenes Hintergrundbild bleibt unverändert darunter. Anklickbar sind dort nur die Knöpfe der Musik, alles andere gehört wie immer dem Schreibtisch. Verdeckt, gesperrt oder im Stromsparmodus hält er an, auf Akku zeichnet er halb so oft.
 
 **Programme und Dateien**, nur auf Befehl: „Öffne Safari“, „Schließ Safari“, „Safari nach links“, „Was ist in der Zwischenablage?“, „Räum die Downloads auf“. Beim Ordnen zeigt L.E.O. erst, was wohin käme, und wartet auf ein Ja. „Mach das rückgängig“ legt die Dateien zurück; geht das bei einer nicht, sagt L.E.O. es. L.E.O. löscht nie; höchstens legt es etwas nach einem Ja in den Papierkorb.
 
@@ -65,7 +69,7 @@ Das ist je Fassung einmal nötig. Auch nach Mikrofon, Bildschirm und Bedienungsh
 
 **Anrufen** geht über FaceTime oder, mit einem iPhone als Leitung, über das Telefonnetz. Dafür muss das iPhone Anrufe auf anderen Geräten erlauben. Den letzten Klick auf „Anrufen“ macht L.E.O. nur mit den Bedienungshilfen, bei Notrufen nie.
 
-**Auftaktlied:** L.E.O. behält die ersten 20 Sekunden der gewählten Datei als eigene Kopie auf dem Gerät. Ohne Lied fährt L.E.O. still hoch.
+**Auftaktlied:** Immer dasselbe Lied. L.E.O. sucht es in der Musik auf dem Mac und behält die ersten 20 Sekunden als eigene Kopie auf dem Gerät. Ist es nicht da, fährt L.E.O. still hoch.
 
 ## Hören
 
@@ -90,4 +94,5 @@ Prüfungen bei jedem Push: Logik unter Linux, die App auf einem Mac von GitHub, 
 
 - Erscheinen über einem Programm im Vollbild, Fenster anordnen und Dateien ordnen mit den echten Freigaben.
 - den Bildschirm bedienen, also echte Klicks und Tasten in fremden Programmen, die Liste der Elemente, das Anhalten durch Maus und Esc, der Rahmen, der Lichtpunkt, das Zeigen und mehrere Bildschirme. Geprüft ist nur die Logik dahinter.
+- das Startbild nach einer echten Anmeldung, der Hintergrund auf mehreren Bildschirmen, beim Wechsel der Spaces, nach dem Ruhezustand und neben Widgets.
 - echte Anrufe und Nachrichten, das Mikrofon im Raum.

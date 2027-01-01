@@ -16,6 +16,9 @@ womit es denken soll (Claude anmelden, Kalender, Kontakte) und was es am Mac dar
 jederzeit, ändern kannst du alles später in den Einstellungen. Die Stimme und „Hey Leo“ liegen bei, zum Verstehen nimmt es die
 Spracherkennung des Macs. L.E.O. lädt nichts von selbst nach.
 
+Zum Hochfahren spielt L.E.O. immer „Back in Black“. Die Datei sucht es selbst auf dem Mac, im Zweifel in den Ordner „Musik“ legen.
+Liegt sie in „Downloads“, fragt macOS einmal nach der Erlaubnis. Gekaufte Lieder mit Kopierschutz gehen nicht.
+
 Dich stumm schalten: auf „Stumm“ klicken oder aus jedem Programm heraus Wahl + Umschalt + Leertaste. L.E.O. hört dann nichts mehr, bis du es
 aufhebst. „Stumm“ steht auch in der Menüleiste. L.E.O. selbst redet weiter, „Stopp“ unterbricht ihn.
 
