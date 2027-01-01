@@ -44,7 +44,7 @@ final class Menueleiste: NSObject, NSMenuDelegate {
         }
     }
 
-    /// Das L.E.O.-Zeichen in klein: drei Bögen mit dem L. Hört er zu, stehen dort Ausschläge, stumm ist es durchgestrichen, ohne Mikrofon bleiben nur die Bögen.
+    /// Das L.E.O.-Zeichen in klein: drei Bögen mit dem L. Hört er zu, stehen dort Ausschläge, stumm sind die Bögen durchgestrichen, ohne Mikrofon bleiben nur die Bögen.
     static func bild(_ z: Zeichen) -> NSImage {
         let b = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
             NSColor.black.set()
@@ -59,7 +59,7 @@ final class Menueleiste: NSObject, NSMenuDelegate {
             if z == .hoert {
                 for (x, h) in [(6.2, 3.0), (9.0, 6.4), (11.8, 3.0)] { innen.move(to: NSPoint(x: x, y: 9 - h / 2)); innen.line(to: NSPoint(x: x, y: 9 + h / 2)) }
                 innen.lineCapStyle = .round
-            } else if z != .zu {
+            } else if z == .bereit {
                 innen.move(to: NSPoint(x: 7.6, y: 12.4))
                 innen.line(to: NSPoint(x: 7.6, y: 6.2))
                 innen.line(to: NSPoint(x: 11.6, y: 6.2))
