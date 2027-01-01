@@ -47,6 +47,9 @@ Grundsätze:
 | 23-leute | Anrufen und Schreiben: Personen, Wege, Reihen, Gruppen, Vorlagen, Zeitpunkt, Firmennummern |
 | 24-alltag | Alltagshilfen: Parkplatz, Erinnern im Takt, Küche, Vorrat, Teilen, Sonne, Zeitumstellung |
 | 25-steuern | Bildschirm bedienen: `STEUER.uebernimm(auftrag)`, Klicken, Tippen, Scrollen auf Wort, Schleife mit höchstens 25 Schritten, Mitreden, Belege. `MODUS` sagt, was er am Bildschirm gerade tut |
+| 24-recht | `RECHT`: fehlt Bedienungshilfen oder Bildschirmaufnahme, sagt er es einmal, öffnet die Seite, merkt, wenn der Schalter an ist, und macht mit dem Auftrag weiter, auch über einen Neustart der App hinweg |
+| 62-werk | `WERK`: eigener Arbeitsvorgang für Dateien, Ordner und Befehle, mit dem installierten Claude Code oder über die Handgriffe der App (`werk.*`) |
+| 63-mitarbeiten | `MITARBEIT`: deutet ganze Alltagssätze und nimmt den schnellsten sicheren Weg: Adresse, Programm, Taste, Systemaufruf, sonst die Bedienschleife oder den Arbeitsvorgang |
 | 27-seite | die eine Seite: Chat, Kalender, Heute wichtig, Ton, Mitteilungen, Uhr |
 | 30-regie | das stehende Hologramm verändern: Röntgen, Schnitt, Zerlegen, Teile färben, Material, Stile, Lupe, Licht, Einfrieren, Schritt zurück, Regal, Museum, Mini. `REGIE.befehl/hand/lage` |
 | 31 bis 39 | je eine Fähigkeit nach dem Baukasten unten |
@@ -248,6 +251,12 @@ Die Regeln stehen doppelt, damit keine Seite allein entscheidet: `Steuern.pruefe
 - Zurücknehmen geht nur, wenn dort noch steht, was er hinterlassen hat. Gesendetes und Gelöschtes nimmt er nicht zurück und sagt das.
 - Abläufe merken sich Programm, Art und Namen der Elemente, nie Bildpunkte. Beim Wiederholen gelten alle Bremsen neu.
 
+## Mitarbeiten
+Ein Auftrag an den Rechner führt zum Handeln, nicht zu einer Erklärung. Reihenfolge: schneller Weg (`63-mitarbeiten`), sonst Bedienschleife (`STEUER.uebernimm`) für alles mit Hinsehen, `WERK.auftrag` für Dateien und Befehle. Frei Formuliertes entscheidet Claude mit `bildschirm_bedienen` und `am_rechner_arbeiten`; beide sind in den Apps immer dabei, und `amGeraet(t)` hält solche Sätze von der Websuche fern. „… auf meinem Bildschirm“ heißt immer: dort tun.
+- **Erlaubnisse.** `RECHT.stand()` → `{bedienung, bildschirm}`, je `erlaubt`, `offen`, `abgelehnt`, `veraltet` (Schalter steht noch für eine frühere Signatur) oder `neustart`. Für die Einrichtung: `RECHT.warteAuf(['bedienung','bildschirm'],{sag})` öffnet nacheinander die Seiten und wartet stumm, Ergebnis `erlaubt`, `neustart`, `aus` oder `zeit`. `RECHT.hole(arten,{auftrag,weiter})` dasselbe mit Satz und anschließendem Auftrag. Der Auftrag liegt höchstens zehn Minuten in `ion.fortsetzen`, nie mit Geheimem; nach dem Neustart wird er neu gestellt, ein früheres Ja gilt nicht mehr.
+- **Arbeitsvorgang.** Einmal ein Ja für den Benutzerordner (`E.werk`), widerrufbar mit „Arbeite nicht mehr in meinen Dateien“. Die Grenzen zieht die App vor jedem Schritt (`Werkregel`, gleiche Prüffälle für Swift und C# in `Kern/Tests/werkregel.json`): nur der Benutzerordner, nie Kennwörter, Schlüssel und Schlüsselbund, nie als Verwalter, Gelöschtes in den Papierkorb, Befehle mit Wirkung erst nach Ja. Was Claude Code fragt, kommt als Ereignis `werk.neu` und läuft über L.E.O.s Freigaben. Kein eigener Schlüssel, kein Zusatzdienst: Es arbeitet das Konto, mit dem Claude Code angemeldet ist. Ohne Claude Code dieselbe Schleife über `werk.tu`, dann ohne Befehle.
+- Prüfung: `node test/mitarbeiten.js <Teil>`, Teile stehen oben in der Datei. `NUR=Wortlaut` prüft einzelne Sätze.
+
 ## Hülle
 
 `huelle` ist im Browser `null`, sonst `{art:'mac'|'windows', kann:Set, tu(name,args), an(name,f)}`. `tu` liefert ein Versprechen; Fehler tragen `code`: nicht_erlaubt, nicht_da, abgebrochen, fehler. Vor jedem Aufruf `kannHuelle(name)` prüfen. Zeiten sind ISO mit Zeitzone.
@@ -312,6 +321,16 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | besitzer.stand, besitzer.pruefen | `{grund?}` | `{da, art}` und `{ok, art}`; Touch ID oder Kennwort am Mac, Windows Hello am PC. Nicht erkannt oder abgebrochen heißt `ok:false`, nie Fehler |
 | zwischenablage.lesen, .schreiben (Mac) | `{text?}` | `{text}` |
 | steuern.stand (Mac) | | `{bedienung, bildschirm, laeuft, fehlt?}`, `fehlt` ist der fertige Satz mit dem Ort der Freigabe |
+| recht.stand | | `{bedienung, bildschirm}`, frisch gemessen: `erlaubt`, `offen`, `abgelehnt`, auf dem Mac auch `veraltet`, `neustart` |
+| recht.neu, app.neustart (nur Mac) | `{art}` | entfernt den veralteten Eintrag; startet die App neu |
+| werk.stand | | `{claude}`: ob Claude Code da ist |
+| werk.beginne | `{id, auftrag, regeln, streng, netz}` | Ereignis `werk.neu {id, art}` mit `schritt {text}`, `sagt {text}`, `frage {frage, was, worum}`, `werkzeug {frage, name, eingabe}`, `ende {text, fehler?, geaendert:[{pfad, art}]}` |
+| werk.antwort | `{frage, ja, text?}` | |
+| werk.dazu | `{text}` | `{angekommen}` |
+| werk.halt, werk.zurueck | | nach `halt` kommt kein `ende`; `{getan, geblieben}` |
+| werk.tu | `{id, auftrag, name, eingabe, streng}` | `{antwort, satz}`; `name`: liste, lies, schreibe, verschiebe, kopiere, papierkorb, ordner_anlegen. Leerer `satz`: nichts geändert |
+| system.aussehen | `{dunkel?}` | `{dunkel}` |
+| bildschirm.foto | | `{name, pfad}`, PNG auf dem Schreibtisch |
 | steuern.vorab (Mac) | `{programm?}` | `{voraus, programm?}`, holt ein laufendes Programm nach vorn und liest seine Liste schon; kein Bild, kein Klick |
 | steuern.sehen (Mac) | `{sitzung?, neu?, bild?, kante?}`, `kante` ist die längste Seite des Bildes, 640 bis 1568 | `neu:true` beginnt eine Übernahme. `{sitzung, blick, programm, titel, adresse?, breite, hoehe, elemente:[{nr,rolle,name,wert?,x,y,b,h,geheim?,aus?,fokus?}], bild?}`, x und y sind die Mitte in Bildpunkten. Bei Bank- und Kennwortprogrammen nur `{sitzung, programm, gesperrt:'Satz'}` |
 | steuern.tu (Mac) | `{sitzung, blick, tun, …, tempo?, ja?}`, `blick` aus dem letzten `steuern.sehen`, `tempo` bedächtig, ausgewogen oder schnell; genau eine Handlung: `klick`, `doppelklick`, `rechtsklick` (`nr` oder `x`,`y`), `ziehen` (dazu `nachNr` oder `nachX`,`nachY`), `scrollen {richtung, menge?}`, `tippen {text, nr?, ersetzen?, zurueck?, halb?}` (`zurueck`: dieser Text muss unmittelbar vor der Schreibmarke stehen und wird vorher gelöscht, sonst `nicht_da`; `halb`: greift der Nutzer mitten im Tippen ein, kommt `{stand:'halb', getippt}` statt `pausiert`, sonst dazu `getippt` und, wo das Programm es verrät, `steht`), `taste {taste}`, `programm {name}`, `warten {sekunden}` | `{stand:'getan', programm, titel}` oder `{stand:'frage', was}`: nicht ausgeführt, erst nach einem Ja des Nutzers mit `ja:was`. Fehler `pausiert`: Der Nutzer ist gerade selbst dran; `nicht_da`: Das Bild ist veraltet, das Fenster gewechselt oder das Element fort |

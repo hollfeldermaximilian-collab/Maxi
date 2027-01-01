@@ -147,7 +147,7 @@ const T = {
   },
   async werkzeug() {
     await neu(); await p.evaluate(() => { self.werkzeug = ['bildschirm_bedienen', { auftrag: 'Bluetooth einschalten' }] }); await plan([{ tun: 'klick', nr: 1 }, { tun: 'fertig', satz: 'Bluetooth ist an.' }], "()=>{mac.titel='Bluetooth'}"); let t = await sag('Mach das bitte für mich'); ok('„Mach das für mich“ läuft über das Gespräch', (await getan()).length === 1 && /Bluetooth ist an/.test(t), t); ok('mit dem Wortlaut des Nutzers', /Sein Wortlaut: „Mach das bitte für mich“/.test((await bitten())[0]), (await bitten())[0]?.slice(0, 500));
-    await plan([{ tun: 'fertig', satz: 'Fertig.' }]); t = await sag('Warum ist der Himmel eigentlich blau und das Meer auch?'); ok('ohne Befehl des Nutzers nur nach einem Ja', !(await bitten()).length && /übernehmen\? Vorhaben: Bluetooth/.test(t), t); await sag('Nein'); await p.evaluate(() => { self.werkzeug = ['bildschirm_bedienen', { auftrag: 'Kopfhörer kaufen' }] }); t = await sag('Mach das für mich'); ok('auch hier kein Kauf', !(await getan()).length && /Geld gebe ich nie aus/.test(t), t);
+    await plan([{ tun: 'fertig', satz: 'Fertig.' }]); t = await sag('Warum ist der Himmel eigentlich blau und das Meer auch?'); ok('ohne Befehl des Nutzers nur nach einem Ja', !(await bitten()).length && /übernehmen\? Vorhaben: Bluetooth/.test(t), t); await sag('Nein'); await p.evaluate(() => { self.werkzeug = ['bildschirm_bedienen', { auftrag: 'Kopfhörer kaufen' }] }); t = await sag('Kümmer dich in dem Fenster da um die Kopfhörer'); ok('auch hier kein Kauf', !(await getan()).length && /Geld gebe ich nie aus/.test(t), t);
     ok('in der App dabei', await p.evaluate(() => __ion.werkzeuge().some(w => w.name === 'bildschirm_bedienen')))
   }
 };
