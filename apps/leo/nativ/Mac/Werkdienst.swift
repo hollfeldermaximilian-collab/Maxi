@@ -41,6 +41,8 @@ final class Werkdienst {
             l.vorgang.dazu(try a.pflicht("text", "was dazukommt"))
             return ["angekommen": true]
         }
+        // Was gerade läuft, läuft zu Ende. Danach wartet alles, bis es weitergeht.
+        h.biete("werk.pause") { [self] a in lauf?.vorgang.pause(a["an"].alsJa ?? true); return ["laeuft": .ja(lauf != nil)] }
         h.biete("werk.halt") { [self] _ in lauf?.vorgang.halt(); lauf = nil; return [:] }
         h.biete("werk.tu") { [self] a in
             let id = try a.pflicht("id", "die Kennung"), n = try a.pflicht("name", "welcher Handgriff"), l = lage(a), e = a["eingabe"], r = raum

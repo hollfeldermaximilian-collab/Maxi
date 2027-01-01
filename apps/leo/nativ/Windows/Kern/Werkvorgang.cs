@@ -31,7 +31,9 @@ public sealed class Werkvorgang((string Pfad, IReadOnlySet<string> Schalter) pro
     private Process? prozess;
     private string text = "";
     private string? regeldatei;
-    private bool tot;
+    private bool tot, ruht;
+    /// <summary>Schritte, die schon erlaubt sind und während der Pause warten. Beim Anhalten verfallen sie.</summary>
+    private readonly Queue<Action> spaeter = [];
 
     /// <summary>Was nie gelesen wird, sagt er auch Claude Code selbst. Die Prüfung vor jedem Werkzeug bleibt davon unabhängig.</summary>
     private static readonly string[] zu = ["~/.*", "~/.*/**", "~/Library/**", "~/AppData/**", "//**/.env", "//**/.env.*", "//**/*.pem", "//**/*.key", "//**/*.p12", "//**/*.pfx", "//**/*.kdbx", "//**/*.keychain*", "//**/id_rsa*", "//**/id_ed25519*", "//**/.ssh/**", "//**/.gnupg/**", "//**/.netrc", "//**/.npmrc", "//**/credentials*", "//**/secrets.*"];
@@ -85,7 +87,7 @@ public sealed class Werkvorgang((string Pfad, IReadOnlySet<string> Schalter) pro
         lock (schloss)
         {
             // Nachfragen darf dauern: Der Nutzer überlegt.
-            Wert vor = Wert.O(("matcher", Wert.Nichts), ("hookCallbackIds", Wert.L("vor")), ("timeout", 1800)), nach = Wert.O(("matcher", Wert.Nichts), ("hookCallbackIds", Wert.L("nach")));
+            Wert vor = Wert.O(("matcher", Wert.Nichts), ("hookCallbackIds", Wert.L("vor")), ("timeout", 86400)), nach = Wert.O(("matcher", Wert.Nichts), ("hookCallbackIds", Wert.L("nach")));
             Sage(Wert.O(("type", "control_request"), ("request_id", "anfang"), ("request", Wert.O(("subtype", "initialize"), ("sdkMcpServers", Wert.L("ion")), ("hooks", Wert.O(("PreToolUse", Wert.L(vor)), ("PostToolUse", Wert.L(nach))))))));
             Nutzer(auftrag.Text);
         }
@@ -95,6 +97,9 @@ public sealed class Werkvorgang((string Pfad, IReadOnlySet<string> Schalter) pro
     public void Dazu(string t) { lock (schloss) Nutzer(t); }
     public void Antworte(string id, bool ja, string dazu = "") { lock (schloss) if (wartet.Remove(id, out var f)) f(ja, dazu); }
     public void Halt() { lock (schloss) Schluss(Lauffehler.Abgebrochen); }
+    /// <summary>Pause: Was gerade läuft, läuft zu Ende, danach geschieht nichts mehr, bis es weitergeht.</summary>
+    public void Pause(bool an) { lock (schloss) { ruht = an; while (!ruht && !tot && spaeter.TryDequeue(out var f)) f(); } }
+    private void Sobald(Action f) { if (ruht) spaeter.Enqueue(f); else f(); }
 
     private void Nutzer(string t) => Sage(Wert.O(("type", "user"), ("message", Wert.O(("role", "user"), ("content", Wert.L(Wert.O(("type", "text"), ("text", t)))))), ("parent_tool_use_id", Wert.Nichts), ("session_id", "default")));
     private void Sage(Wert w)
@@ -110,6 +115,7 @@ public sealed class Werkvorgang((string Pfad, IReadOnlySet<string> Schalter) pro
         if (tot) return;
         tot = true;
         wartet.Clear();
+        spaeter.Clear();
         try { if (prozess is { HasExited: false } p) p.Kill(true); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException or NotSupportedException) { }
         try { prozess?.StandardInput.Close(); } catch (Exception e) when (e is IOException or InvalidOperationException) { }
         LoescheRegeln();
@@ -162,7 +168,8 @@ public sealed class Werkvorgang((string Pfad, IReadOnlySet<string> Schalter) pro
                 break;
             case "can_use_tool":
                 // Geprüft ist es da schon; ohne diese Prüfung geht nichts.
-                Erwidere(anfrage, gefragt.Contains(r["tool_use_id"].Text ?? "") ? Wert.O(("behavior", "allow"), ("updatedInput", r["input"])) : Wert.O(("behavior", "deny"), ("message", "Nicht erlaubt.")));
+                var antwort = gefragt.Contains(r["tool_use_id"].Text ?? "") ? Wert.O(("behavior", "allow"), ("updatedInput", r["input"])) : Wert.O(("behavior", "deny"), ("message", "Nicht erlaubt."));
+                Sobald(() => Erwidere(anfrage, antwort));
                 break;
             case "mcp_message": Mcp(anfrage, r["message"]); break;
             default: Erwidere(anfrage, Wert.Leer); break;
@@ -174,7 +181,8 @@ public sealed class Werkvorgang((string Pfad, IReadOnlySet<string> Schalter) pro
     private void Vor(Wert anfrage, string name, Wert e, Wert cwd, string id)
     {
         void urteil(bool ja, string grund = "") => Erwidere(anfrage, Wert.O(("hookSpecificOutput", Wert.O(("hookEventName", "PreToolUse"), ("permissionDecision", ja ? "allow" : "deny"), ("permissionDecisionReason", grund)))));
-        void los()
+        void los() => Sobald(fort);
+        void fort()
         {
             if (Pfad(name, e, cwd) is { } p) try { raum.Vorher(p); } catch (Exception f) { urteil(false, LeoFehler.Aus(f).Satz); return; }
             if (Satz(name, e) is { } s) melde(new Ereignis.Schritt(s));
@@ -233,10 +241,11 @@ public sealed class Werkvorgang((string Pfad, IReadOnlySet<string> Schalter) pro
                 {
                     if (name == "oeffne" && e["was"].Wort is { } w && (w[0] is '/' or '~' or '\\' || Path.IsPathRooted(w)) && Werkregel.Verboten(w, auftrag.Lage, false) is { } n) { antwort(n, true); return; }
                     wartet[ruf] = (ja, t) => antwort(t, !ja);
-                    melde(new Ereignis.Werkzeug(ruf, name, e));
+                    Sobald(() => melde(new Ereignis.Werkzeug(ruf, name, e)));
                     return;
                 }
-                void tu()
+                void tu() => Sobald(fort);
+                void fort()
                 {
                     try { var (a, s) = raum.Tu(name, e, auftrag.Lage); if (s.Length > 0) melde(new Ereignis.Schritt(s)); antwort(a); }
                     catch (Exception f) { antwort(LeoFehler.Aus(f).Satz, true); }

@@ -124,7 +124,7 @@ internal static class Selbsttest
 
         // ---- Brücke
         string[] kann = [.. ((await js("return [...__ionHuelle.kann]")).Elemente ?? []).Select(w => w.Text ?? "")];
-        string[] soll = ["werk.antwort", "werk.beginne", "werk.dazu", "werk.halt", "werk.stand", "werk.tu", "werk.zurueck", "system.aussehen", "bildschirm.foto", "recht.stand", "datei.auswahl", "datei.doppelte", "datei.drucken", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.alles", "ablage.lies", "ablage.loesche", "ablage.setze", "ablage.uebernimm", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.sichern", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "fenster.zieh", "freigabe.frage", "freigabe.oeffne", "freigabe.stand", "hintergrund",
+        string[] soll = ["werk.antwort", "werk.beginne", "werk.dazu", "werk.halt", "werk.pause", "werk.stand", "werk.tu", "werk.zurueck", "system.aussehen", "bildschirm.foto", "recht.stand", "datei.auswahl", "datei.doppelte", "datei.drucken", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.alles", "ablage.lies", "ablage.loesche", "ablage.setze", "ablage.uebernimm", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.sichern", "datei.suchen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "fenster.zieh", "freigabe.frage", "freigabe.oeffne", "freigabe.stand", "hintergrund",
             "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "kalender.lesen", "kalender.stand", "kalender.trennen", "kalender.verbinden", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.anhang", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mail.stand", "mail.trennen", "mail.verbinden", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.abschrift", "ohr.modus", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ordner.wache", "ort.lesen", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "rechner.stand", "start.fertig", "start.setze", "start.spielt", "start.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab",
             "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck",
             "stimme.sprich", "system.helligkeit", "system.lautstaerke", "system.stand", "takt.warte", "telefon.anrufen", "ton.geraete", "ton.regle", "ton.programme", "ton.waehle", "verstand.kosten", "verstand.senden", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben", "konto.halt", "konto.ruf", "konto.stand", "profil.oeffnen"];
@@ -560,7 +560,10 @@ internal static class Selbsttest
         var knopf = new Button { Text = "Prüfen", Bounds = new(120, 20, 140, 40) };
         var feld = new TextBox { Bounds = new(30, 90, 320, 30), AccessibleName = "Eingabe" };
         knopf.Click += (_, _) => zahl++;
-        p.Controls.AddRange([knopf, feld]);
+        // Ein Kennwortfeld und ein erfundener Schlüssel: beides darf auf keinem Bild und in keiner Liste stehen.
+        var wort = new TextBox { Bounds = new(30, 126, 150, 30), AccessibleName = "Zugang", UseSystemPasswordChar = true, Text = "falsch123" };
+        var zettel = new Label { Bounds = new(190, 130, 180, 20), Text = "sk-test-AAAAAAAAAAAAAAAAAAAA" };
+        p.Controls.AddRange([knopf, feld, wort, zettel]);
         p.Show();
         await Fremdes.NachVorn(p.Handle);
         await Task.Delay(500);
@@ -568,6 +571,19 @@ internal static class Selbsttest
         var flaeche = new Feld(p.Left, p.Top, p.Width, p.Height);
         var fund = await Task.Run(() => Abtaster.Lies(p.Handle, flaeche));
         Punkt("Fenster lassen sich ablesen", fund.Teile.Any(t => t.Teil is { Rolle: Steuern.Rolle.Knopf, Name: "Prüfen" }) && fund.Teile.Any(t => t.Teil is { Rolle: Steuern.Rolle.Feld, Name: "Eingabe" }), string.Join(", ", fund.Teile.Select(t => t.Teil.Rolle + " " + t.Teil.Name)));
+        var flecken = await Task.Run(() => Abtaster.Flecken(fund.Geheim));
+        bool schwarz(Control c) { var m = c.RectangleToScreen(c.ClientRectangle); return flecken.Exists(x => x.X <= m.X + m.Width / 2 && x.Rechts >= m.X + m.Width / 2 && x.Y <= m.Y + m.Height / 2 && x.Unten >= m.Y + m.Height / 2); }
+        Punkt("Kennwortfeld und Schlüssel werden auf Bildern schwarz", schwarz(wort) && schwarz(zettel) && !schwarz(knopf) && !schwarz(feld), string.Join(", ", flecken));
+        Punkt("und ihr Text geht nicht hinaus", !fund.Teile.Any(t => (t.Teil.Name + t.Teil.Wert).Contains("falsch123") || t.Teil.Name.Contains("sk-test")) && fund.Teile.Any(t => t.Teil is { Verdeckt: true, Name: Geheimtext.Ersatz }));
+        using (var blatt = new Blatt())
+        {
+            using var b = new Bitmap(40, 40);
+            blatt.Lege(b, new(p.Left + 20, p.Top + 20), 1);
+            Ausweiche.Sieh([p.Bounds]);
+            var weg = blatt.Weicht;
+            Ausweiche.Sieh([]);
+            Punkt("Vor einer Abfrage von Windows tritt alles zurück", weg && !blatt.Weicht);
+        }
         var bemerkt = false;
         using var w = new Waechter(_ => bemerkt = true);
         // Sobald jemand anders vorn ist, hört die Hand auf.
@@ -671,7 +687,7 @@ internal static class Selbsttest
     {
         const string wen = "Prüfblatt";
         var datei = Path.Combine(ordner, wen + ".txt");
-        await File.WriteAllTextAsync(datei, string.Concat(Enumerable.Repeat("Prüfzeile für den Blickschutz\r\n", 60)));
+        await File.WriteAllTextAsync(datei, "Probe 4111 1111 1111 1111\r\n" + string.Concat(Enumerable.Repeat("Prüfzeile für den Blickschutz\r\n", 60)));
         // Sonst fragt er hier, ob er hinsehen darf, und niemand klickt. Gilt nur in den Einstellungen dieses Selbsttests.
         Orte.Merker.Setze("darf.bildschirm", true);
         using var p = Process.Start(new ProcessStartInfo("notepad.exe", $"\"{datei}\"") { UseShellExecute = true });
@@ -684,6 +700,9 @@ internal static class Selbsttest
             var name = Fremdes.Von(griff).Name;
             var allein = await l.Huelle.Tu("bildschirm.sehen", Wert.O(("programm", name)));
             Punkt("Ein einzelnes Fenster lässt sich ansehen", allein["bild"].Text is { Length: > 2000 } && allein["fenster"].Ja == true && allein["gesperrt"].Text is null, $"{name}: {allein["titel"].Text}, {allein["bild"].Text?.Length} Zeichen");
+            Punkt("Eine Kartennummer darauf ist schwarz", allein["geschwaerzt"].Zahl > 0, allein["geschwaerzt"].Json(), streng: false);
+            var nachTitel = await l.Huelle.Tu("bildschirm.sehen", Wert.O(("titel", "das Fenster mit dem " + wen)));
+            Punkt("Ein Fenster findet er auch am Titel", nachTitel["titel"].Text?.Contains(wen) == true, nachTitel["titel"].Text);
             Beleg("blick-fenster", allein);
             var offen = await l.Huelle.Tu("bildschirm.sehen", Wert.O(("schirm", "haupt")));
             var zu = await l.Huelle.Tu("blickschutz.setze", Wert.O(("programm", name), ("an", true)));

@@ -103,15 +103,23 @@ public enum Steuern {
 
     public struct Teil: Equatable, Sendable {
         public var nr: Int, rolle: Rolle, name: String, wert: String, rahmen: CGRect, geheim: Bool, aus: Bool, fokus: Bool
+        /// Im Namen oder Inhalt stand ein Schlüssel, eine Karten- oder Kontonummer. Der Text geht nicht hinaus, seine Fläche ist auf dem Bild schwarz.
+        public var verdeckt = false
+        /// Gehört zu dem Dialog, der gerade davor steht.
+        public var dialog = false
         public init(nr: Int = 0, _ rolle: Rolle, _ name: String, wert: String = "", rahmen: CGRect = .zero, geheim: Bool = false, aus: Bool = false, fokus: Bool = false) {
             let g = geheim || rolle == .kennwort || (rolle.feldartig && Steuern.geheimesFeld(name))
-            (self.nr, self.rolle, self.name, self.wert, self.rahmen, self.geheim, self.aus, self.fokus) = (nr, rolle, Steuern.kurz(name), g ? "" : Steuern.kurz(wert), rahmen, g, aus, fokus)
+            // Geprüft wird vor dem Kürzen, sonst bliebe ein halber Schlüssel stehen.
+            let n = Geheimtext.drin(name), w = !g && Geheimtext.drin(wert)
+            (self.nr, self.rolle, self.name, self.wert, self.rahmen, self.geheim, self.aus, self.fokus) = (nr, rolle, n ? Geheimtext.ersatz : Steuern.kurz(name), g || w ? "" : Steuern.kurz(wert), rahmen, g, aus, fokus)
+            verdeckt = n || w
         }
         /// So geht es an die Seite, die Lage in Bildpunkten des Fotos.
         public func alsWert(_ s: Schirmbild) -> Wert {
             let r = s.imBild(rahmen)
             return .aus(["nr": .zahl(Double(nr)), "rolle": .text(rolle.rawValue), "name": .text(name), "wert": wert.isEmpty ? nil : .text(wert), "x": .zahl(r.midX.rounded()), "y": .zahl(r.midY.rounded()),
-                         "b": .zahl(r.width.rounded()), "h": .zahl(r.height.rounded()), "geheim": geheim ? true : nil, "aus": aus ? true : nil, "fokus": fokus ? true : nil])
+                         "b": .zahl(r.width.rounded()), "h": .zahl(r.height.rounded()), "geheim": geheim ? true : nil, "verdeckt": verdeckt ? true : nil, "aus": aus ? true : nil, "fokus": fokus ? true : nil,
+                         "dialog": dialog ? true : nil, "draussen": s.zeigt(rahmen) ? nil : true])
         }
     }
 
@@ -281,6 +289,7 @@ public enum Steuern {
         }
         return false
     }
+    static func istIban(_ t: String) -> Bool { let k = Array(t.uppercased().filter { !$0.isWhitespace && $0 != "-" }); return k.count >= 15 && k.count <= 34 && iban(k) }
     private static func iban(_ k: [Character]) -> Bool {
         var r = 0
         for c in Array(k[4...]) + Array(k[..<4]) {
@@ -316,6 +325,9 @@ public enum Steuern {
         if let s = Blickschutz.eigener(kennung: kennung, programm: programm) { return s }
         return sperre.first { s in (!k.isEmpty && s.1.contains { k.hasPrefix($0.lowercased()) }) || (!w.isEmpty && w.count < 4 && !Set(w).isDisjoint(with: s.2)) }?.0
     }
+
+    /// Fragt hier das System selbst: Kennwort, Freigabe, Anmeldung? Davor tritt alles zurück, was Leo über den Bildschirm legt.
+    public static func systemfrage(kennung: String, programm: String) -> Bool { gesperrt(kennung: kennung, programm: programm) == systemSatz }
 
     /// Solche Fenster kommen auch nicht mit aufs Foto, wenn sie nur im Hintergrund liegen.
     public static func unsichtbar(kennung: String, programm: String) -> Bool { Blickschutz.eigener(kennung: kennung, programm: programm) != nil || [kennwortSatz, geldprogrammSatz].contains(gesperrt(kennung: kennung, programm: programm)) }
@@ -417,6 +429,8 @@ public struct Schirmbild: Equatable, Sendable {
         guard x.isFinite, y.isFinite, x >= 0, y >= 0, x <= breite, y <= hoehe else { return nil }
         return CGPoint(x: min(schirm.maxX - 1, schirm.minX + x / breite * schirm.width), y: min(schirm.maxY - 1, schirm.minY + y / hoehe * schirm.height))
     }
+    /// Liegt die Mitte auf dem Bild? Auf einem Ausschnitt fehlt zum Beispiel die Menüleiste.
+    public func zeigt(_ r: CGRect) -> Bool { r.midX >= schirm.minX && r.midX <= schirm.maxX && r.midY >= schirm.minY && r.midY <= schirm.maxY }
     public func imBild(_ r: CGRect) -> CGRect {
         let fx = breite / max(1, schirm.width), fy = hoehe / max(1, schirm.height)
         return CGRect(x: (r.minX - schirm.minX) * fx, y: (r.minY - schirm.minY) * fy, width: r.width * fx, height: r.height * fy)

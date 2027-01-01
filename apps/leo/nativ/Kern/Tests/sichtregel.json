@@ -1,0 +1,42 @@
+{
+ "was": "Dieselben Faelle fuer Mac (Sicht.swift) und Windows (Sicht.cs). Alle Schluessel, Karten und Konten sind erfunden oder oeffentliche Pruefnummern.",
+ "geheim": [
+  ["sk-test-AAAAAAAAAAAAAAAAAAAA", true], ["Der Schlüssel lautet sk-proj-falsch_falsch_falsch-0000 und gilt bis Mai", true], ["ghp_000000000000000000000000000000000000", true], ["github_pat_00000000000000000000_falsch", true],
+  ["xoxb-0000000000-falsch", true], ["AKIAFALSCHFALSCH0000", true], ["AIzaFALSCH-falsch-falsch-falsch-falsch-00", true], ["eyJhbGciOiJub25l.eyJmYWxzY2giOnRy.ZmFsc2No", true], ["-----BEGIN OPENSSH PRIVATE KEY-----", true],
+  ["Authorization: Bearer falsch0000falsch0000falsch", true], ["Passwort: falsch123", true], ["API_KEY=\"falsch0falsch\"", true], ["api-key = 0000000", true], ["PIN: 4711", true],
+  ["4111 1111 1111 1111", true], ["Karte 5555-5555-5555-4444 läuft ab", true], ["DE89 3704 0044 0532 0130 00", true], ["Bitte auf DE89370400440532013000 bis Freitag", true], ["IBAN: GB82 WEST 1234 5698 7654 32 Danke", true],
+  ["", false], ["Passwort vergessen?", false], ["Passwort: bitte eingeben", false], ["Token erneuern", false], ["sk-learn ist eine Bibliothek", false], ["Rechnung 2026-1204 vom 12.11.2026", false], ["Tel. 0170 1234567", false],
+  ["4111 1111 1111 1112", false], ["DE89 3704 0044 0532 0130 01", false], ["docs.example.org/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789", false], ["Der Bearer bringt die Post", false], ["Umsatz 12 500 000 Euro", false], ["Basketball-Mannschaft", false]
+ ],
+ "dialog": [
+  ["Fehler", ["Die Datei „Brief.docx“ konnte nicht geöffnet werden."], ["OK"], true, "fehler"],
+  ["", ["The application quit unexpectedly."], ["Reopen", "Report"], true, "fehler"],
+  ["Microsoft Excel", ["Zugriff verweigert. Wenden Sie sich an den Besitzer."], ["OK"], false, "fehler"],
+  ["Papierkorb", ["Möchten Sie die Objekte endgültig löschen?", "Diese Aktion kann nicht rückgängig gemacht werden."], ["Abbrechen", "Löschen"], true, "warnung"],
+  ["Pages", ["Möchtest du die Änderungen sichern?"], ["Löschen", "Abbrechen", "Sichern"], true, "frage"],
+  ["Word", ["Do you want to save changes to Document1?"], ["Save", "Don't Save", "Cancel"], false, "frage"],
+  ["Über das Programm", ["Version 4.2"], ["OK"], true, "hinweis"],
+  ["Über das Programm", ["Version 4.2"], ["OK"], false, null],
+  ["Einstellungen", ["Allgemein", "Fehlerberichte senden", "Darstellung", "Netz", "Ton", "Tasten", "Maus", "Sprache", "Drucker"], ["a", "b", "c", "d", "e"], false, null]
+ ],
+ "fenster": [
+  ["die Rechnung", ["Posteingang", "Rechnung_2026.pdf", "Notizen"], [1]],
+  ["mit der Rechnung", ["Stromrechnung März.pdf", "Urlaub"], [0]],
+  ["Rechnung", ["Rechnung Strom.pdf", "Rechnung Gas.pdf", "Urlaub"], [0, 1]],
+  ["Rechnung Gas", ["Rechnung Strom.pdf", "Rechnung Gas.pdf"], [1]],
+  ["Rechnung", ["Rechnung", "Rechnungen 2025"], [0]],
+  ["Refarat", ["Referat Klima", "Tabelle"], [0]],
+  ["das Fenster", ["Fenster putzen", "Tabelle"], []],
+  ["Steuer", ["Posteingang", "Urlaub"], []],
+  ["", ["Urlaub"], []]
+ ],
+ "ausschnitt": [
+  [[0, 0, 1440, 900], [200, 100, 800, 500], [], [186, 86, 828, 528]],
+  [[0, 0, 1440, 900], [0, 25, 1440, 875], [], null],
+  [[0, 0, 1440, 900], [200, 100, 800, 500], [[900, 300, 300, 400], [1300, 800, 100, 90]], [186, 86, 1028, 628]],
+  [[0, 0, 1440, 900], [1200, 800, 300, 200], [], [1080, 640, 360, 260]],
+  [[1440, 0, 1920, 1080], [1500, 100, 700, 600], [], [1486, 86, 728, 628]],
+  [[0, 0, 1440, 900], [2000, 100, 300, 300], [], null],
+  [[0, 0, 1440, 900], [-200, 40, 700, 500], [], [0, 26, 528, 528]]
+ ]
+}

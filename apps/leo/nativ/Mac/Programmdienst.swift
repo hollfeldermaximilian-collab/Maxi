@@ -13,7 +13,10 @@ final class Programmdienst {
             let r = try await NSWorkspace.shared.openApplication(at: p, configuration: k)
             return ["name": .text(r.localizedName ?? name)]
         }
-        h.biete("datei.suchen") { a in .liste(try await Self.suche(try a.pflicht("frage", "wonach ich suchen soll"))) }
+        h.biete("datei.suchen") { a in
+            let zeit = try Zeitspanne(a)
+            return .liste(try await Self.suche(zeit == nil ? a.pflicht("frage", "wonach ich suchen soll") : a.feld("frage") ?? "", zeit))
+        }
         h.biete("datei.oeffnen") { a in
             let u = URL(filePath: (try a.pflicht("pfad", "welche Datei") as NSString).expandingTildeInPath).standardizedFileURL
             guard FileManager.default.fileExists(atPath: u.path(percentEncoded: false)) else { throw LeoFehler.nichtDa("Diese Datei gibt es nicht mehr.") }
@@ -91,14 +94,19 @@ final class Programmdienst {
         return w?.isRegularFile == true && w?.isExecutable == true && u.pathExtension.isEmpty
     }
 
-    private static func suche(_ frage: String) async throws -> [Wert] {
-        guard let nachName = Dateifrage.spotlight(frage) else { return [] }
+    /// - Parameter zeit: nur, was in dieser Zeit geändert oder geöffnet wurde; dann geht es auch ohne Wörter
+    private static func suche(_ frage: String, _ zeit: Zeitspanne?) async throws -> [Wert] {
+        guard let nachName = Dateifrage.spotlight(frage, zeit: zeit) else { return [] }
         var pfade = try await mdfind(nachName)
-        if pfade.isEmpty, let auch = Dateifrage.spotlight(frage, inhalt: true) { pfade = try await mdfind(auch) }
+        if pfade.isEmpty, !frage.isEmpty, let auch = Dateifrage.spotlight(frage, inhalt: true, zeit: zeit) { pfade = try await mdfind(auch) }
+        // Nur nach Zeit käme auch alles zurück, was Programme nebenbei schreiben.
+        if frage.isEmpty { pfade = pfade.filter { Dateifrage.istDokument(($0 as NSString).lastPathComponent) } }
         let eigene = NSHomeDirectory() + "/Library/"
         let l = pfade.filter { !$0.hasPrefix(eigene) && !$0.contains("/node_modules/") && !$0.contains("/.") }.prefix(300).map { p -> (URL, Date) in
-            let u = URL(filePath: p), w = try? u.resourceValues(forKeys: [.contentModificationDateKey])
-            return (u, w?.contentModificationDate ?? .distantPast)
+            let u = URL(filePath: p), w = try? u.resourceValues(forKeys: [.contentModificationDateKey, .contentAccessDateKey]), d = w?.contentModificationDate ?? .distantPast
+            // In der Zeit nur geöffnet, nicht geändert: Dann zählt das.
+            if let zeit, !zeit.trifft(d), let g = w?.contentAccessDate, zeit.trifft(g) { return (u, g) }
+            return (u, d)
         }
         return l.sorted { $0.1 > $1.1 }.prefix(20).map { u, d in ["name": .text(u.lastPathComponent), "pfad": .text(u.path(percentEncoded: false)), "geaendert": .text(Zeit.text(d))] }
     }

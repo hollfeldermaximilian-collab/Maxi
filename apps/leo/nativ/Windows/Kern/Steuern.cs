@@ -111,10 +111,16 @@ public static class Steuern
         public bool Geheim { get; }
         public bool Aus { get; }
         public bool Fokus { get; }
+        /// <summary>Im Namen oder Inhalt stand ein Schlüssel, eine Karten- oder Kontonummer. Der Text geht nicht hinaus, seine Fläche ist auf dem Bild schwarz.</summary>
+        public bool Verdeckt { get; init; }
+        /// <summary>Gehört zu dem Dialog, der gerade davor steht.</summary>
+        public bool Dialog { get; init; }
         public Teil(Rolle rolle, string name, string wert = "", Feld rahmen = default, bool geheim = false, bool aus = false, bool fokus = false)
         {
             Geheim = geheim || rolle == Rolle.Kennwort || Feldartig(rolle) && GeheimesFeld(name);
-            (Rolle, Name, Wert, Rahmen, Aus, Fokus) = (rolle, Kurz(name), Geheim ? "" : Kurz(wert), rahmen, aus, fokus);
+            // Geprüft wird vor dem Kürzen, sonst bliebe ein halber Schlüssel stehen.
+            bool n = Geheimtext.Drin(name), w = !Geheim && Geheimtext.Drin(wert);
+            (Rolle, Name, Wert, Rahmen, Aus, Fokus, Verdeckt) = (rolle, n ? Geheimtext.Ersatz : Kurz(name), Geheim || w ? "" : Kurz(wert), rahmen, aus, fokus, n || w);
         }
         /// <summary>So geht es an die Seite, die Lage in Bildpunkten des Fotos.</summary>
         public Wert AlsWert(Schirmbild s)
@@ -123,7 +129,10 @@ public static class Steuern
             var w = Leo.Wert.O(("nr", Nr), ("rolle", rollennamen[(int)Rolle]), ("name", Name), ("x", Math.Round(r.MitteX)), ("y", Math.Round(r.MitteY)), ("b", Math.Round(r.B)), ("h", Math.Round(r.H)));
             if (Wert.Length > 0) w = w.Mit("wert", Wert);
             if (Geheim) w = w.Mit("geheim", true);
+            if (Verdeckt) w = w.Mit("verdeckt", true);
             if (Aus) w = w.Mit("aus", true);
+            if (Dialog) w = w.Mit("dialog", true);
+            if (!s.Zeigt(Rahmen)) w = w.Mit("draussen", true);
             return Fokus ? w.Mit("fokus", true) : w;
         }
     }
@@ -315,7 +324,7 @@ public static class Steuern
         return w.Any(q => geheimTeile.Any(g => q.StartsWith(g, StringComparison.Ordinal) || q.EndsWith(g, StringComparison.Ordinal))) || w.Any(geheimWorte.Contains) || geheimFolgen.Any(s.Contains);
     }
     /// <summary>Kartennummer oder IBAN im Text selbst, egal wie das Feld heißt.</summary>
-    private static bool GeheimerText(string t)
+    internal static bool GeheimerText(string t)
     {
         static bool karte(string z)
         {
@@ -336,6 +345,7 @@ public static class Steuern
                 for (var l = Math.Min(34, k.Length - i); l >= 15; l--) if (Iban(k.AsSpan(i, l))) return true;
         return false;
     }
+    internal static bool IstIban(string t) { var k = new string([.. t.ToUpperInvariant().Where(c => !char.IsWhiteSpace(c) && c != '-')]); return k.Length is >= 15 and <= 34 && Iban(k); }
     private static bool Iban(ReadOnlySpan<char> k)
     {
         var r = 0;
@@ -385,6 +395,8 @@ public static class Steuern
         foreach (var (satz, dateien, namen) in sperre) if (k.Length > 0 && dateien.Contains(k) || w.Length is > 0 and < 4 && w.Any(namen.Contains)) return satz;
         return null;
     }
+    /// <summary>Fragt hier Windows selbst: Kennwort, Freigabe, Anmeldung? Davor tritt alles zurück, was Leo über den Bildschirm legt.</summary>
+    public static bool Systemfrage(string kennung, string programm) => Gesperrt(kennung, programm) == systemSatz;
     /// <summary>Solche Fenster kommen auch nicht mit aufs Foto, wenn sie nur im Hintergrund liegen.</summary>
     public static bool Unsichtbar(string kennung, string programm) => Blickschutz.Eigener(kennung, programm) is not null || Gesperrt(kennung, programm) is kennwortSatz or geldprogrammSatz;
 
@@ -492,6 +504,8 @@ public readonly record struct Schirmbild(Feld Schirm, double Breite, double Hoeh
     /// <summary>Null, wenn die Stelle neben dem Bild liegt. Der äußerste Rand zählt noch dazu.</summary>
     public (double X, double Y)? Punkt(double x, double y) => double.IsFinite(x) && double.IsFinite(y) && x >= 0 && y >= 0 && x <= Breite && y <= Hoehe
         ? (Math.Min(Schirm.Rechts - 1, Schirm.X + x / Math.Max(1, Breite) * Schirm.B), Math.Min(Schirm.Unten - 1, Schirm.Y + y / Math.Max(1, Hoehe) * Schirm.H)) : null;
+    /// <summary>Liegt die Mitte auf dem Bild? Auf einem Ausschnitt fehlt zum Beispiel die Taskleiste.</summary>
+    public bool Zeigt(Feld r) => r.MitteX >= Schirm.X && r.MitteX <= Schirm.Rechts && r.MitteY >= Schirm.Y && r.MitteY <= Schirm.Unten;
     public Feld ImBild(Feld r)
     {
         double fx = Breite / Math.Max(1, Schirm.B), fy = Hoehe / Math.Max(1, Schirm.H);

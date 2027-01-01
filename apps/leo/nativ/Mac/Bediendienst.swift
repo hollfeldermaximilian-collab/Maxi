@@ -40,12 +40,21 @@ final class Bediendienst {
         tagebuch = ordner.appending(path: "ordnen.json")
         h.biete("programm.offen") { _ in .liste(Self.offene().map { ["name": .text($0.localizedName ?? ""), "vorn": .ja($0 == Vordergrund.eins.programm)] }) }
         h.biete("programm.vorn") { a in
-            let p = try Self.finde(try a.pflicht("name", "welches Programm"))
+            let p: NSRunningApplication
+            var titel = ""
+            if let t = a.feld("titel") {
+                try Bedienung.verlange()
+                let l = try Bildschirm.gemeinte(a.feld("name"), t)
+                guard l.count == 1, let q = NSRunningApplication(processIdentifier: l[0].pid) else { return Bildschirm.auswahl(l) }
+                guard Bedienung.hebe(l[0].pid, l[0].rahmen) else { throw LeoFehler.fehler("Dieses Fenster von \(l[0].programm) kam nicht nach vorn.") }
+                p = q
+                titel = l[0].titel.first ?? ""
+            } else { p = try Self.finde(try a.pflicht("name", "welches Programm")) }
             guard let ort = p.bundleURL else { throw LeoFehler.nichtDa("Dieses Programm lässt sich nicht nach vorn holen.") }
             let k = NSWorkspace.OpenConfiguration()
             k.activates = true
             _ = try await NSWorkspace.shared.openApplication(at: ort, configuration: k)
-            return ["name": .text(p.localizedName ?? "")]
+            return ["name": .text(p.localizedName ?? ""), "titel": .text(Steuern.kurz(titel, 120))]
         }
         h.biete("programm.schliessen") { a in
             let p = try Self.gemeint(a), name = p.localizedName ?? "Das Programm"
@@ -292,6 +301,13 @@ extension Bedienung {
         throw LeoFehler.nichtErlaubt("Fenster anderer Programme darf ich erst bewegen, wenn Sie es erlauben: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort Leo einschalten.")
     }
     /// Lage eines Fensters, gezählt von oben links des ersten Bildschirms.
+    /// Holt genau dieses Fenster vor die anderen desselben Programms.
+    static func hebe(_ pid: pid_t, _ wo: CGRect) -> Bool {
+        let l = (lies(programm(pid), kAXWindowsAttribute) as? [AXUIElement]) ?? []
+        guard let f = l.first(where: { rahmen($0).map { abs($0.minX - wo.minX) < 3 && abs($0.minY - wo.minY) < 3 && abs($0.width - wo.width) < 3 && abs($0.height - wo.height) < 3 } == true }) else { return false }
+        _ = setze(f, kAXMainAttribute, kCFBooleanTrue)
+        return AXUIElementPerformAction(f, kAXRaiseAction as CFString) == .success
+    }
     nonisolated static func rahmen(_ f: AXUIElement) -> CGRect? {
         guard let o = lies(f, kAXPositionAttribute), let g = lies(f, kAXSizeAttribute), CFGetTypeID(o) == AXValueGetTypeID(), CFGetTypeID(g) == AXValueGetTypeID() else { return nil }
         var ort = CGPoint.zero, groesse = CGSize.zero

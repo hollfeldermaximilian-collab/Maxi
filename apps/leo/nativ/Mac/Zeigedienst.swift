@@ -43,7 +43,7 @@ final class Zeigedienst {
         schlaf?.cancel()
         let p = try await Steuerdienst.nachVorn(), s = Bildschirm.schirm(p.processIdentifier), rahmen = s.map { Bildschirm.Rahmen($0.frame) }
         defer { rahmen?.weg() }
-        return try await auge.sieh(p, s, ["programm": .text(p.localizedName ?? "")], bild: a["bild"].alsJa ?? true, kante: Auge.kante(a), wach: {})
+        return try await auge.sieh(p, s, ["programm": .text(p.localizedName ?? "")], bild: a["bild"].alsJa ?? true, kante: Auge.kante(a), ganz: a["ganz"].alsJa == true, wach: {})
     }
 
     private func male(_ a: Wert) async throws -> Wert {
@@ -65,7 +65,7 @@ final class Zeigedienst {
         zahl += 1
         let pid = p.processIdentifier
         let neu = Gezeigt(id: "z\(zahl)", pid: pid, titel: Bedienung.fenstertitel(pid) ?? "", notiz: Steuern.kurz(a["notiz"].alsText ?? "", 110), farbe: NSColor(srgbRed: Double(c[0]) / 255, green: Double(c[1]) / 255, blue: Double(c[2]) / 255, alpha: 1),
-                          art: a.feld("art"), schirm: b.schirm, stueck: stueck, ziel: ziel, lage: Abtaster.fenster(pid).flatMap(Bedienung.rahmen) ?? .zero)
+                          art: a.feld("art"), schirm: auge.schirm ?? b.schirm, stueck: stueck, ziel: ziel, lage: Abtaster.fenster(pid).flatMap(Bedienung.rahmen) ?? .zero)
         neu.blatt.alphaValue = 0
         neu.zeichne()
         neu.blatt.hell(1, 0.2)

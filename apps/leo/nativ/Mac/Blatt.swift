@@ -28,6 +28,7 @@ final class Blatt: NSPanel {
         animationBehavior = .none
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         title = "L.E.O."
+        Ausweiche.dazu(self)
     }
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -43,6 +44,48 @@ final class Blatt: NSPanel {
     }
     func hell(_ w: Double, _ dauer: Double, danach: @escaping () -> Void = {}) {
         NSAnimationContext.runAnimationGroup({ $0.duration = Tisch.ruhig ? 0 : dauer; animator().alphaValue = w }, completionHandler: { MainActor.assumeIsolated { danach() } })
+    }
+}
+
+/// Fragt das System selbst etwas, ein Kennwort, eine Freigabe, eine Anmeldung, dann liegt von Leo nichts darüber. Nachgesehen wird nur, solange etwas von ihm zu sehen ist.
+@MainActor
+enum Ausweiche {
+    private struct Merk { weak var f: NSWindow?; weak var teil: NSView? }
+    private static var alle: [Merk] = [], namen: [pid_t: Bool] = [:], uhr: Timer?
+
+    /// - Parameter teil: nur dieses Stück des Fensters. Ohne weicht der ganze Inhalt.
+    static func dazu(_ f: NSWindow, _ teil: NSView? = nil) {
+        alle.append(Merk(f: f, teil: teil))
+        guard uhr == nil else { return }
+        namen = [:]
+        let t = Timer(timeInterval: 0.2, repeats: true) { _ in MainActor.assumeIsolated { schlag() } }
+        RunLoop.main.add(t, forMode: .common)
+        uhr = t
+    }
+    private static func schlag() {
+        alle.removeAll { $0.f == nil }
+        guard !alle.isEmpty else { uhr?.invalidate(); uhr = nil; return }
+        if alle.contains(where: { $0.f?.isVisible == true }) { sieh(abfragen()) }
+    }
+    /// Nur was die Abfrage berührt, weicht. Der Rahmen am Rand bleibt: Er zeigt, dass Leo hinsieht.
+    /// - Parameter l: von oben links gezählt
+    static func sieh(_ l: [CGRect]) {
+        let da = l.map(Tisch.fenster)
+        for m in alle {
+            guard let f = m.f, let v = m.teil ?? f.contentView else { continue }
+            let r = m.teil.map { f.convertToScreen($0.convert($0.bounds, to: nil)) } ?? f.frame, weg = da.contains { $0.intersects(r) }
+            if v.isHidden != weg { v.isHidden = weg }
+        }
+    }
+    private static func abfragen() -> [CGRect] {
+        let l = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return l.compactMap { f in
+            guard let p = f[kCGWindowOwnerPID as String] as? pid_t, p != getpid(), (f[kCGWindowAlpha as String] as? Double ?? 1) > 0.05 else { return nil }
+            let ja = namen[p] ?? Steuern.systemfrage(kennung: NSRunningApplication(processIdentifier: p)?.bundleIdentifier ?? "", programm: f[kCGWindowOwnerName as String] as? String ?? "")
+            namen[p] = ja
+            guard ja, let r = (f[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0 as CFDictionary) }), r.width > 8, r.height > 8 else { return nil }
+            return r
+        }
     }
 }
 

@@ -163,7 +163,7 @@ internal sealed class Steuerdienst : IDisposable
         zeiger ??= new(Cursor.Position);
         var w = Wert.O(("sitzung", lauf?.Id ?? ""), ("programm", p.Name));
         if (Rechte(p) is { } satz) return w.Mit("gesperrt", satz);
-        return await auge.Sieh(p, s, w, mitBild, Auge.Kante(a), Wach);
+        return await auge.Sieh(p, s, w, mitBild, Auge.Kante(a), a["ganz"].Ja == true, Wach);
     }
 
     // ---- Tun
@@ -202,6 +202,8 @@ internal sealed class Steuerdienst : IDisposable
                 if (pruefe([await Lage(p, null)]) is { } f) return f;
                 var o = await huelle.Tu("programm.oeffnen", Wert.O(("name", g.Name)));
                 if (Steuern.Gesperrt("", o["name"].Text ?? "") is { } satz) throw LeoFehler.NichtErlaubt(satz);
+                // Hat das Programm mehrere Fenster offen, nennt er das gemeinte beim Titel.
+                if (a["fenster"].Wort is { } t) await huelle.Tu("programm.vorn", Wert.O(("name", g.Name), ("titel", t)));
                 await Task.Delay(250);
                 break;
             }

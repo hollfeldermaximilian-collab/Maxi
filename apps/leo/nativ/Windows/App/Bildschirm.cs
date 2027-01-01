@@ -28,15 +28,21 @@ internal sealed class Bildschirm
         h.Biete("bildschirm.sehen", async a =>
         {
             Erbitte();
-            if (a["fenster"].Ja == true || a["programm"].Wort is not null) return await EinFenster(a["programm"].Wort);
+            if (a["fenster"].Ja == true || a["programm"].Wort is not null || a["titel"].Wort is not null)
+            {
+                var l = Fremdes.Gemeint(a["programm"].Wort, a["titel"].Wort);
+                // Mehrere passen gleich gut: Der Nutzer wählt, geraten wird nicht.
+                return a["titel"].Wort is not null && l.Count > 1 ? Wert.O(("auswahl", Wert.Liste(l.Take(6).Select(w => Wert.O(("programm", w.Name), ("titel", Steuern.Kurz(w.Titel, 120))))))) : await EinFenster(l[0]);
+            }
             var genannt = a["schirm"].Wort is { } wunsch ? Gewuenscht(wunsch) : null;
             var vorn = Fremdes.Vorn();
             var s = genannt ?? Schirm(vorn?.F);
             // Liegt dort etwas vorn, das er nicht ansehen soll, sieht er gar nicht erst hin.
             if (vorn is { } p && Schirm(p.F).Equals(s) && await Grund(p) is { } satz) return Wert.O(("programm", p.Name), ("gesperrt", satz));
             using var rahmen = new Leuchtrahmen(s, null);
-            using var b = await Foto(s);
-            return (genannt is null ? Vorne() : Wert.Leer).Mit("bild", Jpeg(b)).Mit("verdeckt", Wert.Liste([.. abgedeckt.Select(n => (Wert)n)]));
+            var geheim = await Geheimes(s.Bounds);
+            using var b = await Foto(s, geheim: geheim);
+            return geheim.Dazu((genannt is null ? Vorne() : Wert.Leer).Mit("bild", Jpeg(b)).Mit("verdeckt", Wert.Liste([.. abgedeckt.Select(n => (Wert)n)])));
         });
         f.Nimm("bildschirm");
     }
@@ -45,16 +51,63 @@ internal sealed class Bildschirm
     public static async Task<string?> Grund(Fremdfenster w) =>
         Blickschutz.Grund(w.Kennung, w.Name, w.Titel, Arbeitsstand.Browser(w.Kennung) ? await Nebenbei.Tu(() => Abtaster.Name(w.F)) : "");
 
-    /// <summary>Nur das Fenster eines Programms, ohne Namen das vordere. Was davor liegt, kommt nicht mit aufs Bild.</summary>
-    private static async Task<Wert> EinFenster(string? gesucht)
+    // ---- Geheimes schwärzen
+
+    /// <summary>Was auf dem nächsten Bild schwarz sein muss. Gemessen wird vor und nach dem Foto: Rollt der Inhalt gerade, werden beide Lagen schwarz.</summary>
+    internal sealed class Geheim(List<(IntPtr F, List<Abtaster.Versteck> Was)> fenster, bool ganz)
     {
-        var w = Fremdes.Gemeint(gesucht)[0];
+        public readonly List<(IntPtr F, List<Abtaster.Versteck> Was)> Fenster = fenster;
+        public Dictionary<IntPtr, List<Feld>> Flecken { get; } = fenster.ToDictionary(f => f.F, f => Abtaster.Flecken(f.Was));
+        public int Zahl { get; private set; }
+        public void Miss() { foreach (var (f, was) in Fenster) Flecken[f].AddRange(Abtaster.Flecken(was)); Zahl = Fenster.Count(f => Flecken[f.F].Count > 0) == 0 ? 0 : Fenster.Sum(f => f.Was.Count); }
+        /// <summary>Sagt der Seite, dass etwas schwarz ist, und ehrlich, wenn nicht alles nachgesehen werden konnte.</summary>
+        public Wert Dazu(Wert w) { if (Zahl > 0) w = w.Mit("geschwaerzt", Zahl); return ganz ? w : w.Mit("geprueft", false); }
+    }
+    private static Rectangle Rand(Feld f) => Rectangle.Inflate(Rectangle.Round(new((float)f.X, (float)f.Y, (float)f.B, (float)f.H)), 4, 3);
+    private readonly Dictionary<int, DateTime> geweckt = [];
+    /// <summary>Sucht Kennwortfelder, Schlüssel, Karten- und Kontonummern in allen Fenstern, die auf diesem Stück Bildschirm zu sehen sind.</summary>
+    /// <param name="bekannt">dieses Fenster ist schon gelesen</param>
+    internal async Task<Geheim> Geheimes(Rectangle r, IntPtr bekannt = 0, Abtaster.Fund? fund = null)
+    {
+        List<(IntPtr F, List<Abtaster.Versteck> Was)> l = fund is null ? [] : [(bekannt, [.. fund.Geheim])];
+        var ganz = fund?.Ganz ?? true;
+        List<Rectangle> davor = bekannt != 0 && Win32.Rahmen(bekannt)?.Rechteck is { } b ? [b] : [];
+        List<Fremdfenster> sichtbar = [];
+        foreach (var w in Fremdes.Offene().Where(w => w.F != bekannt && !Win32.IsIconic(w.F)))
+        {
+            var lage = w.Rahmen;
+            using var frei = new Region(Rectangle.Intersect(lage, r));
+            foreach (var d in davor) frei.Exclude(d);
+            davor.Add(lage);
+            using var m = new Matrix();
+            if (!lage.IntersectsWith(r) || !frei.GetRegionScans(m).Any(x => x is { Width: >= 20, Height: >= 12 })) continue;
+            // Gesperrtes wird ohnehin ganz abgedeckt und deshalb auch nicht gelesen.
+            if (await Grund(w) is null) sichtbar.Add(w);
+        }
+        async Task<(IntPtr, Abtaster.Fund)> lies(Fremdfenster w)
+        {
+            if (!geweckt.TryGetValue(w.Pid, out var um) || (DateTime.UtcNow - um).TotalSeconds > 60) { geweckt[w.Pid] = DateTime.UtcNow; await Auge.Weckruf(w); }
+            return (w.F, await Task.Run(() => Abtaster.Lies(w.F, new(r.X, r.Y, r.Width, r.Height), 1100)));
+        }
+        List<Task<(IntPtr F, Abtaster.Fund Fund)>> laufen = [.. sichtbar.Take(8).Select(lies)];
+        // Ein hängendes Programm hält das Hinsehen nicht auf.
+        if (laufen.Count > 0) await Task.WhenAny(Task.WhenAll(laufen), Task.Delay(1900));
+        foreach (var t in laufen)
+            if (t.IsCompletedSuccessfully) { l.Add((t.Result.F, [.. t.Result.Fund.Geheim])); ganz &= t.Result.Fund.Ganz; } else ganz = false;
+        return await Task.Run(() => new Geheim(l, ganz && sichtbar.Count <= 8));
+    }
+
+    /// <summary>Nur dieses eine Fenster. Was davor liegt, kommt nicht mit aufs Bild.</summary>
+    private async Task<Wert> EinFenster(Fremdfenster w)
+    {
         if (await Grund(w) is { } satz) return Wert.O(("programm", w.Name), ("gesperrt", satz));
         if (Win32.IsIconic(w.F)) throw LeoFehler.NichtDa($"Das Fenster von {w.Name} liegt in der Taskleiste. Hol es hoch, dann sehe ich hin.");
         var r = w.Rahmen;
         if (Win32.IsHungAppWindow(w.F)) throw LeoFehler.Fehler($"{w.Name} reagiert gerade nicht.");
         if (r.Width < 8 || r.Height < 8 || !Win32.GetWindowRect(w.F, out var ganz)) throw LeoFehler.NichtDa($"Von {w.Name} ist gerade kein Fenster zu sehen.");
         using var rahmen = new Leuchtrahmen(r, null);
+        await Auge.Weckruf(w);
+        var geheim = await Task.Run(() => { var x = Abtaster.Lies(w.F, new(r.X, r.Y, r.Width, r.Height), 1400); return new Geheim([(w.F, [.. x.Geheim])], x.Ganz); });
         var malt = Nebenbei.Tu(() =>
         {
             var bild = new Bitmap(Math.Max(1, ganz.R - ganz.L), Math.Max(1, ganz.U - ganz.O), PixelFormat.Format32bppRgb);
@@ -73,8 +126,10 @@ internal sealed class Bildschirm
         if (b is null || Leer(b)) throw LeoFehler.Fehler($"{w.Name} gibt kein Bild von seinem Fenster her. Sagen Sie „Schau auf meinen Bildschirm“, dann sehe ich den ganzen.");
         // In der Zwischenzeit könnte daraus ein privates Fenster geworden sein.
         if (await Grund(Fremdes.Von(w.F)) is { } nun) return Wert.O(("programm", w.Name), ("gesperrt", nun));
+        await Task.Run(geheim.Miss);
+        using (var g = Graphics.FromImage(b)) foreach (var x in geheim.Flecken[w.F]) { var q = Rand(x); q.Offset(-ganz.L, -ganz.O); g.FillRectangle(Brushes.Black, q); }
         using var klein = Kleiner(b, new(r.X - ganz.L, r.Y - ganz.O, r.Width, r.Height), Kante);
-        return Wert.O(("programm", w.Name), ("titel", w.Titel), ("fenster", true), ("bild", Jpeg(klein)));
+        return geheim.Dazu(Wert.O(("programm", w.Name), ("titel", w.Titel), ("fenster", true), ("bild", Jpeg(klein))));
     }
     /// <summary>Überall dieselbe Farbe: Das Programm hat nichts hergegeben.</summary>
     private static bool Leer(Bitmap b)
@@ -121,7 +176,9 @@ internal sealed class Bildschirm
     }
 
     /// <summary>Ein Foto des Bildschirms, längste Seite höchstens 1568 Punkte. Leo selbst ist nie darauf; Programme für Passwörter und Geld sind abgedeckt.</summary>
-    public async Task<Bitmap> Foto(Screen s, int kante = Kante)
+    /// <param name="aus">nur dieses Stück davon, in Bildschirmpunkten</param>
+    /// <param name="geheim">was darauf schwarz wird</param>
+    public async Task<Bitmap> Foto(Screen s, int kante = Kante, Rectangle? aus = null, Geheim? geheim = null)
     {
         var fest = verborgen;
         IntPtr[] eigene = [.. Eigene.Where(f => fest?.Contains(f) != true)];
@@ -130,11 +187,25 @@ internal sealed class Bildschirm
         {
             // Erst mit dem nächsten Bild des Systems sind sie wirklich fort.
             if (eigene.Length > 0) { await Task.Delay(60); if (fest is not null && verborgen == fest) { fest.UnionWith(eigene); eigene = []; } }
-            var r = s.Bounds;
+            var r = aus ?? s.Bounds;
             using var ganz = new Bitmap(r.Width, r.Height, PixelFormat.Format32bppRgb);
             using (var g = Graphics.FromImage(ganz))
             {
                 try { g.CopyFromScreen(r.Location, Point.Empty, r.Size); } catch (System.ComponentModel.Win32Exception) { throw LeoFehler.NichtDa("Der Bildschirm ist gerade gesperrt."); }
+                if (geheim is not null) await Task.Run(geheim.Miss);
+                var vorn = Win32.GetForegroundWindow();
+                HashSet<IntPtr> fertig = [];
+                void schwarz(IntPtr f, List<Rectangle> davor)
+                {
+                    if (!fertig.Add(f) || geheim?.Flecken.GetValueOrDefault(f) is not { Count: > 0 } l) return;
+                    using var weg = new Region(Rectangle.Empty);
+                    foreach (var x in l) weg.Union(Rand(x));
+                    foreach (var d in davor) weg.Exclude(d);
+                    weg.Translate(-r.X, -r.Y);
+                    g.FillRegion(Brushes.Black, weg);
+                }
+                // Eine Abfrage steht nicht in der Liste der Fenster, liegt aber vorn.
+                schwarz(vorn, []);
                 var davor = new List<Rectangle>();
                 List<string> namen = [];
                 foreach (var w in Fremdes.Offene().Where(w => !Win32.IsIconic(w.F)))
@@ -149,8 +220,10 @@ internal sealed class Bildschirm
                         using var grau = new SolidBrush(Color.FromArgb(24, 28, 36));
                         g.FillRegion(grau, weg);
                     }
+                    schwarz(w.F, davor);
                     davor.Add(lage);
                 }
+                foreach (var (f, _) in geheim?.Fenster ?? []) schwarz(f, []);
                 abgedeckt = namen;
             }
             return Kleiner(ganz, new(Point.Empty, r.Size), kante);
