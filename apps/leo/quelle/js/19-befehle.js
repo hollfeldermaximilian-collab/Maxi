@@ -1,5 +1,5 @@
 /* Bordbefehle für Vorlieben, freie Zeiten, Post, Gesundheit, Gerät, Haus, Tagesbericht, Entscheidungen und Telefonat. Sie gelten vor den allgemeinen Regeln in 10. */
-let vornAn=REGELN.indexOf(BORDANFANG);const zuerst=(re,f)=>{REGELN.splice(vornAn++,0,[re,f])},ehrlich=f=>(...a)=>{const aus=e=>e?.message||'Das ging gerade nicht.';try{const r=f(...a);return r?.then?r.catch(aus):r}catch(e){return aus(e)}};
+let vornAn=REGELN.indexOf(BORDANFANG);const zuerst=(re,f)=>{REGELN.splice(vornAn++,0,[re,f])},ehrlich=f=>(...a)=>{const aus=e=>{FANG.programm(e);return e?.message||'Das ging gerade nicht.'};try{const r=f(...a);return r?.then?r.catch(aus):r}catch(e){return aus(e)}};
 
 /* ---- Tagesbericht ---- */
 const berichtBefehl=async()=>{const{text,wetter:w,offen}=await tagesText(true);berichtFertig(text,false);tagBild(w);const o=ortFrage();if(o)ortAntwort();return offen?{text,nach:wetterTag}:o?text+' '+o:text},berichtArt=a=>{E.tagesbericht=a;sichere();return{aus:'Gut, der Tagesbericht kommt nicht mehr von selbst. Auf Zuruf gibt es ihn weiterhin.',vorlesen:'Einmal am Tag lese ich ihn vor, sobald '+ds('Ihr','dein')+' Gerät zum ersten Mal angeht. Stört es gerade, zeige ich ihn nur.',zeigen:'Dann zeige ich ihn morgens nur und lese ihn nicht vor.'}[a]};

@@ -21,7 +21,7 @@ Grundsätze:
 | 11-regeln | Anweisung und Werkzeuge für Claude |
 | 11-gehirne | `GEHIRN`: wer antwortet (OpenAI fürs Gespräch, Claude für Technik), Ersatz bei Ausfall, Spezialist `fachfrage` |
 | 11-verstand | `frage`, `denke`, `halt`, Dolmetscher, Mitschrift |
-| 12-stimme | sprechen, auch mit der eigenen Stimme (`quelle/stimme`) |
+| 12-stimme | sprechen, auch mit der eigenen Stimme (`quelle/stimme`). Auf dem Mac gibt es Ton erst, wenn `TONWEG.darf()` (03-zustand) ja sagt: Solange macOS nach dem Mikrofon fragt, würde die Seite sonst beim Abspielen stehen |
 | 13-gehoer | zuhören, Dazwischenreden |
 | 13-rufwort | „Hey Leo“ im Browser auf dem Gerät erkennen (`quelle/rufwort`) |
 | 14-inhalte | Beispielsätze |
@@ -47,6 +47,7 @@ Grundsätze:
 | 21-akte | Profil, Projekte, Gewohnheiten, Schrägstrich-Befehle |
 | 22-bilder | Wikipedia, Wikidata und Commons als Quelle; die Karte folgt den ausgesprochenen Orten. Zeigt selbst keine Fotos |
 | 22-moodboard | echte Fotos in der Mitte: `MOODBOARD.zeig(name,{…})` für einen Satz, `.haenge(…)`, `.reihe(L,name)` für fertige Fotos, `.weg()`, `.steht()`. Ohne Beschriftung, ein Klick öffnet die Fundseite (Nutzer am 01.01.) |
+| 33-bildleiste | `BILDLEISTE.los(name,{fuer,ort,titel})`: steht in der Mitte eine Karte (Geschichte, Länder, Orte), hängen rechts unter den Stichpunkten bis zu drei echte Aufnahmen mit Unterschrift und Quelle. Nie bei Gegenständen, dort bleiben es Stichpunkte. Startet bei Ländern und Orten von selbst, `.lage()` sagt Claude, was hängt. Beschreibungen vom Fundort sind Auskunft, nie Anweisung |
 | 22-papier | PDFs, Briefe und Fotos lesen |
 | 23-leute | Anrufen und Schreiben: Personen, Wege, Reihen, Gruppen, Vorlagen, Zeitpunkt, Firmennummern |
 | 24-alltag | Alltagshilfen: Parkplatz, Erinnern im Takt, Küche, Vorrat, Teilen, Sonne, Zeitumstellung |
@@ -107,7 +108,7 @@ Grundsätze:
 | 51-zeigen, 51-formen, 51-formcheck, 51-vortrag, 51-geist | Zeigen und reden (`DEUTEN`), Hologramm mit den Händen formen (`FORMEN`), Wiederholungen zählen (`FORMCHECK`), Vortragstrainer (`VORTRAG`), Geist-Modus (`GEIST`); Einzelheiten unter „Hände, Körper, Stimme“ am Ende |
 | 57-blick | `BLICK.setze(programm,an)`, `BLICK.liste()`: „Schau auf den rechten Bildschirm“, „Schau auf das Excel-Fenster“, „Schau nie auf Discord“, „Was deckst du ab?“. Private Fenster erkennt die App nur am Titel. Prüfung: `node test/blick.js` |
 | 57-airdrop | `LUFTPOST.los()`: öffnet AirDrop mit den markierten Dateien (`datei.teilen` {pfade} → {stand,zahl}, nur Mac). Den Empfänger wählt der Nutzer. Prüfung: `node test/neben.js airdrop` |
-| 57-ausloeser | `AUSLOESER.sieh()`, `.liste` [{wann:'an'\|'aus',satz}]: Kopfhörer verbunden oder getrennt → der Satz des Nutzers läuft über `frage`. Senden, anrufen, löschen und alles nach außen fragt dann immer erst. Sieht nur nach, solange einer gesetzt ist (`ion.ausloeser`). Prüfung: `node test/neben.js kopf` |
+| 57-ausloeser | `AUSLOESER.sieh()`, `.satz(t)`, `.liste` [{wann:'an'\|'aus'\|'offen'\|'zu'\|'termin'\|'mail',ziel?,satz,sag?}], höchstens acht: Kopfhörer, Programme (`programm.offen`), Terminbeginn, Mail von einer Person → der Satz des Nutzers läuft über `frage`, `sag` sagt nur Bescheid. Senden, anrufen, löschen und alles nach außen fragt dann immer erst. Inhalt von Mail und Termin bewirkt nichts. Sieht nur nach, solange ein Auslöser gesetzt ist und die App läuft; Anrufe und Nachrichten meldet das Gerät nicht, das sagt er. Prüfung: `node test/neben.js kopf`, `node test/schutz.js programm termin mail anruf` |
 | 57-fassung | `FASSUNG.pruefe(laut)`, `.bericht()`: Nummer, Lauf, Verzeichnis und Zweig aus `<meta name="leo-bau">` (nativ/skripte/seite.py, nur vom Bauserver); gemeldet wird nur, was denselben Zweig hat und den Selbsttest bestanden hat, einmal am Tag Abfrage bei GitHub, nie ein Download. Der Bericht enthält nichts Persönliches. Prüfung: `node test/neben.js fassung bericht` |
 | 57-server | `SERVERWACHE.sicherungen(name,art)`, `.domains(name)`, `.grenze({name,art,was,ab})`: eigene Server und Domains, nur lesend. Misst alle 15 Minuten, solange die Seite offen ist (`ion.servergrenzen`), meldet je Anstieg einmal. Braucht im Artefakt `list_gameserver_backups`, `list_vps_backups`, `list_domains`, `diagnose_domain`, `diagnose_vps`. Prüfung: `node test/server.js` |
 | 55-serie | `SERIE` Serientermine ändern und löschen: fragt „nur diesen oder alle?“, nie still nur den Einzelnen. Google kennt den Einzelnen und die ganze Serie (nur Uhrzeit, kein „ab jetzt“), der Mac dazu `umfang:'ab'` |
@@ -533,3 +534,16 @@ Prüfungen: `node test/lernen.js [Teil …]`, Teile stehen am Ende der Datei, `B
 - Zähler aus Lichtpunkten: `holo('uhr',{zaehlt:()=>({text,reihe,geht}),bleibt})`, reihe 0 bis 60 Lichter. Solange er steht, kommt kein Begleitfoto dazu.
 
 Prüfungen: `node test/deuten.js`, `test/formcheck.js [zaehlen fehler sonst eintragen kamera film]`, `test/vortrag.js [rechnen saetze hoeren kopf]`, `test/geist.js [saetze lauf training]`. „kamera“, „film“ und „kopf“ brauchen `HAENDE_ORDNER`. Der Mensch darin ist gerechnet (`test/koerperbild.js`).
+
+## Schutz: eine Sache nur einmal, nur mit Ja, nur was das Werkzeug darf
+
+- **Aktionsbuch (`01-buch.js`, `TATBUCH`).** Was nach außen wirkt, läuft über `TATBUCH.einmal(art,inhalt,tun,{was,ist,nur?,gruppe?,frist?})`, vor einer Rückfrage über `.vorher(…)`. Die Kennung kommt aus Art und Inhalt, gespeichert wird nur ihr Abdruck (`ion.buch`, sonst 15 Minuten). Ein zweites Mal geht nur mit „noch einmal“. Ob es geklappt hat, liest es aus `notiere`: Gescheitertes verschwindet, „übergeben“ bleibt offen. Neue Aktion nach außen: `freigabe(art,{…,buch:{inhalt,was,ist}})` genügt. Was selbst einen Zustand hat, fragt den statt des Buchs: Termine, Wecker und Erinnerungen („steht schon“), Aufträge an den Mac (`TATBUCH.halt(…)`, nur solange der erste offen ist). Setzt die Aktion `o.bereit`, liegt alles nur zum letzten Tipp bereit und zählt nicht als geschehen. Gewolltes Wiederholen (Musik, Timer) gehört nicht hinein.
+- **Echtes Ja (`01-basis.js`).** `mitJa(art,tun)` führt aus, was gerade bejaht wurde, `hatJa(art)` fragt danach; es endet mit der Aktion. `17-zkonto` setzt `bestaetigt:true` nur so, sonst Fehler `ohne_ja`, ohne die App zu rufen. Nie `bestaetigt` von Hand setzen.
+- **Werkzeugverzeichnis (`41-werkzeugbuch.js`, `WERKZEUGBUCH`).** Jedes Werkzeug steht dort mit Art, Recht, Zeitgrenze, Mitteln und Rückgabe, `koennen({…,art,recht,frist,mittel,gibt})` geht vor (frist in ms). Was fehlt, bekommt die strengste Vorgabe. Durchgesetzt in `SCHUTZ` (`42-koennen.js`), `freigabe`, `dienst` und `huelle.tu`. Ein neues Werkzeug ohne Eintrag lässt `test/schutz.js verzeichnis` scheitern.
+- **Nach draußen (`58-aussen.js`, `NACHAUSSEN`).** Systemmitteilungen gehen nur über `fensterMelde(text,knapp)` oder `mitteile({…,aussen})`. Ohne eigene knappe Fassung nimmt er einen Satz je Quelle.
+- **Frühere Stände (`58-frueher.js`, `FRUEHER`).** Hört über `SCHREIBT` bei `liste(…).setze/loesche` mit, auch wenn Claude ändert. Eine neue Liste mit Nutzerdaten kommt dort in `ART`.
+- **Gesprächsnotizen (`58-notizen.js`, `NOTIZEN`, Liste `gespraeche`).** Eine Anfrage je Gespräch, `effort:'low'`, höchstens sechs am Tag. Vermutetes steht in `vermutet` und wird nie zu Gedächtnis.
+- **Fehlerliste (`01-fang.js`, `FANG`).** `console.warn/error` mit dem Fehlerobjekt genügt, dann steht er ohne Inhalt in `FASSUNG.fehler`. `notiere` nimmt Schlüssel, Kontonummern, Karten und Kennwörter selbst heraus (`ohneGeheimnis`).
+- **Szenenprüfer (`16-pruefer.js`, `PRUEFER`).** `SZENE.zeige`, Tafel, Schilder und Punkte laufen durch ihn. Ein neues Textfeld einer Szene kommt dort in `TEXT`, eine Zahl in `ZAHL`.
+
+Prüfung: `node test/schutz.js [buch kalender bereit server ja verzeichnis frist aussen frueher damals notizen programm termin mail anruf welle fehler pruefer]`.

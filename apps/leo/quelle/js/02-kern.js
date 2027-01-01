@@ -130,8 +130,8 @@ float kante=0.,dunst=0.,strahl=0.;if(R1.y>.001){float d=dot(p4.xyz,R2.xyz)-R2.w,
 if(R1.z>.001){vec3 o=(p4.xyz-R3.xyz)/R3.w;strahl=exp(-dot(o,o)*1.3);}
 vec3 p=dreht(p4.xyz,G.xy),n=dreht(n4.xyz,G.xy);float yy=p4.y;
 if(A>10.5&&A<18.){float j=h;vec3 r=karte(p,A,vec2(s,fract(s*91.7)),j);p=mix(p,r,a);h=mix(h,j,a);}else if(A>.5&&A<1.5&&G.z>.001){float v=mod(atan(p.x,p.z)-G.w+9.42478,6.28319)-3.14159;h*=1.+G.z*1.7*exp(-v*v*7.);}
-/* Farbwelle: Erst steht die Form in Eisblau, dann läuft eine Lichtfront hindurch und lässt ihre Farben zurück. Y: Front, Stärke, Weg, gilt */
-float front=0.;if(Y.w>.001){vec3 o=p4.xyz;float k=(Y.z<.5?o.y*.5+.5:Y.z<1.5?length(o)*.72:Y.z<2.5?fract(atan(o.z+.001,o.x)/6.28319+o.y*.55+.5)*.55+(.5-o.y*.5)*.45:.5+(o.x+o.y)*.36)+.045*(s-.5)+.03*sin(o.x*7.+o.y*5.),d=Y.x-k;if(Y.z>7.5){k=o.y*.5+.5+.045*(s-.5);d=Y.x-k;if(d<0.)mt=0.;}else tn=mix(tn,mix(1.,tn,smoothstep(0.,.13,d)*Y.y),Y.w);front=exp(-d*d*300.)*Y.y;p+=(length(n)>.5?normalize(n):normalize(p+1e-4))*front*.045;}
+/* Farbwelle: Erst steht die Form in Eisblau, dann läuft eine Lichtfront senkrecht hindurch und lässt ihre Farben zurück. Y: Front, Stärke, Weg (0 von unten nach oben, 1 von oben nach unten, 8 Aufbau aus einem Bild), gilt */
+float front=0.;if(Y.w>.001){vec3 o=p4.xyz;float k=(Y.z<.5?o.y*.5+.5:.5-o.y*.5)+.045*(s-.5)+.03*sin(o.x*7.+o.y*5.),d=Y.x-k;if(Y.z>7.5){k=o.y*.5+.5+.045*(s-.5);d=Y.x-k;if(d<0.)mt=0.;}else tn=mix(tn,mix(1.,tn,smoothstep(0.,.13,d)*Y.y),Y.w);front=exp(-d*d*300.)*Y.y;p+=(length(n)>.5?normalize(n):normalize(p+1e-4))*front*.045;}
 if(St.x>7.5&&St.x<8.5)h*=mix(.05,1.,smoothstep(-3.5,-.1,p.z))*(1.+.7*St.y*step(1.,length(p.xy)));/* Portal: in der Tiefe noch schwach */
 p=lage(p);n=lage(n);
 /* Bühne: ein zweiter, dünner Durchgang. Sp: Höhe des Bodens, Stärke, Weite der Ringe. Die Form spiegelt sich flach im Boden, ein paar Punkte steigen als Staub im Lichtkegel auf, ein paar bilden die zwei gegenläufigen Ringe des Projektors. */
@@ -230,7 +230,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   /* eingefroren: Zeit und Verwandlung stehen, drehen und betrachten geht weiter */wirke(dt);const dreht=dt;if(K.eis)dt=0;
   const flott=(1+K.spricht.w*.7+K.hoert.w*.25)*(1-K.stumm.w*.86);K.t+=dt*flott;K.bahn+=dt*(.35+2.3*K.denkt.w);K.luft=atem?atem(performance.now()):0;
   K.boot=Math.min(1,K.boot+dt/1.5);if(K.m<1){K.m+=dt*K.tempo;if(K.m>.9999)K.m=1}K.morph=(K.morph??9)+dt*(K.morph<2.4?K.flott:1);if(K.haltBei&&K.morph>K.haltBei)K.morph=K.haltBei;if(K.stil&&K.morph>(K.form?3.1:3.4))K.stil=0;K.dt=(K.dt||0)+(K.eis&&K.morph>2.4&&!K.stil?dreht:dt);
-  {/* Farbe kommt erst, wenn die Form steht. Formt er um, verblasst sie vorher, nichts springt. */const w=K.farbe;w[3]=klemm(w[3]+(K.farbig?dt:-dt)/.3);if(!K.farbig||K.morph<2.2)w[1]=Math.max(0,w[1]-dt/.35);else if(w[1]<1){w[0]=-.18;w[1]=1;w[2]=Math.random()*4|0}if(w[1]===1&&w[0]<1.4)w[0]=ruhig?1.4:w[0]+dt*(1.35-.45*Math.sin(klemm(w[0])*Math.PI))}
+  {/* Farbe kommt erst, wenn die Form steht. Formt er um, verblasst sie vorher, nichts springt. */const w=K.farbe;w[3]=klemm(w[3]+(K.farbig?dt:-dt)/.3);if(!K.farbig||K.morph<2.2)w[1]=Math.max(0,w[1]-dt/.35);else if(w[1]<1){w[0]=-.18;w[1]=1;w[2]=Math.random()*2|0}if(w[1]===1&&w[0]<1.4)w[0]=ruhig?1.4:w[0]+dt*(1.35-.45*Math.sin(klemm(w[0])*Math.PI))}
   dt=dreht;K.nachForm?.(dt);
   /* Zeiger gibt Tiefe, ohne ihn schwebt das Bild von selbst ein wenig */
   /* starr: aus einem Bild geformt, nur ein Hauch davon, sonst schaut man dahinter */const z=!K.form?1:K.starr?.24:1.35;K.px.auf(K.zeiger[0]*.3*z+.16*Math.sin(K.t*.31)*(!K.form?.5:K.starr?.55:1.3),dt);K.py.auf(K.zeiger[1]*.2*z+.05*Math.sin(K.t*.23+1),dt)};

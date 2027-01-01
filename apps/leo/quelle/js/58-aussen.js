@@ -1,0 +1,14 @@
+/* Was außerhalb des Fensters von L.E.O. zu lesen ist (Systemmitteilung, Sperrbildschirm), kann jeder sehen, der daneben steht. Dort steht, dass etwas da ist und wann, aber nicht, von wem und was darin steht. Im Fenster selbst bleibt alles ausführlich.
+   Eigene Erinnerungen behalten ihre eigenen Worte, sonst wüsste man nicht, woran erinnert wird. „Zeig in Mitteilungen auch den Inhalt“ schaltet um, gilt für dieses Gerät (E.aussen).
+   NACHAUSSEN.satz(ausführlich,knapp) · .erinnerung(r) · .mitteilung(m) */
+const NACHAUSSEN=(()=>{
+ const voll=()=>E.aussen==='voll',
+  /* ohne eigene knappe Fassung: je Quelle ein Satz, sonst der Text ohne Adressen, Nummern und Namen aus den Kontakten */SATZ={Rechnung:'Eine Rechnung wartet auf einen Blick.',Post:'In der Post gibt es Neues.',Kalender:'Im Kalender ist etwas zu klären.',Gesundheit:'Ein Hinweis zur Gesundheit liegt bereit.',Vorschlag:'Ein Vorschlag liegt bereit.',Geburtstag:'Ein Geburtstag steht an.',Ordner:'In einem beobachteten Ordner ist etwas angekommen.'},
+  rein=t=>SCHUTZ.ohnePrivates(t,'')[0].slice(0,300)||'Es gibt etwas Neues.',satz=(lang1,knapp)=>voll()?String(lang1):knapp??rein(lang1),
+  erinnerung=r=>r.post?satz(r.text,'Eine vorgemerkte Nachricht ist dran.'):r.ruf?satz(r.text,'Ein vorgemerkter Anruf ist dran.'):String(r.text||''),mitteilung=m=>satz(m.text,m.aussen??SATZ[m.quelle]);
+ const stell=v=>{if(v)E.aussen='voll';else delete E.aussen;sichere();planeBald();return v?`Gut. Mitteilungen außerhalb meines Fensters zeigen jetzt auch den Inhalt, auf diesem ${RECHNER}. Wer daneben steht, kann ihn lesen.`:`Gut. Außerhalb meines Fensters steht nur noch, dass etwas da ist, nicht von wem und nicht was.`};
+ const MI='(?:mitteilungen|benachrichtigungen|hinweisen?|meldungen|(?:dem |meinem )?(?:sperrbildschirm|bildschirmsperre))',IN='(?:den |einen )?(?:ganzen |vollen )?(?:inhalt|absender|betreff|namen|text|einzelheiten|details?)',R=(s,f)=>zuerst(new RegExp('^(?:bitte )?(?:'+s+')(?: bitte)?$','iu'),ehrlich(f));
+ R(`(?:zeige?|schreibe?|nenne?|sage?)(?: mir)? (?:in|auf|bei) (?:den |meinen )?${MI} (?:künftig |ab jetzt |wieder |ruhig |bitte )*(?:auch |immer )*${IN}|${MI} (?:bitte |wieder |ab jetzt )*(?:mit|samt) ${IN}`,()=>stell(true));
+ R(`(?:zeige?|schreibe?|nenne?|sage?)(?: mir)? (?:in|auf|bei) (?:den |meinen )?${MI} (?:künftig |ab jetzt |wieder |bitte )*(?:keinen?|keine|nicht mehr|nicht|nie) (?:mehr )?${IN}|${MI} (?:bitte |wieder |ab jetzt |nur )*ohne ${IN}|(?:zeige?|schreibe?) (?:künftig |bitte )*nichts privates (?:in|auf|bei) (?:den |meinen )?${MI}`,()=>stell(false));
+ R(`(?:was|wie viel) (?:steht|zeigst du|sieht man|siehst du vor|verraten|verrät) (?:in|auf|bei)? ?(?:den |meinen |deinen )?${MI}(?: von mir| alles)?`,()=>voll()?`Auch der Inhalt. „Mitteilungen ohne Inhalt“ stellt das ab.`:`Nur, dass etwas da ist und wann. Absender, Betreff und Inhalt stehen allein in meinem Fenster.`);
+ return{satz,erinnerung,mitteilung,get voll(){return voll()}}})();

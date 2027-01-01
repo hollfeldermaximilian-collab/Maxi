@@ -76,6 +76,7 @@ Das ist je Fassung einmal nötig. Auch nach Mikrofon, Bildschirm und Bedienungsh
 - **Bereit:** Der Ton bleibt auf dem Gerät. Ein kleiner Baustein ([`quelle/rufwort`](../quelle/rufwort/README.md)) achtet nur auf „Hey Leo“. Undeutliche Rufe prüft die Spracherkennung des Geräts am Text nach. Alles andere wird verworfen.
 - **Offen:** Im Gespräch hört L.E.O. durchgehend zu, auch während er spricht.
 - **Stumm:** Das Mikrofon ist zu.
+- **Ton auf dem Mac:** Sind Lautsprecher und Mikrofon ein Gerät (Headset), fragt macOS schon beim ersten Abspielen nach dem Mikrofon und hält so lange alles an. Die App probiert den Ton deshalb beim Start in einem eigenen Faden; `ton.frei` antwortet mit `{frei}`, sobald er geht, spätestens nach vier Sekunden mit nein. Bis dahin spielt die Seite nichts ab und bleibt nicht stehen.
 
 ## Nur auf Befehl
 
