@@ -246,7 +246,7 @@ if(/[?&]hintergrund=\d/.test(location.search)){self.__wand=(()=>{
  /* Wer steht wo? Links der Kern, dann der Reihe nach. */
  const plan=()=>{const d=Math.abs(lies('wand',{}).dreh|0)%5;return VON===1?[{m:MOTIVE[d],v:0}]:Array.from({length:VON},(_,i)=>i?{m:MOTIVE[1+(i-1+Math.max(0,d-1))%4],v:(i-1)/4|0}:{m:'kern',v:0})};
  /* Die Schläge des Lieds in Sekunden, wie LIEDTAKT im Auftakt der Seite; was diese aus der Aufnahme liest, gilt auch hier. Danach ist alles so, wie es bleibt: W.s steht dann auf 99. */
- const GRUND=[.73,2.89,5.06,6.14,7.17,7.69,9.34,10.17,10.70,11.22,11.77,12.29,12.81],TAKT=lies('liedtakt',0),SCHLAG=Array.isArray(TAKT)&&TAKT.length===13&&TAKT.every((x,i)=>Math.abs(x-GRUND[i])<.3)?TAKT:GRUND,DAUER=15.3;
+ const GRUND=[.73,2.89,5.06,6.14,7.17,7.69,9.34,10.17,10.70,11.22,11.77,12.29,12.81,13.34,13.87,14.39,14.92,15.44,15.96,16.48],TAKT=lies('liedtakt',0),SCHLAG=Array.isArray(TAKT)&&TAKT.length===GRUND.length&&TAKT.every((x,i)=>Math.abs(x-GRUND[i])<.3)?TAKT:GRUND,DAUER=18.4;
  /* In der Pause des Lieds hält auch der Schreibtisch den Atem an: Er dunkelt ab und springt mit dem Schlagzeug wieder auf. */
  const pause=s=>{const x=s<9?klemm((s-8.28)/.55):1-klemm((s-10.66)/.12);return 1-.84*x*x*(3-2*x)};
  /* je Motiv: Höhe der Mitte, Breite des Stroms, Wellenhöhe, Helligkeit */
@@ -260,11 +260,11 @@ uniform vec2 R;uniform float w,kraft,laut,nr,vor,an,weite;uniform vec4 P0,P1,P2;
 vec3 blau(float h){return h<.6?mix(vec3(.1,.33,.95),vec3(.36,.72,1.),h/.6):mix(vec3(.36,.72,1.),vec3(.9,.97,1.),clamp((h-.6)/.4,0.,1.));}
 vec4 licht(float a,float h){return vec4(blau(h)*a,0.);}
 /* Start: an läuft in Sekunden. ein(a,b) blendet zwischen zwei Zeiten auf, fern ist der Abstand von L.E.O. in Bildschirmbreiten. */
-const float SCHLAG[13]=float[13](${SCHLAG.map(s=>s.toFixed(2)).join()});
+const float SCHLAG[20]=float[20](${SCHLAG.map(s=>s.toFixed(2)).join()});
 float ein(float a,float b){return an>20.?1.:smoothstep(a,b,an);}
 float fern(float u){return abs(nr+u-.5);}
 /* zu jedem Schlag ein Lichtstoß, der von L.E.O. wegläuft */
-float stoss(float f,float v){if(an>20.)return 0.;float s=0.;for(int i=0;i<13;i++){float t=an-SCHLAG[i];if(t>0.&&t<2.6){float q=(f-t*v)*3.4;s+=exp(-q*q)*(i==8?1.9:i>8?.8:1.)*exp(-t*1.1);}}return s*(1.-ein(14.2,15.2));}
+float stoss(float f,float v){if(an>20.)return 0.;float s=0.;for(int i=0;i<20;i++){float t=an-SCHLAG[i];if(t>0.&&t<2.6){float q=(f-t*v)*3.4;s+=exp(-q*q)*(i==8?1.9:i>8?.8:1.)*exp(-t*1.1);}}return s*(1.-ein(17.3,18.3));}
 float zuf(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 /* Grund: überall gleich hoch heller, damit die Bildschirme aneinander passen */
 vec3 grund(vec2 p){float b=exp(-p.y*p.y*1.5);return vec3(.0165,.017,.021)+vec3(.006,.017,.046)*b*ein(.5,4.6);}
@@ -1911,7 +1911,7 @@ let wetterMerk=null,wetterStand=null,wetterLauf=null;/* der Ort, an dem der Nutz
 /* Je Ort der letzte gute Stand, auch über das Schließen hinweg: Er steht sofort da, während frisch gelesen wird, und er hilft aus, wenn einmal nichts durchkommt. */
 const WETTERORTE=8,wetterK=ort=>String(ort||hierName()).toLowerCase().trim(),
  wetterAlt=(ort,max=1728e5)=>{const v=lies('wetterOrte',{})[wetterK(ort)];if(!v?.zeit||Date.now()-v.zeit>max)return null;const heute=iso(jetzt()),alt=Date.now()-v.zeit,tage=(v.d?.tage||[]).filter(t=>t.tag>=heute),jetztNoch=v.d?.jetzt&&alt<108e5?v.d.jetzt:null;return tage.length||jetztNoch?{zeit:v.zeit,d:{...v.d,stand:v.d.stand||v.zeit,jetzt:jetztNoch,tage}}:null},
- wetterBewahr=(d,ort)=>{const L=lies('wetterOrte',{}),k=wetterK(ort);if(!k)return;const{wo,quellen,...rest}=d;L[k]={d:rest,zeit:Date.now()};leg('wetterOrte',Object.fromEntries(Object.entries(L).sort((a,b)=>b[1].zeit-a[1].zeit).slice(0,WETTERORTE)))};
+ wetterBewahr=(d,ort)=>{const L=lies('wetterOrte',{}),k=wetterK(ort);if(!k)return;const{wo,...rest}=d;L[k]={d:rest,zeit:Date.now()};leg('wetterOrte',Object.fromEntries(Object.entries(L).sort((a,b)=>b[1].zeit-a[1].zeit).slice(0,WETTERORTE)))};
 const wetterNeu=(d,ort,t='')=>{if(d)wetterBewahr(d,ort);wetterStand=d&&{d,zeit:Date.now()};if((d||t)&&heimOrt(ort)){if(d)d.wo=ort?hierOrt():{art:'geraet'};wetterMerk={d,t,ort:hierName(),zeit:Date.now()}}return d};
 /* Open-Meteo: ohne Schlüssel, frei abrufbar, dieselbe Quelle, die auch die App liest. Hier für das, was der App fehlt (Menge, Beginn, Städte ringsum), und als Rückfall,
    wenn weder App noch Claude antworten. Hinaus gehen nur der Ortsname und auf einen Kilometer gerundete Koordinaten. */
@@ -1964,6 +1964,17 @@ const standAlt=d=>d.stand&&Date.now()-d.stand>54e5?uhrS(new Date(d.stand)):'',or
 /* ein Satz zum Vorlesen, allein aus dem Datensatz */
 function wetterKurz(d){const h=wetterHeute(d),j=d.jetzt||{},ab=nochNass(h);if(j.grad==null&&!h)return'';const naesse=h?.regen>=40||ab?`, ${ab?`ab ${uhrS(tagAus(h.tag+'T'+ab))} `:''}${nassWort(h)}${h.regen!=null?` zu ${h.regen} Prozent`:''}`:'';
  const alt=j.grad!=null?standAlt(d):'';return`${ortVorsatz(d.wo)}${woIst(ortMit(d),d.wo)} ${j.grad!=null?`sind es ${j.grad} Grad${j.wort?', '+j.wort:''}${h?.max!=null&&h.max>j.grad?`, heute bis zu ${h.max}`:''}`:`wird es ${[h.wort,gradS(h.min,h.max)].filter(Boolean).join(' bei ')}`}${naesse}${alt?`, Stand ${alt}`:''}.`}
+/* Das Wetter, wie er es beim Hochfahren sagt: erst der Himmel, dann Grad und Regen. Nur, was wirklich gelesen ist. */
+const wetterTut=(wort,lage)=>{const w=String(wort||'').toLowerCase(),wie=/leicht/.test(w)?' leicht':/stark|heftig|kräftig/.test(w)?' stark':'';
+ if(/(?:klar|sonnig|heiter|wolkig|bewölkt|bedeckt|trüb|neblig|dunstig|diesig|wolkenlos|freundlich)$/.test(w))return['ist',w];
+ if(/gefrier|glätte|glatteis/.test(w))return['gibt es heute','gefrierenden Regen, es kann glatt sein'];
+ for(const[r,s]of[[/gewitter mit hagel/,'Gewitter mit Hagel'],[/gewitter/,'Gewitter'],[/schneeregen/,'Schneeregen'],[/schneeschauer/,'Schneeschauer'],[/griesel/,'Schneegriesel'],[/graupel/,'Graupel'],[/schauer/,wie===' stark'?'heftige Regenschauer':'Regenschauer']])if(r.test(w))return['gibt es heute',s];
+ if(/schnee|schnei/.test(w))return['schneit es heute',wie.trim()];if(/niesel/.test(w))return['nieselt es heute',''];if(/regen|regn/.test(w))return['regnet es heute',wie.trim()];
+ return{sonne:['ist','sonnig'],wolken:['ist','bewölkt'],nebel:['ist','neblig'],regen:['regnet es heute',''],schnee:['schneit es heute',''],gewitter:['gibt es heute','Gewitter']}[lage]||null};
+function wetterGruss(d){const h=wetterHeute(d),j=d?.jetzt||{},n=d?.ort||hierName();if(!d||!n||d.wo?.land||j.grad==null&&h?.max==null)return d?wetterKurz(d):'';
+ /* kennt das Gerät nur die nächste größere Stadt, sagt er das auch so */const wo=`${geraetOrt?.nahe&&geraetOrt.ort===n?'bei':'in'} ${n}`,T=wetterTut(j.wort||h?.wort,j.lage||h?.lage),ab=h?.regen>=40?nochNass(h):'',alt=j.grad!=null?standAlt(d):'';
+ const g=j.grad!=null?`${Math.abs(j.grad)===1?'Es ist':'Es sind'} ${j.grad} Grad`:`Es werden ${gradS(h.min,h.max)}`;
+ return`${!T?'':T[0]==='ist'?`Das Wetter ${wo} ist heute ${T[1]}. `:`${gross(wo)} ${[...T].filter(Boolean).join(' ')}. `}${T?g:g.replace(/^(\S+ \S+)/,(_,v)=>`${gross(wo)} ${v.split(' ')[1]} es heute`)}${h?.regen!=null?`, die ${nassWort(h)}wahrscheinlichkeit liegt bei ${h.regen} Prozent${ab?`, voraussichtlich ab ${uhrS(tagAus(h.tag+'T'+ab))}`:''}`:''}${alt?`, Stand ${alt}`:''}.`}
 /* woher die Werte stammen, steht klein auf der Karte */
 const wirte=q=>[...new Map((q||[]).filter(v=>/^https:\/\//.test(v?.url)).map(v=>{try{return[new URL(v.url).hostname.replace(/^www\./,''),v.url]}catch{return['','']}}).filter(v=>v[0])).entries()].slice(0,2).map(([name,url])=>({name,url})),
  wetterQuelle=d=>d?.quellen?.length?el('p',{class:'wk-klein wk-quelle'},...d.quellen.map(q=>el('a',{href:q.url,target:'_blank',rel:'noopener',text:q.name}))):null;
@@ -2024,15 +2035,15 @@ function tagStoff(){const J=jetzt(),T=tagNull(),L=lage(),keins=/Termin|Geburtsta
  return{heute:eintraege(T,plusTage(T,1)).filter(e=>/Termin|Erinnerung/.test(e.art)&&(!e.zeit||+e.d>J-18e5)),faellig:L.filter(e=>e.t<=0&&!keins.test(e.art)),bald:L.filter(e=>e.t>0&&e.t<=3&&!keins.test(e.art)),
   geb:[...L.filter(e=>e.art==='Geburtstag'&&e.t<=1).map(e=>[e.v.name,e.t]),...geraetK.filter(k=>new RegExp(iso(J).slice(5)+'$').test(k.geburtstag||'')).map(k=>[k.name,0])].filter((g,i,a)=>a.findIndex(x=>x[0]===g[0])===i),
   morgen:eintraege(plusTage(T,1),plusTage(T,2)).filter(e=>e.art==='Termin'),eng:ueberschneidungen(J,plusTage(T,1))[0]}}
-/* kopf ersetzt den Gruß, etwa nach dem Auftakt */
-async function tagesText(sofort,kopf){const offen=sofort&&!kannHuelle('wetter.lesen')&&!wetterFrisch(),w=offen?'':await binnen(wetterTag(undefined,1),sofort?2500:7e3),J=jetzt(),f=feiertagAm(J),S=tagStoff(),{heute,faellig:F,geb}=S,s=[],n=neuSatz(3,NEUFRIST);
+/* kopf ersetzt den Gruß, etwa nach dem Auftakt. Hat er darin das Wetter schon gesagt, kommt es nicht noch einmal. */
+async function tagesText(sofort,kopf){const offen=sofort&&!kannHuelle('wetter.lesen')&&!wetterFrisch(),gesagt=/\bGrad\b/.test(kopf||''),w=offen||gesagt?'':await binnen(wetterTag(undefined,1),sofort?2500:7e3),J=jetzt(),f=feiertagAm(J),S=tagStoff(),{heute,faellig:F,geb}=S,s=[],n=neuSatz(3,NEUFRIST);
  s.push(kopf||`${gruss()}${anrede()}, es ist ${J.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}${f?`, ${FNAME(f)}`:''}.`);if(w)s.push(w);
  s.push(heute.length?`Heute auf dem Plan: ${aufzaehl(heute.slice(0,3).map(mitZeit))}${heute.length>3?`, dazu ${heute.length-3===1?'ein weiterer Eintrag':`${heute.length-3} weitere`}`:''}.${S.eng?` ${S.eng[0].name} und ${S.eng[1].name} überschneiden sich.`:''}`:'Heute stehen keine Termine an.');
  for(const[k,l]of[['Überfällig',F.filter(e=>e.t<0)],['Heute fällig',F.filter(e=>e.t>=0)]])if(l.length)s.push(`${k}: ${aufzaehl(l.slice(0,3).map(e=>e.text+(e.t<0?`, ${e.t===-1?'seit gestern':`seit ${-e.t} Tagen`}`:'')))}${l.length>3?`, dazu ${l.length-3===1?'ein weiterer Punkt':`${l.length-3} weitere`}`:''}.`);
  if(geb.length)s.push(`${aufzaehl(geb.slice(0,3).map(g=>g[0]))} ${geb.length===1?'hat':'haben'} ${geb.every(g=>!g[1])?'heute':geb.every(g=>g[1])?'morgen':'heute und morgen'} Geburtstag.`);
  if(!heute.length&&S.morgen.length)s.push(`Der erste Termin morgen: ${mitZeit(S.morgen[0])}.`);else if(!F.length&&S.bald.length)s.push(`${gross(sagTag(S.bald[0].d))} fällig: ${S.bald[0].text}.`);
  /* wird es zu lang, fällt zuerst weg, was nicht ansteht */const K='Heute stehen keine Termine an.';if(n&&s.length>4&&s.includes(K))s.splice(s.indexOf(K),1);
- return{text:[...s.slice(0,n?4:5),n].filter(Boolean).join(' '),wetter:w&&wetterMerk?.d||null,offen:offen&&!!hierOrt()}}
+ return{text:[...s.slice(0,n?4:5),n].filter(Boolean).join(' '),wetter:(w||gesagt)&&wetterMerk?.d||null,offen:offen&&!!hierOrt()}}
 /* dazu das Bild: die Wetterkarte in der Mitte, Kalender und Heute wichtig leuchten auf */
 function tagKarten(){if(!seiteDa())return false;WK.tag=zug;SEITE.zeig();return SEITE.hin('heute','kalender')}
 function tagBild(d){tagKarten();if(d)wetterBildZeig(d)}
@@ -5479,16 +5490,17 @@ zuerst(/^(.{3,40}?) (?:darfst|kannst|sollst) du (?:ab jetzt |künftig |bitte )*i
 /* Das Bild des Auftakts, ganz auf der Grafikkarte: L.E.O. fährt als Hologramm hoch, aus denselben Lichtpunkten, Farben und Glasfeldern wie die Seite, und das Lied treibt jede Bewegung:
    der Projektor glimmt – 0,73 der Kern zündet, Achtel für Achtel legen sich Spulen und Ringe um ihn – 2,89 die Ringe stellen sich quer und werden zur Kugel, ringsum klappen die Felder der Seite auf –
    5,06 aus der Kugel wird die Erde, die Ringe legen sich als Scheibe um sie, und mit 6,14, 7,17 und 7,69 gehen Lichtbögen in die Welt –
-   in der Pause kippt die Kamera nach vorn und stürzt durch die Wolken, mit 9,34 reißen sie auf, und darunter liegt bei Nacht eine Stadt aus Licht (20-auftakt-stadt.js) – 10,70 setzt das Schlagzeug ein: Die Häuser schießen hoch, mit jedem Schlag ein Stück, und es geht mitten hindurch, den Fluss entlang und unter den Brücken durch –
-   12,81 steil am höchsten Haus hinauf, bis es senkrecht darunter liegt und an seiner Spitze der Kern aufgeht – ab 13,87 lösen sich die Lichter der Stadt und fliegen auf die Plätze des Kerns der Seite, und die Felder landen auf ihrem Platz. Schrift kommt keine vor.
+   in der Pause stürzt die Kamera durch eine Reihe von Zielringen auf die Erde zu, dorthin, wo L.E.O. zu Hause ist – mit 9,34 steht dort, auf einem Projektortisch im Dunkeln, der Plan einer Stadt (20-auftakt-stadt.js) –
+   10,70 setzt das Schlagzeug ein: Die Häuser wachsen, und mit jedem Schlag rastet ein Teil des höchsten Hauses ein, während die Kamera darum kreist; Ringe laufen um den Tisch, und links und rechts stehen wieder die Felder –
+   14,39 setzt sich der Reaktor obenauf, 15,44 zündet er, und der Strom läuft durch die Straßen – dann geht es senkrecht darüber, und ab 17,01 lösen sich die Lichter und fliegen auf die Plätze des Kerns der Seite, und die Felder landen auf ihrem Platz. Schrift kommt keine vor.
    Die Punkte am Anfang und am Ende sind dieselben. Wo alles steht, rechnet sich allein aus der Zeit: Fallen Bilder aus, bleibt der Takt.
    auftaktMaler(leinwand, ort) gibt {mal(t,warte), klang(aufnahme), weg()} zurück oder null, wenn das Gerät es nicht kann. ort() sagt, wo die Mitte ist und wie groß das Maß: {x,y,h}.
    mal() liefert false, wenn der Rechner selbst mit der kleinsten Stufe nicht mitkommt: Dann übernimmt auftaktSchlicht. weg() gibt alles wieder frei.
    Zur Seite hin gibt es nur diese Übergabe: KERN.orte(z,n) füllt je Punkt x, y, Farbe und Helligkeit, Größe; KERN.saat(i) die Tönung; KERN.n und KERN.RUHE sagen, wie viele es in Ruhe sind. */
-/* Anschläge der Aufnahme. 0 bis 5 die Gitarre, dann die Pause, 6 sie allein, 7 der Auftakt des Schlagzeugs, 8 sein Einsatz, 9 bis 12 die Schläge danach. */
-const LIEDTAKT=[.73,2.89,5.06,6.14,7.17,7.69,9.34,10.17,10.70,11.22,11.77,12.29,12.81],/* gilt für dieses Öffnen: nach der Aufnahme, die auf dem Gerät liegt, sonst wie LIEDTAKT */AUFTAKTSCHLAG=[...LIEDTAKT],AUFTAKTSOG=8.28,AUFTAKTZERFALL=13.87,AUFTAKTLANG=16;
-/* Lautstärke der Aufnahme über sechzehn Sekunden, 256 Werte von 0 bis z, jeder gemessen an seiner Umgebung: So leuchtet die Gitarre allein so hell wie später mit dem Schlagzeug. Kommt der Ton, wird sie an ihm neu gemessen. */
-const AUFTAKTHUELLE='00000000000awywwyzzyzyzyxja3322222111111111111izzywxvutuuuvlb54322211111111111111vzxzxyvvxxwwvm543mzxxzyxxzzxzvha47yywynb55vyyxvzzxtc74322212200000003776667666676sz5311110tsa31110pp4337777zvd86776ur5311100xp821111pp4315666zm966666xd421667fyi856777zc422777p';
+/* Anschläge der Aufnahme. 0 bis 5 die Gitarre, dann die Pause, 6 sie allein, 7 der Auftakt des Schlagzeugs, 8 sein Einsatz, 9 bis 19 die Schläge danach. Der nächste, bei 17,01, gehört der Seite; der Gesang beginnt erst bei 18,65, da ist die Musik schon aus. */
+const LIEDTAKT=[.73,2.89,5.06,6.14,7.17,7.69,9.34,10.17,10.70,11.22,11.77,12.29,12.81,13.34,13.87,14.39,14.92,15.44,15.96,16.48],/* gilt für dieses Öffnen: nach der Aufnahme, die auf dem Gerät liegt, sonst wie LIEDTAKT */AUFTAKTSCHLAG=[...LIEDTAKT],AUFTAKTSOG=8.28,AUFTAKTZERFALL=17.01,AUFTAKTLANG=19;
+/* Lautstärke der Aufnahme über neunzehn Sekunden, 256 Werte von 0 bis z, jeder gemessen an seiner Umgebung: So leuchtet die Gitarre allein so hell wie später mit dem Schlagzeug. Kommt der Ton, wird sie an ihm neu gemessen. */
+const AUFTAKTHUELLE='0000000001wywwzzyzzztg63222211111111112vzzxxxuvvvvf74322111111111111rzyzxwvyxxyn549yyxzywxxxync5exwxqa5fyzwtyvwd6332200000000166555656665z531100ql61110r933666vzd7777zf42110kxc3111aw43277bzg76667x632677xj85776x632678zi6h966xa87211yl62211zb43777zm7a521000000';
 const auftaktPegel=w=>{const m=w.reduce((a,b)=>Math.max(a,b),1e-6);return w.map((v,i)=>{let u=m*.06;for(let k=Math.max(0,i-20);k<=i+20&&k<w.length;k++)u=Math.max(u,w[k]);return klemm(v/u*1.04)})};
 /* Die Ringe. g: Anschlag, mit dem ein Teil kommt, s: so viele Achtel danach. art: 0 Linie, 1 Skala, 2 Striche, 3 Punkte, 4 Platte, 5 Lichtspur, 7 Funke.
    r1: Halbmesser im Reaktor, rk: in der Kugel. b: halbe Breite. a, l: Anfang und Länge in Umläufen. ax, kipp: wie der Reifen in der Kugel steht. */
@@ -5527,7 +5539,7 @@ vec3 blick(vec3 p){vec3 v=p;v.xz=dr(v.xz,B.x);v.yz=dr(v.yz,B.y);v.xy=dr(v.xy,B.z
 vec4 bild(vec3 v){float d=max(-v.z,.05);vec2 o=C.xy+v.xy*vec2(1.,-1.)*C.z*6./d;return vec4((o/R.xy*vec2(2.,-2.)+vec2(-1.,1.))*d,0.,d);}
 `,VOLL=`#version 300 es
 in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`,
- SCHWARMV=KOPF+BLICK+ST.KAMERA+`in vec4 a,b,c,d;out vec4 f;flat out float weit;uniform vec4 P,N;uniform highp sampler2D Z;
+ SCHWARMV=KOPF+BLICK+ST.KAMERA+`in vec4 a,b,c,d;out vec4 f;flat out float weit;uniform vec4 P,N,C1;uniform highp sampler2D Z;
 float laut(float t){return textureLod(H,vec2(t/${AUFTAKTLANG}.,.5),0.).r;}
 /* der Reaktor: jeder Punkt kreist auf seiner Bahn, a = Halbmesser, Winkel, Höhe. Er steigt aus dem Projektor und schraubt sich an seinen Platz. */
 vec3 reaktor(float t,float auf){float v=fract(sin(floor(a.x*17.)*12.9898)*43758.5453)-.5,w=a.y+t*(.25*sign(v)+v*.9)/(.35+a.x)+(1.-auf)*(4.5-a.x);vec3 p=vec3(cos(w)*a.x,sin(w)*a.x,a.z+(1.-auf)*.5);p.xy*=mix(.12,1.,auf);p.yz=dr(p.yz,L.x);return mix(vec3(0.,-1.72,0.),p,smoothstep(0.,.85,auf));}
@@ -5542,7 +5554,8 @@ void main(){float t=T.x,z1=a.w,z2=b.w;gl_PointSize=1.;gl_Position=vec4(3.,3.,0.,
  if(t<${Z(0)})return;
  /* weniger Punkte leuchten dafür heller, in derselben Farbe */
  float mehrer=1.+1.5*(R.w-1.),hell=1.,gr,i,tz=0.,fern=0.;vec2 o;vec3 w;
- if(t<${WECHSEL.toFixed(3)}){
+ const float AB=${(ST.WECHSEL-ST.VOR).toFixed(3)},AN=${(ST.WECHSEL+ST.NACH).toFixed(3)};bool erde=t<AN;float i1=0.,g1=0.;vec2 o1=vec2(0.);vec3 w1=vec3(0.);
+ if(erde){
  float auf=zieh(t-${Z(0)}-.72*a.x-.12*z2,6.5),hebt=zieh(t-${Z(1)}-.16*z1-.05*b.z,5.2);vec3 p=vec3(0.);
  if(hebt<.999){p=reaktor(t-${Z(0)},auf);float in_=exp(-a.x*a.x*7.),e=laut(t-a.x*.10);hell=smoothstep(0.,.12,auf)*((.10+.42*z1*z1+1.05*in_*(.3+T.y))*(.55+.75*e)*mix(.16,1.,auf*auf)+.30*(1.-auf)*z1*z1);}
  if(hebt>0.){vec3 q=kugel(t-${Z(1)});float band=laut(t-.06-abs(q.y)*.22),vorn=smoothstep(-1.5,1.5,q.z);p=mix(p,q,hebt);p+=normalize(p+vec3(.001,.002,.003))*sin(3.14159*hebt)*(.35+1.1*z1*z1);
@@ -5554,45 +5567,53 @@ void main(){float t=T.x,z1=a.w,z2=b.w;gl_PointSize=1.;gl_Position=vec4(3.,3.,0.,
    h=step(d.x,g)*step(0.,los)*(.42+1.5*exp(-(g-d.x)*14.)*step(g,.999)+.9*pow(fract(d.x*1.3-t*.75+d.y*.37),14.))*mix(.12,1.,s);}
   p=mix(p,q,erd);p+=normalize(p+vec3(.003,.001,.002))*sin(3.14159*erd)*(.10+.55*z1*z1);hell=mix(hell,h,erd);}
  /* Kamera */
- vec3 v=blick(p);float tief=-v.z;if(tief<.10)return;float m=C.z*6./tief;o=C.xy+v.xy*vec2(1.,-1.)*m;
- float kl=m*.0125*(.62+1.05*z1*z1*z1)*R.w*(1.-.28*hebt),un=abs(1./tief-1./K.w)*C.z*mix(.40,.30,hebt),g=sqrt(kl*kl+un*un),mi=1.35*R.z;gr=clamp(g,mi,46.*R.z);
+ vec3 v=blick(p);float tief=-v.z;if(tief<.10&&t<AB)return;tief=max(tief,.10);float m=C1.z*6./tief;o=C1.xy+v.xy*vec2(1.,-1.)*m;
+ float kl=m*.0125*(.62+1.05*z1*z1*z1)*R.w*(1.-.28*hebt),un=abs(1./tief-1./K.w)*C1.z*mix(.40,.30,hebt),g=sqrt(kl*kl+un*un),mi=1.35*R.z;gr=clamp(g,mi,46.*R.z);
  i=hell*mehrer*min(1.,kl*kl/(gr*gr)*2.2/mix(1.,R.w,smoothstep(3.,12.,un/R.z)))*smoothstep(.10,.55,tief)*exp(-max(tief-7.,0.)*.13);
  w=mix(vec3(.09,.31,.84),vec3(.44,.80,1.),smoothstep(.03,.45,hell));w=mix(w,vec3(.93,.98,1.),smoothstep(.55,1.5,hell));if(z2>.988)w=vec3(1.,.74,.44);
  weit=smoothstep(3.,11.,un/R.z);
- }else{/* die Stadt: Lichter an den Häusern, im Verkehr und in der Luft */
- vec3 p;float g=.013;bool gold=z2>.965;
- if(c.w<.5){float fest=step(.1,c.w),wu=fest>.5?min(feder((t-${Z(8)})*.8),1.02)+.006:wuchs(floor(c.xz)+.5);p=vec3(c.x,c.y*wu,c.z);hell=(.16+1.05*z1*z1*z1)*(.70+.70*T.y)+1.2*wellen(c.xz)*z1+.5*fest*z1;}
- else if(c.w<1.5){float r=sign(c.z),s=mod(c.y*90.+r*t*(2.+2.6*z1),90.);p=abs(c.z)<1.5?vec3(c.x,.03,s-26.):vec3(s-45.,.03,c.x);hell=wasser(p.xz)>-.05?0.:.55+.9*z1;gold=r<0.&&z2>.45;g=.015;}
- else{vec3 raum=vec3(9.,4.6,15.);p=F.xyz+mod(c.xyz*raum-F.xyz,raum)-raum*.5;hell=p.y<.02?0.:(.10+.8*z1*z1*z1*z1)*(1.-smoothstep(5.,12.,F.y));g=.006;}
- fern=length(p.xz-vec2(${ST.ZIEL.map(x=>x.toFixed(3)).join()}));vec3 v=sicht(p);float tief=v.z;if(tief<.07&&t<P.x)return;tief=max(tief,.07);o=C.xy+v.xy*vec2(1.,-1.)*F.w/tief;
- float kl=F.w/tief*g*(.55+1.25*z1*z1*z1)*R.w;gr=clamp(kl,1.35*R.z,20.*R.z);i=hell*mehrer*min(1.,kl*kl/(gr*gr)*2.4)*smoothstep(.07,.6,tief)*exp(-max(tief-3.,0.)*.020)*(1.+.9*smoothstep(8.,40.,F.y));
- w=gold?vec3(1.,.72,.40):mix(vec3(.30,.66,1.),vec3(.93,.98,1.),smoothstep(.25,1.1,hell));tz=tiefe(max(tief*.992-.006,.05));}
+ o1=clamp(o,-.6*R.xy,1.6*R.xy);g1=min(gr,20.*R.z);i1=i;w1=w;weit*=1.-smoothstep(AB,AB+.2,t);}
+ if(t>AB){/* die Stadt: Lichter an den Häusern, im Verkehr, in der Luft und im Reaktor */
+ vec3 p;float g=.016;bool gold=z2>.965;
+ if(c.w<.5){bool bau=c.w>.05;if(bau){float los=t-ZEIT[int((c.w-.1)*100.+.5)];p=c.xyz;hell=los<0.?0.:(.20+1.05*z1*z1*z1)*(.75+.7*T.y)+2.2*exp(-los*5.)*z1;}
+  else{p=vec3(c.x,c.y*wuchs(floor(c.xz)+.5),c.z);float m=length(c.xz);hell=m>W.w-.5?0.:(.13+.95*z1*z1*z1)*(.55+.45*strom(m)+.6*T.y)+1.3*wellen(c.xz)*z1+1.5*front(m)*z1;gold=gold&&strom(m)>.5;}}
+ else if(c.w<1.5){float r=sign(c.z),s=mod(c.y*27.+r*t*(1.5+2.2*z1),27.)-13.5;p=abs(c.z)<1.5?vec3(c.x,.03,s):vec3(s,.03,c.x);float m=length(p.xz);hell=m>W.w-.25||wasser(p.xz)>-.05?0.:(.5+.9*z1)*(.12+.88*strom(m));gold=r<0.&&z2>.45;g=.018;}
+ else if(c.w<2.5){p=vec3(c.x*52.-26.,mod(c.y*17.+t*.12*(z1-.3),17.)+.1,c.z*52.-26.);hell=.05+.75*pow(z1,7.);g=.013;gold=false;}
+ else if(c.z<0.){/* im Reaktor kreisen sie um die Spitze */float los=t-${Z(15)},an=clamp(los/.45+.35*z1,0.,1.),zu=1.-an*an,w=c.y+t*(2.2+3.*z1)*(z2<.5?1.:-.7)+zu*3.,q=c.x+zu*5.;p=vec3(cos(w)*q,${ST.HOCH.toFixed(1)}+c.z*.16+.08+zu*(z2-.5)*5.,sin(w)*q);hell=los<-.15?0.:(.22+.9*z1*z1)*(.5+1.1*step(${ST.ZUEND.toFixed(3)},t)+.6*T.y);g=.015;gold=false;}
+ else{/* der Strom hinauf zu ihm */float h=fract(c.z+t*(.20+.25*z1+.35*step(${ST.ZUEND.toFixed(3)},t))),w=c.y+h*5.+t*.8,q=c.x*mix(1.35,.42,h);p=vec3(cos(w)*q,h*${ST.HOCH.toFixed(1)},sin(w)*q);hell=smoothstep(${Z(11)},${Z(14)},t)*(.07+.55*z1*z1*z1)*(1.+1.5*step(${ST.ZUEND.toFixed(3)},t))*sin(3.14*h);g=.012;gold=false;}
+ fern=length(p.xz);vec3 v=sicht(p);float tief=v.z;if(tief<.25&&t<P.x)return;tief=max(tief,.25);o=C.xy+v.xy*vec2(1.,-1.)*F.w/tief;
+ float kl=F.w/tief*g*(.55+1.25*z1*z1*z1)*R.w;gr=clamp(kl,1.35*R.z,20.*R.z);i=hell*mehrer*min(1.,kl*kl/(gr*gr)*2.4)*smoothstep(.25,1.6,tief)*(c.w>1.5&&c.w<2.5?smoothstep(1.,7.,tief):1.);
+ w=gold?vec3(1.,.72,.40):mix(vec3(.30,.66,1.),vec3(.93,.98,1.),smoothstep(.25,1.1,hell));tz=tiefe(max(tief*.995-.02,.05));
+ if(erde){/* jeder Punkt der Erde fliegt auf seinen Platz im Plan; er kommt an, wenn die Gitarre anschlägt */float e=clamp((t-AB-z1*.10-z2*.06)/(AN-AB-.16),0.,1.);e=e*e*e*(e*(e*6.-15.)+10.);float bo=sin(3.14159*e);vec2 l=o-o1;o=o1+l*e+vec2(-l.y,l.x)*bo*(.22+.16*(z2-.5));gr=mix(g1,max(gr,1.5*R.z),e);i=mix(i1,max(i,.45*z1*(1.-smoothstep(AN-.1,AN,t))),e)+bo*.25*z1;w=mix(w1,w,e);tz=mix(-.99,tz,step(.999,e));}}
  /* Zerfall: jeder Punkt fliegt auf den Platz, den er im Kern hat; die überzähligen vergehen auf dem Weg dorthin */
- float ab=t-P.x-z1*.12-min(fern*.006,.17);if(ab>0.){int n=int(P.z),j=gl_VertexID%n;vec4 z=texelFetch(Z,ivec2(j%128,j/128),0);float e=clamp(ab/.50,0.,1.);e=e*e*e*(e*(e*6.-15.)+10.);float bo=sin(3.14159*e);o=clamp(o,-.15*R.xy,1.15*R.xy);vec2 l=z.xy*R.z-o;o+=l*e+vec2(-l.y,l.x)*bo*(.30+.35*(z2-.5))+(vec2(z1,fract(z1*17.3+z2))-.5)*bo*C.z*1.5;
+ float ab=t-P.x-z1*.12-min(fern*.012,.17);if(ab>0.){int n=int(P.z),j=gl_VertexID%n;vec4 z=texelFetch(Z,ivec2(j%128,j/128),0);float e=clamp(ab/.50,0.,1.);e=e*e*e*(e*(e*6.-15.)+10.);float bo=sin(3.14159*e);o=clamp(o,-.15*R.xy,1.15*R.xy);vec2 l=z.xy*R.z-o;o+=l*e+vec2(-l.y,l.x)*bo*(.30+.35*(z2-.5))+(vec2(z1,fract(z1*17.3+z2))-.5)*bo*C.z*1.5;
   float fa=floor(z.z),he=fract(z.z)/.98,mehr=gl_VertexID<n?1.:1.-smoothstep(.35,.95,e);w=mix(w,vec3(.70,.91,1.),smoothstep(0.,.08,ab));w=mix(w,fa>1.5?vec3(1.,.70,.36):fa>.5?vec3(.82,.95,1.):mix(vec3(.16,.44,1.),vec3(.34,.77,1.),a.z),e*e);gr=mix(max(gr,C.z*.016),z.w*R.z,e);i=mix(mix(i,gl_VertexID<n?1.:.55,smoothstep(0.,.12,ab)*(1.-e)),he,e*e)*P.y*mehr;weit*=1.-e;tz=-.99;}
  gl_Position=vec4(o/R.xy*vec2(2.,-2.)+vec2(-1.,1.),tz,1.);gl_PointSize=gr;f=vec4(w,i);}`,
  SCHWARMF=`#version 300 es
 precision highp float;in vec4 f;flat in float weit;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;float a=min(mix(exp(-r*4.2)*(1.-r*r),(1.-smoothstep(.55,1.,r))*(.62+.38*r),weit)*f.a,1.);o=vec4(f.rgb*a,a);}`,
  /* ein Stück Ring als Band; der Schattierer rechnet darin mit dem wahren Kreis, deshalb ist jede Kante rund und scharf. U: Verschiebung zum Kern der Seite. */
- RINGV=KOPF+BLICK+`in vec2 p;in vec4 a,b,c,d;uniform vec4 U;out vec2 q;flat out vec4 A,O,D;flat out float V;out float tief;out vec3 raum;const float E=2.18;void main(){float rand=1.8/(C.z*E)+a.x*.0016,ganz=step(6.283,a.w),e=(1.-ganz)*rand/a.x,w=a.z-e+p.x*(a.w+2.*e);q=vec2(cos(w),sin(w))*(a.x+p.y*(a.y+rand));
-vec3 v=vec3(q,b.x),n=vec3(cos(b.y),sin(b.y),0.);float s=sin(b.z),k=cos(b.z);v=v*k+cross(n,v)*s+n*dot(n,v)*(1.-k);if(abs(d.w)<1.5)v.yz=dr(v.yz,L.x);v=blick(v*E+vec3(U.xy,0.));raum=v;tief=clamp((6.+v.z)*.5,-1.2,1.2);A=a;O=c;D=d;V=b.w;gl_Position=bild(v);if(v.z>-.3)gl_Position=vec4(9.,9.,0.,1.);}`,
- RINGF=KOPF+`uniform vec4 G,N,K;in vec3 raum;in vec2 q;flat in vec4 A,O,D;flat in float V;in float tief;out vec4 f;
+ RINGV=KOPF+BLICK+`in vec2 p;in vec4 a,b,c,d;uniform vec4 U;out vec2 q;flat out vec4 A,I,D;flat out float HE;out float tief;out vec3 raum;const float E=2.18;void main(){float rand=1.8/(C.z*E)+a.x*.0016,ganz=step(6.283,a.w),e=(1.-ganz)*rand/a.x,w=a.z-e+p.x*(a.w+2.*e);q=vec2(cos(w),sin(w))*(a.x+p.y*(a.y+rand));
+vec3 v=vec3(q,b.x),n=vec3(cos(b.y),sin(b.y),0.);float s=sin(b.z),k=cos(b.z);v=v*k+cross(n,v)*s+n*dot(n,v)*(1.-k);if(abs(d.w)<1.5)v.yz=dr(v.yz,L.x);v=blick(v*E+vec3(U.xy+(d.z>.5?K.xy:vec2(0.)),0.));raum=v;tief=clamp((6.+v.z)*.5,-1.2,1.2);A=a;I=c;D=d;HE=b.w;gl_Position=bild(v);if(v.z>-.3)gl_Position=vec4(9.,9.,0.,1.);}`,
+ /* dieselben Ringe um den Tisch und das höchste Haus: E Blöcke je Einheit, d.z die Höhe. U: Blöcke je Bildpunkt in Einheiten, Abstand der Kamera. */
+ RINGSV=KOPF+ST.KAMERA+`in vec2 p;in vec4 a,b,c,d;uniform vec4 U;out vec2 q;flat out vec4 A,I,D;flat out float HE;out float tief;out vec3 raum;void main(){float rand=1.8*U.x+a.x*.0016,ganz=step(6.283,a.w),e=(1.-ganz)*rand/a.x,w=a.z-e+p.x*(a.w+2.*e);q=vec2(cos(w),sin(w))*(a.x+p.y*(a.y+rand));
+vec3 v=vec3(q,b.x),n=vec3(cos(b.y),sin(b.y),0.);float s=sin(b.z),k=cos(b.z);v=v*k+cross(n,v)*s+n*dot(n,v)*(1.-k);v=sicht(v.xzy*8.+vec3(0.,d.z,0.));raum=v;tief=clamp((U.y-v.z)*.055,-.9,.9);A=a;I=c;D=d;HE=b.w;gl_Position=v.z<.3?vec4(9.,9.,9.,1.):schirm(v);}`,
+ RINGF=KOPF+`uniform vec4 G,N,K;in vec3 raum;in vec2 q;flat in vec4 A,I,D;flat in float HE;in float tief;out vec4 f;
 float hash(float n){return fract(sin(n)*43758.5453);}
 /* Deckung einer Kante; Linien, die schmaler sind als ein Bildpunkt, werden blasser statt breiter */
 float kante(float x,float w,float p){float u=max(w,.5*p);return clamp((u-abs(x))/p+.5,0.,1.)*min(1.,w/(.5*p)*.75+.25*G.x);}
 void main(){float r=length(q),w=atan(q.y,q.x)-A.z;w=mod(w+.02,6.2831853)-.02;vec2 h=q/r,t=vec2(-h.y,h.x),dx=dFdx(q),dy=dFdy(q);float p=max(1e-5,length(vec2(dot(dx,h),dot(dy,h)))),pa=max(1e-5,length(vec2(dot(dx,t),dot(dy,t)))),d=r-A.x,s=w*A.x,l=A.w*A.x,ganz=step(6.283,A.w);
-float enden=mix(clamp(s/pa+.5,0.,1.)*clamp((l-s)/pa+.5,0.,1.),1.,ganz),b=A.y,i=0.;int art=int(O.x+.5);float n=O.y,zell=w*n/6.2831853,breit=6.2831853*A.x/max(n,1.);
+float enden=mix(clamp(s/pa+.5,0.,1.)*clamp((l-s)/pa+.5,0.,1.),1.,ganz),b=A.y,i=0.;int art=int(I.x+.5);float n=I.y,zell=w*n/6.2831853,breit=6.2831853*A.x/max(n,1.);
 if(art==0)i=kante(d,b,p);
 else if(art==1){float k=floor(zell+.5),x=(zell-k)*breit,z=mod(k+2400.,10.)<.5?1.:mod(k+2400.,5.)<.5?.74:.42,lang=b*z;i=kante(x,min(.0011+.0008*step(.9,z),breit*.25),pa)*clamp((lang-abs(d+b-lang))/p+.5,0.,1.)*(.55+.45*z);if(breit<pa*2.6)i=mix(.22*step(abs(d+b*.4),b*.5),i,smoothstep(1.4,2.6,breit/pa));}
-else if(art==2){float k=floor(zell),x=(zell-k-.5)*breit,z=hash(k*1.7+O.w);i=kante(d,b,p)*clamp((breit*O.z*.5-abs(x))/pa+.5,0.,1.)*step(.16,z)*(.5+.6*hash(k+O.w*3.));}
+else if(art==2){float k=floor(zell),x=(zell-k-.5)*breit,z=hash(k*1.7+I.w);i=kante(d,b,p)*clamp((breit*I.z*.5-abs(x))/pa+.5,0.,1.)*step(.16,z)*(.5+.6*hash(k+I.w*3.));}
 else if(art==3){float k=floor(zell+.5),x=(zell-k)*breit;float m=length(vec2(x,d));i=clamp((b-m)/max(p,pa)+.5,0.,1.)*(mod(k+2400.,8.)<.5?1.25:.6);}
 else if(art==4){float drin=clamp((b-abs(d))/p+.5,0.,1.),lin=max(.0013,.5*p),ra=max(kante(abs(d)-b+lin,lin,p),0.),en=(1.-ganz)*max(kante(s-lin,lin,pa),kante(l-s-lin,lin,pa));float x=abs(fract(zell)-.5)*breit,ras=n>0.?(1.-smoothstep(.12*breit,.12*breit+pa,.5*breit-x))*smoothstep(1.6,3.,breit/pa):0.;
- float u=s/max(l,1e-4),lauf=.5+.5*sin(u*6.2831853*1.5-T.x*1.1+O.w);i=drin*(.07+.13*lauf+.30*ras*step(d,b*.1))+max(ra,en*drin)*(.62+.3*lauf);}
-else if(art==5){float y=(d/b*.5+.5)*3.,k=floor(clamp(y,0.,2.99)),x=w*n/6.2831853*(1.+k*.31),j=floor(x),z=hash(j*.73+k*17.+O.w),da=step(.42,z),neb=step(.42,hash((j+1.)*.73+k*17.+O.w)),fr=fract(x),bb=6.2831853*A.x/(n*(1.+k*.31));da*=mix(clamp((.86-fr)*bb/pa+.5,0.,1.),1.,neb*step(.7,hash(j+O.w)));
+ float u=s/max(l,1e-4),lauf=.5+.5*sin(u*6.2831853*1.5-T.x*1.1+I.w);i=drin*(.07+.13*lauf+.30*ras*step(d,b*.1))+max(ra,en*drin)*(.62+.3*lauf);}
+else if(art==5){float y=(d/b*.5+.5)*3.,k=floor(clamp(y,0.,2.99)),x=w*n/6.2831853*(1.+k*.31),j=floor(x),z=hash(j*.73+k*17.+I.w),da=step(.42,z),neb=step(.42,hash((j+1.)*.73+k*17.+I.w)),fr=fract(x),bb=6.2831853*A.x/(n*(1.+k*.31));da*=mix(clamp((.86-fr)*bb/pa+.5,0.,1.),1.,neb*step(.7,hash(j+I.w)));
  float puls=.45+.55*step(.72,hash(floor(j*.25)+k*9.+floor(T.x*2.6+hash(j*.31+k)*5.)));i=da*clamp((.30-abs(fract(y)-.5))*b*.6667/p+.5,0.,1.)*step(abs(d),b)*(.45+.9*z)*puls;}
 else if(art==7){float u=clamp(s/l,0.,1.);if(D.w<0.)u=1.-u;i=kante(d,b*(.35+.65*u),p)*u*u*(1.+2.2*smoothstep(.93,1.,u));}
 /* wo der Bogen gerade wächst, läuft ein heller Kopf voran */
-i+=D.y*exp(-abs(l-s)/(.05+.04*A.x))*kante(d,b,p)*(art>3?.55:1.5);i*=enden*V;
+i+=D.y*exp(-abs(l-s)/(.05+.04*A.x))*kante(d,b,p)*(art>3?.55:1.5);i*=enden*HE;
 i*=clamp(1.+tief*.62,.26,1.7);/* was hinter der Erde liegt, scheint nur schwach durch */if(N.y>0.){vec3 w=normalize(raum);float m=dot(-K.xyz,w),h=sqrt(max(dot(K.xyz,K.xyz)-m*m,0.));i*=1.-.86*N.y*(1.-smoothstep(N.x*.985,N.x*1.01,h))*step(m,length(raum));}/* dieselben Blautöne wie die Punkte */
 vec3 k=mix(vec3(.09,.31,.84),vec3(.44,.80,1.),clamp(i*1.05+D.x*.4,0.,1.))*i*1.15+vec3(.93,.98,1.)*(max(i-.66,0.)*.60+D.x*i*.85);
 if(G.x>.5)k=1.-exp(-k*1.25);else k=k*.50/(1.+.55*max(k.r,max(k.g,k.b)));f=vec4(k,min(1.,max(k.r,max(k.g,k.b))));}`,
@@ -5632,8 +5653,8 @@ precision highp float;uniform sampler2D S;uniform vec4 R;out vec4 f;void main(){
  /* erst alle Schattierer übersetzen lassen, dann fragen, ob es ging: So arbeitet die Karte an allen zugleich */
  const bau=(v,q)=>{const p=hab('Program',g.createProgram()),l=[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,q]].map(([a,t])=>{const s=hab('Shader',g.createShader(a));g.shaderSource(s,t);g.compileShader(s);g.attachShader(p,s);return s});for(const[n,i]of[['p',0],['a',v===SCHWARMV?0:1],['b',v===SCHWARMV?1:2],['c',v===SCHWARMV?2:3],['d',v===SCHWARMV?3:4]])g.bindAttribLocation(p,i,n);g.linkProgram(p);return{p,l,u:{}}},
   fertig=({p,l,u})=>{if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error('Auftakt: '+l.map(s=>g.getShaderInfoLog(s)).join(' ')+g.getProgramInfoLog(p));for(let i=g.getProgramParameter(p,g.ACTIVE_UNIFORMS);i--;){const n=g.getActiveUniform(p,i).name;u[n]=g.getUniformLocation(p,n)}g.useProgram(p);['S','H','Z'].forEach((n,i)=>u[n]&&g.uniform1i(u[n],i))};
- const schwarm=bau(SCHWARMV,SCHWARMF),ringe=bau(RINGV,RINGF),feldP=bau(FELDV,FELDF),klein=bau(VOLL,KLEINF),gross=bau(VOLL,GROSSF),grund=bau(VOLL,GRUNDF),STK=KOPF+ST.KAMERA,haus=bau(STK+ST.HAUSV,STK+ST.LICHT+ST.HAUSF),himmel=bau(VOLL,STK+ST.LICHT+ST.HIMMEL),wolken=bau(VOLL,KOPF+ST.WOLKEN);
- try{[schwarm,ringe,feldP,klein,gross,grund,haus,himmel,wolken].forEach(fertig)}catch(e){if(!g.isContextLost())console.error(e);loese();return null}
+ const schwarm=bau(SCHWARMV,SCHWARMF),ringe=bau(RINGV,RINGF),stadtRinge=bau(RINGSV,RINGF),feldP=bau(FELDV,FELDF),klein=bau(VOLL,KLEINF),gross=bau(VOLL,GROSSF),grund=bau(VOLL,GRUNDF),STK=KOPF+ST.KAMERA,haus=bau(STK+ST.HAUSV,STK+ST.LICHT+ST.HAUSF),tisch=bau(VOLL,STK+ST.LICHT+ST.TISCHF),licht=bau(VOLL,KOPF+ST.LICHTF);
+ try{[schwarm,ringe,stadtRinge,feldP,klein,gross,grund,haus,tisch,licht].forEach(fertig)}catch(e){if(!g.isContextLost())console.error(e);loese();return null}
  /* Die Punkte. Jeder hat seinen Platz im Reaktor, in der Kugel, auf der Erde und in der Stadt. Auch die ersten paar Tausend allein ergeben das ganze Bild. */
  const VIELE=96e3,KARG=14e3,U2=Math.PI*2,kn=Math.min(KERN.n,KERN.RUHE);
  const raum=n=>{const e=HOLOBAU.ERDE(),W=new Float32Array(n*4),A=new Float32Array(n*4),B=new Float32Array(n*4),C=new Float32Array(n*4),zuf=Math.random,glocke=()=>(zuf()+zuf()+zuf()-1.5)*1.15;
@@ -5651,10 +5672,10 @@ precision highp float;uniform sampler2D S;uniform vec4 R;out vec4 f;void main(){
  const feld=(n,w,b)=>{g.bindBuffer(g.ARRAY_BUFFER,b);g.enableVertexAttribArray(n);g.vertexAttribPointer(n,w,g.FLOAT,false,0,0)},fuell=(b,d)=>{g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,d,g.STATIC_DRAW)},
   va=hab('VertexArray',g.createVertexArray()),vf=hab('VertexArray',g.createVertexArray()),vr=hab('VertexArray',g.createVertexArray()),vk=hab('VertexArray',g.createVertexArray()),P=[0,1,2,3,4,5,6,7,8].map(()=>hab('Buffer',g.createBuffer()));g.bindVertexArray(va);for(let i=0;i<4;i++)feld(i,4,P[i<3?i:8]);g.bindVertexArray(vf);feld(0,2,P[3]);fuell(P[3],new Float32Array([-1,-1,1,-1,-1,1,1,1]));
  /* ein Streifen für alle Ringe und einer für alle Felder, dazu je Stück sechzehn Werte */
- const TEILE=72,RINGE=new Float32Array((AUFTAKTRINGE.length+34)*16),FELDER=new Float32Array(6*16),stueck=(v,streifen,werte,s,w)=>{g.bindVertexArray(v);feld(0,2,streifen);fuell(streifen,s);g.bindBuffer(g.ARRAY_BUFFER,werte);g.bufferData(g.ARRAY_BUFFER,w.byteLength,g.DYNAMIC_DRAW);for(let i=0;i<4;i++){g.enableVertexAttribArray(i+1);g.vertexAttribPointer(i+1,4,g.FLOAT,false,64,i*16);g.vertexAttribDivisor(i+1,1)}};
+ const TEILE=72,RINGE=new Float32Array((AUFTAKTRINGE.length+44)*16),FELDER=new Float32Array(6*16),stueck=(v,streifen,werte,s,w)=>{g.bindVertexArray(v);feld(0,2,streifen);fuell(streifen,s);g.bindBuffer(g.ARRAY_BUFFER,werte);g.bufferData(g.ARRAY_BUFFER,w.byteLength,g.DYNAMIC_DRAW);for(let i=0;i<4;i++){g.enableVertexAttribArray(i+1);g.vertexAttribPointer(i+1,4,g.FLOAT,false,64,i*16);g.vertexAttribDivisor(i+1,1)}};
  stueck(vr,P[4],P[5],new Float32Array(Array.from({length:(TEILE+1)*4},(_,i)=>i%2?(i>>1)%2*2-1:(i>>2)/TEILE)),RINGE);stueck(vk,P[6],P[7],new Float32Array(Array.from({length:18*4},(_,i)=>i%2?(i>>1)%2:(i>>2)/17)),FELDER);
- /* die Häuser: ein Würfel, tausendfach gesetzt; die nah am Weg zuerst */
- const KASTEN=ST.kasten(),HAUSZAHL=KASTEN.length/8,vh=hab('VertexArray',g.createVertexArray()),[HW,HI]=[0,1].map(()=>hab('Buffer',g.createBuffer()));g.bindVertexArray(vh);feld(0,4,HW);fuell(HW,ST.wuerfel());fuell(HI,KASTEN);for(let i=0;i<2;i++){g.enableVertexAttribArray(i+1);g.vertexAttribPointer(i+1,4,g.FLOAT,false,32,i*16);g.vertexAttribDivisor(i+1,1)}
+ /* die Häuser: ein Würfel, hundertfach gesetzt; zuerst die Teile des höchsten */
+ const KASTEN=ST.kasten(),HAUSZAHL=KASTEN.length/8,TEILZAHL=ST.teile(),vh=hab('VertexArray',g.createVertexArray()),[HW,HI]=[0,1].map(()=>hab('Buffer',g.createBuffer()));g.bindVertexArray(vh);feld(0,4,HW);fuell(HW,ST.wuerfel());fuell(HI,KASTEN);for(let i=0;i<2;i++){g.enableVertexAttribArray(i+1);g.vertexAttribPointer(i+1,4,g.FLOAT,false,32,i*16);g.vertexAttribDivisor(i+1,1)}
  let geladen=0;const lade=n=>{if(n<=geladen)return;geladen=n;raum(n).forEach((d,i)=>fuell(P[i<3?i:8],d))};
  const stoff=(w,h,fein,innen,art,typ,d=null)=>{const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.texImage2D(g.TEXTURE_2D,0,innen,w,h,0,art,typ,d);for(const[k,v]of[[g.TEXTURE_MIN_FILTER,fein],[g.TEXTURE_MAG_FILTER,fein],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,k,v);return t},
   tuch=(w,h)=>{const t=stoff(w,h,g.LINEAR,g.RGBA16F,g.RGBA,g.HALF_FLOAT),f=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,f);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,t,0);return{t,f,w,h}},/* die Stufe, in der auch die Häuser stehen, braucht Tiefe */mitTiefe=s=>{s.r=g.createRenderbuffer();g.bindRenderbuffer(g.RENDERBUFFER,s.r);g.renderbufferStorage(g.RENDERBUFFER,g.DEPTH_COMPONENT24,s.w,s.h);g.bindFramebuffer(g.FRAMEBUFFER,s.f);g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,s.r);return s},frei=s=>{g.deleteTexture(s.t);g.deleteFramebuffer(s.f);if(s.r)g.deleteRenderbuffer(s.r)},
@@ -5677,7 +5698,7 @@ precision highp float;uniform sampler2D S;uniform vec4 R;out vec4 f;void main(){
  const aus=x=>1-(1-klemm(x))**4,schlag=(t,s,ab)=>t<s?0:Math.min(1,(t-s)/.03)*Math.exp(-(t-s)*ab),ACHTEL=.27,E=2.18;
  /* Lage und Licht aller Ringe zur Zeit t */
  const ringLage=(t,warte)=>{const u=warte?0:sturz(t),erd=weich(klemm((t-S[2]+.04)/.70)),quer=weich(klemm((t-S[1]+.04)/.62));let n=0;
-  const setz=(r,b,a,l,z,ax,k,h,art,nn,v,saat,bl,kopf,ri)=>{if(h<.004||r<=0||n*16>=RINGE.length)return;RINGE.set([r,b,((a%1)+1)%1*U2,Math.min(l,1)*U2+(l>=1?.001:0),z,ax,k,h,art,nn,v,saat,bl,kopf,0,ri],n++*16)};
+  const setz=(r,b,a,l,z,ax,k,h,art,nn,v,saat,bl,kopf,ri,mit=0)=>{if(h<.004||r<=0||n*16>=RINGE.length)return;RINGE.set([r,b,((a%1)+1)%1*U2,Math.min(l,1)*U2+(l>=1?.001:0),z,ax,k,h,art,nn,v,saat,bl,kopf,mit,ri],n++*16)};
   /* die zwei gepunkteten Ringe des Projektors, wie auf der Seite */
   const pr=warte?.55+.12*Math.sin(t*1.5):teil(t,.02,.5)*(.75+.6*laut(t))*(1-teil(u,0,.3));if(pr>0){const da=warte?1:aus(teil(t,.02,.62));setz(.70,.0050,t*.02,da,-.80,0,-1.43,pr*.9,3,96,0,0,0,da<1?1:0,2);setz(.52,.0042,-t*.03,da,-.80,0,-1.43,pr*.6,3,66,0,0,0,0,-2)}
   if(warte||u>=1)return n;
@@ -5693,18 +5714,36 @@ precision highp float;uniform sampler2D S;uniform vec4 R;out vec4 f;void main(){
   /* Wellen auf der Erde: zu Hause mit jedem Anschlag, dann dort, wo die Bögen ankommen */
   if(erd>.2&&u<.9){const w=erdDreh(t),R=ERDR*1.004/E,c=Math.cos(.52),q=Math.sin(.52),welle=(o,s,m)=>{const x=t-s;if(x<0||x>1.1)return;const p=auftaktRichtung(o),X=p[0]*Math.cos(w)+p[2]*Math.sin(w),z0=p[2]*Math.cos(w)-p[0]*Math.sin(w),Y=c*p[1]-q*z0,Zz=q*p[1]+c*z0,a=.02+m*aus(x/1.1);setz(R*Math.sin(a),.0030*(1-.8*u),0,1,R*Math.cos(a),Math.atan2(X,-Y),Math.acos(klemm(Zz,-1,1)),1.5*(1-x/1.1)**1.6,0,0,0,0,.4,0,2)};
    for(const i of[3,4,5]){welle(AUFTAKTZIELE[0],S[i],.42);welle(AUFTAKTZIELE[0],S[i]+.11,.26)}AUFTAKTZIELE.slice(1).forEach((o,j)=>welle(o,S[j<3?3:j<6?4:5]+.05*(j%3)+.52,.14));/* und einmal, bevor es hinuntergeht */welle(AUFTAKTZIELE[0],AUFTAKTSOG-.08,.30);welle(AUFTAKTZIELE[0],AUFTAKTSOG+.10,.14)}
+  /* beim Sturz ziehen sich Zielringe auf den Ort zusammen, rasten ein und bleiben hinter der Kamera zurück */
+  if(u>0)for(let i=0;i<7;i++){const x=t-AUFTAKTSOG-i*.07;if(x<0)continue;const e=aus(x/.34),z=(ERDR+.06+i*i*.085+i*.10)/E,r=.30+.035*i+(1-e)*(1.1+.3*i),h=(.35+.75*e+1.1*Math.exp(-Math.max(0,x-.16)*9))*Math.min(1,x/.08),v=i%2?1:-1,w=i*.21+v*(1-e)*.45+v*t*.05,zr=(r,b,a,l,art,n,h)=>setz(r,b,a,l,z,0,0,h,art,n,.6,i*9,.25*e,0,2,1);const d=.45+.55*klemm((kamera(t)[2]-z*E)/2.4);zr(r,.0024*d,0,1,0,0,h);zr(r+.040,.013,w,1,1,120,h*.8);for(let j=0;j<3;j++)zr(r+.078,i%3?.010:.004*d,w+j/3,.16,i%3?4:0,i%3?150:0,h)}
   /* die Druckwelle der ersten drei Anschläge */
   for(let i=0;i<3;i++){const x=t-S[i];if(x<0||x>.9)continue;setz([.12,.55,.62][i]+[1.5,1.5,1.3][i]*aus(x/.9),.0022+.010*x,0,1,0,0,0,.85*(1-x/.9)**2.4,0,0,0,0,.2,0,2)}
   return n},
- maleRinge=(v,n,scharf)=>{if(!n)return;mit(ringe,{...v,G:[scharf,0,0,0]});g.bindVertexArray(vr);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,(TEILE+1)*2,n)};
+ /* Die Ringe um den Tisch, um das höchste Haus und im Reaktor. Maße in Blöcken, jeder kommt mit seinem Schlag. */
+ stadtRingLage=t=>{let n=0;const ab=1-weich(teil(t,AUFTAKTZERFALL-.02,AUFTAKTZERFALL+.34)),an=(i,d=.45)=>aus((t-S[i]+.03)/d),blitz=i=>t<S[i]?0:Math.exp(-(t-S[i])*6),ton=.72+.42*laut(t),zu=weich(teil(t,ST.ZUEND-.05,ST.ZUEND+.9));let raste=0;for(let i=8;i<20;i++)raste+=aus((t-S[i]+.01)/.3);
+  const setz=(r,b,a,l,y,h,art=0,nn=0,o={})=>{h*=ab;if(h<.004||r<=0||n*16>=RINGE.length)return;RINGE.set([r/8,b/8,((a%1)+1)%1*U2,Math.min(l,1)*U2+(l>=1?.001:0),0,o.ax||0,o.kipp||0,h,art,nn,o.voll??.5,o.saat||0,o.bl||0,o.kopf||0,y,1],n++*16)};
+  /* der Rand des Tisches: Skalen, Platten und Lichtspuren, von innen nach außen */
+  for(const[i,r,b,art,nn,l,k,v,h,voll]of[[6,13.22,.030,0,0,1,1,0,1.25],[6,13.62,.20,1,360,1,1,.006,1],[6,13.98,.010,0,0,1,1,0,.7],[7,14.55,.26,4,300,.21,4,.018,.95],[7,15.12,.045,2,120,1,1,-.022,1,.62],[8,15.75,.20,5,300,.36,2,.020,1],[8,16.35,.014,0,0,1,1,0,.75],[9,16.9,.14,1,240,1,1,-.010,.8],[10,17.7,.055,3,144,1,1,.012,.85],[11,18.7,.10,4,0,.10,6,-.016,.8],[12,19.5,.012,0,0,1,1,0,.5],[13,20.6,.05,2,90,1,1,.016,.55,.4]]){const e=an(i);if(e<=0)continue;for(let j=0;j<k;j++)setz(r+(1-e)*5,b,j/k+v*t+raste*.009*Math.sign(v)+(1-e)*.12,l>=1?Math.max(.02,e):l*e,-.02,h*e*(ton*1.35+1.3*blitz(i))*(.9+.25*zu),art,nn,{voll,saat:r*7+j,bl:.6*blitz(i),kopf:l>=1&&e<.98&&art!==1&&art!==3?1:0})}
+  /* Reifen um das höchste Haus: Sie steigen aus dem Tisch, jeder bis auf seine Höhe, und drehen sich gegeneinander */
+  for(const[i,r,y,b,art,nn,l,k,v,h]of[[9,2.55,1.5,.085,4,110,.25,3,.11,.9],[9,2.75,1.5,.012,0,0,1,1,0,.7],[10,2.15,3.55,.10,1,120,1,1,-.06,.9],[11,2.45,5.3,.018,0,0,1,1,0,.9],[11,2.62,5.3,.05,2,64,1,1,.10,1],[12,3.3,4.2,.07,5,120,.34,2,-.13,.9],[13,1.75,7.4,.075,4,80,.19,4,-.15,.95],[14,1.5,9.0,.07,1,96,1,1,.09,.9],[14,2.9,8.2,.014,0,0,.62,1,.16,.9]]){const e=an(i,.55);if(e<=0)continue;for(let j=0;j<k;j++)setz(r+(1-e)*1.6,b,j/k+v*t+raste*.03*Math.sign(v),l>=1?Math.max(.02,e):l*e,y*e,h*Math.min(1,e*1.4)*(ton*1.3+1.2*blitz(i)),art,nn,{voll:.6,saat:r*5+j,bl:.5*blitz(i)})}
+  /* wo ein Teil einrastet, läuft in seiner Höhe ein Ring nach außen */
+  [[8,.3,1.3],[9,2.0,.9],[10,3.2,1.2],[11,5.0,.8],[12,6.2,1.0],[13,7.8,.7],[14,9.9,.6],[15,ST.HOCH,1.2],[16,12.2,.4]].forEach(([i,y,r0])=>{const x=(t-S[i])/.62;if(x>=0&&x<1)setz(r0+4.2*aus(x),.024+.02*x,0,1,y,1.25*(1-x)**2,0,0,{bl:.4})});
+  /* Der Reaktor: Zehn Spulen kommen von allen Seiten und schließen sich zum Ring, Reifen kreisen darum; wenn er zündet, legen sie sich flach und weiten sich */
+  const H0=ST.HOCH,kraft=ton*(.95+.75*zu)+1.8*blitz(17);for(let j=0;j<10;j++){const u=klemm((t-S[15]+.42-j*.012)/.42),e=u**1.6;if(u>0)setz(.98+(1-e)*6,.20,j/10+.012+.05*t+(1-e)*.35,.076,H0+(1-e)*(j%2?1.6:-1.2),Math.min(1,u*3)*(kraft+1.4*blitz(15)),4,90,{saat:j*3,bl:.7*blitz(15)+.3*zu})}
+  const e15=an(15,.3),e16=an(16,.4);if(e15>0){setz(.62,.030,0,e15,H0,1.3*kraft,0,0,{bl:.4});setz(1.30,.022,0,e15,H0,1.1*kraft);setz(1.46,.075,-.07*t,1,H0,.9*e15*kraft,1,110);setz(.40,.05,.3*t,1,H0,e15*kraft,2,24,{voll:.6})}
+  if(e16>0)for(let i=0;i<3;i++){const flach=zu,r=[1.9,2.2,2.5][i]+flach*[.35,1.25,2.3][i];setz(r+(1-e16)*3,[.020,.055,.030][i],[.2,-.16,.12][i]*t,[1,.7,1][i]*e16,H0,e16*(kraft*.8),[0,4,0][i],[0,150,0][i],{ax:t*[1.1,-.8,.6][i]+i*2.1,kipp:[1.25,.95,1.45][i]*(1-flach),saat:i*11,bl:.2})}
+  /* zwei Druckwellen, wenn er zündet, und eine zu jedem Schlag danach */
+  for(const[s,r1,m]of[[S[17],15,1.6],[S[17]+.13,11,.9],[S[18],9,.9],[S[19],9,.9]]){const x=(t-s)/.85;if(x>=0&&x<1)setz(1.2+r1*aus(x),.028+.035*x,0,1,H0,m*(1-x)**2,0,0,{bl:.5})}
+  return n},
+ maleRinge=(v,n,scharf)=>{if(!n)return;mit(ringe,{...v,G:[scharf,0,0,0]});g.bindVertexArray(vr);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,(TEILE+1)*2,n)},
+ maleStadtRinge=(v,n,scharf)=>{if(!n)return;const fern=Math.hypot(v.F[0],v.F[1]-4,v.F[2]);mit(stadtRinge,{...v,G:[scharf,0,0,0],N:[0,0,0,0],K:[0,0,0,0],U:[fern/v.F[3]/8,fern,0,0]});g.bindVertexArray(vr);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,(TEILE+1)*2,n)};
  /* Die Felder: Wo sie auf der Seite stehen, sagt die Seite. Hier schweben sie links und rechts der Kugel, auf dem Handy darüber und darunter. */
  const INHALT={chat:0,kalender:1,heute:2,ton:3,meldungen:4};let plaetze=null;
  const felderDa=()=>{if(plaetze&&plaetze.W===W&&plaetze.H===H)return plaetze;const L=[];for(const k in INHALT){const e=document.querySelector('.sk-'+k),r=e?.getBoundingClientRect();if(!r||r.width<60||r.height<40||r.bottom<20||r.top>H-20||getComputedStyle(e).display==='none')continue;L.push({art:INHALT[k],x:r.left+r.width/2,y:r.top+r.height/2,b:r.width,h:r.height,rund:parseFloat(getComputedStyle(e).borderTopLeftRadius)||22})}L.W=W;L.H=H;return plaetze=L},
- feldLage=(t,o)=>{const L=t<S[1]-.1||t>AUFTAKTZERFALL+.78||t>WECHSEL-.1&&t<AUFTAKTZERFALL-.42?[]:felderDa(),hb=W/2/o.h,breitB=W>H*1.05;let n=0;const mass=f=>{const m=breitB?.66:Math.min(.5,hb*.80*o.h/f.b),b=f.b/o.h*m;return[m,b,Math.min(f.h/o.h*m,b*(f.art===3?.42:.82))]};L.forEach((f,i)=>{const da=aus((t-S[1]-.10-i*ACHTEL*.5)/.42);if(da<=0)return;const li=f.x<W/2-4,seit=breitB?(li?-1:1):(i%2?1:-1),spaet=t>=WECHSEL,off=spaet?1:0,vor=spaet?0:sturz(t),land=weich(teil(t,AUFTAKTZERFALL-.02+i*.03,AUFTAKTZERFALL+.40+i*.03)),reihe=L.filter(q=>(q.x<W/2-4)===li),[m,b,h]=mass(f),luft=.17,stapel=reihe.reduce((a,q)=>a+mass(q)[2]+luft,-luft),ueber=reihe.slice(0,reihe.indexOf(f)).reduce((a,q)=>a+mass(q)[2]+luft,0);
-   let x,y,z,w;if(breitB){x=seit*(Math.min(2.52,hb-b*.5-.12)-(hb<3.6?.32*erdBei(t):0))+seit*.08*Math.sin(i*2.1);y=stapel/2-ueber-h/2+.05;z=.22*Math.cos(i*2.7);w=seit*.58}else{x=(i%2?1:-1)*hb*.46;y=i<2?1.85+h/2:-2.15-h/2-(i>3?h+luft:0);z=-.1;w=(i%2?1:-1)*.24}
-   y+=.035*Math.sin(t*1.7+i*1.9);x+=seit*(1-da)*.9;z+=(1-da)*1.2;/* am Ende warten sie am Rand */x+=(breitB?seit*(hb*1.02-Math.abs(x)):0)*off;y*=1+(breitB?.30:.55)*off;z-=.9*off;w*=1-.45*off;/* um die Erde rücken sie ein Stück ab; beim Sturz fliegen sie an der Kamera vorbei */if(!spaet)z-=.55*erdBei(t)*(1-vor);x*=1+.5*vor*vor;y*=1+.3*vor*vor;z+=5.2*vor**1.7;const kl=1;
-
-   const puls=spaet?0:.6*Math.max(schlag(t,S[3],5),schlag(t,S[4],5),schlag(t,S[5],5)),hell=da*(1-.45*off+.35*puls)*(1-teil(vor,.35,.75))*(spaet?weich(teil(t,AUFTAKTZERFALL-.40,AUFTAKTZERFALL)):1)*(1-weich(teil(t,AUFTAKTZERFALL+.40,AUFTAKTZERFALL+.72)));FELDER.set([x,y,z,w,b*kl,h*kl,klemm(da*1.05),hell,f.x*D,f.y*D,f.b*D,f.h*D,f.art,land,i*7.3+1.7,f.rund/o.h*(m*kl+(1-m*kl)*land)],n++*16)});return n},
+ feldLage=(t,o)=>{const L=t<S[1]-.1||t>AUFTAKTZERFALL+.78||t>WECHSEL-.1&&t<S[9]-.05?[]:felderDa(),hb=W/2/o.h,breitB=W>H*1.05;let n=0;const mass=f=>{const m=breitB?.66:Math.min(.5,hb*.80*o.h/f.b),b=f.b/o.h*m;return[m,b,Math.min(f.h/o.h*m,b*(f.art===3?.42:.82))]};L.forEach((f,i)=>{const spaet=t>=WECHSEL,da=aus((t-(spaet?S[9]-.04:S[1]+.10)-i*ACHTEL*.5)/.42);if(da<=0)return;const li=f.x<W/2-4,seit=breitB?(li?-1:1):(i%2?1:-1),vor=spaet?0:sturz(t),land=weich(teil(t,AUFTAKTZERFALL-.02+i*.03,AUFTAKTZERFALL+.40+i*.03)),reihe=L.filter(q=>(q.x<W/2-4)===li),[m,b,h]=mass(f),luft=.17,stapel=reihe.reduce((a,q)=>a+mass(q)[2]+luft,-luft),ueber=reihe.slice(0,reihe.indexOf(f)).reduce((a,q)=>a+mass(q)[2]+luft,0);
+   let x,y,z,w;if(breitB){x=seit*(Math.min(2.52,hb-b*.5-.12)-(hb<3.6?(spaet?.10:.32)*erdBei(t):0))+seit*.08*Math.sin(i*2.1);y=stapel/2-ueber-h/2+.05;z=.22*Math.cos(i*2.7);w=seit*.58}else{x=(i%2?1:-1)*hb*.46;y=i<2?1.85+h/2:-2.15-h/2-(i>3?h+luft:0);z=-.1;w=(i%2?1:-1)*.24}
+   y+=.035*Math.sin(t*1.7+i*1.9);x+=seit*(1-da)*.9;z+=(1-da)*1.2;/* um die Erde und um den Tisch rücken sie ein Stück ab; beim Sturz fliegen sie an der Kamera vorbei */z-=.55*erdBei(t)*(1-vor);x*=1+.5*vor*vor;y*=1+.3*vor*vor;z+=5.2*vor**1.7;
+   const puls=(spaet?.5:.6)*Math.max(...(spaet?[10,11,12,13,14,15,16,17,18,19]:[3,4,5]).map(i=>schlag(t,S[i],5))),/* hochkant stünden sie am Ende vor dem Reaktor */frei=breitB||!spaet?1:1-weich(teil(t,S[16],S[17]+.3))+weich(teil(t,AUFTAKTZERFALL+.05,AUFTAKTZERFALL+.35)),hell=da*frei*(1+.35*puls)*(1-teil(vor,.35,.75))*(1-weich(teil(t,AUFTAKTZERFALL+.40,AUFTAKTZERFALL+.72)));FELDER.set([x,y,z,w,b,h,klemm(da*1.05),hell,f.x*D,f.y*D,f.b*D,f.h*D,f.art,land,i*7.3+1.7,f.rund/o.h*(m+(1-m)*land)],n++*16)});return n},
  maleFelder=(v,n)=>{if(!n)return;mit(feldP,v);g.bindVertexArray(vk);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,36,n)};
  /* Die Bremse misst im Lauf mit, jeweils über acht Bilder oder eine halbe Sekunde, ein einzelner Aussetzer zählt nicht: über 60 ms je Bild eine Stufe kleiner, auf der kleinsten über 150 ms ist Schluss.
     Dazwischen genügen weniger Punkte und ein etwas gröberes Bild. Der Takt bleibt, denn jedes Bild rechnet allein aus der Zeit. Während die Seite übernimmt, ändert sich nichts mehr. */
@@ -5716,33 +5755,31 @@ precision highp float;uniform sampler2D S;uniform vec4 R;out vec4 f;void main(){
   const ruck=warte?0:[.9,1,.8,.35,.35,.45].reduce((a,w,i)=>a+w*schlag(t,S[i],4.5),0),u=warte?0:sturz(t);if(!warte){const frei=1-u;k[2]-=.10*ruck*frei;k[3]+=(.10*Math.sin(t*.9)+.05*Math.min(t-S[0],S[2]-S[0])*(1-erdBei(t)))*frei*(t>S[0]?1:0);k[4]+=.05*Math.sin(t*1.3)*frei;k[0]+=Math.sin(t*91)*ruck*.006;k[1]+=Math.cos(t*77)*ruck*.006}
   const fokus=k[2]-ERDR*.9*u,kern={x:KERN.x||W/2,y:KERN.y||H*.46},kipp=-(1.10+(.26-1.10)*weich(klemm((t-S[1]+.04)/.62))),dreh=(a,b,w)=>[Math.cos(w)*a-Math.sin(w)*b,Math.sin(w)*a+Math.cos(w)*b],fuss=(()=>{const[y,z]=dreh(-1.72,0,k[4]),[x,y2]=dreh(0,y,k[5]),m=6/Math.max(.5,k[2]-z);return{x:(o.x+(x-k[0])*o.h*m)*D,y:(o.y-(y2-k[1])*o.h*m)*D,m:o.h*D*m}})(),erd=warte?0:erdBei(t),
    glut=warte?0:teil(t,S[0]-.02,S[0]+.03)*(.52+.62*laut(t)+1.2*schlag(t,S[0],5)+.8*schlag(t,S[1],5))*(1-.93*erd),kegel=(warte?.42+.06*atem:teil(t,.02,.45)*(.55+.7*laut(t)+.5*schlag(t,S[0],4)))*(1-teil(u,0,.4)),
-   v={R:[leinwand.width,leinwand.height,D,(VIELE/zahl)**.36],C:[o.x*D,o.y*D,o.h*D,0],T:[zeit,laut(t),0,Z],K:[k[0],k[1],k[2],Math.max(.12,fokus)],B:[k[3],k[4],k[5],atem],P:[AUFTAKTZERFALL,1-weich(teil(t,AUFTAKTZERFALL+.62,AUFTAKTZERFALL+.81)),kn,0],L:[warte?-1.1:kipp,0,0,0],U:[0,0,0,0],E:[glut,kegel,.42*ruck*(1-Z),.62+.30*teil(t,S[0],S[1])],N:[ERDR,erd,erdDreh(t),ERDR*6/Math.sqrt(Math.max(.02,k[2]*k[2]-ERDR*ERDR))],Q:[fuss.x,leinwand.height-fuss.y,fuss.m,0]};
+   v={R:[leinwand.width,leinwand.height,D,(VIELE/zahl)**.36],C:[o.x*D,o.y*D,o.h*D,0],T:[zeit,laut(t),0,Z],K:[k[0],k[1],k[2],Math.max(.12,fokus)],B:[k[3],k[4],k[5],atem],P:[AUFTAKTZERFALL,1-weich(teil(t,AUFTAKTZERFALL+.62,AUFTAKTZERFALL+.81)),kn,0],L:[warte?-1.1:kipp,0,0,0],U:[0,0,0,0],E:[glut,kegel,.42*ruck*(1-Z),.62+.30*teil(t,S[0],S[1])],N:[ERDR,erd*(1-weich(teil(t,ST.WECHSEL-.40,ST.WECHSEL-.02))),erdDreh(t),ERDR*6/Math.sqrt(Math.max(.02,k[2]*k[2]-ERDR*ERDR))],Q:[fuss.x,leinwand.height-fuss.y,fuss.m,0]};
   /* Die Kamera der Stadt. Ihre Mitte ist die des Bildschirms und wandert am Ende dorthin, wo der Kern der Seite steht. */
-  if(stadt){const q=ST.flug(t),r=[0,0,0,0,0,0,.5,.3,1.5,.8,.8,.8,1.2].reduce((a,w,i)=>a+w*schlag(t,S[i],7),0),hoch=Math.min(1,q.y/6),cw=Math.cos(q.w),sw=Math.sin(q.w),cn=Math.cos(q.n),sn=Math.sin(q.n),cr=Math.cos(q.r),sr=Math.sin(q.r),re=[cw,0,-sw],ob=[-sw*sn,cn,-cw*sn],mi=weich(teil(t,S[12],AUFTAKTZERFALL)),breit=Math.max(W,H*.92);
-   v.C=[(W/2+(kern.x-W/2)*mi+Math.sin(t*83)*r*3)*D,(H/2+(kern.y-H/2)*mi+Math.cos(t*71)*r*3)*D,o.h*D,0];v.F=[q.x,q.y,q.z,breit*D*(.47-.035*r*(1-hoch))];v.X=[...re.map((x,i)=>x*cr+ob[i]*sr),0];v.Y=[...ob.map((x,i)=>x*cr-re[i]*sr),0];v.V=[sw*cn,sn,cw*cn,0];v.N=[0,0,0,0]}
+  v.C1=v.C;v.W=[-1,-1,-1,0];if(zeit>ST.WECHSEL-ST.VOR-.02){const q=ST.flug(t,W<H),r=[6,7,8,9,10,11,12,13,14,15,16,17,18,19].reduce((a,i)=>a+([.5,.3,1.3,.8,.5,.5,.8,.7,.5,.7,.4,1.5,.5,.5][i-6])*schlag(t,S[i],7),0),hoch=weich(teil(t,S[17],S[19])),cw=Math.cos(q.w),sw=Math.sin(q.w),cn=Math.cos(q.n),sn=Math.sin(q.n),mi=weich(teil(t,S[17],AUFTAKTZERFALL-.1)),breit=Math.max(W,H*.92),alter=S.slice(6,20).filter(s=>s<=t).slice(-3).reverse().map(s=>t-s);
+   const c=[(W/2+(kern.x-W/2)*mi+Math.sin(t*83)*r*2.4)*D,(H*.5+(kern.y-H*.5)*mi+Math.cos(t*71)*r*2.4)*D,o.h*D,0];if(stadt)v.C=c;v.CS=c;v.F=[q.x,q.y,q.z,breit*D*q.f*(1+.030*r*(1-.6*hoch))];v.X=[cw,0,-sw,0];v.Y=[-sw*sn,cn,-cw*sn,0];v.V=[sw*cn,sn,cw*cn,0];v.W=[alter[0]??-1,alter[1]??-1,alter[2]??-1,ST.weite(t)]}
   v.O=[zeit,laut(t),weich(teil(t,AUFTAKTZERFALL+.03,AUFTAKTZERFALL+.50)),offen];
-  if(zeit>AUFTAKTZERFALL){KERN.orte(z,kn);nimm(2,ziel);g.texSubImage2D(g.TEXTURE_2D,0,0,0,128,z.length/512,g.RGBA,g.FLOAT,z)}else nimm(2,ziel);nimm(1,kurve);const nr=stadt?0:ringLage(t,warte),nf=warte?0:feldLage(t,o);if(nr){g.bindBuffer(g.ARRAY_BUFFER,P[5]);g.bufferSubData(g.ARRAY_BUFFER,0,RINGE.subarray(0,nr*16))}if(nf){g.bindBuffer(g.ARRAY_BUFFER,P[7]);g.bufferSubData(g.ARRAY_BUFFER,0,FELDER.subarray(0,nf*16))}
-  const punkte=v=>{mit(schwarm,v);g.bindVertexArray(va);g.drawArrays(g.POINTS,0,zeit<S[0]?3:zahl)},
-   /* Die Stadt: erst die Häuser auf dem Kopf für die Spiegelung, darüber der Boden, der dort durchsichtig ist, wo es spiegelt, dann die Häuser selbst */
-   stadtMalen=(v,schimmer)=>{const n=karg?Math.min(HAUSZAHL,2600):HAUSZAHL,spiegelt=!karg&&v.F[1]<9,bau=s=>{mit(haus,{...v,G:[s,schimmer,karg?1.7:1,0]});g.bindVertexArray(vh);g.drawArraysInstanced(g.TRIANGLES,0,30,s?Math.min(n,3200):n)};g.depthMask(true);/* im Wasser steht auch der Himmel */const hi=spiegelt?1-weich(Z):0;g.clearColor(.030*hi,.085*hi,.190*hi,hi);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.disable(g.BLEND);g.depthFunc(g.LEQUAL);
-    if(spiegelt){g.enable(g.DEPTH_TEST);bau(1);g.disable(g.DEPTH_TEST);g.clear(g.DEPTH_BUFFER_BIT)}
-    g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);mit(himmel,{...v,G:[spiegelt?1:0,schimmer,karg?1.7:1,0]});flaeche();g.disable(g.BLEND);if(v.O[2]<1){g.enable(g.DEPTH_TEST);bau(0)}g.depthMask(false)};
+  if(zeit>AUFTAKTZERFALL){KERN.orte(z,kn);nimm(2,ziel);g.texSubImage2D(g.TEXTURE_2D,0,0,0,128,z.length/512,g.RGBA,g.FLOAT,z)}else nimm(2,ziel);nimm(1,kurve);const nr=stadt?stadtRingLage(t):ringLage(t,warte),nf=warte?0:feldLage(t,o);if(nr){g.bindBuffer(g.ARRAY_BUFFER,P[5]);g.bufferSubData(g.ARRAY_BUFFER,0,RINGE.subarray(0,nr*16))}if(nf){g.bindBuffer(g.ARRAY_BUFFER,P[7]);g.bufferSubData(g.ARRAY_BUFFER,0,FELDER.subarray(0,nf*16))}
+  const punkte=v=>{mit(schwarm,v.CS?{...v,C:v.CS}:v);g.bindVertexArray(va);g.drawArrays(g.POINTS,0,zeit<S[0]?3:zahl)},
+   /* Die Stadt: erst der Raum mit dem Tisch, dann die Häuser, darüber, durchsichtig, die Zeichnung der Teile, die noch fehlen */
+   stadtMalen=(v,schimmer)=>{const bau=(z,n)=>{mit(haus,{...v,G:[z,schimmer,karg?1.7:1,0]});g.bindVertexArray(vh);g.drawArraysInstanced(g.TRIANGLES,0,30,n)};g.depthMask(true);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.disable(g.BLEND);g.disable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);mit(tisch,{...v,G:[0,schimmer,karg?1.7:1,0]});flaeche();if(v.O[2]>=1)return g.depthMask(false);g.enable(g.DEPTH_TEST);bau(0,HAUSZAHL);g.depthMask(false);g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE);if(v.O[0]<S[16])bau(1,TEILZAHL);if(!karg){g.depthFunc(g.GREATER);bau(2,HAUSZAHL);g.depthFunc(g.LEQUAL)}};
   /* erst klein: daraus wird der Schimmer */
-  if(!karg){const s=STUFEN[0],f=s.w/leinwand.width,kl={...v,R:[s.w,s.h,D*f,v.R[3]],C:v.C.map(x=>x*f)};g.disable(g.BLEND);auf(s);if(stadt){kl.F=[...v.F.slice(0,3),v.F[3]*f];nimm(0,kurve);stadtMalen(kl,0)}else{g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT)}g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE);if(nr)maleRinge(kl,nr,0);punkte(kl);g.disable(g.DEPTH_TEST);
+  if(!karg){const s=STUFEN[0],f=s.w/leinwand.width,kl={...v,R:[s.w,s.h,D*f,v.R[3]],C:v.C.map(x=>x*f),C1:v.C1.map(x=>x*f)};if(v.CS){kl.CS=v.CS.map(x=>x*f);kl.F=[...v.F.slice(0,3),v.F[3]*f]}g.disable(g.BLEND);auf(s);if(stadt){nimm(0,kurve);stadtMalen(kl,0)}else{g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT)}g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE);if(nr)(stadt?maleStadtRinge:maleRinge)(kl,nr,0);punkte(kl);g.disable(g.DEPTH_TEST);
    g.disable(g.BLEND);for(let i=1;i<STUFEN.length;i++){auf(STUFEN[i]);nimm(0,STUFEN[i-1].t);mit(klein,{R:[STUFEN[i].w,STUFEN[i].h,0,0]});flaeche()}
    g.enable(g.BLEND);g.blendColor(.72,.80,.90,1);g.blendFunc(g.CONSTANT_COLOR,g.CONSTANT_COLOR);for(let i=STUFEN.length-2;i>=0;i--){const b=STUFEN[i+1];auf(STUFEN[i]);nimm(0,b.t);mit(gross,{R:[STUFEN[i].w,STUFEN[i].h,1/b.w,1/b.h]});flaeche()}}
   /* dann das scharfe Bild */
-  const voll=[leinwand.width,leinwand.height,D,offen];auf(null);nimm(0,STUFEN[0].t);if(stadt)stadtMalen({...v,R:voll},karg?0:.55-.27*weich(klemm((v.F[1]-2)/10)));else if(karg){g.clearColor(0,0,0,1-offen);g.clear(g.COLOR_BUFFER_BIT)}else{g.disable(g.BLEND);mit(grund,{...v,R:voll});flaeche()}
-  g.enable(g.BLEND);if(!stadt){g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);maleFelder(v,nf)}g.blendFuncSeparate(g.ONE,g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA);maleRinge(v,nr,1);punkte(v);g.disable(g.DEPTH_TEST);
-  /* zuletzt die Wolken und, am Ende, der Kern; er geht über der Mitte auf, kurz bevor die Lichter zu ihm fliegen */
-  const kernlicht=stadt?weich(teil(t,S[12]+.35,AUFTAKTZERFALL))*(.8+.5*laut(t))*(1-weich(teil(t,AUFTAKTZERFALL+.25,AUFTAKTZERFALL+.72))):0;g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);if(!warte&&zeit>AUFTAKTSOG&&zeit<S[6]+.9||kernlicht>0){let ex=kern.x*D,ey=kern.y*D;if(stadt){const p=ST.SPITZE.map((x,i)=>x-v.F[i]),auf=a=>a[0]*p[0]+a[1]*p[1]+a[2]*p[2],q=Math.max(auf(v.V),.2),m=weich(teil(t,AUFTAKTZERFALL-.1,AUFTAKTZERFALL+.25));ex+=(v.C[0]+auf(v.X)*v.F[3]/q-ex)*(1-m);ey+=(v.C[1]-auf(v.Y)*v.F[3]/q-ey)*(1-m)}
-   mit(wolken,{R:voll,C:v.C,O:v.O,E:[ex,ey,o.h*D,kernlicht]});flaeche()}
+  const voll=[leinwand.width,leinwand.height,D,offen];auf(null);nimm(0,STUFEN[0].t);if(stadt)stadtMalen({...v,R:voll},karg?0:.42);else if(karg){g.clearColor(0,0,0,1-offen);g.clear(g.COLOR_BUFFER_BIT)}else{g.disable(g.BLEND);mit(grund,{...v,R:voll});flaeche()}
+  g.enable(g.BLEND);if(!stadt){g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);maleFelder(v,nf)}g.blendFuncSeparate(g.ONE,g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA);(stadt?maleStadtRinge:maleRinge)(v,nr,1);punkte(v);g.disable(g.DEPTH_TEST);
+  /* zuletzt der Lichtstrom des Sturzes und das Licht des Reaktors; aus ihm wird am Ende der Kern der Seite */
+  const brennt=teil(t,ST.ZUEND-.03,ST.ZUEND+.05),kernlicht=stadt?(.30*weich(teil(t,S[15]-.05,S[15]+.1))*(.7+.6*laut(t))+brennt*(.45+.35*laut(t)+1.3*schlag(t,ST.ZUEND,3.2)+.5*schlag(t,S[18],6)+.5*schlag(t,S[19],6)))*(1-weich(teil(t,AUFTAKTZERFALL+.25,AUFTAKTZERFALL+.72))):0;g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);if(!warte&&zeit>AUFTAKTSOG&&zeit<S[6]+.9||kernlicht>0){let ex=kern.x*D,ey=kern.y*D,gross=o.h*D;if(stadt){const p=ST.SPITZE.map((x,i)=>x-v.F[i]),auf=a=>a[0]*p[0]+a[1]*p[1]+a[2]*p[2],q=Math.max(auf(v.V),.5),m=weich(teil(t,AUFTAKTZERFALL-.1,AUFTAKTZERFALL+.25));ex+=(v.C[0]+auf(v.X)*v.F[3]/q-ex)*(1-m);ey+=(v.C[1]-auf(v.Y)*v.F[3]/q-ey)*(1-m);gross+=(Math.min(o.h*D*1.4,v.F[3]/q*3.1)-gross)*(1-m)}
+   mit(licht,{R:voll,C:v.C,T:[zeit,0,brennt*(.10+.9*schlag(t,ST.ZUEND,2.6))*(1-weich(teil(t,S[18],S[19]))),0],O:v.O,E:[ex,ey,gross,kernlicht]});flaeche()}
   if(stadt&&nf){v.C=[o.x*D,o.y*D,o.h*D,0];v.K=[0,0,6,6];v.B=[0,0,0,atem];maleFelder(v,nf)}};
  kurveNeu();
  /* Vorher messen, was der Rechner schafft. Ein Schattierer ist erst fertig, wenn er einmal gemalt hat: Das erste Bild zählt nicht. */
  const probe=t=>{const a=performance.now();mal(t);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4));const d=performance.now()-a;M.probe.push(d);return d},
   info=g.getExtension('WEBGL_debug_renderer_info'),ohneChip=/swiftshader|llvmpipe|softpipe|basic render|software/i.test(info?g.getParameter(info.UNMASKED_RENDERER_WEBGL):'');M.probe=[];M.ohneChip=ohneChip;
- if(!ohneChip||auftaktStufe<4){setz(ohneChip?auftaktStufe:1);probe(12);let d=probe(12);if(!ohneChip&&d<16){setz(0);probe(AUFTAKTZERFALL+.18);probe(7.4);d=probe(12);if(d>90)setz(1);else if(d>22){fein=.75;messe(true);if(d>30)zahl=VIELE*.45}}else{while(d>60&&stufe<3){setz(stufe+1);d=probe(12)}if(d>150)stufe=4}if(ohneChip)auftaktStufe=stufe}else stufe=4;
+ if(!ohneChip||auftaktStufe<4){setz(ohneChip?auftaktStufe:1);probe(15);let d=probe(15);if(!ohneChip&&d<16){setz(0);probe(AUFTAKTZERFALL+.18);probe(7.4);d=probe(15);if(d>90)setz(1);else if(d>22){fein=.75;messe(true);if(d>30)zahl=VIELE*.45}}else{while(d>60&&stufe<3){setz(stufe+1);d=probe(15)}if(d>150)stufe=4}if(ohneChip)auftaktStufe=stufe}else stufe=4;
  const weg=()=>{if(HABE.length){STUFEN.forEach(frei);loese();HABE.length=0}fort=true;leinwand.remove()};if(fort||stufe>3){weg();AUF.mass=null;return null}
  zuvor=0;mal(0);zuvor=M.bilder=0;neuMessen();M.zeiten=[];
  return{mal,weg,/* die Lautstärke der Aufnahme, die wirklich läuft */klang(b){const n=Math.round(b.sampleRate*AUFTAKTLANG/256),d=b.getChannelData(0),w=Array.from({length:256},(_,i)=>{let s=0;for(let k=i*n;k<(i+1)*n;k+=2)s+=(d[k]||0)**2;return Math.sqrt(s)});/* endet die Aufnahme früher, gilt danach die geschätzte Kurve */const da=Math.floor(d.length/n);huelle.set(auftaktPegel(w).map((v,i)=>i<da?v:geschaetzt[i]));if(!fort)kurveNeu()}}}
@@ -5752,140 +5789,154 @@ function auftaktSchlicht(leinwand,ort){/* Der Prozessor zeichnet selbst, und die
  /* ein weiches Quadrat aus Licht, zum schon vorhandenen dazu */
  const male=(x,y,s,r,v,a)=>{const w=B1.width,h=B1.height,D1=B1.data,x0=x-s/2,y0=y-s/2;for(let j=Math.max(0,Math.floor(y0)),je=Math.min(h-1,Math.ceil(y0+s)-1);j<=je;j++){const dy=Math.min(j+1,y0+s)-Math.max(j,y0);for(let i=Math.max(0,Math.floor(x0)),ie=Math.min(w-1,Math.ceil(x0+s)-1);i<=ie;i++){const k=(j*w+i)*4,d=a*255*dy*(Math.min(i+1,x0+s)-Math.max(i,x0));if(d<=0)continue;D1[k]=Math.max(D1[k],r);D1[k+1]=Math.max(D1[k+1],v);D1[k+2]=255;D1[k+3]+=d}}};
  const punkt=(p,t)=>{const a=t*.7,c=Math.cos(a),s=Math.sin(a);return[p.k[0]*c+p.k[2]*s,p.k[1],p.k[2]*c-p.k[0]*s]},
-  /* die Stadt: dieselben Lichter und derselbe Flug wie im großen Bild, nur die Punkte; mit jedem Schlag wächst sie */
-  stadt=(t,o,R,zu)=>{const q=ST.flug(t),cw=Math.cos(q.w),sw=Math.sin(q.w),cn=Math.cos(q.n),sn=Math.sin(q.n),cr=Math.cos(q.r),sr=Math.sin(q.r),mi=weich(teil(t,S[12],AUFTAKTZERFALL)),mx=W/2+(o.x-W/2)*mi,my=H/2+(o.y-H/2)*mi,F=Math.max(W,H*.92)*.47,hoch=[.02,.50,.18,.15,.15].reduce((a,v,i)=>a+v*(i?weich(teil(t,S[7+i],S[7+i]+.28)):1),0);
-   for(let i=0;i<NS;i++){const k=i*4,art=LI[k+3];let x=LI[k],y=LI[k+1],z=LI[k+2],b=1;if(art===1){const r=Math.sign(z),s=(((y*90+r*t*3.3)%90)+90)%90;if(Math.abs(z)<1.5)z=s-26;else{z=x;x=s-45}y=.03}else if(art<1)y*=hoch;
-    x-=q.x;y-=q.y;z-=q.z;const r0=cw*x-sw*z,o0=-sw*sn*x+cn*y-cw*sn*z,v=sw*cn*x+sn*y+cw*cn*z;if(v<.12&&!zu)continue;const f=F/Math.max(v,.12);let X=mx+(r0*cr+o0*sr)*f,Y=my-(o0*cr-r0*sr)*f,l=b*(.16+.84/(1+Math.max(v,0)*.13)),g=klemm(f*.016,1.25,4.5);
-    if(zu>0){if(i%5<1&&i<N*5){const[a,c]=punkt(P[i/5],t);X=klemm(X,-W*.1,W*1.1);Y=klemm(Y,-H*.1,H*1.1);X+=(o.x+a*R*.6-X)*zu;Y+=(o.y-c*R*.6-Y)*zu}else l*=1-zu}if(X<0||Y<0||X>W||Y>H)continue;male(X*D,Y*D,g*D,art!==1||i%4?130+90*l|0:255,art!==1||i%4?200+40*l|0:190,l)}};
+  /* die Stadt auf ihrem Tisch: dieselbe Fahrt und dieselben Schläge wie im großen Bild, nur die Punkte. Liefert, wo der Reaktor steht und wie groß er ist. */
+  stadt=(t,o,R,zu)=>{const q=ST.flug(t,W<H),cw=Math.cos(q.w),sw=Math.sin(q.w),cn=Math.cos(q.n),sn=Math.sin(q.n),mi=weich(teil(t,S[17],AUFTAKTZERFALL-.1)),mx=W/2+(o.x-W/2)*mi,my=H/2+(o.y-H/2)*mi,F=Math.max(W,H*.92)*q.f,hoch=.02+[[8,.50],[9,.18],[10,.15],[12,.15]].reduce((a,[i,v])=>a+v*weich(teil(t,S[i],S[i]+.28)),0),weit=ST.weite(t),strom=(t-ST.ZUEND)*19,stoss=Math.max(...S.slice(8,20).map(s=>t<s?0:Math.exp(-(t-s)*5))),
+    wo=(x,y,z)=>{x-=q.x;y-=q.y;z-=q.z;const v=sw*cn*x+sn*y+cw*cn*z;return[mx+(cw*x-sw*z)*F/v,my-(-sw*sn*x+cn*y-cw*sn*z)*F/v,v]};
+   for(let i=0;i<NS;i++){const k=i*4,art=LI[k+3];let x=LI[k],y=LI[k+1],z=LI[k+2],l=.72,warm=false;if(art===1){const r=Math.sign(z),s=(((y*27+r*t*2.4)%27)+27)%27-13.5;if(Math.abs(z)<1.5)z=s;else{z=x;x=s}y=.03;l=.8;warm=i%4<1}
+    const m=Math.hypot(x,z);if(m>weit+(m>ST.TISCH?7*teil(t,S[6],S[9]):0)-.01)continue;if(art===1&&m>strom)continue;
+    if(art===4){if(t<S[15])continue;l=t<ST.ZUEND?.6:1}else if(art===0){if(y>0)y*=hoch;l=(m<strom?.85:.62)+.25*stoss}
+    else if(art<1){const s=S[Math.round((art-.1)*100)],u=teil(t,s-.5,s);if(u<=0)l=.26;else if(u<1){const w=1-u**1.7,g=m||1;x+=x/g*w*6;z+=z/g*w*6;y+=w*3;warm=true;l=.9}else l=.62+.38*Math.exp(-(t-s)*5)+.15*stoss}
+    let[X,Y,v]=wo(x,y,z);if(v<.3)continue;const g=klemm(F/v*.040,1.5,3.8);
+    if(zu>0){if(i%5<1&&i<N*5){const[a,c]=punkt(P[i/5],t);X=klemm(X,-W*.1,W*1.1);Y=klemm(Y,-H*.1,H*1.1);X+=(o.x+a*R*.6-X)*zu;Y+=(o.y-c*R*.6-Y)*zu}else l*=1-zu}if(X<0||Y<0||X>W||Y>H)continue;male(X*D,Y*D,g*D,warm?255:120+90*l|0,warm?190:195+40*l|0,l)}
+   const[X,Y,v]=wo(...ST.SPITZE);return[X+(o.x-X)*zu,Y+(o.y-Y)*zu,Math.min(R*1.5,F/v*3.2)*(1-zu)+R*1.5*zu]};
  return{weg(){leinwand.remove()},mal(t,warte){if(!warte&&t-zuletzt<pause&&t>=zuletzt)return;const beginn=performance.now();zuletzt=t;const w=innerWidth,h=innerHeight;if(w!==W||h!==H){W=w;H=h;D=Math.min(devicePixelRatio||1,1.5);leinwand.width=w*D;leinwand.height=h*D;B1=g.createImageData(leinwand.width,leinwand.height)}B1.data.fill(0);
   const o=ort(),R=o.h*1.05,inStadt=!warte&&t>=ST.WECHSEL,u=warte?0:teil(t,AUFTAKTSOG-.06,ST.WECHSEL),an=warte?0:weich(teil(t,S[0]-.1,S[0]+1.3)),zu=weich(teil(t,AUFTAKTZERFALL,AUFTAKTZERFALL+.6)),puls=warte?.5+.5*Math.sin(t*1.55):S.reduce((a,s)=>a+(t<s?0:Math.exp(-(t-s)*5)),0),gr=an*(1+.06*puls)*(1+5*u*u),licht=1-weich(teil(t,AUFTAKTZERFALL+.3,AUFTAKTZERFALL+.8)),
-   glanz=licht*(inStadt?weich(teil(t,S[12]+.35,AUFTAKTZERFALL)):1-u),nebel=warte?0:weich(teil(t,AUFTAKTSOG+.25,ST.WECHSEL-.02))*(1-weich(teil(t,ST.WECHSEL+.02,S[6]+.25)));
-  if(inStadt)stadt(t,o,R,zu);else if(gr>.01)for(const p of P){const[x,y,z]=punkt(p,t),v=.5+.5*klemm(z,-1,1);male((o.x+x*R*gr)*D,(o.y-y*R*gr)*D,(1.3+2.1*v*p.z)*D,150+70*v|0,205+30*v|0,.40+.60*v)}
+   glanz=licht*(inStadt?.35*teil(t,S[15],S[15]+.1)+.65*teil(t,ST.ZUEND-.03,ST.ZUEND+.05):1-u),blitz=warte||t<AUFTAKTSOG?0:t<S[6]?teil(t,AUFTAKTSOG+.3,S[6])**5:Math.exp(-(t-S[6])*7);let hx=o.x,hy=o.y,hr=R*1.5;
+  if(inStadt)[hx,hy,hr]=stadt(t,o,R,zu);else if(gr>.01)for(const p of P){const[x,y,z]=punkt(p,t),v=.5+.5*klemm(z,-1,1);male((o.x+x*R*gr)*D,(o.y-y*R*gr)*D,(1.3+2.1*v*p.z)*D,150+70*v|0,205+30*v|0,.40+.60*v)}
   for(let i=3,d=B1.data;licht<1&&i<d.length;i+=4)d[i]*=licht;
-  g.putImageData(B1,0,0);g.setTransform(D,0,0,D,0,0);g.globalCompositeOperation='lighter';if(glanz>.01){const hof=g.createRadialGradient(o.x,o.y,0,o.x,o.y,R*1.5);hof.addColorStop(0,`rgba(200,234,255,${(.55+.45*Math.min(1,puls))*glanz})`);hof.addColorStop(.12,`rgba(101,183,255,${(.30+.25*Math.min(1,puls))*glanz})`);hof.addColorStop(1,'rgba(20,60,160,0)');g.fillStyle=hof;g.fillRect(o.x-R*1.5,o.y-R*1.5,R*3,R*3)}
+  g.putImageData(B1,0,0);g.setTransform(D,0,0,D,0,0);g.globalCompositeOperation='lighter';if(glanz>.01){const hof=g.createRadialGradient(hx,hy,0,hx,hy,hr);hof.addColorStop(0,`rgba(200,234,255,${(.55+.45*Math.min(1,puls))*glanz})`);hof.addColorStop(.12,`rgba(101,183,255,${(.30+.25*Math.min(1,puls))*glanz})`);hof.addColorStop(1,'rgba(20,60,160,0)');g.fillStyle=hof;g.fillRect(hx-hr,hy-hr,hr*2,hr*2)}
   if(gr>.01&&!inStadt){g.lineCap='round';for(let i=0;i<5;i++){const a=t*[.5,-.35,.28,-.6,.2][i]+i*1.7,l=[.62,.34,.8,.22,.5][i]*U,r=R*(1.28+.17*i)*(1+3*u*u),d=weich(teil(t,S[0]+i*.27,S[0]+i*.27+.5));if(d<=0)continue;g.strokeStyle=`rgba(101,183,255,${(.42+.45*Math.min(1,puls))*(1-u)})`;g.lineWidth=[1.6,5,1.3,3,1.3][i];g.beginPath();g.arc(o.x,o.y,Math.max(1,r),a,a+l*d);g.stroke()}}
-  if(nebel>.01){g.globalCompositeOperation='source-over';g.fillStyle=`rgba(44,70,112,${.92*nebel})`;g.fillRect(0,0,W,H)}
+  if(blitz>.01){g.globalCompositeOperation='source-over';g.fillStyle=`rgba(58,112,214,${.9*blitz})`;g.fillRect(0,0,W,H)}
   g.globalCompositeOperation='source-over';g.getImageData(0,0,1,1);/* höchstens ein Drittel der Zeit geht ins Zeichnen */pause=klemm((performance.now()-beginn)*.003,.028,1)}}}
-/* Der zweite Teil des Auftakts, nach der Weltkugel: Die Kamera stürzt durch die Wolken, darunter liegt nachts eine Stadt aus Licht. Mit dem Schlagzeug schießen die Häuser hoch, jeder Schlag treibt sie weiter,
-   der Flug geht flach über den Fluss, unter zwei Brücken hindurch, und mit dem letzten Schlag steil nach oben: Von dort sieht die Stadt aus wie ein Schaltkreis, und ihre Lichter werden zu L.E.O.
-   Alles ist gerechnet, nichts geladen. Ein Häuserblock misst 1, Höhe ist y, geflogen wird nach z. Wo alles steht, hängt allein an der Zeit.
-   auftaktStadt() gibt alles her, passend zu den Anschlägen, die gerade gelten: flug(t) sagt, wo die Kamera ist; kasten() und lichter(n) geben die Häuser und die Lichtpunkte; GRUND, HAUSV, HAUSF, HIMMEL und WOLKEN sind die Schattierer dazu. 20-auftakt-bild.js malt damit. */
-function auftaktStadt(){const S=AUFTAKTSCHLAG,TEMPO=10,ZIELZ=31,/* ab hier gilt die Stadt statt der Weltkugel; der Wechsel liegt mitten in den Wolken */WECHSEL=Math.min(AUFTAKTSOG+.80,S[6]-.16),
- klein=x=>x<0?0:x>1?1:x,weich=x=>x*x*(3-2*x),teil=(t,a,b)=>klein((t-a)/(b-a)),schlag=(t,s,v)=>t<s?0:Math.exp(-(t-s)*v),
- /* der Fluss: seine Mitte und seine halbe Breite bei z; am Ziel teilt er sich um eine Insel */
- mitte=z=>1.9*Math.sin(z*.21)+1.1*Math.sin(z*.09+1.3),breite=z=>1.22+2.9*Math.exp(-(((z-ZIELZ)/3.6)**2)),INSEL=2.35,MX=mitte(ZIELZ),
- wasser=(x,z)=>Math.abs(x-mitte(z))<breite(z)&&Math.hypot(x-MX,z-ZIELZ)>INSEL,
- zAuf=t=>TEMPO*(t-S[8])+.22*[9,10,11].reduce((a,i)=>a+(t<S[i]?0:1-Math.exp(-(t-S[i])*9)),0),BRUECKEN=[zAuf(S[9])+.55,zAuf(S[11])+.55];
- /* Die Kamera: Ort, Schwenk, Neigung, Rollen */
- const flug=t=>{const a=S[8],b=S[12],lang=AUFTAKTZERFALL-b;let x,y,z,w,n,r=0;
-  if(t<a){const u=klein((t-WECHSEL)/(a-WECHSEL)),v=1-u;z=TEMPO*.42*(Math.exp((t-a)/.42)-1);y=.80+92*v**2.35;x=mitte(z)+1.2*v;n=-1.5708*(1-weich(teil(u,.34,1)))+.02;w=-.55*v+Math.atan(1.9*.21*Math.cos(z*.21)+.099*Math.cos(z*.09+1.3))*weich(teil(u,.5,1));r=.22*v}
-  else{const u=t<b?0:(t-b)/lang,v=klein(u);z=t<b?zAuf(t):zAuf(b)+(ZIELZ-zAuf(b))*((3*v*v-2*v*v*v)+(TEMPO*lang/(ZIELZ-zAuf(b)))*(v*v*v-2*v*v+v));
-   const tief=BRUECKEN.reduce((s,q)=>s+Math.exp(-(((z-q)/1.9)**2)),0);y=.80-.16*tief+.05*Math.sin(t*3.1);if(t>b)y+=21*(1-(1-v)**2.1)+1.2*Math.max(0,u-1);
-   const k=q=>Math.atan(1.9*.21*Math.cos(q*.21)+.099*Math.cos(q*.09+1.3)),e=weich(v);x=t<b?mitte(z):mitte(z)*(1-e)+MX*e;w=k(z)*(1-e)+.34*u;r=-1.5*(k(z+.9)-k(z-.9))*(1-e)*Math.min(1,(t-a)*4);n=.015-.05*Math.exp(-(t-a)*5)-(1.5708-.015)*weich(klein(v*1.12))}
-  return{x,y,z,w,n,r}};
+/* Der zweite Teil des Auftakts, nach der Weltkugel: Auf einem runden Projektortisch steht eine Stadt als Hologramm, mitten in einem dunklen Raum. Die Kamera kreist darum, in die Stadt hinein fliegt sie nie.
+   Mit dem Schlagzeug wachsen die Häuser aus dem Plan, und Schlag für Schlag kommen die Teile des höchsten Hauses herangeflogen und rasten ein; wo sie hingehören, steht vorher schon die Zeichnung.
+   Zuletzt setzt sich der Reaktor obenauf und zündet: Von ihm aus läuft der Strom durch die Straßen, und überall gehen die Lichter an. Dann steigt die Kamera senkrecht darüber, und aus dem Licht wird L.E.O.
+   Alles ist gerechnet, nichts geladen. Ein Häuserblock misst 1, Höhe ist y, das höchste Haus steht im Ursprung. Wo alles steht, hängt allein an der Zeit.
+   auftaktStadt() gibt alles her, passend zu den Anschlägen, die gerade gelten: flug(t) sagt, wo die Kamera ist; kasten() und lichter(n) geben die Häuser und die Lichtpunkte; HAUSV, HAUSF, TISCHF und LICHTF sind die Schattierer dazu. 20-auftakt-bild.js malt damit. */
+function auftaktStadt(){const S=AUFTAKTSCHLAG,/* Halbmesser des Tisches und Höhe des Reaktors */TISCH=13,HOCH=11.4,/* ab hier gilt die Stadt statt der Weltkugel; der Wechsel liegt kurz vor dem Anschlag, mitten im Flug der Punkte */WECHSEL=S[6]-.03,/* so lange vorher und nachher fliegen die Punkte der Erde auf ihre Plätze im Plan */VOR=.42,NACH=.26,/* mit diesem Schlag zündet der Reaktor */ZUEND=S[17],
+ klein=x=>x<0?0:x>1?1:x,aus=x=>1-(1-klein(x))**4,
+ /* der Fluss: seine Mitte und seine halbe Breite bei z; in der Mitte teilt er sich um eine Insel */
+ mitte=z=>1.9*Math.sin(z*.21)+1.1*(Math.sin(z*.09+1.3)-Math.sin(1.3)),breite=z=>1.15+2.7*Math.exp(-((z/3.4)**2)),INSEL=2.35;
+ /* Die Fahrt der Kamera: Zeit, Abstand von der Mitte, Höhe, Höhe des Punkts, auf den sie schaut, Brennweite. Dazwischen läuft sie in einem weichen Bogen durch. */
+ const FAHRT=[[WECHSEL,5,50,0,.66],[S[7],19,34,.6,.74],[S[8]+.08,29.5,21,2.6,.74],[S[10],32.5,15,4.1,.73],[S[13],29,13.2,5.3,.76],[S[15],21.5,14,7.8,.80],[S[17],15,17,9.3,.78],[S[18]+.22,8.6,22.6,8.8,.68],[S[19]+.24,1.5,27,6,.56],[AUFTAKTZERFALL+.9,.01,29,0,.52]],
+  STEIG=FAHRT.map((k,i,F)=>{const a=F[Math.max(0,i-1)],b=F[Math.min(F.length-1,i+1)];return k.map((_,j)=>i===F.length-1?0:(b[j]-a[j])/(b[0]-a[0]))});
+ /* hochkant ist weniger Platz zur Seite, da steht sie weiter weg. Jeder Schlag dreht den Tisch um eine kleine Raste weiter. */
+ const flug=(t,eng=false)=>{let i=0;while(i<FAHRT.length-2&&t>FAHRT[i+1][0])i++;const A=FAHRT[i],B=FAHRT[i+1],d=B[0]-A[0],u=klein((t-A[0])/d),u2=u*u,u3=u2*u,h=j=>A[j]*(2*u3-3*u2+1)+STEIG[i][j]*d*(u3-2*u2+u)+B[j]*(3*u2-2*u3)+STEIG[i+1][j]*d*(u3-u2);
+  let w=.35+.36*(t-S[8])-.9*Math.exp(-Math.max(0,t-WECHSEL)*1.7);for(let k=8;k<18;k++)if(t>S[k])w+=.055*(1-Math.exp(-(t-S[k])*9));const fern=eng?1.42:1,r=Math.max(.01,h(1))*fern,ty=h(3),y=ty+(h(2)-ty)*fern;
+  return{x:-r*Math.sin(w),y,z:-r*Math.cos(w),w,n:-Math.atan2(y-ty,r),r:0,f:h(4)}},
+  /* wie weit der Plan der Stadt schon aufgedeckt ist */
+  weite=t=>TISCH*aus((t-WECHSEL)/.85);
  /* gleichbleibender Zufall: Die Stadt steht jedes Mal gleich da */
  const wurf=s=>()=>(s=s*16807%2147483647)/2147483647;
  let HAEUSER=null;
  const haeuser=()=>{if(HAEUSER)return HAEUSER;const z=wurf(7919),L=[];
-  for(let j=-26;j<64;j++)for(let i=-36;i<36;i++){const x=i+.5,y=j+.5,d=Math.abs(x-mitte(y)),f=Math.hypot(x-MX,y-ZIELZ),q=[z(),z(),z(),z(),z()];if(f<INSEL+.4||d<breite(y)+.52)continue;/* Plätze und Parks bleiben frei */if(q[0]<.07)continue;
-   const nah=Math.exp(-((Math.max(0,d-1.4)/5.2)**2)),kern=Math.exp(-((f/9)**2)),h=(.34+2.5*nah+3.0*kern)*(.30+1.25*q[1]**1.6),hx=.27+.13*q[2],hz=.27+.13*q[3],art=q[4]<.42?0:q[4]<.66?1:q[4]<.84?2:3,fern=Math.min(d,f*.9);
-   L.push({x,z:y,hx,hz,y0:0,y1:h,s:q[2]*7.1+q[3],art,fern,fuss:1});
-   if(h>1.5&&q[3]>.35){const k=.58+.2*q[1];L.push({x,z:y,hx:hx*k,hz:hz*k,y0:h,y1:h*(1.18+.22*q[2]),s:q[1]*5.3+q[2],art,fern});if(h>2.6&&q[2]>.45)L.push({x,z:y,hx:.018,hz:.018,y0:h*1.18,y1:h*(1.5+.25*q[1]),s:q[0],art:5,fern})}}
-  /* das höchste Haus steht auf der Insel: Aus seiner Spitze wird der Kern */
-  [[1.02,0,.35],[.78,.35,4.2],[.62,4.2,7.2],[.46,7.2,9.4],[.30,9.4,11],[.045,11,13.4]].forEach(([b,u,o],i)=>L.push({x:MX,z:ZIELZ,hx:b,hz:b,y0:u,y1:o,s:i*3.3+.5,art:i>4?5:4,fern:-9,fuss:!i,fest:1}));
-  /* zwei Brücken, darunter geht es mit je einem Schlag hindurch */
-  for(const q of BRUECKEN){const m=mitte(q),b=breite(q)+.62;L.push({x:m,z:q,hx:b,hz:.17,y0:1.10,y1:1.15,s:.3,art:6,fern:-8,fest:1});for(const v of[-1,1])for(const t of[-1,1])L.push({x:m+v*(b-.46),z:q+t*.15,hx:.022,hz:.022,y0:0,y1:2.5,s:.6,art:5,fern:-8,fest:1});for(const v of[-1,1])L.push({x:m+v*(b-.46),z:q,hx:.03,hz:.17,y0:2.28,y1:2.34,s:.7,art:5,fern:-8,fest:1})}
+  for(let j=-14;j<14;j++)for(let i=-14;i<14;i++){const x=i+.5,y=j+.5,d=Math.abs(x-mitte(y)),f=Math.hypot(x,y),q=[z(),z(),z(),z(),z()];if(f<INSEL+.4||f>TISCH-.55||d<breite(y)+.52)continue;/* Plätze und Parks bleiben frei */if(q[0]<.06)continue;
+   const nah=Math.exp(-((Math.max(0,d-1.4)/4.6)**2)),kern=Math.exp(-((f/7.5)**2)),h=(.34+1.25*nah+1.9*kern)*(.34+1.15*q[1]**1.5),hx=.27+.13*q[2],hz=.27+.13*q[3],art=q[4]<.42?0:q[4]<.66?1:q[4]<.84?2:3;
+   L.push({x,z:y,hx,hz,y0:0,y1:h,s:q[2]*7.1+q[3],art,fern:f});
+   if(h>1.1&&q[3]>.35){const k=.58+.2*q[1];L.push({x,z:y,hx:hx*k,hz:hz*k,y0:h,y1:h*(1.18+.22*q[2]),s:q[1]*5.3+q[2],art,fern:f});if(h>1.9&&q[2]>.45)L.push({x,z:y,hx:.016,hz:.016,y0:h*1.18,y1:h*(1.5+.25*q[1]),s:q[0],art:5,fern:f})}}
+  /* Das höchste Haus, Teil für Teil: der Schlag, mit dem es einrastet, halbe Breiten, unten, oben, Art und, wenn es nicht in der Mitte sitzt, wo */
+  const T=(k,hx,hz,y0,y1,art=4,x=0,z=0)=>L.push({x,z,hx,hz,y0,y1,s:L.length*.37%7,art,fern:-9,k});
+  T(8,1.28,1.28,0,.34);T(8,1.05,1.05,.34,.52,5);T(9,.80,.80,.52,3.5);for(const a of[-1,1])for(const b of[-1,1])T(10,.13,.13,.34,4.7,4,a*.92,b*.92);T(11,.64,.64,3.62,6.4);T(11,.98,.98,3.5,3.62,5);for(const a of[-1,1]){T(12,.10,.42,4.5,8.1,4,a*.80,0);T(12,.42,.10,4.5,8.1,4,0,a*.80)}
+  T(13,.48,.48,6.52,9.0);T(13,.84,.84,6.4,6.52,5);T(14,.34,.34,9.1,10.7);T(14,.66,.66,9.0,9.1,5);for(const a of[-1,1]){T(15,.05,.16,9.1,HOCH-.05,5,a*.52,0);T(15,.16,.05,9.1,HOCH-.05,5,0,a*.52)}T(16,.20,.20,10.7,11.2,5);T(16,.032,.032,11.2,13.3,5);
   L.sort((a,b)=>a.fern-b.fern);return HAEUSER=L};
- /* je Kasten acht Werte: Mitte, halbe Maße | unten, oben, Saat, Art; feste Kästen tragen ihre Art negativ */
- const kasten=()=>{const L=haeuser(),F=new Float32Array(L.length*8);L.forEach((h,i)=>F.set([h.x,h.z,h.hx,h.hz,h.y0,h.y1,h.s,h.fest?-h.art:h.art],i*8));return F};
+ /* je Kasten acht Werte: Mitte, halbe Maße | unten, oben, Saat, Art; die Teile des höchsten Hauses tragen Schlag und Art in einer negativen Zahl */
+ const kasten=()=>{const L=haeuser(),F=new Float32Array(L.length*8);L.forEach((h,i)=>F.set([h.x,h.z,h.hx,h.hz,h.y0,h.y1,h.s,h.k?-(h.k*10+h.art):h.art],i*8));return F},teile=()=>haeuser().filter(h=>h.k).length;
  /* ein Würfel ohne Boden: Ecke und Seite (0 und 1 quer, 2 und 3 längs, 4 oben) */
  const wuerfel=()=>{const V=[],f=(n,e)=>{for(const k of[0,1,2,2,1,3])V.push(...e[k],n)};f(0,[[-1,0,1],[1,0,1],[-1,1,1],[1,1,1]]);f(1,[[1,0,-1],[-1,0,-1],[1,1,-1],[-1,1,-1]]);f(2,[[1,0,1],[1,0,-1],[1,1,1],[1,1,-1]]);f(3,[[-1,0,-1],[-1,0,1],[-1,1,-1],[-1,1,1]]);f(4,[[-1,1,1],[1,1,1],[-1,1,-1],[1,1,-1]]);return new Float32Array(V)};
- /* Lichtpunkte: an Kanten und Dächern (w 0), im Verkehr (1), in der Luft (2). Ist i klein, steht er nah am Weg: Auch wenige ergeben das Bild. */
- const lichter=(n,F,ab=0)=>{const L=haeuser().filter(h=>h.art!==6&&!(h.fest&&h.hx<.05&&h.fern>-9)),zuf=Math.random,nah=L.length;for(let i=ab;i<n;i++){const k=i*4,a=i%8;
-   if(a<5){const h=L[Math.floor(nah*zuf()**1.7)],u=zuf(),sx=zuf()<.5?-1:1,sz=zuf()<.5?-1:1;let x=sx,z=sz,y=h.y0+(h.y1-h.y0)*zuf();if(u<.42);else if(u<.72){y=h.y1;if(zuf()<.5)x=zuf()*2-1;else z=zuf()*2-1}else if(zuf()<.5)x=zuf()*2-1;else z=zuf()*2-1;F[k]=h.x+x*h.hx*1.004;F[k+1]=Math.max(y,.004);F[k+2]=h.z+z*h.hz*1.004;F[k+3]=h.fest?.25:0}
-   else if(a<7){const laengs=zuf()<.55,r=zuf()<.5?-1:1;F[k]=(laengs?Math.round((zuf()+zuf()-1)*26):Math.round(-20+zuf()*78))+r*.055;F[k+1]=zuf();F[k+2]=laengs?r:2*r;F[k+3]=1}
+ /* Lichtpunkte: an Kanten und Dächern (w unter .5, am höchsten Haus mit dem Schlag darin), im Verkehr (1), in der Luft (2), im Reaktor und im Strom hinauf zu ihm (3). Die ersten paar Tausend allein ergeben schon das Bild. */
+ const lichter=(n,F,ab=0)=>{const L=haeuser().filter(h=>!(h.k&&h.hx<.04)),zuf=Math.random,nah=L.length;for(let i=ab;i<n;i++){const k=i*4,a=i%16;
+   if(a<10){const h=L[Math.floor(nah*zuf()**1.5)],u=zuf(),sx=zuf()<.5?-1:1,sz=zuf()<.5?-1:1;let x=sx,z=sz,y=h.y0+(h.y1-h.y0)*zuf();if(u<.42);else if(u<.72){y=h.y1;if(zuf()<.5)x=zuf()*2-1;else z=zuf()*2-1}else if(zuf()<.5)x=zuf()*2-1;else z=zuf()*2-1;F[k]=h.x+x*h.hx*1.004;F[k+1]=Math.max(y,.004);F[k+2]=h.z+z*h.hz*1.004;F[k+3]=h.k?.1+h.k*.01:0}
+   else if(a<12){const laengs=zuf()<.5,r=zuf()<.5?-1:1;F[k]=Math.round((zuf()+zuf()-1)*12)+r*.055;F[k+1]=zuf();F[k+2]=laengs?r:2*r;F[k+3]=1}
+   else if(a<14){const oben=zuf()<.45;F[k]=oben?.95+.34*(zuf()+zuf()-1):.35+.9*zuf();F[k+1]=zuf()*6.2832;F[k+2]=oben?-zuf()*.99:zuf()*.999+.001;F[k+3]=3}
    else{F[k]=zuf();F[k+1]=zuf();F[k+2]=zuf();F[k+3]=2}}return F};
- /* für die kleine Fassung ohne Grafikchip: nur die Häuser am Weg, ihre Kanten als Punktlinien, dazu beide Ufer */
- const umriss=()=>{const V=[];for(const h of haeuser()){if(h.fern>3.4||h.z<-3||h.z>39||h.y1-h.y0<.08)continue;const n=Math.max(3,Math.round((h.y1-h.y0)*6)),q=h.hx<.05?1:4;for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]])for(let i=0;i<=n;i++)V.push(h.x+a*h.hx,h.y0+(h.y1-h.y0)*i/n,h.z+b*h.hz,0);for(let i=1;i<q;i++){const u=2*i/q-1;V.push(h.x+u*h.hx,h.y1,h.z-h.hz,0,h.x+u*h.hx,h.y1,h.z+h.hz,0,h.x-h.hx,h.y1,h.z+u*h.hz,0,h.x+h.hx,h.y1,h.z+u*h.hz,0)}}
-  for(let z=-26;z<56;z+=.16)for(const s of[-1,1])V.push(mitte(z)+s*breite(z),.01,z,3);for(let i=0;i<60;i++)V.push(MX+Math.cos(i*.1047)*INSEL,.01,ZIELZ+Math.sin(i*.1047)*INSEL,3);for(let i=0;i<500;i++)V.push(0,(i*.6180339887)%1,i%2?1:-1,1);for(let i=0;i<V.length;i+=4)if(V[i+3]===1)V[i]=Math.round((((i*.137)%1)-.5)*40)+V[i+2]*.055;return Float32Array.from(V)};
+ /* für die kleine Fassung ohne Grafikchip: die Kanten der Häuser als Punktlinien, beide Ufer, die Ringe des Tisches und oben der Reaktor (w 4) */
+ const umriss=()=>{const V=[];for(const h of haeuser()){if(!h.k&&(h.y1-h.y0<.5||h.fern>10.5))continue;const w=h.k?.1+h.k*.01:0,n=Math.max(2,Math.round((h.y1-h.y0)*(h.k?7:3.4))),q=h.hx<.05?1:h.k?5:3;for(const[a,b]of h.hx<.05?[[0,0]]:[[-1,-1],[1,-1],[1,1],[-1,1]])for(let i=0;i<=n;i++)V.push(h.x+a*h.hx,h.y0+(h.y1-h.y0)*i/n,h.z+b*h.hz,w);for(let i=1;i<q;i++){const u=2*i/q-1;V.push(h.x+u*h.hx,h.y1,h.z-h.hz,w,h.x+u*h.hx,h.y1,h.z+h.hz,w,h.x-h.hx,h.y1,h.z+u*h.hz,w,h.x+h.hx,h.y1,h.z+u*h.hz,w)}}
+  const kreis=(r,n,y,w)=>{for(let i=0;i<n;i++)V.push(Math.cos(i*6.2832/n)*r,y,Math.sin(i*6.2832/n)*r,w)};for(let z=-13;z<13;z+=.17)for(const s of[-1,1]){const x=mitte(z)+s*breite(z);if(Math.hypot(x,z)<TISCH)V.push(x,.01,z,0)}kreis(INSEL,70,.01,0);kreis(TISCH+.2,420,0,0);kreis(TISCH+1.6,200,0,0);kreis(TISCH+3.4,120,0,0);for(const r of[.6,.95,1.3])kreis(r,40+r*30|0,HOCH,4);return Float32Array.from(V)};
  const Z=i=>S[i].toFixed(3),
- /* F: Ort der Kamera und Brennweite in Bildpunkten. X, Y, V: rechts, oben, voraus. O: Zeit, Lautstärke, Vergehen am Ende, Durchsicht zur Seite. */
- KAMERA=`uniform vec4 F,X,Y,V,O;
-const float NAH=.04,FERN=420.;
+ /* F: Ort der Kamera und Brennweite in Bildpunkten. X, Y, V: rechts, oben, voraus. O: Zeit, Lautstärke, Vergehen am Ende, Durchsicht zur Seite. W: wie lange die letzten drei Schläge her sind, und wie weit der Plan reicht. */
+ KAMERA=`uniform vec4 F,X,Y,V,O,W;
+const float NAH=.05,FERN=160.,ZEIT[20]=float[20](${S.slice(0,20).map(s=>s.toFixed(3)).join()});
 vec3 sicht(vec3 p){p-=F.xyz;return vec3(dot(X.xyz,p),dot(Y.xyz,p),dot(V.xyz,p));}
 float tiefe(float z){return (FERN+NAH)/(FERN-NAH)-2.*FERN*NAH/((FERN-NAH)*z);}
+vec4 schirm(vec3 v){return vec4((C.xy/R.xy*vec2(2.,-2.)+vec2(-1.,1.))*v.z+v.xy*F.w*2./R.xy,((FERN+NAH)*v.z-2.*FERN*NAH)/(FERN-NAH),v.z);}
 float wurf(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-float mitte(float z){return 1.9*sin(z*.21)+1.1*sin(z*.09+1.3);}
+float mitte(float z){return 1.9*sin(z*.21)+1.1*(sin(z*.09+1.3)-${Math.sin(1.3).toFixed(6)});}
 /* wie weit p im Wasser liegt; unter 0 an Land */
-float wasser(vec2 p){float e=(p.y-${ZIELZ}.)/3.6;return min(1.22+2.9*exp(-e*e)-abs(p.x-mitte(p.y)),length(p-vec2(${MX.toFixed(4)},${ZIELZ}.))-${INSEL});}
+float wasser(vec2 p){float e=p.y/3.4;return min(1.15+2.7*exp(-e*e)-abs(p.x-mitte(p.y)),length(p)-${INSEL});}
 /* Die Häuser wachsen mit den Schlägen: ein Teil sofort, der Rest mit einem der nächsten; sie schießen etwas über und kommen zur Ruhe */
 float feder(float x){return x<=0.?0.:1.-exp(-x*8.)*cos(x*13.);}
-float wuchs(vec2 z){float h=wurf(z+3.7),k=wurf(z*1.7+11.),t=F.w>0.?O.x:0.,s=min(length(z-vec2(mitte(0.),2.))*.006,.16),a=h<.45?1.:.30+.3*k,n=k<.36?${Z(9)}:k<.72?${Z(10)}:${Z(11)};return .010+.03*smoothstep(${Z(7)},${Z(8)},t)+.96*(a*feder(t-${Z(8)}-s)+(1.-a)*feder(t-n-s*.5));}
-/* jeder Schlag schickt eine Welle aus Licht durch die Straßen */
-float wellen(vec2 p){float s=0.;
-#define W(z,o,v,m) {float t=O.x-z;if(t>0.&&t<1.4){float d=length(p-o)-v*t;s+=m*exp(-d*d*(d>0.?3.:.45))*exp(-t*2.2);}}
-${[[6,26,1.1],[7,30,.9],[8,30,1.6],[9,26,1],[10,26,1],[11,26,1]].map(([i,v,m])=>`W(${Z(i)},vec2(${mitte(i<8?0:zAuf(S[i])).toFixed(3)},${(i<8?0:zAuf(S[i])+1).toFixed(3)}),${v}.,${m.toFixed(1)})`).join(' ')} W(${Z(12)},vec2(${MX.toFixed(3)},${ZIELZ}.),30.,2.0) W(${(S[12]+.27).toFixed(3)},vec2(${MX.toFixed(3)},${ZIELZ}.),30.,1.5) W(${(S[12]+.54).toFixed(3)},vec2(${MX.toFixed(3)},${ZIELZ}.),30.,1.2)
-if(O.x>${(S[12]+.35).toFixed(3)}){float m=length(p-vec2(${MX.toFixed(3)},${ZIELZ}.));for(int i=0;i<3;i++){float r=(${(AUFTAKTZERFALL+.05).toFixed(3)}-float(i)*.16-O.x)*34.,d=m-r;if(r>0.&&r<26.)s+=1.5*exp(-d*d*(d<0.?2.5:.35));}}
-return s;}
+float wuchs(vec2 z){float h=wurf(z+3.7),k=wurf(z*1.7+11.),t=O.x,s=length(z)*.013,a=h<.45?1.:.30+.3*k,n=k<.4?${Z(9)}:k<.7?${Z(10)}:${Z(12)};return .012+.03*smoothstep(${Z(7)},${Z(8)},t)+.96*(a*feder(t-${Z(8)}-s)+(1.-a)*feder(t-n-s*.5));}
+/* jeder Schlag schickt eine Welle aus Licht durch die Straßen; am Ende laufen sie in der Mitte zusammen */
+float welle(float t,float d){if(t<0.||t>1.1)return 0.;float e=d-21.*t;return exp(-e*e*(e>0.?3.:.35))*exp(-t*2.6);}
+float wellen(vec2 p){float d=length(p),s=welle(W.x,d)+welle(W.y,d)+welle(W.z,d);if(O.x>${Z(18)})for(int i=0;i<3;i++){float r=(${(AUFTAKTZERFALL+.04).toFixed(3)}-float(i)*.17-O.x)*22.,e=d-r;if(r>0.&&r<14.)s+=1.3*exp(-e*e*(e<0.?2.5:.35));}return s;}
+/* wohin der Strom schon gekommen ist, seit der Reaktor läuft; 1: dort brennt Licht */
+float strom(float d){return smoothstep(-.9,.9,(O.x-${ZUEND.toFixed(3)})*19.-d);}
+float front(float d){float e=(O.x-${ZUEND.toFixed(3)})*19.-d;return O.x<${ZUEND.toFixed(3)}?0.:exp(-e*e*.9);}
 /* Blau wie überall auf der Seite: dunkel, hell, weiß */
 vec3 blau(float i){return mix(vec3(.09,.31,.84),vec3(.44,.80,1.),clamp(i,0.,1.))*i+vec3(.93,.98,1.)*max(i-.8,0.)*.7;}
-const vec3 DUNST=vec3(.020,.056,.135),GOLD=vec3(1.,.70,.36);
-float dicht(float l){return 1.-exp(-max(l-1.5,0.)*.026*mix(1.,.30,smoothstep(2.,14.,F.y)));}
+const vec3 GOLD=vec3(1.,.70,.36);
+float li(float x,float b,float p){return clamp((b-abs(x))/p+.5,0.,1.)*min(1.,b/(.5*p));}
 `,LICHT=`vec4 fertig(vec3 k,vec2 u,sampler2D s,float schimmer){k=1.-exp(-(k+texture(s,u).rgb*schimmer)*(1.-O.z));k+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.*(1.-O.w);return vec4(max(k,0.),max(1.-O.w,max(k.r,max(k.g,k.b))));}
 `,
- /* Ein Haus. G.x: 1 = gespiegelt im Wasser, G.y: wie viel Schimmer dazukommt, G.z: Helligkeit, wo es keinen gibt */
- HAUSV=`in vec4 p,a,b;uniform vec4 G;out vec3 w;out vec2 q;flat out vec4 M,J;void main(){float fest=step(b.w,-.5),g=fest>.5?min(feder((O.x-${Z(8)})*.8),1.02)+.006:wuchs(a.xy);vec3 v=vec3(a.x+p.x*a.z,mix(b.x,b.y,p.y)*g,a.y+p.z*a.w);w=v;float seite=p.w<1.5?a.z:a.w;q=p.w>3.5?vec2(p.x*a.z,p.z*a.w):vec2((p.w<1.5?p.x:p.z)*seite,v.y);M=vec4(p.w>3.5?a.z:seite,p.w>3.5?a.w:b.y*g,b.x*g,p.w);J=vec4(b.z,abs(b.w),wurf(a.xy*1.3+5.),g);if(G.x>.5)v.y=-v.y;
-v=sicht(v);gl_Position=vec4((C.xy/R.xy*vec2(2.,-2.)+vec2(-1.,1.))*v.z+v.xy*F.w*2./R.xy,((FERN+NAH)*v.z-2.*FERN*NAH)/(FERN-NAH),v.z);}`,
- HAUSF=`uniform sampler2D S;uniform vec4 G;in vec3 w;in vec2 q;flat in vec4 M,J;out vec4 f;
-float li(float x,float b,float p){return clamp((b-abs(x))/p+.5,0.,1.)*min(1.,b/(.5*p));}
-void main(){vec2 px=max(fwidth(q),vec2(1e-5));float weit=length(w*vec3(1.,G.x>.5?-1.:1.,1.)-F.xyz),welle=wellen(w.xz),i=0.;vec3 k=vec3(0.);int art=int(J.y+.5);float e=O.y;
-if(M.w>3.5){/* das Dach: Rand, darauf Leitungen wie auf einem Baustein */vec2 h=M.xy,d=h-abs(q);float s=min(d.x,d.y),rand=li(s-.012,.007,max(px.x,px.y))*.95+.20*exp(-s*22.);vec2 c=q/h;float z=J.z,ra=max(px.x,px.y),inn=li(max(abs(c.x),abs(c.y))*min(h.x,h.y)-min(h.x,h.y)*(.42+.3*z),.005,ra)*.5+li(c.x*h.x-h.x*.2*(z-.5),.004,px.x)*step(abs(c.y),.62)*.28;i=(rand+inn*step(h.x,.6)*(art==5?0.:1.))*mix(1.,.30,smoothstep(.10,.45,ra/min(h.x,h.y)));k=vec3(.005,.013,.030)+blau(i*(.42+.62*z*z+1.5*welle));}
-else{float y=w.y,oben=M.y-y,ecke=M.x-abs(q.x),hell=.35+.65*J.z;
- /* Glas: unten fällt das Licht der Straße darauf, seitlich spiegelt sich der Dunst */k=vec3(.005,.013,.030)+vec3(.045,.115,.25)*exp(-y*3.2)*.55+DUNST*.35*(M.w<1.5?.5:1.);
- if(art<4){vec2 zelle=art==1?vec2(.125,.060):art==2?vec2(.042,.155):vec2(.045,.056),g=q/zelle+vec2(J.x*9.,0.),n=floor(g),r=abs(fract(g)-.5);float z=wurf(n+J.x*31.+M.w*17.),z2=wurf(n.yx*1.9+J.x*7.),an=step(art==3?.80:.50,z),p=max(px.x/zelle.x,px.y/zelle.y);
-  float form=clamp((.34-r.x)/(px.x/zelle.x)+.5,0.,1.)*clamp(((art==2?.44:.27)-r.y)/(px.y/zelle.y)+.5,0.,1.),nahe=smoothstep(.10,.03,p),licht=mix(form*an*(.30+.9*z2*z2)*mix(1.,(.55+.75*smoothstep(.5,-.4,fract(g.y)-.5))*(1.-.45*clamp((.035-abs(fract(g.x)-.5))/(px.x/zelle.x)+.5,0.,1.)),nahe),.135*(art==3?.4:1.),smoothstep(.45,1.3,p));/* manche schalten im Takt der Musik */licht*=.72+.75*e*step(.6,wurf(n+41.))+.9*welle;
-  vec3 farbe=mix(vec3(.34,.68,1.),vec3(.86,.95,1.),z2);if(wurf(n*1.3+77.)>.955)farbe=GOLD*1.1;k+=farbe*licht*hell*1.10;}
- else if(art==4){/* das Haus auf der Insel: leuchtende Rippen und Ringe, das Licht läuft hinauf */float r=abs(fract(q.x/.155)-.5)*.155,lauf=pow(.5+.5*sin(y*2.1-O.x*13.),6.);k+=blau(li(r,.0055,px.x)*(.55+1.5*lauf+.8*e)+li(abs(fract(y/.42)-.5)*.42,.005,px.y)*.42)+vec3(.05,.16,.40)*(.25+lauf*.5);}
+ /* Ein Haus oder ein Teil. G.x: 1 = nur die Zeichnung, durchsichtig; G.y: wie viel Schimmer dazukommt; G.z: Helligkeit, wo es keinen gibt. I: Blitz beim Einrasten, wie weit das Teil noch weg ist. */
+ HAUSV=`in vec4 p,a,b;uniform vec4 G;out vec3 w;out vec2 q;flat out vec4 M,J;flat out vec2 I;void main(){float fest=step(b.w,-.5),code=abs(b.w),k=fest*floor(code/10.+.001),g=1.,da=1.;I=vec2(0.);float seite=p.w<1.5?a.z:a.w;
+vec3 v=vec3(a.x+p.x*a.z,mix(b.x,b.y,p.y),a.y+p.z*a.w);
+if(fest>.5){float t=O.x-ZEIT[int(k)],u=clamp(1.+t/.58,0.,1.),weg=1.-pow(u,1.7);if(G.x>.5&&G.x<1.5){weg=0.;da=O.x<${Z(6)}?0.:t<0.?smoothstep(${Z(6)},${Z(7)},O.x-b.x*.03):0.;}else da=step(.001,u);
+ q=p.w>3.5?vec2(p.x*a.z,p.z*a.w):vec2((p.w<1.5?p.x:p.z)*seite,v.y);
+ /* es kommt von außen, dreht sich dabei ein und sitzt genau auf dem Schlag */float wi=weg*1.5*(mod(k,2.)<.5?1.:-1.),c=cos(wi),s=sin(wi);vec2 ri=length(a.xy)>.1?normalize(a.xy):vec2(cos(k*2.4),sin(k*2.4));v.xz=mat2(c,s,-s,c)*v.xz+ri*weg*8.5;v.y+=weg*(1.2+2.6*fract(k*.37));I=vec2(t>0.?exp(-t*4.2):0.,weg);}
+else{g=wuchs(a.xy);v.y*=g;q=p.w>3.5?vec2(p.x*a.z,p.z*a.w):vec2((p.w<1.5?p.x:p.z)*seite,v.y);da=step(length(a.xy),W.w-.4)*(G.x>.5&&G.x<1.5?0.:1.);}
+w=v;M=vec4(p.w>3.5?a.z:seite,p.w>3.5?a.w:b.y*g,b.x*g,p.w);J=vec4(b.z,code-10.*k,wurf(a.xy*1.3+5.+b.z),fest>.5?1.:g);gl_Position=da<.01?vec4(9.,9.,9.,1.):schirm(sicht(v));if(G.x>.5)I.x=G.x>1.5?da*.34*smoothstep(${Z(8)},${Z(9)},O.x):da;}`,
+ HAUSF=`uniform sampler2D S;uniform vec4 G;in vec3 w;in vec2 q;flat in vec4 M,J;flat in vec2 I;out vec4 f;
+void main(){vec2 px=max(fwidth(q),vec2(1e-5));int art=int(J.y+.5);float ra=max(px.x,px.y),i=0.,e=O.y;
+/* die Zeichnung: nur die Kanten und feine Schnittlinien; so scheinen auch die verdeckten Kanten schwach durch */
+if(G.x>.5){if(M.w>3.5){vec2 d=M.xy-abs(q);i=li(min(d.x,d.y)-.006,.006,ra);}else i=max(li(M.x-abs(q.x)-.006,.006,px.x),max(li(M.y-q.y-.006,.006,px.y),li(q.y-M.z-.006,.006,px.y)*.7))+(G.x>1.5?0.:.22)*li(abs(fract(q.y/.36+O.x*.25)-.5)*.36,.004,px.y);f=vec4(blau(i*1.05*I.x)*(1.-O.z)*G.z,0.);return;}
+float mi=length(w.xz),weit=length(w-F.xyz),wl=wellen(w.xz),st=strom(mi),fr=front(mi),bau=step(3.5,J.y);vec3 k=vec3(.003,.009,.022);
+if(M.w>3.5){/* das Dach: Rand, darauf Leitungen wie auf einem Baustein */vec2 h=M.xy,d=h-abs(q),c=q/h;float s=min(d.x,d.y),z=J.z,rand=li(s-.012,.007,ra)*.95+.20*exp(-s*22.),inn=li(max(abs(c.x),abs(c.y))*min(h.x,h.y)-min(h.x,h.y)*(.42+.3*z),.005,ra)*.5+li(c.x*h.x-h.x*.2*(z-.5),.004,px.x)*step(abs(c.y),.62)*.28;i=(rand+inn*(art==5?0.:1.))*mix(1.,.34,smoothstep(.10,.45,ra/min(h.x,h.y)))*(.85+.60*z*z+.2*st+1.3*wl+1.6*fr+.5*bau);}
+else{float y=q.y,oben=M.y-y,ecke=M.x-abs(q.x),hell=.45+.55*J.z;
+ /* die Wand selbst: ein Hauch Blau, unten heller vom Licht der Straße */k+=vec3(.030,.090,.21)*exp(-y*2.2)*.55+vec3(.004,.016,.042)*(M.w<1.5?1.:1.7);
+ if(art<4){vec2 zelle=art==1?vec2(.125,.060):art==2?vec2(.042,.155):vec2(.045,.056),g=q/zelle+vec2(J.x*9.,0.),n=floor(g),r=abs(fract(g)-.5);float z=wurf(n+J.x*31.+M.w*17.),z2=wurf(n.yx*1.9+J.x*7.),an=step(art==3?.80:.46,z),p=max(px.x/zelle.x,px.y/zelle.y);
+  float form=clamp((.34-r.x)/(px.x/zelle.x)+.5,0.,1.)*clamp(((art==2?.44:.27)-r.y)/(px.y/zelle.y)+.5,0.,1.),licht=mix(form*an*(.30+.9*z2*z2),.145*(art==3?.4:1.),smoothstep(.45,1.3,p));/* manche schalten im Takt der Musik; richtig hell wird es erst mit dem Strom */licht*=(.72+.75*e*step(.6,wurf(n+41.)))*(.16+1.02*st)+.5*wl*.4+2.2*fr;
+  vec3 farbe=mix(vec3(.26,.60,1.),vec3(.80,.93,1.),z2);if(wurf(n*1.3+77.)>.86)farbe=GOLD*1.25;k+=farbe*licht*hell*1.15;
+  /* vorher zeigt die Zeichnung nur die Geschosse */k+=blau(li(abs(fract(y/.17)-.5)*.17,.0035,px.y)*.42*(1.-st));}
+ else if(art==4){/* das höchste Haus: leuchtende Rippen und Ringe; seit der Reaktor läuft, schießt das Licht hinauf */float r=abs(fract(q.x/.155)-.5)*.155,lauf=pow(.5+.5*sin(y*2.1-O.x*13.),6.)*(.35+.9*st);k+=blau(li(r,.0055,px.x)*(.42+1.5*lauf+.8*e)+li(abs(fract(y/.42)-.5)*.42,.005,px.y)*.38)+vec3(.05,.16,.40)*(.16+lauf*.6+.35*st);}
+ else k+=vec3(.05,.16,.40)*(.25+.5*st);
  /* Kanten: der holografische Rand; solange das Haus wächst, glüht seine Oberkante */
- float senk=li(ecke-.008,.0055,px.x),quer=li(oben-.008,.006,px.y),neu=smoothstep(.02,.5,abs(J.w-1.))*step(.05,J.w);i=(senk*.62+quer*.85)*hell*(.8+1.6*welle)+exp(-oben*9.)*(.55*neu+.05)+(art==4?senk*.7+quer*.8:0.)+(art>4?1.0:0.)+.12*welle*exp(-ecke*14.);if(art==6)i=li(oben-.016,.014,px.y)*1.7+.10;k+=blau(i);}
-k=mix(k,DUNST*(1.+.8*welle),dicht(weit));
-if(G.x>.5){/* gespiegelt: wo der Blick die Oberfläche trifft, bricht ihn das Wasser */vec3 P=vec3(w.x,-w.y,w.z);vec2 o=mix(F.xyz,P,F.y/max(F.y-P.y,1e-4)).xz;float r=.5+.5*sin(o.y*19.+O.x*3.+sin(o.x*13.+O.x*1.7)*2.3);k*=(.62+.55*r)*exp(-w.y*.16);}
-f=fertig(k*G.z,gl_FragCoord.xy/R.xy,S,G.y);}`,
- /* Boden und Himmel in einem: Straßen mit Verkehr, der Fluss mit seinen Ufern, darüber Dunst und Sterne. Wo sich etwas spiegelt, ist der Boden durchsichtig. */
- HIMMEL=`uniform sampler2D S;uniform vec4 G;out vec4 f;
-float li(float x,float b,float p){return clamp((b-abs(x))/p+.5,0.,1.)*min(1.,b/(.5*p));}
+ float senk=li(ecke-.008,.0060,px.x),quer=li(oben-.008,.006,px.y),neu=smoothstep(.02,.5,abs(J.w-1.))*step(.05,J.w);i=(senk*1.05+quer*1.45)*hell*(.95+1.5*wl+.3*st)+exp(-oben*9.)*(.60*neu+.05)+bau*(senk*.75+quer*.85)+.12*wl*exp(-ecke*14.)+(art==5&&M.x<.06?.25+.85*bau:0.);}
+/* auf dem Weg hierher leuchtet ein Teil bernsteinfarben, im Augenblick des Einrastens weiß */
+/* ein Blatt aus Licht fährt von unten herauf und zeichnet an allem, was es schneidet, den Umriss */{float e=w.y-fract((O.x-${Z(8)})/1.05)*17.+.6;i+=(exp(-e*e*90.)*1.1+(e<0.?exp(e*2.2)*.22:0.))*step(${Z(8)},O.x)*(M.w>3.5?.25:1.);}
+vec3 kante=blau(i);if(bau>.5){kante=mix(kante,GOLD*(i*4.2+.05),smoothstep(.0,.10,I.y));k=mix(k,GOLD*dot(k,vec3(.16)),smoothstep(0.,.12,I.y));kante+=vec3(.50,.78,1.)*I.x*(.42+1.1*i);}k+=kante;
+k*=(1.35-.35*st)*mix(1.,.75,smoothstep(18.,46.,weit));f=fertig(k*G.z,gl_FragCoord.xy/R.xy,S,G.y);}`,
+ /* Der Raum: schwarz, darin der Tisch mit dem Plan der Stadt, ihren Straßen, dem Verkehr und dem Fluss. Um ihn herum glimmt der Boden. */
+ TISCHF=`uniform sampler2D S;uniform vec4 G;out vec4 f;
 /* eine Spur: Lichter, die hintereinander fahren */
 float spur(float d,float s,float n,float r,float p,float q){float v=.9+1.1*wurf(vec2(n,r+3.)),u=s*1.7*r-O.x*v*1.7+n*7.31,k=floor(u),x=fract(u)-.5,da=step(.38,wurf(vec2(k,n*3.1+r)));float a=exp(-x*x/(.0042+q*q*2.9))*.0648/sqrt(.0042+q*q*2.9);return li(d,.020,p)*mix(da*a,.26,smoothstep(.15,.5,q*1.7));}
-void main(){vec2 s=(gl_FragCoord.xy-vec2(C.x,R.y-C.y))/F.w;vec3 d=normalize(s.x*X.xyz+s.y*Y.xyz+V.xyz);vec3 k;float deck=1.;
- if(d.y<-.0005){float l=-F.y/d.y;vec2 P=F.xz+d.xz*l,p=max(vec2(abs(dFdx(P.x))+abs(dFdy(P.x)),abs(dFdx(P.y))+abs(dFdy(P.y)))*.75,vec2(1e-4));if(l>300.)p=vec2(3.);float gp=max(p.x,p.y),hoch=smoothstep(.02,.12,gp),welle=wellen(P),nass=wasser(P),um=length((P-vec2(0.,14.))*vec2(1.,.75)),stadt=exp(-pow(um/62.,2.))+.12*exp(-um/80.);
-  /* große und kleine Viertel: von oben ist nicht alles gleich hell */vec2 v=P*.085;float vier=.35+.65*sin(v.x*1.7+sin(v.y*2.3)*1.4)*sin(v.y*1.9+sin(v.x*1.3)*1.7),netz=.42+.85*max(vier,0.);
-  vec2 n=floor(P+.5),x=P-n;vec2 haupt=step(abs(mod(n+600.,6.)-3.),vec2(.5));
-  float an=smoothstep(${(WECHSEL+.1).toFixed(3)},${Z(6)},O.x+.35-um*.006),sx=(spur(x.x-.055,P.y,n.x,1.,p.x,p.y)+spur(x.x+.055,P.y,n.x,-1.,p.x,p.y)),sz=(spur(x.y-.055,P.x,n.y+91.,1.,p.y,p.x)+spur(x.y+.055,P.x,n.y+91.,-1.,p.y,p.x)),
-   bord=(li(abs(x.x)-.125,.0045,p.x)*(1.+2.2*haupt.x)*step(.13,abs(x.y))+li(abs(x.y)-.125,.0045,p.y)*(1.+2.2*haupt.y)*step(.13,abs(x.x)))*.30,schein=(exp(-abs(x.x)*17.)*(1.+1.5*haupt.x)+exp(-abs(x.y)*17.)*(1.+1.5*haupt.y))*mix(.085,.15,hoch);
-  float ende=1.+1.6*smoothstep(${Z(12)},${(AUFTAKTZERFALL-.1).toFixed(3)},O.x),str=(sx*mix(1.+.9*haupt.x,.42+3.6*haupt.x,hoch)+sz*mix(1.+.9*haupt.y,.42+3.6*haupt.y,hoch))*1.25+bord*(1.-.5*hoch)+schein*.55*mix(1.,.55,hoch);
-  k=vec3(.004,.011,.026)+blau(str*ende*(.95+2.1*welle+.35*O.y)*mix(1.,1.45,hoch))*netz;k+=GOLD*(sx*step(x.x,0.)+sz*step(0.,x.y))*.55*netz*step(wurf(n+17.),.55);
-  /* aus der Höhe ist jedes Haus ein Lichtpunkt */vec2 h=P*3.+.5,hn=floor(h);float hz=wurf(hn);k+=mix(vec3(.30,.62,1.),vec3(.95,.97,1.),wurf(hn+9.))*step(.62,hz)*exp(-dot(fract(h)-.5,fract(h)-.5)*16.)*hoch*(1.-smoothstep(.25,.9,gp)*.45)*netz*1.05*(1.-.85*smoothstep(${Z(8)},${Z(9)},O.x)*step(abs(P.x),36.)*step(abs(P.y-19.),45.));
-  k*=stadt*an*mix(1.,1.9,hoch);
-  /* das Wasser, am Ufer eine Lichterkette */float w=smoothstep(-gp,gp,nass),kette=exp(-pow((abs(nass)-.035)/max(.014,gp*.6),2.))*min(1.,.014/gp*1.6+.12)*(.55+.75*step(.5,fract((P.y+P.x)*4.))*(1.-hoch));vec3 see=vec3(.004,.014,.036)+DUNST*1.1*pow(1.+d.y,4.)+vec3(.20,.50,1.)*.05*pow(max(sin(P.y*17.+O.x*2.6+sin(P.x*9.-O.x*1.3)*2.1),0.),14.)*(1.-hoch)*stadt;k=mix(k,see,w);k+=blau(kette*(.95+1.6*welle+.5*O.y)*ende)*an*min(stadt*1.6,1.);
-  /* in der Mitte der Insel bündelt sich alles */float zi=length(P-vec2(${MX.toFixed(4)},${ZIELZ}.));k+=blau((li(zi-1.55,.012,gp)+li(zi-1.95,.006,gp)*.7)*1.1*ende)*an;
-  float dunst=dicht(l)*mix(1.,.12,smoothstep(-.12,-.7,d.y));dunst=max(dunst,smoothstep(-.05,-.001,d.y));k=mix(k,DUNST*(1.+.8*welle)+(DUNST*.35+vec3(.05,.14,.34)*.36)*exp(d.y*30.),dunst);deck=1.-mix(.13,.74,w)*(1.-hoch)*G.x*(1.-dunst);}
- else{float h=d.y;k=DUNST*(exp(-h*5.5)*1.25+.10)+vec3(.05,.14,.34)*exp(-h*30.)*.36;vec2 a=vec2(atan(d.x,d.z)*90.,d.y*130.),n=floor(a),r=fract(a)-.5;float z=wurf(n+400.);k+=vec3(.75,.88,1.)*step(.975,z)*exp(-dot(r,r)*60.)*smoothstep(.06,.35,h)*.9;}
- f=fertig(k*G.z,gl_FragCoord.xy/R.xy,S,G.y);f*=deck;}`,
- /* Der Überzug: die Wolken, durch die alles hindurchstürzt, der Riss darin mit der Gitarre, und am Ende der Kern, der über der Mitte aufgeht. E: Ort, Maß und Stärke des Kerns. */
- WOLKEN=`uniform vec4 O,E;out vec4 f;
+void main(){vec2 s=(gl_FragCoord.xy-vec2(C.x,R.y-C.y))/F.w;vec3 d=normalize(s.x*X.xyz+s.y*Y.xyz+V.xyz);float rad=W.w;vec3 k=vec3(.0030,.0070,.0145)*(.5+.5*exp(-dot(s,s)*1.5));
+ if(d.y<-.0005){float l=-F.y/d.y;vec2 P=F.xz+d.xz*l,p=max(vec2(abs(dFdx(P.x))+abs(dFdy(P.x)),abs(dFdx(P.y))+abs(dFdy(P.y)))*.75,vec2(1e-4));if(l>140.)p=vec2(3.);float gp=max(p.x,p.y),zi=length(P),drin=clamp((rad-zi)/gp+.5,0.,1.),da=smoothstep(${WECHSEL.toFixed(3)},${Z(7)},O.x);
+  /* der Boden rund um den Tisch */float a=max(zi-rad,0.);k+=(vec3(.025,.085,.22)*exp(-a*.34)*.60+vec3(.05,.17,.42)*exp(-a*2.2)*.35)*(1.-drin)*(.75+.5*O.y)*da;
+  if(drin>0.){float hoch=smoothstep(.02,.12,gp),wl=wellen(P),nass=wasser(P),st=strom(zi),fr=front(zi);vec2 v=P*.11;float netz=.55+.6*max(.35+.65*sin(v.x*1.7+sin(v.y*2.3)*1.4)*sin(v.y*1.9+sin(v.x*1.3)*1.7),0.);
+   vec2 n=floor(P+.5),x=P-n,haupt=step(abs(mod(n+600.,6.)-3.),vec2(.5));
+   float sx=(spur(x.x-.055,P.y,n.x,1.,p.x,p.y)+spur(x.x+.055,P.y,n.x,-1.,p.x,p.y)),sz=(spur(x.y-.055,P.x,n.y+91.,1.,p.y,p.x)+spur(x.y+.055,P.x,n.y+91.,-1.,p.y,p.x)),
+    bord=(li(abs(x.x)-.125,.0045,p.x)*(1.+2.2*haupt.x)*step(.13,abs(x.y))+li(abs(x.y)-.125,.0045,p.y)*(1.+2.2*haupt.y)*step(.13,abs(x.x)))*.62,schein=(exp(-abs(x.x)*17.)*(1.+1.5*haupt.x)+exp(-abs(x.y)*17.)*(1.+1.5*haupt.y))*mix(.085,.15,hoch);
+   float str=(sx*mix(1.+.9*haupt.x,.42+3.6*haupt.x,hoch)+sz*mix(1.+.9*haupt.y,.42+3.6*haupt.y,hoch))*(.25+1.25*st)+bord*(1.25-.5*st)*(1.-.4*hoch)+schein*(.25+.5*st);
+   vec3 q=vec3(.004,.012,.029)+blau(str*(.95+2.1*wl+2.4*fr+.35*O.y)*mix(1.05,1.6,hoch))*netz;q+=GOLD*(sx*step(x.x,0.)+sz*step(0.,x.y))*.60*netz*step(wurf(n+17.),.55)*st;
+   /* solange die Häuser fehlen, liegen ihre Grundrisse im Plan */vec2 h=abs(fract(P)-.5);float hz=wurf(floor(P)),gr=.27+.11*hz;q+=blau(li(max(h.x,h.y)-gr,.008,gp)*.85*step(.06,hz)*(1.-.8*smoothstep(${Z(8)},${Z(9)},O.x)))*(1.-step(-.4,nass));
+   /* das Wasser mit seinen Tiefenlinien, am Ufer eine Lichterkette */float w=smoothstep(-gp,gp,nass),kette=exp(-pow((abs(nass)-.035)/max(.014,gp*.6),2.))*min(1.,.014/gp*1.6+.12)*(.65+.6*step(.5,fract((P.y+P.x)*4.))*(1.-hoch));vec3 see=vec3(.005,.018,.046)+blau(li(abs(fract(nass*2.4-O.x*.35)-.5)/2.4,.006,gp)*.20*(1.-.6*hoch));q=mix(q,see,w);q+=blau(kette*(1.5+1.5*wl+1.5*fr+.5*O.y));
+   /* in der Mitte der Insel bündelt sich alles */q+=blau((li(zi-1.62,.012,gp)+li(zi-2.02,.006,gp)*.7)*(1.1+.8*st));
+   q*=(.70+.50*exp(-zi*zi/70.))*(1.5-.5*st);k=mix(k,q,drin);/* im Lichtkegel des Projektors schwebt ein wenig Dunst */k+=vec3(.040,.125,.30)*.011*min(1.5/max(-d.y,.02),12.)*drin;}
+  /* die Kante, die den Plan aufdeckt */k+=blau(exp(-abs(zi-rad)*mix(3.,9.,da))*mix(2.6,.18,da))*step(.01,rad);}
+ f=fertig(k*G.z,gl_FragCoord.xy/R.xy,S,G.y);}`,
+ /* Der Überzug: der Sturz aus der Höhe als Strom aus Licht, das Leuchten, aus dem die Stadt hervortritt, und das Licht des Reaktors, aus dem am Ende der Kern wird. E: sein Ort, Maß und Stärke; T.z: wie weit es zur Seite strahlt. */
+ LICHTF=`uniform vec4 O,E;out vec4 f;
 float w2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-float rau(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(w2(i),w2(i+vec2(1.,0.)),f.x),mix(w2(i+vec2(0.,1.)),w2(i+1.),f.x),f.y);}
-float bausch(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*rau(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
-void main(){vec2 p=(gl_FragCoord.xy-vec2(C.x,R.y-C.y))/max(R.x,R.y)*2.;float l=length(p),t=O.x;vec3 k=vec3(0.);float a=0.;
- /* vier Schichten, jede kommt von weit unten heran und fliegt vorbei */
- const float AN=${(AUFTAKTSOG+.27).toFixed(3)},AUS=${(S[6]+.30).toFixed(3)};if(t>AN&&t<AUS+.5){for(int i=0;i<5;i++){float fi=float(i),u=(t-AN-fi*.135)/.58;if(u<=0.||u>=1.)continue;float gr=mix(7.,.55,1.-pow(1.-u,1.6)),dichte=bausch(p*gr*(1.+.12*l)+fi*17.3),rand=mix(.56,.34,smoothstep(0.,.5,u)),b=smoothstep(rand,rand+.30,dichte)*smoothstep(0.,.28,u)*(1.-smoothstep(.72,1.,u));
-   float tl=bausch(p*gr*(1.+.12*l)+fi*17.3+vec2(.16,-.20));vec3 w=mix(vec3(.022,.070,.19),vec3(.95,1.15,1.40),clamp((dichte-tl)*3.2+.30,0.,1.))*(.42+.70*dichte);k=mix(k,w,b);a=a+b*(1.-a);}
-  /* im dichtesten Augenblick ist alles Nebel */float voll=smoothstep(${(WECHSEL-.30).toFixed(3)},${(WECHSEL-.05).toFixed(3)},t)*(1.-smoothstep(${(WECHSEL+.03).toFixed(3)},${(S[6]+.10).toFixed(3)},t-l*.10+.05));vec2 zq=p*mix(2.6,.7,clamp((t-AN)/.9,0.,1.))+5.;float d1=bausch(zq),d2=bausch(zq+vec2(.14,-.18));vec3 n=mix(vec3(.022,.070,.19),vec3(.95,1.15,1.40),clamp((d1-d2)*2.8+.42*d1+.05,0.,1.))*(.40+.55*d1);k=mix(k,n,voll);a=max(a,voll);}
- k*=a;/* der Kern */float m=length((gl_FragCoord.xy-vec2(E.x,R.y-E.y))/E.z);k+=E.w*(vec3(.93,.98,1.)*exp(-m*m*30.)*1.3+vec3(.44,.80,1.)*exp(-m*5.)*.55+vec3(.10,.31,.84)*exp(-m*1.7)*.20);k=1.-exp(-k*1.05);f=vec4(k,max(a,0.));}`;
- /* die Spitze des höchsten Hauses: Dort geht der Kern auf */
- return{SPITZE:[MX,13.2,ZIELZ],WECHSEL,flug,kasten,wuerfel,lichter,umriss,KAMERA,LICHT,HAUSV,HAUSF,HIMMEL,WOLKEN,ZIEL:[MX,ZIELZ]}}
+void main(){vec2 p=(gl_FragCoord.xy-vec2(C.x,R.y-C.y))/max(R.x,R.y)*2.;float l=length(p),t=O.x,a=0.;vec3 k=vec3(0.);const float AN=${(AUFTAKTSOG+.16).toFixed(3)},TREFF=${Z(6)};
+ if(t>AN&&t<TREFF+.9){float u=clamp((t-AN)/(TREFF-AN),0.,1.);
+  if(t<TREFF){float w=atan(p.y,p.x)/6.2831853+.5,z=log(l+.02)*.46;for(int i=0;i<3;i++){float fi=float(i),n=64.+46.*fi,g=floor(w*n),h=w2(vec2(g,fi*7.+1.)),h2=w2(vec2(g+31.,fi)),x=fract(w*n)-.5,r=fract((t-AN)*(1.1+2.1*u)*(.6+.8*h)-z+h*13.);k+=mix(vec3(.10,.34,.95),vec3(.80,.93,1.),h2*h2)*exp(-x*x*(26.+40.*h))*exp(-r*(7.-3.5*u))*smoothstep(0.,.03,r)*step(.35,h2)*smoothstep(.05,.45,l)*u*sqrt(u)*1.5*(1.-smoothstep(.72,1.,u));}}
+  /* auf den Anschlag zu leuchtet die Mitte auf */float b=t<TREFF?pow(u,5.)*.62:.62*exp(-(t-TREFF)*5.5);k+=(vec3(.10,.34,.95)*exp(-l*1.5)*1.1+vec3(.50,.80,1.)*exp(-l*l*2.2)*.8+vec3(.9,.97,1.)*exp(-l*l*9.)*.9)*b*.85;}
+ vec2 e=(gl_FragCoord.xy-vec2(E.x,R.y-E.y))/E.z;float m=length(e);k+=E.w*(vec3(.93,.98,1.)*exp(-m*m*30.)*1.3+vec3(.44,.80,1.)*exp(-m*5.)*.55+vec3(.10,.31,.84)*exp(-m*1.7)*.20)+T.z*vec3(.34,.66,1.)*(exp(-abs(e.y)*26.)*.55*exp(-abs(e.x)*.42)+exp(-abs(e.x)*40.)*.35*exp(-abs(e.y)*.8));
+ k=1.-exp(-k*1.05);f=vec4(k,a);}`;
+ return{TISCH,HOCH,VOR,NACH,SPITZE:[0,HOCH,0],WECHSEL,ZUEND,flug,weite,kasten,teile,wuerfel,lichter,umriss,KAMERA,LICHT,HAUSV,HAUSF,TISCHF,LICHTF}}
 /* Auftakt: Bei jedem Öffnen fährt L.E.O. über den ganzen Bildschirm hoch, im Takt von klang/auftakt.mp3 (fehlt die Aufnahme, läuft alles stumm).
-   Auch auf Zuruf („ich bin zurück“, „fahr hoch“). Danach stehen Kern und Felder da, und die Begrüßung spricht. Das Bild malt 20-auftakt-bild.
+   Auch auf Zuruf („ich bin zurück“, „fahr hoch“). Erst schlägt das Lied ein paar Mal allein, dann grüßt L.E.O. in den Aufbau hinein und sagt das Wetter dort, wo der Nutzer gerade ist; danach stehen Kern und Felder da. Das Bild malt 20-auftakt-bild.
    Lässt der Browser ohne Berührung keinen Ton zu, steht bis zum ersten Tipp ein Ruhebild.
    Das Lied gehört zum Auftakt und hängt nicht an den Hinweistönen: Wer es nicht will, schaltet den Auftakt aus. */
 E.auftakt??=true;KONTOFELDER.push('auftakt');
@@ -5905,23 +5956,25 @@ function auftaktDran(leise,gleich){return!!E.auftakt&&!leise&&(gleich||innerHeig
 const auftaktStill=()=>!!E.pause||E.modus==='schlaf';
 /* jedes Öffnen zählt, auch das zehnte am selben Tag. Nur der Tagesbeginn wartet ab, ob er eben erst gewesen ist. */
 const auftaktNeu=(ms=0)=>{if(!auftaktOffen()&&Date.now()-AUF.zuletzt>=ms)AUF.lief=false};
-/* die Aufnahme; gespielt werden höchstens die ersten sechzehn Sekunden */
+/* die Aufnahme; gespielt werden höchstens die ersten neunzehn Sekunden */
 const auftaktKlang=(()=>{let da=null;return Object.assign(()=>da??=(async()=>{if(/^file:/.test(document.baseURI))return null;const r=await fetch(new URL('klang/auftakt.mp3',document.baseURI).href);if(!r.ok||/html/.test(r.headers.get('content-type')||''))return null;return new(self.OfflineAudioContext||self.webkitOfflineAudioContext)(2,1,44100).decodeAudioData(await r.arrayBuffer())})().catch(()=>null).then(b=>{const t=b?auftaktTakt(b):null;if(JSON.stringify(t)!==JSON.stringify(lies('liedtakt',null)))leg('liedtakt',t);return b||(da=null)}),{/* die App hat das Lied eben erst gefunden */neu(){da=null}})})();
 /* Die Einsätze der Aufnahme: Zu jedem Zeitpunkt in LIEDTAKT der deutlichste Anschlag in der Nähe, sonst bleibt es bei ihm. So sitzt das Bild auf der Musik, und die Länge ändert sich nicht. Gilt ab dem nächsten Öffnen, auch für die übrigen Bildschirme. */
-function auftaktTakt(b){const d=b.getChannelData(0),h=Math.round(b.sampleRate*.01),n=Math.min(Math.floor(d.length/h),1500),E1=new Float32Array(n),E2=new Float32Array(n),f=new Float32Array(n);for(let i=0,j=1;i<n;i++){let a=0,c=0;for(const z=(i+1)*h;j<z;j++){a+=d[j]*d[j];c+=(d[j]-d[j-1])**2}E1[i]=Math.log(1e-4+a/h);E2[i]=Math.log(1e-5+c/h)}
- for(let i=4;i<n;i++)for(const x of[E1,E2])f[i]+=Math.max(0,x[i]-(x[i-1]+x[i-2]+x[i-3]+x[i-4])/4);const voll=[...f].sort((a,c)=>c-a)[Math.min(24,n-1)]||0,T=[];LIEDTAKT.forEach((g,k)=>{let t=g,best=voll*.3;for(let i=Math.max(4,Math.round(Math.max(g-.26,k?T[k-1]+.28:0)*100));i<=Math.min(n-1,Math.round((g+.26)*100));i++){const v=f[i]*Math.exp(-(((i/100-g)/.2)**2));if(v>best&&f[i]>voll*.3){best=v;t=i/100}}T.push(+t.toFixed(3))});return T}
+function auftaktTakt(b){const d=b.getChannelData(0),h=Math.round(b.sampleRate*.01),n=Math.min(Math.floor(d.length/h),1750),E1=new Float32Array(n),E2=new Float32Array(n),f=new Float32Array(n);for(let i=0,j=1;i<n;i++){let a=0,c=0;for(const z=(i+1)*h;j<z;j++){a+=d[j]*d[j];c+=(d[j]-d[j-1])**2}E1[i]=Math.log(1e-4+a/h);E2[i]=Math.log(1e-5+c/h)}
+ for(let i=4;i<n;i++)for(const x of[E1,E2])f[i]+=Math.max(0,x[i]-(x[i-1]+x[i-2]+x[i-3]+x[i-4])/4);const voll=[...f].sort((a,c)=>c-a)[Math.min(34,n-1)]||0,T=[];LIEDTAKT.forEach((g,k)=>{let t=g,best=voll*.3;for(let i=Math.max(4,Math.round(Math.max(g-.26,k?T[k-1]+.28:0)*100));i<=Math.min(n-1,Math.round((g+.26)*100));i++){const v=f[i]*Math.exp(-(((i/100-g)/.2)**2));if(v>best&&f[i]>voll*.3){best=v;t=i/100}}T.push(+t.toFixed(3))});return T}
 /* Das Lied ist immer „Back in Black“. Die App sucht es selbst auf dem Gerät und behält davon den Anfang. Liegt es dort nicht, sagt L.E.O. es einmal. */
 const liedSuche=()=>kannHuelle('auftakt.lied')?AUF.such??=huelle.tu('auftakt.lied',{tun:'suchen'}).then(r=>{if(r.neu)auftaktKlang.neu();if(r.da)leg('liedfehlt',0);else if(!lies('liedfehlt',0)){leg('liedfehlt',1);mitteile({id:'auftaktlied',quelle:'L.E.O.',rang:1,text:'Zum Hochfahren fehlt mir „Back in Black“. '+ds('Legen Sie','Leg')+' die Datei in den Ordner „Musik“, dann finde ich sie selbst.'})}return r}).catch(()=>null):Promise.resolve(null);
 /* darf ohne Berührung Ton kommen? */
 const auftaktTonFrei=async()=>{if(huelle)return true;try{tonwerk();if(ac.state!=='running')await binnen(ac.resume(),navigator.userActivation?.hasBeenActive?1500:350);return ac.state==='running'}catch{return false}};
 /* gleich laut, ob die Aufnahme leise oder laut ausgesteuert ist */
 const auftaktLaut=b=>{let s=0;for(let k=0;k<b.numberOfChannels;k++){const d=b.getChannelData(k);for(let i=0;i<d.length;i+=3)s=Math.max(s,Math.abs(d[i]))}return klemm(.95/(s||1),.5,3)};
-/* wann sich das Bild öffnet, der Kern der Seite übernimmt, gesprochen werden darf und das Bild fort ist; danach klingt das Lied noch aus, unter der Stimme */
-const AUFTAKTOFFEN=AUFTAKTZERFALL+.02,AUFTAKTKERN=AUFTAKTZERFALL+.38,AUFTAKTSATZ=AUFTAKTZERFALL+.76,AUFTAKTENDE=AUFTAKTZERFALL+.84,AUFTAKTKLANG=1.2;
+/* wann sich das Bild öffnet, der Kern der Seite übernimmt und das Bild fort ist; danach klingt das Lied aus und ist weg, bevor darin gesungen wird */
+const AUFTAKTOFFEN=AUFTAKTZERFALL+.02,AUFTAKTKERN=AUFTAKTZERFALL+.38,AUFTAKTENDE=AUFTAKTZERFALL+.84,AUFTAKTKLANG=.65,
+ /* gegrüßt wird, sobald der Plan liegt. Ist das Wetter noch nicht da, wartet er darauf, höchstens bis zur Zündung. Unter der Stimme bleibt vom Lied so viel. */
+ AUFTAKTGRUSS=9.9,AUFTAKTSPAET=15.6,AUFTAKTLEISE=.26;
 /* die Mitte des Bildes und sein Maß in Bildschirmpunkten: Alles darin misst sich an h */
 const auftaktOrt=()=>{const w=innerWidth,h=innerHeight;return{x:w/2,y:h*.46,h:Math.min(w*.207,h*.26,w*.135+24)}};
 function auftaktFeld(wartet){AUF.feld?.remove();const f=AUF.feld=el('div',{id:'auftakt',role:'button',tabindex:'0','aria-label':wartet?'L.E.O. starten':'L.E.O. fährt hoch. Ein Klick überspringt.',class:wartet?'wartet':''},el('div',{class:'grund'}),el('canvas',{'aria-hidden':'true'}),el('p',{text:'Zum Starten tippen'}));f.addEventListener('click',()=>auftaktTipp());
- {const t=lies('liedtakt',null);AUFTAKTSCHLAG.splice(0,13,...(Array.isArray(t)&&t.length===13&&t.every((x,i)=>Math.abs(x-LIEDTAKT[i])<.3)?t:LIEDTAKT))}document.body.append(f);f.focus?.({preventScroll:true});AUF.maler=ruhig?null:auftaktMaler(f.querySelector('canvas'),auftaktOrt);/* Ohne Grafikchip und mit „Bewegung reduzieren“ bleibt es für die gute Sekunde beim schwarzen Grund: Das Einblenden über einem Standbild hält solche Macs minutenlang an. */if(!AUF.maler&&!(ruhig&&!KERN.gl))auftaktKlein(f);
+ {const t=lies('liedtakt',null);AUFTAKTSCHLAG.splice(0,LIEDTAKT.length,...(Array.isArray(t)&&t.length===LIEDTAKT.length&&t.every((x,i)=>Math.abs(x-LIEDTAKT[i])<.3)?t:LIEDTAKT))}document.body.append(f);f.focus?.({preventScroll:true});AUF.maler=ruhig?null:auftaktMaler(f.querySelector('canvas'),auftaktOrt);/* Ohne Grafikchip und mit „Bewegung reduzieren“ bleibt es für die gute Sekunde beim schwarzen Grund: Das Einblenden über einem Standbild hält solche Macs minutenlang an. */if(!AUF.maler&&!(ruhig&&!KERN.gl))auftaktKlein(f);
  /* der Kern malt einmal im Verborgenen: Sonst übersetzt die Karte seine Schattierer erst mitten im Übergang */
  if(!ruhig&&!KERN.verdeckt){KERN.ort(0);KERN.male()}KERN.verdeckt=true;for(const id of['bild','schein'])if($(id))$(id).style.visibility='hidden';return f}
 /* das kleine Bild, wenn die Grafik für das große nicht reicht oder weniger Bewegung gewünscht ist */
@@ -5935,42 +5988,52 @@ function auftaktRaus(ms=420){const f=AUF.feld,m=AUF.maler;AUF.stand='';AUF.lauf=
 /* Kern und Felder treten hervor, eines nach dem anderen */
 function auftaktKern(ms=360){if(!KERN.verdeckt)return;KERN.verdeckt=false;for(const id of['bild','schein']){const e=$(id);if(!e)continue;e.style.visibility='';if(!ruhig)e.animate?.([{opacity:0},{}],{duration:ms,easing:'ease-out'})}if(ruhig)zeichne()}
 function auftaktFelder(){if(!ruhig)for(const[q,delay]of[['#leiste',180],['#glasbild',180],['#insel',420]])document.querySelector(q)?.animate?.([{opacity:0},{}],{duration:760,delay,easing:'ease-out',fill:'backwards'});if(typeof SEITE==='object')SEITE.felderAn()}
-/* spielt Bild und Klang; karten() ruft, wenn sich das Bild öffnet. Fertig mit 'gut', sobald gesprochen werden darf, oder mit 'weg', wenn jemand dazwischenkommt. */
-function auftaktSpiel(karten){if(B.form==='klein'||AUF.lauf){karten?.();return Promise.resolve('gut')}
- return new Promise(async ja=>{const f=AUF.feld||auftaktFeld(),n=nr,uhren=[],a=AUF.lauf={auf:false,frei:false};let bild=0,quelle=null,regler=null,zu=false;AUF.stand='laeuft';AUF.lief=true;AUF.zuletzt=Date.now();f.classList.remove('wartet');f.setAttribute('aria-label','L.E.O. fährt hoch. Ein Klick überspringt.');
+/* spielt Bild und Klang; karten() ruft, wenn sich das Bild öffnet. wetter: worauf der Gruß wartet. ruf: Es spricht dasselbe Gespräch weiter, das ihn gerufen hat.
+   Fertig mit 'gut', sobald gesprochen werden darf, oder mit 'weg', wenn jemand dazwischenkommt. AUF.offen und AUF.vorbei: wann das Bild aufgeht und wann es fort ist. */
+function auftaktSpiel(karten,{wetter=null,ruf=false}={}){if(B.form==='klein'||AUF.lauf){karten?.();return Promise.resolve('gut')}
+ let offenJa,vorbeiJa;AUF.offen=new Promise(r=>offenJa=r);AUF.vorbei=new Promise(r=>vorbeiJa=r);
+ return new Promise(async ja=>{const f=AUF.feld||auftaktFeld(),n=nr,uhren=[],a=AUF.lauf={auf:false,frei:false,nr:ruf?n:null};let bild=0,quelle=null,regler=null,voll=1,pegel=1,redete=0,zu=false;AUF.stand='laeuft';AUF.lief=true;AUF.zuletzt=Date.now();f.classList.remove('wartet');f.setAttribute('aria-label','L.E.O. fährt hoch. Ein Klick überspringt.');
   holoWeg();seitenWeg(true);if(offenT())fensterZu();
   const still=s=>{if(!quelle)return;const q=quelle;quelle=null;try{blende(regler.gain,0,s);q.stop(ac.currentTime+s+.05)}catch{}},
-   frei=wie=>{if(a.frei)return;a.frei=true;if(regler)try{blende(regler.gain,.2,.5)}catch{}ja(wie)},
-   auf=()=>{if(a.auf)return;a.auf=true;f.classList.add('offen');auftaktFelder();try{karten?.()}catch(e){console.error(e)}},
-   ende=(ms,s)=>{if(zu)return;zu=true;uhren.forEach(clearTimeout);clearInterval(wache);still(s);auftaktRaus(ms);setTimeout(()=>cancelAnimationFrame(bild),ms)};
+   frei=wie=>{if(a.frei)return;a.frei=true;ja(wie)},
+   /* solange er spricht, tritt das Lied zurück; ist er fertig, trägt es den Schluss wieder allein */
+   leise=()=>{if(!regler||!quelle)return;const t=performance.now();if(/spricht|denkt/.test(B.z))redete=t;const p=redete&&t-redete<350?AUFTAKTLEISE:1;if(p===pegel)return;pegel=p;try{blende(regler.gain,voll*p,p<1?.3:.45)}catch{}},
+   auf=()=>{if(a.auf)return;a.auf=true;f.classList.add('offen');auftaktFelder();try{karten?.()}catch(e){console.error(e)}offenJa()},
+   ende=(ms,s)=>{if(zu)return;zu=true;uhren.forEach(clearTimeout);clearInterval(wache);still(s);auftaktRaus(ms);offenJa();setTimeout(()=>{cancelAnimationFrame(bild);vorbeiJa()},ms)};
   /* Klick oder Escape: sofort zu Seite und Begrüßung */
   a.weiter=()=>{auf();frei('gut');ende(420,.35);wandAuftakt()};
-  const wache=setInterval(()=>{if(!a.frei&&(nr!==n||B.z==='hoert')){a.auf=a.frei=true;ja('weg');ende(260,.2)}},80),um=(s,g)=>uhren.push(setTimeout(g,s*1e3));
-  if(ruhig){/* ein einziges stilles Bild */AUF.maler?.mal(AUFTAKTSCHLAG[9]+.25);um(1.1,auf);um(1.2,()=>frei('gut'));um(1.5,()=>ende(420,.2));return}
+  const wache=setInterval(()=>{if(!a.frei){if(nr!==n||B.z==='hoert'){a.auf=a.frei=true;ja('weg');ende(260,.2)}return}
+   /* er spricht schon: Wer jetzt etwas fragt, wird sofort bedient */if(a.nr==null){if(nr!==n)a.nr=nr}else if(nr!==a.nr||B.z==='hoert'&&live.trim()){a.auf=true;return ende(260,.2)}leise()},80),um=(s,g)=>uhren.push(setTimeout(g,s*1e3));
+  if(ruhig){/* ein einziges stilles Bild */AUF.maler?.mal(AUFTAKTSCHLAG[17]+.25);um(1.1,auf);um(1.2,()=>frei('gut'));um(1.5,()=>ende(420,.2));return}
   /* erst steht das erste Bild wirklich da, dann beginnt die Zeit */
   await binnen(new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),600);if(zu)return;
   /* Bild und Ton beginnen zusammen. Braucht der Ton länger, setzt er später an der passenden Stelle ein. */
-  let t0=0;a.ton=false;const tonAn=async()=>{if(auftaktStill())return;const ton=await auftaktKlang();if(!ton||zu||!await TONWEG.darf()||zu)return;tonart(true);const w=tonwerk(),voll=auftaktLaut(ton);if(ac.state!=='running')await binnen(ac.resume(),3e3);const ab=t0?Math.max(0,(performance.now()-t0)/1e3):0;if(zu||a.frei||ab>AUFTAKTSCHLAG[8]||ac.state!=='running')return;
+  let t0=0;a.ton=false;const tonAn=async()=>{if(auftaktStill())return;const ton=await auftaktKlang();if(!ton||zu||!await TONWEG.darf()||zu)return;tonart(true);const w=tonwerk();voll=auftaktLaut(ton);if(ac.state!=='running')await binnen(ac.resume(),3e3);const ab=t0?Math.max(0,(performance.now()-t0)/1e3):0;if(zu||a.frei||ab>AUFTAKTSCHLAG[8]||ac.state!=='running')return;
    regler=w.ac.createGain();regler.gain.value=ab?0:voll;if(ab)blende(regler.gain,voll,.25);quelle=w.ac.createBufferSource();quelle.buffer=ton;quelle.connect(regler).connect(w.ac.destination);quelle.start(ac.currentTime+(ab?0:.03),ab,AUFTAKTENDE+AUFTAKTKLANG+.1-ab);a.ton=true;a.tonAb=ab};
   await binnen(tonAn(),900);if(zu)return;a.t0=t0=performance.now()+30;/* die übrigen Bildschirme fahren im selben Takt hoch, jeder auf seine Art */wandAuftakt(Date.now()+30);let m=AUF.maler;
   if(m){auftaktKlang().then(b=>b&&m.klang?.(b));const mal=()=>{const t=(performance.now()-t0)/1e3;/* auch mitten im Lauf übernimmt das kleine Bild, wenn das große für diesen Rechner zu schwer ist */if(m?.mal(t)===false){m.weg();m=auftaktKlein(f)}bild=requestAnimationFrame(mal)};mal()}
-  um(AUFTAKTOFFEN,auf);um(AUFTAKTKERN,()=>auftaktKern());um(AUFTAKTSATZ,()=>frei('gut'));um(AUFTAKTENDE,()=>ende(300,AUFTAKTKLANG))})}
+  um(AUFTAKTOFFEN,auf);um(AUFTAKTKERN,()=>auftaktKern());um(AUFTAKTGRUSS,()=>wetter?wetter.then(()=>frei('gut'),()=>frei('gut')):frei('gut'));um(AUFTAKTSPAET,()=>frei('gut'));um(AUFTAKTENDE,()=>ende(300,AUFTAKTKLANG))})}
 
-/* ---- Was danach gesagt und gezeigt wird ---- */
-const auftaktKopf=()=>`${gruss()}${anrede()}. Willkommen${AUF.vorher?' zurück':''}.`,claudeWach=()=>bereit?Promise.resolve():new Promise(r=>{let n=0;const u=setInterval(()=>{if(bereit||++n>80){clearInterval(u);r()}},100)});
-/* liest Listen, Kalender und Wetter schon während des Bildes */
-function auftaktVorab(ruf){const listen=Promise.all([mitteilungen,fristen,aufgaben,erinnerungen].map(l=>l.fertig)).then(()=>binnen(kalLauf,3e3));let d=null;
- const neu=ruf||!berichtDa(),wetter=!neu?Promise.resolve(''):(kannHuelle('wetter.lesen')?Promise.resolve():claudeWach()).then(()=>wetterTag(undefined,1)).then(t=>{d=t?wetterMerk?.d||null:null;return t},()=>'')
- return{karten:()=>neu&&tagKarten(),
-  async rest(kopf){await binnen(listen,2500);if(!neu)return kurzLage();const w=await binnen(wetter,6500)||'',an=WK.zug===zug,soll=!berichtDa()&&E.tagesbericht!=='aus';let t=w;if(soll){const b=await tagesText(false,kopf);berichtFertig(b.text,E.tagesbericht!=='vorlesen');if(E.tagesbericht==='vorlesen')t=b.text.slice(kopf.length).trim()}if(an)tagBild(d);return t}}}
+/* ---- Was er sagt und danach zeigt ---- */
+const auftaktKopf=(wetter,ruf)=>[`${gruss()}${anrede()}.`,ruf?'Willkommen zurück.':AUF.vorher?'':'Willkommen.',wetter].filter(Boolean).join(' '),claudeWach=()=>bereit?Promise.resolve():new Promise(r=>{let n=0;const u=setInterval(()=>{if(bereit||++n>80){clearInterval(u);r()}},100)});
+/* Liest Standort, Wetter, Listen und Kalender schon während des Bildes. Das Wetter sagt er bei jedem Öffnen, den Bericht einmal am Tag. wetter: fertig, sobald es gelesen ist; satz(): was davon bis dahin da ist. */
+function auftaktVorab(ruf){const listen=Promise.all([mitteilungen,fristen,aufgaben,erinnerungen].map(l=>l.fertig)).then(()=>binnen(kalLauf,3e3)),app=kannHuelle('wetter.lesen');let d=null,satz='';
+ const neu=ruf||!berichtDa(),liest=async()=>{if(app)return(await Promise.all([wetterTag(undefined,1),binnen(ortHolen(true),6e3)]))[0];await claudeWach();
+   /* im Browser kostet das Lesen eine Suche: Was noch keine Stunde alt ist, gilt */
+   const v=!wetterFrisch()&&wetterAlt('',36e5);if(v?.d.jetzt)wetterMerk={d:{...v.d,wo:hierOrt()},t:'',ort:hierName(),zeit:v.zeit};return wetterFrisch()?wetterMerk.d&&wetterKurz(wetterMerk.d)||wetterMerk.t:wetterTag(undefined,1)},
+  wetter=liest().then(t=>{d=t?wetterMerk?.d||null:null;return satz=t&&d&&wetterGruss(d)||t||''}).catch(()=>'');
+ return{karten:()=>neu&&tagKarten(),wetter,satz:()=>satz,
+  async rest(kopf,mit){await binnen(listen,2500);const w=mit?'':await binnen(wetter,6500)||'',Z=zug,soll=!berichtDa()&&E.tagesbericht!=='aus';let t=w;if(!neu)return[w,kurzLage()].filter(Boolean).join(' ');
+   if(soll){const b=await tagesText(false,kopf);berichtFertig(b.text,E.tagesbericht!=='vorlesen');if(E.tagesbericht==='vorlesen')t=b.text.slice(kopf.length).trim()}
+   /* die Karte erst, wenn das Bild aufgeht */if(WK.zug===Z)Promise.resolve(AUF.offen).then(()=>{if(WK.zug===Z&&zug===Z)tagBild(d)});return t}}}
 /* wie antworte(), nur kommt der Rest nach, während der Gruß schon spricht */
 async function sprichNach(kopf,nach){wechsel();const n=nr;neueBitte('',{fertig:true});neuerZug('');tat();WK.zug=zug;const M=strom=mundFuer(n,zug.u);letzteAntwort=kopf;M.setz(kopf+' ');const w=await Promise.resolve(nach()).catch(()=>'');if(n!==nr)return'';const t=w?kopf+' '+w:kopf;letzteAntwort=t;$('ansage').textContent=t;M.ende(t);return t}
 /* beim Öffnen: Auftakt, Gruß und, einmal am Tag, der Tagesbericht dazu; sonst nur, was gleich ansteht */
-function auftaktStart(){return AUF.start??=(async()=>{const v=auftaktVorab();LEBT.marke('Auftakt','läuft');const wie=await auftaktSpiel(v.karten).finally(()=>LEBT.marke('Auftakt',''));if(wie!=='gut'||auftaktStill())return;const kopf=auftaktKopf();let o='';const t=await sprichNach(kopf,async()=>{const r=await v.rest(kopf);o=ortFrage();return[r,o].filter(Boolean).join(' ')});if(!t)return;/* mehrmals geöffnet, ohne etwas zu fragen: Dann bleibt im Chat nur der letzte Gruß */const l=chat.zeilen().at(-1);chat.merke({t:Date.now(),i:'',e:t,k:!l?.i&&/^gruss/.test(l?.k)?l.k:'gruss~'+neueId()});if(o)ortAntwort()})().catch(e=>console.error(e)).finally(()=>AUF.start=null)}
+function auftaktStart(){return AUF.start??=(async()=>{const v=auftaktVorab();LEBT.marke('Auftakt','läuft');const wie=await auftaktSpiel(v.karten,{wetter:v.wetter});if(wie!=='gut'||auftaktStill())return;const w=v.satz?.()||'',kopf=auftaktKopf(w);let o='';const t=await sprichNach(kopf,async()=>{const r=await v.rest(kopf,!!w);o=ortFrage();return[r,o].filter(Boolean).join(' ')});if(!t)return;/* mehrmals geöffnet, ohne etwas zu fragen: Dann bleibt im Chat nur der letzte Gruß */const l=chat.zeilen().at(-1);chat.merke({t:Date.now(),i:'',e:t,k:!l?.i&&/^gruss/.test(l?.k)?l.k:'gruss~'+neueId()});if(o)ortAntwort()})().catch(e=>console.error(e)).then(()=>AUF.vorbei).finally(()=>{LEBT.marke('Auftakt','');AUF.start=null})}
 /* nach der Einrichtung zum ersten Mal; das Lied dazu sucht die App vorher */
 const auftaktErst=async satz=>{if(!auftaktDran())return antworte(satz);await binnen(liedSuche(),6e3);if(!auftaktDran())return antworte(satz);return auftaktSpiel().then(w=>w==='gut'?antworte(satz):'')};
 /* auf Zuruf, so oft man mag */
-async function auftaktRuf(){AUF.vorher=true;const v=auftaktVorab(true);if(await auftaktSpiel(v.karten)!=='gut')return'';const kopf=auftaktKopf();return{text:kopf,nach:()=>v.rest(kopf)}}
+async function auftaktRuf(){AUF.vorher=true;const v=auftaktVorab(true);if(await auftaktSpiel(v.karten,{wetter:v.wetter,ruf:true})!=='gut')return'';const w=v.satz?.()||'',kopf=auftaktKopf(w,true);return{text:kopf,nach:()=>v.rest(kopf,!!w)}}
 const auftaktStell=an=>{E.auftakt=an;sichere();const e=$('e-auftakt');if(e)e.checked=an;return an?'Gut. Bei jedem Öffnen fahre ich mit Bild und Klang hoch.':'Der Auftakt bleibt aus. Auf „Fahr hoch“ kommt er trotzdem.'};
 zuerst(/^(?:(?:so|hallo|hey|hi|leo)[, ]+)*(?:ich bin (?:jetzt |nun )?(?:wieder )?(?:zurück|zu ?hause|daheim)(?: leo)?|ich bin wieder da|fahre? (?:(?:dich|das|den|alles|leo|system|systeme|rechner|bitte|mal|jetzt|wieder) )*hoch|(?:system(?:e)? |leo )?(?:bitte )?hochfahren|(?:starte?|spiele?|zeige?)(?: mir)?(?: bitte)?(?: (?:den|die|das|noch ?mal))* (?:auftakt|hochfahr\w*|startsequenz)|auftakt)$/i,()=>auftaktRuf());
 zuerst(/^(?:kein(?:en)? auftakt(?: mehr)?|(?:schalte?|stelle?|mach) (?:den |bitte )*(?:auftakt|hochfahranimation|startsequenz) (?:bitte )?(aus|ab|an|ein)|(?:auftakt|startsequenz) (aus|an))$/i,m=>auftaktStell(/^(?:an|ein)$/i.test(m[1]||m[2]||'')));

@@ -4,7 +4,7 @@ import LeoKern
 /// Das Lied zum Hochfahren, immer „Back in Black“. L.E.O. sucht die Datei selbst auf dem Mac und behält davon den Anfang als eigene Kopie.
 /// Die gefundene Datei bleibt, wie sie ist. Ohne Lied läuft alles genauso, nur still.
 public enum Auftaktlied {
-    /// Der Auftakt spielt höchstens sechzehn Sekunden. Mehr aufzuheben kostet nur Speicher.
+    /// Der Auftakt spielt höchstens neunzehn Sekunden. Mehr aufzuheben kostet nur Speicher.
     static let laenge = 20.0
     static let eigenes = Dateien.eigene.appending(path: "auftakt.wav")
 

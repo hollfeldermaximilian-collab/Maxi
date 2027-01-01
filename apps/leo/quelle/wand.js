@@ -14,7 +14,7 @@ if(/[?&]hintergrund=\d/.test(location.search)){self.__wand=(()=>{
  /* Wer steht wo? Links der Kern, dann der Reihe nach. */
  const plan=()=>{const d=Math.abs(lies('wand',{}).dreh|0)%5;return VON===1?[{m:MOTIVE[d],v:0}]:Array.from({length:VON},(_,i)=>i?{m:MOTIVE[1+(i-1+Math.max(0,d-1))%4],v:(i-1)/4|0}:{m:'kern',v:0})};
  /* Die Schläge des Lieds in Sekunden, wie LIEDTAKT im Auftakt der Seite; was diese aus der Aufnahme liest, gilt auch hier. Danach ist alles so, wie es bleibt: W.s steht dann auf 99. */
- const GRUND=[.73,2.89,5.06,6.14,7.17,7.69,9.34,10.17,10.70,11.22,11.77,12.29,12.81],TAKT=lies('liedtakt',0),SCHLAG=Array.isArray(TAKT)&&TAKT.length===13&&TAKT.every((x,i)=>Math.abs(x-GRUND[i])<.3)?TAKT:GRUND,DAUER=15.3;
+ const GRUND=[.73,2.89,5.06,6.14,7.17,7.69,9.34,10.17,10.70,11.22,11.77,12.29,12.81,13.34,13.87,14.39,14.92,15.44,15.96,16.48],TAKT=lies('liedtakt',0),SCHLAG=Array.isArray(TAKT)&&TAKT.length===GRUND.length&&TAKT.every((x,i)=>Math.abs(x-GRUND[i])<.3)?TAKT:GRUND,DAUER=18.4;
  /* In der Pause des Lieds hält auch der Schreibtisch den Atem an: Er dunkelt ab und springt mit dem Schlagzeug wieder auf. */
  const pause=s=>{const x=s<9?klemm((s-8.28)/.55):1-klemm((s-10.66)/.12);return 1-.84*x*x*(3-2*x)};
  /* je Motiv: Höhe der Mitte, Breite des Stroms, Wellenhöhe, Helligkeit */
@@ -28,11 +28,11 @@ uniform vec2 R;uniform float w,kraft,laut,nr,vor,an,weite;uniform vec4 P0,P1,P2;
 vec3 blau(float h){return h<.6?mix(vec3(.1,.33,.95),vec3(.36,.72,1.),h/.6):mix(vec3(.36,.72,1.),vec3(.9,.97,1.),clamp((h-.6)/.4,0.,1.));}
 vec4 licht(float a,float h){return vec4(blau(h)*a,0.);}
 /* Start: an läuft in Sekunden. ein(a,b) blendet zwischen zwei Zeiten auf, fern ist der Abstand von L.E.O. in Bildschirmbreiten. */
-const float SCHLAG[13]=float[13](${SCHLAG.map(s=>s.toFixed(2)).join()});
+const float SCHLAG[20]=float[20](${SCHLAG.map(s=>s.toFixed(2)).join()});
 float ein(float a,float b){return an>20.?1.:smoothstep(a,b,an);}
 float fern(float u){return abs(nr+u-.5);}
 /* zu jedem Schlag ein Lichtstoß, der von L.E.O. wegläuft */
-float stoss(float f,float v){if(an>20.)return 0.;float s=0.;for(int i=0;i<13;i++){float t=an-SCHLAG[i];if(t>0.&&t<2.6){float q=(f-t*v)*3.4;s+=exp(-q*q)*(i==8?1.9:i>8?.8:1.)*exp(-t*1.1);}}return s*(1.-ein(14.2,15.2));}
+float stoss(float f,float v){if(an>20.)return 0.;float s=0.;for(int i=0;i<20;i++){float t=an-SCHLAG[i];if(t>0.&&t<2.6){float q=(f-t*v)*3.4;s+=exp(-q*q)*(i==8?1.9:i>8?.8:1.)*exp(-t*1.1);}}return s*(1.-ein(17.3,18.3));}
 float zuf(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 /* Grund: überall gleich hoch heller, damit die Bildschirme aneinander passen */
 vec3 grund(vec2 p){float b=exp(-p.y*p.y*1.5);return vec3(.0165,.017,.021)+vec3(.006,.017,.046)*b*ein(.5,4.6);}

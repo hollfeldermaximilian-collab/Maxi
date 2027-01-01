@@ -294,7 +294,7 @@ internal sealed class Tagdienst : IDisposable
 /// <summary>Das Lied zum Hochfahren, immer „Back in Black“. L.E.O. sucht die Datei selbst auf dem PC und behält davon den Anfang als eigene Kopie. Die gefundene Datei bleibt, wie sie ist. Ohne Lied läuft alles genauso, nur still.</summary>
 internal static class Auftaktlied
 {
-    /// <summary>Der Auftakt spielt höchstens sechzehn Sekunden. Mehr aufzuheben kostet nur Speicher.</summary>
+    /// <summary>Der Auftakt spielt höchstens neunzehn Sekunden. Mehr aufzuheben kostet nur Speicher.</summary>
     private const double laenge = 20;
     public static string? Datei => new[] { Orte.Lied, Path.Combine(Orte.Teile, "Seite", "klang", "auftakt.mp3") }.FirstOrDefault(File.Exists);
     /// <summary><c>auftakt.lied {tun?: 'suchen'}</c> → <c>{da, eigenes, fest, neu}</c>. <c>fest</c>: Die Kopie stammt aus dieser Suche. <c>neu</c>: gerade eben gefunden.</summary>

@@ -229,7 +229,7 @@ internal static class Selbsttest
     {
         const string warten = "const w=ms=>new Promise(r=>setTimeout(r,ms));";
         var da = (await js(warten + "for(let i=0;i<60&&!document.getElementById('auftakt');i++)await w(50);return !!document.getElementById('auftakt')")).Ja == true;
-        await Task.Delay(7000);
+        await Task.Delay(5000);
         await Bild(s, "auftakt");
         var weg = (await js(warten + "const b=document.body.dataset;b.z='hoert';await w(300);b.z='ruhe';document.getElementById('e-auftakt').click();for(let i=0;i<40&&document.getElementById('auftakt');i++)await w(50);return !document.getElementById('auftakt')")).Ja == true;
         Punkt("Beim Öffnen fährt er hoch und räumt danach auf", da && weg, $"{da}, {weg}");

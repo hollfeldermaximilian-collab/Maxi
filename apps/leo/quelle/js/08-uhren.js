@@ -88,7 +88,7 @@ let wetterMerk=null,wetterStand=null,wetterLauf=null;/* der Ort, an dem der Nutz
 /* Je Ort der letzte gute Stand, auch über das Schließen hinweg: Er steht sofort da, während frisch gelesen wird, und er hilft aus, wenn einmal nichts durchkommt. */
 const WETTERORTE=8,wetterK=ort=>String(ort||hierName()).toLowerCase().trim(),
  wetterAlt=(ort,max=1728e5)=>{const v=lies('wetterOrte',{})[wetterK(ort)];if(!v?.zeit||Date.now()-v.zeit>max)return null;const heute=iso(jetzt()),alt=Date.now()-v.zeit,tage=(v.d?.tage||[]).filter(t=>t.tag>=heute),jetztNoch=v.d?.jetzt&&alt<108e5?v.d.jetzt:null;return tage.length||jetztNoch?{zeit:v.zeit,d:{...v.d,stand:v.d.stand||v.zeit,jetzt:jetztNoch,tage}}:null},
- wetterBewahr=(d,ort)=>{const L=lies('wetterOrte',{}),k=wetterK(ort);if(!k)return;const{wo,quellen,...rest}=d;L[k]={d:rest,zeit:Date.now()};leg('wetterOrte',Object.fromEntries(Object.entries(L).sort((a,b)=>b[1].zeit-a[1].zeit).slice(0,WETTERORTE)))};
+ wetterBewahr=(d,ort)=>{const L=lies('wetterOrte',{}),k=wetterK(ort);if(!k)return;const{wo,...rest}=d;L[k]={d:rest,zeit:Date.now()};leg('wetterOrte',Object.fromEntries(Object.entries(L).sort((a,b)=>b[1].zeit-a[1].zeit).slice(0,WETTERORTE)))};
 const wetterNeu=(d,ort,t='')=>{if(d)wetterBewahr(d,ort);wetterStand=d&&{d,zeit:Date.now()};if((d||t)&&heimOrt(ort)){if(d)d.wo=ort?hierOrt():{art:'geraet'};wetterMerk={d,t,ort:hierName(),zeit:Date.now()}}return d};
 /* Open-Meteo: ohne Schlüssel, frei abrufbar, dieselbe Quelle, die auch die App liest. Hier für das, was der App fehlt (Menge, Beginn, Städte ringsum), und als Rückfall,
    wenn weder App noch Claude antworten. Hinaus gehen nur der Ortsname und auf einen Kilometer gerundete Koordinaten. */
@@ -141,6 +141,17 @@ const standAlt=d=>d.stand&&Date.now()-d.stand>54e5?uhrS(new Date(d.stand)):'',or
 /* ein Satz zum Vorlesen, allein aus dem Datensatz */
 function wetterKurz(d){const h=wetterHeute(d),j=d.jetzt||{},ab=nochNass(h);if(j.grad==null&&!h)return'';const naesse=h?.regen>=40||ab?`, ${ab?`ab ${uhrS(tagAus(h.tag+'T'+ab))} `:''}${nassWort(h)}${h.regen!=null?` zu ${h.regen} Prozent`:''}`:'';
  const alt=j.grad!=null?standAlt(d):'';return`${ortVorsatz(d.wo)}${woIst(ortMit(d),d.wo)} ${j.grad!=null?`sind es ${j.grad} Grad${j.wort?', '+j.wort:''}${h?.max!=null&&h.max>j.grad?`, heute bis zu ${h.max}`:''}`:`wird es ${[h.wort,gradS(h.min,h.max)].filter(Boolean).join(' bei ')}`}${naesse}${alt?`, Stand ${alt}`:''}.`}
+/* Das Wetter, wie er es beim Hochfahren sagt: erst der Himmel, dann Grad und Regen. Nur, was wirklich gelesen ist. */
+const wetterTut=(wort,lage)=>{const w=String(wort||'').toLowerCase(),wie=/leicht/.test(w)?' leicht':/stark|heftig|kräftig/.test(w)?' stark':'';
+ if(/(?:klar|sonnig|heiter|wolkig|bewölkt|bedeckt|trüb|neblig|dunstig|diesig|wolkenlos|freundlich)$/.test(w))return['ist',w];
+ if(/gefrier|glätte|glatteis/.test(w))return['gibt es heute','gefrierenden Regen, es kann glatt sein'];
+ for(const[r,s]of[[/gewitter mit hagel/,'Gewitter mit Hagel'],[/gewitter/,'Gewitter'],[/schneeregen/,'Schneeregen'],[/schneeschauer/,'Schneeschauer'],[/griesel/,'Schneegriesel'],[/graupel/,'Graupel'],[/schauer/,wie===' stark'?'heftige Regenschauer':'Regenschauer']])if(r.test(w))return['gibt es heute',s];
+ if(/schnee|schnei/.test(w))return['schneit es heute',wie.trim()];if(/niesel/.test(w))return['nieselt es heute',''];if(/regen|regn/.test(w))return['regnet es heute',wie.trim()];
+ return{sonne:['ist','sonnig'],wolken:['ist','bewölkt'],nebel:['ist','neblig'],regen:['regnet es heute',''],schnee:['schneit es heute',''],gewitter:['gibt es heute','Gewitter']}[lage]||null};
+function wetterGruss(d){const h=wetterHeute(d),j=d?.jetzt||{},n=d?.ort||hierName();if(!d||!n||d.wo?.land||j.grad==null&&h?.max==null)return d?wetterKurz(d):'';
+ /* kennt das Gerät nur die nächste größere Stadt, sagt er das auch so */const wo=`${geraetOrt?.nahe&&geraetOrt.ort===n?'bei':'in'} ${n}`,T=wetterTut(j.wort||h?.wort,j.lage||h?.lage),ab=h?.regen>=40?nochNass(h):'',alt=j.grad!=null?standAlt(d):'';
+ const g=j.grad!=null?`${Math.abs(j.grad)===1?'Es ist':'Es sind'} ${j.grad} Grad`:`Es werden ${gradS(h.min,h.max)}`;
+ return`${!T?'':T[0]==='ist'?`Das Wetter ${wo} ist heute ${T[1]}. `:`${gross(wo)} ${[...T].filter(Boolean).join(' ')}. `}${T?g:g.replace(/^(\S+ \S+)/,(_,v)=>`${gross(wo)} ${v.split(' ')[1]} es heute`)}${h?.regen!=null?`, die ${nassWort(h)}wahrscheinlichkeit liegt bei ${h.regen} Prozent${ab?`, voraussichtlich ab ${uhrS(tagAus(h.tag+'T'+ab))}`:''}`:''}${alt?`, Stand ${alt}`:''}.`}
 /* woher die Werte stammen, steht klein auf der Karte */
 const wirte=q=>[...new Map((q||[]).filter(v=>/^https:\/\//.test(v?.url)).map(v=>{try{return[new URL(v.url).hostname.replace(/^www\./,''),v.url]}catch{return['','']}}).filter(v=>v[0])).entries()].slice(0,2).map(([name,url])=>({name,url})),
  wetterQuelle=d=>d?.quellen?.length?el('p',{class:'wk-klein wk-quelle'},...d.quellen.map(q=>el('a',{href:q.url,target:'_blank',rel:'noopener',text:q.name}))):null;
@@ -201,15 +212,15 @@ function tagStoff(){const J=jetzt(),T=tagNull(),L=lage(),keins=/Termin|Geburtsta
  return{heute:eintraege(T,plusTage(T,1)).filter(e=>/Termin|Erinnerung/.test(e.art)&&(!e.zeit||+e.d>J-18e5)),faellig:L.filter(e=>e.t<=0&&!keins.test(e.art)),bald:L.filter(e=>e.t>0&&e.t<=3&&!keins.test(e.art)),
   geb:[...L.filter(e=>e.art==='Geburtstag'&&e.t<=1).map(e=>[e.v.name,e.t]),...geraetK.filter(k=>new RegExp(iso(J).slice(5)+'$').test(k.geburtstag||'')).map(k=>[k.name,0])].filter((g,i,a)=>a.findIndex(x=>x[0]===g[0])===i),
   morgen:eintraege(plusTage(T,1),plusTage(T,2)).filter(e=>e.art==='Termin'),eng:ueberschneidungen(J,plusTage(T,1))[0]}}
-/* kopf ersetzt den Gruß, etwa nach dem Auftakt */
-async function tagesText(sofort,kopf){const offen=sofort&&!kannHuelle('wetter.lesen')&&!wetterFrisch(),w=offen?'':await binnen(wetterTag(undefined,1),sofort?2500:7e3),J=jetzt(),f=feiertagAm(J),S=tagStoff(),{heute,faellig:F,geb}=S,s=[],n=neuSatz(3,NEUFRIST);
+/* kopf ersetzt den Gruß, etwa nach dem Auftakt. Hat er darin das Wetter schon gesagt, kommt es nicht noch einmal. */
+async function tagesText(sofort,kopf){const offen=sofort&&!kannHuelle('wetter.lesen')&&!wetterFrisch(),gesagt=/\bGrad\b/.test(kopf||''),w=offen||gesagt?'':await binnen(wetterTag(undefined,1),sofort?2500:7e3),J=jetzt(),f=feiertagAm(J),S=tagStoff(),{heute,faellig:F,geb}=S,s=[],n=neuSatz(3,NEUFRIST);
  s.push(kopf||`${gruss()}${anrede()}, es ist ${J.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}${f?`, ${FNAME(f)}`:''}.`);if(w)s.push(w);
  s.push(heute.length?`Heute auf dem Plan: ${aufzaehl(heute.slice(0,3).map(mitZeit))}${heute.length>3?`, dazu ${heute.length-3===1?'ein weiterer Eintrag':`${heute.length-3} weitere`}`:''}.${S.eng?` ${S.eng[0].name} und ${S.eng[1].name} überschneiden sich.`:''}`:'Heute stehen keine Termine an.');
  for(const[k,l]of[['Überfällig',F.filter(e=>e.t<0)],['Heute fällig',F.filter(e=>e.t>=0)]])if(l.length)s.push(`${k}: ${aufzaehl(l.slice(0,3).map(e=>e.text+(e.t<0?`, ${e.t===-1?'seit gestern':`seit ${-e.t} Tagen`}`:'')))}${l.length>3?`, dazu ${l.length-3===1?'ein weiterer Punkt':`${l.length-3} weitere`}`:''}.`);
  if(geb.length)s.push(`${aufzaehl(geb.slice(0,3).map(g=>g[0]))} ${geb.length===1?'hat':'haben'} ${geb.every(g=>!g[1])?'heute':geb.every(g=>g[1])?'morgen':'heute und morgen'} Geburtstag.`);
  if(!heute.length&&S.morgen.length)s.push(`Der erste Termin morgen: ${mitZeit(S.morgen[0])}.`);else if(!F.length&&S.bald.length)s.push(`${gross(sagTag(S.bald[0].d))} fällig: ${S.bald[0].text}.`);
  /* wird es zu lang, fällt zuerst weg, was nicht ansteht */const K='Heute stehen keine Termine an.';if(n&&s.length>4&&s.includes(K))s.splice(s.indexOf(K),1);
- return{text:[...s.slice(0,n?4:5),n].filter(Boolean).join(' '),wetter:w&&wetterMerk?.d||null,offen:offen&&!!hierOrt()}}
+ return{text:[...s.slice(0,n?4:5),n].filter(Boolean).join(' '),wetter:(w||gesagt)&&wetterMerk?.d||null,offen:offen&&!!hierOrt()}}
 /* dazu das Bild: die Wetterkarte in der Mitte, Kalender und Heute wichtig leuchten auf */
 function tagKarten(){if(!seiteDa())return false;WK.tag=zug;SEITE.zeig();return SEITE.hin('heute','kalender')}
 function tagBild(d){tagKarten();if(d)wetterBildZeig(d)}

@@ -301,7 +301,7 @@ enum Selbsttest {
         let vor=performance.now();setInterval(()=>{const n=performance.now();if(n-vor>1500&&L.length<30)L.push(`Lücke ${Math.round(n-vor)} ms ab ${s(vor)}`);vor=n},200)
         """)
         let da = await js(warten + "for(let i=0;i<60&&!document.getElementById('auftakt');i++)await w(50);return !!document.getElementById('auftakt')") as? Bool == true
-        try? await Task.sleep(for: .seconds(7))
+        try? await Task.sleep(for: .seconds(5))
         await bild(l, s, "auftakt")
         let weg = await js(warten + "const b=document.body.dataset;b.z='hoert';await w(300);b.z='ruhe';document.getElementById('e-auftakt').click();for(let i=0;i<40&&document.getElementById('auftakt');i++)await w(50);return !document.getElementById('auftakt')") as? Bool == true
         punkt("Beim Öffnen fährt er hoch und räumt danach auf", da && weg, "\(da), \(weg)")
@@ -328,13 +328,13 @@ enum Selbsttest {
         try? await Task.sleep(for: .seconds(1))
         let warten = "const w=ms=>new Promise(r=>setTimeout(r,ms));"
         _ = await js(warten + "for(let i=0;i<200&&!self.__lauf?.da;i++)await w(100)")
-        for (nr, ms) in [(1, 5000), (2, 9000), (3, 14_000)] {
+        for (nr, ms) in [(1, 5000), (2, 11_500), (3, 15_600)] {
             _ = await js(warten + "for(let i=0;i<200&&!__lauf.weg&&performance.now()-__lauf.da<\(ms);i++)await w(50)")
             await bild(l, s, "auftakt-\(nr)", warten: false)
         }
         let r = await js(warten + "const P=__lauf;for(let i=0;i<300&&!P.weg;i++)await w(100);return [P.weg-P.da,P.offen-P.da,P.bilder,P.luecke,P.schlicht?1:0,P.ruhig?1:0].map(Math.round)")
         let z = (r as? [Any])?.compactMap { ($0 as? NSNumber)?.intValue } ?? []
-        punkt("Der ganze Auftakt läuft im großen Fenster", z.count == 6 && z[0] > 13_000 && z[4] == 0, z.count == 6 ? "\(z[0]) ms, öffnet nach \(z[1]) ms, \(z[2]) Bilder, längste Lücke \(z[3]) ms, schlicht \(z[4]), Bewegung hier reduziert \(z[5])" : r, streng: false)
+        punkt("Der ganze Auftakt läuft im großen Fenster", z.count == 6 && z[0] > 16_500 && z[4] == 0, z.count == 6 ? "\(z[0]) ms, öffnet nach \(z[1]) ms, \(z[2]) Bilder, längste Lücke \(z[3]) ms, schlicht \(z[4]), Bewegung hier reduziert \(z[5])" : r, streng: false)
         await fehler(js)
     }
 
