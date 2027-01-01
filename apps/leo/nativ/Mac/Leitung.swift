@@ -9,6 +9,8 @@ final class Leitung: NSObject, NSApplicationDelegate {
     private(set) var fenster: Fenster!
     private(set) var leiste: Menueleiste!
     private(set) var kuerzel: Kuerzel!
+    private(set) var hintergrund: Hintergrund!
+    let start = Startbild()
     private var dienste: [AnyObject] = []
 
     func applicationWillFinishLaunching(_ n: Notification) { NSApp.mainMenu = Hauptmenue.baue(self) }
@@ -24,22 +26,39 @@ final class Leitung: NSObject, NSApplicationDelegate {
         }
         let ordner = Dateien.eigene
         #endif
+        let schon = Merker.ja("war.da")
+        #if PRUEFUNG
+        let leise = true
+        #else
+        // Vor allem anderen: Startet der Mac, soll gleich Leo zu sehen sein und nicht erst nach dem Laden.
+        let leise = Anmeldung.eben
+        if leise, schon, Startbild.an { start.beginne() }
+        #endif
         let ion = Leo(ordner: ordner), h = ion.huelle
         self.ion = ion
+        start.melde(h)
+        hintergrund = Hintergrund(h, zusatz: Self.pruefzusatz)
+        start.hintergrund = hintergrund
+        #if !PRUEFUNG
+        // Beim allerersten Start kommt erst das Fenster.
+        if schon { hintergrund.beginne() }
+        #endif
         fenster = Fenster(h)
         kuerzel = Kuerzel()
         let spiele = Spieldienst(h)
         Druckdienst.biete(h)
-        dienste = [Bildschirm(h, ion.freigaben), Programmdienst(h), Bediendienst(h, ordner), Anordnungsdienst(h), Auswahldienst(h), Ordnerdienst(h), Projektdienst(h, ordner), Arbeitsdienst(h), Steuerdienst(h, fenster), Zeigedienst(h), Postdienst(h), Musikdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h), spiele, Leistungsdienst(h, spiele), Spielstanddienst(h, spiele)]
+        let musik = Musikdienst(h), rechner = Rechnerdienst(h)
+        hintergrund.verbinde(rechner, musik)
+        dienste = [musik, rechner, Bildschirm(h, ion.freigaben), Programmdienst(h), Bediendienst(h, ordner), Anordnungsdienst(h), Auswahldienst(h), Ordnerdienst(h), Projektdienst(h, ordner), Arbeitsdienst(h), Steuerdienst(h, fenster), Zeigedienst(h), Postdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h), spiele, Leistungsdienst(h, spiele), Spielstanddienst(h, spiele)]
         #if PRUEFUNG
         Selbsttest.sperre(h)
         #endif
 
         let seite = ion.oeffneSeite(zusatz: Fenster.zusatz + Self.pruefzusatz)
         seite.oeffne = { NSWorkspace.shared.open($0) }
-        let schon = Merker.ja("war.da")
         Merker.setze("war.da", true)
-        fenster.nimm(seite, schon ? .klein : .gross)
+        // Mit dem Mac gestartet: Startbild, oder still im Hintergrund, wenn er das nicht möchte. Von Hand geöffnet: das große Fenster.
+        if start.laeuft { fenster.nimm(seite, .gross, start: start) } else { fenster.nimm(seite, leise && schon ? .klein : .gross) }
         ion.mitteiler.sichtbar = { [weak self] in self?.fenster.wirdGesehen ?? false }
         ion.mitteiler.beiTippen = { [weak self] _ in self?.fenster.zeige(.gross) }
 
@@ -49,14 +68,21 @@ final class Leitung: NSObject, NSApplicationDelegate {
         }
 
         leiste = Menueleiste(ion, fenster, kuerzel)
+        leiste.hintergrund = { [weak self] in self?.schalteHintergrund() }
         kuerzel.stelle(.sprich) { [weak self] in self?.sprich() }
         kuerzel.stelle(.stumm) { ion.ohr.schalteStumm() }
         ion.starte()
         #if PRUEFUNG
         Selbsttest.laufe(self, seite)
         #else
+        hintergrund.beginne()
         ion.tag.starte()
         #endif
+    }
+
+    /// Aus der Menüleiste.
+    func schalteHintergrund() {
+        Task { do { try await hintergrund.stelle(!Hintergrund.an) } catch { Hinweis.zeige("Hintergrund", LeoFehler.aus(error).satz) } }
     }
 
     /// Tastenkürzel und Menüleiste: Leo zeigen und hinhören.
@@ -68,7 +94,7 @@ final class Leitung: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { fenster?.zeige(.gross); return false }
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }
     func applicationSupportsSecureRestorableState(_ a: NSApplication) -> Bool { true }
-    func applicationWillTerminate(_ n: Notification) { ion?.beende() }
+    func applicationWillTerminate(_ n: Notification) { hintergrund?.beende(); ion?.beende() }
 
     @objc func kleinesFenster() { fenster.zeigeKleinUndBleib() }
 

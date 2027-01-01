@@ -52,7 +52,7 @@ public final class Systemdienst {
     }
 
     /// Ein voller Akku am Netz lädt nicht und ist doch am Netz.
-    static func akku() -> (prozent: Int, laedt: Bool, amNetz: Bool)? {
+    nonisolated public static func akku() -> (prozent: Int, laedt: Bool, amNetz: Bool)? {
         guard let b = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(), let l = IOPSCopyPowerSourcesList(b)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
         for q in l {
             guard let d = IOPSGetPowerSourceDescription(b, q)?.takeUnretainedValue() as? [String: Any], d[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,

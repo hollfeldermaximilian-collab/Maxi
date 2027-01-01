@@ -7,6 +7,8 @@ import LeoKern
 final class Menueleiste: NSObject, NSMenuDelegate {
     private let platz = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let ion: Leo, fenster: Fenster, kuerzel: Kuerzel
+    /// Schaltet den lebendigen Hintergrund um.
+    var hintergrund: () -> Void = {}
     private var offen = false, alles = false
 
     init(_ i: Leo, _ f: Fenster, _ k: Kuerzel) {
@@ -105,6 +107,7 @@ final class Menueleiste: NSObject, NSMenuDelegate {
         m.addItem(ecken)
         m.addItem(.separator())
         if !ion.ohr.erlaubt { punkt("Mikrofon erlauben …", #selector(mikrofon)) }
+        punkt("Lebendiger Hintergrund", #selector(hintergrundSchalten), an: Hintergrund.an)
         punkt("Mit dem Mac starten", #selector(starten), an: Anmeldung.an)
         punkt("Tastenkürzel …", #selector(kuerzelAendern))
         m.addItem(.separator())
@@ -117,6 +120,7 @@ final class Menueleiste: NSObject, NSMenuDelegate {
     @objc private func bleiben() { if fenster.bleibt { fenster.stelleBleibt(false) } else if fenster.form == .klein { fenster.stelleBleibt(true) } else { fenster.zeigeKleinUndBleib() } }
     @objc private func ecke(_ p: NSMenuItem) { if let t = p.representedObject as? String, let e = Platz.Ecke(rawValue: t) { fenster.stelleEcke(e) } }
     @objc private func mikrofon() { Task { if await ion.freigaben.stand("mikrofon") == "abgelehnt" { Freigaben.oeffne("mikrofon") } else { await ion.ohr.frage(); ion.ohr.richte() } } }
+    @objc private func hintergrundSchalten() { hintergrund() }
     @objc private func starten() {
         do { try Anmeldung.stelle(!Anmeldung.an) } catch { Hinweis.zeige("Start mit dem Mac", LeoFehler.aus(error).satz) }
     }
