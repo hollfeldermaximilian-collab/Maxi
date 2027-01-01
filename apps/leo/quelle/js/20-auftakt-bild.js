@@ -7,7 +7,7 @@
    mal() liefert false, wenn der Rechner selbst mit der kleinsten Stufe nicht mitkommt: Dann übernimmt auftaktSchlicht. weg() gibt alles wieder frei.
    Zur Seite hin gibt es nur diese Übergabe: KERN.orte(z,n) füllt je Punkt x, y, Farbe und Helligkeit, Größe; KERN.saat(i) die Tönung; KERN.n und KERN.RUHE sagen, wie viele es in Ruhe sind. */
 /* Anschläge der Aufnahme. 0 bis 5 die Gitarre, dann die Pause, 6 sie allein, 7 der Auftakt des Schlagzeugs, 8 sein Einsatz, 9 bis 12 die Schläge danach; 8, 10 und 12 bringen je ein neues Bild. */
-const AUFTAKTSCHLAG=[.73,2.89,5.06,6.14,7.17,7.69,9.34,10.17,10.70,11.22,11.77,12.29,12.81],AUFTAKTSOG=8.28,AUFTAKTZERFALL=13.87,AUFTAKTLANG=16;
+const LIEDTAKT=[.73,2.89,5.06,6.14,7.17,7.69,9.34,10.17,10.70,11.22,11.77,12.29,12.81],/* gilt für dieses Öffnen: nach der Aufnahme, die auf dem Gerät liegt, sonst wie LIEDTAKT */AUFTAKTSCHLAG=[...LIEDTAKT],AUFTAKTSOG=8.28,AUFTAKTZERFALL=13.87,AUFTAKTLANG=16;
 /* Lautstärke der Aufnahme über sechzehn Sekunden, 256 Werte von 0 bis z, jeder gemessen an seiner Umgebung: So leuchtet die Gitarre allein so hell wie später mit dem Schlagzeug. Kommt der Ton, wird sie an ihm neu gemessen. */
 const AUFTAKTHUELLE='00000000000awywwyzzyzyzyxja3322222111111111111izzywxvutuuuvlb54322211111111111111vzxzxyvvxxwwvm543mzxxzyxxzzxzvha47yywynb55vyyxvzzxtc74322212200000003776667666676sz5311110tsa31110pp4337777zvd86776ur5311100xp821111pp4315666zm966666xd421667fyi856777zc422777p';
 const auftaktPegel=w=>{const m=w.reduce((a,b)=>Math.max(a,b),1e-6);return w.map((v,i)=>{let u=m*.06;for(let k=Math.max(0,i-20);k<=i+20&&k<w.length;k++)u=Math.max(u,w[k]);return klemm(v/u*1.04)})};

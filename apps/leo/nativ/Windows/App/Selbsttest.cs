@@ -740,8 +740,16 @@ internal static class Selbsttest
         var ohne = (await js(hole)).Text;
         await Task.Run(() => Auftaktlied.Uebernimm(datei));
         var mit = (await js(hole)).Text;
-        await l.Huelle.Tu("auftakt.lied", Wert.O(("tun", "weg")));
-        Punkt("Gewähltes Auftaktlied kommt an und lässt sich entfernen", ohne == "keins" && mit == "da" && (await js(hole)).Text == "keins", $"{ohne}, {mit}");
+        Auftaktlied.Entferne();
+        Punkt("Das Auftaktlied kommt an, ohne Kopie ist es still", ohne == "keins" && mit == "da" && (await js(hole)).Text == "keins", $"{ohne}, {mit}");
+        // Der ganze Weg: eine Datei mit dem richtigen Namen im Musikordner, L.E.O. findet sie selbst.
+        if (Orte.Bekannt("Music") is { } musik && Directory.Exists(musik))
+        {
+            var da = Path.Combine(musik, "Probe - Back in Black.wav");
+            File.Copy(datei, da, true);
+            try { var s = await l.Huelle.Tu("auftakt.lied", Wert.O(("tun", "suchen"))); Punkt("Findet „Back in Black“ selbst und nimmt es", s["neu"].Ja == true && s["fest"].Ja == true && (await js(hole)).Text == "da", s.ToString()); }
+            finally { File.Delete(da); Auftaktlied.Entferne(); }
+        }
     }
 
     /// <summary>Bild der eigenen Seite, auf Schwarz gelegt, weil sie durchsichtig ist.</summary>

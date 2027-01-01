@@ -13,8 +13,8 @@ if(/[?&]hintergrund=\d/.test(location.search)){self.__wand=(()=>{
 
  /* Wer steht wo? Links der Kern, dann der Reihe nach. */
  const plan=()=>{const d=Math.abs(lies('wand',{}).dreh|0)%5;return VON===1?[{m:MOTIVE[d],v:0}]:Array.from({length:VON},(_,i)=>i?{m:MOTIVE[1+(i-1+Math.max(0,d-1))%4],v:(i-1)/4|0}:{m:'kern',v:0})};
- /* Die Schläge des Lieds in Sekunden, wie AUFTAKTSCHLAG im Auftakt der Seite. Danach ist alles so, wie es bleibt: W.s steht dann auf 99. */
- const SCHLAG=[.73,2.89,5.06,6.14,7.17,7.69,9.34,10.17,10.70,11.22,11.77,12.29,12.81],DAUER=15.3;
+ /* Die Schläge des Lieds in Sekunden, wie LIEDTAKT im Auftakt der Seite; was diese aus der Aufnahme liest, gilt auch hier. Danach ist alles so, wie es bleibt: W.s steht dann auf 99. */
+ const GRUND=[.73,2.89,5.06,6.14,7.17,7.69,9.34,10.17,10.70,11.22,11.77,12.29,12.81],TAKT=lies('liedtakt',0),SCHLAG=Array.isArray(TAKT)&&TAKT.length===13&&TAKT.every((x,i)=>Math.abs(x-GRUND[i])<.3)?TAKT:GRUND,DAUER=15.3;
  /* In der Pause des Lieds hält auch der Schreibtisch den Atem an: Er dunkelt ab und springt mit dem Schlagzeug wieder auf. */
  const pause=s=>{const x=s<9?klemm((s-8.28)/.55):1-klemm((s-10.66)/.12);return 1-.84*x*x*(3-2*x)};
  /* je Motiv: Höhe der Mitte, Breite des Stroms, Wellenhöhe, Helligkeit */

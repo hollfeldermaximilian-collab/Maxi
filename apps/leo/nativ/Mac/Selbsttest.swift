@@ -248,7 +248,7 @@ enum Selbsttest {
         punkt("Beim Öffnen fährt er hoch und räumt danach auf", da && weg, "\(da), \(weg)")
     }
 
-    /// Auf den Rechnern von GitHub ist „Bewegung reduzieren“ an, da zeigt der Auftakt nur kurz den Namen. Deshalb läuft er zum Schluss noch einmal ganz, wie auf einem gewöhnlichen Mac: Seite neu laden, drei Bilder, Dauer und gemalte Bilder zählen.
+    /// Auf den Rechnern von GitHub ist „Bewegung reduzieren“ an, da zeigt der Auftakt nur kurz ein stilles Bild. Deshalb läuft er zum Schluss noch einmal ganz, wie auf einem gewöhnlichen Mac: Seite neu laden, drei Bilder, Dauer und gemalte Bilder zählen.
     private static func auftaktGanz(_ l: Leitung, _ s: Seite, _ js: (String) async -> Any?) async {
         _ = await js("const e=document.getElementById('e-auftakt');if(!e.checked)e.click();await new Promise(r=>setTimeout(r,500))")
         l.fenster.zeige(.gross)
@@ -353,7 +353,7 @@ enum Selbsttest {
         return d as Data
     }
 
-    /// Auftaktlied: ohne geht es auch, übernommen kommt es bei der Seite an und lässt sich entziffern, entfernt ist es wieder weg. Als Lied dient die eben gerechnete Probe.
+    /// Auftaktlied: ohne geht es auch, übernommen kommt es bei der Seite an und lässt sich entziffern, ohne Kopie ist es wieder still. Als Lied dient die eben gerechnete Probe.
     private static func lied(_ l: Leitung, _ js: (String) async -> Any?) async {
         let hole = "const r=await fetch('klang/auftakt.mp3');if(!r.ok)return 'keins';const b=await new OfflineAudioContext(2,1,44100).decodeAudioData(await r.arrayBuffer());return b.duration>1?'da':'leer'"
         let ohne = await js(hole) as? String
@@ -362,10 +362,13 @@ enum Selbsttest {
         // Wie in der App abseits vom Hauptfaden: Ohne Lautsprecher antwortet das Tonsystem erst nach zwei Minuten.
         do { try await Task.detached(priority: .userInitiated) { try Auftaktlied.uebernimm(probe) }.value } catch { punkt("Auftaktlied übernehmen", false, LeoFehler.aus(error).satz) }
         let mit = await js(hole) as? String, stand = try? await l.ion.huelle.tu("auftakt.lied")
-        punkt("Gewähltes Auftaktlied kommt bei der Seite an", mit == "da" && stand?["eigenes"].alsJa == true, mit)
-        _ = try? await l.ion.huelle.tu("auftakt.lied", ["tun": "weg"])
+        punkt("Das Auftaktlied kommt bei der Seite an", mit == "da" && stand?["eigenes"].alsJa == true, mit)
+        Auftaktlied.entferne()
         let danach = await js(hole) as? String
-        punkt("und lässt sich wieder entfernen", danach == "keins", danach)
+        punkt("und ist ohne Kopie wieder still", danach == "keins", danach)
+        // Auf diesem Rechner liegt kein solches Lied: Die Suche muss schnell und ohne Nachfrage zurückkommen.
+        let los = Date(), such = try? await l.ion.huelle.tu("auftakt.lied", ["tun": "suchen"])
+        punkt("Sucht „Back in Black“ selbst und hält sich dabei nicht auf", such?["da"].alsJa == false && such?["neu"].alsJa == false && -los.timeIntervalSinceNow < 10, String(format: "%.1f s", -los.timeIntervalSinceNow))
     }
 
     private static func fehler(_ js: (String) async -> Any?) async {
