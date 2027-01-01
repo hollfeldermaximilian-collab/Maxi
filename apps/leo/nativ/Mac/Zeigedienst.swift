@@ -39,7 +39,7 @@ final class Zeigedienst {
     }
 
     private func sehen(_ a: Wert) async throws -> Wert {
-        guard CGPreflightScreenCaptureAccess() else { CGRequestScreenCaptureAccess(); throw LeoFehler.nichtErlaubt(Bildschirm.fehlt) }
+        try await Recht.brauchtBild()
         schlaf?.cancel()
         let p = try await Steuerdienst.nachVorn(), s = Bildschirm.schirm(p.processIdentifier), rahmen = s.map { Bildschirm.Rahmen($0.frame) }
         defer { rahmen?.weg() }

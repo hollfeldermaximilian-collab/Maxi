@@ -25,11 +25,11 @@ final class Steuerdienst {
     private var durchlaessig: [NSWindow] = []
     private lazy var hand = Hand({ [weak self] in try self?.wach() }, zeiger: { [weak self] in self?.zeiger }, tempo: { [weak self] in self?.tempo ?? .ausgewogen })
 
-    static let fehlt = "Bedienen darf ich andere Programme erst, wenn du es erlaubst: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort L.E.O. einschalten."
+    static let fehlt = Recht.bedienungSatz
 
     init(_ h: Huelle, _ f: Fenster?) {
         (huelle, eigenes) = (h, f)
-        h.biete("steuern.stand") { [self] _ in stand() }
+        h.biete("steuern.stand") { [self] _ in await stand() }
         h.biete("steuern.sehen") { [self] a in try await einzeln(neu: a["neu"].alsJa == true) { try await self.sehen(a) } }
         h.biete("steuern.tu") { [self] a in try await einzeln { try await self.tu(a) } }
         h.biete("steuern.vorab") { [self] a in await vorab(a) }
@@ -41,9 +41,9 @@ final class Steuerdienst {
         }
     }
 
-    private func stand() -> Wert {
-        let b = Bedienung.erlaubt, s = CGPreflightScreenCaptureAccess()
-        return .aus(["bedienung": .ja(b), "bildschirm": .ja(s), "laeuft": .ja(lauf?.laeuft(Date()) == true), "fehlt": !b ? .text(Self.fehlt) : !s ? .text(Bildschirm.fehlt) : nil])
+    private func stand() async -> Wert {
+        let b = Bedienung.erlaubt, r = await Recht.bildschirm(), s = r == .erlaubt
+        return .aus(["bedienung": .ja(b), "bildschirm": .ja(s), "laeuft": .ja(lauf?.laeuft(Date()) == true), "fehlt": !b ? .text(Self.fehlt) : !s ? .text(Recht.satz(r)) : nil])
     }
     private func einzeln(neu: Bool = false, _ f: () async throws -> Wert) async throws -> Wert {
         // Ein neuer Auftrag löst den alten ab. Dessen angefangener Schritt bricht erst ab, dann geht es los.
@@ -160,7 +160,7 @@ final class Steuerdienst {
     private func sehen(_ a: Wert) async throws -> Wert {
         let mitBild = a["bild"].alsJa ?? true
         guard Bedienung.erlaubt else { throw LeoFehler.nichtErlaubt(Self.fehlt) }
-        guard !mitBild || CGPreflightScreenCaptureAccess() else { throw LeoFehler.nichtErlaubt(Bildschirm.fehlt) }
+        if mitBild { try await Recht.brauchtBild() }
         if a["neu"].alsJa == true { try await beginne() } else {
             guard lauf != nil else { throw LeoFehler("abgebrochen", "Die Übernahme ist beendet.") }
             try lauf?.weiter(a.feld("sitzung"), Date(), tut: false)

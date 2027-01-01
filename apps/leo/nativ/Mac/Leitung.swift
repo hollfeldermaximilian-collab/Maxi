@@ -30,7 +30,8 @@ final class Leitung: NSObject, NSApplicationDelegate {
         kuerzel = Kuerzel()
         let spiele = Spieldienst(h)
         Druckdienst.biete(h)
-        dienste = [Bildschirm(h, ion.freigaben), Programmdienst(h), Bediendienst(h, ordner), Anordnungsdienst(h), Auswahldienst(h), Ordnerdienst(h), Projektdienst(h, ordner), Arbeitsdienst(h), Steuerdienst(h, fenster), Zeigedienst(h), Postdienst(h), Musikdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h), spiele, Leistungsdienst(h, spiele), Spielstanddienst(h, spiele)]
+        Recht.biete(h)
+        dienste = [Bildschirm(h, ion.freigaben), Programmdienst(h), Bediendienst(h, ordner), Anordnungsdienst(h), Auswahldienst(h), Ordnerdienst(h), Projektdienst(h, ordner), Werkdienst(h, ordner), Arbeitsdienst(h), Steuerdienst(h, fenster), Zeigedienst(h), Postdienst(h), Musikdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h), spiele, Leistungsdienst(h, spiele), Spielstanddienst(h, spiele)]
         #if PRUEFUNG
         Selbsttest.sperre(h)
         #endif

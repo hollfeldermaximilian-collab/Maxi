@@ -115,7 +115,7 @@ final class Graubild {
     /// `nil`, wenn Leo den Bildschirm nicht sehen darf.
     /// - Parameter r: von oben links gezählt
     init?(_ s: NSScreen?, _ r: CGRect) async {
-        guard CGPreflightScreenCaptureAccess(), r.width > 8, r.height > 8, let f = await Bildschirm.filter(s) else { return nil }
+        guard Recht.siehtSchon, r.width > 8, r.height > 8, let f = await Bildschirm.filter(s) else { return nil }
         filter = f
         let schirm = Auge.flaeche(s)
         k.sourceRect = CGRect(x: r.minX - schirm.minX, y: r.minY - schirm.minY, width: r.width, height: r.height)
