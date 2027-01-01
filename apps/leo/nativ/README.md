@@ -50,6 +50,10 @@ Das ist je Fassung einmal nötig. Auch nach Mikrofon, Bildschirm und Bedienungsh
 
 **Auf „Hey Leo“** erscheint das Hologramm in einer Ecke, auf dem Schirm mit dem Mauszeiger, und verschwindet nach dem Gespräch wieder. Vorgabe ist unten rechts; ändern lässt es sich in den Einstellungen oder durch Verschieben. War das große Fenster schon vorn, bleibt es.
 
+**Startet der Mac**, wird nach der Anmeldung jeder Bildschirm schwarz, und L.E.O. fährt darin hoch. Danach gleitet das Bild weg, und er steht im großen Fenster. Esc oder ein Klick überspringt; hängt etwas, verschwindet es nach wenigen Sekunden von selbst. „Startbild aus“ schaltet es ab. Apples Startbild mit dem Logo und die Kennworteingabe davor kann kein Programm ersetzen.
+
+**Lebendiger Hintergrund:** Hinter den Symbolen läuft auf dem linken Bildschirm L.E.O. selbst, auf jedem weiteren ein eigenes Motiv, dazu Uhr, Wetter, Termine, Prozessor, Speicher, Netz und Musik. Er ist von Anfang an da, „Hintergrund aus“, der Schalter in den Einstellungen oder die Menüleiste beenden ihn. Ihr eigenes Hintergrundbild bleibt unverändert darunter. Anklickbar sind dort nur die Knöpfe der Musik, alles andere gehört wie immer dem Schreibtisch. Verdeckt, gesperrt oder im Stromsparmodus hält er an, auf Akku zeichnet er halb so oft.
+
 **Programme und Dateien**, nur auf Befehl: „Öffne Safari“, „Schließ Safari“, „Safari nach links“, „Was ist in der Zwischenablage?“, „Räum die Downloads auf“. Beim Ordnen zeigt L.E.O. erst, was wohin käme, und wartet auf ein Ja. „Mach das rückgängig“ legt die Dateien zurück; geht das bei einer nicht, sagt L.E.O. es. L.E.O. löscht nie; höchstens legt es etwas nach einem Ja in den Papierkorb.
 
 **Bildschirm bedienen**, nur auf Befehl: „Übernimm meinen Bildschirm und öffne Bluetooth“, „Klick auf Anmelden“, „Scroll runter“, „Tipp da rein: …“, „Füll das Formular aus“, „Mach das für mich“. Solange L.E.O. bedient, leuchtet ein Rahmen um den Bildschirm, ein Lichtpunkt zeigt, wohin er greift, und die kleine Form liegt als Leiste oben. Sie lässt sich in beide oberen Ecken ziehen.
@@ -90,4 +94,5 @@ Prüfungen bei jedem Push: Logik unter Linux, die App auf einem Mac von GitHub, 
 
 - Erscheinen über einem Programm im Vollbild, Fenster anordnen und Dateien ordnen mit den echten Freigaben.
 - den Bildschirm bedienen, also echte Klicks und Tasten in fremden Programmen, die Liste der Elemente, das Anhalten durch Maus und Esc, der Rahmen, der Lichtpunkt, das Zeigen und mehrere Bildschirme. Geprüft ist nur die Logik dahinter.
+- das Startbild nach einer echten Anmeldung, der Hintergrund auf mehreren Bildschirmen, beim Wechsel der Spaces, nach dem Ruhezustand und neben Widgets.
 - echte Anrufe und Nachrichten, das Mikrofon im Raum.

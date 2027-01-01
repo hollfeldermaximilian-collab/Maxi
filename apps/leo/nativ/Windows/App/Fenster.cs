@@ -116,6 +116,8 @@ internal sealed class Fenster : IDisposable
 
     private readonly Huelle huelle;
     private readonly Seite seite;
+    /// <summary>Solange der PC startet, läuft die Seite dort. Danach gehört sie diesen Fenstern.</summary>
+    private Startbild? start;
     private readonly System.Windows.Forms.Timer uhr = new() { Interval = 500 }, gleiten = new() { Interval = 15 };
     private readonly EventHandler schirme;
     public Kleinfenster Klein { get; } = new();
@@ -143,7 +145,7 @@ internal sealed class Fenster : IDisposable
     /// <summary>Hält im großen Fenster das letzte Bild, solange die Seite zu Besuch ist.</summary>
     private PictureBox? standbild;
 
-    public Fenster(Huelle h, Seite s, Gestalt f)
+    public Fenster(Huelle h, Seite s, Gestalt f, Startbild? b = null)
     {
         (huelle, seite, Form) = (h, s, f);
         Versteckt = f == Gestalt.Klein && !Bleibt;
@@ -166,9 +168,29 @@ internal sealed class Fenster : IDisposable
             // Erst wenn die Sprechblase verblasst ist, gehen Klicks dort wieder durch.
             if (liest) Klickflaeche(); else _ = Spaeter(420, () => { if (!liest) Klickflaeche(); });
         };
-        s.BeiLeben = () => { if (Form == Gestalt.Klein) { h.Melde("fenster.form", Wert.O(("form", "klein"))); SageLage(); } };
+        s.BeiLeben = () => { start?.Lebenszeichen(); if (Form == Gestalt.Klein) { h.Melde("fenster.form", Wert.O(("form", "klein"))); SageLage(); } };
         _ = Klein.Handle;
+        if (b is { Laeuft: true }) Nimm(b); else Wechsle();
+    }
+    /// <summary>Die Seite läuft im Startbild, bis es geht.</summary>
+    public void Nimm(Startbild b)
+    {
+        (start, Form, Versteckt) = (b, Gestalt.Gross, false);
+        EndeBesuch();
+        Klein.Hide();
+        Gross.Hide();
+        b.Uebergib = Uebernimm;
+        b.Nimm(seite);
+    }
+    /// <summary>Das Startbild geht, die Seite zieht hierher um.</summary>
+    private void Uebernimm(Gestalt f)
+    {
+        start = null;
+        Form = f;
+        Versteckt = f == Gestalt.Klein && !Bleibt;
+        if (f == Gestalt.Klein) huelle.Melde("fenster.form", Wert.O(("form", "klein"))); else Gross.NachLinks();
         Wechsle();
+        BeiWechsel();
     }
     /// <summary>Was die Seite dazu fragen kann. Meldet sich an, bevor es die Seite gibt, denn dann steht fest, was sie anbietet.</summary>
     public static void Biete(Huelle h, Func<Fenster?> f)
@@ -195,6 +217,7 @@ internal sealed class Fenster : IDisposable
 
     private void Zieh(bool zwei)
     {
+        if (start is not null) return;
         var f = Form == Gestalt.Klein ? (Form)Klein : Gross;
         if (zwei) { if (f == Gross) Gross.WindowState = Gross.WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; return; }
         Win32.ReleaseCapture();
@@ -207,6 +230,7 @@ internal sealed class Fenster : IDisposable
     /// <summary>„Hey Leo“, Tastenkürzel oder Infobereich. Ist die Seite schon vor Augen, bleibt alles, wie es ist.</summary>
     public void Rufe()
     {
+        if (start is not null) return;
         var s = Schirm.Links();
         if (besuch is { } b)
         {
@@ -227,6 +251,7 @@ internal sealed class Fenster : IDisposable
 
     private void Arbeite(bool an)
     {
+        start?.Schluss(Gestalt.Gross, true);
         if (!an) { if (besuch is { Arbeit: true, Geht: false }) Geh(); return; }
         // Auch wenn er auf einem anderen Bildschirm arbeitet, bleibt er links. Dort sieht man nur seinen Zeiger.
         var s = Schirm.Links();
@@ -310,6 +335,7 @@ internal sealed class Fenster : IDisposable
     /// <summary>Von der App aus: Infobereich, Schließknopf, zweiter Start. Die Seite erfährt es und zeichnet sich passend.</summary>
     public void Zeige(Gestalt f)
     {
+        if (start is { } b) { b.Schluss(f); return; }
         var neu = f != Form;
         // Wer nur zu Besuch in der Ecke war, macht nichts auf: Dann läuft das Gespräch schon.
         var auf = f == Gestalt.Gross && besuch is null && (neu || !Gross.Visible);
@@ -338,12 +364,13 @@ internal sealed class Fenster : IDisposable
     private void MerkeBleibt(bool b) { Bleibt = b; Orte.Merker.Setze("klein.bleibt", b); }
 
     /// <summary>Sieht der Nutzer die Seite gerade wirklich?</summary>
-    public bool WirdGesehen => Form == Gestalt.Gross && Gross.Visible && Gross.WindowState != FormWindowState.Minimized && Win32.GetForegroundWindow() == Gross.Handle;
+    public bool WirdGesehen => start is not null || Form == Gestalt.Gross && Gross.Visible && Gross.WindowState != FormWindowState.Minimized && Win32.GetForegroundWindow() == Gross.Handle;
 
     /// <summary>Die Seite bittet um eine Form: ein Knopf darin, „mach dich groß“, oder etwas, das nur im großen Fenster Platz hat.</summary>
     private void Bitte(Gestalt f, bool b)
     {
         breit = f == Gestalt.Klein && b;
+        if (start is { } sb) { if (f == Gestalt.Klein) { MerkeBleibt(true); sb.Schluss(f); } return; }
         if (f == Form)
         {
             // Zu Besuch ist das Fenster von Anfang an groß genug.

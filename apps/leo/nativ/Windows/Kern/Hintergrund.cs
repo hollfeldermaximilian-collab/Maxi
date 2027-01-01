@@ -73,6 +73,23 @@ public sealed class Wandruhe
     }
 }
 
+/// <summary>Wie lange das schwarze Startbild stehen darf. Hängt etwas, geht es von selbst: Den PC versperrt es nie.</summary>
+public sealed class Startuhr(DateTime beginn)
+{
+    public const double Laden = 8, Warten = 6, Spielen = 26, Hoechstens = 36;
+    private DateTime? lebt, spielt;
+    /// <summary>Die Seite hat sich gemeldet.</summary>
+    public void Lebenszeichen(DateTime t) => lebt ??= t;
+    /// <summary>Das Intro läuft.</summary>
+    public void Intro(DateTime t) { lebt ??= t; spielt ??= t; }
+    /// <summary>Warum es jetzt weg muss, <c>null</c>, solange alles seinen Gang geht.</summary>
+    public string? Schluss(DateTime t) =>
+        (t - beginn).TotalSeconds > Hoechstens ? "Es dauert insgesamt zu lange." :
+        spielt is { } s ? (t - s).TotalSeconds > Spielen ? "Das Intro kommt nicht zum Ende." : null :
+        lebt is { } l ? (t - l).TotalSeconds > Warten ? "Das Intro beginnt nicht." : null :
+        (t - beginn).TotalSeconds > Laden ? "Die Seite lädt nicht." : null;
+}
+
 /// <summary>Was ein Fenster beim Schlafen verpasst: je Art nur der letzte Stand. Zur selben Art gehören Nachrichten mit denselben Feldern und demselben <c>art</c>.</summary>
 public sealed class Verpasst
 {

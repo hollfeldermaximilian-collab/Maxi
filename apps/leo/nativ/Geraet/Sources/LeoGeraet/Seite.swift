@@ -15,6 +15,9 @@ public final class Seite: NSObject {
     /// Öffnet eine Adresse außerhalb der App.
     public var oeffne: (URL) -> Void = { _ in }
     public var beiLeben: () -> Void = {}
+    /// Die Seite ist abgestürzt. Ohne Angabe lädt sie gleich neu.
+    public var beiAbsturz: (() -> Void)?
+    private let adresse: URL
     private var kameraBis = Date.distantPast
 
     static let start = URL(string: "ion://localhost/index.html")!
@@ -22,19 +25,21 @@ public final class Seite: NSObject {
     /// - Parameters:
     ///   - ordner: enthält `index.html`
     ///   - zusatz: weiteres Skript vor der Seite, für den Selbsttest
-    public init(_ huelle: Huelle, ordner: URL, zusatz: String = "") {
+    ///   - frage: macht sie zum Hintergrund eines Bildschirms. Dann bekommt sie weder Kamera noch Ton und rechnet keine Bilder um.
+    public init(_ huelle: Huelle, ordner: URL, zusatz: String = "", frage: String = "") {
         self.huelle = huelle
+        adresse = URL(string: "index.html" + frage, relativeTo: Self.start)?.absoluteURL ?? Self.start
         lader = Lader(ordner)
         let k = WKWebViewConfiguration()
         k.setURLSchemeHandler(lader, forURLScheme: "ion")
-        k.mediaTypesRequiringUserActionForPlayback = []
+        k.mediaTypesRequiringUserActionForPlayback = frage.isEmpty ? [] : .all
         k.preferences.inactiveSchedulingPolicy = .none
         k.suppressesIncrementalRendering = true
         ansicht = LeoWebView(frame: CGRect(x: 0, y: 0, width: 420, height: 760), configuration: k)
         super.init()
         // Vor der Brücke: Sie sagt der Seite, was es hier gibt.
-        for (was, teile) in Lader.arbeiter where teile.allSatisfy({ FileManager.default.fileExists(atPath: ordner.appending(path: was + "/" + $0).path) }) { huelle.biete(was) { _ in ["da": true] } }
-        huelle.biete("kamera") { [weak self] _ in self?.kameraBis = .now + 10; return [:] }
+        for (was, teile) in Lader.arbeiter where frage.isEmpty && teile.allSatisfy({ FileManager.default.fileExists(atPath: ordner.appending(path: was + "/" + $0).path) }) { huelle.biete(was) { _ in ["da": true] } }
+        if frage.isEmpty { huelle.biete("kamera") { [weak self] _ in self?.kameraBis = .now + 10; return [:] } }
         k.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "ion")
         k.userContentController.addUserScript(WKUserScript(source: bruecke() + zusatz, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         ansicht.navigationDelegate = self
@@ -49,7 +54,7 @@ public final class Seite: NSObject {
         huelle.hoere { [weak self] n, d in self?.schicke(n, d) }
     }
 
-    public func lade() { lebt = false; ansicht.load(URLRequest(url: Self.start)) }
+    public func lade() { lebt = false; ansicht.load(URLRequest(url: adresse)) }
 
     /// Steht vor der Seite. Fehler kommen als `code|Satz`, die Seite macht daraus ihren Fehler.
     private func bruecke() -> String {
@@ -124,7 +129,7 @@ extension Seite: WKNavigationDelegate, WKUIDelegate {
 
     public func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
         protokoll.error("Die Seite wurde beendet und lädt neu.")
-        lade()
+        if let b = beiAbsturz { lebt = false; b() } else { lade() }
     }
 
     /// Das Mikrofon läuft nativ. Die Kamera bekommt die Seite nur, wenn sie eben auf Zuruf darum gebeten hat, und nur für dieses eine Mal; beim ersten Mal fragt macOS selbst.
