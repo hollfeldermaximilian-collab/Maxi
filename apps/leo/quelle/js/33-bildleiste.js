@@ -33,19 +33,19 @@ const BILDLEISTE=(()=>{
  function weg(){const A=L;L=null;if(!A)return;A.c.abort();A.e?.remove();setTimeout(()=>A.da.forEach(v=>v.blob&&URL.revokeObjectURL(v.src)),900)}
  const gilt=A=>L===A&&(A.fuer?FUEHRUNG.jetzt===A.fuer:zug===A.zug)&&!ding();
  /* Steht das Feld schon, kommen die Bilder darunter; sonst bekommen sie ein eigenes. */
- function haenge(A){if(!A.e)A.e=el('div',{class:'bl'});if(A.e.isConnected)return true;if(WK.zu===zug)return false;const r=SEITE.karten.heute.e.querySelector('.rolle');if(WK.art&&WK.zug===zug&&r&&passt(A,WK.art,SEITE.karten.heute.name)){r.append(A.e);return true}return!WK.art&&seitenZeig('bilder',wkKarte(A.titel,null))}
+ function haenge(A){if(A.e.isConnected)return true;if(WK.zu===zug)return false;const r=SEITE.karten.heute.e.querySelector('.rolle');if(WK.art&&WK.zug===zug&&r&&passt(A,WK.art,SEITE.karten.heute.name)){r.append(A.e);return true}return!WK.art&&seitenZeig('bilder',wkKarte(A.titel,null))}
  const passt=(A,art,titel)=>art!=='wetter'&&art!=='zahlen'&&(!A.fuer||art==='bilder'||art==='sache'&&titel===A.titel);
  const teil=(art,titel)=>L?.e&&gilt(L)&&passt(L,art,titel)?L.e:null;
 
  /* name: wie der Artikel heißt. fuer: die Vorstellung, zu der es gehört. ort: [Name, Breite, Länge], wenn in der Mitte noch keine Karte steht */
- function los(name,{fuer=null,ort=null,titel=''}={}){name=kurz(name,80);if(!name||!darf()||BILDER.hilf.HEIKEL.test(name)||BILDER.hilf.privat(name)||L&&L.zug===zug&&L.name===name)return false;
+ function los(name,{fuer=null,ort=null,titel=''}={}){name=kurz(name,80);if(!name||!darf()||BILDER.hilf.HEIKEL.test(name)||BILDER.hilf.privat(name)||L&&L.zug===zug&&(L.name===name||!fuer&&!L.fuer&&L.da.length))return false;
   if(ort&&!ding()&&!HOLO.baut)BILDER.hilf.landMitte(ort[0],[ort[1],ort[2]]);if(ding()||HOLO.baut&&!fuer)return false;weg();const A=L={name,titel:titel||gross(name),zug,fuer,c:new AbortController,da:[],e:null,seit:Date.now()};A.fertig=hole(A).catch(e=>{if(!A.c.signal.aborted)console.info('Bildleiste: '+e.message)});return true}
  async function hole(A){const sig=A.c.signal,H=BILDER.hilf.HEIKEL,K=(await finde(A.name,sig)).filter((v,i,a)=>/^https:\/\//.test(v.seite||'')&&!H.test(`${v.name} ${v.text||''}`)&&a.findIndex(w=>w.seite===v.seite)===i).slice(0,30);if(!gilt(A)||!K.length)return;
-  const W=await waehle(A.name,K,sig);for(const v of W){if(A.da.length>=ZAHL||!gilt(A))break;const i=await laedt(v,sig);if(!i)continue;if(!gilt(A))break;const f=figur(v,i);if(!haenge(A))break;A.e.append(f);A.da.push(v)}
+  const W=await waehle(A.name,K,sig);for(const v of W){if(A.da.length>=ZAHL||!gilt(A))break;const i=await laedt(v,sig);if(!i)continue;if(!gilt(A))break;/* hat der Nutzer das Feld geschlossen, bleibt es zu */if(WK.zu===zug)return weg();A.e??=el('div',{class:'bl'});A.e.append(figur(v,i));A.da.push(v);/* wechselt das Feld gerade, hängt takt() sie gleich danach auf */haenge(A)}
   if(A.da.length)notiere('Bilder mit Quelle: '+A.titel,'Bilder',`${A.da.length} gezeigt`)}
 
  /* ---- Von selbst ---- fragt jemand nach einem Land oder Ort und steht dessen Karte da, kommen die Bilder ohne Zutun */
- function takt(){if(L&&(L.fuer?FUEHRUNG.jetzt!==L.fuer&&zug!==L.zug:zug!==L.zug)||L&&ding())weg();if(!zug)return;if(Z.zug!==zug)Z={zug,ab:Date.now()};if(Z.los||Date.now()-Z.ab>25e3||L||!darf())return;const G=BILDER.G,T=G.zug===zug&&G.wissen?G.thema:null;if(!T||T.fragt||FUEHRUNG.jetzt||!/^(?:land|ort|name)$/.test(T.art)||!HOLO.jetzt?.karte)return;Z.los=true;los(T.art==='land'?T.land.name:T.name)}
+ function takt(){if(L&&(L.fuer?FUEHRUNG.jetzt!==L.fuer&&zug!==L.zug:zug!==L.zug)||L&&ding())weg();if(L?.da.length&&!L.e.isConnected&&gilt(L))haenge(L);if(!zug)return;if(Z.zug!==zug)Z={zug,ab:Date.now()};if(Z.los||Date.now()-Z.ab>25e3||L||!darf())return;const G=BILDER.G,T=G.zug===zug&&G.wissen?G.thema:null;if(!T||T.fragt||FUEHRUNG.jetzt||!/^(?:land|ort|name)$/.test(T.art)||!HOLO.jetzt?.karte)return;Z.los=true;los(T.art==='land'?T.land.name:T.name)}
  beimStart(()=>setInterval(takt,250));
  const lage=()=>L?.da.length&&L.e?.isConnected?` Rechts hängen ${L.da.length} echte Aufnahmen zu „${L.titel}“: ${L.da.map((v,i)=>`${i+1}. ${v.satz} (${v.quelle})`).join('; ')}.`:'';
  return{los,weg,teil,lage,get jetzt(){return L}}})();
