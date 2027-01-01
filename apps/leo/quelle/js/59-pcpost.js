@@ -4,7 +4,7 @@ function postPcZeile(){return{id:'mail',name:'Postfach',stand:postPc?'app':'anme
 if(PCPOST){
  const ist=d=>{postPcIst(d?.adresse);post={liste:[],zeit:0};zeigSysteme()};
  huelle.tu('mail.stand').then(ist,()=>{});beimStart(()=>huelle.an('mail.neu',ist));
- const verbinde=()=>({text:'Ich öffne das Fenster dafür. Trag Adresse und Kennwort bitte nur dort ein, nicht hier im Gespräch.',nach:async()=>{
+ const verbinde=()=>({text:`Ich öffne das Fenster dafür. ${ds('Tragen Sie','Trag')} Adresse und Kennwort bitte nur dort ein, nicht hier im Gespräch.`,nach:async()=>{
   try{const r=await huelle.tu('mail.verbinden');ist(r);notiere('Postfach verbunden','E-Mail','erledigt');
    const n=(await postLesen({ungelesen:true,anzahl:30}).catch(()=>null))?.length;
    return`Das Postfach ${r.adresse} ist verbunden.${n==null?'':n?` ${n===1?'Eine ungelesene Mail wartet':n>29?'Mindestens dreißig ungelesene Mails warten':`${gross(sagZahl(n))} ungelesene Mails warten`}.`:' Ungelesen ist dort nichts.'}`}
@@ -14,6 +14,6 @@ if(PCPOST){
   P=`(?:(?:(?:${A}|google|apple|privat\\p{L}*|beruflich\\p{L}*)[- ]?)?(?:postfach|posteingang|(?:e-?)?mails?(?:[- ]?(?:konto|adresse|account|postfach))?)|${A}(?:[- ](?:konto|adresse|account))?)`;
  zuerst(new RegExp(`^${V}(?:(?:verbinde?|kopple?|binde?|richte?|füge?|schließe?) (?:dich |leo )?(?:bitte )?${M}${P}(?: (?:an|ein|hinzu|dazu|mit dir|mit leo|bitte))*|${M}${P} (?:verbinden|koppeln|anbinden|hinzufügen|einrichten|anschließen))$`,'iu'),()=>postPc?`Das Postfach ${postPc} ist schon verbunden. Für ein anderes sag zuerst „Trenne mein Postfach“.`:verbinde());
  zuerst(new RegExp(`^${V}(?:(?:trenne?|entkopple?|entferne?|melde?) (?:bitte )?(?:mich (?:von|aus) )?(?:die verbindung zu[mr]? )?${M}${P}(?: wieder| ab)*|${M}${P} (?:trennen|entfernen|abmelden))$`,'iu'),trenne);
- zuerst(/^(?:welches (?:postfach|mail-?konto|e-?mail-?konto) (?:ist (?:gerade )?verbunden|liest du(?: mit)?|kennst du|hast du)|(?:ist|hast du) (?:mein|ein) postfach (?:schon )?(?:verbunden)?)$/iu,()=>postPc?`Verbunden ist ${postPc}.`:'Noch keines. Sag „Verbinde mein Postfach“, dann lese ich deine Mails auf Zuruf.');
+ zuerst(/^(?:welches (?:postfach|mail-?konto|e-?mail-?konto) (?:ist (?:gerade )?verbunden|liest du(?: mit)?|kennst du|hast du)|(?:ist|hast du) (?:mein|ein) postfach (?:schon )?(?:verbunden)?)$/iu,()=>postPc?`Verbunden ist ${postPc}.`:`Noch keines. ${ds('Sagen Sie','Sag')} „Verbinde mein Postfach“, dann lese ich ${ds('Ihre','deine')} Mails auf Zuruf.`);
  zuerst(/^(?:bitte )?(?:verbinde?|kopple?|richte?|binde?) (?:dich )?(?:bitte )?(?:mit |an )?(?:mein\p{L}* )?(?:outlook|hotmail|microsoft)(?:[- ](?:postfach|mails?|konto))?(?: (?:an|ein))?$|^(?:mein\p{L}* )?(?:outlook|hotmail)(?:[- ](?:postfach|mails?|konto))? (?:verbinden|einrichten)$/iu,()=>'Bei Outlook geht nur der Kalender: Microsoft lässt Programme nicht mehr mit Kennwort an die Mails. Gmail, GMX, WEB.DE, iCloud und die meisten anderen gehen.');
  beimStart(()=>SAGEN.splice(-1,0,['Postfach am PC',['Verbinde mein Postfach','Habe ich neue Mails?','Schreib eine Mail an …','Trenne mein Postfach']]))}

@@ -41,19 +41,15 @@ REGELN.unshift([/^(?:mache?|stelle?) (?:dich|das fenster) (?:bitte |mal |jetzt |
 
 /* ---- Eigene App: auf Zuruf da, danach wieder weg ---- Er erscheint in einer Ecke, über allem, was offen ist.
    Wann das Gespräch vorbei ist, weiß nur die Seite. Sie sagt es der Hülle bei jeder Änderung und als Lebenszeichen alle halbe Minute. */
-const APPLAGE={alt:'',zeit:0,offen:[],ecke:null,paket:null,lied:null},NURAPP2=was=>huelle?`${was} kann diese Fassung der App nicht.`:NURAPP(was);
+const APPLAGE={alt:'',zeit:0,offen:[],ecke:null,paket:null},NURAPP2=was=>huelle?`${was} kann diese Fassung der App nicht.`:NURAPP(was);
 function lageMelden(neu){const z=phase(),o={z,dabei:!!dabei(),wartet:'a'in B||!!dialog},k=JSON.stringify(o),n=Date.now();if(neu!==true&&k===APPLAGE.alt&&(z==='ruhe'||n-APPLAGE.zeit<3e4))return;if(z==='hoert'&&!APPLAGE.alt.includes('"hoert"'))offenHolen();APPLAGE.alt=k;APPLAGE.zeit=n;huelle.tu('fenster.lage',o).catch(()=>{})}
 const offenHolen=()=>{if(kannHuelle('programm.offen'))huelle.tu('programm.offen').then(l=>{APPLAGE.offen=l||[]}).catch(()=>{})};
-const appStand=()=>Promise.all([['ecke','fenster.ecke'],['paket','ohr.paket'],['lied','auftakt.lied']].map(async([k,n])=>{if(kannHuelle(n))APPLAGE[k]=await huelle.tu(n).catch(()=>null)})).then(fensterFeld);
+const appStand=()=>Promise.all([['ecke','fenster.ecke'],['paket','ohr.paket']].map(async([k,n])=>{if(kannHuelle(n))APPLAGE[k]=await huelle.tu(n).catch(()=>null)})).then(fensterFeld);
 const appStell=(k,n,a)=>huelle.tu(n,a).then(r=>{APPLAGE[k]=r;fensterFeld();return r});
-function appZeilen(knopf){const w=APPLAGE,L=[],aus=e=>toast(e.message),ecken=['unten rechts','unten links','oben links','oben rechts'];
- if(w.ecke)L.push(knopf('Auf „Hey L.E.O.“ erscheine ich',w.ecke.ecke,()=>appStell('ecke','fenster.ecke',{ecke:ecken[(ecken.indexOf(w.ecke.ecke)+1)%4]}).catch(aus)),knopf('Kleine Form immer zeigen',w.ecke.bleibt?'ein':'aus',()=>appStell('ecke','fenster.ecke',{bleibt:!w.ecke.bleibt}).catch(aus)));
+function appZeilen(knopf){const w=APPLAGE,L=[];
  /* Von selbst wird nichts geladen: erst die Zeile, dann ein eigenes Ja */
  if(/fehlt|laedt/.test(w.paket?.stand))L.push(knopf('Genauer zuhören',w.paket.stand==='laedt'?'lädt …':'Sprachpaket laden',()=>{if(w.paket.stand==='fehlt')toast('Dafür lädt dieses Gerät einmal ein Sprachpaket von Apple. Die Größe nennt Apple vorher nicht.','Laden',paketLaden,15e3)}));
- if(w.lied)L.push(knopf('Auftaktlied',w.lied.eigenes?'anderes wählen …':'wählen …',()=>liedStell('waehlen').then(toast,e=>e.code==='abgebrochen'?0:aus(e))),...(w.lied.eigenes?[knopf('Auftaktlied entfernen','',()=>liedStell('weg').then(toast,aus))]:[]));
- L.push(knopf(WIN?'Daten aus dem Browser':'Weitere Erlaubnisse',WIN?'mitnehmen …':'Kalender, Kontakte …',()=>einrichtung('mehr')));return L}
-/* Der Auftakt merkt sich sein Lied. Nach dem Wechsel soll er es neu holen. */
-const liedStell=tun=>appStell('lied','auftakt.lied',{tun}).then(r=>{if(typeof auftaktKlang==='function')auftaktKlang.neu?.();return r.eigenes?'Zum Hochfahren spiele ich ab jetzt '+ds('Ihr','dein')+' Lied.':r.da?'Es gilt wieder das beigelegte Lied.':'Das Lied ist weg. Ich fahre still hoch.'});
+ return L}
 function paketLaden(){APPLAGE.paket={stand:'laedt'};fensterFeld();return appStell('paket','ohr.paket',{laden:true}).then(r=>toast(r.stand==='da'?'Das Sprachpaket ist da. Ab jetzt höre ich genauer.':'Das Sprachpaket ist noch nicht da.'),e=>{APPLAGE.paket={stand:'fehlt'};fensterFeld();toast(e.message)})}
 beimStart(()=>{if(!huelle)return;
  if(kannHuelle('fenster.lage')){setInterval(lageMelden,250);huelle.an('fenster.besuch',()=>setTimeout(()=>lageMelden(true),1200))}

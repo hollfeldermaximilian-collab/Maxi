@@ -69,7 +69,7 @@ public final class Kalenderdienst {
     private func darf(fragen: Bool) async throws {
         // Gefragt wird nur, wenn der Nutzer gerade etwas eintragen will, nie beim stillen Nachsehen.
         if fragen { _ = await frage() }
-        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { throw LeoFehler.nichtErlaubt("Ich darf deinen Kalender noch nicht lesen.") }
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { throw LeoFehler.nichtErlaubt("Ich darf Ihren Kalender noch nicht lesen.") }
     }
 
     // MARK: Lesen
@@ -126,7 +126,7 @@ public final class Kalenderdienst {
         if tage != 0, let r = e.recurrenceRules?.first {
             let feste = [r.daysOfTheMonth, r.daysOfTheYear, r.weeksOfTheYear, r.setPositions].contains { $0?.isEmpty == false }
             let wochentage = r.daysOfTheWeek ?? []
-            guard !feste, wochentage.isEmpty || (r.frequency == .weekly && wochentage.count == 1) else { throw LeoFehler.fehler("Diese Serie folgt einer Regel mit mehreren oder festen Tagen. Die Uhrzeit kann ich ändern, den Tag musst du im Kalender selbst umstellen.") }
+            guard !feste, wochentage.isEmpty || (r.frequency == .weekly && wochentage.count == 1) else { throw LeoFehler.fehler("Diese Serie folgt einer Regel mit mehreren oder festen Tagen. Die Uhrzeit kann ich ändern, den Tag müssen Sie im Kalender selbst umstellen.") }
             if let t = wochentage.first, let neu = EKWeekday(rawValue: ((t.dayOfTheWeek.rawValue - 1 + tage) % 7 + 7) % 7 + 1) {
                 e.recurrenceRules = [EKRecurrenceRule(recurrenceWith: .weekly, interval: r.interval, daysOfTheWeek: [EKRecurrenceDayOfWeek(neu)], daysOfTheMonth: nil, monthsOfTheYear: r.monthsOfTheYear, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: r.recurrenceEnd)]
             }

@@ -64,7 +64,7 @@ internal static unsafe partial class Anzeige
     {
         var (fest, plus, einzeln) = (a["wert"].Zahl, a["plus"].Zahl, a["werte"].Elemente);
         var l = Durch((i, ist) => fest is { } w ? Grenze(w) : plus is { } p ? Grenze(ist + p) : i < einzeln.Count && einzeln[i].Zahl is { } e ? Grenze(e) : null);
-        if (l.Count == 0) throw LeoFehler.NichtDa("Deine Bildschirme lassen sich von hier aus nicht heller oder dunkler stellen. Bei vielen geht es, sobald im Menü am Gerät „DDC/CI“ eingeschaltet ist.");
+        if (l.Count == 0) throw LeoFehler.NichtDa("Ihre Bildschirme lassen sich von hier aus nicht heller oder dunkler stellen. Bei vielen geht es, sobald im Menü am Gerät „DDC/CI“ eingeschaltet ist.");
         return Wert.O(("werte", Wert.Liste(l.Select(x => (Wert)x.Jetzt))), ("vorher", Wert.Liste(l.Select(x => (Wert)x.Vorher))));
     });
 }

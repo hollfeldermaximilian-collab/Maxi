@@ -15,7 +15,7 @@ const BEFRISTET=(()=>{const{kurz}=DAUER,verfallen=liste('verfallen',()=>{}),TAG1
  /* „um eine Woche“ zählt ab der bisherigen Frist, nicht ab heute */
  const laenger=(v,t)=>{const l=dauerAus(String(t).replace(/^(?=(?:tag|woche|stunde|minute|monat)$)/i,'ein '));if(!l?.ms||String(l.rest||'').trim())return null;const z=Math.max(v.bis||0,Date.now())+l.ms;return/stund|minut/i.test(t)?z:ende(z)};
  const setzBis=(v,z)=>{const n=gedaechtnis.setze({...v,bis:z});if(zuletzt?.v?.id===v.id)zuletzt.v=n;return n};
- function merke(was,z){if(!z)return'Das liegt schon zurück. Nenn mir einen Tag, der noch kommt.';const r=merkeDir(was);if(typeof r!=='string')return r.text||r;const v=zuletzt?.v;if(!v?.id||zuletzt.liste!==gedaechtnis)return r;setzBis(v,z);return`Gemerkt bis ${sag(z)}. Danach vergesse ich es.`}
+ function merke(was,z){if(!z)return`Das liegt schon zurück. ${ds('Nennen Sie','Nenn')} mir einen Tag, der noch kommt.`;const r=merkeDir(was);if(typeof r!=='string')return r.text||r;const v=zuletzt?.v;if(!v?.id||zuletzt.liste!==gedaechtnis)return r;setzBis(v,z);return`Gemerkt bis ${sag(z)}. Danach vergesse ich es.`}
  /* ---- Aufräumen ---- */
  function raeume(){const j=Date.now();for(const v of[...gedaechtnis.items])if(v.bis&&v.bis<=j){gedaechtnis.loesche(v.id);verfallen.setze({text:v.text,bis:v.bis,zeit:v.zeit||j});notiere('Befristete Notiz','Gedächtnis','abgelaufen und gelöscht')}for(const v of[...verfallen.items])if(v.bis<j-14*TAG1)verfallen.loesche(v.id)}
  {const a=MERKEN.allesVergessen;MERKEN.allesVergessen=()=>{for(const v of[...verfallen.items])verfallen.loesche(v.id);return a()}}

@@ -95,5 +95,5 @@ function telEnde(stand,abschied){const T=telefonat;if(!T)return;telefonat=null;c
 /* „Ruf Papa an und sag ihm …“ geht auch gesprochen: vorstellen, ausrichten, Antwort mitnehmen */
 const telBotschaft=(k,a)=>telFrage({k,zweck:`ausrichten: ${a}`,satz:`${E.name} lässt Ihnen ausrichten, ich zitiere: ${/[.!?]$/.test(a)?a:a+'.'}`,botschaft:1,dauer:30,g:null,schriftlich:a});
 /* Niemand da: dann schreiben? Abgesagt: dann auch bei Ihnen streichen? Beides nur auf Ihr Ja. */
-function telDanach(T,stand,s){if(stand==='nicht erreicht'&&T.schriftlich&&!T.k.fest)return fragJa(`${s} Soll ich ${T.name} stattdessen schreiben?`,()=>nachrichtAn(T.k,T.schriftlich),'Gut, dann nicht.');
+function telDanach(T,stand,s){if(NACHRICHTEN_AN&&stand==='nicht erreicht'&&T.schriftlich&&!T.k.fest)return fragJa(`${s} Soll ich ${T.name} stattdessen schreiben?`,()=>nachrichtAn(T.k,T.schriftlich),'Gut, dann nicht.');
  if(stand==='erledigt'&&T.absage){const l=treffer(fristen.items.filter(f=>f.art==='Termin'),`${T.absage.replace(/termin/i,'')} ${T.name}`).filter(f=>faellig(f)>=tagNull());if(l.length===1)return fragJa(`${s} Soll ich „${l[0].name}“ auch bei ${ds('Ihnen','dir')} streichen?`,()=>{merkGeloescht(fristen,l[0]);fristen.loesche(l[0].id);return kalRaus(l[0],`„${l[0].name}“ ist gestrichen.`)},'Gut, der Eintrag bleibt.')}}

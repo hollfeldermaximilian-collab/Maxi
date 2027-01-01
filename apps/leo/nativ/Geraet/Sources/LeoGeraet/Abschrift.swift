@@ -10,7 +10,7 @@ enum Abschrift {
     private static var wartet: [Int: CheckedContinuation<String?, Never>] = [:], nr = 0
     /// Ein Stück dauert höchstens 40 Sekunden und rechnet weit schneller. Kommt so lange nichts, kommt nichts mehr.
     private static let geduld = Duration.seconds(45)
-    private static let stumm = LeoFehler.fehler("Die Spracherkennung von macOS antwortet gerade nicht. Versuch es in ein paar Minuten noch einmal.")
+    private static let stumm = LeoFehler.fehler("Die Spracherkennung von macOS antwortet gerade nicht. Versuchen Sie es in ein paar Minuten noch einmal.")
 
     static func melde(_ h: Huelle) {
         h.biete("ohr.abschrift") { a in
@@ -55,7 +55,7 @@ enum Abschrift {
     /// Die ältere Erkennung, nur wenn sie auf dem Gerät rechnet: Eine fremde Aufnahme geht nicht an Apple.
     private static func alt(_ ton: [Float], _ sprache: String) async throws -> String {
         guard let e = SFSpeechRecognizer(locale: Locale(identifier: sprache)), e.supportsOnDeviceRecognition, let p = Aufnahme.puffer(ton) else {
-            throw LeoFehler.nichtDa("Zum Abschreiben fehlt auf diesem Mac noch das Sprachpaket von Apple. In den Einstellungen unter „Genauer zuhören“ lädst du es, danach geht alles auf dem Gerät.")
+            throw LeoFehler.nichtDa("Zum Abschreiben fehlt auf diesem Mac noch das Sprachpaket von Apple. In den Einstellungen unter „Genauer zuhören“ laden Sie es, danach geht alles auf dem Gerät.")
         }
         let r = SFSpeechAudioBufferRecognitionRequest()
         r.requiresOnDeviceRecognition = true

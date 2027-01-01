@@ -34,9 +34,9 @@ internal sealed class Auswahldienst
         });
         h.Biete("datei.holen", async a =>
         {
-            if (!marken.TryGetValue(a.Pflicht("id", "welche Datei"), out var p) || (DateTime.UtcNow - gewaehlt).TotalMinutes > 10) throw LeoFehler.NichtDa("Diese Auswahl gilt nicht mehr. Bitte wähl die Datei noch einmal aus.");
+            if (!marken.TryGetValue(a.Pflicht("id", "welche Datei"), out var p) || (DateTime.UtcNow - gewaehlt).TotalMinutes > 10) throw LeoFehler.NichtDa("Diese Auswahl gilt nicht mehr. Bitte wählen Sie die Datei noch einmal aus.");
             if (Directory.Exists(p)) throw LeoFehler.NichtErlaubt("Das ist ein Ordner, keine Datei.");
-            if (!Dateiwerk.Erlaubt(p, Orte.Zuhause, Dateidienst.Eigene())) throw LeoFehler.NichtErlaubt("Lesen darf ich nur Dateien aus deinen eigenen Ordnern.");
+            if (!Dateiwerk.Erlaubt(p, Orte.Zuhause, Dateidienst.Eigene())) throw LeoFehler.NichtErlaubt("Lesen darf ich nur Dateien aus Ihren eigenen Ordnern.");
             var f = new FileInfo(p);
             if (!f.Exists) throw LeoFehler.NichtDa("Diese Datei gibt es nicht mehr.");
             if (f.Length > HoechstensLesen) throw LeoFehler.NichtErlaubt($"„{f.Name}“ ist größer als 40 MB. So große Dateien lese ich nicht am Stück.");
@@ -124,7 +124,7 @@ internal sealed class Auswahldienst
     {
         string[] l = a["ordner"].Wort is { } o ? [await Dateidienst.Ort(o, wo)] : [.. (a["pfade"].Elemente ?? []).Take(1000).Select(w => w.Text).OfType<string>().Select(Genau)];
         if (l.Length == 0) throw LeoFehler.Fehler("Es fehlt: welche Datei.");
-        if (l.Any(p => !Dateiwerk.Erlaubt(p, Orte.Zuhause, wo))) throw LeoFehler.NichtErlaubt("Das mache ich nur mit Dateien aus deinen eigenen Ordnern.");
+        if (l.Any(p => !Dateiwerk.Erlaubt(p, Orte.Zuhause, wo))) throw LeoFehler.NichtErlaubt("Das mache ich nur mit Dateien aus Ihren eigenen Ordnern.");
         return l;
     }
     private Wert Hingelegt(Dateiwerk.Ergebnis e)

@@ -137,7 +137,7 @@ public enum Spielstand {
             if let frei = (try? fm.attributesOfFileSystem(forPath: halb)[.systemFreeSize] as? NSNumber)?.doubleValue, frei < u.groesse + Double(200 << 20) { throw LeoFehler.fehler("Dafür ist auf dem Laufwerk zu wenig Platz.") }
             var n = 0, g = 0.0
             for (i, o) in orte.enumerated() { let k = try kopiere(o.pfad, "\(halb)/\(i + 1)"); n += k.zahl; g += k.groesse }
-            guard n == u.zahl, g == u.groesse else { throw LeoFehler.fehler("\(spiel) schreibt gerade an seinem Spielstand. Versuch es gleich noch einmal.") }
+            guard n == u.zahl, g == u.groesse else { throw LeoFehler.fehler("\(spiel) schreibt gerade an seinem Spielstand. Versuchen Sie es gleich noch einmal.") }
             let w: Wert = ["spiel": .text(spiel), "zeit": .zahl(zeit.timeIntervalSince1970), "zahl": .zahl(Double(n)), "groesse": .zahl(g), "von": .text(von), "orte": .liste(orte.map { ["pfad": .text($0.pfad), "wo": .text($0.wo)] })]
             try w.json().write(toFile: halb + "/" + zettel, atomically: true, encoding: .utf8)
             try fm.moveItem(atPath: halb, toPath: fertig)

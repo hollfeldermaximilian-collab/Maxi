@@ -133,7 +133,7 @@ internal sealed class Dateidienst
         if (ort is null && !gesagt.AsSpan().ContainsAny('\\', '/'))
         {
             var gefunden = await Nebenbei.Tu(() => Ordnerwahl.Finde(gesagt, Orte.Zuhause, wo));
-            if (gefunden.Count > 1) throw LeoFehler.NichtDa($"„{gesagt}“ gibt es mehrmals, in {string.Join(" und in ", gefunden.Take(4).Select(o => $"„{Path.GetFileName(Path.GetDirectoryName(o))}“"))}. Sag mir bitte den genauen Ort.");
+            if (gefunden.Count > 1) throw LeoFehler.NichtDa($"„{gesagt}“ gibt es mehrmals, in {string.Join(" und in ", gefunden.Take(4).Select(o => $"„{Path.GetFileName(Path.GetDirectoryName(o))}“"))}. Sagen Sie mir bitte den genauen Ort.");
             ort = gefunden.FirstOrDefault();
         }
         if (ort is null || !Directory.Exists(ort)) throw LeoFehler.NichtDa($"Den Ordner „{gesagt}“ finde ich nicht.");
@@ -144,7 +144,7 @@ internal sealed class Dateidienst
     internal static async Task<string> Ziel(string gesagt, string[] wo)
     {
         var o = await Ort(gesagt, wo);
-        return Ordnerwahl.Erlaubt(o, Orte.Zuhause, wo) ? o : throw LeoFehler.NichtErlaubt("Dorthin lege ich nichts, nur in deine eigenen Ordner.");
+        return Ordnerwahl.Erlaubt(o, Orte.Zuhause, wo) ? o : throw LeoFehler.NichtErlaubt("Dorthin lege ich nichts, nur in Ihre eigenen Ordner.");
     }
     internal static string[] Eigene() => [.. eigene.Select(Orte.Bekannt).OfType<string>()];
 
@@ -160,7 +160,7 @@ internal sealed class Dateidienst
             foreach (var q in pfade)
             {
                 if (!Ordnungswerk.Da(q)) throw LeoFehler.NichtDa("Diese Datei gibt es nicht mehr.");
-                if (!File.Exists(q) || !Ordnerwahl.Erlaubt(q, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("In den Papierkorb lege ich nur einzelne Dateien aus deinen eigenen Ordnern.");
+                if (!File.Exists(q) || !Ordnerwahl.Erlaubt(q, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("In den Papierkorb lege ich nur einzelne Dateien aus Ihren eigenen Ordnern.");
                 if (Korb(q) is null) throw LeoFehler.NichtErlaubt("Für dieses Laufwerk ist der Papierkorb abgeschaltet. Dann wäre die Datei endgültig weg, und das mache ich nicht.");
             }
             p = new(Path.GetDirectoryName(pfade[0])!, [.. pfade.Select(q => new Ordnen.Zug(q, ""))], new Dictionary<string, int>(), true);
@@ -174,7 +174,7 @@ internal sealed class Dateidienst
             foreach (var q in pfade)
             {
                 if (!Ordnungswerk.Da(q)) throw LeoFehler.NichtDa($"„{Path.GetFileName(q)}“ gibt es nicht mehr.");
-                if (!File.Exists(q) || !Ordnerwahl.Erlaubt(q, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Das mache ich nur mit einzelnen Dateien aus deinen eigenen Ordnern.");
+                if (!File.Exists(q) || !Ordnerwahl.Erlaubt(q, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Das mache ich nur mit einzelnen Dateien aus Ihren eigenen Ordnern.");
             }
             if (a["stamm"].Wort is { } stamm) p = await Nebenbei.Tu(() => Ordnungswerk.Nummeriere(pfade, stamm));
             else p = Ordnen.Verschiebe(pfade, Path.TrimEndingDirectorySeparator(await Ziel(a.Pflicht("ordner", "der neue Name oder ein Ordner"), wo)), Ordnungswerk.Da);
@@ -184,7 +184,7 @@ internal sealed class Dateidienst
             // Eine genannte Datei: neuer Name oder anderer Ordner.
             var q = Path.IsPathFullyQualified(roh) ? Path.GetFullPath(roh) : throw LeoFehler.Fehler("Es fehlt: welche Datei.");
             if (!Ordnungswerk.Da(q)) throw LeoFehler.NichtDa("Diese Datei gibt es nicht mehr.");
-            if (!File.Exists(q) || !Ordnerwahl.Erlaubt(q, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Das mache ich nur mit einzelnen Dateien aus deinen eigenen Ordnern.");
+            if (!File.Exists(q) || !Ordnerwahl.Erlaubt(q, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Das mache ich nur mit einzelnen Dateien aus Ihren eigenen Ordnern.");
             if (a["name"].Wort is { } neu) p = Ordnen.Umbenenne(q, neu, Ordnungswerk.Da);
             else
             {
@@ -197,7 +197,7 @@ internal sealed class Dateidienst
         {
             var gesagt = a.Pflicht("ordner", "welcher Ordner");
             var ort = await Ort(gesagt, wo);
-            if (!Ordnerwahl.Erlaubt(ort, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Dort räume ich nicht auf, nur in deinen eigenen Ordnern.");
+            if (!Ordnerwahl.Erlaubt(ort, Orte.Zuhause, wo)) throw LeoFehler.NichtErlaubt("Dort räume ich nicht auf, nur in Ihren eigenen Ordnern.");
             p = await Nebenbei.Tu(() => a["stamm"].Wort is { } name ? Ordnungswerk.Nummeriere(ort, name, Ordnen.Art(a["art"].Wort)) : Ordnungswerk.Plane(ort, a["nach"].Wort == "monat"));
         }
         foreach (var alt in plaene.Where(e => (DateTime.UtcNow - e.Value.Zeit).TotalMinutes > 10).Select(e => e.Key).ToList()) plaene.Remove(alt);

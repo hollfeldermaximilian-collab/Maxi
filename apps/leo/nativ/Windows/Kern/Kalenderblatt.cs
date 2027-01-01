@@ -28,7 +28,7 @@ public sealed partial class Kalenderblatt(HttpMessageHandler? transport = null)
         if (t.StartsWith("webcal://", StringComparison.OrdinalIgnoreCase)) t = "https://" + t[9..];
         if (t.Length > 2000 || !Uri.TryCreate(t, UriKind.Absolute, out var u) || u.Scheme != "https" || u.UserInfo.Length > 0 || !u.Host.Contains('.')) throw LeoFehler.Fehler("Das ist keine Kalenderadresse. Sie beginnt mit https:// oder webcal:// und endet meist auf .ics.");
         // Die gewöhnliche Ansicht des Kalenders im Browser ist keine Datei, die man lesen kann.
-        if (u.Host == "calendar.google.com" && !u.AbsolutePath.EndsWith(".ics", StringComparison.OrdinalIgnoreCase)) throw LeoFehler.Fehler("Das ist die Seite des Kalenders, nicht seine Adresse. Nimm in den Einstellungen des Kalenders die „Privatadresse im iCal-Format“, sie endet auf .ics.");
+        if (u.Host == "calendar.google.com" && !u.AbsolutePath.EndsWith(".ics", StringComparison.OrdinalIgnoreCase)) throw LeoFehler.Fehler("Das ist die Seite des Kalenders, nicht seine Adresse. Nehmen Sie in den Einstellungen des Kalenders die „Privatadresse im iCal-Format“, sie endet auf .ics.");
         return u;
     }
 

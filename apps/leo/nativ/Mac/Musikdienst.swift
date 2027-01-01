@@ -126,7 +126,7 @@ final class Musikdienst {
             // Erst Playlists, dann Titel, dann Künstler und Alben aus der eigenen Mediathek.
             let r = try await Skript.lauf(Self.mediathek, [was], fuer: "Musik", frist: 20)
             if r == "ja" { return }
-            throw LeoFehler.nichtDa("„\(was)“ ist nicht in deiner Mediathek.")
+            throw LeoFehler.nichtDa("„\(was)“ ist nicht in Ihrer Mediathek.")
         }
         guard let u = await Musiksuche.spotify(was) else {
             if let u = URL(string: "spotify:search:" + Adressen.kodiert(was)) { NSWorkspace.shared.open(u) }

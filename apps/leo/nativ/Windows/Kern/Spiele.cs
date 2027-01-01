@@ -199,7 +199,7 @@ public static partial class Spielfund
             var ort = m.Ziel is { Length: > 0 } z ? Verzeichnis(z) : "";
             var selbst = eigene.Contains(m.Kennung);
             if (!selbst && !Bekannt().IsMatch(string.Join(' ', Namenssuche.Woerter(m.Name))) && !(Eigen(ort) && erkannt.Any(e => Drin(ort, e)))) continue;
-            l.Add(new("app:" + m.Kennung, m.Name, selbst ? "Von dir" : "Startmenü", new Startweg.App(m.Kennung)) { Ordner = Eigen(ort) ? ort : "" });
+            l.Add(new("app:" + m.Kennung, m.Name, selbst ? "Von Ihnen" : "Startmenü", new Startweg.App(m.Kennung)) { Ordner = Eigen(ort) ? ort : "" });
         }
         return [.. l.DistinctBy(s => s.Id)];
     }
@@ -212,7 +212,7 @@ public static partial class Spielfund
         var da = new HashSet<string>();
         foreach (var s in alle)
         {
-            if (!da.Add(string.Concat(Namenssuche.Woerter(s.Name))) || s.Id.StartsWith("app:", StringComparison.Ordinal) && s.Quelle != "Von dir" && s.Ordner.Length > 0 && l.Any(x => x.Ordner.Length > 0 && Drin(x.Ordner, s.Ordner))) continue;
+            if (!da.Add(string.Concat(Namenssuche.Woerter(s.Name))) || s.Id.StartsWith("app:", StringComparison.Ordinal) && s.Quelle != "Von Ihnen" && s.Ordner.Length > 0 && l.Any(x => x.Ordner.Length > 0 && Drin(x.Ordner, s.Ordner))) continue;
             var z = gespielt?.Invoke(s);
             l.Add(z > (s.Zuletzt ?? DateTimeOffset.MinValue) ? s with { Zuletzt = z } : s);
         }

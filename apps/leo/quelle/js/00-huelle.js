@@ -6,7 +6,7 @@ const kannHuelle=n=>!!huelle?.kann.has(n),WIN=huelle?.art==='windows',RECHNER=WI
 
 /* In der eigenen App ersetzt dieser Teil self.claude, mit denselben Formen wie auf claude.ai. Der Netzverkehr läuft nativ, hier liegt nur
    die Schleife um Antwort und Werkzeuge. Schlüssel kommen nie in die Seite. Die Aufrufe dazu stehen in apps/leo/nativ/README.md.
-   einrichtung() öffnet die Einrichtung, einrichtung('verstand') nur einen Schritt davon. */
+   einrichtung() öffnet den geführten Start, einrichtung('verstand') die Anmeldung, einrichtung('bedienung') fragt nach dieser einen Erlaubnis. */
 const einrichtung=(()=>{if(!huelle)return async()=>{};
  const{tu}=huelle,mac=huelle.art==='mac',still=()=>{},fehler=(code,satz)=>Object.assign(Error(satz||code),code?{code}:{}),versuch=f=>{try{return f()}catch{}};
  const ABBRUCH=()=>fehler('cancelled','Abgebrochen');
@@ -107,71 +107,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
   permissions:async()=>({state:async()=>({state:kannHuelle('ohr.auf')?'granted':'unavailable'})})};
  self.claude={use:async n=>DIENSTE[n]?.()??null};
 
- /* Einrichtung: ein Schritt nach dem anderen, jede Freigabe einzeln und mit Grund. Alles lässt sich überspringen und später nachholen. */
- const STIL=`#einr{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:24px max(20px,env(safe-area-inset-left,0px)) calc(24px + env(safe-area-inset-bottom,0px));background:radial-gradient(120% 90% at 50% 40%,color-mix(in srgb,var(--bg) 82%,transparent),var(--bg));animation:einr-an .5s both;font-size:17px;outline:0}#einr.zu{animation:einr-an .35s reverse both}@keyframes einr-an{from{opacity:0}}
-#einr>div{width:min(100%,400px);padding:34px 28px 20px;border-radius:32px;text-align:center;background:var(--fenster,linear-gradient(168deg,#2a2a2e,#19191c 46%,#111113));box-shadow:var(--tiefe,0 24px 60px rgba(0,0,0,.5));animation:einr-karte .5s var(--k,ease) both}@keyframes einr-karte{from{opacity:0;transform:translateY(14px) scale(.985)}}
-#einr .z{width:64px;height:64px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;color:var(--akz);background:var(--f3,var(--f2));box-shadow:var(--kante,none)}#einr .z svg.i{width:28px;height:28px}
-#einr h2{margin:0 0 8px;font-size:24px;font-weight:600;letter-spacing:-.02em;text-wrap:balance}#einr p{margin:0 auto 22px;max-width:32ch;color:var(--matt);line-height:1.42;text-wrap:pretty}#einr .zahl{margin:0 0 20px;font-size:44px;font-weight:600;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:var(--ink)}
-#einr button{display:block;width:100%;min-height:50px;border-radius:25px;font-weight:600;transition:transform .3s var(--k,ease),opacity .3s}#einr button:active{transform:scale(.97)}#einr button+button{margin-top:10px}#einr .eins{color:#fff;background:linear-gradient(var(--blau1,#2b7bf2),var(--blau2,#1559cf))}#einr .zwei{background:var(--f3,var(--f2))}#einr .leise{min-height:44px;font-weight:400;color:var(--matt)}#einr button[disabled]{opacity:.55}
-#einr label{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:-6px 0 22px;padding:12px 16px;border-radius:18px;background:var(--f2);text-align:left;font-size:15px}#einr ol{display:flex;justify-content:center;gap:7px;margin:16px 0 0;padding:0;list-style:none}#einr li{width:6px;height:6px;border-radius:3px;background:var(--f3,var(--linie));transition:width .4s var(--k,ease),background .4s}#einr li.hier{width:18px;background:var(--akz)}
-@media(prefers-reduced-motion:reduce){#einr,#einr>div{animation:none}}`;
- let feld=null,punkte=[0,1],laeuft=null;
- /* Zeigt eine Karte und liefert, welche Taste gedrückt wurde. Eine Taste mit Arbeit wartet, bis sie getan ist. */
- const karte=({zeichen,titel,text,mitte,tasten})=>new Promise(r=>{
-  if(!feld){document.head.append(el('style',{text:STIL}));feld=el('div',{id:'einr',role:'dialog','aria-modal':'true','aria-labelledby':'einr-t',tabindex:'-1'});
-   /* Tasten bleiben hier: Eingabe nimmt die erste, Escape die letzte */
-   feld.addEventListener('keydown',e=>{e.stopPropagation();const k=feld.querySelectorAll('button');if(e.key==='Enter'&&e.target===feld)k[0].click();else if(e.key==='Escape')k[k.length-1].click()});document.body.append(feld)}
-  const K=tasten.map(([t,wert,tun],i)=>{const b=el('button',{type:'button',class:i&&i===tasten.length-1?'leise':i?'zwei':'eins',text:t});b.addEventListener('click',async()=>{if(!tun)return r(wert);K.forEach(k=>k.disabled=true);b.textContent='Einen Moment …';try{r(await tun()??wert)}catch(e){b.textContent=t;K.forEach(k=>k.disabled=false);p.textContent=e.message}});return b});
-  const p=el('p',{text,'aria-live':'polite'});feld.replaceChildren(el('div',{},el('div',{class:'z'},icon(zeichen)),el('h2',{id:'einr-t',text:titel}),p,mitte||null,...K,punkte[1]>1?el('ol',{'aria-hidden':'true'},...Array.from({length:punkte[1]},(_,i)=>el('li',{class:i===punkte[0]?'hier':''}))):null));feld.focus({preventScroll:true})});
- const schalter=(text,an,f)=>{const e=el('input',{type:'checkbox',role:'switch',checked:an});e.addEventListener('change',()=>f(e.checked));return el('label',{},text,e)};
- const zuKarte=()=>{const f=feld;feld=null;if(!f)return;f.classList.add('zu');setTimeout(()=>f.remove(),340)};
-
- const FREI={mikrofon:['mikro','Zuhören','Damit wir miteinander sprechen können. Ich reagiere nur auf „Hey L.E.O.“. Was sonst gesagt wird, bleibt auf dem Gerät und wird sofort verworfen.'],
-  mitteilungen:['glocke','Mitteilungen','Für Wecker, Timer und Fristen, auch wenn ich gerade nicht zu sehen bin.'],
-  kalender:['kalender','Kalender','Damit ich die Termine kenne und auf Zuruf neue eintrage.'],
-  kontakte:['akte','Kontakte','Damit „Ruf Mama an“ die richtige Nummer findet.'],
-  bildschirm:['bild','Bildschirm','Damit ich auf Zuruf hinsehe. Nie von selbst, und es ist jedes Mal zu sehen.'+(mac?' macOS verlangt danach einen Neustart von mir.':'')],
-  bedienung:['tastatur','Bedienungshilfe','Damit ich auf Zuruf Fenster anordne, klicke und tippe und eine WhatsApp nicht nur aufsetze, sondern auch abschicke. Von selbst rühre ich nichts an.'],
-  standort:['weg','Standort','Für das Wetter vor Ort, auf einen Kilometer gerundet. Ohne ihn nehme ich den eingetragenen Wohnort.']};
- async function freigeben(art){const[zeichen,titel,text]=FREI[art],spaeter=['Später',false];
-  const s=(await tu('freigabe.stand').catch(()=>({})))[art];if(!s||s==='erlaubt'||s==='fehlt')return s==='erlaubt';
-  const r=s==='abgelehnt'?'abgelehnt':await karte({zeichen,titel,text,tasten:[['Erlauben','',async()=>(await tu('freigabe.frage',{art})).stand],spaeter]});
-  if(r!=='abgelehnt')return r==='erlaubt';
-  return await karte({zeichen,titel,text:'Das ist in den Einstellungen des Geräts abgelehnt. Dort '+ds('können Sie','kannst du')+' es erlauben, dann geht es weiter.',tasten:[['Einstellungen öffnen',true,()=>tu('freigabe.oeffne',{art}).then(()=>true)],spaeter]})&&karte({zeichen,titel,text:'Sobald es erlaubt ist, bin ich so weit.',tasten:[['Weiter',true]]})}
-
- async function denken(immer){await holeStand();if(stand.bereit&&!immer)return;const da=stand.art==='claude-code';
-  const zeichen='kern',titel='Mit Claude verbinden',spaeter=['Später',''],schluessel=['API-Schlüssel eintragen','',()=>tu('verstand.einrichten',{art:'schluessel'}).then(()=>true)];
-  const text=da?`Claude Code ist auf diesem ${RECHNER} schon da. ${ds('Melden Sie sich','Melde dich')} einmal an, dann denke ich über ${ds('Ihr','dein')} eigenes Claude-Konto.`:`Ich denke mit Claude. Am einfachsten geht das über Claude Code mit ${ds('Ihrem','deinem')} eigenen Claude-Konto. Es ist auf diesem ${RECHNER} noch nicht installiert.`;
-  const r=await karte({zeichen,titel,text,tasten:[da?['Anmelden','',()=>tu('verstand.einrichten',{art:'claude-code'}).then(()=>true)]:['Claude Code holen','holen'],schluessel,spaeter]});
-  if(r==='holen'){tu('adresse.oeffnen',{url:'https://claude.com/product/claude-code'}).catch(still);await karte({zeichen,titel,text:ds('Installieren Sie Claude Code und melden Sie sich','Installiere Claude Code und melde dich')+' dort an. Danach geht es hier weiter.',tasten:[['Fertig',true]]});return denken()}
-  await holeStand()}
-
- async function uebernehmen(){const zeichen='buch',titel='Daten mitnehmen',zu=['Nein, danke',''];
-  const r=await karte({zeichen,titel,text:ds('Haben Sie','Hast du')+' mich schon im Browser benutzt? Dort unter Einstellungen, Daten, „Alle Daten sichern“. Die Datei '+ds('wählen Sie','wählst du')+' hier.',tasten:[['Datei wählen','',()=>new Promise((ja,nein)=>{const e=el('input',{type:'file',accept:'.json,application/json'});e.addEventListener('cancel',()=>nein(Error('Es wurde keine Datei gewählt.')));e.addEventListener('change',async()=>{try{
-    const w=JSON.parse(await e.files[0].text()),n=await tu('ablage.uebernimm',{daten:w}),S=w.einstellungen;if(S&&typeof S==='object'){/* Freigaben gelten nur dort, wo sie gegeben wurden. Eine Datei erteilt keine. */for(const k in E)if(k!=='m'&&k!=='freigaben'&&typeof S[k]===typeof E[k])E[k]=S[k];sichere();versuch(()=>einstNeu())}if(Array.isArray(w.ablaeufe)){const da=lies('ablaeufe',[]);leg('ablaeufe',[...da,...w.ablaeufe.filter(a=>a?.name&&Array.isArray(a.schritte)&&!da.some(b=>b.name===a.name))].slice(-30))}ja(n)}catch(q){nein(q instanceof SyntaxError?Error('Diese Datei ist keine Sicherung von mir.'):q)}});e.click()})],zu]});
-  if(r)await karte({zeichen:'haken',titel:'Übernommen',text:r.eintraege===1?'Ein Eintrag ist da.':`${r.eintraege} Einträge sind da. Was ich darf, legst du hier neu fest.`,tasten:[['Weiter',true]]})}
-
- /* Apples Sprachpaket hört genauer. Geladen wird es nur auf dieses Ja hin. */
- async function paket(){const s=await tu('ohr.paket').catch(()=>null);if(s?.stand!=='fehlt')return;return karte({zeichen:'mikro',titel:'Genauer zuhören',text:'Ich verstehe '+ds('Sie','dich')+' auch so. Genauer geht es mit einem Sprachpaket von Apple, das dieses Gerät einmal lädt. Wie groß es ist, nennt Apple vorher nicht. Ohne '+ds('Ihr','dein')+' Ja lade ich nichts.',tasten:[['Ja, laden','',()=>tu('ohr.paket',{laden:true}).then(r=>r.stand==='da')],['Nicht laden',false]]})}
-
- async function willkommen(){const an=await tu('anmeldung.start').then(r=>r.an,()=>null);
-  await karte({zeichen:'kern',titel:'Ich bin L.E.O.',text:`${ds('Ihr','Dein')} Assistent auf diesem ${RECHNER}. Auf „Hey L.E.O.“ erscheine ich unten rechts, egal was gerade offen ist, und verschwinde danach wieder. Damit ich da bin, wenn ${ds('Sie ihn anschalten,','du ihn anschaltest,')} starte ich mit dem ${RECHNER}. Noch ein paar kurze Fragen.`,mitte:an==null?null:schalter(`Mit dem ${RECHNER} starten`,an,v=>tu('anmeldung.start',{an:v}).catch(still)),tasten:[['Los geht’s',true]]})}
-
- /* Das Lied zum Hochfahren kommt vom Nutzer. Ohne läuft alles genauso, nur still. */
- async function lied(){const s=await tu('auftakt.lied').catch(()=>null);if(!s||s.da)return;return karte({zeichen:'musik',titel:ds('Ihr','Dein')+' Lied zum Hochfahren',text:'Bei jedem Öffnen fahre ich mit Bild und Klang hoch. Das Lied dazu '+ds('wählen Sie.','wählst du.')+' Ich behalte davon nur den Anfang, als Kopie auf diesem Gerät. Ohne Lied geht alles genauso, nur still.',tasten:[['Auftaktlied wählen …','',()=>tu('auftakt.lied',{tun:'waehlen'}).then(r=>r.da)],['Ohne Lied',false]]})}
-
- /* Kurz anfangen: Was nicht jeder gleich braucht, erfrage ich, wenn es so weit ist. Wer mag, erledigt es hier. */
- const SPAETER={mitteilungen:()=>freigeben('mitteilungen'),kalender:()=>freigeben('kalender'),kontakte:()=>freigeben('kontakte'),daten:uebernehmen};
- async function mehr(gleich){if(gleich!==true&&!await karte({zeichen:'haken',titel:'Das Wichtigste steht',text:WIN?ds('Haben Sie','Hast du')+' mich schon im Browser benutzt, nehme ich '+ds('Ihre','deine')+' Daten gern mit. Das geht jetzt oder später in den Einstellungen.':'Nach Kalender, Kontakten und Mitteilungen frage ich erst, wenn '+ds('Sie etwas davon brauchen. Sie können','du etwas davon brauchst. Du kannst')+' es auch jetzt erledigen.',tasten:[['Fertig',false],['Jetzt erledigen',true]]}))return;for(const s of Object.values(SPAETER))await s()}
-
- const SCHRITTE={mikrofon:()=>freigeben('mikrofon'),paket,verstand:()=>denken(),lied,mehr};
- const einrichten=nur=>laeuft??=(async()=>{try{versuch(()=>halt());
-   /* Karten brauchen Platz: Die App startet sonst in der kleinen Form */
-   versuch(()=>typeof formSetzen==='function'?formSetzen('gross',true):tu('fenster.form',{form:'gross'}).catch(still));
-   if(nur){punkte=[0,1];return await(nur==='verstand'?denken(true):nur==='mehr'?mehr(true):SCHRITTE[nur]?SCHRITTE[nur]():SPAETER[nur]?SPAETER[nur]():FREI[nur]?freigeben(nur):null)}
-   const S=Object.values(SCHRITTE);punkte=[0,S.length+1];await willkommen();for(const s of S){punkte[0]++;await s()}
-   leg('eingerichtet',1);const hoert=(await tu('freigabe.stand').catch(()=>({}))).mikrofon==='erlaubt';versuch(()=>auftaktErst(hoert?'Ich bin bereit. '+ds('Sagen Sie „Hey L.E.O.“, wenn Sie mich brauchen.','Sag „Hey L.E.O.“, wenn du mich brauchst.'):'Ich bin bereit. '+ds('Klicken Sie mich an, wenn Sie mich brauchen.','Klick mich an, wenn du mich brauchst.')))}
-  finally{zuKarte();laeuft=null;versuch(()=>zeigAlles())}})();
  /* Erst wenn die Seite steht */
- setTimeout(()=>{versuch(()=>{ortSpeicher='dieser '+RECHNER});setTimeout(waermen,900);if(kannHuelle('freigabe.stand')&&!lies('eingerichtet',0))einrichten().catch(still)},400);
- return einrichten})();
+ huelle.verstandNeu=holeStand;setTimeout(()=>{versuch(()=>{ortSpeicher='dieser '+RECHNER});setTimeout(waermen,900)},400);
+ /* Der geführte Start steht in 62-einrichtung.js. Hier bleibt der Ruf dahin: ohne Angabe alles, sonst eine einzelne Erlaubnis oder die Anmeldung bei Claude. */
+ return async was=>!was?GEFUEHRT.auf(true):was==='verstand'||was==='mehr'?blatt('Verbindungen'):ERLAUBT.bitte(was)})();

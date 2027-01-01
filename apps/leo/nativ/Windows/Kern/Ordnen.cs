@@ -313,7 +313,7 @@ public static class Ordnerwahl
     {
         var n = Ordnen.NeuerName("x", name) ?? throw LeoFehler.Fehler("Dieser Name geht nicht.");
         var p = Path.Combine(ort, n);
-        if (!Erlaubt(p, zuhause, eigene)) throw LeoFehler.NichtErlaubt("Ordner lege ich nur in deinen eigenen Ordnern an.");
+        if (!Erlaubt(p, zuhause, eigene)) throw LeoFehler.NichtErlaubt("Ordner lege ich nur in Ihren eigenen Ordnern an.");
         if (File.Exists(p) || Directory.Exists(p)) throw LeoFehler.Fehler($"„{n}“ gibt es dort schon.");
         Directory.CreateDirectory(p);
         return p;

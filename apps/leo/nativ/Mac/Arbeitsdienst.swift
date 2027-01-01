@@ -37,12 +37,12 @@ final class Arbeitsdienst {
         h.biete("besitzer.stand") { _ in
             let c = LAContext()
             let finger = c.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
-            return ["da": .ja(c.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)), "art": .text(finger ? "Touch ID" : "dein Anmeldekennwort")]
+            return ["da": .ja(c.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)), "art": .text(finger ? "Touch ID" : "Ihr Anmeldekennwort")]
         }
         h.biete("besitzer.pruefen") { a in
-            let c = LAContext(), grund = a.feld("grund") ?? "zu prüfen, ob du es bist"
+            let c = LAContext(), grund = a.feld("grund") ?? "zu prüfen, ob Sie es sind"
             guard c.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { throw LeoFehler.nichtDa("Auf diesem Mac ist weder Touch ID noch ein Anmeldekennwort eingerichtet.") }
-            let art = c.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) ? "Touch ID" : "dein Anmeldekennwort"
+            let art = c.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) ? "Touch ID" : "Ihr Anmeldekennwort"
             // Abgebrochen oder nicht erkannt heißt nein, nie Fehler.
             let ok = (try? await c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: grund)) ?? false
             return ["ok": .ja(ok), "art": .text(art)]

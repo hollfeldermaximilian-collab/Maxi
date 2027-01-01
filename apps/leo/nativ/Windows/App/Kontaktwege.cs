@@ -18,7 +18,7 @@ internal static class Kontaktwege
             var n = Adressen.Nummer(a.Pflicht("nummer", "die Nummer"));
             // Einen Anruf kann WhatsApp von außen nicht beginnen, nur das Gespräch öffnen.
             if (weg == "whatsapp") await Oeffne(Adressen.WhatsApp(n, ""), "WhatsApp ist auf diesem PC nicht installiert.");
-            else await Oeffne(Adressen.Telefon(n), "Dieser PC kann noch nicht telefonieren. Verbinde dafür dein Telefon mit dem Programm „Smartphone-Link“ von Windows.");
+            else await Oeffne(Adressen.Telefon(n), "Dieser PC kann noch nicht telefonieren. Verbinden Sie dafür Ihr Telefon mit dem Programm „Smartphone-Link“ von Windows.");
             return Wert.O(("stand", "tippen"));
         });
         h.Biete("nachricht.senden", async a =>
@@ -40,7 +40,7 @@ internal static class Kontaktwege
         {
             Clipboard.SetDataObject(z.Text, true, 8, 60);
             adresse = z.Adresse;
-            Dialoge.Hinweis("Der Text liegt in der Zwischenablage", "Für die Übergabe an das Mailprogramm ist er zu lang. Der Entwurf öffnet sich gleich ohne Text, dort setzt du ihn mit Strg+V ein.");
+            Dialoge.Hinweis("Der Text liegt in der Zwischenablage", "Für die Übergabe an das Mailprogramm ist er zu lang. Der Entwurf öffnet sich gleich ohne Text, dort setzen Sie ihn mit Strg+V ein.");
         }
         var u = new Uri(adresse);
         if (Win32.Zustaendig(u.Scheme) is null && await Launcher.QueryUriSupportAsync(u, LaunchQuerySupportType.Uri) != LaunchQuerySupportStatus.Available) throw LeoFehler.NichtDa(sonst);

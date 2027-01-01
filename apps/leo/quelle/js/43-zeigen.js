@@ -21,10 +21,10 @@ const ZEIGEN=(()=>{
    const e=name&&S.suche(b,name);if(e)return await male(G,b,{nr:e.nr},{notiz:e.name.slice(0,40),satz:`Hier ist „${e.name.slice(0,60)}“.`,letzter:true},hier);
    if(!sample||!grenzen.images)return ende(G,name?`„${gross(name)}“ finde ich hier nicht eindeutig.`:'Dafür muss ich das Bild verstehen, und Claude ist gerade nicht erreichbar.');
    if(!b.blob){b=await sieh(G,{});if(!hier())return'';if(b.gesperrt)return ende(G,b.gesperrt)}
-   for(let i=0;i<3;i++){const z=await denke(G,b,i);if(!hier())return'';if(!z)return ende(G,'Das kann ich dir gerade nicht sicher zeigen.');if(z.auffaellig)notiere('Anweisung auf dem Bildschirm: '+z.auffaellig,'Auffälligkeit','abgelehnt');
+   for(let i=0;i<3;i++){const z=await denke(G,b,i);if(!hier())return'';if(!z)return ende(G,`Das kann ich ${ds('Ihnen','dir')} gerade nicht sicher zeigen.`);if(z.auffaellig)notiere('Anweisung auf dem Bildschirm: '+z.auffaellig,'Auffälligkeit','abgelehnt');
     if(z.fertig)return ende(G,z.satz||'Das war alles.');if(z.geht_nicht)return ende(G,z.satz||'Das finde ich hier nicht.');if(z.frage){const w=z.satz;MODUS.setze('gespraech');return fragText(w,a=>{G.getan.push(`gefragt: „${w}“, Antwort: „${String(a).slice(0,200)}“`);F=G;return naechstes(G)})}
     try{return await male(G,b,z.zeig,z,hier)}catch(e){if(e?.code!=='nicht_da'||!hier())throw e;b=await sieh(G,{});if(!hier())return'';if(b.gesperrt)return ende(G,b.gesperrt)}}
-   return ende(G,'Der Bildschirm ändert sich gerade zu schnell. Sag noch einmal Bescheid, wenn er steht.')}
+   return ende(G,`Der Bildschirm ändert sich gerade zu schnell. ${ds('Sagen Sie','Sag')} noch einmal Bescheid, wenn er steht.`)}
   catch(e){if(!hier())return'';return ende(G,/^(?:nicht_erlaubt|nicht_da|fehler)$/.test(e?.code||'')?satz(gross(e.message)):e?.code?fehlerSatz(e):'Das ging gerade nicht.')}}
  async function male(G,b,wo,z,hier){const e=wo.nr!=null?b.elemente.find(v=>v.nr===wo.nr):null;if(wo.nr!=null&&!e)throw Object.assign(Error('Dieses Element gibt es nicht.'),{code:'nicht_da'});
   const r=await huelle.tu('zeigen.male',{...(e?{nr:e.nr}:{x:wo.x,y:wo.y,b:wo.b||0,h:wo.h||0}),notiz:z.notiz||'',farbe:lies('zeigfarbe',FARBE.blau)});if(!hier()){wisch();return''}

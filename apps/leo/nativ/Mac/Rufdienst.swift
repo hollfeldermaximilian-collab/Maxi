@@ -38,7 +38,7 @@ final class Rufdienst {
             notruf = n.art == .notruf
             u = Adressen.telefon(n)
         }
-        guard NSWorkspace.shared.open(u) else { throw LeoFehler.nichtDa("Dieser Mac kann nicht telefonieren. Dafür muss dein iPhone Anrufe auf anderen Geräten erlauben.") }
+        guard NSWorkspace.shared.open(u) else { throw LeoFehler.nichtDa("Dieser Mac kann nicht telefonieren. Dafür muss Ihr iPhone Anrufe auf anderen Geräten erlauben.") }
         // Einen Notruf bestätigt immer der Mensch.
         guard Bedienung.erlaubt, !notruf else { return ["stand": "tippen"] }
         return ["stand": .text(await bestaetige() ? "laeuft" : "tippen")]

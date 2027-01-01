@@ -36,7 +36,7 @@ public enum Blickschutz {
     }
     /// Der Satz dazu, wenn der Nutzer dieses Programm gesperrt hat.
     public static func eigener(kennung: String, programm: String) -> String? {
-        eigene.contains { passt($0, kennung: kennung, programm: programm) } ? "„\(programm.isEmpty ? kennung : programm)“ hast du für mich gesperrt." : nil
+        eigene.contains { passt($0, kennung: kennung, programm: programm) } ? "„\(programm.isEmpty ? kennung : programm)“ haben Sie für mich gesperrt." : nil
     }
 
     /// Warum Leo ein Fenster nicht ansieht, sonst nil. `titel`: alle Titel, unter denen das System das Fenster führt.

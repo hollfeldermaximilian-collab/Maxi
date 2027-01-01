@@ -31,8 +31,8 @@ final class Auswahldienst {
             return ["programm": "Finder", "ort": .text(ort), "zahl": .zahl(Double(zahl)), "dateien": .liste(l)]
         }
         h.biete("datei.holen") { [self] a in
-            guard let p = marken[try a.pflicht("id", "welche Datei")], gewaehlt.timeIntervalSinceNow > -600 else { throw LeoFehler.nichtDa("Diese Auswahl gilt nicht mehr. Bitte wähl die Datei noch einmal aus.") }
-            guard Dateiwerk.erlaubt(p, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Lesen darf ich nur Dateien aus deinen eigenen Ordnern.") }
+            guard let p = marken[try a.pflicht("id", "welche Datei")], gewaehlt.timeIntervalSinceNow > -600 else { throw LeoFehler.nichtDa("Diese Auswahl gilt nicht mehr. Bitte wählen Sie die Datei noch einmal aus.") }
+            guard Dateiwerk.erlaubt(p, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Lesen darf ich nur Dateien aus Ihren eigenen Ordnern.") }
             let n = Self.name(p)
             return try await Bediendienst.abseits {
                 guard let w = try? URL(filePath: p).resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]) else { throw LeoFehler.nichtDa("Diese Datei gibt es nicht mehr.") }
@@ -146,7 +146,7 @@ final class Auswahldienst {
         let l: [String]
         if let o = a.feld("ordner") { l = [try await Bediendienst.ziel(o, zuhause: zuhause)] } else { l = try a["pfade"].elemente.prefix(1000).compactMap(\.alsText).map { try genau($0) } }
         guard !l.isEmpty else { throw LeoFehler.fehler("Es fehlt: welche Datei.") }
-        guard l.allSatisfy({ Dateiwerk.erlaubt($0, zuhause: zuhause) }) else { throw LeoFehler.nichtErlaubt("Das mache ich nur mit Dateien aus deinen eigenen Ordnern.") }
+        guard l.allSatisfy({ Dateiwerk.erlaubt($0, zuhause: zuhause) }) else { throw LeoFehler.nichtErlaubt("Das mache ich nur mit Dateien aus Ihren eigenen Ordnern.") }
         return l
     }
     /// Ohne Ziel bleibt es, wo die erste Datei liegt.

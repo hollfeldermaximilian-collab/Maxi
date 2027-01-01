@@ -7,8 +7,8 @@ namespace Leo;
 internal static class Kalenderdienst
 {
     private const string anleitung =
-        "L.E.O. liest deinen Kalender über seine private Adresse. Ändern kann er darin nichts.\n\n" +
-        "Google: den Kalender im Browser öffnen, Einstellungen, links deinen Kalender wählen, „Kalender integrieren“. Dort die geheime (private) Adresse im iCal-Format kopieren, nicht die öffentliche.\n\n" +
+        "L.E.O. liest Ihren Kalender über seine private Adresse. Ändern kann er darin nichts.\n\n" +
+        "Google: den Kalender im Browser öffnen, Einstellungen, links Ihren Kalender wählen, „Kalender integrieren“. Dort die geheime (private) Adresse im iCal-Format kopieren, nicht die öffentliche.\n\n" +
         "Outlook: im Browser Einstellungen, Kalender, „Freigegebene Kalender“. Dort den Kalender veröffentlichen und den ICS-Link kopieren.\n\n" +
         "Wer diese Adresse kennt, kann den Kalender lesen. Hier liegt sie verschlüsselt und nur auf diesem PC.";
 

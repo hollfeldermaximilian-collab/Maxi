@@ -40,7 +40,7 @@ final class Menueleiste: NSObject, NSMenuDelegate {
         case .stumm: return "Stumm, das Mikrofon ist aus"
         case .zu: return ion.ohr.erlaubt ? "Das Mikrofon ist gerade nicht offen" : "Das Mikrofon ist noch nicht erlaubt"
         case .bereit: return "Reagiert nur auf „Hey L.E.O.“"
-        case .hoert: return "Hört dir zu"
+        case .hoert: return "Hört Ihnen zu"
         }
     }
 

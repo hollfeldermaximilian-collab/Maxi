@@ -11,9 +11,9 @@ Diese App ist nicht von Apple beglaubigt. macOS sperrt sie deshalb beim ersten M
 
 Danach startet L.E.O. wie jede andere App. Das alles ist nur einmal je Fassung nötig.
 
-Beim ersten Start stellt L.E.O. ein paar kurze Fragen: Start mit dem Mac, Mikrofon, womit es denken soll (Claude Code oder ein eigener
-API-Schlüssel) und dein Lied zum Hochfahren. Jede lässt sich überspringen, auch ohne Lied läuft alles. Nach Kalender, Kontakten und
-Mitteilungen fragt es erst, wenn du etwas davon brauchst. Die Stimme und „Hey Leo“ liegen bei, zum Verstehen nimmt es die
+Beim ersten Start führt L.E.O. durch vier kurze Schritte: etwas über dich (Name, Alter, Standort, Land), dein Alltag und deine Interessen,
+womit es denken soll (Claude anmelden, Kalender, Kontakte) und was es am Mac darf (Mikrofon, Bildschirm, Bedienungshilfen). Zurück geht
+jederzeit, ändern kannst du alles später in den Einstellungen. Die Stimme und „Hey Leo“ liegen bei, zum Verstehen nimmt es die
 Spracherkennung des Macs. L.E.O. lädt nichts von selbst nach.
 
 Dich stumm schalten: auf „Stumm“ klicken oder aus jedem Programm heraus Wahl + Umschalt + Leertaste. L.E.O. hört dann nichts mehr, bis du es
