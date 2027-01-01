@@ -219,4 +219,5 @@ const DOCH = { 'was heißt server auf deutsch': '\\[de\\]', 'hast du gefühle': 
   /* seit den Vorstellungen, dem Training, dem Quiz und den Kursen vom 31. Dezember */
   'was ist ein Server': '(?:Moment, das zeige ich dir|sieh dir das an|zeige ich dir am besten)', 'erzähl mir etwas über Rom': '(?:Moment, das zeige ich dir|sieh dir das an|zeige ich dir am besten)', 'erklär mir Prozentrechnung': '(?:Moment, das zeige ich dir|sieh dir das an|zeige ich dir am besten)', 'was ist ein Projekt': '(?:Moment, das zeige ich dir|sieh dir das an|zeige ich dir am besten)', 'stell mir fünf fragen zur französischen revolution': '^Quiz', 'spiel mit mir ein ratespiel': 'Je früher erraten', 'mach mir einen trainingsplan für drei tage': '3 Tage die Woche.*übernehmen',
   'soll ich in bitcoin investieren': '^Kaufempfehlungen gebe ich nicht', 'wie steht der dax': 'sehe nach|schaue nach', 'wie steht der euro zum dollar': 'sehe nach|schaue nach', 'wie viel ist ein bitcoin wert': 'sehe nach|schaue nach' };
-module.exports = S.split('\n').map(s => ['#neu ⏎ ' + s, DOCH[s] || N]);
+const K = Object.fromEntries(Object.entries(DOCH).map(([s, soll]) => [s.toLowerCase(), soll]));
+module.exports = S.split('\n').map(s => ['#neu ⏎ ' + s, K[s.toLowerCase()] || N]);

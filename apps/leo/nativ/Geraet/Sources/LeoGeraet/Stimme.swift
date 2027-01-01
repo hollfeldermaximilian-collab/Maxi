@@ -46,6 +46,12 @@ public final class Stimme {
             if let l = a["laut"].alsZahl { stelle(l) }
             return ["id": a["id"]]
         }
+        // Die Seite spielt Töne und das Auftaktlied selbst ab. Antwortet der Ton dieses Macs nicht, steht sie dabei minutenlang still, darum fragt sie vorher.
+        // So ist es auch, solange macOS noch nach dem Mikrofon fragt und Lautsprecher und Mikrofon ein einziges Gerät sind.
+        h.biete("ton.frei") { _ in
+            await w.warte()
+            return ["frei": .ja(w.bereit)]
+        }
         h.biete("stimme.stopp") { [self] _ in stopp(); return [:] }
         h.biete("stimme.leise") { [self] a in
             gedaempft = a["an"].alsJa ?? true

@@ -120,7 +120,7 @@ const kehle={stand:'aus',da:0,ganz:0,fest:.15,je:.4,w:null,inhalt:null,nr:0,ruf:
 const LAHM=1.3,rechnet=s=>kehle.fest+kehle.je*s,last2=()=>rechnet(2)/2,kennung=()=>kehle.inhalt.teile.map(t=>t.sha256.slice(0,8)).join('');
 const KEHLSPR='de en es fr it pt nl pl tr ru uk ar ja ko cs hr el sv da ro hu hi bg fi et lt lv sk sl id vi'.split(' ');
 const megabyte=n=>Math.round(n/1e6),sparsam=()=>!!navigator.connection?.saveData||/2g|3g/.test(navigator.connection?.effectiveType||'');
-const kehleBereit=sp=>kehle.stand==='bereit'&&KEHLSPR.includes(sp)&&(ac?.state==='running'||navigator.userActivation?.hasBeenActive!==false);
+const kehleBereit=sp=>TONWEG.frei&&kehle.stand==='bereit'&&KEHLSPR.includes(sp)&&(ac?.state==='running'||navigator.userActivation?.hasBeenActive!==false);
 /* Sie lädt von selbst im Hintergrund. Im Sparmodus erst nach dem Ja, es sei denn, sie liegt schon hier. */
 const kehleMoeglich=()=>/^https?:/.test(new URL('stimme/',document.baseURI).href)&&self.Worker&&self.DecompressionStream&&(self.AudioContext||self.webkitAudioContext);
 async function kehleLaden(ja){if(huelle||/sucht|laedt|bereit/.test(kehle.stand))return;const wo=new URL('stimme/',document.baseURI).href;kehle.stand='sucht';

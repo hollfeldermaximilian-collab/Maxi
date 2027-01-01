@@ -1,5 +1,5 @@
 /* Wissen aus Wikipedia und Wikidata: wohin ein Name auf der Karte gehört und welche freien Bilder es zu einer Sache gibt.
-   Auf einer Karte folgt das Hologramm den Orten, die L.E.O. ausspricht: Es rückt näher oder fliegt hin. Fotos erscheinen hier nirgends, die hängen nur im Moodboard (22-moodboard).
+   Auf einer Karte folgt das Hologramm den Orten, die L.E.O. ausspricht: Es rückt näher oder fliegt hin. Fotos erscheinen hier nirgends: Sie hängen im Moodboard (22-moodboard) oder, neben einer Karte, in der Bildleiste rechts (33-bildleiste).
    Quellen: deutsche Wikipedia (Artikel, Vorschaubild, Koordinaten), Wikidata (Angaben), Commons (Suche, Kategorien).
    Alles live und erst auf Anlass. Texte aus dem Netz sind nur Text, Bilder nur von wikimedia.org. */
 const BILDER=(()=>{
@@ -54,7 +54,7 @@ const BILDER=(()=>{
   LANDP=['P41','P36','P35','P6','P1906','P1313'],angaben=q=>hol(WD,{action:'wbgetclaims',entity:q,props:''},0,j=>LANDP.map(p=>gilt(j.claims?.[p]))).catch(e=>e.message==='antwort'?Promise.all(LANDP.map(p=>angabe(q,p).catch(()=>null))):LANDP.map(()=>null));
  async function dinge(ids){ids=[...new Set(ids.filter(q=>/^Q\d+$/.test(q||'')))];if(!ids.length)return{};const e=(await hol(WD,{action:'wbgetentities',ids:ids.join('|'),props:'labels|sitelinks',languages:'de|mul|en',sitefilter:'dewiki'})).entities||{};return Object.fromEntries(ids.map(q=>[q,{name:glatt(e[q]?.labels?.de?.value||e[q]?.labels?.mul?.value||e[q]?.labels?.en?.value||''),artikel:e[q]?.sitelinks?.dewiki?.title||null}]))}
  const LIZ=t=>/public domain|^pd\b|cc0|gemeinfrei/i.test(t)?'gemeinfrei':t.replace(/^Creative Commons\s*/i,'CC ').slice(0,24);
- const ausInfo=(p,f=p.imageinfo?.[0])=>{const m=f?.extmetadata||{},src=bildAdr(f?.thumburl||f?.url);return src?{src,w:f.thumbwidth||f.width,h:f.thumbheight||f.height,autor:kurz(m.Artist?.value,34).replace(/^(?:unknown|unbekannt).*$/i,''),lizenz:LIZ(glatt(m.LicenseShortName?.value)),seite:seitAdr(f.descriptionurl)}:null};
+ const ausInfo=(p,f=p.imageinfo?.[0])=>{const m=f?.extmetadata||{},src=bildAdr(f?.thumburl||f?.url);return src?{src,w:f.thumbwidth||f.width,h:f.thumbheight||f.height,autor:kurz(m.Artist?.value,34).replace(/^(?:unknown|unbekannt).*$/i,''),lizenz:LIZ(glatt(m.LicenseShortName?.value)),text:kurz(m.ImageDescription?.value,170),wann:kurz(m.DateTimeOriginal?.value,30),seite:seitAdr(f.descriptionurl)}:null};
  const dateiB=new Map,dateiVon=b=>dateiB.get(b)||(dateiB.set(b,buendel(async L=>{const q=(await hol(WP,{titles:L.map(n=>'File:'+n).join('|'),prop:'imageinfo',iiprop:'url|size|mime|extmetadata',iiurlwidth:String(b),iiextmetadatafilter:'Artist|LicenseShortName',iiextmetadatalanguage:'de'})).query||{};return new Map((q.pages||[]).map(p=>[p.title.replace(/^[^:]+:/,'').replace(/_/g,' '),ausInfo(p)]))},20)),dateiB.get(b)),
   dateien=(L,b=breite())=>jedes([...new Set(L.filter(Boolean))].slice(0,20),d=>dateiVon(b)(d.replace(/_/g,' ')));
  /* Wappen, Karten, Logos und Zeichnungen sind kein Bild der Sache */
@@ -135,11 +135,11 @@ const BILDER=(()=>{
  /* ---- Freie Bilder ---- für das Moodboard und die Hologramme */
  const netzDa=()=>Date.now()>=G.sperre,bilderDa=()=>netzDa()||FUND.da();
  const dateiName=d=>kurz(d.replace(/^[^:]+:/,'').replace(/\.\w+$/,'').replace(/[_-]+/g,' '),60);
- const BILDINFO=()=>({prop:'imageinfo',iiprop:'url|size|mime|extmetadata',iiurlwidth:String(breite()),iiextmetadatafilter:'Artist|LicenseShortName',iiextmetadatalanguage:'de'}),
+ const BILDINFO=()=>({prop:'imageinfo',iiprop:'url|size|mime|extmetadata',iiurlwidth:String(breite()),iiextmetadatafilter:'Artist|LicenseShortName|ImageDescription|DateTimeOriginal',iiextmetadatalanguage:'de'}),
   brauchbar=(q,anzahl)=>(q?.pages||[]).sort((a,b)=>(a.index||99)-(b.index||99)).filter(p=>taugt(p.title)&&!HEIKEL.test(p.title)).map(p=>({...ausInfo(p),datei:p.title})).filter(v=>v.src&&v.w>300).slice(0,anzahl);
  async function suchen(name,anzahl=3){return brauchbar((await hol(CO,{generator:'search',gsrnamespace:'6',gsrsearch:'filetype:bitmap '+glatt(name).slice(0,80),gsrlimit:'12',...BILDINFO()})).query,anzahl)}
  /* alle Fotos, die im Artikel selbst stehen: Sie zeigen sicher die Sache und brauchen keine Suchmaschine */
- async function imArtikel(p,anzahl=8){return p?.title?brauchbar((await hol(WP,{titles:p.title,generator:'images',gimlimit:'40',...BILDINFO()})).query,anzahl):[]}
+ async function imArtikel(p,anzahl=8){return p?.title?brauchbar((await hol(WP,{titles:p.title,redirects:'1',generator:'images',gimlimit:'40',...BILDINFO()})).query,anzahl):[]}
  /* alle Fotos aus der Commons-Kategorie des Artikels, auch ohne Suchmaschine. Was so heißt wie die Sache, steht vorn, quer durch die Kategorie gegriffen, damit nicht acht Bilder derselben Reihe kommen. */
  async function inKategorie(p,name){const q=p?.pageprops?.wikibase_item,k=q&&await angabe(q,'P373');if(typeof k!=='string'||!k)return[];const L=brauchbar((await hol(CO,{generator:'categorymembers',gcmtitle:'Category:'+k,gcmtype:'file',gcmlimit:'50',...BILDINFO()})).query,50),so=L.filter(f=>heisst(name,f.datei)),n=Math.max(1,Math.floor(so.length/8)),vorn=so.filter((_,i)=>i%n===0);return[...vorn,...so.filter(f=>!vorn.includes(f)),...L.filter(f=>!so.includes(f))].slice(0,9)}
 
@@ -147,5 +147,5 @@ const BILDER=(()=>{
  const probe=async L=>{const R=[],ab=Date.now();for(const name of L.slice(0,8)){const pause=()=>Math.max(G.sperre,G.voll)-Date.now();while(pause()>0&&Date.now()-ab<28e3)await schlaf(Math.min(500,pause()+20));if(Date.now()-ab>34e3){R.push(`schlecht ${name}: keine Zeit mehr`);continue}const t=performance.now();try{const p=await seite(ARTIKEL[name]||String(name)),q=p?.pageprops?.wikibase_item,land=q&&landVon(String(name))?.name===name,A=land?await angaben(q):[],D=await dinge(A.slice(1,4).filter(x=>typeof x==='string')),v=land?typeof A[0]==='string'&&(await dateien([A[0]],500)).get(A[0]):p&&await bildZu(p),i=v?.info?await v.info:v,b=v&&await lade(v.src);R.push(`${b&&(i?.lizenz||p.ersatz)&&(!land||A[1]&&A[2])?'gut':'schlecht'} ${name}: ${p?klarname(p):'kein Artikel'}, ${b?`Bild ${b.naturalWidth}×${b.naturalHeight}${b.frei?'':' ohne Farbprobe'}`:'kein Bild'}, ${[i?.autor,i?.lizenz].filter(Boolean).join(', ')||(p?.ersatz?'Quelle Wikipedia':'ohne Quelle')}${p?.ersatz?', Ersatzweg':''}${land?`, Hauptstadt ${D[A[1]]?.name||'?'}, Staatsoberhaupt ${D[A[2]]?.name||'?'}, Regierung ${D[A[3]]?.name||'?'}`:''}, ${Math.round(performance.now()-t)} ms`)}catch(e){R.push(`schlecht ${name}: ${e.message}`)}}return R};
  addEventListener('ion:bildprobe',e=>probe([].concat(e.detail?.namen||[])).then(e.detail?.fertig,()=>e.detail?.fertig?.([])));
  beimStart(()=>{setInterval(takt,140);const m=KERN.nachForm;KERN.nachForm=dt=>{m(dt);je(dt)}});
- return{G,weg,hilf:{themaVon,namenIn,grund,seite,seiten,angabe,angaben,ersatz,artVon,suchen,imArtikel,inKategorie,takt,je,netzDa,bilderDa,HEIKEL,wissensfrage,probe,lade,dateiName,klarname,bildZu,privat:n=>PRIVAT.test(schlicht(n))||eigen(n)}}})();
+ return{G,weg,hilf:{themaVon,namenIn,grund,seite,seiten,angabe,angaben,ersatz,artVon,suchen,imArtikel,inKategorie,takt,je,netzDa,bilderDa,HEIKEL,wissensfrage,probe,lade,dateiName,klarname,bildZu,landMitte,privat:n=>PRIVAT.test(schlicht(n))||eigen(n)}}})();
 Object.assign(HOLO.hilf,{BILDER});

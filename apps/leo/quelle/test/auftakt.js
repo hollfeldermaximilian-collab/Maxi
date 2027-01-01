@@ -1,6 +1,6 @@
 /* Auftakt: Bild und Klang bei jedem Öffnen, danach die Begrüßung und, einmal am Tag, Wetter und Pläne. Alles nachgestellt, der Klang ist ein erzeugter Ton.
    KLANG=<Datei> nimmt eine andere Aufnahme, BILD=<Vorsatz> legt Bilder ab. */
-/* Teile: web wieder vorn app fenster ruf still aus schmal lauf lied */
+/* Teile: web wieder vorn app tonlos fenster ruf still aus schmal lauf lied */
 const { chromium } = (process.env.TZ = 'Europe/Berlin', require('playwright')), http = require('http'), fs = require('fs'), attrappe = require('./attrappe.js'), teil = process.argv[2] || 'web', viel = process.argv.includes('-v'), BILD = process.env.BILD;
 let gut = 0, schlecht = 0; const ok = (n, w, info = '') => { w ? gut++ : schlecht++; if (!w || viel) console.log(`${w ? 'ok' : 'XX'} ${n}${info === '' ? '' : '\n      ' + JSON.stringify(info).slice(0, 600)}`) }, pause = ms => new Promise(r => setTimeout(r, ms));
 /* ein Ton von siebzehn Sekunden als WAV */
@@ -47,6 +47,13 @@ const T = {
   async app() {
     await neu({ huelle: 'mac' }, { warten: 100 }); ok('App: fährt beim Start von selbst hoch', await warte(() => __k.AUF.stand === 'laeuft', null, 6000), await lage()); await pause(900); await an(() => __ionEreignis('tag.beginnt', { leise: false })); await pause(700); ok('das Ereignis des Tages stört nicht', (await lage()).stand === 'laeuft' && !(await lage()).gesagt); ok('begrüßt mit dem Wetter vom Gerät', await warte(() => /Willkommen zurück\. Bei dir in Musterstadt sind es 4 Grad, leichter Regen/.test(gesagt.join(' ')), null, 22e3), await an(() => gesagt)); await warte(() => document.body.dataset.z === 'ruhe', null, 9e3);
     ok('App weiß, dass der Bericht da war', await an(() => huelleRufe.filter(r => r[0] === 'tag.gemeldet').length) === 1); ok('und nur einmal berichtet', (await an(() => gesagt.join(' '))).split('Stromrechnung').length === 2, await an(() => gesagt)); await warte(() => !document.getElementById('auftakt') && !__k.AUF.start, null, 4000); const k = await karten(); ok('Karte zeigt nur, was das Gerät liefert', /4° Leichter Regen Regen 80 %, Musterstadt/.test(k.heute) && !/l\/m²|, ab \d/.test(k.heute), k.heute); const n = await an(() => gesagt.length); await an(() => __ionEreignis('tag.beginnt', { leise: false })); await pause(900); ok('zweites Ereignis: nichts mehr', await an(() => gesagt.length) === n && !(await lage()).feld, { n, jetzt: await an(() => gesagt), ...(await lage()) }); ok('keine Fehler', !p.fehler.length, p.fehler)
+  },
+  /* Antwortet der Ton des Macs nicht, bleibt die Seite stumm, statt beim ersten Klang stehen zu bleiben */
+  async tonlos() {
+    const zaehl = () => { self.tonGeht = false; self.tonwerke = 0; for (const n of ['AudioContext', 'webkitAudioContext']) if (self[n]) { const C = self[n]; self[n] = class extends C { constructor(...a) { super(...a); self.tonwerke++ } } } };
+    await neu({ huelle: 'mac' }, { vorher: zaehl, warten: 100 }); ok('ohne Ton fährt er trotzdem hoch', await warte(() => __k.AUF.stand === 'laeuft', null, 6000), await lage()); await pause(1500); await an(() => __ion.sieh('klang')([440, 440, .1])); await p.mouse.click(30, 860); ok('und fasst kein Tonwerk an', !await an(() => tonwerke) && !await an(() => !!__k.ac), await an(() => tonwerke)); ok('das Bild läuft bis zur Begrüßung', await warte(() => /Willkommen/.test(gesagt.join(' ')), null, 22e3), await an(() => gesagt));
+    await an(() => { self.tonGeht = true }); await an(() => __ion.sieh('klang')([440, 440, .1])); await pause(300); await an(() => __ion.sieh('klang')([440, 440, .1])); ok('antwortet er wieder, klingt es', await an(() => __k.ac?.state) === 'running' && await an(() => tonwerke) === 1, await an(() => tonwerke)); ok('keine Fehler', !p.fehler.length, p.fehler);
+    await neu({ huelle: 'mac' }, { vorher: zaehl.toString().replace('self.tonGeht = false', '0').replace(/^/, '(') + ')()', warten: 100 }); ok('mit Ton kommt das Lied', await warte(() => __k.AUF.lauf?.ton === true, null, 6000)); ok('keine Fehler', !p.fehler.length, p.fehler)
   },
   /* das Fenster geht auf und zu, die Seite lebt dabei weiter */
   async fenster() {
