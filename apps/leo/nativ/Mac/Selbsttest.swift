@@ -248,6 +248,9 @@ enum Selbsttest {
         await bild(l, s, "auftakt")
         let weg = await js(warten + "const b=document.body.dataset;b.z='hoert';await w(300);b.z='ruhe';document.getElementById('e-auftakt').click();for(let i=0;i<40&&document.getElementById('auftakt');i++)await w(50);return !document.getElementById('auftakt')") as? Bool == true
         punkt("Beim Öffnen fährt er hoch und räumt danach auf", da && weg, "\(da), \(weg)")
+        // Ohne Grafikchip kann eine Zeichenfläche auf der Karte die Seite minutenlang anhalten. Deshalb malt das kleine Startbild auf dem Prozessor; hier steht, was beides kostet.
+        let zeit = await js("const m=(o,n)=>{const c=document.createElement('canvas');c.width=1180;c.height=780;const g=c.getContext('2d',o),a=performance.now();g.globalCompositeOperation='lighter';for(let i=0;i<n;i++){g.fillStyle=`rgba(150,205,255,${.4+i%7*.05})`;g.fillRect(i%40*29,i%26*30,3,3)}g.getImageData(0,0,1,1);return Math.round(performance.now()-a)};return m({willReadFrequently:true},1100)+' ms für 1100 Punkte, über die Karte '+m({},30)+' ms für 30'") as? String
+        punkt("Das kleine Startbild malt ohne Umweg", Int(zeit?.prefix { $0.isNumber } ?? "").map { $0 < 400 } == true, zeit, streng: false)
     }
 
     /// Auf den Rechnern von GitHub ist „Bewegung reduzieren“ an, da zeigt der Auftakt nur kurz ein stilles Bild. Deshalb läuft er zum Schluss noch einmal ganz, wie auf einem gewöhnlichen Mac: Seite neu laden, drei Bilder, Dauer und gemalte Bilder zählen.
@@ -509,8 +512,9 @@ enum Selbsttest {
         punkt("Startet der Mac, ist sofort jeder Bildschirm schwarz", alle.count == NSScreen.screens.count && alle.allSatisfy { w in w.isVisible && w.level == .screenSaver && NSScreen.screens.contains { $0.frame == w.frame } }, "\(alle.count) Fenster")
         f.nimm(s, .gross, start: b)
         b.lebenszeichen()
-        let stand = await js("const t=__ionHuelle.tu,s=await t('start.stand');await t('start.spielt');return [s.laeuft,s.an,document.hidden].join(' ')") as? String
-        punkt("Darin läuft die Seite", s.ansicht.window != nil && s.ansicht.window === alle.first && stand == "true true false", stand)
+        // Die Seite zieht gerade erst um. Sichtbar muss sie dort werden, sonst malt sie nichts; einen Augenblick darf es dauern.
+        let stand = await js("const t=__ionHuelle.tu,s=await t('start.stand'),a=performance.now();await t('start.spielt');while(document.hidden&&performance.now()-a<4000)await new Promise(r=>setTimeout(r,50));return [s.laeuft,s.an,document.hidden].join(' ')+' '+Math.round(performance.now()-a)+' ms'") as? String
+        punkt("Darin läuft die Seite", s.ansicht.window != nil && s.ansicht.window === alle.first && stand?.hasPrefix("true true false") == true, stand)
         let ab = Date()
         _ = await js("await __ionHuelle.tu('start.fertig')")
         let weg = await warte(6) { !alle.contains { $0.isVisible } }
