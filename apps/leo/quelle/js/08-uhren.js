@@ -194,16 +194,15 @@ const tagHeute=()=>iso(new Date(Date.now()-144e5)),berichtDa=()=>lies('bericht',
 function tagStoff(){const J=jetzt(),T=tagNull(),L=lage(),keins=/Termin|Geburtstag|Erinnerung|Wecker/;
  return{heute:eintraege(T,plusTage(T,1)).filter(e=>/Termin|Erinnerung/.test(e.art)&&(!e.zeit||+e.d>J-18e5)),faellig:L.filter(e=>e.t<=0&&!keins.test(e.art)),bald:L.filter(e=>e.t>0&&e.t<=3&&!keins.test(e.art)),
   geb:[...L.filter(e=>e.art==='Geburtstag'&&e.t<=1).map(e=>[e.v.name,e.t]),...geraetK.filter(k=>new RegExp(iso(J).slice(5)+'$').test(k.geburtstag||'')).map(k=>[k.name,0])].filter((g,i,a)=>a.findIndex(x=>x[0]===g[0])===i),
-  morgen:eintraege(plusTage(T,1),plusTage(T,2)).filter(e=>e.art==='Termin'),neu:mitteilungen.items.filter(v=>v.neu&&!/^tagesbericht/.test(v.id)),eng:ueberschneidungen(J,plusTage(T,1))[0]}}
+  morgen:eintraege(plusTage(T,1),plusTage(T,2)).filter(e=>e.art==='Termin'),eng:ueberschneidungen(J,plusTage(T,1))[0]}}
 /* kopf ersetzt den Gruß, etwa nach dem Auftakt */
-async function tagesText(sofort,kopf){const offen=sofort&&!kannHuelle('wetter.lesen')&&!wetterFrisch(),w=offen?'':await binnen(wetterTag(undefined,1),sofort?2500:7e3),J=jetzt(),f=feiertagAm(J),S=tagStoff(),{heute,faellig:F,geb}=S,s=[],n=S.neu.length;
+async function tagesText(sofort,kopf){const offen=sofort&&!kannHuelle('wetter.lesen')&&!wetterFrisch(),w=offen?'':await binnen(wetterTag(undefined,1),sofort?2500:7e3),J=jetzt(),f=feiertagAm(J),S=tagStoff(),{heute,faellig:F,geb}=S,s=[],n=neuSatz(3,NEUFRIST);
  s.push(kopf||`${gruss()}${anrede()}, es ist ${J.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}${f?`, ${FNAME(f)}`:''}.`);if(w)s.push(w);
  s.push(heute.length?`Heute auf dem Plan: ${aufzaehl(heute.slice(0,3).map(mitZeit))}${heute.length>3?`, dazu ${heute.length-3===1?'ein weiterer Eintrag':`${heute.length-3} weitere`}`:''}.${S.eng?` ${S.eng[0].name} und ${S.eng[1].name} überschneiden sich.`:''}`:'Heute stehen keine Termine an.');
  for(const[k,l]of[['Überfällig',F.filter(e=>e.t<0)],['Heute fällig',F.filter(e=>e.t>=0)]])if(l.length)s.push(`${k}: ${aufzaehl(l.slice(0,3).map(e=>e.text+(e.t<0?`, ${e.t===-1?'seit gestern':`seit ${-e.t} Tagen`}`:'')))}${l.length>3?`, dazu ${l.length-3===1?'ein weiterer Punkt':`${l.length-3} weitere`}`:''}.`);
  if(geb.length)s.push(`${aufzaehl(geb.slice(0,3).map(g=>g[0]))} ${geb.length===1?'hat':'haben'} ${geb.every(g=>!g[1])?'heute':geb.every(g=>g[1])?'morgen':'heute und morgen'} Geburtstag.`);
  if(!heute.length&&S.morgen.length)s.push(`Der erste Termin morgen: ${mitZeit(S.morgen[0])}.`);else if(!F.length&&S.bald.length)s.push(`${gross(sagTag(S.bald[0].d))} fällig: ${S.bald[0].text}.`);
- if(n)s.push(n===1?'Eine Mitteilung ist neu.':`${n} Mitteilungen sind neu.`);
- return{text:s.slice(0,5).join(' '),wetter:w&&wetterMerk?.d||null,offen:offen&&!!hierOrt()}}
+ return{text:[...s.slice(0,n?4:5),n].filter(Boolean).join(' '),wetter:w&&wetterMerk?.d||null,offen:offen&&!!hierOrt()}}
 /* dazu das Bild: die Wetterkarte in der Mitte, Kalender und Heute wichtig leuchten auf */
 function tagKarten(){if(!seiteDa())return false;WK.tag=zug;SEITE.zeig();return SEITE.hin('heute','kalender')}
 function tagBild(d){tagKarten();if(d)wetterBildZeig(d)}
@@ -221,7 +220,7 @@ let berichtLauf=null;
 function tagBeginnt({leise}={}){if(auftaktDran(leise))return auftaktStart();if(auftaktOffen())return AUF.start||Promise.resolve();if(E.tagesbericht==='aus'||E.pause)return Promise.resolve();return berichtLauf??=Promise.all([mitteilungen,fristen,aufgaben,erinnerungen].map(l=>l.fertig)).then(()=>binnen(kalLauf,3e3)).then(()=>{if(berichtDa())return;
  const still=leise||E.tagesbericht!=='vorlesen'||E.modus==='schlaf'||typeof istStumm==='function'&&istStumm()||belegt(jetzt(),new Date(Date.now()+6e4)).length>0;return tagesbericht({laut:!still})}).finally(()=>berichtLauf=null)}
 /* was in den nächsten zwei Stunden ansteht oder neu ist, in einem Satz */
-function kurzLage(){const n=eintraege(jetzt(),new Date(Date.now()+72e5)).find(e=>e.zeit&&e.art==='Termin'),m=mitteilungen.items.filter(v=>v.neu).length;return n?`${mitZeit(n)} steht als Nächstes an.`:m?m===1?'Eine Mitteilung ist neu.':`${m} Mitteilungen sind neu.`:''}
+function kurzLage(){const n=eintraege(jetzt(),new Date(Date.now()+72e5)).find(e=>e.zeit&&e.art==='Termin');return[n?`${mitZeit(n)} steht als Nächstes an.`:'',neuSatz(2,n?NEUFRIST:null,1)].filter(Boolean).join(' ')}
 /* nach längerer Abwesenheit kurz melden, mehr nicht */
 let zuletztDa=lies('da',Date.now());
 function wachGruss(){const weg=Date.now()-zuletztDa;zuletztDa=Date.now();leg('da',zuletztDa);vornLesen();kalLaden();if(!E.m.begruessung||weg<72e5||E.pause||E.modus==='schlaf'||berichtLauf||auftaktOffen()||!berichtDa()&&E.tagesbericht!=='aus'||typeof istStumm==='function'&&istStumm())return;ansage(`${gruss()}${anrede()}. ${kurzLage()||'Alles ruhig, soweit ich sehe.'}`)}

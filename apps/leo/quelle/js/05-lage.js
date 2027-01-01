@@ -45,11 +45,16 @@ function lagebericht(abend){const L=lage(),h=L.filter(e=>e.t<=0),k=L.filter(e=>e
  const m=k.filter(e=>!abend||e.t===1);if(m.length)s.push(`${abend?'Morgen':'Demnächst'}: ${aufzaehl(m.slice(0,3).map(e=>abend?mitZeit(e):`${amTag(e.d)}${e.zeit?` um ${uhrS(e.d)}`:''} ${e.text}`))}.`);
  const o=offene().filter(a=>!a.frist&&!/liste$|^einkauf$/i.test(a.projekt||'')).length;if(o)s.push(o===1?'Dazu eine Aufgabe ohne Frist.':`Dazu ${o} Aufgaben ohne Frist.`);
  const v=vorgaenge.items.filter(v=>v.status==='uebergeben').length;if(v)s.push(v===1?'Bei einer Sache fehlt noch das Ergebnis.':`Bei ${v} Sachen fehlt noch das Ergebnis.`);
- const n=mitteilungen.items.filter(m=>m.neu).length;if(n&&!abend)s.push(n===1?'Eine Mitteilung ist neu.':`${n} Mitteilungen sind neu.`);return s.join(' ')}
+ const n=abend?'':neuSatz(3,NEUFRIST);if(n)s.push(n);return s.join(' ')}
+/* Was neu ist, wird gesagt und nicht gezählt. ohne: was im selben Atemzug schon vorkam. nurFrisch: in Begrüßungen nichts zweimal */
+const NEUFRIST=/^(?:f|k|konflikt)-/;let neuGenannt=0;
+const neuesL=ohne=>mitteilungen.items.filter(v=>v.neu&&!/^tagesbericht/.test(v.id)&&!ohne?.test(v.id)).sort((a,b)=>(a.rang??1)-(b.rang??1)||b.zeit-a.zeit),
+ neuText=v=>{const t=String(v.text||'').replace(/\s+/g,' ').trim(),k=t.length>190?t.slice(0,190).replace(/\s\S*$/,'')+' …':t;return/[.!?…“]$/.test(k)?k:k+'.'};
+function neuSatz(n=3,ohne,nurFrisch){const alle=neuesL(ohne).filter(v=>!nurFrisch||!v.gesagt),l=alle.slice(0,n),r=alle.length-l.length;if(!l.length)return'';neuGenannt=Date.now();l.forEach(v=>{if(!v.gesagt)mitteilungen.setze({...v,gesagt:1})});return`${alle.length===1?'Neu ist eine Mitteilung':`${gross(DAUER.wort(alle.length))} Mitteilungen sind neu`}: ${l.map(neuText).join(' ')}${r?` Dazu ${r===1?'eine weitere':DAUER.wort(r)+' weitere'}.`:''}`}
 const FNAME=f=>({neujahr:'Neujahr','tag der arbeit':'Tag der Arbeit','tag der deutschen einheit':'Tag der Deutschen Einheit','erster weihnachtstag':'der erste Weihnachtstag','zweiter weihnachtstag':'der zweite Weihnachtstag','christi himmelfahrt':'Christi Himmelfahrt'}[f]||gross(f));
 const wochenvorschau=(ab=0)=>{const v=plusTage(tagNull(),ab),L=eintraege(v,plusTage(v,7));if(!L.length)return`${ab?'Die nächste Woche':'Die kommenden sieben Tage'} ${ab?'ist':'sind'} frei.`;const t=new Map();for(const e of L){const k=gross(sagTag(e.d));t.set(k,[...(t.get(k)||[]),mitZeit(e)])}return[...t].map(([k,v])=>k+': '+aufzaehl(v)+'.').join(' ')};
 const tagSatz=d=>{const v=tagNull(d),L=eintraege(v,plusTage(v,1)),n=gross(amTag(d)),f=feiertagAm(d);return(f?`${n} ist ${FNAME(f)}. `:'')+(L.length?`${f?'Eingetragen':n}: ${aufzaehl(L.map(mitZeit))}.`:`${f?'Eingetragen ist nichts.':n+' ist nichts eingetragen.'}`)};
-const wichtigstes=()=>{const L=lage(),n=mitteilungen.items.filter(m=>m.neu).length;if(L[0]&&L[0].rang<2)return`${gross(wann(L[0]))}: ${L[0].text}.`;if(n)return n===1?'Eine neue Mitteilung.':`${n} neue Mitteilungen.`;return L[0]?`${gross(wann(L[0]))}: ${L[0].text}.`:''};
+const wichtigstes=()=>{const L=lage();if(L[0]&&L[0].rang<2)return`${gross(wann(L[0]))}: ${L[0].text}.`;const n=neuSatz(2,null,1);if(n)return n;return L[0]?`${gross(wann(L[0]))}: ${L[0].text}.`:''};
 const anrede=()=>E.anrede&&!/klartext|rolle_aus/.test(E.modus)?`, ${E.anrede}`:'';
 const gruss=()=>{const h=jetzt().getHours();return h<5?'Zu später Stunde':h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend'};
 
