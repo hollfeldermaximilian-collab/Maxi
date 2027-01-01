@@ -315,6 +315,8 @@ enum Selbsttest {
     /// Auf den Rechnern von GitHub ist „Bewegung reduzieren“ an, da zeigt der Auftakt nur kurz ein stilles Bild. Deshalb läuft er zum Schluss noch einmal ganz, wie auf einem gewöhnlichen Mac: Seite neu laden, drei Bilder, Dauer und gemalte Bilder zählen.
     private static func auftaktGanz(_ l: Leitung, _ s: Seite, _ js: (String) async -> Any?) async {
         _ = await js("const e=document.getElementById('e-auftakt');if(!e.checked)e.click();await new Promise(r=>setTimeout(r,500))")
+        // Solange Angaben zur Person fehlen, fragt er nach dem Laden zuerst danach, und der Auftakt wartet. Hier gelten sie als gemacht.
+        _ = await js("const e=JSON.parse(localStorage.getItem('ion.einst')||'{}');e.ueberich=1;localStorage.setItem('ion.einst',JSON.stringify(e))")
         l.fenster.zeige(.gross)
         let skript = """
         (()=>{const m=matchMedia.bind(self);self.matchMedia=q=>/reduced-motion/.test(q)?{matches:false,media:q,onchange:null,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}:m(q);
