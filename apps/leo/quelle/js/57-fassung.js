@@ -9,6 +9,8 @@ const FASSUNG=(()=>{
   kennung=c=>/^[a-z][a-z0-9_-]{1,40}$/i.test(String(c??''))?String(c):'',
   nenne=(e,zeile)=>{const n=/^[A-Z][A-Za-z]{2,40}$/.test(e?.name||'')?e.name:'Fehler',k=kennung(e?.code)||(typeof e==='string'?kennung(e):''),w=String(e?.message||'').match(ENG)?.[0]||'';return`${n}${w?`: ${w}`:''}${k?`, Kennung ${k}`:''}${stelle(e)||(zeile?`, Zeile ${+zeile}`:'')}`},
   halt=t=>{const a=FEHLER.find(f=>f.t===t);if(a){a.n++;a.z=Date.now()}else{FEHLER.push({t,n:1,z:Date.now()});if(FEHLER.length>20)FEHLER.shift()}};
+ /* Abgefangenes (01-fang): ein Fehlerobjekt wird zu Art und Stelle; steht nur Text da, bleibt davon der Ort vor dem Doppelpunkt, den das Programm selbst hingeschrieben hat */
+ const gefangen=a=>{const e=a.find(x=>x instanceof Error||x?.stack&&x?.name);if(e)return halt(nenne(e)+', abgefangen');const t=String(a[0]?.code||a[0]||''),ort=t.match(/^([\p{L}][\p{L}\d ,]{1,40}): ?/u);halt(`${nenne({message:ort?t.slice(ort[0].length):t,code:kennung(ort?t.slice(ort[0].length):t)})}${ort?' bei '+ort[1].trim():''}, abgefangen`)};FANG.leite(gefangen);
  addEventListener('error',e=>{if(e.message)halt(nenne(e.error||{message:String(e.message).replace(/^Uncaught (?:\w+: )?/,'')},e.lineno))});addEventListener('unhandledrejection',e=>halt(nenne(e.reason)));
  const hole=async w=>{const r=await fetch(`https://api.github.com/repos/${ablage1}/${w}`,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',headers:{accept:'application/vnd.github+json'},signal:AbortSignal.timeout(12e3)});if(!r.ok)throw Error('GitHub antwortet gerade nicht.');return r.json()};
  /* Bereit ist eine Fassung erst, wenn ihr Paket für dieses System da liegt und ihr eigener Selbsttest dort bestanden ist. */

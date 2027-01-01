@@ -22,6 +22,8 @@ const CLAUDEKONTO=(()=>{
   [GM]:{search_threads:S({query:T,pageSize:N(50)}),get_thread:S({threadId:T},['threadId']),send_message:S({to:LT,cc:LT,bcc:LT,subject:T,body:T}),reply:S({messageId:T,body:T},['messageId']),create_draft:S({to:LT,subject:T,body:T,replyToMessageId:T}),label_thread:S({threadId:T,labelIds:LT},['threadId','labelIds']),unlabel_thread:S({threadId:T,labelIds:LT},['threadId','labelIds']),download_gmail_attachment:S({messageId:T,filename:T,attachmentIndex:N(1e3),mimeType:T,attachmentId:T},['messageId'])},
   [GK]:{list_events:S({calendarId:T,startTime:Z,endTime:Z,timeZone:T,pageSize:N(250)}),create_event:S({summary:T,startTime:Z,endTime:Z,allDay:J,calendarId:T,description:T,location:T,timeZone:T},['summary','startTime','endTime']),update_event:S({eventId:T,summary:T,startTime:Z,endTime:Z,allDay:J,calendarId:T,description:T,location:T,timeZone:T},['eventId']),delete_event:S({eventId:T,calendarId:T},['eventId'])},
   [MS]:{outlook_email_search:S({query:T,limit:N(25)}),outlook_calendar_search:S({query:T,afterDateTime:Z,beforeDateTime:Z,limit:N(25)})}};
+ /* Verändern darf nur, was ein echtes Ja hat: die Antwort auf die Rückfrage, einen Befehl, wo „Auf Befehl“ genügt, oder die Stufe „Immer“. Nur dann geht `bestaetigt` mit, sonst bleibt der Ruf hier. Canva hat keine eigene Stufe und kostet Guthaben, dort zählt allein das Ja zu diesem Bild. */
+ const erlaubt=(w,F)=>FREI[w]||hatJa(F||'guthaben')||!!F&&stufe(F)==='befehl'&&(F==='musik'||ausBefehl(F)),OHNEJA=s=>`Ohne ${ds('Ihr','dein')} Ja ändere ich bei ${name(s)} nichts.`;
  const fehler=(code,satz)=>Object.assign(Error(satz||code),{code});
 
  /* ---- was verbunden ist ---- */
@@ -33,6 +35,7 @@ const CLAUDEKONTO=(()=>{
  const ersatz={
   async callTool(s,w,eingabe={}){const a=art(s,w),F=LISTE[s]?.[2];if(!a)throw fehler('not_in_manifest');
    if(a==='aendern'&&F&&!FREI[w]&&stufe(F)==='nie')throw Object.assign(fehler('blocked_by_policy',NEIN_STUFE(F)),{satz:NEIN_STUFE(F)});
+   if(a==='aendern'&&!erlaubt(w,F)){notiere(`${name(s)}: Änderung ohne Ja`,'Schutz','abgewehrt');throw Object.assign(fehler('ohne_ja',OHNEJA(s)),{satz:OHNEJA(s)})}
    const lauf=`k${Date.now().toString(36)}-${++nr}`;if(a==='lesen')offen.add(lauf);
    try{return await huelle.tu('konto.ruf',{server:s,werkzeug:w,eingabe:s===GK?ortszeit(eingabe||{}):eingabe||{},lauf,...(a==='aendern'?{bestaetigt:true}:{})})}
    catch(e){if(/^nicht_(?:da|angemeldet)$/.test(e.code)){st={...st,bereit:false,code:e.code,dienste:[]};anwenden()}throw e}finally{offen.delete(lauf)}},
@@ -77,7 +80,7 @@ const CLAUDEKONTO=(()=>{
   beimStart(()=>{lade().then(()=>{if(st.bereit)setTimeout(tagesblick,6e3)});huelle.an('verstand.neu',()=>lade(true));
    const zurueck=()=>{if(wacheBis&&!document.hidden)lade(true)};document.addEventListener('visibilitychange',zurueck);addEventListener('focus',zurueck);
    const alt=stoppen;stoppen=function(){halt();return alt.apply(this,arguments)}})}
- return{da:DA,LISTE,FORM,lade,verbinde,anmelden,holen,oeffneKonnektoren,fehlt,knopf,warum,hat,
+ return{da:DA,LISTE,FORM,halt,lade,/* welche Freigabe eine Änderung braucht, leer beim Lesen */freigabeFuer:(s,w)=>art(s,w)==='aendern'&&!FREI[w]?LISTE[s][2]||'guthaben':'',verbinde,anmelden,holen,oeffneKonnektoren,fehlt,knopf,warum,hat,
   /* für die Einrichtung: {da,bereit,code,hinweis,dienste:[{id,name,stand}]}, stand wie in „Verbindungen“ */
   stand:()=>({da:DA,gelesen,bereit:st.bereit,code:st.code,hinweis:st.hinweis,dienste:Object.keys(LISTE).map(id=>({id,name:name(id),stand:hat(id)?'bereit':st.bereit?verbZ[id]||'fehlt':'fehlt'}))}),
   /* wartet, bis zum ersten Mal nachgesehen ist, höchstens so lange */

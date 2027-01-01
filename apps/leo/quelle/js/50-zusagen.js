@@ -14,7 +14,7 @@ const ZUSAGEN=(()=>{const{kurz}=DAUER,an=()=>E.zusagen!==false,schluessel=e=>(e.
  const nimm=l=>{l.forEach(e=>{neueAufgabe(`${e.text.replace(/^ich\s+/i,'')} (an ${e.wer})`,'Versprochen',e.frist);weg(e)});S=[];return`${l.length===1?'Steht':'Stehen'} auf der Liste, unter Versprochen.`},laess=l=>{l.forEach(weg);S=[];return'Gut, davon merke ich mir nichts.'};
  /* gleich nach dem Senden: ein leiser Vorschlag, kein Dazwischenreden */
  function hoere(text,wer){if(!an()||B.gast||!text)return[];const l=neu(aus(text,wer)).filter(e=>e.fest).slice(0,2);if(!l.length)return l;S=neu([...S,...l]);const e=l[0];toast(`Zugesagt: „${kurz(e.text,70)}“`,'Als Aufgabe',()=>toast(nimm([e])));return l}
- {const alt=gesendet;gesendet=function(stand,v,wer){const r=alt(stand,v,wer);if(stand==='gesendet'){const n=[...letzteTexte].filter(([,x])=>Date.now()-x.zeit<12e4).find(([k])=>k===wer||String(wer).startsWith(k)),t=v?.fach==='E-Mail'||!n?ZUSAGEN.mail?.text:n[1].text;if(t)setTimeout(()=>hoere(t,wer),50);ZUSAGEN.mail=null}return r}}
+ {const alt=gesendet;gesendet=function(stand,v,wer,b){const r=alt(stand,v,wer,b);if(stand==='gesendet'){const n=[...letzteTexte].filter(([,x])=>Date.now()-x.zeit<12e4).find(([k])=>k===wer||String(wer).startsWith(k)),t=v?.fach==='E-Mail'||!n?ZUSAGEN.mail?.text:n[1].text;if(t)setTimeout(()=>hoere(t,wer),50);ZUSAGEN.mail=null}return r}}
  {const alt=mailKarte;mailKarte=function(o,v){const r=alt(o,v),d=dialog;if(d&&typeof d.senden==='function'){const s=d.senden;d.senden=(...x)=>{ZUSAGEN.mail={text:dialog?.text??entwurf?.text??o.text};return s(...x)}}else ZUSAGEN.mail={text:o.text};return r}}
  /* auf Zuruf: der Ordner „Gesendet“ */
  async function suche(){const L=[...S];let gelesen=0,wo='';

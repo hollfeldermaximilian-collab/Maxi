@@ -13,8 +13,8 @@ function fensterZeichen(stumm,farbe){const c=document.createElement('canvas');c.
 function fensterLeiste(){const d=FENSTER.da;if(!d||FENSTER.rechte['menu-bar']!=='granted')return;const s=istStumm(),k=[s,wach,FENSTER.klein].join();if(FENSTER.leiste===k)return;FENSTER.leiste=k;const mac=FENSTER.art==='darwin';
  d.tray.set({icon:fensterZeichen(s,mac?'#000':'#72d0ff'),iconIsTemplate:mac,toolTip:s?'Stumm, das Mikrofon ist aus':wach?'Hört auf „Hey L.E.O.“':'Bereit',menu:[{label:'Sprechen',click:()=>{fensterVor();taste()}},{label:'Stumm',type:'checkbox',checked:s,click:()=>michStumm()},{type:'separator'},{label:FENSTER.klein?'Großes Fenster':'Kleine Form im Vordergrund',click:()=>fensterForm(FENSTER.klein?'gross':'klein')},{label:'Fenster zeigen',click:()=>d.window.show().catch(()=>{})}]}).catch(()=>{FENSTER.leiste=''})}
 function fensterKuerzel(){const d=FENSTER.da;if(!d||FENSTER.kuerzel||FENSTER.rechte.shortcuts!=='granted')return;FENSTER.kuerzel=true;d.globalShortcut.register(KUERZEL,()=>{fensterVor();taste()}).then(ja=>{if(!ja)FENSTER.kuerzel=false;fensterFeld()},()=>{FENSTER.kuerzel=false})}
-/* Was Leo mitteilt, während man woanders arbeitet, meldet das System */
-const fensterMelde=t=>{const d=FENSTER.da;if(d&&FENSTER.rechte.notifications==='granted'&&(document.hidden||!document.hasFocus()))d.notification.show({body:String(t).slice(0,300)}).catch(()=>{})};
+/* Was Leo mitteilt, während man woanders arbeitet, meldet das System. knapp: was davon draußen stehen darf (58-aussen) */
+const fensterMelde=(t,knapp)=>{const d=FENSTER.da;if(d&&FENSTER.rechte.notifications==='granted'&&(document.hidden||!document.hasFocus()))d.notification.show({body:NACHAUSSEN.satz(t,knapp).slice(0,300)}).catch(()=>{})};
 const fensterAn=()=>{fensterLeiste();fensterKuerzel();fensterFeld()};
 /* nur aus einem Klick: Das System fragt dann selbst nach */
 function fensterErlauben(){const d=FENSTER.da;if(!d)return;const zu=Object.values(FENSTER.rechte).includes('denied'),offen=['menu-bar','shortcuts','notifications'].filter(n=>FENSTER.rechte[n]==='prompt');
