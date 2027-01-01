@@ -43,6 +43,7 @@ internal static class Ablagedienst
 internal sealed class Verstanddienst : IDisposable
 {
     private readonly ClaudeCodeQuelle claude;
+    private readonly Konnektoren konto;
     private readonly Schluesselquelle schluessel = new(() => Schluesselbund.Text("api"));
     private readonly Verstand verstand;
     private readonly Huelle huelle;
@@ -51,6 +52,7 @@ internal sealed class Verstanddienst : IDisposable
     {
         huelle = h;
         claude = new(Path.Combine(Orte.Eigene, "Claude"));
+        konto = new(claude);
         verstand = new([claude, schluessel], h.MeldeSpaeter);
         h.Biete("verstand.stand", async _ => (await verstand.Stand()).Wert);
         h.Biete("verstand.senden", a => verstand.Senden(a.Pflicht("lauf", "eine Kennung"), a["anfrage"]));
@@ -58,6 +60,10 @@ internal sealed class Verstanddienst : IDisposable
         h.Biete("verstand.halt", a => { verstand.Halt(a.Pflicht("lauf", "eine Kennung")); return Wert.Leer; });
         h.Biete("verstand.vorwaermen", async a => { await verstand.Vorwaermen(a); return Wert.Leer; });
         h.Biete("verstand.einrichten", RichteEin);
+        // Was im Claude-Konto verbunden ist: Gmail, Kalender, Spotify … Claude Code bringt es mit, die Seite ruft es wie im Artefakt.
+        h.Biete("konto.stand", a => konto.Stand(a["frisch"].Ja == true));
+        h.Biete("konto.ruf", konto.Ruf);
+        h.Biete("konto.halt", async a => { await konto.Halt(a.Pflicht("lauf", "eine Kennung")); return Wert.Leer; });
     }
     private async Task<Wert> RichteEin(Wert a)
     {
@@ -74,10 +80,11 @@ internal sealed class Verstanddienst : IDisposable
             default: throw LeoFehler.Fehler("Diese Quelle kenne ich nicht.");
         }
         verstand.Vergiss();
+        await konto.Vergiss();
         huelle.Melde("verstand.neu");
         return Wert.O(("bereit", (await verstand.Stand()).Bereit));
     }
-    public void Dispose() => claude.Dispose();
+    public void Dispose() { konto.Dispose(); claude.Dispose(); }
 }
 
 /// <summary>Wetter vom PC aus: der genannte Ort, sonst der Standort, auf einen Kilometer gerundet.</summary>

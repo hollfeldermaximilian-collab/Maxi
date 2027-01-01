@@ -25,7 +25,7 @@ const KONTROLLE=(()=>{
 
  /* ---- Server ---- */
  let SV={z:0,o:[],fehlt:''};
- async function server(frisch){if(!frisch&&Date.now()-SV.z<6e4)return SV;if(!mcp)return SV={z:Date.now(),o:[],fehlt:huelle?'Deine Server sehe ich nur im Browser, dort reicht dein Claude-Konto hin.':'Deine Server sind hier nicht verbunden.'};
+ async function server(frisch){if(!frisch&&Date.now()-SV.z<6e4)return SV;if(CLAUDEKONTO.da)await CLAUDEKONTO.fertig();if(!dienstGeht(NX))return SV={z:Date.now(),o:[],fehlt:CLAUDEKONTO.da?'Nexthosting ist im Claude-Konto noch nicht verbunden. Sag „Verbinde Nexthosting“.':huelle?'Deine Server sehe ich nur im Browser, dort reicht dein Claude-Konto hin.':'Deine Server sind hier nicht verbunden.'};
   try{const l=((await dienst(NX,'list_services'))?.services||[]).filter(s=>/^(?:gameserver|vps)$/.test(s.kind)).slice(0,6);
    const o=await Promise.all(l.map(async s=>{const b={id:'sv'+s.id,name:kuerze(s.name,22)};if(s.status&&s.status!=='active')return{...b,wert:'nicht aktiv',text:'Der Dienst ist nicht aktiv.',not:2};
     try{if(s.kind==='vps'){const r=await dienst(NX,'get_vps_metrics',{id:s.id,range:'24h'}),c=r?.summary?.cpu_percent?.last,m=r?.summary?.memory_used_bytes?.last,g=r?.memory_total_bytes,v=m&&g?m/g:null;return c==null&&v==null?{...b,wert:'',text:'liefert gerade keine Messwerte',still:1}:{...b,wert:c!=null?`${Math.round(c)} %`:'',voll:v??c/100,text:[c!=null?`Prozessor ${Math.round(c)} %`:'',v!=null?`Speicher ${pz(v)}`:''].filter(Boolean).join(', '),not:c>=90||v>=.93?1:0,lauf:1}}

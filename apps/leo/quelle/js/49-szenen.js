@@ -2,7 +2,7 @@
    Was du selbst angelegt hast, geht immer vor: ein Ablauf oder eine Lichtstimmung gleichen Namens.
    Dazu „Zeig mir meine Wohnung“ als Hologramm (Grundriss aus 37-raeume, nie ein erfundenes Haus) und eine ehrliche Antwort zur Lichtkulisse. */
 const ZURUF=(()=>{
- const LICHT=()=>kannHuelle('kurzbefehl.starten'),MUSIK=()=>!!mcp||huelle?.art==='mac',WO=re=>RAEUME.raeume.items.find(r=>re.test(r.name))?.name,licht=(re,p,ton)=>{const r=WO(re);return r?`Licht im Raum ${r} auf ${p} Prozent ${ton}`:`Mach das Licht auf ${p} Prozent ${ton}`},
+ const LICHT=()=>kannHuelle('kurzbefehl.starten'),MUSIK=()=>dienstGeht(SP)||huelle?.art==='mac',WO=re=>RAEUME.raeume.items.find(r=>re.test(r.name))?.name,licht=(re,p,ton)=>{const r=WO(re);return r?`Licht im Raum ${r} auf ${p} Prozent ${ton}`:`Mach das Licht auf ${p} Prozent ${ton}`},
   ARTEN=[
    {re:/^(?:film|kino|serien|fernseh)(?:abend|modus|zeit|stimmung)$/i,tun:()=>[LICHT()&&licht(/wohn|kino|fernseh/i,15,'warm'),MUSIK()&&'Musik aus','Fokus für 2 Stunden']},
    {re:/^(?:lese|buch)(?:abend|modus|zeit|stimmung)$/i,tun:()=>[LICHT()&&licht(/wohn|lese|schlaf/i,60,'warm'),MUSIK()&&'Musik aus','Fokus für 1 Stunde']},

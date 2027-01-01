@@ -16,8 +16,12 @@ public final class Freigaben {
             return .objekt(w)
         }
         h.biete("freigabe.frage") { [self] a in
-            guard let e = arten[try a.pflicht("art", "welche Erlaubnis")] else { throw LeoFehler.nichtDa("Das gibt es auf diesem Gerät nicht.") }
-            return ["stand": .text(await e.frage())]
+            let art = try a.pflicht("art", "welche Erlaubnis")
+            guard let e = arten[art] else { throw LeoFehler.nichtDa("Das gibt es auf diesem Gerät nicht.") }
+            let s = await e.frage()
+            // Die Seite liest dann gleich, was eben noch verschlossen war.
+            h.melde("freigabe.neu", ["art": .text(art), "stand": .text(s)])
+            return ["stand": .text(s)]
         }
         h.biete("freigabe.oeffne") { a in Self.oeffne(try a.pflicht("art", "welche Erlaubnis")); return [:] }
     }

@@ -18,7 +18,7 @@ public final class Kontaktdienst {
             guard let n = a.feld("name") else { return .liste(l.prefix(3000).map(\.wert)) }
             return .liste(Self.treffer(n, l).prefix(12).map(\.wert))
         }
-        NotificationCenter.default.addObserver(forName: .CNContactStoreDidChange, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.alle = nil } }
+        NotificationCenter.default.addObserver(forName: .CNContactStoreDidChange, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.alle = nil; h.melde("kontakte.neu") } }
     }
 
     public static func stand() -> String {

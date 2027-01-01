@@ -208,7 +208,7 @@ function suchRuf(a,o){clearTimeout(uhrRuf);const eigenes=Date.now()-redeZeit<250
  for(let s=0;s<a.length;s++){const davor=s?a[s-1].zeit:o.vor,pause=a[s].zeit-Math.max(davor,o.seit);if(!(a[s].k===0||pause>=600||s&&/[.!?]$/.test(a[s-1].w)))continue;start=s;const t=a.slice(s).map(x=>x.w).join(' ');let m=t.match(HEYLEO),rest;
   /* ein undeutlicher Ruf: Hier zählt auch, was die Erkennung sonst noch aus „Hey Leo“ macht */
   if(!m&&o.ruf&&!s&&rufOhr.bestaetigt(t,false)){rest=rufOhr.ohneRuf(t);m=[t.slice(0,t.length-rest.length)]}
-  if(m){rest=t.slice(m[0].length).trim();if(m[1]&&kontakte.items.some(k=>k.name.toLowerCase().split(/\s+/)[0]===m[1].toLowerCase()))m=null}
+  if(m){rest=t.slice(m[0].length).trim();if(m[1]&&rufnamen().has(m[1].toLowerCase()))m=null}
   else if(pause>=1200&&(m=t.match(NURLEO))){rest=t.slice(m[0].length).trim();if(SAGTWAS.test(rest)||!(NEUEBITTE.test(rest)||istFrage(rest+' ')&&/\s\S/.test(rest)||TUWORT.test(rest)))m=null}
   if(!m)continue;const n=m[0].trim().split(/\s+/).length;if(eigenes&&!eigenes.slice(s,s+n).includes('f'))continue;
   /* „Hey Leo“ ohne Weiteres kann noch „Hey Leon“ oder „Hey Leonie“ werden: einen Augenblick warten */
@@ -306,7 +306,7 @@ function stoppen(){unterbrich();const f=frei;if(dialog?.art==='alarm')alarmAus()
 function weiterReden(e){const s=stau;einwurfWeg();hoert=false;live=vorspann='';setz(e.hielt?'spricht':wasLaeuft()||s||telefonat&&e.z==='denkt'?'denkt':'ruhe');const war=e.hielt&&mundWeiter();stauLos(s);if(!war&&!redet()&&!wasLaeuft()&&!(telefonat&&e.z==='denkt')){setz('ruhe');nachRede(nr)}}
 /* In der Runde: Wer erkennbar jemand anderen anspricht, meint nicht Leo */
 const ANDUER='(?:[a-zäöüß]+st (?:du|mir|mich|uns|mal|das|bitte|es|noch|schon|auch|heute|morgen)|(?:komm|geh|hol|gib|schau|guck|wart|hör|lass|mach|sag|hilf|nimm|bring|zeig|setz|räum|ess|iss)(?:e|t|en sie)?(?= )|(?:können|könnten|haben|sind|wissen|würden|müssen|dürfen) sie |(?:kann|darf|soll|muss|habe?) ich |(?:was|wie|wo|wann|warum|wieso|wer|welche\\w*) .*(?:du|sie|ihr|wir|ich)(?= |$)|(?:ich|wir|du|ihr) |danke|bitte|entschuldigung|tut mir leid)',ANREDEN='(?:(?:herr|frau) [a-zäöüß-]+|mama|mami|mutti|papa|papi|oma|opa|schatz|liebling|leute|jungs|mädels|kinder|alter|digga|bro)';
-function anAndere(t){const n=kontakte.items.map(k=>k.name.split(/\s+/)[0]).filter(v=>v.length>2).map(v=>v.replace(/[^\wäöüß-]/gi,'')).filter(Boolean);return new RegExp(`^(?:(?:ja|nein|ok|okay|hey|hallo|du|ach|na|und|warte|moment|sorry)[,\\s]+)*(?:${[ANREDEN,...n].join('|')})[,\\s]+${ANDUER}`,'i').test(t)}
+function anAndere(t){const n=[...rufnamen()];return new RegExp(`^(?:(?:ja|nein|ok|okay|hey|hallo|du|ach|na|und|warte|moment|sorry)[,\\s]+)*(?:${[ANREDEN,...n].join('|')})[,\\s]+${ANDUER}`,'i').test(t)}
 
 /* ---- Takt: Ohr pflegen, eigenes Echo mitschreiben, nach der Antwort den Zustand ordnen ---- */
 let ruheSeit=0;

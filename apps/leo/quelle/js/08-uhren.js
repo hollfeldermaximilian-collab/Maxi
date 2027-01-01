@@ -51,7 +51,7 @@ function vorschlagMelden(){if(!E.m.vorschlag)return;const z={};for(const v of ch
  for(const[q,t]of Object.entries(z))if(t.size>=3&&!routinen.items.some(r=>r.text.toLowerCase()===q))mitteile({id:'v-'+q.replace(/\W+/g,'-').slice(0,60),text:`„${gross(q)}“ ${ds('haben Sie','hast du')} an ${t.size} Tagen gefragt. Daraus ließe sich eine Routine machen.`,quelle:'Vorschlag',rang:2,routine:q})}
 async function standHolen(k,laut){try{const t=await STAND[k][1]();mitteile({id:`${k}-${Date.now()}`,text:t,quelle:STAND[k][0],still:laut});return t}catch(e){if(laut)throw e;notiere(`${STAND[k][0]}: ${e.message}`,'Abruf','gescheitert')}}
 /* einmal am Tag, nur Eingeschaltetes */
-function tagesblick(){if(!mcp||E.pause)return;const h=iso(jetzt()),l=lies('blick',{});for(const k in STAND)if(E.m[k]&&l[k]!==h){l[k]=h;leg('blick',l);standHolen(k)}}
+function tagesblick(){if(!mcp||E.pause)return;const h=iso(jetzt()),l=lies('blick',{});for(const k in STAND)if(E.m[k]&&l[k]!==h&&dienstGeht(k==='server'?NX:VQ)){l[k]=h;leg('blick',l);standHolen(k)}}
 
 /* Überschneidungen melden, nicht lösen */
 function ueberschneidungen(von,bis){const l=belegt(von,bis),P=[];l.forEach((a,i)=>l.slice(i+1).forEach(b=>{if(a.d<b.ende&&b.d<a.ende&&a.name!==b.name)P.push([a,b])}));return P}

@@ -7,9 +7,9 @@ const FUND=(()=>{const merk=new Map;let pause=0;
  const klar=t=>String(t||'').replace(/[«»„“”"\n\r]+/g,' ').replace(/\s+/g,' ').trim(),
   kannSehen=()=>typeof sample==='function'&&!!sample&&!!grenzen.images&&Date.now()>=pause,
   /* im Claude-Konto die Bilddienste, in den Apps Wikimedia unmittelbar */
-  sucht=()=>mcp?verbunden(VQ)&&(verbunden(PS)||!!grenzen.webSearch):BILDER.hilf.netzDa(),
+  /* in der App geht der freie Weg, der kostet bei vidIQ nichts */sucht=()=>mcp&&!huelle?verbunden(VQ)&&(verbunden(PS)||!!grenzen.webSearch):BILDER.hilf.netzDa(),
   da=()=>kannSehen()&&sucht(),
-  warum=()=>!kannSehen()?Date.now()<pause?'Claude ist gerade ausgelastet':'dafür fehlt die Verbindung zu Claude':!sucht()?!mcp?'die Bildersuche ist gerade nicht erreichbar':`dafür müssen ${[!verbunden(PS)&&'Parallel Search',!verbunden(VQ)&&'vidIQ'].filter(Boolean).join(' und ')||'die Bilderdienste'} im Claude-Konto verbunden sein`:'';
+  warum=()=>!kannSehen()?Date.now()<pause?'Claude ist gerade ausgelastet':'dafür fehlt die Verbindung zu Claude':!sucht()?!mcp||huelle?'die Bildersuche ist gerade nicht erreichbar':`dafür müssen ${[!verbunden(PS)&&'Parallel Search',!verbunden(VQ)&&'vidIQ'].filter(Boolean).join(' und ')||'die Bilderdienste'} im Claude-Konto verbunden sein`:'';
  const abbruch=sig=>{if(sig?.aborted)throw new DOMException('Abbruch','AbortError')},
   frage=async(t,o)=>{try{return String((await sample(t,{cache:false,effort:'low',...o}))?.text||'')}catch(e){if(/rate_limited|not_granted|sampling_disabled|session/.test(e?.code||''))pause=Date.now()+6e5;throw e}};
 
@@ -81,7 +81,7 @@ Denk nicht nach und wäge nichts ab. Schreib sofort das JSON, das erste Zeichen 
  const wieEben=(a,b)=>!a||!b||a.every((v,i)=>Math.abs(v-b[i])<.05);
  const dazu=(E,r,V)=>{for(const v of V)if(!E.V.includes(v))E.V.push(v);for(const v of r.L)if(!E.L.some(w=>w.v===v.v&&wieEben(w.kasten,v.kasten)))E.L.push(v);E.foto||=r.foto;E.ort||=r.ort;E.en||=r.en;if(r.art?.length)E.art=r.art;E.mess.push(...r.mess||[]);E.nichts=!!r.nichts&&!E.L.length;E.grund=E.L.length?'':r.grund||E.grund};
  /* → {V,L,foto,ort,art,…}. Kommt zurück, sobald das erste Bild feststeht; L wächst dann noch, bis fertig erfüllt ist. */
- async function wahl(q,wunsch,sig,R,zuerst){let D;if(mcp)D=dienste(q,wunsch,sig,R);else{const w=await wiki(q,wunsch,R,zuerst);D={alle:w.alle,eins:{V:w.V,mess:[]},zwei:w.spaet?w.spaet.then(V=>({V,mess:[],rest:w.rest})):{V:[],mess:[],rest:w.rest}}}abbruch(sig);
+ async function wahl(q,wunsch,sig,R,zuerst){let D;if(mcp&&!huelle)D=dienste(q,wunsch,sig,R);else{const w=await wiki(q,wunsch,R,zuerst);D={alle:w.alle,eins:{V:w.V,mess:[]},zwei:w.spaet?w.spaet.then(V=>({V,mess:[],rest:w.rest})):{V:[],mess:[],rest:w.rest}}}abbruch(sig);
   const E={V:[],L:[],foto:null,ort:null,en:'',art:[],mess:[],rest:[],alle:D.alle,zwei:D.zwei,nichts:false,grund:'dazu finde ich kein Bild'};let los;const frueh=new Promise(f=>los=f),sieh=async(V,flott)=>dazu(E,await urteil(q,wunsch,V,sig,r=>{dazu(E,r,V);los()},flott),V);
   E.fertig=(async()=>{const a=await D.eins;E.mess.push(...a.mess);let V=a.V;const da=()=>E.L.length||E.ort||E.nichts;if(V.length>2){await sieh(V,true);if(da())return void(E.nochmal=V);await sieh(V);if(da())return;V=[]}V=[...V,...await zweites(E)];if(V.length)await sieh(V)})();E.fertig.catch(()=>{});await Promise.race([frueh,E.fertig]);return E}
  const zweites=async E=>{if(!E.zwei)return[];const z=await E.zwei;E.zwei=null;E.rest=z.rest;E.mess.push(...z.mess);return z.V};

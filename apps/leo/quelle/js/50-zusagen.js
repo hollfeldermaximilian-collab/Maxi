@@ -18,7 +18,7 @@ const ZUSAGEN=(()=>{const{kurz}=DAUER,an=()=>E.zusagen!==false,schluessel=e=>(e.
  {const alt=mailKarte;mailKarte=function(o,v){const r=alt(o,v),d=dialog;if(d&&typeof d.senden==='function'){const s=d.senden;d.senden=(...x)=>{ZUSAGEN.mail={text:dialog?.text??entwurf?.text??o.text};return s(...x)}}else ZUSAGEN.mail={text:o.text};return r}}
  /* auf Zuruf: der Ordner „Gesendet“ */
  async function suche(){const L=[...S];let gelesen=0,wo='';
-  if(verbunden(GM)&&!huelle){setz('denkt','Ich sehe in den gesendeten Mails nach');fremdGelesen();const g=await ruf(GM,'search_threads',{suche:'in:sent newer_than:14d',anzahl:20},['suche']);let T=mailsAus(g.alle).map(m=>m.faden||m.id);T=[...new Set(T)].slice(0,12);
+  if(postWeg()==='gmail'){setz('denkt','Ich sehe in den gesendeten Mails nach');fremdGelesen();const g=await ruf(GM,'search_threads',{suche:'in:sent newer_than:14d',anzahl:20},['suche']);let T=mailsAus(g.alle).map(m=>m.faden||m.id);T=[...new Set(T)].slice(0,12);
    const V=(await Promise.all(T.map(f=>ruf(GM,'get_thread',{faden:f,id:f}).then(r=>({m:mailsAus(r.alle),roh:r.alle}),()=>null)))).filter(Boolean),wie=new Map;
    /* mein Absender ist der, der in jedem dieser Verläufe steht; ist das nicht eindeutig, wird nichts zugeordnet */
    for(const v of V)for(const a of new Set(v.m.map(m=>m.adresse.toLowerCase()).filter(Boolean)))wie.set(a,(wie.get(a)||0)+1);const ich=[...wie].filter(([,n])=>n===V.length).map(([a])=>a);

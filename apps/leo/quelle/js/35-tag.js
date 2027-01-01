@@ -146,7 +146,7 @@ const TAGWERK=(()=>{
   for(const v of aufgaben.items)zu(v.text+(v.projekt?` (${v.projekt})`:''),v.erledigt?'erledigt':'Aufgabe',v.erledigt||v.zeit,()=>blatt('Heute'),'aufgabe',v);
   for(const v of fristen.items){const d=faellig(v);zu(`${fName(v)}${d?`, ${datumLang(d)}${/T/.test(v.datum)?' '+uhr(d):''}`:''}`,v.art,d,()=>d?SEITE.tag(d):blatt('Plan'),v.art,v)}
   for(const v of erinnerungen.items)if(v.art!=='timer')zu(v.text,'Erinnerung',v.faellig,()=>blatt('Heute'),'',v);for(const v of anlaesse.items)zu(`${v.text}, wenn ${v.wenn}`,'Erinnerung',v.zeit,()=>blatt('Heute'),'',v);
-  for(const v of kontakte.items)zu(v.name+(v.spitz?`, ${v.spitz}`:''),'Kontakt',0,()=>frage2(v.name,()=>rufKarte(v)),'',v);
+  for(const v of alleKontakte())zu(v.name+(v.spitz?`, ${v.spitz}`:''),'Kontakt',0,()=>frage2(v.name,()=>rufKarte(v)),'',v);
   for(const v of mitteilungen.items)zu(v.text,'Mitteilung',v.zeit,()=>blatt('Mitteilungen'),v.quelle||'',v);
   for(const v of typeof fremdT==='object'?fremdT:[])zu(`${v.titel}, ${datumLang(v.d)}${v.ganz?'':' '+uhr(v.d)}${v.ort?', '+v.ort:''}`,'Termin',v.d,()=>SEITE.tag(v.d),'termin',v);
   for(const m of post.liste)zu(`${m.name}: ${m.betreff}`,'Mail',m.zeit,()=>frage2('Lies die Mail von '+m.name,()=>postVor(m)),mailT(m),m);return S}

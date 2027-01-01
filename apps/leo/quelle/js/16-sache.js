@@ -54,7 +54,7 @@ const hauptwort=(roh,w)=>{const W=String(roh??'').match(/[\p{L}\p{N}-]+/gu)||[],
  gestalt=w=>{const k=w.replace(/ (?:mit|auf|ohne|aus|als|unter|neben|über|von|in|im) .*$/u,'').split(' ').pop();return w.length>2&&w.length<64&&w.split(' ').length<9&&!KEINBAU.test(w)&&!BLOSS.test(k)&&!BLOSS.test(w)&&(!OHNEGESTALT.test(k)||DOCHGESTALT.test(k))},
  stutz=w=>{for(let i=0;i<4;i++){const n=w.replace(HINTENWEG,'');if(n===w)break;w=n}return w.trim()};
 /* „Badewanne“, „Ich will eine Badewanne sehen“, „Mach mal eine Badewanne“, „Kannst du eine Badewanne machen?“: {w:'badewanne'} oder null */
-const eigenName=w=>{const k=w.split(' ');return kontakte.items.some(c=>[c.name,c.spitz].some(n=>n&&(schlicht(n)===w||k.length<3&&schlicht(n).split(' ').some(v=>v.length>2&&k.includes(v)))))};
+const eigenName=w=>{const k=w.split(' ');return geraetName(w)||kontakte.items.some(c=>[c.name,c.spitz].some(n=>n&&(schlicht(n)===w||k.length<3&&schlicht(n).split(' ').some(v=>v.length>2&&k.includes(v)))))};
 function rufWort(text){const s=sachFrage(text);let m,klar=true,mitArt=false,w='';
  if(m=s.match(/^zeig\p{L}* (?:mir |uns |mal |bitte )*wie (?:(?:ein|eine|einen|der|die|das|so|son)\s+)*(\p{L}.*?) (?:aussieht|aussehen|aussah|aussahen|funktionier\p{L}*|von innen aussieht)$/u))w=m[1];
  else if(m=s.match(HERZEIGEN)){w=m[2];mitArt=!!m[1];klar=/^(?:zeig|form|projizier|simulier|verwand|werd|bau|stell)/.test(s)}
