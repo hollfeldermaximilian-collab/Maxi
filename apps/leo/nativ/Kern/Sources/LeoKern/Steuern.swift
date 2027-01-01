@@ -156,8 +156,8 @@ public enum Steuern {
         }
     }
 
-    static let geldSatz = "Kaufen und bezahlen bleibt bei dir. Das drücke ich nicht.", geheimSatz = "Passwörter, PINs und Zahlungsdaten tippst du bitte selbst.",
-               eigenSatz = "Mein eigenes Fenster und meine Freigaben bediene ich nicht.", endgueltigSatz = "Endgültig löschen überlasse ich dir."
+    static let geldSatz = "Kaufen und bezahlen bleibt bei Ihnen. Das drücke ich nicht.", geheimSatz = "Passwörter, PINs und Zahlungsdaten tippen Sie bitte selbst.",
+               eigenSatz = "Mein eigenes Fenster und meine Freigaben bediene ich nicht.", endgueltigSatz = "Endgültig löschen überlasse ich Ihnen."
 
     public static func pruefe(_ h: Handlung, _ u: Umstand) -> Urteil {
         if case .programm(let n) = h { return gesperrt(kennung: "", programm: n).map(Urteil.nie) ?? .frei }
@@ -196,8 +196,8 @@ public enum Steuern {
     private static func taste(_ k: Tastendruck, _ u: Umstand) -> Urteil {
         let c = k.zusatz, z = k.zeichen, imText = u.fokus?.rolle.feldartig ?? false
         if c.contains(.befehl) {
-            if z == "q", c.contains(.umschalt) || c.contains(.ctrl) || c.contains(.wahl) { return .nie("Abmelden und sperren überlasse ich dir.") }
-            if k.nummer == Tastendruck.esc { return .nie("Sofort beenden überlasse ich dir.") }
+            if z == "q", c.contains(.umschalt) || c.contains(.ctrl) || c.contains(.wahl) { return .nie("Abmelden und sperren überlasse ich Ihnen.") }
+            if k.nummer == Tastendruck.esc { return .nie("Sofort beenden überlasse ich Ihnen.") }
             if k.nummer == Tastendruck.rueck || k.nummer == Tastendruck.entf {
                 if c.contains(.wahl) || c.contains(.umschalt) { return .nie(endgueltigSatz) }
                 return imText ? .frei : .frage("Löschen")
@@ -299,7 +299,7 @@ public enum Steuern {
     /// Browser auf der Grundlage von Chromium zeigen ihren Inhalt erst, wenn jemand danach fragt.
     public static func istChromium(_ kennung: String) -> Bool { ["com.google.Chrome", "com.microsoft.edgemac", "com.brave.", "company.thebrowser.", "com.operasoftware.", "com.vivaldi."].contains(where: kennung.hasPrefix) }
 
-    private static let kennwortSatz = "Programme für Passwörter fasse ich nicht an.", geldprogrammSatz = "Banking und Geldbörsen fasse ich nicht an.", befehlsSatz = "In ein Terminal gebe ich keine Befehle ein. Das bleibt bei dir.", systemSatz = "Diese Abfrage kommt vom System. Die beantwortest du bitte selbst."
+    private static let kennwortSatz = "Programme für Passwörter fasse ich nicht an.", geldprogrammSatz = "Banking und Geldbörsen fasse ich nicht an.", befehlsSatz = "In ein Terminal gebe ich keine Befehle ein. Das bleibt bei Ihnen.", systemSatz = "Diese Abfrage kommt vom System. Die beantworten Sie bitte selbst."
     private static let sperre: [(String, [String], [String])] = [
         (kennwortSatz, ["com.apple.keychainaccess", "com.apple.Passwords", "com.agilebits.", "com.1password.", "com.bitwarden.", "org.keepassx", "com.keepassium", "com.lastpass.", "com.dashlane.", "me.proton.pass", "com.nordsec.nordpass", "in.sinew.", "com.markmcguill.strongbox"],
          ["schlusselbund", "schlusselbundverwaltung", "keychain", "passworter", "passwords", "1password", "bitwarden", "keepass", "keepassxc", "lastpass", "dashlane", "nordpass", "enpass", "strongbox"]),
@@ -331,7 +331,7 @@ public enum Steuern {
             if auf(geldseiten) || teile.contains(where: { t in t == "banking" || t == "onlinebanking" || t.hasPrefix("sparkasse") || t.hasPrefix("bankof") || (t.hasSuffix("bank") || t.hasSuffix("banken")) && !["datenbank", "bilddatenbank", "powerbank", "blutbank", "samenbank", "parkbank", "werkbank", "gartenbank"].contains(t) }) { return geldprogrammSatz }
             if !auf(["github.com", "gitlab.com"]) {
                 let pfad = c.path.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
-                if !Set(pfad).isDisjoint(with: ["checkout", "kasse", "payment", "payments", "zahlung", "bezahlen", "bezahlung"]) { return "Auf einer Bezahlseite klicke ich nichts an. Das bleibt bei dir." }
+                if !Set(pfad).isDisjoint(with: ["checkout", "kasse", "payment", "payments", "zahlung", "bezahlen", "bezahlung"]) { return "Auf einer Bezahlseite klicke ich nichts an. Das bleibt bei Ihnen." }
             }
             return nil
         }
@@ -434,7 +434,7 @@ public struct Uebernahme: Equatable, Sendable {
     public func laeuft(_ jetzt: Date) -> Bool { ende == nil && jetzt.timeIntervalSince(zuletzt) < Self.stille && jetzt.timeIntervalSince(beginn) < Self.dauer }
     /// Vor jedem Blick und jeder Handlung. Eine fremde oder beendete Übernahme tut nichts mehr.
     public mutating func weiter(_ mit: String?, _ jetzt: Date, tut: Bool) throws {
-        guard mit == id, laeuft(jetzt) else { throw LeoFehler("abgebrochen", ende == "nutzer" ? "Du hast übernommen, ich halte an." : "Die Übernahme ist beendet.") }
+        guard mit == id, laeuft(jetzt) else { throw LeoFehler("abgebrochen", ende == "nutzer" ? "Sie haben übernommen, ich halte an." : "Die Übernahme ist beendet.") }
         zuletzt = jetzt
         guard tut else { return }
         guard getan < Self.schritte else { throw LeoFehler("abgebrochen", "Das waren zu viele Schritte auf einmal. Ich höre hier auf.") }

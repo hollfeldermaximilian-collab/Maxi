@@ -184,8 +184,8 @@ public static class Steuern
     public static string? Ueberholt(double? blick, int letzter, bool selbesFenster, string vorn) =>
         blick is { } b && (int)b != letzter ? "Das Bild ist nicht mehr aktuell." : selbesFenster ? null : $"Inzwischen liegt {(vorn.Length > 0 ? vorn : "etwas anderes")} vorn.";
 
-    private const string geldSatz = "Kaufen und bezahlen bleibt bei dir. Das drücke ich nicht.", geheimSatz = "Passwörter, PINs und Zahlungsdaten tippst du bitte selbst.",
-        eigenSatz = "Mein eigenes Fenster und meine Freigaben bediene ich nicht.", endgueltigSatz = "Endgültig löschen überlasse ich dir.", schlussSatz = "Abmelden, sperren und herunterfahren überlasse ich dir.";
+    private const string geldSatz = "Kaufen und bezahlen bleibt bei Ihnen. Das drücke ich nicht.", geheimSatz = "Passwörter, PINs und Zahlungsdaten tippen Sie bitte selbst.",
+        eigenSatz = "Mein eigenes Fenster und meine Freigaben bediene ich nicht.", endgueltigSatz = "Endgültig löschen überlasse ich Ihnen.", schlussSatz = "Abmelden, sperren und herunterfahren überlasse ich Ihnen.";
 
     public static Urteil Pruefe(Handlung h, Umstand u)
     {
@@ -235,7 +235,7 @@ public static class Steuern
         if (win)
         {
             if (z == 'l') return Urteil.Nie(schlussSatz);
-            return z is { } c ? windowsHarmlos.Contains(c) ? Urteil.Frei : Urteil.Nie("Solche Systemtasten überlasse ich dir.") : n == 0 || n is Tastendruck.Tab or >= 0x25 and <= 0x28 ? Urteil.Frei : Urteil.Nie("Solche Systemtasten überlasse ich dir.");
+            return z is { } c ? windowsHarmlos.Contains(c) ? Urteil.Frei : Urteil.Nie("Solche Systemtasten überlasse ich Ihnen.") : n == 0 || n is Tastendruck.Tab or >= 0x25 and <= 0x28 ? Urteil.Frei : Urteil.Nie("Solche Systemtasten überlasse ich Ihnen.");
         }
         if (strg && alt && weg) return Urteil.Nie(schlussSatz);
         // Auf dem leeren Schreibtisch öffnet Alt+F4 das Herunterfahren.
@@ -359,7 +359,7 @@ public static class Steuern
     public static bool IstBrowser(string kennung) => netzprogramme.Contains(kennung);
 
     private const string kennwortSatz = "Programme für Passwörter fasse ich nicht an.", geldprogrammSatz = "Banking und Geldbörsen fasse ich nicht an.",
-        befehlsSatz = "In eine Eingabeaufforderung gebe ich keine Befehle ein. Das bleibt bei dir.", systemSatz = "Diese Abfrage kommt vom System. Die beantwortest du bitte selbst.", tiefSatz = "Tief im System ändere ich nichts. Das bleibt bei dir.";
+        befehlsSatz = "In eine Eingabeaufforderung gebe ich keine Befehle ein. Das bleibt bei Ihnen.", systemSatz = "Diese Abfrage kommt vom System. Die beantworten Sie bitte selbst.", tiefSatz = "Tief im System ändere ich nichts. Das bleibt bei Ihnen.";
     /// <summary>Satz, Programmdateien, Namen</summary>
     private static readonly (string Satz, string[] Dateien, string[] Namen)[] sperre =
     [
@@ -404,7 +404,7 @@ public static class Steuern
             var teile = host.Split('.')[..^1].SelectMany(t => t.Split('-'));
             if (auf(geldseiten) || teile.Any(t => t is "banking" or "onlinebanking" || t.StartsWith("sparkasse", StringComparison.Ordinal) || t.StartsWith("bankof", StringComparison.Ordinal)
                 || (t.EndsWith("bank", StringComparison.Ordinal) || t.EndsWith("banken", StringComparison.Ordinal)) && !keineBank.Contains(t))) return geldprogrammSatz;
-            if (!auf(["github.com", "gitlab.com"]) && new string([.. u.AbsolutePath.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : ' ')]).Split(' ').Any(bezahlpfade.Contains)) return "Auf einer Bezahlseite klicke ich nichts an. Das bleibt bei dir.";
+            if (!auf(["github.com", "gitlab.com"]) && new string([.. u.AbsolutePath.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : ' ')]).Split(' ').Any(bezahlpfade.Contains)) return "Auf einer Bezahlseite klicke ich nichts an. Das bleibt bei Ihnen.";
             return null;
         }
         var s = Schlicht(titel);
@@ -514,7 +514,7 @@ public sealed class Uebernahme(string id, DateTime jetzt)
     /// <summary>Vor jedem Blick und jeder Handlung. Eine fremde oder beendete Übernahme tut nichts mehr.</summary>
     public void Weiter(string? mit, DateTime jetzt, bool tut)
     {
-        if (mit != Id || !Laeuft(jetzt)) throw new LeoFehler("abgebrochen", Ende == "nutzer" ? "Du hast übernommen, ich halte an." : "Die Übernahme ist beendet.");
+        if (mit != Id || !Laeuft(jetzt)) throw new LeoFehler("abgebrochen", Ende == "nutzer" ? "Sie haben übernommen, ich halte an." : "Die Übernahme ist beendet.");
         zuletzt = jetzt;
         if (tut && getan++ >= Schritte) throw new LeoFehler("abgebrochen", "Das waren zu viele Schritte auf einmal. Ich höre hier auf.");
     }

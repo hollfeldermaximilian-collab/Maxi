@@ -25,10 +25,7 @@ final class Bildschirm {
             return .objekt(w)
         }
         h.biete("bildschirm.sehen") { [self] a in
-            guard CGPreflightScreenCaptureAccess() else {
-                CGRequestScreenCaptureAccess()
-                throw LeoFehler.nichtErlaubt(Self.fehlt)
-            }
+            try await Recht.brauchtBild()
             if a["fenster"].alsJa == true || a.feld("programm") != nil { return try await Self.einFenster(a.feld("programm")) }
             let genannt = try a.feld("schirm").map(Self.gewuenscht)
             let p = Vordergrund.eins.programm, kennung = p?.bundleIdentifier ?? "", name = p?.localizedName ?? ""
@@ -45,13 +42,11 @@ final class Bildschirm {
             return .objekt(w)
         }
         // Ob schon einmal gefragt wurde, verrät das System nicht. Deshalb gilt „nein“ erst nach der ersten Frage als abgelehnt.
-        f.nimm("bildschirm", stand: { CGPreflightScreenCaptureAccess() ? "erlaubt" : Merker.ja("gefragt.bildschirm") ? "abgelehnt" : "offen" }, frage: {
+        f.nimm("bildschirm", stand: { switch await Recht.bildschirm() { case .erlaubt: "erlaubt"; case .offen: "offen"; default: "abgelehnt" } }, frage: {
             Merker.setze("gefragt.bildschirm", true)
             return CGRequestScreenCaptureAccess() ? "erlaubt" : "offen"
         })
     }
-
-    static let fehlt = "Den Bildschirm darf ich noch nicht sehen. Bitte erlauben Sie es in den Systemeinstellungen unter Datenschutz & Sicherheit, Bildschirmaufnahme, und starten Sie mich dann neu."
 
     private static func wert(_ v: (programm: String, titel: String)) -> [String: Wert] { ["programm": .text(v.programm), "titel": .text(v.titel)] }
 
@@ -130,7 +125,7 @@ final class Bildschirm {
         let name = p.localizedName ?? ""
         guard let f = offene().first(where: { $0.pid == p.processIdentifier }) else { throw LeoFehler.nichtDa("Von „\(name)“ ist gerade kein Fenster zu sehen. Vielleicht liegt es im Dock oder auf einem anderen Schreibtisch.") }
         if let satz = f.grund { return ["programm": .text(name), "gesperrt": .text(satz)] }
-        let inhalt = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let inhalt = try await Recht.geprueft { try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true) }
         guard let w = inhalt.windows.first(where: { $0.windowID == f.nummer }) else { throw LeoFehler.nichtDa("Das Fenster von „\(name)“ ist gerade verschwunden.") }
         let hoch = NSScreen.screens.first?.frame.height ?? 0, rahmen = Rahmen(CGRect(x: f.rahmen.minX, y: hoch - f.rahmen.maxY, width: f.rahmen.width, height: f.rahmen.height))
         defer { rahmen.weg() }
@@ -180,7 +175,7 @@ final class Bildschirm {
     /// `kante`: längste Seite in Bildpunkten.
     static func foto(_ s: NSScreen?, kante: Double = 1568, ohne: (SCRunningApplication) -> Bool = { _ in false }) async throws -> (bild: CGImage, rahmen: CGRect) {
         let nummer = s?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-        let inhalt = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let inhalt = try await Recht.geprueft { try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true) }
         guard let d = inhalt.displays.first(where: { $0.displayID == nummer }) ?? inhalt.displays.first else { throw LeoFehler.nichtDa("Ich finde keinen Bildschirm.") }
         let ich = getpid(), filter = SCContentFilter(display: d, excludingApplications: inhalt.applications.filter { $0.processID == ich || ohne($0) }, exceptingWindows: [])
         filtervorrat = (d.displayID, filter, Date())

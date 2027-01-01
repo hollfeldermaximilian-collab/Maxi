@@ -25,11 +25,11 @@ final class Steuerdienst {
     private var durchlaessig: [NSWindow] = []
     private lazy var hand = Hand({ [weak self] in try self?.wach() }, zeiger: { [weak self] in self?.zeiger }, tempo: { [weak self] in self?.tempo ?? .ausgewogen })
 
-    static let fehlt = "Bedienen darf ich andere Programme erst, wenn du es erlaubst: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort L.E.O. einschalten."
+    static let fehlt = Recht.bedienungSatz
 
     init(_ h: Huelle, _ f: Fenster?) {
         (huelle, eigenes) = (h, f)
-        h.biete("steuern.stand") { [self] _ in stand() }
+        h.biete("steuern.stand") { [self] _ in await stand() }
         h.biete("steuern.sehen") { [self] a in try await einzeln(neu: a["neu"].alsJa == true) { try await self.sehen(a) } }
         h.biete("steuern.tu") { [self] a in try await einzeln { try await self.tu(a) } }
         h.biete("steuern.vorab") { [self] a in await vorab(a) }
@@ -41,9 +41,9 @@ final class Steuerdienst {
         }
     }
 
-    private func stand() -> Wert {
-        let b = Bedienung.erlaubt, s = CGPreflightScreenCaptureAccess()
-        return .aus(["bedienung": .ja(b), "bildschirm": .ja(s), "laeuft": .ja(lauf?.laeuft(Date()) == true), "fehlt": !b ? .text(Self.fehlt) : !s ? .text(Bildschirm.fehlt) : nil])
+    private func stand() async -> Wert {
+        let b = Bedienung.erlaubt, r = await Recht.bildschirm(), s = r == .erlaubt
+        return .aus(["bedienung": .ja(b), "bildschirm": .ja(s), "laeuft": .ja(lauf?.laeuft(Date()) == true), "fehlt": !b ? .text(Self.fehlt) : !s ? .text(Recht.satz(r)) : nil])
     }
     private func einzeln(neu: Bool = false, _ f: () async throws -> Wert) async throws -> Wert {
         // Ein neuer Auftrag löst den alten ab. Dessen angefangener Schritt bricht erst ab, dann geht es los.
@@ -62,13 +62,13 @@ final class Steuerdienst {
     /// Vor jedem einzelnen Tastendruck und jeder Bewegung gefragt.
     private func wach() throws {
         guard let l = lauf, l.laeuft(Date()), let w = waechter, !w.beendet else { throw LeoFehler("abgebrochen", "Ich habe angehalten.") }
-        if w.haelt { throw LeoFehler("pausiert", "Du bist gerade dran, ich warte.") }
+        if w.haelt { throw LeoFehler("pausiert", "Sie sind gerade dran, ich warte.") }
     }
 
     private func beginne() async throws {
         beende("neu")
         // Kann er nicht merken, dass jemand eingreift, fängt er nicht an.
-        guard let w = Waechter({ [weak self] esc in DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.eingegriffen(esc) } } }) else { throw LeoFehler.fehler("Ich könnte nicht merken, wenn du selbst eingreifst. Deshalb fange ich nicht an.") }
+        guard let w = Waechter({ [weak self] esc in DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.eingegriffen(esc) } } }) else { throw LeoFehler.fehler("Ich könnte nicht merken, wenn Sie selbst eingreifen. Deshalb fange ich nicht an.") }
         waechter = w
         lauf = Uebernahme(UUID().uuidString, Date())
         for f in NSApp.windows where f.isVisible && !f.ignoresMouseEvents && f !== eigenes?.klein {
@@ -160,7 +160,7 @@ final class Steuerdienst {
     private func sehen(_ a: Wert) async throws -> Wert {
         let mitBild = a["bild"].alsJa ?? true
         guard Bedienung.erlaubt else { throw LeoFehler.nichtErlaubt(Self.fehlt) }
-        guard !mitBild || CGPreflightScreenCaptureAccess() else { throw LeoFehler.nichtErlaubt(Bildschirm.fehlt) }
+        if mitBild { try await Recht.brauchtBild() }
         if a["neu"].alsJa == true { try await beginne() } else {
             guard lauf != nil else { throw LeoFehler("abgebrochen", "Die Übernahme ist beendet.") }
             try lauf?.weiter(a.feld("sitzung"), Date(), tut: false)
@@ -237,7 +237,7 @@ final class Steuerdienst {
             // Inzwischen kann ein anderes Programm nach vorn gekommen sein. Dorthin tippt er nicht.
             if let v = NSWorkspace.shared.frontmostApplication, v.processIdentifier != pid { throw LeoFehler.nichtDa("Inzwischen liegt \(v.localizedName ?? "etwas anderes") vorn.") }
             // Erst jetzt zählt, wo der Text wirklich landet.
-            guard !IsSecureEventInputEnabled() else { throw LeoFehler.nichtErlaubt("Gerade ist ein Kennwortfeld aktiv. Das füllst du bitte selbst aus.") }
+            guard !IsSecureEventInputEnabled() else { throw LeoFehler.nichtErlaubt("Gerade ist ein Kennwortfeld aktiv. Das füllen Sie bitte selbst aus.") }
             let u = hier()
             if let f = try pruefe([u]) { return f }
             guard Abtaster.nimmtText(p.processIdentifier) ?? (z != nil) else { throw LeoFehler.nichtDa("Dort ist gerade kein Textfeld aktiv.") }
@@ -259,7 +259,7 @@ final class Steuerdienst {
                 return .aus(["stand": "getan", "getippt": .text(soll), "steht": steht.map { .ja($0) }, "programm": .text(p.localizedName ?? "")])
             }
         case .taste(let k):
-            guard !IsSecureEventInputEnabled() || k.nummer == Tastendruck.esc || k.nummer == Tastendruck.tab else { throw LeoFehler.nichtErlaubt("Gerade ist ein Kennwortfeld aktiv. Das machst du bitte selbst.") }
+            guard !IsSecureEventInputEnabled() || k.nummer == Tastendruck.esc || k.nummer == Tastendruck.tab else { throw LeoFehler.nichtErlaubt("Gerade ist ein Kennwortfeld aktiv. Das machen Sie bitte selbst.") }
             if let f = try pruefe([hier()]) { return f }
             try await hand.taste(k)
         }
@@ -807,7 +807,7 @@ private final class Anzeige {
     /// Solange der Nutzer selbst dran ist, tritt der Rahmen zurück.
     func ruht(_ r: Bool) {
         NSAnimationContext.runAnimationGroup { $0.duration = 0.2; f.animator().alphaValue = r ? 0.4 : 1 }
-        satz.stringValue = r ? "Du bist dran, ich warte." : "L.E.O. bedient den Bildschirm. Esc beendet."
+        satz.stringValue = r ? "Sie sind dran, ich warte." : "L.E.O. bedient den Bildschirm. Esc beendet."
         satz.alignment = .center
     }
     /// Mindestens eine knappe Sekunde, damit man es auch bei einem einzelnen Klick wahrnimmt.

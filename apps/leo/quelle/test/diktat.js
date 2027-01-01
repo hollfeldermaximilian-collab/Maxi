@@ -27,7 +27,7 @@ const app = opt => {
   };
   if (!opt.browser) self.__ionHuelle = { art: opt.art || 'mac', kann: Object.keys(T), tu: async (name, args) => { rufe.push([name, kopie(args)]); await ruhe(1); if (!T[name]) nein('nicht_da', `${name} fehlt`); return kopie(await T[name](kopie(args) || {})) } };
   delete self.SpeechRecognition; for (const k of ['webkitSpeechRecognition', 'SpeechRecognition']) try { Object.defineProperty(self, k, { value: undefined, configurable: true }) } catch { }
-  localStorage.setItem('ion.eingerichtet', '1'); localStorage.setItem('ion.freigabe.steuern', '1')
+  localStorage.setItem('ion.eingerichtet', '1'); if (!localStorage.getItem('ion.einst')) localStorage.setItem('ion.einst', JSON.stringify({ ueberich: 1, duzen: true, anrede: '', anredestand: 3 })); localStorage.setItem('ion.freigabe.steuern', '1')
 };
 async function neu(opt = {}) {
   await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: 1180, height: 780 } }); p = await c.newPage(); p.on('pageerror', e => ok('Seitenfehler', false, e.stack.split('\n').slice(0, 4).join(' | '))); await c.route(/^https?:/, x => x.abort()); await p.addInitScript(app, opt); await p.goto(seite); await pause(600)

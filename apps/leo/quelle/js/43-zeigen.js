@@ -11,7 +11,7 @@ const ZEIGEN=(()=>{
  function wisch(){if(da())huelle.tu('zeigen.weg',{}).catch(()=>{})}
  function aus(){clearTimeout(uhr);const war=!!F;if(F)F.ab.abort();F=null;if(war)wisch();if(MODUS.jetzt==='anleiten'||MODUS.jetzt==='beobachten')MODUS.setze('gespraech');return war}
 
- const zeig=(auftrag,o={})=>!da()?NURAPP():freigabe('programme',{satz:`Darf ich dafür auf ${ds('Ihren','deinen')} Bildschirm sehen?`,tun:()=>{aus();S.stopp('neu');const G=F={auftrag:auftrag.slice(0,400),getan:[],zahl:0,id:'',ziel:null,letzter:false,ab:new AbortController,...o};return naechstes(G,o.name)}});
+ const zeig=(auftrag,o={})=>!da()?NURAPP():freigabe('programme',{satz:`Darf ich dafür auf ${ds('Ihren','deinen')} Bildschirm sehen?`,tun:()=>RECHT.mit(['bildschirm'],satzJetzt||auftrag,()=>{aus();S.stopp('neu');const G=F={auftrag:auftrag.slice(0,400),getan:[],zahl:0,id:'',ziel:null,letzter:false,ab:new AbortController,...o};return naechstes(G,o.name)})});
  async function sieh(G,o){MODUS.setze('beobachten','');setz('denkt','Ich sehe hin');const r=await huelle.tu('zeigen.sehen',{kante:KANTE,...o});if(!wach(G))throw Object.assign(Error('Angehalten.'),{code:'abgebrochen'});return S.fasse(r)}
  const ende=(G,t)=>{if(wach(G))aus();return t};
  async function naechstes(G,name=''){const n=nr,hier=()=>wach(G)&&n===nr;

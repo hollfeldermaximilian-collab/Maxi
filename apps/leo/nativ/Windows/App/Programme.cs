@@ -211,6 +211,13 @@ internal sealed class Programmdienst
 
         var alt = new Win32.Lage { Laenge = 44 };
         Win32.GetWindowPlacement(f, ref alt);
+        if (wohin == "zu")
+        {
+            // Wie ein Klick auf das Kreuz. Fragt das Programm noch nach dem Sichern, bleibt es stehen.
+            if (!Win32.PostMessage(f, Win32.WM_CLOSE, 0, 0)) throw LeoFehler.Fehler($"{name} lässt dieses Fenster nicht schließen.");
+            bool weg() => !Win32.IsWindow(f) || !Win32.IsWindowVisible(f);
+            return fertig("zu", await bis(weg) || await bis(weg));
+        }
         if (wohin == "ablegen")
         {
             Win32.ShowWindowAsync(f, Win32.SW_MINIMIZE);

@@ -8,7 +8,7 @@ namespace Leo;
 /// </summary>
 internal sealed class Steuerdienst : IDisposable
 {
-    private const string fehlt = "Bedienen darf ich andere Programme erst, wenn du es erlaubst. Sag „Bildschirm übernehmen“ und antworte mit Ja.";
+    private const string fehlt = "Bedienen darf ich andere Programme erst, wenn Sie es erlauben. Sagen Sie „Bildschirm übernehmen“ und antworten Sie mit Ja.";
     private readonly Huelle huelle;
     private readonly Bildschirm bildschirm;
     private readonly Freigaben freigaben;
@@ -45,7 +45,7 @@ internal sealed class Steuerdienst : IDisposable
         uhr.Tick += (_, _) => { if (lauf?.Laeuft(DateTime.UtcNow) == false) Beende("still"); };
         puls.Tick += (_, _) => Warte();
     }
-    public static void ErbitteBedienung(Freigaben f) => f.Erbitte("bedienung", "Darf ich Programme für dich bedienen?", "Nur wenn du es sagst, klicke und tippe ich an deiner Stelle. Solange leuchtet ein blauer Rahmen. Nimmst du selbst Maus oder Tastatur, halte ich sofort an und warte. Mit Esc ist Schluss. Senden und Löschen bestätigst du einzeln, bezahlen kann ich nie.");
+    public static void ErbitteBedienung(Freigaben f) => f.Erbitte("bedienung", "Darf ich Programme für Sie bedienen?", "Nur wenn Sie es sagen, klicke und tippe ich an Ihrer Stelle. Solange leuchtet ein blauer Rahmen. Nehmen Sie selbst Maus oder Tastatur, halte ich sofort an und warte. Mit Esc ist Schluss. Senden und Löschen bestätigen Sie einzeln, bezahlen kann ich nie.");
 
     private Wert Stand()
     {
@@ -67,7 +67,7 @@ internal sealed class Steuerdienst : IDisposable
     private void Wach()
     {
         if (lauf?.Laeuft(DateTime.UtcNow) != true || waechter is not { Aus: false } w) throw new LeoFehler("abgebrochen", "Ich habe angehalten.");
-        if (w.Haelt) throw new LeoFehler("pausiert", "Du bist gerade dran, ich warte.");
+        if (w.Haelt) throw new LeoFehler("pausiert", "Sie sind gerade dran, ich warte.");
     }
 
     private async Task Beginne()
@@ -269,7 +269,7 @@ internal sealed class Steuerdienst : IDisposable
             case Steuern.Handlung.Taste k:
             {
                 var u = await Lage(p, null);
-                if (u.Fokus?.Geheim == true && k.Druck.Nummer is not (Tastendruck.Esc or Tastendruck.Tab or Tastendruck.Eingabe)) throw LeoFehler.NichtErlaubt("Gerade ist ein Kennwortfeld aktiv. Das machst du bitte selbst.");
+                if (u.Fokus?.Geheim == true && k.Druck.Nummer is not (Tastendruck.Esc or Tastendruck.Tab or Tastendruck.Eingabe)) throw LeoFehler.NichtErlaubt("Gerade ist ein Kennwortfeld aktiv. Das machen Sie bitte selbst.");
                 if (pruefe([u]) is { } f) return f;
                 await hand.Druecke(k.Druck);
                 break;

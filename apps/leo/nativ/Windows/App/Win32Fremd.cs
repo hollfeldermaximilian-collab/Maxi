@@ -142,6 +142,8 @@ internal static unsafe partial class Win32
         klein.UnlockBits(l);
         return aus;
     }
+    /// <summary>Sagt allen Fenstern, dass sich eine Einstellung geändert hat.</summary>
+    public static void Umgestellt(string was) { fixed (char* p = was) SendMessageTimeout(0xFFFF, 0x1A, 0, (IntPtr)p, 2, 300, out _); }
     public static void Deckkraft(IntPtr f, byte w) => UpdateLayeredWindow(f, 0, null, null, 0, null, 0, new Mischung { Deckkraft = w, Format = 1 }, 2);
 
     // Zuständige Programme und Papierkorb

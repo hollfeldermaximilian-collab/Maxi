@@ -45,7 +45,7 @@ const app = opt => {
   };
   if (!opt.browser) self.__ionHuelle = { art: 'windows', kann: Object.keys(T), tu: async (name, args) => { rufe.push([name, kopie(args), performance.now()]); await ruhe(1); if (!T[name]) nein('nicht_da', `${name} fehlt`); return kopie(await T[name](kopie(args) || {})) } };
   for (const k of ['webkitSpeechRecognition', 'SpeechRecognition']) try { Object.defineProperty(self, k, { value: undefined, configurable: true }) } catch { }
-  localStorage.setItem('ion.eingerichtet', '1');
+  localStorage.setItem('ion.eingerichtet', '1'); if (!localStorage.getItem('ion.einst')) localStorage.setItem('ion.einst', JSON.stringify({ ueberich: 1, duzen: true, anrede: '', anredestand: 3 }));
   /* jede Betriebsart, die einmal galt, und jede Eingabe außerhalb von „Handeln“ */
   self.fremdeEingabe = []; setInterval(() => { const m = document.body?.dataset.modus || 'gespraech'; if (modi.at(-1) !== m) modi.push(m) }, 5);
 };

@@ -21,6 +21,7 @@ internal sealed class Dateidienst
         h.Biete("datei.oeffnen", a =>
         {
             var p = a.Pflicht("pfad", "welche Datei");
+            if (p.StartsWith("~/", StringComparison.Ordinal) || p.StartsWith("~\\", StringComparison.Ordinal)) p = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), p[2..]);
             // Netzpfade verrieten beim Öffnen die Anmeldung an fremde Rechner.
             if (!Path.IsPathFullyQualified(p) || p.StartsWith(@"\\", StringComparison.Ordinal) || p.StartsWith("//", StringComparison.Ordinal)) throw LeoFehler.NichtErlaubt("Solche Pfade öffne ich nicht.");
             p = Path.GetFullPath(p);
@@ -35,6 +36,18 @@ internal sealed class Dateidienst
         h.Biete("adresse.oeffnen", async a =>
         {
             var u = Adressen.Oeffenbar(a.Pflicht("url", "die Adresse"));
+            // „Öffne Chrome und geh auf …“: in genau diesem Browser, nicht im eingestellten.
+            if (a["programm"].Wort is { } n && u.Scheme is "http" or "https" && !Fremdes.Browser(n))
+            {
+                var l = await Programmdienst.Lies(true);
+                var i = Namenssuche.Beste(n, [.. l.Select(e => e.Namen)]);
+                if (i < 0) throw LeoFehler.NichtDa($"„{n}“ finde ich auf diesem PC nicht.");
+                if (l[i].Ziel is { } z && File.Exists(z) && Arbeitsstand.Browser(Path.GetFileNameWithoutExtension(z)))
+                {
+                    Programmdienst.Starte(z, u.AbsoluteUri);
+                    return Wert.O(("url", u.AbsoluteUri), ("name", l[i].Namen[0]));
+                }
+            }
             await Kontaktwege.Oeffne(u.AbsoluteUri, "Dafür ist kein passendes Programm da.");
             return Wert.O(("url", u.AbsoluteUri));
         });
@@ -225,7 +238,7 @@ internal sealed class Dateidienst
     internal static string InDenPapierkorb(string pfad)
     {
         var korb = Korb(pfad) ?? throw LeoFehler.NichtErlaubt("Der Papierkorb ist abgeschaltet.");
-        if (!Win32.InDenKorb(pfad) || File.Exists(pfad)) throw LeoFehler.Fehler("Der Papierkorb nahm die Datei nicht an.");
+        if (!Win32.InDenKorb(pfad) || Ordnungswerk.Da(pfad)) throw LeoFehler.Fehler("Der Papierkorb nahm die Datei nicht an.");
         return Papierkorb.Finde(korb, pfad) ?? throw LeoFehler.Fehler("Der Papierkorb nannte keinen Ort.");
     }
 

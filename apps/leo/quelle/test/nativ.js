@@ -51,7 +51,7 @@ const app = opt => {
   };
   self.__ionHuelle = { art, kann: [...Object.keys(T), ...(opt.kann || [])], tu: async (name, args) => { rufe.push([name, kopie(args)]); await ruhe(1); if (!T[name]) nein('nicht_da', `${name} fehlt`); return kopie(await T[name](kopie(args))) } };
   delete self.SpeechRecognition; for (const k of ['webkitSpeechRecognition', 'SpeechRecognition']) try { Object.defineProperty(self, k, { value: undefined, configurable: true }) } catch { }
-  if (!opt.neu) { localStorage.setItem('ion.eingerichtet', '1') }
+  if (!opt.neu) { localStorage.setItem('ion.eingerichtet', '1'); if (!localStorage.getItem('ion.einst')) localStorage.setItem('ion.einst', JSON.stringify({ ueberich: 1, duzen: true, anrede: '', anredestand: 3 })) }
 };
 async function neu(opt = {}, art = {}) {
   await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: 1280, height: 800 }, deviceScaleFactor: ordner ? 2 : 1, ...art }); p = await c.newPage();

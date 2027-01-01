@@ -13,7 +13,7 @@ final class Rufdienst {
         h.biete("nachricht.senden") { a in try await Self.sende(a) }
         h.biete("nachricht.lesen") { a in try await Self.lies(a) }
         h.biete("telefon.auflegen") { _ in try await Self.legeAuf() }
-        f.nimm("bedienung", stand: { Bedienung.erlaubt ? "erlaubt" : Merker.ja("gefragt.bedienung") ? "abgelehnt" : "offen" }, frage: {
+        f.nimm("bedienung", stand: { switch Recht.bedienung { case .erlaubt: "erlaubt"; case .offen: "offen"; default: "abgelehnt" } }, frage: {
             Merker.setze("gefragt.bedienung", true)
             Bedienung.frage()
             return Bedienung.erlaubt ? "erlaubt" : "offen"

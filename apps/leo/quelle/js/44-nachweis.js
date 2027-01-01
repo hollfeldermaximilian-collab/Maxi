@@ -7,15 +7,17 @@ const NACHWEIS=(()=>{
  function liste(){const l=wandel.filter(w=>!w.weg);if(!l.length)return'Auf dem Bildschirm habe ich in dieser Sitzung nichts verändert.';const j=l.slice(-4),n=l.length-j.length;return`${n?`${n} frühere Änderungen, zuletzt: `:''}${aufzaehl(j.map(nenne))}.`}
 
  /* Erst hinsehen: Hat seitdem jemand anderes daran geändert, bleibt es, wie es ist. */
+ /* Ist davor noch etwas zurückzunehmen, gilt das nächste „rückgängig“ dem */
+ const weg1=w=>{w.weg=true;if(wandel.some(w=>!w.weg))zuletzt={art:'weg',zeit:Date.now(),rueck:()=>zurueck()}};
  function zurueck(){const w=[...wandel].reverse().find(w=>!w.weg);if(!w)return'Da ist gerade nichts zum Zurücknehmen.';if(!da())return S.kannNicht();
   if(w.art==='endgueltig')return`${gross(w.was)}: Das lässt sich von hier aus nicht zurücknehmen.`;
   const auf=`Nimm zurück: ${w.was}`,anders='Dort steht inzwischen etwas anderes. Ich lasse es so.';
   return S.fuehre(auf,async L=>{const b=await S.sehen(L,{neu:true,bild:false});if(b.gesperrt)return S.schluss(L,b.gesperrt,'abgelehnt');if(b.programm!==w.programm)return S.schluss(L,`Das war in ${w.programm}, vorn liegt ${b.programm||'etwas anderes'}. ${ds('Holen Sie','Hol')} es nach vorn und ${ds('sagen Sie','sag')} es noch einmal`,'angehalten');
    const e=S.wieder(b,w.feld),taste={tun:'taste',taste:WIN?'Strg Z':'Befehl Z'};
-   if(w.art==='schritt'){const r=await S.tu(L,taste,b);if(r.frage)return S.schluss(L,'Hier heißt diese Taste etwas anderes, ich habe nichts gedrückt','abgelehnt');const n=await S.sehen(L,{bild:false});w.weg=true;return S.schluss(L,S.anders(b,n)?'Zurückgenommen':'Rückgängig gedrückt, eine Wirkung sehe ich nicht','erledigt')}
+   if(w.art==='schritt'){const r=await S.tu(L,taste,b);if(r.frage)return S.schluss(L,'Hier heißt diese Taste etwas anderes, ich habe nichts gedrückt','abgelehnt');const n=await S.sehen(L,{bild:false});weg1(w);return S.schluss(L,S.anders(b,n)?'Zurückgenommen':'Rückgängig gedrückt, eine Wirkung sehe ich nicht','erledigt')}
    if(!e)return S.schluss(L,`${w.feld?.name?`„${w.feld.name}“`:'Das Feld'} ist gerade nicht zu sehen`,'gescheitert');if(glatt(e.wert)!==glatt(w.nachher))return S.schluss(L,anders,'angehalten');
    const z=w.art==='schalter'?{tun:'klick',nr:e.nr}:w.vorher?{tun:'tippen',nr:e.nr,text:w.vorher,ersetzen:true}:e.fokus?taste:null;
-   const pruef=async(N,vor)=>{const n=await S.sehen(N,{bild:false}),f=S.wieder(n,w.feld),ok=f&&glatt(f.wert)===glatt(w.vorher);if(ok)w.weg=true;return S.schluss(N,ok?w.art==='schalter'?`„${w.feld.name}“ steht wieder wie vorher`:'Es steht wieder da wie vorher':`Zurückgenommen habe ich es, aber dort steht jetzt „${wort(f?.wert)}“`,ok?'erledigt':'gescheitert')};
+   const pruef=async(N,vor)=>{const n=await S.sehen(N,{bild:false}),f=S.wieder(n,w.feld),ok=f&&glatt(f.wert)===glatt(w.vorher);if(ok)weg1(w);return S.schluss(N,ok?w.art==='schalter'?`„${w.feld.name}“ steht wieder wie vorher`:'Es steht wieder da wie vorher':`Zurückgenommen habe ich es, aber dort steht jetzt „${wort(f?.wert)}“`,ok?'erledigt':'gescheitert')};
    if(!z){const k=await S.tu(L,{tun:'klick',nr:e.nr},b);if(k.frage)return S.schluss(L,'Das nehme ich lieber nicht ungefragt zurück','abgelehnt');const n=await S.sehen(L,{bild:false});await S.tu(L,taste,n);return pruef(L)}
    const r=await S.tu(L,z,b);return r.frage?S.frageJa(L,z,b,r,N=>pruef(N)):pruef(L)},{bild:false})}
 

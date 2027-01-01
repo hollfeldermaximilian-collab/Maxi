@@ -57,4 +57,4 @@ const WOWAR=(()=>{const{kurz}=DAUER,TAKT=12e4,LUECKE=45*6e4,SITZUNGEN=3,ZEILEN=2
  zuerst(/^(?:bitte |ab jetzt )*merke? dir(?:,? (?:bitte|ab jetzt|wieder))*,? (?:wo ich (?:war|bin)|woran ich (?:arbeite|war)|was (?:ich )?offen (?:ist|war|habe))(?: wieder)?$/iu,()=>schalter(true));
  zuerst(/^(?:zeig\p{L}*(?: mir)?(?: bitte)?,? |was hast du dir (?:darüber |davon )?gemerkt,? )(?:was (?:alles )?(?:zuletzt )?offen war|wo ich war|woran ich (?:gearbeitet habe|war)|(?:den |meinen )arbeitsstand)$/iu,()=>da()?zeig():stand());
  beimStart(()=>SAGEN.splice(-1,0,['Weiterarbeiten',['Wo war ich?','Mach da weiter, wo ich war',...(da()?['Zeig mir, was offen war','Vergiss, wo ich war','Merk dir nicht mehr, wo ich war']:[])]]));
- return{nimm,stand,oeffne,schalter,vergiss,sitzungen,sache,get an(){return an()}}})();
+ return{nimm,stand,oeffne,/* wie viel vom letzten Stand gerade nicht offen ist */async fehlen(){if(!da())return 0;await sitzungen.fertig;if(an())await nimm();const s=gemeint();return s?fehlt(s).length:0},schalter,vergiss,sitzungen,sache,get an(){return an()}}})();

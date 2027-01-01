@@ -47,9 +47,11 @@ final class Leitung: NSObject, NSApplicationDelegate {
         kuerzel = Kuerzel()
         let spiele = Spieldienst(h)
         Druckdienst.biete(h)
+        Recht.biete(h)
+        Handgriffe.biete(h)
         let musik = Musikdienst(h), rechner = Rechnerdienst(h)
         hintergrund.verbinde(rechner, musik)
-        dienste = [musik, rechner, Bildschirm(h, ion.freigaben), Programmdienst(h), Bediendienst(h, ordner), Anordnungsdienst(h), Auswahldienst(h), Ordnerdienst(h), Projektdienst(h, ordner), Arbeitsdienst(h), Steuerdienst(h, fenster), Zeigedienst(h), Postdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h), spiele, Leistungsdienst(h, spiele), Spielstanddienst(h, spiele)]
+        dienste = [musik, rechner, Bildschirm(h, ion.freigaben), Programmdienst(h), Bediendienst(h, ordner), Anordnungsdienst(h), Auswahldienst(h), Ordnerdienst(h), Projektdienst(h, ordner), Werkdienst(h, ordner), Arbeitsdienst(h), Steuerdienst(h, fenster), Zeigedienst(h), Postdienst(h), Rufdienst(h, ion.freigaben), Anmeldung(h), spiele, Leistungsdienst(h, spiele), Spielstanddienst(h, spiele)]
         #if PRUEFUNG
         Selbsttest.sperre(h)
         #endif

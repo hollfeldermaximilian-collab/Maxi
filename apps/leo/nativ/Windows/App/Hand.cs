@@ -199,7 +199,7 @@ internal sealed partial class Waechter : IDisposable
         faden.Start();
         bereit.Wait();
         // Kann er nicht merken, dass jemand eingreift, fängt Leo nicht an.
-        if (!geht) throw LeoFehler.Fehler("Ich könnte nicht merken, wenn du selbst eingreifst. Deshalb fange ich nicht an.");
+        if (!geht) throw LeoFehler.Fehler("Ich könnte nicht merken, wenn Sie selbst eingreifen. Deshalb fange ich nicht an.");
     }
     public void Dispose() { aus = true; PostThreadMessage(nummer, 0x12, 0, 0); }
 

@@ -21,7 +21,7 @@ const DAUER=(()=>{const V='(?<![\\p{L}])',H='(?![\\p{L}])',kurz=(t,n)=>{t=String
 /* ================= Schutz: jeder Werkzeuglauf von Claude geht hier durch ================= */
 const SCHUTZ=(()=>{
  /* tun etwas, das zweimal falsch wäre */
- const EINMAL=/^(?:nachricht_schreiben|anrufen|telefonat|email_schreiben|kalender|erinnerung_stellen|aufgaben_anlegen|frist_eintragen|routine_anlegen|merken|kontakt_speichern|projekt_gewohnheit|auftrag|datei_speichern|schreiben_aufsetzen|server_und_konten|beobachten|tiefenrecherche|ablauf)$/,
+ const EINMAL=/^(?:nachricht_schreiben|anrufen|telefonat|email_schreiben|kalender|erinnerung_stellen|aufgaben_anlegen|frist_eintragen|routine_anlegen|merken|kontakt_speichern|projekt_gewohnheit|auftrag|datei_speichern|schreiben_aufsetzen|server_und_konten|beobachten|tiefenrecherche|ablauf|am_rechner_arbeiten|bildschirm_bedienen)$/,
   LESEND=/^(?:im_netz_suchen|webseite_lesen|chat_durchsuchen|alles_durchsuchen)$/,/* „zwei Lieder weiter“, „noch etwas lauter“ */OFT=/^(?:musik|geraet|haus|bedienen|bildschirm_bedienen|befehl_ausfuehren)$/;
  const ordne=v=>Array.isArray(v)?v.map(ordne):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,ordne(v[k])])):typeof v==='string'?v.trim().toLowerCase():v;
  /* Mailadressen, Nummern, Kontonummern und volle Namen aus den Kontakten verlassen das Gerät in einer Suche nur, wenn der Nutzer sie selbst im Satz nennt */
