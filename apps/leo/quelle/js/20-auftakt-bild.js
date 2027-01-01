@@ -1,27 +1,18 @@
 /* Das Bild des Auftakts, ganz auf der Grafikkarte: L.E.O. fährt als Hologramm hoch, aus denselben Lichtpunkten, Farben und Glasfeldern wie die Seite, und das Lied treibt jede Bewegung:
    der Projektor glimmt – 0,73 der Kern zündet, Achtel für Achtel legen sich Spulen und Ringe um ihn – 2,89 die Ringe stellen sich quer und werden zur Kugel, ringsum klappen die Felder der Seite auf –
    5,06 aus der Kugel wird die Erde, die Ringe legen sich als Scheibe um sie, und mit 6,14, 7,17 und 7,69 gehen Lichtbögen in die Welt – in der Pause fällt alles in einen einzigen Punkt zusammen –
-   9,34 er lädt sich auf – 10,70 setzt das Schlagzeug ein: Alles bricht auf, in der Mitte steht der Name, erst aus Punkten, dann aus Glas, und jeder Schlag rastet Ringe ein – ab 13,87 zieht sich alles in den Kern der Seite zusammen, und die Felder landen auf ihrem Platz.
+   9,34 er lädt sich auf – 10,70 setzt das Schlagzeug ein: Alles bricht auf zur Galaxie, mit 11,77 dreht sie sich zur Doppelhelix, mit 12,81 wird daraus L.E.O.s Kern, der im Klang atmet, und jeder Schlag rastet Ringe ein. Schrift kommt keine vor – ab 13,87 zieht sich alles in den Kern der Seite zusammen, und die Felder landen auf ihrem Platz.
    Es sind immer dieselben Punkte. Wo alles steht, rechnet sich allein aus der Zeit: Fallen Bilder aus, bleibt der Takt.
-   auftaktMaler(leinwand, ort) gibt {mal(t,warte), klang(aufnahme), weg()} zurück oder null, wenn das Gerät es nicht kann. ort() sagt, wo der Name steht: {x,y,h}.
-   mal() liefert false, wenn der Rechner selbst mit der kleinsten Stufe nicht mitkommt: Dann übernimmt der schlichte Name. weg() gibt alles wieder frei.
+   auftaktMaler(leinwand, ort) gibt {mal(t,warte), klang(aufnahme), weg()} zurück oder null, wenn das Gerät es nicht kann. ort() sagt, wo die Mitte ist und wie groß das Maß: {x,y,h}.
+   mal() liefert false, wenn der Rechner selbst mit der kleinsten Stufe nicht mitkommt: Dann übernimmt auftaktSchlicht. weg() gibt alles wieder frei.
    Zur Seite hin gibt es nur diese Übergabe: KERN.orte(z,n) füllt je Punkt x, y, Farbe und Helligkeit, Größe; KERN.saat(i) die Tönung; KERN.n und KERN.RUHE sagen, wie viele es in Ruhe sind. */
-/* Anschläge der Aufnahme. 0 bis 5 die Gitarre, dann die Pause, 6 sie allein, 7 der Auftakt des Schlagzeugs, 8 sein Einsatz, 9 bis 12 die Schläge danach; 10 bis 12 gehören den drei Worten. */
-const AUFTAKTSCHLAG=[.73,2.89,5.06,6.14,7.17,7.69,9.34,10.17,10.70,11.22,11.77,12.29,12.81],AUFTAKTSOG=8.28,AUFTAKTZERFALL=13.87,AUFTAKTLANG=16;
+/* Anschläge der Aufnahme. 0 bis 5 die Gitarre, dann die Pause, 6 sie allein, 7 der Auftakt des Schlagzeugs, 8 sein Einsatz, 9 bis 12 die Schläge danach; 8, 10 und 12 bringen je ein neues Bild. */
+const LIEDTAKT=[.73,2.89,5.06,6.14,7.17,7.69,9.34,10.17,10.70,11.22,11.77,12.29,12.81],/* gilt für dieses Öffnen: nach der Aufnahme, die auf dem Gerät liegt, sonst wie LIEDTAKT */AUFTAKTSCHLAG=[...LIEDTAKT],AUFTAKTSOG=8.28,AUFTAKTZERFALL=13.87,AUFTAKTLANG=16;
 /* Lautstärke der Aufnahme über sechzehn Sekunden, 256 Werte von 0 bis z, jeder gemessen an seiner Umgebung: So leuchtet die Gitarre allein so hell wie später mit dem Schlagzeug. Kommt der Ton, wird sie an ihm neu gemessen. */
 const AUFTAKTHUELLE='00000000000awywwyzzyzyzyxja3322222111111111111izzywxvutuuuvlb54322211111111111111vzxzxyvvxxwwvm543mzxxzyxxzzxzvha47yywynb55vyyxvzzxtc74322212200000003776667666676sz5311110tsa31110pp4337777zvd86776ur5311100xp821111pp4315666zm966666xd421667fyi856777zc422777p';
 const auftaktPegel=w=>{const m=w.reduce((a,b)=>Math.max(a,b),1e-6);return w.map((v,i)=>{let u=m*.06;for(let k=Math.max(0,i-20);k<=i+20&&k<w.length;k++)u=Math.max(u,w[k]);return klemm(v/u*1.04)})};
-/* Maße des Namens in Versalhöhen, von der Mitte aus: L, Punkt, E, Punkt, O, Punkt. Sie gelten für das Glas und für die Punkte, in die es zerfällt. */
-const LEOFORM={breite:3.86,L:-1.93,p1:-1.075,E:-.70,p2:.175,O:1.04,p3:1.81};
-const LEOECKEN=(()=>{const r=.045,s=.215,a=r,b=1-r,c=s-r,L=[[a,a],[.63-r,a],[.63-r,c],[c,c],[c,b],[a,b]],w=.64-r,m=.58-r,u=(1-s)/2+r,o=(1+s)/2-r,k=1-s+r,E=[[a,a],[w,a],[w,c],[c,c],[c,u],[m,u],[m,o],[c,o],[c,k],[w,k],[w,b],[a,b]];return[...L.map(p=>[p[0]+LEOFORM.L,p[1]-.5]),...E.map(p=>[p[0]+LEOFORM.E,p[1]-.5])].map(p=>`vec2(${p.map(v=>v.toFixed(4))})`).join()})();
-function leoPunkte(n){const s=.215,F=LEOFORM,T=[[F.L,-.5,s,1],[F.L+s,-.5,.63-s,s],[F.E,-.5,s,1],[F.E+s,-.5,.64-s,s],[F.E+s,-.5+(1-s)/2,.58-s,s],[F.E+s,.5-s,.64-s,s]],K=[F.p1,F.p2,F.p3],A=T.map(t=>t[2]*t[3]),r1=.535,r0=r1-s,rp=.118,AO=Math.PI*(r1*r1-r0*r0),AP=Math.PI*rp*rp,ganz=A.reduce((a,b)=>a+b)+AO+3*AP,aus=new Float32Array(n*2);
- for(let i=0;i<n;i++){let u=((i*.7548776662)%1)*ganz,v=(i*.5698402910)%1,w=(i*.3819660113+.13*Math.sin(i))%1,k=0;w=(w+1)%1;for(;k<T.length&&u>A[k];k++)u-=A[k];
-  if(k<T.length){aus[i*2]=T[k][0]+v*T[k][2];aus[i*2+1]=T[k][1]+w*T[k][3];continue}
-  if(u<AO){const r=Math.sqrt(r0*r0+w*(r1*r1-r0*r0)),a=v*6.28319;aus[i*2]=F.O+Math.cos(a)*r;aus[i*2+1]=Math.sin(a)*r;continue}
-  const r=Math.sqrt(w)*rp,a=v*6.28319;aus[i*2]=K[Math.min(2,Math.floor((u-AO)/AP))]+Math.cos(a)*r;aus[i*2+1]=-.5+rp+Math.sin(a)*r}
- return aus}
 /* Die Ringe. g: Anschlag, mit dem ein Teil kommt, s: so viele Achtel danach. art: 0 Linie, 1 Skala, 2 Striche, 3 Punkte, 4 Platte, 5 Lichtspur, 7 Funke.
-   r1: Halbmesser im Reaktor, r2: offen um den Namen (mit .88 passt er gerade hinein). b: halbe Breite. a, l: Anfang und Länge in Umläufen. ax, kipp: wie der Reifen in der Kugel steht. */
+   r1: Halbmesser im Reaktor, r2: offen um die Bilder nach der Erde (sie reichen bis .84). b: halbe Breite. a, l: Anfang und Länge in Umläufen. ax, kipp: wie der Reifen in der Kugel steht. */
 const AUFTAKTRINGE=(()=>{let z=41;const zuf=()=>(z=z*16807%2147483647)/2147483647,L=[];let nr=0;
  const r=(g,s,art,r1,r2,b,o={})=>L.push({g,s,art,r1,r2:r2+.044,b,n:0,voll:.5,hell:1,v:0,z:0,a:zuf(),l:1,saat:zuf()*90,ax:nr*2.4+.3,kipp:.35+1.2*((nr*.618)%1),rk:.60+.10*((nr*.382)%1),...o}),
  /* k gleiche Stücke mit Lücken */teile=(k,luecke,g,s,art,r1,r2,b,o={})=>{const a=zuf();nr++;for(let i=0;i<k;i++)r(g,s,art,r1,r2,b,{...o,a:a+i/k,l:(1-luecke)/k})},
@@ -36,7 +27,7 @@ const AUFTAKTRINGE=(()=>{let z=41;const zuf=()=>(z=z*16807%2147483647)/214748364
  /* mit der Kugel kommen Reifen, die sie weit umfassen */
  eins(1,0,0,.800,1.394,.0026,{hell:1.15,rk:.74,kipp:1.32,ax:.35});r(1,0,1,.820,1.406,.011,{n:140,v:.25,hell:.85,rk:.765,kipp:1.32,ax:.35});eins(1,1,0,.850,1.424,.0024,{rk:.80,kipp:1.12,ax:2.5});r(1,1,2,.868,1.436,.005,{n:84,voll:.55,v:-.3,hell:.9,rk:.82,kipp:1.12,ax:2.5});
  boegen([[.03,.17],[.28,.17],[.53,.17],[.78,.17]],1,2,4,.900,1.456,.012,{v:.12,n:340,hell:1.05,rk:.87,kipp:1.22,ax:1.45});
- /* mit dem Schlagzeug das Tor, dann mit jedem Schlag ein Kranz: Die einen schließen sich von innen um den Namen, die anderen legen sich außen an */
+ /* mit dem Schlagzeug das Tor, dann mit jedem Schlag ein Kranz: Die einen schließen sich von innen, die anderen legen sich außen an */
  eins(8,0,0,1.490,1.490,.0036,{hell:1.2,z:-.05});boegen([[.03,.17],[.28,.17],[.53,.17],[.78,.17]],8,0,4,1.530,1.530,.028,{v:.07,n:300,z:-.05});eins(8,1,1,1.580,1.580,.013,{n:360,v:-.045,hell:.75,z:-.08});
  eins(9,0,1,.966,.966,.012,{n:288,v:.06});r(9,0,0,.950,.950,.0016,{hell:1.1});eins(9,1,3,1.658,1.658,.0045,{n:200,v:.05,hell:.8,z:-.1});
  boegen([[.08,.2],[.38,.1],[.58,.2],[.88,.1]],10,0,4,1.624,1.624,.017,{v:-.12,hell:1.1,z:-.1});boegen([[.02,.21],[.27,.21],[.52,.21],[.77,.21]],10,0,4,.928,.928,.010,{v:-.12,n:420,hell:1.2});
@@ -47,11 +38,11 @@ const AUFTAKTRINGE=(()=>{let z=41;const zuf=()=>(z=z*16807%2147483647)/214748364
  return L})();
 /* Von zu Hause in die Welt: Breite und Länge, je Anschlag drei, beim letzten vier. */
 const AUFTAKTZIELE=[[51,10],[40.7,-74],[-22.9,-43.2],[14.7,-17.4],[25.2,55.3],[-33.9,18.4],[-1.3,36.8],[35.7,139.7],[1.35,103.8],[28.6,77.2],[34,-118.2]],auftaktRichtung=([b,l])=>HOLOBAU.aufKugel(l,b);
-/* Stufen des Bildes: 0 voll; 1 weniger Punkte und kein großer Schimmer; 2 und 3 je halbe Auflösung und halbe Punktzahl; 4 nur noch der schlichte Name.
+/* Stufen des Bildes: 0 voll; 1 weniger Punkte und kein großer Schimmer; 2 und 3 je halbe Auflösung und halbe Punktzahl; 4 nur noch auftaktSchlicht.
    Ohne Grafikchip geht es gleich bei 2 los, und die gefundene Stufe gilt auch fürs nächste Öffnen. */
 let auftaktStufe=2;
 function auftaktMaler(leinwand,ort){const Z=i=>AUFTAKTSCHLAG[i].toFixed(3);let g=null;try{g=leinwand.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'high-performance'})}catch{}if(!g||!g.getExtension('EXT_color_buffer_float')&&!g.getExtension('EXT_color_buffer_half_float'))return null;
- /* R: Ziel in Bildpunkten, Bildpunkte je Bildschirmpunkt, Größe der Punkte. C: Mitte und Versalhöhe in Bildpunkten. T: Zeit, Lautstärke, Glas, Zerfall. */
+ /* R: Ziel in Bildpunkten, Bildpunkte je Bildschirmpunkt, Größe der Punkte. C: Mitte und Maß in Bildpunkten. T: Zeit, Lautstärke, 0, Zerfall. */
  const KOPF=`#version 300 es
 precision highp float;precision highp int;uniform vec4 R,C,T;uniform highp sampler2D H;
 /* schwer und weich: zieht an, holt auf, kommt zur Ruhe */
@@ -76,12 +67,21 @@ vec3 reaktor(float t,float auf){float v=fract(sin(floor(a.x*17.)*12.9898)*43758.
 vec3 kugel(float t){float s=b.z,w=b.x+t*(s>1.6?.12:s>1.3?.55:s>.95?-.85:1.3),q=sqrt(max(1.-b.y*b.y,0.));vec3 p=vec3(cos(w)*q,b.y,sin(w)*q)*s;p.xy=dr(p.xy,s>1.6?.2:s>1.3?.38:s>.95?-.62:1.05);p.yz=dr(p.yz,.24);return p;}
 /* die Erde, von Deutschland aus gesehen. N: Halbmesser, Stärke, Drehung */
 vec3 welt(vec3 p){p.xz=vec2(p.x*cos(N.z)+p.z*sin(N.z),p.z*cos(N.z)-p.x*sin(N.z));p.yz=dr(p.yz,.52);return p*N.x;}
+/* Nach der Erde drei Bilder aus denselben Punkten. u: drei feste Zufallszahlen, z: eine vierte, hell: wie hell der Punkt dort ist. */
+vec3 galaxie(vec3 u,float z,float t,out float hell){float r,w,h;if(u.z<.17){r=.42*pow(u.x,.7);w=u.y*6.28319;h=(z-.5)*.42*(1.-r*1.6);hell=1.15-r*1.5;}
+ else{r=.22+1.60*pow(u.x,.80);float q=fract(u.y*2.)-.5,arm=sign(q)*pow(abs(q)*2.,2.2);w=floor(u.y*2.)*3.14159+log(r/.22)*1.75+arm*(.62+.18/r);h=(z-.5)*(.16-.05*r);hell=(.20+.85*exp(-abs(arm)*3.2))*(1.15-.45*r)*(.45+.9*z*z);}
+ w-=t*1.15/(.30+r);vec3 p=vec3(cos(w)*r,h,sin(w)*r);p.yz=dr(p.yz,.92-.16*t);p.xy=dr(p.xy,-.30+.10*t);return p;}
+vec3 helix(vec3 u,float z,float t,out float hell){float s=u.x*2.-1.,k=u.z<.66?0.:1.;if(k>.5)s=(floor(u.x*25.)+.5)/12.5-1.;float a=s*4.9+t*2.5;vec2 A=vec2(cos(a),sin(a))*.50,Q=vec2(cos(a+2.5),sin(a+2.5))*.50,o=vec2(z-.5,fract(z*57.3)-.5);
+ vec2 yz=k>.5?mix(A,Q,u.y):(u.y<.5?A:Q)+o*.085*(.4+z);vec3 p=vec3(s*1.72+(k>.5?o.x*.018:o.y*.05),yz+(k>.5?o*.018:vec2(0.)));float vorn=smoothstep(-.55,.55,p.z);hell=(k>.5?.30+.25*z:.34+.95*z*z)*mix(.30,1.25,vorn)*(1.-.55*smoothstep(.72,1.,abs(s)));
+ p.xz=dr(p.xz,.30);p.xy=dr(p.xy,.52);return p;}
+vec3 herz(vec3 u,float z,float t,out float hell){float y=u.y*2.-1.,l=u.x*6.28319,q=sqrt(1.-y*y);vec3 n=vec3(cos(l)*q,y,sin(l)*q);float e=laut(t-.05-abs(y)*.16),v=sin(n.x*3.1+t*1.9)*sin(n.y*3.7-t*1.4)*sin(n.z*2.9+t*1.6),f=sin(n.x*7.3-t*3.1+n.y*4.)*sin(n.z*6.1+t*2.7),in_=step(u.z,.20);
+ float r=mix(1.06+v*(.03+.11*e)+f*(.012+.06*e),.10+.50*z*z,in_);n.xz=dr(n.xz,-t*.55);vec3 p=n*r;p.yz=dr(p.yz,.30);hell=mix((.20+.95*z*z*z+2.4*max(r-1.06,0.))*mix(.22,1.20,smoothstep(-1.,1.,p.z))+.34*pow(1.-abs(p.z)/max(r,.01),3.),.50*(1.-.85*z)*(.5+e),in_);return p;}
 const vec3 ZIEL[11]=vec3[11](${AUFTAKTZIELE.map(o=>`vec3(${auftaktRichtung(o).map(v=>v.toFixed(4))})`).join()});
 void main(){float t=T.x,z1=a.w,z2=b.w;gl_PointSize=1.;gl_Position=vec4(3.,3.,0.,1.);f=vec4(0.);weit=0.;
  /* der erste Punkt, aus dem alles wird: ein heller Kern und zwei weiche Höfe */
  float keim=max(1.-zieh(t-${Z(0)},5.4),smoothstep(${(AUFTAKTSOG+.30).toFixed(2)},${(AUFTAKTSOG+.52).toFixed(2)},t)*(1.-smoothstep(${Z(8)},${(AUFTAKTSCHLAG[8]+.16).toFixed(2)},t))*(.72+.9*smoothstep(${Z(6)},${Z(8)},t)+1.1*exp(-max(t-${Z(6)},0.)*4.)*step(${Z(6)},t)+1.2*exp(-max(t-${Z(7)},0.)*6.)*step(${Z(7)},t)));if(gl_VertexID<3&&keim>.02){float i=float(gl_VertexID),at=B.w,s=(i<.5?.075:i<1.5?.34:1.5)*C.z*(1.+.10*at)*(1.+2.2*max(1.-keim,0.)*step(t,4.)+.35*max(keim-.6,0.)+.5*T.y);gl_Position=vec4(C.x/R.x*2.-1.,1.-C.y/R.y*2.,0.,1.);gl_PointSize=max(s,3.);f=vec4(i<.5?vec3(.96,.99,1.):i<1.5?vec3(.50,.82,1.):vec3(.16,.44,.95),(i<.5?1.:i<1.5?.40:.13)*(.80+.20*at+.9*T.y)*keim);return;}
  if(t<${Z(0)})return;
- float auf=zieh(t-${Z(0)}-.72*a.x-.12*z2,6.5),hebt=zieh(t-${Z(1)}-.16*z1-.05*b.z,5.2),nah=zieh(t-${Z(8)}-.07*z2,10.5),staub=step(.5,c.w),hell=1.;
+ float auf=zieh(t-${Z(0)}-.72*a.x-.12*z2,6.5),hebt=zieh(t-${Z(1)}-.16*z1-.05*b.z,5.2),nah=zieh(t-${Z(8)}-.07*z2,8.5),staub=step(.5,c.w),hell=1.;
  vec3 p=vec3(0.);
  if(t<${(AUFTAKTSOG+.7).toFixed(2)}){
  if(hebt<.999){p=reaktor(t-${Z(0)},auf);float in_=exp(-a.x*a.x*7.),e=laut(t-a.x*.10);hell=smoothstep(0.,.12,auf)*((.10+.42*z1*z1+1.05*in_*(.3+T.y))*(.55+.75*e)*mix(.16,1.,auf*auf)+.30*(1.-auf)*z1*z1);}
@@ -99,14 +99,18 @@ void main(){float t=T.x,z1=a.w,z2=b.w;gl_PointSize=1.;gl_Position=vec4(3.,3.,0.,
   float s0=${Z(6)}+1.0*z2*(.4+.6*z1),e=clamp((t-s0)/(${(AUFTAKTSCHLAG[8]-.02).toFixed(2)}-s0),0.,1.),r=mix(1.5+2.7*fract(z1*7.31),.05+.07*z2,e*e*(1.6-.6*e)),w=a.y+2.4/(r+.42)+t*.5;p=vec3(cos(w)*r,sin(w)*r,a.z*r*2.+(1.-e)*.5*(z1-.5));hell=step(s0,t)*smoothstep(0.,.18,e)*(.14+.75*e*e*z1+.60*z1*z1*z1)*mix(1.,.42,smoothstep(.75,1.,e));}
  /* weniger Punkte leuchten dafür heller, in derselben Farbe */
  float mehrer=1.+1.5*(R.w-1.);
- if(nah>0.){vec3 q=c.xyz;float u=t*.22+z1*6.28;/* ein Teil des Staubs zieht seine Bahn um den Namen */if(c.w>1.5)q.xy=dr(q.xy,(t-${Z(8)})*(z1>.5?.16:-.11));q+=staub*vec3(.16*sin(u+q.y),.12*cos(u*1.3+q.x),.2*sin(u*.7))+(1.-staub)*.006*vec3(sin(u*5.),cos(u*4.),0.);vec3 st=stoss(q.xy);q.xy+=st.xy*mix(.06,.52,staub);q.z+=st.z*mix(.06,.8,staub);
+ if(nah>0.){vec3 q=c.xyz;float u=t*.22+z1*6.28,licht=1.;
+  if(staub<.5){float l=1.,m1=zieh(t-${Z(10)}-.09*z2,13.),m2=zieh(t-${Z(12)}-.07*z2,13.5);if(m1<.999){q=galaxie(c.xyz,z2,t-${Z(8)},licht);}if(m1>0.&&m2<.999){vec3 h=helix(c.xyz,z2,t-${Z(10)},l);if(m1<.999){q=mix(q,h,m1);q+=normalize(q+vec3(.002,.003,.001))*sin(3.14159*m1)*(.10+.75*z1*z1);licht=mix(licht,l,m1);}else{q=h;licht=l;}}
+   if(m2>0.){vec3 h=herz(c.xyz,z2,t-${Z(12)},l);if(m2<.999){q=mix(q,h,m2);q+=normalize(q+vec3(.002,.001,.003))*sin(3.14159*m2)*(.10+.70*z1*z1);licht=mix(licht,l,m2);}else{q=h;licht=l;}}
+   /* jeder Schlag lässt das Bild einmal aufgehen */q*=1.+.075*exp(-max(t-${Z(9)},0.)*6.)*step(${Z(9)},t)*(1.-m1)+.075*exp(-max(t-${Z(11)},0.)*6.)*step(${Z(11)},t)*(1.-m2);}
+  /* ein Teil des Staubs zieht seine Bahn um die Mitte */if(c.w>1.5)q.xy=dr(q.xy,(t-${Z(8)})*(z1>.5?.16:-.11));q+=staub*vec3(.16*sin(u+q.y),.12*cos(u*1.3+q.x),.2*sin(u*.7));vec3 st=stoss(q.xy);q.xy+=st.xy*mix(.06,.52,staub);q.z+=st.z*mix(.06,.8,staub);
   p=mix(p,q,nah);p.xy=dr(p.xy,-.7*nah*(1.-nah)*(1.-.4*z2));float fun=.5+.5*sin(t*(1.6+2.8*z2)+z1*40.);
-  hell=mix(hell,staub>.5?(.05+.62*pow(z1,5.))*(.35+1.3*smoothstep(-.5,1.1,sin(q.x*1.05+q.z*.8+1.)+.8*sin(q.y*1.9-q.x*.7+q.z)))*(1.+5.*st.z)*(1.-.97*smoothstep(.55,.0,length(max(abs(q.xy-vec2(0.,-.93))-vec2(1.25,.10),0.)))):mix(.34+.4*z1,step(.93,z2)*(.12+1.1*pow(fun,4.)*z1)*(1.+2.*st.z),T.z),nah);}
+  hell=mix(hell,staub>.5?(.05+.62*pow(z1,5.))*(.35+1.3*smoothstep(-.5,1.1,sin(q.x*1.05+q.z*.8+1.)+.8*sin(q.y*1.9-q.x*.7+q.z)))*(1.+5.*st.z):licht*(.78+.22*fun)*(1.+1.6*st.z)*(.80+.45*T.y),nah);}
  /* Kamera */
  vec3 v=blick(p);float tief=-v.z;if(tief<.22)return;float m=C.z*6./tief;vec2 o=C.xy+v.xy*vec2(1.,-1.)*m;
  float kl=m*.0125*(.62+1.05*z1*z1*z1)*R.w*(1.-.28*hebt*(1.-nah)),un=abs(1./tief-1./K.w)*C.z*mix(.40,.30,hebt)*(1.-nah*(1.-staub)),g=sqrt(kl*kl+un*un),mi=1.35*R.z,gr=clamp(g,mi,46.*R.z);
  float i=hell*mehrer*min(1.,kl*kl/(gr*gr)*2.2/mix(1.,R.w,smoothstep(3.,12.,un/R.z)))*smoothstep(.22,1.1,tief)*mix(exp(-max(tief-7.,0.)*.13),1.,nah);
- vec3 w=mix(vec3(.09,.31,.84),vec3(.44,.80,1.),smoothstep(.03,.45,hell));w=mix(mix(w,vec3(.62,.87,1.),.8*nah*(1.-staub)),vec3(.93,.98,1.),smoothstep(.55,1.5,hell));if(z2>.988)w=vec3(1.,.74,.44);
+ vec3 w=mix(vec3(.09,.31,.84),vec3(.44,.80,1.),smoothstep(.03,.45,hell));w=mix(mix(w,vec3(.50,.82,1.),.22*nah*(1.-staub)),vec3(.93,.98,1.),smoothstep(.55,1.5,hell));if(z2>.988)w=vec3(1.,.74,.44);
  weit=smoothstep(3.,11.,un/R.z);
  /* Zerfall: jeder Punkt fliegt auf den Platz, den er im Kern hat; die überzähligen vergehen auf dem Weg dorthin */
  float ab=t-P.x-z1*.12-min(length(c.xy)*.055,.17);if(ab>0.){int n=int(P.z),j=gl_VertexID%n;vec4 z=texelFetch(Z,ivec2(j%128,j/128),0);float e=clamp(ab/.50,0.,1.);e=e*e*e*(e*(e*6.-15.)+10.);float bo=sin(3.14159*e);vec2 l=z.xy*R.z-o;o+=l*e+vec2(-l.y,l.x)*bo*(.30+.35*(z2-.5))+(vec2(z1,fract(z1*17.3+z2))-.5)*bo*C.z*1.5;
@@ -114,37 +118,6 @@ void main(){float t=T.x,z1=a.w,z2=b.w;gl_PointSize=1.;gl_Position=vec4(3.,3.,0.,
  gl_Position=vec4(o/R.xy*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);gl_PointSize=gr;f=vec4(w,i);}`,
  SCHWARMF=`#version 300 es
 precision highp float;in vec4 f;flat in float weit;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;float a=min(mix(exp(-r*4.2)*(1.-r*r),(1.-smoothstep(.55,1.,r))*(.62+.38*r),weit)*f.a,1.);o=vec4(f.rgb*a,a);}`,
- /* der Name als Feld: Abstand zum Rand und Wölbung. Einmal gezeichnet, zweimal geglättet: So wird das Glas weich wie gegossen. */
- FORMF=KOPF+`uniform vec4 M;out vec4 o;const float s=.215;
-/* L und E als Vielecke, um die Rundung der Ecken verkleinert */
-const vec2 V[18]=vec2[18](${LEOECKEN});
-/* Abstand zum nächsten Rand, innen negativ */
-float eck(vec2 p,int von,int n){float v=1.,m=1e3;for(int i=0;i<n;i++){vec2 a=V[von+i],e=V[von+(i+1)%n]-a,w=p-a,q=w-e*clamp(dot(w,e)/dot(e,e),0.,1.);m=min(m,dot(q,q));bvec3 c=bvec3(w.y>=0.,w.y<e.y,e.x*w.y>e.y*w.x);if(all(c)||all(not(c)))v=-v;}return v*sqrt(m)-.045;}
-float rund(vec2 p,float r){return length(p)-r;}
-float ring(vec2 p){return abs(length(p)-(.535-s*.5))-s*.5;}
-float name(vec2 p){float y=-.5+.118,k=min(rund(p-vec2(${LEOFORM.p1},y),.118),min(rund(p-vec2(${LEOFORM.p2},y),.118),rund(p-vec2(${LEOFORM.p3},y),.118)));return min(min(eck(p,0,6),eck(p,6,12)),min(ring(p-vec2(${LEOFORM.O},0.)),k));}
-void main(){vec2 p=(gl_FragCoord.xy/R.xy-.5)*M.xy;float d=name(p),w=clamp(-d/.10,0.,1.);o=vec4(d,sqrt(w*(2.-w)),0.,1.);}`,
- WEICHF=`#version 300 es
-precision highp float;uniform sampler2D S;uniform vec4 R;out vec4 o;void main(){vec2 u=gl_FragCoord.xy/R.xy;vec2 a=vec2(0.);for(int i=-7;i<8;i++){float g=exp(-float(i*i)/18.);a+=vec2(texture(S,u+R.zw*float(i)).g*g,g);}o=vec4(texture(S,u).r,a.x/a.y,0.,1.);}`,
- GLASV=`#version 300 es
-in vec2 p;uniform vec4 R,C,M;out vec2 q;void main(){q=p*M.xy*.5;gl_Position=vec4((C.xy+q*C.z*vec2(1.,-1.))/R.xy*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);}`,
- GLASF=KOPF+`in vec2 q;uniform vec4 M;uniform sampler2D S,F;out vec4 o;
-float rau(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
-#define Q(a) fract(sin(dot(i+a,vec2(127.1,311.7)))*43758.5453)
-return mix(mix(Q(vec2(0,0)),Q(vec2(1,0)),u.x),mix(Q(vec2(0,1)),Q(vec2(1,1)),u.x),u.y);}
-void main(){vec2 u=q/M.xy+.5,e=M.zw;vec4 m=texture(F,u);float d=-m.r,px=1./C.z;if(d<-.34)discard;
- float da=T.z,hof=T.z,weiss=0.;if(T.w>0.){float x=.13+.74*(q.x+1.93)/3.86,r=x+(rau(q*46.)-.5)*.16+(rau(q*92.)-.5)*.10,z=T.w*1.22-.12;da*=smoothstep(z,z+.05,r);hof*=smoothstep(z-.06,z+.22,x);weiss=1.-smoothstep(z+.03,z+.20,r);}
- vec3 st=stoss(q);vec2 n=vec2(texture(F,u+vec2(e.x,0.)).g-texture(F,u-vec2(e.x,0.)).g,texture(F,u+vec2(0.,e.y)).g-texture(F,u-vec2(0.,e.y)).g)/(2.*e*M.xy)*.075;
- float drin=smoothstep(-px,px,d);vec3 k=vec3(0.);
- if(drin>0.){vec2 b=-n*1.15+st.xy*.55;float f=clamp(length(n),0.,1.),kante=exp(-d*C.z*.55/R.z),licht=dot(n,normalize(vec2(-.45,.89)));
-  /* was hinter dem Glas liegt, durch die Wölbung gebrochen */
-  vec2 s=gl_FragCoord.xy/R.xy+b*C.z/R.xy*.42;k=vec3(texture(S,s).r,texture(S,s+b*.010).g,texture(S,s+b*.020).b)*1.15;
-  float h=q.y+.5;k+=mix(vec3(.050,.150,.290),vec3(.43,.70,.95),h*h*.80+.14)*(.92-.30*f);
-  k+=vec3(.90,.97,1.)*(smoothstep(.10,.95,licht)*.62+smoothstep(.25,1.,-licht)*.26);
-  k+=vec3(.55,.80,1.)*f*f*.16+vec3(.94,.98,1.)*kante*(.24+.55*max(licht,0.)+.22*max(-licht,0.));
-  k+=vec3(.70,.90,1.)*st.z*(.62+.7*f);k=mix(k,vec3(.93,.98,1.)*1.25,weiss*.85);k*=drin*da;}
- float au=max(-d,0.);vec3 h=vec3(.24,.52,.86)*(exp(-au*13.)*.12+exp(-au*5.)*.065*(1.+3.*st.z))*(1.-drin)*hof*smoothstep(.34,.20,au);
- k=1.-exp(-k*1.25);o=vec4(k+h,max(drin*da*.88,max(h.b,0.)));}`,
  /* ein Stück Ring als Band; der Schattierer rechnet darin mit dem wahren Kreis, deshalb ist jede Kante rund und scharf. U: Verschiebung zum Kern der Seite. */
  RINGV=KOPF+BLICK+`in vec2 p;in vec4 a,b,c,d;uniform vec4 U;out vec2 q;flat out vec4 A,O,D;flat out float V;out float tief;out vec3 raum;const float E=2.18;void main(){float rand=1.8/(C.z*E)+a.x*.0016,ganz=step(6.283,a.w),e=(1.-ganz)*rand/a.x,w=a.z-e+p.x*(a.w+2.*e);q=vec2(cos(w),sin(w))*(a.x+p.y*(a.y+rand));
 vec3 v=vec3(q,b.x),n=vec3(cos(b.y),sin(b.y),0.);float s=sin(b.z),k=cos(b.z);v=v*k+cross(n,v)*s+n*dot(n,v)*(1.-k);if(abs(d.w)<1.5)v.yz=dr(v.yz,L.x);v=blick(v*E+vec3(U.xy,0.));raum=v;tief=clamp((6.+v.z)*.5,-1.2,1.2);A=a;O=c;D=d;V=b.w;gl_Position=bild(v);if(v.z>-.3)gl_Position=vec4(9.,9.,0.,1.);}`,
@@ -203,12 +176,12 @@ precision highp float;uniform sampler2D S;uniform vec4 R;out vec4 f;void main(){
  const HABE=[],hab=(art,o)=>{HABE.push([art,o]);return o},loese=()=>{for(const[art,o]of HABE)g['delete'+art](o);g.getExtension('WEBGL_lose_context')?.loseContext()};
  /* erst alle Schattierer übersetzen lassen, dann fragen, ob es ging: So arbeitet die Karte an allen zugleich */
  const bau=(v,q)=>{const p=hab('Program',g.createProgram()),l=[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,q]].map(([a,t])=>{const s=hab('Shader',g.createShader(a));g.shaderSource(s,t);g.compileShader(s);g.attachShader(p,s);return s});for(const[n,i]of[['p',0],['a',v===SCHWARMV?0:1],['b',v===SCHWARMV?1:2],['c',v===SCHWARMV?2:3],['d',v===SCHWARMV?3:4]])g.bindAttribLocation(p,i,n);g.linkProgram(p);return{p,l,u:{}}},
-  fertig=({p,l,u})=>{if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error('Auftakt: '+l.map(s=>g.getShaderInfoLog(s)).join(' ')+g.getProgramInfoLog(p));for(let i=g.getProgramParameter(p,g.ACTIVE_UNIFORMS);i--;){const n=g.getActiveUniform(p,i).name;u[n]=g.getUniformLocation(p,n)}g.useProgram(p);['S','H','Z','F'].forEach((n,i)=>u[n]&&g.uniform1i(u[n],i))};
- const schwarm=bau(SCHWARMV,SCHWARMF),form=bau(VOLL,FORMF),weichung=bau(VOLL,WEICHF),glas=bau(GLASV,GLASF),ringe=bau(RINGV,RINGF),feldP=bau(FELDV,FELDF),klein=bau(VOLL,KLEINF),gross=bau(VOLL,GROSSF),grund=bau(VOLL,GRUNDF);
- try{[schwarm,form,weichung,glas,ringe,feldP,klein,gross,grund].forEach(fertig)}catch(e){if(!g.isContextLost())console.error(e);loese();return null}
- /* Die Punkte. Jeder hat seinen Platz im Reaktor, in der Kugel und im Namen; ein Teil schwebt als Staub um den Namen. Auch die ersten paar Tausend allein ergeben das ganze Bild. */
- const VIELE=96e3,KARG=14e3,NAME=[4.62,1.78],U2=Math.PI*2,kn=Math.min(KERN.n,KERN.RUHE);
- const raum=n=>{const f=leoPunkte(n),e=HOLOBAU.ERDE(),W=new Float32Array(n*4),A=new Float32Array(n*4),B=new Float32Array(n*4),C=new Float32Array(n*4),zuf=Math.random,glocke=()=>(zuf()+zuf()+zuf()-1.5)*1.15;
+  fertig=({p,l,u})=>{if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error('Auftakt: '+l.map(s=>g.getShaderInfoLog(s)).join(' ')+g.getProgramInfoLog(p));for(let i=g.getProgramParameter(p,g.ACTIVE_UNIFORMS);i--;){const n=g.getActiveUniform(p,i).name;u[n]=g.getUniformLocation(p,n)}g.useProgram(p);['S','H','Z'].forEach((n,i)=>u[n]&&g.uniform1i(u[n],i))};
+ const schwarm=bau(SCHWARMV,SCHWARMF),ringe=bau(RINGV,RINGF),feldP=bau(FELDV,FELDF),klein=bau(VOLL,KLEINF),gross=bau(VOLL,GROSSF),grund=bau(VOLL,GRUNDF);
+ try{[schwarm,ringe,feldP,klein,gross,grund].forEach(fertig)}catch(e){if(!g.isContextLost())console.error(e);loese();return null}
+ /* Die Punkte. Jeder hat seinen Platz im Reaktor, in der Kugel und in den Bildern danach; ein Teil schwebt als Staub ringsum. Auch die ersten paar Tausend allein ergeben das ganze Bild. */
+ const VIELE=96e3,KARG=14e3,U2=Math.PI*2,kn=Math.min(KERN.n,KERN.RUHE);
+ const raum=n=>{const e=HOLOBAU.ERDE(),W=new Float32Array(n*4),A=new Float32Array(n*4),B=new Float32Array(n*4),C=new Float32Array(n*4),zuf=Math.random,glocke=()=>(zuf()+zuf()+zuf()-1.5)*1.15;
   const BAHN=[.327,.358,.637,.702,.754,.807,.951,1.129,1.195,1.282,1.330,1.504,1.574,1.674],loch=(a,b,s)=>{const x=Math.sin(a*12.9898+b*78.233+s*37.7)*43758.5453;return x-Math.floor(x)>.40};
   for(let i=0;i<n;i++){const k=i*4,u=((i*.6180339887)%1),z1=zuf();let r,w=zuf()*U2,h=glocke()*.012;
    if(u<.17){r=.30*Math.sqrt(zuf());h=glocke()*.05}else if(u<.40){r=.43+.17*zuf();w=(Math.floor(zuf()*10)+.12+.76*zuf())/10*U2;h=glocke()*.03}else if(u<.82){r=BAHN[Math.floor(zuf()*BAHN.length)]+glocke()*.006}else{r=.25+1.65*Math.sqrt(zuf());h=glocke()*.12}
@@ -216,7 +189,7 @@ precision highp float;uniform sampler2D S;uniform vec4 R;out vec4 f;void main(){
    const v=(i*.7548776662)%1,S=v<.46?[1.45,26,13]:v<.68?[1.12,18,9]:v<.84?[.80,12,6]:null;
    if(S){let a=0,b=0,d=0;do{a=Math.floor(zuf()*S[1]);b=Math.floor(zuf()*S[2])}while(++d<6&&!loch(a,b,S[0]));const gitter=!loch(a,b,S[0])||zuf()<.12,f=gitter?zuf():.08+.84*zuf(),e=gitter?(zuf()<.5?0:zuf()):(Math.floor(zuf()*5)+.5)/5*.86+.07;B[k]=(a+(gitter&&e?0:f))/S[1]*U2;B[k+1]=Math.sin(((b+e)/S[2]-.5)*Math.PI);B[k+2]=S[0]+glocke()*.006}
    else if(v<.92){B[k]=zuf()*U2;B[k+1]=zuf()*2-1;B[k+2]=.34*Math.cbrt(zuf())}else{B[k]=zuf()*U2;B[k+1]=zuf()*2-1;B[k+2]=1.62+2.2*zuf()}B[k+3]=zuf();
-   const staub=i%8>4;if(staub){C[k]=glocke()*4.4;C[k+1]=glocke()*(1.5+.5*zuf())+.1;C[k+2]=-1.2+glocke()*2.6;if(i%16>10){const r=2.18*(1.02+.95*zuf()),w=zuf()*U2;C[k]=Math.cos(w)*r;C[k+1]=Math.sin(w)*r;C[k+2]=glocke()*.25}}else{C[k]=f[i*2];C[k+1]=f[i*2+1];C[k+2]=(zuf()-.5)*.10}C[k+3]=staub?i%16>10?2:1:0;
+   const staub=i%8>4;if(staub){C[k]=glocke()*4.4;C[k+1]=glocke()*(1.5+.5*zuf())+.1;C[k+2]=-1.2+glocke()*2.6;if(i%16>10){const r=2.18*(1.02+.95*zuf()),w=zuf()*U2;C[k]=Math.cos(w)*r;C[k+1]=Math.sin(w)*r;C[k+2]=glocke()*.25}}else{C[k]=zuf();C[k+1]=zuf();C[k+2]=zuf()}C[k+3]=staub?i%16>10?2:1:0;
    const q=(i*.5698402910)%1;if(q<.06){W[k]=zuf();W[k+1]=i%10;W[k+3]=3}else if(q<.88){let x,y,hell;const u=(q-.06)/.82;if(u<(n<3e4?.62:.34)){/* mit wenigen Punkten zuerst die Küsten */const w=zuf()*e.g;let a=0,z=e.G.length-1;while(a<z){const o=a+z>>1;e.G[o]<w?a=o+1:z=o}const K=e.kante[a],s=zuf();x=K[0]+(K[2]-K[0])*s;y=K[1]+(K[3]-K[1])*s;hell=.80}
      else if(u<.90){let v=0;do{y=Math.asin(2*zuf()-1)*360/U2;x=zuf()*360-180}while(++v<40&&!e.land(x,y));hell=v<40?.30:.05}else{const g=zuf()<.5;y=Math.asin(2*zuf()-1)*360/U2;x=zuf()*360-180;if(g)y=Math.round(y/15)*15;else x=Math.round(x/15)*15;hell=.13}
      W.set([...HOLOBAU.aufKugel(x,y),1+hell],k)}}
@@ -235,11 +208,9 @@ precision highp float;uniform sampler2D S;uniform vec4 R;out vec4 f;void main(){
  const huelle=Float32Array.from(AUFTAKTHUELLE,z=>parseInt(z,36)/35),geschaetzt=huelle.slice(),kurve=hab('Texture',stoff(256,1,g.LINEAR,g.R8,g.RED,g.UNSIGNED_BYTE)),kurveNeu=()=>{nimm(1,kurve);g.pixelStorei(g.UNPACK_ALIGNMENT,1);g.texImage2D(g.TEXTURE_2D,0,g.R8,256,1,0,g.RED,g.UNSIGNED_BYTE,Uint8Array.from(huelle,v=>v*255))},laut=t=>{let s=0;for(let i=0;i<6;i++)s+=huelle[Math.round(klemm((t-i*.05)/AUFTAKTLANG)*255)]||0;return s/6};
  const z=new Float32Array(128*Math.ceil(kn/128)*4),ziel=hab('Texture',stoff(128,z.length/512,g.NEAREST,g.RGBA32F,g.RGBA,g.FLOAT,z));
  const teil=(t,a,b)=>klemm((t-a)/(b-a)),weich=x=>x*x*(3-2*x),zieh=(x,a)=>{x=Math.max(x,0)*a;return 1-(1+x)*Math.exp(-x)},S=AUFTAKTSCHLAG;
- const M=AUF.mass={bilder:0,zeiten:[],D:0};let W=0,H=0,D=0,zahl=0,stufe=0,karg=false,zuvor=0,summe=0,laengst=0,menge=-1,fort=false,name=null,STUFEN=[];
+ const M=AUF.mass={bilder:0,zeiten:[],D:0};let W=0,H=0,D=0,zahl=0,stufe=0,karg=false,zuvor=0,summe=0,laengst=0,menge=-1,fort=false,STUFEN=[];
  const messe=neu=>{const w=innerWidth,h=innerHeight;if(w===W&&h===H&&!neu)return;W=w;H=h;D=karg?2**(1-stufe):Math.min(devicePixelRatio||1,2);while(W*H*D*D>5.2e6)D*=.95;M.D=D;leinwand.width=Math.round(W*D);leinwand.height=Math.round(H*D);
-  STUFEN.forEach(frei);STUFEN=[];let l=Math.sqrt((karg?2.6e4:2.4e5)/(W*H)),x=Math.round(W*l),y=Math.round(H*l);for(let i=0;i<(karg?3:6)&&Math.min(x,y)>4;i++,x=Math.ceil(x/2),y=Math.ceil(y/2))STUFEN.push(tuch(x,y));
-  /* der Name, so groß, wie er erscheint */
-  if(name)frei(name);const b=Math.min(2048,Math.round(ort().h*D*NAME[0]*1.06)),q=Math.round(b*NAME[1]/NAME[0]),wn=b/NAME[0]*.0045,n=[tuch(b,q),tuch(b,q)];g.disable(g.BLEND);auf(n[0]);mit(form,{R:[b,q,0,0],M:[...NAME,0,0]});flaeche();for(const[v,r]of[[0,[wn/b,0]],[1,[0,wn/q]]]){auf(n[1-v]);nimm(0,n[v].t);mit(weichung,{R:[b,q,...r]});flaeche()}frei(n[1]);name=n[0]};
+  STUFEN.forEach(frei);STUFEN=[];let l=Math.sqrt((karg?2.6e4:2.4e5)/(W*H)),x=Math.round(W*l),y=Math.round(H*l);for(let i=0;i<(karg?3:6)&&Math.min(x,y)>4;i++,x=Math.ceil(x/2),y=Math.ceil(y/2))STUFEN.push(tuch(x,y));};
  const setz=s=>{stufe=M.stufe=s;karg=s>0;zahl=karg?KARG*2**(1-s):VIELE;lade(zahl);messe(true)};
  leinwand.addEventListener('webglcontextlost',e=>{e.preventDefault();fort=true});
  /* Wohin die Kamera mit jedem Akt zieht: x, y, z, Schwenk, Neigung, Rollen */
@@ -255,7 +226,7 @@ precision highp float;uniform sampler2D S;uniform vec4 R;out vec4 f;void main(){
   if(warte)return n;
   const da=spaet||sog<.999;let letzter=S[0];for(const s of S)if(t>=s)letzter=s;
   if(da)for(const r of AUFTAKTRINGE){const s=S[r.g]+r.s*ACHTEL,x=t-s,vor=r.s?.17:r.g>8?.34:.30;if(x<-vor)continue;const an=x<0?-x/vor:0,e=an*an,blitz=x>=0?Math.exp(-x*(r.s?12:9)):0,platte=r.art===4?.6:1,frueh=r.g<2;
-   /* im Reaktor flach, in der Kugel jeder für sich, um die Erde als eine Scheibe, zuletzt offen um den Namen */
+   /* im Reaktor flach, in der Kugel jeder für sich, um die Erde als eine Scheibe, zuletzt offen um die Mitte */
    const scheibe=.72+.36*klemm((r.r1-.15)/.75),bahn=frueh?spaet?r.r2*auf2:((r.r1+(r.rk-r.r1)*quer)*(1-erd)+scheibe*erd)*(1-sog)+.001:r.r2;
    /* mit jedem Anschlag rückt jeder Ring um eine Raste weiter */
    let raste=0;for(let i=r.g+1;i<13;i++)raste+=aus((t-S[i]+.01)/.35);const ri=Math.sign(r.v)||1,l=r.l>=1&&x<.34&&r.art!==1&&r.art!==3?Math.max(.02,aus(teil(x,-vor*.6,.30))):r.l*(r.art===7?1:.25+.75*aus(teil(x,-vor*.5,.34)));
@@ -276,7 +247,7 @@ precision highp float;uniform sampler2D S;uniform vec4 R;out vec4 f;void main(){
  const felderDa=()=>{if(plaetze&&plaetze.W===W&&plaetze.H===H)return plaetze;const L=[];for(const k in INHALT){const e=document.querySelector('.sk-'+k),r=e?.getBoundingClientRect();if(!r||r.width<60||r.height<40||r.bottom<20||r.top>H-20||getComputedStyle(e).display==='none')continue;L.push({art:INHALT[k],x:r.left+r.width/2,y:r.top+r.height/2,b:r.width,h:r.height,rund:parseFloat(getComputedStyle(e).borderTopLeftRadius)||22})}L.W=W;L.H=H;return plaetze=L},
  feldLage=(t,o)=>{const L=t<S[1]-.1||t>AUFTAKTZERFALL+.78||t>AUFTAKTSOG+.55&&t<S[8]?[]:felderDa(),hb=W/2/o.h,breitB=W>H*1.05;let n=0;const mass=f=>{const m=breitB?.66:Math.min(.5,hb*.80*o.h/f.b),b=f.b/o.h*m;return[m,b,Math.min(f.h/o.h*m,b*(f.art===3?.42:.82))]};L.forEach((f,i)=>{const da=aus((t-S[1]-.10-i*ACHTEL*.5)/.42);if(da<=0)return;const li=f.x<W/2-4,seit=breitB?(li?-1:1):(i%2?1:-1),spaet=t>=S[8],off=spaet?aus((t-S[8])/.62):0,sog=spaet?1-off:sogBei(t),land=weich(teil(t,AUFTAKTZERFALL-.02+i*.03,AUFTAKTZERFALL+.40+i*.03)),reihe=L.filter(q=>(q.x<W/2-4)===li),[m,b,h]=mass(f),luft=.17,stapel=reihe.reduce((a,q)=>a+mass(q)[2]+luft,-luft),ueber=reihe.slice(0,reihe.indexOf(f)).reduce((a,q)=>a+mass(q)[2]+luft,0);
    let x,y,z,w;if(breitB){x=seit*(Math.min(2.52,hb-b*.5-.12)-(hb<3.6?.32*erdBei(t):0))+seit*.08*Math.sin(i*2.1);y=stapel/2-ueber-h/2+.05;z=.22*Math.cos(i*2.7);w=seit*.58}else{x=(i%2?1:-1)*hb*.46;y=i<2?1.85+h/2:-2.15-h/2-(i>3?h+luft:0);z=-.1;w=(i%2?1:-1)*.24}
-   y+=.035*Math.sin(t*1.7+i*1.9);x+=seit*(1-da)*.9;z+=(1-da)*1.2;/* mit dem Namen treten sie zurück an den Rand */x+=(breitB?seit*(hb*1.02-Math.abs(x)):0)*off;y*=1+(breitB?.30:.55)*off;z-=.9*off;w*=1-.45*off;/* um die Erde rücken sie ein Stück ab; in der Pause stürzen auch sie in den Punkt, mit dem Schlagzeug fliegen sie wieder heraus */if(!spaet)z-=.55*erdBei(t);x*=1-sog;y*=1-sog;z*=1-sog;const kl=1-.96*sog;
+   y+=.035*Math.sin(t*1.7+i*1.9);x+=seit*(1-da)*.9;z+=(1-da)*1.2;/* mit dem Schlagzeug treten sie zurück an den Rand */x+=(breitB?seit*(hb*1.02-Math.abs(x)):0)*off;y*=1+(breitB?.30:.55)*off;z-=.9*off;w*=1-.45*off;/* um die Erde rücken sie ein Stück ab; in der Pause stürzen auch sie in den Punkt, mit dem Schlagzeug fliegen sie wieder heraus */if(!spaet)z-=.55*erdBei(t);x*=1-sog;y*=1-sog;z*=1-sog;const kl=1-.96*sog;
    const puls=spaet?Math.max(schlag(t,S[10],5),schlag(t,S[11],5),schlag(t,S[12],4)):.6*Math.max(schlag(t,S[3],5),schlag(t,S[4],5),schlag(t,S[5],5)),hell=da*(1-.45*off+.35*puls)*(1-teil(sog,.6,1))*(1-weich(teil(t,AUFTAKTZERFALL+.40,AUFTAKTZERFALL+.72)));FELDER.set([x,y,z,w,b*kl,h*kl,klemm(da*1.05),hell,f.x*D,f.y*D,f.b*D,f.h*D,f.art,land,i*7.3+1.7,f.rund/o.h*(m*kl+(1-m*kl)*land)],n++*16)});return n},
  maleFelder=(v,n)=>{if(!n)return;mit(feldP,v);g.bindVertexArray(vk);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,36,n)};
  /* Die Bremse misst im Lauf mit, jeweils über acht Bilder oder eine halbe Sekunde, ein einzelner Aussetzer zählt nicht: über 60 ms je Bild eine Stufe kleiner, auf der kleinsten über 150 ms ist Schluss.
@@ -287,24 +258,32 @@ precision highp float;uniform sampler2D S;uniform vec4 R;out vec4 f;void main(){
   const o=ort(),k=kamera(warte?0:t),atem=Math.sin((warte?t:t+2)*1.55),Z=teil(t,AUFTAKTZERFALL,AUFTAKTZERFALL+.42),offen=weich(teil(t,AUFTAKTZERFALL-.02,AUFTAKTZERFALL+.50)),zeit=warte?0:t;
   /* jeder Anschlag gibt der Kamera einen kleinen Ruck */
   const spaet=t>=S[8]-.02,ruck=warte?0:[.9,1,.8,.35,.35,.45,.35,.55,1.9,.6,.55,.55,1].reduce((a,w,i)=>a+w*schlag(t,S[i],i<8?4.5:5.5),0);if(!warte){const frei=spaet?0:1-sogBei(t);k[2]-=.10*ruck*(spaet?.40:1);k[3]+=(.10*Math.sin(t*.9)+.05*Math.min(t-S[0],S[2]-S[0])*(1-erdBei(t)))*frei*(t>S[0]?1:0);k[4]+=.05*Math.sin(t*1.3)*frei;k[0]+=Math.sin(t*91)*ruck*.006;k[1]+=Math.cos(t*77)*ruck*.006}
-  const glasDa=warte?0:weich(teil(t,S[9]-.10,S[9]+.34)),fokus=k[2],kern={x:KERN.x||W/2,y:KERN.y||H*.46,r:KERN.r||Math.min(W,H)*.2},wegs=weich(teil(t,AUFTAKTZERFALL-.04,AUFTAKTZERFALL+.52))*(warte?0:1),kipp=(spaet?0:-(1.10+(.26-1.10)*weich(klemm((t-S[1]+.04)/.62))))-.2*wegs,dreh=(a,b,w)=>[Math.cos(w)*a-Math.sin(w)*b,Math.sin(w)*a+Math.cos(w)*b],fuss=(()=>{const[y,z]=dreh(-1.72,0,k[4]),[x,y2]=dreh(0,y,k[5]),m=6/(k[2]-z);return{x:(o.x+(x-k[0])*o.h*m)*D,y:(o.y-(y2-k[1])*o.h*m)*D,m:o.h*D*m}})(),
+  const fokus=k[2],kern={x:KERN.x||W/2,y:KERN.y||H*.46,r:KERN.r||Math.min(W,H)*.2},wegs=weich(teil(t,AUFTAKTZERFALL-.04,AUFTAKTZERFALL+.52))*(warte?0:1),kipp=(spaet?0:-(1.10+(.26-1.10)*weich(klemm((t-S[1]+.04)/.62))))-.2*wegs,dreh=(a,b,w)=>[Math.cos(w)*a-Math.sin(w)*b,Math.sin(w)*a+Math.cos(w)*b],fuss=(()=>{const[y,z]=dreh(-1.72,0,k[4]),[x,y2]=dreh(0,y,k[5]),m=6/(k[2]-z);return{x:(o.x+(x-k[0])*o.h*m)*D,y:(o.y-(y2-k[1])*o.h*m)*D,m:o.h*D*m}})(),
    sog=spaet?1:sogBei(t),erd=warte?0:erdBei(t),lade=t>S[6]&&t<S[8]?teil(t,S[6],S[8])**2:0,
-   glut=warte?0:spaet?1.5*schlag(t,S[8],6):teil(t,S[0]-.02,S[0]+.03)*(.52+.62*laut(t)+1.2*schlag(t,S[0],5)+.8*schlag(t,S[1],5))*(1-.93*Math.max(erd,sog))+.5*schlag(t,S[6],4)+.6*schlag(t,S[7],5)+1.0*lade,kegel=(warte?.42+.06*atem:teil(t,.02,.45)*(.55+.7*laut(t)+.5*schlag(t,S[0],4))*(1-.6*sog)+.3*lade)*(1-teil(t,S[8]-.02,S[8]+.12)),v={R:[leinwand.width,leinwand.height,D,(VIELE/zahl)**.36],C:[o.x*D,o.y*D,o.h*D,0],T:[zeit,laut(t),glasDa,Z],K:[k[0],k[1],k[2],Math.max(1,fokus)],B:[k[3],k[4],k[5],atem],P:[AUFTAKTZERFALL,1-weich(teil(t,AUFTAKTZERFALL+.62,AUFTAKTZERFALL+.81)),kn,0],M:[...NAME,1.6/name.w,1.6/name.h],L:[warte?-1.1:kipp,0,0,0],U:[(kern.x-o.x)/o.h*wegs,-(kern.y-o.y)/o.h*wegs,0,0],E:[glut,kegel,.42*ruck*(1-Z),(.62+.30*teil(t,S[0],S[1]))*(1-.45*(spaet?0:sog))*(spaet?1+1.9*aus((t-S[8])/.45):1)],N:[ERDR,erd,erdDreh(t),ERDR*6/Math.sqrt(Math.max(1,k[2]*k[2]-ERDR*ERDR))],Q:[fuss.x,leinwand.height-fuss.y,fuss.m,0]};
+   glut=warte?0:spaet?1.5*schlag(t,S[8],6)+(.16*(1-weich(teil(t,S[10],S[10]+.3)))+.34*weich(teil(t,S[12],S[12]+.35))*(.6+.8*laut(t)))*(1-Z):teil(t,S[0]-.02,S[0]+.03)*(.52+.62*laut(t)+1.2*schlag(t,S[0],5)+.8*schlag(t,S[1],5))*(1-.93*Math.max(erd,sog))+.5*schlag(t,S[6],4)+.6*schlag(t,S[7],5)+1.0*lade,kegel=(warte?.42+.06*atem:teil(t,.02,.45)*(.55+.7*laut(t)+.5*schlag(t,S[0],4))*(1-.6*sog)+.3*lade)*(1-teil(t,S[8]-.02,S[8]+.12)),v={R:[leinwand.width,leinwand.height,D,(VIELE/zahl)**.36],C:[o.x*D,o.y*D,o.h*D,0],T:[zeit,laut(t),0,Z],K:[k[0],k[1],k[2],Math.max(1,fokus)],B:[k[3],k[4],k[5],atem],P:[AUFTAKTZERFALL,1-weich(teil(t,AUFTAKTZERFALL+.62,AUFTAKTZERFALL+.81)),kn,0],L:[warte?-1.1:kipp,0,0,0],U:[(kern.x-o.x)/o.h*wegs,-(kern.y-o.y)/o.h*wegs,0,0],E:[glut,kegel,.42*ruck*(1-Z),(.62+.30*teil(t,S[0],S[1]))*(1-.45*(spaet?0:sog))*(spaet?1+1.9*aus((t-S[8])/.45):1)],N:[ERDR,erd,erdDreh(t),ERDR*6/Math.sqrt(Math.max(1,k[2]*k[2]-ERDR*ERDR))],Q:[fuss.x,leinwand.height-fuss.y,fuss.m,0]};
   if(zeit>AUFTAKTZERFALL){KERN.orte(z,kn);nimm(2,ziel);g.texSubImage2D(g.TEXTURE_2D,0,0,0,128,z.length/512,g.RGBA,g.FLOAT,z)}else nimm(2,ziel);nimm(1,kurve);const nr=ringLage(t,warte,kern.r/o.h/E),nf=warte?0:feldLage(t,o);if(nr){g.bindBuffer(g.ARRAY_BUFFER,P[5]);g.bufferSubData(g.ARRAY_BUFFER,0,RINGE.subarray(0,nr*16))}if(nf){g.bindBuffer(g.ARRAY_BUFFER,P[7]);g.bufferSubData(g.ARRAY_BUFFER,0,FELDER.subarray(0,nf*16))}
   const punkte=v=>{mit(schwarm,v);g.bindVertexArray(va);g.drawArrays(g.POINTS,0,zeit<S[0]?3:zahl)};
-  /* erst klein: daraus wird der Schimmer, und das Glas bricht ihn */
-  if(!karg||glasDa>0){const s=STUFEN[0],f=s.w/leinwand.width;g.disable(g.BLEND);auf(s);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE);{const kl={...v,R:[s.w,s.h,D*f,v.R[3]],C:v.C.map(x=>x*f)};maleRinge(kl,nr,0);punkte(kl)}
+  /* erst klein: daraus wird der Schimmer */
+  if(!karg){const s=STUFEN[0],f=s.w/leinwand.width;g.disable(g.BLEND);auf(s);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE);{const kl={...v,R:[s.w,s.h,D*f,v.R[3]],C:v.C.map(x=>x*f)};maleRinge(kl,nr,0);punkte(kl)}
    g.disable(g.BLEND);for(let i=1;i<STUFEN.length;i++){auf(STUFEN[i]);nimm(0,STUFEN[i-1].t);mit(klein,{R:[STUFEN[i].w,STUFEN[i].h,0,0]});flaeche()}
    g.enable(g.BLEND);g.blendColor(.72,.80,.90,1);g.blendFunc(g.CONSTANT_COLOR,g.CONSTANT_COLOR);for(let i=STUFEN.length-2;i>=0;i--){const b=STUFEN[i+1];auf(STUFEN[i]);nimm(0,b.t);mit(gross,{R:[STUFEN[i].w,STUFEN[i].h,1/b.w,1/b.h]});flaeche()}}
   /* dann das scharfe Bild */
   auf(null);nimm(0,STUFEN[0].t);if(karg){g.clearColor(0,0,0,1-offen);g.clear(g.COLOR_BUFFER_BIT)}else{g.disable(g.BLEND);mit(grund,{...v,R:[leinwand.width,leinwand.height,D,offen]});flaeche()}
-  g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);maleFelder(v,nf);g.blendFuncSeparate(g.ONE,g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA);maleRinge(v,nr,1);if(glasDa>0&&Z<1){g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);nimm(0,STUFEN[1].t);nimm(3,name.t);const m=6/k[2];mit(glas,{...v,C:[(o.x-k[0]*o.h*m)*D,(o.y+k[1]*o.h*m)*D,o.h*m*D,0]});flaeche()}
-  g.blendFuncSeparate(g.ONE,g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA);punkte(v)};
+  g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);maleFelder(v,nf);g.blendFuncSeparate(g.ONE,g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA);maleRinge(v,nr,1);punkte(v)};
  kurveNeu();
  /* Vorher messen, was der Rechner schafft. Ein Schattierer ist erst fertig, wenn er einmal gemalt hat: Das erste Bild zählt nicht. */
  const probe=t=>{const a=performance.now();mal(t);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4));const d=performance.now()-a;M.probe.push(d);return d},
   info=g.getExtension('WEBGL_debug_renderer_info'),ohneChip=/swiftshader|llvmpipe|softpipe|basic render|software/i.test(info?g.getParameter(info.UNMASKED_RENDERER_WEBGL):'');M.probe=[];M.ohneChip=ohneChip;
  if(!ohneChip||auftaktStufe<4){setz(ohneChip?auftaktStufe:1);probe(12);let d=probe(12);if(!ohneChip&&d<16){setz(0);probe(AUFTAKTZERFALL+.18);probe(7.4);d=probe(12);if(d>90)setz(1);else if(d>30)zahl=VIELE*.45}else{while(d>60&&stufe<3){setz(stufe+1);d=probe(12)}if(d>150)stufe=4}if(ohneChip)auftaktStufe=stufe}else stufe=4;
- const weg=()=>{if(HABE.length){STUFEN.forEach(frei);if(name)frei(name);loese();HABE.length=0}fort=true;leinwand.remove()};if(fort||stufe>3){weg();AUF.mass=null;return null}
+ const weg=()=>{if(HABE.length){STUFEN.forEach(frei);loese();HABE.length=0}fort=true;leinwand.remove()};if(fort||stufe>3){weg();AUF.mass=null;return null}
  zuvor=0;mal(0);zuvor=M.bilder=0;neuMessen();M.zeiten=[];
  return{mal,weg,/* die Lautstärke der Aufnahme, die wirklich läuft */klang(b){const n=Math.round(b.sampleRate*AUFTAKTLANG/256),d=b.getChannelData(0),w=Array.from({length:256},(_,i)=>{let s=0;for(let k=i*n;k<(i+1)*n;k+=2)s+=(d[k]||0)**2;return Math.sqrt(s)});/* endet die Aufnahme früher, gilt danach die geschätzte Kurve */const da=Math.floor(d.length/n);huelle.set(auftaktPegel(w).map((v,i)=>i<da?v:geschaetzt[i]));if(!fort)kurveNeu()}}}
+/* Für Rechner, denen das große Bild zu schwer ist: dieselbe Folge in klein, auf einer gewöhnlichen Zeichenfläche. Ein paar Hundert Punkte und Ringe; auch damit ist es nie schwarz. */
+function auftaktSchlicht(leinwand,ort){const g=leinwand.getContext('2d');if(!g)return null;const N=1100,S=AUFTAKTSCHLAG,U=Math.PI*2,teil=(t,a,b)=>klemm((t-a)/(b-a)),weich=x=>x*x*(3-2*x),P=Array.from({length:N},(_,i)=>{const y=1-2*(i+.5)/N,l=i*2.39996323,q=Math.sqrt(1-y*y),u=(i*.7548776662)%1,z=(i*.5698402910)%1,arm=i%2*Math.PI,r=.15+1.45*u**.8,w=arm+Math.log(r/.15)*1.75+(z-.5)*.7,s=u*2-1;return{k:[Math.cos(l)*q,y,Math.sin(l)*q],r,w,s,z,st:i%3}});
+ let W=0,H=0,D=1,zuletzt=-1;const punkt=(p,t)=>{const kugel=()=>{const a=t*.7,c=Math.cos(a),s=Math.sin(a),x=p.k[0]*c+p.k[2]*s,z=p.k[2]*c-p.k[0]*s;return[x,p.k[1],z]},gal=()=>{const w=p.w-t*1.1/(.3+p.r);return[Math.cos(w)*p.r,Math.sin(w)*p.r*.42,Math.sin(w)*p.r*.9]},hel=()=>{const a=p.s*4.9+t*2.5+(p.st?0:2.5),m=p.st===2?p.z*2-1:1,x=p.s*1.5,y=Math.cos(a)*.45*m;return[x*.87-y*.5,x*.5+y*.87,Math.sin(a)*m]},a=weich(teil(t,S[8]-.05,S[8]+.45)),b=weich(teil(t,S[10],S[10]+.45)),c=weich(teil(t,S[12],S[12]+.45)),mix=(x,y,f)=>x.map((v,i)=>v+(y[i]-v)*f);let q=kugel();if(a>0)q=mix(q,gal(),a);if(b>0)q=mix(q,hel(),b);if(c>0)q=mix(q,kugel(),c);return q};
+ return{weg(){leinwand.remove()},mal(t,warte){if(!warte&&t-zuletzt<.028&&t>=zuletzt)return;zuletzt=t;const w=innerWidth,h=innerHeight;if(w!==W||h!==H){W=w;H=h;D=Math.min(devicePixelRatio||1,1.5);leinwand.width=w*D;leinwand.height=h*D}g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,w,h);g.globalCompositeOperation='lighter';
+  const o=ort(),R=o.h*1.05,sog=t<S[8]?teil(t,AUFTAKTSOG,AUFTAKTSOG+.5)**2*(1-teil(t,S[8]-.05,S[8])):0,an=warte?0:weich(teil(t,S[0]-.1,S[0]+1.3)),zu=weich(teil(t,AUFTAKTZERFALL,AUFTAKTZERFALL+.6)),puls=warte?.5+.5*Math.sin(t*1.55):S.reduce((a,s)=>a+(t<s?0:Math.exp(-(t-s)*5)),0),gr=(1-sog)*an*(1-.55*zu)*(1+.06*puls),licht=(1-zu);
+  const hof=g.createRadialGradient(o.x,o.y,0,o.x,o.y,R*1.5);hof.addColorStop(0,`rgba(200,234,255,${(.55+.45*Math.min(1,puls))*licht})`);hof.addColorStop(.12,`rgba(101,183,255,${(.30+.25*Math.min(1,puls))*licht})`);hof.addColorStop(1,'rgba(20,60,160,0)');g.fillStyle=hof;g.fillRect(o.x-R*1.5,o.y-R*1.5,R*3,R*3);
+  if(gr>.01){for(const p of P){const[x,y,z]=punkt(p,t),v=.5+.5*klemm(z,-1,1),s=1.3+2.1*v*p.z;g.fillStyle=`rgba(${150+70*v|0},${205+30*v|0},255,${(.40+.60*v)*licht})`;g.fillRect(o.x+x*R*gr-s/2,o.y-y*R*gr-s/2,s,s)}
+   g.lineCap='round';for(let i=0;i<5;i++){const a=t*[.5,-.35,.28,-.6,.2][i]+i*1.7,l=[.62,.34,.8,.22,.5][i]*U,r=R*(1.28+.17*i)*(t>S[8]?1.12:1)*(1-sog)*(1-.5*zu),d=weich(teil(t,S[0]+i*.27,S[0]+i*.27+.5));if(d<=0)continue;g.strokeStyle=`rgba(101,183,255,${(.42+.45*Math.min(1,puls))*licht*(1-sog)})`;g.lineWidth=[1.6,5,1.3,3,1.3][i];g.beginPath();g.arc(o.x,o.y,Math.max(1,r),a,a+l*d);g.stroke()}}
+  g.globalCompositeOperation='source-over'}}}

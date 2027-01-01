@@ -78,6 +78,24 @@ public sealed class HintergrundProben
     }
 
     [Fact]
+    public void DasStartbildVersperrtDenPcNie()
+    {
+        Startuhr u = new(t0);
+        Assert.Null(u.Schluss(t0.AddSeconds(7.9)));
+        Assert.Contains("lädt nicht", u.Schluss(t0.AddSeconds(8.1)));
+        u.Lebenszeichen(t0.AddSeconds(5));
+        u.Lebenszeichen(t0.AddSeconds(9)); // zählt nur beim ersten Mal
+        Assert.Null(u.Schluss(t0.AddSeconds(10.9)));
+        Assert.Contains("beginnt nicht", u.Schluss(t0.AddSeconds(11.1)));
+        u.Intro(t0.AddSeconds(7));
+        Assert.Null(u.Schluss(t0.AddSeconds(32.9)));
+        Assert.Contains("nicht zum Ende", u.Schluss(t0.AddSeconds(33.1)));
+        Startuhr spaet = new(t0);
+        spaet.Intro(t0.AddSeconds(13));
+        Assert.Contains("zu lange", spaet.Schluss(t0.AddSeconds(36.1)));
+    }
+
+    [Fact]
     public void LageImTraegerAuchBeiNegativenKoordinaten()
     {
         Feld traeger = new(-1080, -1080, 5560, 2700);

@@ -24,6 +24,7 @@ internal sealed class Leitung : ApplicationContext
     public Freigaben Freigaben { get; }
     public Hintergrund Hintergrund { get; }
     public Zeigedienst Zeigedienst { get; }
+    public Startbild Start { get; }
     private readonly Leitfenster leitfenster;
     private readonly Kuerzel kuerzel;
     private readonly Tonwerk werk;
@@ -36,14 +37,17 @@ internal sealed class Leitung : ApplicationContext
     private int planung;
     private bool amEnde;
 
-    /// <param name="leise">Mit dem PC gestartet: nichts zeigen, nur zuhören.</param>
-    public Leitung(bool leise)
+    /// <param name="leise">Nicht von Hand geöffnet: nichts zeigen, nur zuhören.</param><param name="mitDemPc">Der PC ist eben angegangen: über allem hochfahren.</param>
+    public Leitung(bool leise, bool mitDemPc = false)
     {
         leitfenster = new(n => kuerzel!.Gedrueckt(n));
         kuerzel = new(leitfenster);
         var h = Huelle;
         h.Hauptfaden = Hauptfaden;
-        // Vor allem anderen: Nach der Anmeldung soll der Schreibtisch gleich leben. Beim allerersten Start kommt erst das Fenster.
+        // Vor allem anderen: Geht der PC an, soll gleich Leo zu sehen sein und nicht erst nach dem Laden.
+        Start = new(h, () => !Hintergrund.An || Hintergrund!.Zeigt);
+        if (mitDemPc && Orte.Merker.Ja("war.da") && Startbild.An) Start.Beginne();
+        // Nach der Anmeldung soll der Schreibtisch gleich leben. Beim allerersten Start kommt erst das Fenster.
         Hintergrund = new(h);
 #if !PRUEFUNG
         if (Orte.Merker.Ja("war.da")) Hintergrund.Beginne();
@@ -129,7 +133,7 @@ internal sealed class Leitung : ApplicationContext
             s.BeiAbsturz = () => { Protokoll.Notiz("Neustart nach Absturz des Browserkerns"); Ende(); Process.Start(new ProcessStartInfo(Orte.Programm, "--nach-umzug --leise") { UseShellExecute = false })?.Dispose(); };
             var schon = Orte.Merker.Ja("war.da");
             Orte.Merker.Setze("war.da", true);
-            var f = Fenster = new(Huelle, s, leise && schon ? Leo.Fenster.Gestalt.Klein : Leo.Fenster.Gestalt.Gross) { Spricht = () => Stimme.Spricht };
+            var f = Fenster = new(Huelle, s, leise && schon && !Start.Laeuft ? Leo.Fenster.Gestalt.Klein : Leo.Fenster.Gestalt.Gross, Start) { Spricht = () => Stimme.Spricht };
             s.Lade();
             Huelle.Hoere((name, _) => { if (name == "ohr.ruf") f.Rufe(); else if (name == "stimme.beginnt") f.MeldeSich(); });
             leiste = new(this, Huelle, Ohr, f, kuerzel);
@@ -148,6 +152,7 @@ internal sealed class Leitung : ApplicationContext
         catch (Exception e)
         {
             Protokoll.Fehler("Start", e);
+            Start.Dispose();
             var satz = LeoFehler.Aus(e);
             if (satz.Code == "nicht_da") { if (Dialoge.Frage("L.E.O. kann nicht starten", satz.Satz, "Seite von Microsoft öffnen", "Schließen")) Oeffne(new("https://developer.microsoft.com/microsoft-edge/webview2/")); }
             else Dialoge.Hinweis("L.E.O. kann nicht starten", satz.Satz);
@@ -192,6 +197,7 @@ internal sealed class Leitung : ApplicationContext
         SystemEvents.SessionEnding -= Abmelden;
         void versuche(Action f) { try { f(); } catch (Exception e) { Protokoll.Fehler("Ende", e); } }
         versuche(Ablage.Sichere);
+        versuche(Start.Dispose);
         versuche(Hintergrund.Dispose);
         versuche(werk.Dispose);
         versuche(Stimme.Dispose);

@@ -14,8 +14,11 @@ Diese App ist nicht unterschrieben. Windows warnt deshalb beim ersten Mal. So ri
 Danach steht „Leo“ im Startmenü, und die ZIP-Datei und die ausgepackten Ordner können weg.
 
 Beim ersten Start stellt L.E.O. ein paar kurze Fragen: Start mit dem PC, Mikrofon, womit es denken soll (Claude Code oder ein eigener
-API-Schlüssel) und dein Lied zum Hochfahren. Jede lässt sich überspringen. Stimme, Gehör und „Hey Leo“ liegen bei und arbeiten auf dem PC.
+API-Schlüssel). Jede lässt sich überspringen. Stimme, Gehör und „Hey Leo“ liegen bei und arbeiten auf dem PC.
 L.E.O. lädt nichts von selbst nach.
+
+Zum Hochfahren spielt L.E.O. immer „Back in Black“. Die Datei sucht es selbst auf dem PC, im Zweifel in den Ordner „Musik“ legen.
+Gekaufte Lieder mit Kopierschutz gehen nicht.
 
 Dich stumm schalten: auf „Stumm“ klicken oder aus jedem Programm heraus Strg + Alt + Umschalt + Leertaste. L.E.O. hört dann nichts mehr, bis
 du es aufhebst. „Stumm“ steht auch im Infobereich neben der Uhr. L.E.O. selbst redet weiter, „Stopp“ unterbricht ihn.

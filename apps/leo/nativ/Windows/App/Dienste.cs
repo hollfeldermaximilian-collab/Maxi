@@ -236,19 +236,31 @@ internal sealed class Tagdienst : IDisposable
     public void Dispose() { SystemEvents.PowerModeChanged -= Strom; SystemEvents.SessionSwitch -= Sitzung; }
 }
 
-/// <summary>Das Lied zum Hochfahren. Der Nutzer wählt eine Datei, Leo behält davon den Anfang als eigene Kopie auf diesem PC. Die gewählte Datei bleibt, wie sie ist.</summary>
+/// <summary>Das Lied zum Hochfahren, immer „Back in Black“. L.E.O. sucht die Datei selbst auf dem PC und behält davon den Anfang als eigene Kopie. Die gefundene Datei bleibt, wie sie ist. Ohne Lied läuft alles genauso, nur still.</summary>
 internal static class Auftaktlied
 {
     /// <summary>Der Auftakt spielt höchstens sechzehn Sekunden. Mehr aufzuheben kostet nur Speicher.</summary>
     private const double laenge = 20;
     public static string? Datei => new[] { Orte.Lied, Path.Combine(Orte.Teile, "Seite", "klang", "auftakt.mp3") }.FirstOrDefault(File.Exists);
+    /// <summary><c>auftakt.lied {tun?: 'suchen'}</c> → <c>{da, eigenes, fest, neu}</c>. <c>fest</c>: Die Kopie stammt aus dieser Suche. <c>neu</c>: gerade eben gefunden.</summary>
     public static void Biete(Huelle h) => h.Biete("auftakt.lied", async a =>
     {
-        if (a["tun"].Wort == "waehlen") { var u = Dialoge.Waehle("Musik|*.mp3;*.m4a;*.wav;*.wma;*.flac;*.aac", "Ein Lied zum Hochfahren. L.E.O. behält davon nur den Anfang."); await Task.Run(() => Uebernimm(u)); }
-        // Nur die eigene Kopie, nie das Lied selbst.
-        else if (a["tun"].Wort == "weg") File.Delete(Orte.Lied);
-        return Wert.O(("da", Datei is not null), ("eigenes", Datei == Orte.Lied));
+        var neu = false;
+        if (a["tun"].Wort == "suchen" && (!Orte.Merker.Ja("lied.fest") || !File.Exists(Orte.Lied)) && await Task.Run(Suche)) { neu = true; Orte.Merker.Setze("lied.fest", true); }
+        return Wert.O(("da", Datei is not null), ("eigenes", Datei == Orte.Lied), ("fest", Datei == Orte.Lied && Orte.Merker.Ja("lied.fest")), ("neu", neu));
     });
+    private static bool Suche()
+    {
+        List<string> funde = [];
+        var bis = DateTime.UtcNow.AddSeconds(8);
+        var wie = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint, MaxRecursionDepth = 7 };
+        foreach (var o in new[] { "Music", "Downloads", "Desktop", "Documents", "Videos" }.Select(Orte.Bekannt).Append(Environment.GetEnvironmentVariable("OneDrive")).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Where(Directory.Exists))
+            foreach (var p in Directory.EnumerateFiles(o, "*black*", wie)) { if (Liedwahl.Arten.Contains(Path.GetExtension(p))) funde.Add(p); if (DateTime.UtcNow > bis) break; }
+        if (Liedwahl.Beste(funde) is not { } lied) return false;
+        try { Uebernimm(lied); return true; } catch (LeoFehler) { return false; }
+    }
+    /// <summary>Nur die eigene Kopie, nie das Lied selbst. Braucht der Selbsttest.</summary>
+    public static void Entferne() { File.Delete(Orte.Lied); Orte.Merker.Setze("lied.fest", false); }
     /// <summary>Erst daneben schreiben, dann tauschen: Misslingt es, bleibt das bisherige Lied.</summary>
     public static void Uebernimm(string u)
     {
@@ -272,7 +284,7 @@ internal static class Auftaktlied
         {
             Protokoll.Fehler("Auftaktlied", e);
             try { File.Delete(neu); } catch (IOException) { }
-            throw LeoFehler.Fehler("Diese Datei kann ich nicht abspielen. MP3, M4A, WAV, WMA und FLAC gehen, gekaufte Lieder mit Kopierschutz nicht.");
+            throw LeoFehler.Fehler("Diese Datei kann ich nicht abspielen.");
         }
     }
 }

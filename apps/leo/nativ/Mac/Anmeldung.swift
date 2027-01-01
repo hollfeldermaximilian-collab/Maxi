@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import LeoGeraet
 import LeoKern
 import ServiceManagement
@@ -16,6 +16,21 @@ final class Anmeldung {
     }
     static var amPlatz: Bool { Bundle.main.bundlePath.contains("/Applications/") }
     static var an: Bool { SMAppService.mainApp.status == .enabled }
+
+    /// Hat der Mac Leo eben bei der Anmeldung geöffnet? Meist sagt er es dazu. Sonst verrät es die Zeit: Als Anmeldeobjekt läuft Leo schon, ehe ihn jemand von Hand öffnen könnte.
+    static var eben: Bool {
+        let e = NSAppleEventManager.shared().currentAppleEvent
+        let gesagt = e?.eventID == AEEventID(kAEOpenApplication) && e?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+        return Anmeldestart.war(gesagt: gesagt, angemeldet: an, seit: seitAnmeldung)
+    }
+    /// Sekunden seit der Anmeldung: Das Dock startet mit ihr.
+    static var seitAnmeldung: Double? {
+        guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier else { return nil }
+        var i = proc_bsdinfo()
+        let g = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(dock, PROC_PIDTBSDINFO, 0, &i, g) == g, i.pbi_start_tvsec > 0 else { return nil }
+        return Date().timeIntervalSince1970 - Double(i.pbi_start_tvsec)
+    }
 
     static func stelle(_ an: Bool) throws {
         Merker.setze("anmeldung", an ? "an" : "aus")

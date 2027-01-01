@@ -49,7 +49,7 @@ const WOWAR=(()=>{const{kurz}=DAUER,TAKT=12e4,LUECKE=45*6e4,SITZUNGEN=3,ZEILEN=2
  beimStart(()=>{if(!da())return;const s=el('input',{id:'e-wowar',type:'checkbox',role:'switch',on:{change:()=>toast(schalter(s.checked))}});$('ortsatz').before(el('div',{class:'gruppe'},el('label',{},el('span',{},'Wo war ich?',el('small',{text:`merkt sich nur auf diesem ${RECHNER}, welche Programme und Dateien offen waren`})),s),el('div',{id:'l-wowar'}),el('button',{id:'weg-wowar',on:{click:()=>toast(vergiss())}},el('span',{},'Gemerktes löschen'))));zeigE();
   setTimeout(nimm,2e4);setInterval(nimm,TAKT);
   /* einmal sagen, dass er es tut, und wie man es abschaltet */
-  if(an())mitteile({id:'wowar-an',text:`Ich merke mir auf diesem ${RECHNER}, woran du arbeitest, damit du „Wo war ich?“ fragen kannst. Abschalten: „Merk dir nicht mehr, wo ich war“.`,quelle:'L.E.O.',still:true})});
+  if(an())mitteile({id:'wowar-an',text:`Ich merke mir auf diesem ${RECHNER}, woran du arbeitest, damit du „Wo war ich?“ fragen kannst. Abschalten: „Merk dir nicht mehr, wo ich war“.`,quelle:'L.E.O.',still:true,neu:false})});
 
  const A='(?:(?:und|so|also|sag mal|bitte)[, ]+)*';
  zuerst(new RegExp(`^${A}(?:wo war ich(?: (?:gerade|eben|zuletzt|vorhin|noch|noch mal|nochmal|stehen ?geblieben|dran|beim letzten mal|bei der arbeit))*|(?:wo|womit|woran) (?:habe|hab) ich (?:zuletzt|vorhin|gerade|gestern|das letzte mal|beim letzten mal) (?:gearbeitet|aufgehört|weitergemacht)|woran (?:war|saß) ich (?:zuletzt|gerade|vorhin|gestern|eben)(?: dran)?|(?:wo|womit) (?:habe|hab) ich aufgehört|was (?:habe|hab) ich (?:zuletzt|vorhin) (?:gemacht|bearbeitet))$`,'iu'),()=>stand());
