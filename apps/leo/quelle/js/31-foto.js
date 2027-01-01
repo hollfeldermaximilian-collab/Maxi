@@ -1,4 +1,4 @@
-/* Eigene Fotos: hineingezogen, ausgewählt oder mit der Kamera aufgenommen. Der Schwarm formt nach, was darauf ist; das Foto steht rechts oben.
+/* Eigene Fotos: hineingezogen, ausgewählt oder mit der Kamera aufgenommen. Der Schwarm formt nach, was darauf ist. Wird daraus nichts, steht das Foto selbst in der Mitte.
    Freigestelltes wird zur Figur, eine Landschaft oder ein voller Raum zur drehbaren Tiefenansicht, Gezeichnetes und Zeichen werden räumlich.
    Briefe und andere Schriftstücke werden nur gelesen. Das Foto bleibt im Arbeitsspeicher und verlässt das Gerät nur an Claude, der es ansieht.
    FOTOS.nimm(blob) merkt es als eigenes Foto · FOTOS.forme(blob,{sig,laut}) → {gut,name,grund} · FOTOS.kamera(text) */
@@ -15,10 +15,10 @@ kasten: die Hauptsache eng umrahmt, in Prozent der Breite und Höhe des Bildes. 
   h.bau?.abort();h.zug=zug;h.basis=h.davor;h.fest=true;const c=h.bau=new AbortController,meins=()=>h.bau===c&&!c.signal.aborted,ende=()=>raus('abgebrochen',{ab:1}),fertig=()=>{if(h.bau===c){h.bau=null;h.baut=''}};sig?.addEventListener('abort',()=>c.abort(),{once:true});
   let bild;try{bild=await createImageBitmap(b,{imageOrientation:'from-image'})}catch{fertig();return raus('das Bild ließ sich nicht öffnen')}if(!meins())return ende();
   if(!holo('wirbel',{},1)){fertig();return raus('dafür ist gerade kein Platz')}h.sache={nr:n,form:'wirbel'};h.baut=`${ds('Ihr','dein')} Foto`;h.aktiv=Date.now();const v={kind:'eigen',id:'eigen'+ ++nummer,blob:b,bild,titel:'',seite:null,wo:'dir'},t0=performance.now(),mess=[];let name=`${ds('Ihr','Dein')} Foto`;
-  const weg=()=>{fertig();if(h.jetzt?.form==='wirbel')holoWeg()};
+  const weg=()=>{fertig();if(h.jetzt?.form==='wirbel')holoWeg();MOODBOARD.reihe([v],name).catch(()=>{})};
   const g0=new AbortController;c.signal.addEventListener('abort',()=>g0.abort(),{once:true});try{const ganz=AUGE.gestalt(b,{sig:g0.signal}).catch(e=>({mangel:e.message}));const o=await sieh(b,c.signal)||{art:'',name:'',kasten:null};if(!meins())return ende();mess.push(`${o.art||'ohne Claude'} ${((performance.now()-t0)/1e3).toFixed(1)} s`);
-   if(o.art==='blatt'){c.abort();h.bau=null;h.baut='';if(h.jetzt?.form==='wirbel')holoWeg();h.zug=zug;BILDER.foto(v,gross(o.name)||`${ds('Ihr','Dein')} Foto`).catch(()=>{});return raus('es ist etwas zum Lesen',{blatt:1})}
-   if(o.name)name=gross(o.name);h.baut=name;BILDER.foto(v,name).catch(()=>false);
+   if(o.art==='blatt'){c.abort();h.bau=null;h.baut='';if(h.jetzt?.form==='wirbel')holoWeg();h.zug=zug;MOODBOARD.reihe([v],gross(o.name)||`${ds('Ihr','Dein')} Foto`).catch(()=>{});return raus('es ist etwas zum Lesen',{blatt:1})}
+   if(o.name)name=gross(o.name);h.baut=name;
    let r=null;if(o.art==='szene')g0.abort();const k=o.kasten,klein=k&&(k[2]-k[0])*(k[3]-k[1])<.82,mit=e=>AUGE.gestalt(b,{sig:c.signal,...e}).then(r=>e.wie==='szene'?{...r,szene:1}:r);
    if(o.art==='zeichnung')r=await mit({kasten:k,wie:'flach'}).catch(e=>{if(e?.name==='AbortError')throw e;return null});
    /* reicht das Gelöste bis an den Bildrand, war der Grund nicht einfarbig: dann wie eine Sache behandeln */if(o.art==='zeichnung'&&r?.g&&!r.guete?.mangel)g0.abort();
@@ -44,7 +44,7 @@ kasten: die Hauptsache eng umrahmt, in Prozent der Breite und Höhe des Bildes. 
 
  /* ---- Kamera: nur auf Zuruf oder Klick, gut sichtbar, nach dem Bild sofort wieder aus ---- */
  document.head.append(el('style',{text:`
-/* das eigene Foto steht rechts oben, nicht noch einmal hinter den Knöpfen */
+/* das eigene Foto zeigt die Mitte, nicht noch einmal der Platz hinter den Knöpfen */
 body:not([data-form=klein]) #log .ich img{display:none}
 .fo-cam{position:relative;overflow:hidden;border-radius:18px;margin-top:10px;background:#000;aspect-ratio:4/3}.fo-cam video{display:block;width:100%;height:100%;object-fit:cover}.fo-cam.selfie video{transform:scaleX(-1)}
 .fo-cam i{position:absolute;left:0;bottom:0;height:4px;width:0;background:var(--akz);transition:width .12s linear}

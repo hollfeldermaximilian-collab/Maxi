@@ -127,7 +127,6 @@ async function denke(n,text,M,P,vorher,ganz,u){const da=()=>n===nr,L=laufend,bil
   if(!t&&frei&&!getippt&&!bild&&/^[\s.…]+$/.test(r.text||''))return schweigen(n,L,u);
   if(best&&t){bestVor={frage:ganz,antwort:t,zeit:Date.now(),offen:/\?["“”]?$/.test(t)};const g=rangAus(r.text);if(g){const d={...g,quellen:(r.sources||[]).slice(0,5)};try{if(typeof rangKarte==='function')rangKarte(d)}catch(e){console.error(e)}holo('rang',d)}}
   if(!best&&t&&!P){const k=karteAus(r.text);if(k)try{antwortKarte(k)}catch(e){console.error(e)}}
-  if(t&&!P&&funde.length)BILDER.zurSuche(text,L.gesucht||'');
   if(t)sprachWahl(t,1);/* Zahlen, Tage und Termine sofort gegenrechnen; was schon gesprochen ist, wird offen berichtigt */const b=t&&!best&&(!fs||fs==='de')?HAKEN.pruefe(t,ganz):'';await liefere(n,ganz,(P&&t?papierNach(t,r.text,P):b?t+' '+b:t)||FEHLER.empty_completion,M);zeigSysteme()}
  catch(e){if(!da()||L.fertig||e.code==='cancelled')return;notiere('Frage an Claude','Störung',`${e.code||'fehler'}: ${String(e.message||'').slice(0,200)}`);if(/not_granted|sampling_disabled/.test(e.code)){sample=null;zeigSysteme()}if(/rate_limited|not_granted|session/.test(e.code||'')){setzFrei(false);einmal=0}await liefere(n,ganz,(sauber(stand()).trim()?sauber(stand()).trim()+' ':e.text&&sauber(e.text).trim()?sauber(e.text).trim()+' ':'')+fehlerSatz(e),M)}
  finally{if(da())dazu=null}}

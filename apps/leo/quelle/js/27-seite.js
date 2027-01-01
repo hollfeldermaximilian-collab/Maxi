@@ -54,7 +54,7 @@ body[data-lsaus] :is(.sk,.s-zahn,.s-uhr){opacity:0}body[data-lsan] :is(.sk,.s-za
  .s-zahn{left:24px;top:22px}body:is([data-huelle=mac],[data-fenster=darwin]) .s-zahn{left:94px}.s-uhr{position:absolute;z-index:3;right:24px;top:18px}
  #app:has(#ton.eigen) #kopf>#ton{margin-right:330px}
  .spalte{position:absolute;z-index:2;top:var(--so);bottom:var(--sr);width:var(--sb);display:flex;flex-direction:column;gap:14px;transition:opacity .4s,transform .6s var(--k)}.spalte.l{left:var(--sr)}.spalte.r{right:var(--sr)}
- .sk-chat,.sk-heute,.sk-meldungen{flex:1 1 0;transition:flex-grow .6s var(--k),opacity .4s}.sk-heute{flex-grow:1.25}.sk-heute.sk-thema{flex-grow:2.1}body[data-h] .sk-heute.sk-thema:has(.ta-fo){flex:0 0 auto;max-height:100%}.sk-kalender{flex:0 1 auto;height:calc(52*var(--vh))}.sk-ton{flex:none;height:168px}
+ .sk-chat,.sk-heute,.sk-meldungen{flex:1 1 0;transition:flex-grow .6s var(--k),opacity .4s}.sk-heute{flex-grow:1.25}.sk-heute.sk-thema{flex-grow:2.1}.sk-kalender{flex:0 1 auto;height:calc(52*var(--vh))}.sk-ton{flex:none;height:168px}
  .spalte:has(.sk-voll) .sk:not(.sk-voll){display:none}.sk.sk-voll{flex:1 1 auto;height:auto}
  body[data-ls]:not([data-form=klein],[data-q],[data-wort]):not(:has(#log .karte)):not(:has(#tat .taste)) #buehne{margin-top:0;height:max(130px,calc(100*var(--vh) - 70px - 158px))!important}
  body[data-ls]:not([data-form=klein]) #app>:is(main,#fuss){max-width:min(660px,calc(100vw - 2*var(--sb) - 76px))}body[data-ls] #meldung{top:14px}body[data-ls]:has(#insel:not([hidden])) #meldung{top:76px}
@@ -69,7 +69,7 @@ body[data-lsaus] :is(.sk,.s-zahn,.s-uhr){opacity:0}body[data-lsan] :is(.sk,.s-za
  body[data-ls] #meldung{top:calc(max(12px,env(safe-area-inset-top,0px)) + 52px);width:calc(100vw - 24px)!important}body:has(.sk-voll) #meldung{top:max(6px,env(safe-area-inset-top,0px))}
  #app{--sk:clamp(150px,calc(31*var(--vh)),300px);--oben:calc(max(12px,env(safe-area-inset-top,0px)) + 50px);--unten:calc(118px + max(14px,env(safe-area-inset-bottom,0px)));--frei1:calc(100*var(--vh) - var(--oben) - var(--unten) - var(--sk))}
  .s-band{position:absolute;z-index:2;inset:var(--oben) 0 var(--unten);max-width:none!important;padding:var(--sk) 12px 26px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;pointer-events:none;-webkit-mask:linear-gradient(transparent,#000 30px,#000 calc(100% - 26px),transparent);mask:linear-gradient(transparent,#000 30px,#000 calc(100% - 26px),transparent)}.s-band:has(.sk-voll){-webkit-mask:none;mask:none}.s-band::-webkit-scrollbar{display:none}.spalte{display:contents}
- #ohrzeile{min-height:0;margin-top:4px}#app>:is(#bild,#bilder,#hkarten),body[data-h] #hschild,body[data-h=rang] #app>#hrang{opacity:var(--da,1)}#app>.marke{filter:opacity(var(--da,1))}
+ #ohrzeile{min-height:0;margin-top:4px}#app>:is(#bild,#hkarten),body[data-h] #hschild,body[data-h=rang] #app>#hrang{opacity:var(--da,1)}#app>.marke{filter:opacity(var(--da,1))}
  .sk{flex:none;pointer-events:auto}.sk .rolle{flex:0 1 auto;max-height:min(340px,calc(48*var(--vh)));overscroll-behavior:auto}
  .sk-ton{order:1;height:62px;flex-direction:row;align-items:center;gap:14px;padding:8px 18px}.sk-ton>header{flex-direction:column;align-items:flex-start;gap:0;width:64px;margin:0;justify-content:center}.sk-ton>header>small{margin:0;line-height:1.25}.sk-ton canvas{height:44px}
  .sk-chat{order:2;height:max(172px,calc(var(--frei1) - 62px - 10px - 24px))}.sk-chat .rolle{flex:1;max-height:none}.sk-heute{order:3}.sk-kalender{order:4}.sk-meldungen{order:5}
@@ -109,12 +109,10 @@ const SEITE=(()=>{
  const taste=(name,zeichen,f,kl='')=>el('button',{class:kl,'aria-label':name,on:{click:e=>{e.stopPropagation();f(e)}}},icon(zeichen));
  function sk(id,name,...k){const r=el('small'),g=taste(name+' vergrößern','weit',()=>gross(id));const e=el('section',{class:'sk sk-'+id,'aria-label':name},el('header',{},el('h2',{text:name}),r,g),...k);K[id]={e,r,g,name,h:e.querySelector('h2'),key:''};
   return e}
- const such=el('input',{type:'text','aria-label':'Im Chat suchen',placeholder:'Suchen',autocomplete:'off',enterkeyhint:'search'}),suchF=el('form',{class:'such',hidden:true,on:{submit:e=>{e.preventDefault();suche()}}},such),neu=el('input',{type:'text','aria-label':'Neue Aufgabe',placeholder:'Neue Aufgabe',autocomplete:'off',enterkeyhint:'done'}),neuF=el('form',{class:'such',hidden:true,on:{submit:e=>{e.preventDefault();const t=neu.value.trim();neu.value='';if(t)neueAufgabe(t)}}},neu),
-  /* hier setzt sich das Bild zum Thema zusammen (22-bilder.js) */
-  bildF=el('div',{class:'sk-bild'});
+ const such=el('input',{type:'text','aria-label':'Im Chat suchen',placeholder:'Suchen',autocomplete:'off',enterkeyhint:'search'}),suchF=el('form',{class:'such',hidden:true,on:{submit:e=>{e.preventDefault();suche()}}},such),neu=el('input',{type:'text','aria-label':'Neue Aufgabe',placeholder:'Neue Aufgabe',autocomplete:'off',enterkeyhint:'done'}),neuF=el('form',{class:'such',hidden:true,on:{submit:e=>{e.preventDefault();const t=neu.value.trim();neu.value='';if(t)neueAufgabe(t)}}},neu);
  const roll=()=>el('div',{class:'rolle'}),cR=roll(),kR=roll(),hR=roll(),mR=roll(),monat=el('div',{class:'sk-monat'}),wetterP=el('div'),ton=el('canvas',{'aria-hidden':'true'}),feld=el('input',{id:'nachricht',type:'text','aria-label':'Nachricht an L.E.O.',placeholder:'Nachricht an L.E.O.',autocomplete:'off',enterkeyhint:'send'}),
   form=el('form',{on:{submit:e=>{e.preventDefault();const t=feld.value.trim();feld.value='';if(!t&&!bildDatei)return;getippt=true;setzFrei(false);frage(t);setTimeout(()=>{chatZ();unten()},30)}}},feld,el('button',{'aria-label':'Senden'},icon('hoch')));cR.setAttribute('role','log');
- const links=el('div',{class:'spalte l'},sk('chat','Chat',suchF,cR,form),sk('kalender','Kalender',monat,kR)),rechts=el('div',{class:'spalte r'},sk('heute','Heute wichtig',wetterP,neuF,bildF,hR),sk('ton','Ton',ton),sk('meldungen','Mitteilungen',mR));K.ton.g.remove();
+ const links=el('div',{class:'spalte l'},sk('chat','Chat',suchF,cR,form),sk('kalender','Kalender',monat,kR)),rechts=el('div',{class:'spalte r'},sk('heute','Heute wichtig',wetterP,neuF,hR),sk('ton','Ton',ton),sk('meldungen','Mitteilungen',mR));K.ton.g.remove();
  const uhrT=document.createTextNode(''),uhrH=el('small'),datum=el('p'),zahnK=el('button',{class:'rund s-zahn','aria-label':'Einstellungen',on:{click:e=>{if(e.detail)e.currentTarget.blur();offenT()?fensterZu():blatt('Einstellungen')}}},icon('zahn')),uhrE=el('div',{class:'s-uhr'},el('time',{},uhrT,uhrH),datum);
  $('log').parentElement.after(el('div',{id:'seite'},zahnK,uhrE,el('div',{class:'s-band'},links,rechts)));[zahnK,...links.children,...rechts.children,uhrE].forEach((e,i)=>e.style.setProperty('--i',i));
  K.kalender.r.after(taste('Voriger Monat','pfeil',()=>blaettern(-1),'zurueck'),taste('Nächster Monat','pfeil',()=>blaettern(1)),taste('Termin eintragen','plus',()=>{if(offen!=='kalender')gross('kalender');const f=$('fform');f.hidden=!f.hidden;if(!f.hidden){$('fdatum').value=iso(W||jetzt());$('fname').focus()}},'von'));
@@ -206,7 +204,7 @@ const SEITE=(()=>{
  function an(){B.ls='';B.lsaus='';mass();setTimeout(zeichne,40);zeig();unten();requestAnimationFrame(bild);setInterval(takt,250);setInterval(zeig,2e4);const u=setInterval(()=>{if((auftaktOffen()||AUF.feld)&&!AUF.lauf?.auf)return;clearInterval(u);unten();if('lsaus'in B)felderAn()},120)}
  /* die Felder gehen an, eines nach dem anderen */
  function felderAn(){zeig();delete B.lsaus;delete B.lsan;void document.body.offsetWidth;B.lsan='';clearTimeout(anUhr);anUhr=setTimeout(()=>delete B.lsan,2200)}
- return{an,felderAn,bildF,thema:themaZeig,themaWeg,zeig,hin,tag,stelle,gross,zu,schreib,feld,IDS,karten:K,get offen(){return offen}}})();
+ return{an,felderAn,thema:themaZeig,themaWeg,zeig,hin,tag,stelle,gross,zu,schreib,feld,IDS,karten:K,get offen(){return offen}}})();
 
 addEventListener('keydown',e=>{if(e.key==='Escape'&&seiteDa()&&!offenT()&&B.z==='ruhe'&&SEITE.zu())e.stopImmediatePropagation()},true);
 /* das Wetter als ein Feld: jetzt groß, heute mit Einzelheiten, jeder weitere Tag in einer Zeile, zuletzt die Quelle */

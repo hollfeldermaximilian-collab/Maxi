@@ -1,23 +1,22 @@
 /* Chat, Kalender, das Feld oben rechts, Ton und Mitteilungen bleiben stehen, auch wenn L.E.O. etwas erklärt. Weg gehen sie nur auf Zuruf:
    „Blende die Felder aus“, „Felder weg“, „Nur das Hologramm“, „Mach das Hologramm bildschirmfüllend“, auch im selben Satz wie der Wunsch („Erzähl mir was über …, ohne die Felder“).
-   Dann gehen alle fünf samt Foto und Verbindungslinie, und das Hologramm wächst in den freien Platz: zwischen oberem Rand und Knöpfen, nie über die Uhr. Maus, Tasten und Tipp holen nichts zurück.
+   Dann gehen alle fünf, und das Hologramm oder das Moodboard wächst in den freien Platz: zwischen oberem Rand und Knöpfen, nie über die Uhr. Maus, Tasten und Tipp holen nichts zurück.
    Zurück kommen sie mit „Felder wieder da“ oder sobald kein Hologramm mehr steht. Wer sie ohne Hologramm wegschickt, muss sie auch selbst zurückrufen.
    „Blende die Felder beim Erklären immer aus“ gilt auf Dauer (E.felderweg), „Lass die Felder beim Erklären stehen“ nimmt es zurück.
    FELDSICHT.weg(mit) · FELDSICHT.da() · FELDSICHT.aus · FELDSICHT.satz(text) → {weg,immer,voll} oder null · FELDSICHT.zerlege(text) → {rest,b} oder null */
 E.felderweg??=false;KONTOFELDER.push('felderweg');
 const FELDSICHT=(()=>{const K=KERN,h=HOLO;let aus=false,allein=false,gesehen=false,seit=0,behalten=null,gelehrt=false,tippt=0,masse='';
  document.head.append(el('style',{text:`
-.sk{transition:opacity .6s var(--k),transform .7s var(--k),flex-grow .6s var(--k)}#app>#bilder{transition:opacity .5s}#meldung{transition:left .6s var(--k)}
+.sk{transition:opacity .6s var(--k),transform .7s var(--k),flex-grow .6s var(--k)}#meldung{transition:left .6s var(--k)}
 body[data-weit] .sk:not(.sk-voll){opacity:0;visibility:hidden;transform:scale(.985);transition:opacity .6s var(--k),transform .7s var(--k),visibility 0s .6s}
 /* wer schreibt, sieht den Chat; ohne Stimme steht nur dort die Antwort */
 body[data-weit]:is([data-tippt],[data-stumm]) .sk.sk-chat{opacity:1;visibility:visible;transform:none;transition:opacity .4s var(--k),transform .5s var(--k)}
-body[data-weit]:not(:has(.sk-heute.sk-voll)) #app>#bilder{opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
 /* die Meldung rückt schmal nach links oben, damit sie nicht vor dem Hologramm steht */@media(min-width:1000px){body[data-weit][data-ls] #meldung{width:300px;left:232px}body[data-weit][data-ls]:is([data-huelle=mac],[data-fenster=darwin]) #meldung{left:302px}}
 @media(max-width:559px),(max-width:999px) and (min-height:561px){body[data-weit][data-ls]:not([data-form=klein]) #app{--sk:calc(100*var(--vh) - var(--oben) - var(--unten))}}
 @media(min-width:560px) and (max-width:999px) and (max-height:560px){body[data-weit][data-ls] #meldung{width:min(300px,38vw);left:calc(64px + env(safe-area-inset-left,0px) + min(300px,38vw)/2)}}
-@media(prefers-reduced-motion:reduce){.sk,#app>#bilder,#meldung{transition:none!important}body[data-weit] .sk{transform:none!important}}
+@media(prefers-reduced-motion:reduce){.sk,#meldung{transition:none!important}body[data-weit] .sk{transform:none!important}}
 `}));
- const steht=()=>!!h.jetzt&&!!K.form&&B.form!=='klein',klar1=()=>steht()&&h.jetzt.form!=='wirbel',hochkant=()=>innerWidth<560||innerWidth<1000&&innerHeight>560;
+ const steht=()=>(!!h.jetzt&&!!K.form||!!MOODBOARD.steht())&&B.form!=='klein',klar1=()=>steht()&&!!h.jetzt&&h.jetzt.form!=='wirbel',hochkant=()=>innerWidth<560||innerWidth<1000&&innerHeight>560;
 
  /* ---- Wie viel Raum die Form braucht: halbe Breite, nach oben, nach unten (in Vielfachen von K.r) ---- */
  let spannVon=null,spannT=0,spannW=null,spannK=0;
@@ -89,7 +88,7 @@ body[data-weit]:not(:has(.sk-heute.sk-voll)) #app>#bilder{opacity:0;visibility:h
   return null}
 
  /* ---- Ausführen ---- */
- /* der Satz galt dem, was zu sehen ist: Es bleibt stehen */const bleib=()=>{if(!h.jetzt)return;h.zug=zug;h.basis=h.davor;h.fest=true;h.sache={nr,form:h.jetzt.form};h.aktiv=Date.now();/* auch Foto und Stichpunkte */if(WK.art)WK.zug=zug};
+ /* der Satz galt dem, was zu sehen ist: Es bleibt stehen */const bleib=()=>{if(!h.jetzt)return;h.zug=zug;h.basis=h.davor;h.fest=true;h.sache={nr,form:h.jetzt.form};h.aktiv=Date.now();/* auch die Stichpunkte */if(WK.art)WK.zug=zug};
  const dauer=an=>{E.felderweg=!!an;sichere()};
  function tun(b){bleib();
   if(b.immer){dauer(b.weg);if(b.weg){behalten=null;if(klar1()&&!aus)weg()}else if(aus)da();return b.weg?'Gut. Beim Erklären blende ich die Felder ab jetzt aus.':'Gut. Die Felder bleiben beim Erklären stehen.'}

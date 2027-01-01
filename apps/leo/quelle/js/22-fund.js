@@ -118,5 +118,5 @@ Denk nicht nach und wäge nichts ab. Schreib sofort das JSON, das erste Zeichen 
   const m=await note;e.n=null;e.fest=!m.mangel;return m.mangel?{grund:m.mangel}:{...r,note:m.note,land:e.land}}
  /* fürs Erklären: nur Fotos, ohne Hologramm */
  async function fotos(name,n=1){const r=await suche(name);if(!r.foto)return[];const L=[r.foto,...r.L.map(v=>v.v)].filter((v,i,a)=>a.indexOf(v)===i).slice(0,n);return Promise.all(L.map(fotoVon))}
- return{da,warum,suche,mehr,form,fotos,fotoVon,vergiss:()=>merk.clear(),hilf:{wiki,kennung,sammeln,rahmen,stutzen,bilder,adressen}}})();
+ return{da,warum,suche,mehr,form,fotos,fotoVon,vergiss:()=>merk.clear(),hilf:{wiki,kennung,sammeln,rahmen,stutzen,bilder,bogen,adressen}}})();
 Object.assign(HOLO.hilf,{FUND,AUGE});

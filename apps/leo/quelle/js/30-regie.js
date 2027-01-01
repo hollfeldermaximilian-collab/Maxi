@@ -228,7 +228,7 @@ const REGIE=(()=>{
   if(!zeigD(v))return'Das ließ sich nicht zurückholen.';if(/^(?:ding|szene)$/.test(v.form)){S=v;wende();gleiche()}haelt();return`Zurück zu: ${v.daten.name||holoName()}.`}
  const verwandt=(a,b)=>a===b||!!a.ganz&&a.ganz===b.ganz||!!a.kette&&a.kette===b.kette;
  /* eine Form aus dem Speicher, ohne neue Suche */
- function zeigD(v){if(!holoDarf())return false;h.bau?.abort();h.bau=null;h.baut='';if(!(v.form==='szene'?SZENE.zeige(v.daten):holo(v.form,v.daten,1)))return false;h.letzte={form:v.form,daten:v.daten,zeit:Date.now()};haelt();if(v.daten.foto&&v.form==='ding')BILDER.foto(v.daten.foto,v.daten.name);return true}
+ function zeigD(v){if(!holoDarf())return false;h.bau?.abort();h.bau=null;h.baut='';if(!(v.form==='szene'?SZENE.zeige(v.daten):holo(v.form,v.daten,1)))return false;h.letzte={form:v.form,daten:v.daten,zeit:Date.now()};haelt();return true}
  /* „das von vorhin“: die letzte andere Form, auch Szenen und Karten */
  function vorhin(){if(!holoDarf())return;const j=h.jetzt?.daten,i=frueher.findLastIndex(v=>!j||!verwandt(v.daten,j)),v=frueher[i];if(!v)return'Vorhin war hier noch nichts zu sehen.';return zeigD(v)?`${gross(v.name||holoName())}.`:undefined}
 

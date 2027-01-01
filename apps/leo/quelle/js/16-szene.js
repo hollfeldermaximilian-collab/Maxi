@@ -2,7 +2,7 @@
    koennen({name,sagt,felder,pflicht,passt,da,tu,alltag})  eine neue Fähigkeit, die Claude rufen kann; alltag: zeigt nichts in der Mitte
    zeigSzene({name,bau(N),lebt(t,dt,g),hz,schilder,tafel,regler,…})  Gestalt aus Daten oder Formeln, auf Wunsch bewegt
    punkteAuf(N,[{g,f,farbe,hell,normale}])  verteilt die Punkte auf Linien, Flächen und Körper
-   tafel({titel,text,bilder,zeilen,punkte,legende,tabelle,quellen,stand,knoepfe})  das Feld rechts oben
+   tafel({titel,text,zeilen,punkte,legende,tabelle,quellen,stand,knoepfe})  das Feld rechts oben
    regler({name,von,bis,wert,an,…})  ein Schieber unter dem Hologramm
    Alles davon räumt sich selbst weg, sobald etwas anderes in der Mitte steht. */
 const KOENNEN=[];
@@ -57,12 +57,11 @@ const SZENE=(()=>{let uhr1=0,laeuft=null,reg=null;
  document.head.append(el('style',{text:`
 .ta-text{margin:4px 0 0;line-height:1.42}.ta-karte dl{margin-top:8px}.ta-leg{list-style:none;margin:9px 0 0;padding:0;display:grid;gap:6px}.ta-leg li{display:flex;align-items:center;gap:9px;font-size:14px}.ta-leg i{flex:none;width:11px;height:11px;border-radius:50%}
 .ta-tab{width:100%;margin-top:9px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.ta-tab th,.ta-tab td{padding:6px 8px 6px 0;text-align:left;vertical-align:top;border-top:1px solid rgba(255,255,255,.08)}.ta-tab tr:first-child>*{border-top:0;color:var(--matt);font-weight:600}.ta-tab td+td,.ta-tab th+th{text-align:right;padding-right:0;padding-left:8px}.ta-tab.wort td,.ta-tab.wort th{text-align:left}
-.ta-fo{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;align-items:end;margin:9px 0 10px}.ta-fo figure{margin:0}.ta-fo img{display:block;width:100%;max-height:min(190px,calc(22*var(--vh)));object-fit:cover;border-radius:12px}.ta-fo img.ganz{width:auto;max-width:100%;max-height:min(150px,calc(17*var(--vh)));margin:0 auto;object-fit:contain;border-radius:8px}.ta-fo figcaption{margin-top:6px;font-weight:600}
 .ta-kn{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}.ta-kn button{min-height:34px;padding:0 14px;border:0;border-radius:17px;background:rgba(255,255,255,.1);color:var(--ink);font:600 14px/1.1 inherit;font-family:inherit;cursor:pointer}
 `}));
  let tafelFuer=null;
- function tafel({titel='',zeichen,text,bilder,zeilen,punkte,legende,tabelle,quellen,stand,knoepfe}={}){const da=l=>Array.isArray(l)&&l.length,Q=(quellen||[]).filter(q=>/^https:\/\//.test(q?.url||'')).slice(0,3),k=wkKarte(titel,zeichen,
-   text?el('p',{class:'ta-text',text}):null,da(bilder)?el('div',{class:'ta-fo'},...bilder.slice(0,5).map(b=>el('figure',{},el('img',{src:/^(?:blob:|data:image\/)/.test(b.src)?b.src:'',alt:b.name,...(b.ganz?{class:'ganz'}:{})}),el('figcaption',{text:b.name})))):null,da(zeilen)?el('dl',{},...zeilen.filter(z=>z[1]!=null&&z[1]!=='').flatMap(([n,v])=>[el('dt',{text:n}),el('dd',{text:String(v)})])):null,
+ function tafel({titel='',zeichen,text,zeilen,punkte,legende,tabelle,quellen,stand,knoepfe}={}){const da=l=>Array.isArray(l)&&l.length,Q=(quellen||[]).filter(q=>/^https:\/\//.test(q?.url||'')).slice(0,3),k=wkKarte(titel,zeichen,
+   text?el('p',{class:'ta-text',text}):null,da(zeilen)?el('dl',{},...zeilen.filter(z=>z[1]!=null&&z[1]!=='').flatMap(([n,v])=>[el('dt',{text:n}),el('dd',{text:String(v)})])):null,
    da(punkte)?el('ul',{class:'wk-liste'},...punkte.slice(0,8).map(p=>el('li',{},el('span',{text:p})))):null,
    da(legende)?el('ul',{class:'ta-leg'},...legende.slice(0,10).map(l=>el('li',{},el('i',{style:`background:${/^#[\da-f]{3,8}$|^rgb\([\d ,.]+\)$/i.test(l.farbe)?l.farbe:'#72d0ff'}`}),el('span',{text:l.text})))):null,
    da(tabelle)?el('table',{class:'ta-tab'+(tabelle.wort?' wort':'')},...tabelle.slice(0,12).map((r,i)=>el('tr',{},...r.map(z=>el(i?'td':'th',{text:z==null?'nicht verfügbar':String(z)}))))):null,

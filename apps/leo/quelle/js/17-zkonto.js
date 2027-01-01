@@ -11,6 +11,7 @@ const CLAUDEKONTO=(()=>{
   [SP]:['search get_currently_playing get_devices get_playback_state get_queue get_collection_items','start_playback pause_playback resume_playback skip_to_next skip_to_previous set_volume add_to_queue set_shuffle set_repeat set_sleep_timer clear_sleep_timer save_to_library transfer_playback seek_to_position generate_playlist add_playlist_items remove_playlist_items reorder_playlist_items create_playlist update_playlist_details','musik'],
   [NX]:['list_services get_account_overview get_vps_metrics get_gameserver_live_status get_gameserver_players list_incidents list_vps_backups list_gameserver_backups list_domains diagnose_domain diagnose_vps','start_gameserver start_vps stop_gameserver shutdown_vps restart_gameserver restart_vps create_gameserver_backup create_vps_backup','server'],
   [VQ]:['vidiq_get_images vidiq_tiktok_my_post_analytics vidiq_instagram_my_account_analytics','',''],
+  [PS]:['web_search web_fetch image_search','',''],
   Canva:['get-generate-image-job','generate-image','']};
  const art=(s,w)=>{const L=LISTE[s];return!L?'':L[0].split(' ').includes(w)?'lesen':L[1].split(' ').includes(w)?'aendern':''};
  /* Ein Entwurf geht nicht hinaus, den darf er immer ablegen. */

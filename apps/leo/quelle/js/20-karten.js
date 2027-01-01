@@ -19,7 +19,7 @@ const kkFakten=(titel,l,punkte=[],stand='')=>wkKarte(titel,'info',l.length?el('d
 Object.assign(PFADE,{balken:PFADE.balken||'M4 20h16M7 16V9M12 16V4M17 16v-5',info:PFADE.info||'M12 21a9 9 0 100-18 9 9 0 000 18zM12 11v5M12 8v.01',post:PFADE.post||'M4 6h16v12H4zM4 7l8 6 8-6'});
 
 /* füllt das Feld und merkt sich, wie: ändert sich die Liste, ändert es sich mit */
-function kkZeig(art,bau){const k=bau(),key=k.innerHTML;if(!seitenZeig(art,k))return false;Object.assign(KK,{bau,zug,art,key});return true}
+function kkZeig(art,bau,fuer){const k=bau(),key=k.innerHTML;if(!seitenZeig(art,k,fuer))return false;Object.assign(KK,{bau,zug,art,key});return true}
 function kkNeu(){if(!KK.bau||WK.art!==KK.art||WK.zug!==KK.zug||KK.zug!==zug)return;const k=KK.bau();if(k.innerHTML===KK.key)return;KK.key=k.innerHTML;seitenZeig(KK.art,k)}
 const kkFrisch=()=>typeof post==='object'&&Date.now()-post.zeit<36e5?post.liste.filter(m=>m.rang>=0&&!m.gelesen):[];
 const zeigTun=()=>SEITE.hin('heute','kalender'),
@@ -30,7 +30,7 @@ const zeigTun=()=>SEITE.hin('heute','kalender'),
 
 /* Welche Frage welche Karten ruft. „undefined“: keine, dann entscheidet das Hologramm. */
 const KKTUN=/\bwas (?:ist|steht|liegt|gibt es|muss ich|habe ich|hab ich|soll ich|bleibt)\b.*\b(?:zu tun|zu erledigen|erledigen|offen|machen|tun|an|auf dem (?:plan|zettel))\b|\b(?:to-?do(?:-?liste)?s?|aufgaben(?:liste)?|tagesplan)\b/,KKTERMIN=/\b(?:termine?|kalender|verabredung\w*|was (?:habe|hab) ich\b.*\b(?:vor|heute|morgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|woche|wochenende)|wochenvorschau|habe ich (?:heute|morgen|am) .*(?:zeit|frei|was vor))\b/,KKNICHT=/\b(?:erinner\w*|lösch\w*|streich\w*|wetter|rechne|übersetz\w*|bedeutet|erklär\w*|setz\w* .* auf)\b/;
-function karteFuer(z){const f=(z?.ich||'').toLowerCase();if(!f||KKNICHT.test(f)&&!/einkaufsliste/.test(f)||dialog?.art==='entwurf'||dialog?.art==='alarm')return;/* ein Foto gehört zum Hologramm und verdrängt es nie */if(WK.von===zug&&WK.art&&WK.art!=='bild')return true;
+function karteFuer(z){const f=(z?.ich||'').toLowerCase();if(!f||KKNICHT.test(f)&&!/einkaufsliste/.test(f)||dialog?.art==='entwurf'||dialog?.art==='alarm')return;/* Stichpunkte gehören zum Hologramm und verdrängen es nie */if(WK.von===zug&&WK.art&&WK.art!=='sache')return true;
  if(/^(?:lagebericht|(?:mein |der |den )?tagesbericht|briefing|guten morgen|was steht (?:heute )?an(?: heute)?$|wie sieht (?:mein|der) tag)/.test(f))return tagKarten();
  if(/\b(?:fixkosten|laufenden kosten|vertragskosten|(?:kosten|zahle).*(?:verträge|abos))\b/.test(f))return zeigKosten()||undefined;
  if(/\beinkaufsliste\b/.test(f))return zeigListe('Einkauf')||undefined;if(KKTUN.test(f)&&!/\btermine?\b/.test(f)){const d=datumAus(f).d;return(d&&inTagen(d)>0?zeigTermine(d):zeigTun())||undefined}
@@ -45,9 +45,9 @@ function tunSatz(){const L=lage().filter(e=>!(e.t===0&&e.zeit&&+e.d<+jetzt()-6e5
 zuerst(/^(?:und )?was (?:ist|steht|liegt|gibt es|gibt's|muss ich|müsste ich|habe ich|hab ich|soll ich|bleibt)(?: (?:denn|heute|noch|alles|so|jetzt|für mich))* (?:zu tun|zu erledigen|offen|erledigen|machen|tun)(?: heute| noch)*$|^(?:meine |zeig\w* (?:mir )?(?:meine |die )?)?to-?do(?:s|-?liste)?(?: (?:für )?heute)?$|^habe ich (?:heute )?noch (?:etwas|was) zu tun(?: heute)?$/i,()=>{lese(offene().filter(a=>!/^einkauf$/i.test(a.projekt||'')));return tunSatz()});
 
 /* Was Claude als Steckbrief oder Zahlenreihe mitgibt (karteAus). Steht zu der Frage schon etwas da, bleibt das. */
-function antwortKarte(k){const v=KK.vorab?.zug===zug?KK.vorab.werte:null;/* steht dort schon das Foto, kommen die Stichpunkte darunter */const mitFoto=WK.art==='bild'&&!!BILDER.steht();if('wk'in B&&!v&&!mitFoto||B.form==='klein')return false;if(k.balken)return kkZeig(mitFoto?'bild':'zahlen',()=>kkZahlen(k.titel,k.balken,{einheit:k.einheit,fuss:k.stand&&'Stand '+k.stand}));
+function antwortKarte(k){const v=KK.vorab?.zug===zug?KK.vorab.werte:null;/* gehören sie zu der Sache in der Mitte, bleiben sie so lange wie diese */const h=HOLO,sache=h.baut||(MOODBOARD.steht()||(h.jetzt?.form==='ding'?h.jetzt.daten.name:''));if('wk'in B&&!v&&WK.art!=='sache'||B.form==='klein')return false;if(k.balken)return kkZeig(sache?'sache':'zahlen',()=>kkZahlen(k.titel,k.balken,{einheit:k.einheit,fuss:k.stand&&'Stand '+k.stand}),sache);
  /* was die App selbst schon wusste, bleibt stehen; neuere Angaben aus der Antwort gehen vor */
- const gl=n=>n.toLowerCase().replace(/[^a-zäöüß]/g,''),W=[...(v||[]).map(z=>k.werte.find(y=>gl(y[0])===gl(z[0]))||z),...k.werte.filter(y=>!(v||[]).some(z=>gl(z[0])===gl(y[0])))].slice(0,6);return kkZeig(mitFoto?'bild':'fakten',()=>kkFakten(mitFoto?BILDER.steht():k.titel,W,k.punkte.slice(0,Math.max(2,8-W.length)),k.stand))}
+ const gl=n=>n.toLowerCase().replace(/[^a-zäöüß]/g,''),W=[...(v||[]).map(z=>k.werte.find(y=>gl(y[0])===gl(z[0]))||z),...k.werte.filter(y=>!(v||[]).some(z=>gl(z[0])===gl(y[0])))].slice(0,6);return kkZeig(sache?'sache':'fakten',()=>kkFakten(k.titel||sache,W,k.punkte.slice(0,Math.max(2,8-W.length)),k.stand),sache)}
 /* Länder kennt die App selbst: Hauptstadt, Einwohner mit Jahr und Kontinent stehen da, bevor die Antwort kommt */
 const landZahl=n=>n>=1e9?(n/1e9).toLocaleString('de-DE',{maximumFractionDigits:2})+' Mrd.':n>=1e6?(n/1e6).toLocaleString('de-DE',{maximumFractionDigits:1})+' Mio.':n.toLocaleString('de-DE'),
  landKarte=l=>{const werte=[l.hauptstadt&&l.hauptstadt!==l.name&&['Hauptstadt',l.hauptstadt],l.einwohner>0&&['Einwohner',`${landZahl(l.einwohner)} (${l.jahr})`],l.kontinent&&['Kontinent',l.kontinent]].filter(Boolean);if(werte.length<2||!kkZeig('fakten',()=>kkFakten(l.name,werte)))return false;KK.vorab={zug,werte};return true};
