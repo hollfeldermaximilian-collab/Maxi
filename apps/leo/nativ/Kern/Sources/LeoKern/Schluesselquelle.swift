@@ -65,13 +65,21 @@ public final class Schluesselquelle: Verstandsquelle, @unchecked Sendable {
         return r
     }
 
+    /// Die eigenen Stücke von OpenAI kennt Claude nicht.
+    static func ohneFremdes(_ m: Wert) -> Wert {
+        guard case .liste(let l) = m["content"], l.contains(where: { $0["type"].alsText == "openai" }) else { return m }
+        var n = m
+        n["content"] = .liste(l.filter { $0["type"].alsText != "openai" })
+        return n
+    }
+
     /// Nur bekannte Felder gehen hinaus. Modell, Denkweise und Strom bestimmt die App, nicht die Seite.
     static func koerper(_ a: Wert, modell: String) -> Wert {
         var k: [String: Wert] = [
             "model": .text(modell), "stream": true, "fallbacks": "default",
             "max_tokens": .zahl(min(64_000, max(1_024, a["max_tokens"].alsZahl ?? 16_000))),
             "thinking": ["type": "adaptive", "display": "updates"],
-            "messages": a["messages"]
+            "messages": .liste(a["messages"].elemente.map(ohneFremdes))
         ]
         let effort = a["effort"].alsText ?? "low"
         k["output_config"] = ["effort": .text(["low", "medium", "high"].contains(effort) ? effort : "low")]
@@ -163,6 +171,7 @@ public enum Modellname {
     /// Aus der Kennung des Dienstes wird ein sprechbarer Name mit Fassung. Unbekanntes bleibt, wie es ist.
     public static func lesbar(_ id: String) -> String {
         let t = id.split(separator: "-").map(String.init)
+        if t.count >= 2, t[0] == "gpt" { return "GPT-\(t[1])" + t.dropFirst(2).filter { Int($0) == nil }.map { " " + $0.prefix(1).uppercased() + $0.dropFirst() }.joined() }
         guard t.count >= 3, t[0] == "claude" else { return id }
         let zahlen = t.dropFirst(2).prefix { $0.count <= 2 && Int($0) != nil }
         return "Claude \(t[1].prefix(1).uppercased())\(t[1].dropFirst())" + (zahlen.isEmpty ? "" : " " + zahlen.joined(separator: "."))

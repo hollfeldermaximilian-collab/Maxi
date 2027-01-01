@@ -20,6 +20,9 @@ internal static partial class Win32
     [LibraryImport("user32.dll")] public static partial IntPtr MonitorFromPoint(Punkt p, uint sonst);
     [LibraryImport("shcore.dll")] public static partial int GetDpiForMonitor(IntPtr m, int art, out uint x, out uint y);
     [LibraryImport("dwmapi.dll")] public static partial int DwmSetWindowAttribute(IntPtr f, int was, in int wert, int laenge);
+    [LibraryImport("uxtheme.dll")] private static partial int SetWindowThemeAttribute(IntPtr f, int art, in long wert, int laenge);
+    /// <summary>Das Symbol gehört in die Taskleiste. Im Titel des Fensters steht nur der Name.</summary>
+    public static void TitelOhneSymbol(IntPtr f) => SetWindowThemeAttribute(f, 1, 2L | 2L << 32, 8);
     [LibraryImport("gdi32.dll")] public static partial IntPtr CreateRectRgn(int l, int o, int r, int u);
     [LibraryImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DeleteObject(IntPtr o);
 

@@ -34,7 +34,7 @@ public struct Verstandsstand: Equatable, Sendable {
     public static let keiner = Verstandsstand(art: "", name: "", bereit: false, hinweis: "Noch kein Verstand eingerichtet. Feste Befehle gehen auch so.")
 }
 
-/// Eine Quelle für Antworten: Claude Code oder der eigene Schlüssel.
+/// Eine Quelle für Antworten: Claude Code, der eigene Schlüssel für Claude oder der für OpenAI.
 public protocol Verstandsquelle: AnyObject, Sendable {
     var art: String { get }
     /// `true`: Die Seite führt Werkzeuge aus und fragt selbst weiter. `false`: Die Quelle führt die Schleife und meldet Werkzeugrufe.
@@ -57,7 +57,7 @@ public final class Verstand: @unchecked Sendable {
     private let bote = DispatchQueue(label: "ion.verstand", qos: .userInitiated)
     private var quellen: [any Verstandsquelle]
     private var laeufe: [String: Lauf] = [:]
-    private var zuletztBereit: (quelle: (any Verstandsquelle)?, stand: Verstandsstand, zeit: Date)?
+    private var zuletztBereit: [String: (quelle: any Verstandsquelle, stand: Verstandsstand, zeit: Date)] = [:]
     private let melde: Melder
     /// So lange sammelt ein Bündel, bevor es zur Seite geht. Der erste Text geht sofort.
     private let buendel: TimeInterval
@@ -78,31 +78,50 @@ public final class Verstand: @unchecked Sendable {
 
     private func mit<T>(_ f: () -> T) -> T { sperre.lock(); defer { sperre.unlock() }; return f() }
 
-    public func vergiss() { mit { zuletztBereit = nil } }
+    public func vergiss() { mit { zuletztBereit = [:] } }
+
+    /// Zu welchem Anbieter eine Quelle gehört.
+    private static func gehirn(_ q: any Verstandsquelle) -> String { q.art == "openai" ? "openai" : "claude" }
 
     /// Erste bereite Quelle in der festgelegten Reihenfolge; ist keine bereit, der Stand der ersten mit ihrem Hinweis.
     public func stand(frisch: Bool = true) async -> Verstandsstand { await waehle(frisch: frisch).1 }
 
-    private func waehle(frisch: Bool) async -> ((any Verstandsquelle)?, Verstandsstand) {
-        if !frisch, let z = mit({ zuletztBereit }), z.quelle != nil, Date().timeIntervalSince(z.zeit) < 600 { return (z.quelle, z.stand) }
+    /// Dasselbe, dazu beide Anbieter einzeln. So weiß die Seite, wen sie womit beauftragen kann.
+    public func standAlle() async -> Wert {
+        async let o = waehle(frisch: true, "openai", nur: true).1, c = waehle(frisch: true, "claude", nur: true).1
+        let (openai, claude) = await (o, c)
+        var w = (claude.bereit ? claude : openai.bereit ? openai : claude).wert
+        w["gehirne"] = ["openai": openai.wert, "claude": claude.wert]
+        return w
+    }
+
+    /// - Parameter gehirn: Der gewünschte Anbieter kommt zuerst an die Reihe; der andere nur, wenn er nicht kann und `nur` es nicht verbietet.
+    private func waehle(frisch: Bool, _ gehirn: String = "", nur: Bool = false) async -> ((any Verstandsquelle)?, Verstandsstand) {
+        // OpenAI steht nie im Gedächtnis: Das Tageslimit kann jederzeit erreicht sein, und nachsehen kostet nichts.
+        if !frisch, gehirn != "openai", let z = mit({ zuletztBereit[gehirn] }), Date().timeIntervalSince(z.zeit) < 600 { return (z.quelle, z.stand) }
+        let alle = mit { quellen }, zuerst = gehirn.isEmpty ? alle : alle.filter { Self.gehirn($0) == gehirn }
         var erste: Verstandsstand?
-        for q in mit({ quellen }) {
+        for q in zuerst + (nur || gehirn.isEmpty ? [] : alle.filter { Self.gehirn($0) != gehirn }) {
             let s = await q.stand()
-            if s.bereit { mit { zuletztBereit = (q, s, Date()) }; return (q, s) }
+            if s.bereit {
+                if q.art != "openai", gehirn.isEmpty || Self.gehirn(q) == gehirn { mit { zuletztBereit[gehirn] = (q, s, Date()) } }
+                return (q, s)
+            }
             if erste == nil, !s.art.isEmpty { erste = s }
         }
-        let s = erste ?? .keiner
-        mit { zuletztBereit = (nil, s, Date()) }
-        return (nil, s)
+        mit { zuletztBereit[gehirn] = nil }
+        return (nil, erste ?? .keiner)
     }
 
     /// Beginnt einen Lauf und kehrt sofort zurück. Alles Weitere kommt als Ereignis.
+    /// `anfrage.gehirn` nennt den gewünschten Anbieter, `anfrage.nur` verbietet den anderen.
     public func senden(_ lauf: String, _ anfrage: Wert) async throws -> Wert {
         guard !lauf.isEmpty, mit({ laeufe[lauf] == nil }) else { throw LeoFehler.fehler("Diese Anfrage läuft schon.") }
-        let (q, s) = await waehle(frisch: false)
+        let g = anfrage["gehirn"].alsText ?? ""
+        let (q, s) = await waehle(frisch: false, g == "openai" || g == "claude" ? g : "", nur: anfrage["nur"].alsJa == true)
         guard let q else { throw LeoFehler.nichtDa(s.hinweis.isEmpty ? Verstandsstand.keiner.hinweis : s.hinweis) }
         beginne(lauf, anfrage, q)
-        return ["art": .text(q.art), "schleife": q.seiteFuehrt ? "seite" : "dort", "name": .text(s.name)]
+        return ["art": .text(q.art), "schleife": q.seiteFuehrt ? "seite" : "dort", "name": .text(s.name), "gehirn": .text(Self.gehirn(q))]
     }
 
     public func beginne(_ lauf: String, _ anfrage: Wert, _ q: any Verstandsquelle) {
@@ -141,5 +160,5 @@ public final class Verstand: @unchecked Sendable {
         mit { laeufe[lauf]?.quelle }?.antwort(lauf, id: id, inhalt: inhalt, fehler: fehler)
     }
     public func halt(_ lauf: String) { mit { laeufe[lauf]?.quelle }?.halt(lauf) }
-    public func vorwaermen(_ anfrage: Wert) async { await waehle(frisch: false).0?.vorwaermen(anfrage) }
+    public func vorwaermen(_ anfrage: Wert) async { await waehle(frisch: false, anfrage["gehirn"].alsText ?? "").0?.vorwaermen(anfrage) }
 }

@@ -36,6 +36,7 @@ internal sealed class Druckdienst : Form
     private Druckdienst()
     {
         Icon = Zeichen.App;
+        HandleCreated += (_, _) => Win32.TitelOhneSymbol(Handle);
         BackColor = Color.FromArgb(32, 32, 34);
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new(LogicalToDeviceUnits(1000), LogicalToDeviceUnits(760));

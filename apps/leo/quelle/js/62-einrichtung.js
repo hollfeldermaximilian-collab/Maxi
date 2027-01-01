@@ -95,7 +95,7 @@ const GEFUEHRT=(()=>{const APP=kannHuelle('freigabe.stand'),neuApp=()=>APP&&!lie
  const sag=t=>{if(satz){satz.textContent=t||'';satz.classList.toggle('dring',!!t)}};
  const rundK=(text,zeichen,blau,f)=>el('button',{type:'button',class:'knopf'+(blau?' blau':''),on:{click:f}},el('span',{},icon(zeichen)),el('small',{text}));
 
- const SEITEN={
+ const SEITEN={kennwort:()=>AUSWEIS.frage(),profil:()=>AUSWEIS.zeigen(),
   ich(){const f=UEBERICH.felder('s-',true),hier=el('input',{type:'checkbox',role:'switch',id:'s-zuhause'});hier.checked=!E.ort||E.ort===hierName();f.ort.k.hidden=hier.checked;
    hier.addEventListener('change',()=>{f.ort.k.hidden=hier.checked;if(!hier.checked&&E.ort===hierName())f.ort.e.value=''});
    const knopf=UEBERICH.ortKnopf(d=>{f.hier.e.value=d.ort;sag('')},sag);
@@ -120,11 +120,15 @@ const GEFUEHRT=(()=>{const APP=kannHuelle('freigabe.stand'),neuApp=()=>APP&&!lie
   const karte=el('div',{class:vor?'vor':'zurueck'},S.licht?el('i',{class:'elicht','aria-hidden':'true'}):null,el('h2',{id:'einr-t',text:S.titel}),el('p',{class:'lead',text:S.text}),...S.inhalt.filter(Boolean));
   const zur=rundK('Zurück','heim',false,()=>geh(i-1));zur.style.visibility=i?'':'hidden';
   fuss=el('footer',{},satz,zur,el('ol',{'aria-label':`Schritt ${i+1} von ${L.length}`},...L.map((_,k)=>el('li',{class:k===i?'hier':k<i?'war':''}))),rundK(letzte?'Fertig':'Weiter',letzte?'haken':'pfeil',true,weiter));
-  F.replaceChildren(el('section',{},karte),fuss);wohin();ERLAUBT.hol();(huelle&&L[i]==='ich'&&karte.querySelector('input')||F).focus({preventScroll:true})}
+  F.replaceChildren(el('section',{},karte),fuss);wohin();ERLAUBT.hol();(huelle&&/^(?:ich|kennwort)$/.test(L[i])&&karte.querySelector('input')||F).focus({preventScroll:true})}
 /* steht erst fest, wenn Konto oder Ablage geantwortet haben */function wohin(){const w=F?.querySelector('[data-wohin]');if(w)w.textContent=UEBERICH.wohin()}
- function weiter(){const f=T[i].pruef?.();if(f)return sag(f);sag('');i<L.length-1?geh(i+1):ende()}
+ let wartend=false;
+ async function weiter(){if(wartend)return;const S=T[i];let f=S.pruef?.();if(f?.then){wartend=true;F.setAttribute('aria-busy','true');sag('');if(satz)satz.textContent='Einen Moment …';try{f=await f}finally{wartend=false;F?.removeAttribute('aria-busy')}if(T[i]!==S)return}if(f)return sag(f);sag('');i<L.length-1?geh(i+1):ende()}
+ /* nach dem Kennwort: mit Profil nur noch zeigen, was er weiß; ohne fragt er selbst */
+ const mitProfil=()=>{L=['kennwort','profil',...(voll?['denken',...(APP?['mitarbeiten']:[])]:[])];i=0},
+  ohneProfil=()=>{leg('profilfrage',1);if(voll)L=['kennwort','ich','alltag','denken',...(APP?['mitarbeiten']:[])];else if(!E.ueberich&&UEBERICH.fehlt().length)L=['kennwort','ich','alltag'];else return ende();i=0;geh(1)};
  let uhr1=0;
- function auf(alles){if(F&&!F.classList.contains('leer'))return;voll=alles;L=alles?['ich','alltag','denken',...(APP?['mitarbeiten']:[])]:['ich','alltag'];i=0;T=[];try{halt()}catch{}if(offenT())fensterZu();
+ function auf(alles,nur){if(F&&!F.classList.contains('leer'))return;voll=alles;const K=nur||AUSWEIS.fehlt()?['kennwort']:[];L=nur?K:alles?[...K,'ich','alltag','denken',...(APP?['mitarbeiten']:[])]:[...K,'ich','alltag'];i=0;T=[];try{halt()}catch{}if(offenT())fensterZu();
   /* Platz: Die App startet sonst in der kleinen Form */
   if(alles&&B.form==='klein')formSetzen('gross',true);bau();geh(0);clearInterval(uhr1);uhr1=setInterval(()=>{if(F&&document.visibilityState!=='hidden'){wohin();T[i]?.male?.()}},1500)}
  function weg(){clearInterval(uhr1);const f=F||document.getElementById('einr');F=null;satz=null;$('app').inert=false;$('blatt').inert=false;if(f){f.classList.add('zu');setTimeout(()=>f.remove(),420)}}
@@ -132,18 +136,19 @@ const GEFUEHRT=(()=>{const APP=kannHuelle('freigabe.stand'),neuApp=()=>APP&&!lie
   const hoert=APP?ERLAUBT.stand('mikrofon')==='erlaubt':false;try{auftaktErst(E.name?`${hoert?`Ich bin bereit${E.anrede?', '+E.anrede:''}. `+ds('Sagen Sie „Hey L.E.O.“, wenn Sie mich brauchen.','Sag „Hey L.E.O.“, wenn du mich brauchst.'):`Ich bin bereit${E.anrede?', '+E.anrede:''}. `+ds('Klicken Sie mich an, wenn Sie mich brauchen.','Klick mich an, wenn du mich brauchst.')}`:'Ich bin bereit.')}catch(e){console.error(e)}}
 
  /* Beim Öffnen: Bis feststeht, ob etwas fehlt, bleibt es schwarz und der Auftakt wartet. Länger als vier Sekunden dauert das nie. */
- let wartet=!B.gast&&(neuApp()||!E.ueberich);
+ let wartet=!B.gast&&(neuApp()||!E.ueberich||/* in der Datei kommt 62-profil erst danach */kannHuelle('profil.oeffnen')&&!E.profil&&!lies('profilfrage',0)&&!!document.querySelector('meta[name="leo-bau"]'));
  if(wartet){AUF.lief=true;if(B.form!=='klein')document.body.append(el('div',{id:'einr',class:'leer'}))}
  const nichts=()=>{wartet=false;weg();AUF.lief=false};
  const wennGross=f=>{if(B.form!=='klein')return f();const o=new MutationObserver(()=>{if(B.form!=='klein'){o.disconnect();f()}});o.observe(document.body,{attributes:true,attributeFilter:['data-form']})};
  beimStart(()=>{if(!wartet)return;binnen(Promise.all([einst.fertig,konto]),4e3).catch(()=>{}).then(()=>{const f=UEBERICH.fehlt(),alles=neuApp()||!APP&&!E.ueberich&&f.length>4;
+   if(!neuApp()&&AUSWEIS.fehlt()){if(B.form==='klein')nichts();return wennGross(()=>{wartet=false;AUF.lief=true;auf(false,true)})}
    if(!neuApp()&&(E.ueberich||!f.length)){if(!E.ueberich){E.ueberich=1;sichere()}nichts();return void tagBeginnt({})}
    if(alles){wartet=false;return auf(true)}
    /* beim Anmelden startet die App klein in der Ecke: Dann wartet die Frage, bis das Fenster groß ist */
    if(B.form==='klein')nichts();wennGross(()=>{wartet=false;AUF.lief=true;auf(false)})}).catch(e=>{console.error(e);nichts()})});
  /* Solange der Start zu sehen ist, beginnt der Tag nicht: weder Auftakt noch Bericht. Danach ruft ihn der Start selbst. */
  {const b=tagBeginnt;tagBeginnt=(o={})=>wartet||F?Promise.resolve():b(o)}
- return{auf,sag,offen:()=>!!F}})();
+ return{auf,sag,mitProfil,ohneProfil,profil:()=>auf(false,true),offen:()=>!!F}})();
 zuerst(/^(?:(?:bitte|noch ?mal|noch einmal) )*(?:(?:starte?|öffne|zeige?(?: mir)?|mach|wiederhole?) (?:bitte )?(?:die |den )?(?:einrichtung|geführten start)|einrichtung|einrichten|profil anlegen)(?: (?:noch ?mal|noch einmal|von vorn(?:e)?|neu|bitte|starten|öffnen))*$/i,()=>{setTimeout(()=>GEFUEHRT.auf(true),60);return'Gern.'});
 zuerst(/^(?:lade?|hol\w*|installiere?) (?:bitte |mir |mal )*(?:das |apples )*sprachpaket(?: bitte| herunter| von apple)*$/i,()=>kannHuelle('ohr.paket')&&!WIN?(paketLaden(),'Ich lade das Sprachpaket von Apple. Danach höre ich genauer.'):'Ein Sprachpaket gibt es hier nicht, ich höre schon mit allem, was da ist.');
 zuerst(/^(?:begrüße?|grüße?) mich (?:bitte )?(nicht mehr|nicht|wieder)(?:,? wenn ich (?:dich rufe|hey leo sage)| (?:auf|bei) (?:„)?hey leo(?:“)?)$/i,m=>{E.rufgruss=/^wieder/i.test(m[1]);sichere();return E.rufgruss?'Gut, ich grüße wieder, wenn '+ds('Sie mich rufen.','du mich rufst.'):'Gut, auf „Hey L.E.O.“ höre ich dann gleich zu, ohne Gruß.'});

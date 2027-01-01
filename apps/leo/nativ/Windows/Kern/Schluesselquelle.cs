@@ -58,6 +58,9 @@ public sealed class Schluesselquelle(Func<string?> schluessel, HttpMessageHandle
         return r;
     }
 
+    /// <summary>Die eigenen Stücke von OpenAI kennt Claude nicht.</summary>
+    private static Wert OhneFremdes(Wert m) => m["content"].Elemente.Any(x => x["type"].Text == "openai") ? m.Mit("content", Wert.Liste(m["content"].Elemente.Where(x => x["type"].Text != "openai"))) : m;
+
     /// <summary>Nur bekannte Felder gehen hinaus. Modell, Denkweise und Strom bestimmt die App, nicht die Seite.</summary>
     internal static Wert Koerper(Wert a, string modell)
     {
@@ -72,7 +75,7 @@ public sealed class Schluesselquelle(Func<string?> schluessel, HttpMessageHandle
             werkzeuge.Add(Wert.O(("type", "web_search_20260318"), ("name", "web_search"), ("max_uses", 5), ("allowed_callers", Wert.L("direct")),
                 ("user_location", Wert.O(("type", "approximate"), ("country", "DE"), ("timezone", "Europe/Berlin")))));
         return Wert.O(("model", modell), ("stream", true), ("fallbacks", "default"), ("max_tokens", Math.Min(64_000, Math.Max(1_024, a["max_tokens"].Zahl ?? 16_000))),
-            ("thinking", Wert.O(("type", "adaptive"), ("display", "updates"))), ("messages", a["messages"]), ("output_config", Wert.O(("effort", effort))),
+            ("thinking", Wert.O(("type", "adaptive"), ("display", "updates"))), ("messages", Wert.Liste(a["messages"].Elemente.Select(OhneFremdes))), ("output_config", Wert.O(("effort", effort))),
             ("system", system.Count > 0 ? system : default(Wert)), ("tools", werkzeuge.Count > 0 ? werkzeuge : default(Wert)), ("container", a["container"].Wort is { } c ? c : default(Wert)));
     }
 

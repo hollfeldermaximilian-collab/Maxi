@@ -79,7 +79,7 @@ internal sealed class Grossfenster : Form
         Bounds = s.Echt(new(f.X + (f.B - b) / 2, f.Y + (f.H - h) / 2, b, h));
         if (voll) WindowState = FormWindowState.Maximized;
     }
-    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Win32.Titelfarbe(Handle, BackColor); }
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Win32.Titelfarbe(Handle, BackColor); Win32.TitelOhneSymbol(Handle); }
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;

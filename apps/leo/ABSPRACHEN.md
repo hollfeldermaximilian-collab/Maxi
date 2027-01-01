@@ -51,6 +51,7 @@ Grundsätze:
 | 24-alltag | Alltagshilfen: Parkplatz, Erinnern im Takt, Küche, Vorrat, Teilen, Sonne, Zeitumstellung |
 | 25-steuern | Bildschirm bedienen: `STEUER.uebernimm(auftrag)`, Klicken, Tippen, Scrollen auf Wort, Schleife mit höchstens 25 Schritten, Mitreden, Belege. `MODUS` sagt, was er am Bildschirm gerade tut |
 | 24-recht | `RECHT`: fehlt Bedienungshilfen oder Bildschirmaufnahme, sagt er es einmal, öffnet die Seite, merkt, wenn der Schalter an ist, und macht mit dem Auftrag weiter, auch über einen Neustart der App hinweg |
+| 62-profil | `AUSWEIS`: das persönliche Profil, mit dem Kennwort vom Herunterladen freigeschaltet (`profil.oeffnen`) |
 | 62-werk | `WERK`: eigener Arbeitsvorgang für Dateien, Ordner und Befehle, mit dem installierten Claude Code oder über die Handgriffe der App (`werk.*`) |
 | 63-mitarbeiten | `MITARBEIT`: deutet ganze Alltagssätze und nimmt den schnellsten sicheren Weg: Adresse, Programm, Taste, Systemaufruf, sonst die Bedienschleife oder den Arbeitsvorgang |
 | 27-seite | die eine Seite: Chat, Kalender, Heute wichtig, Ton, Mitteilungen, Uhr |
@@ -245,6 +246,14 @@ SZENE.anders(szene,{hoch:.8})       // andere Werte derselben Szene, ohne neuen 
 
 Immer „Sir“ und Sie. Jeder Satz mit Anrede geht durch `ds(sie,du)`; „Duz mich“ bleibt auf Zuruf. Ältere gespeicherte Werte stellt `anredestand:3` einmal um.
 
+## Das persönliche Profil (62-profil, profil/kiste.py)
+
+Im öffentlichen Repo liegt nur `profil/profil.leo`, verschlüsselt (Aufbau im Kopf von `profil/kiste.py`). Klartext und Schlüssel liegen nie im Repo, auch nicht in Tests, Protokollen oder Commits. Nach jedem Bau, der ausgeliefert wird, kommt das Kennwort für Mac und PC als weiterer Weg dazu (`kiste.py weg`), sonst öffnet es dort nichts.
+
+- Die App fragt beim ersten Öffnen zuerst nach dem Kennwort, auch eine schon eingerichtete genau einmal. Ohne Kennwort geht es weiter wie bisher; nachholen lässt es sich mit „Lade mein Profil“ oder in „Über Sie“. Das Kennwort wird nirgends behalten.
+- `AUSWEIS.nimm(profil)` füllt nur leere Felder, legt Wissen, Regeln und Projekte mit fester Kennung an (`profil-…`) und fasst nichts an, was der Nutzer selbst gesagt oder gelöscht hat. Unsicheres (`u:1`) bleibt als Vermutung vermerkt.
+- Im Browser gibt es keine Kennwortseite: Dort liegen die Angaben im eigenen Konto des Artefakts.
+
 ## Der Anfang (62-einrichtung)
 
 `UEBERICH` (Name, Alter, Ort, Land, Lebenssituation, Interessen), `ERLAUBT` (Erlaubnisse mit Häkchen, das von selbst kommt) und `GEFUEHRT` (der Start: Über Sie, Alltag, Denken und Dienste, Mitarbeiten). Dieselben Bausteine stehen in den Einstellungen. Wer L.E.O. schon hat, sieht einmal nur die ersten beiden Schritte, und nur, wenn etwas fehlt. `einrichtungDienste()` liefert die Dienste für den dritten Schritt in der Form von `verbindungsListe()`; der Zweig, der sie in der App anbindet, ersetzt diese Funktion.
@@ -291,6 +300,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | verstand.senden | `{lauf, anfrage}` | `{schleife?:'dort'}`; der Text kommt als Ereignis |
 | verstand.halt | `{lauf}` | Antwort abbrechen |
 | verstand.antwort | `{lauf, id, …}` | Ergebnis eines Werkzeugs zurückgeben |
+| profil.oeffnen | `{wort, ablage, zweig}` | `{profil}`: holt `apps/leo/profil/profil.leo` aus der Ablage dieser Fassung und öffnet es auf dem Gerät mit dem Kennwort der Auslieferung. Fehler `kennwort`, `netz`, `nicht_da` |
 | konto.stand | `{frisch?}` | `{bereit, code?:'nicht_da'\|'nicht_angemeldet'\|'fehler', hinweis?, dienste:[{name, stand:'bereit'\|'anmelden'\|'fehler'\|'laedt', werkzeuge:[…]}]}`: die Konnektoren des Claude-Kontos. `frisch` startet den Vorgang neu, denn Claude Code holt die Liste nur beim Start |
 | konto.ruf | `{server, werkzeug, eingabe, lauf?, bestaetigt?}` | das rohe Ergebnis `{content, structuredContent?}`. Nur Werkzeuge aus der festen Liste, Veränderndes nur mit `bestaetigt:true`. Fehler mit denselben Kennungen wie im Artefakt (`server_not_connected`, `needs_reauth`, `tool_error`, `approval_required`, `cancelled` …) und `nicht_da`, `nicht_angemeldet` |
 | konto.halt | `{lauf}` | einen Aufruf abbrechen |

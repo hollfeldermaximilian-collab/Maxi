@@ -70,10 +70,34 @@ enum Selbsttest {
             }
         }
     }
-    nonisolated private static func kette() -> [String] {
+    /// Steht dagegen die Seite still, sind es die Prozesse des Browserkerns. In sie hineinsehen darf nur der Verwalter, den gibt es ohne Kennwort nur auf GitHub.
+    private static func bewacheSeite(_ s: Seite) {
+        guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else { return }
+        let puls = Puls()
+        Task {
+            var gezeigt = 0
+            while gezeigt < 3 {
+                s.ansicht.evaluateJavaScript("1") { _, _ in puls.schlag() }
+                try? await Task.sleep(for: .seconds(2))
+                guard puls.stille > 12 else { continue }
+                gezeigt += 1
+                for (name, feld) in [("Seite", "_webProcessIdentifier"), ("Grafik", "_gpuProcessIdentifier")] {
+                    guard s.ansicht.responds(to: Selector((feld))), let nr = s.ansicht.value(forKey: feld) as? Int, nr > 0 else { continue }
+                    let zeilen = await Task.detached { Self.kette(nr, verwalter: true) }.value
+                    print("steht   \(name) seit \(Int(puls.stille)) s, nach \(Int(-beginn.timeIntervalSinceNow)) s Laufzeit")
+                    for z in zeilen { print("steht   \(z)") }
+                }
+                fflush(stdout)
+                while puls.stille > 12 { try? await Task.sleep(for: .seconds(1)) }
+                print("steht   Seite läuft wieder, nach \(Int(-beginn.timeIntervalSinceNow)) s Laufzeit")
+                fflush(stdout)
+            }
+        }
+    }
+    nonisolated private static func kette(_ nr: Int = Int(ProcessInfo.processInfo.processIdentifier), verwalter: Bool = false) -> [String] {
         let p = Process(), rohr = Pipe()
-        p.executableURL = URL(filePath: "/usr/bin/sample")
-        p.arguments = ["\(ProcessInfo.processInfo.processIdentifier)", "1", "-mayDie", "-file", "/dev/stdout"]
+        p.executableURL = URL(filePath: verwalter ? "/usr/bin/sudo" : "/usr/bin/sample")
+        p.arguments = (verwalter ? ["-n", "/usr/bin/sample"] : []) + ["\(nr)", "1", "-mayDie", "-file", "/dev/stdout"]
         p.standardOutput = rohr
         p.standardError = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return ["keine Messung"] }
@@ -81,7 +105,7 @@ enum Selbsttest {
         let zeilen = text.split(separator: "\n").map(String.init)
         guard let von = zeilen.firstIndex(where: { $0.contains("com.apple.main-thread") }) else { return ["keine Kette"] }
         // Nur Namen von Aufrufen, keine Pfade.
-        let teil = zeilen[von...].prefix(60).map { z in String(z.trimmingCharacters(in: CharacterSet(charactersIn: " +!:|")).prefix(150)) }
+        let teil = zeilen[von...].prefix(verwalter ? 110 : 60).map { z in String(z.trimmingCharacters(in: CharacterSet(charactersIn: " +!:|")).prefix(150)) }
         return Array(teil)
     }
     private final class Puls: @unchecked Sendable {
@@ -94,6 +118,7 @@ enum Selbsttest {
     static func laufe(_ l: Leitung, _ s: Seite) {
         _ = beginn
         bewache()
+        bewacheSeite(s)
         // Was auch geschieht: Nach drei Minuten ist Schluss, auf langsamen Rechnern nach zehn. Hängen bleiben darf er auch dort nicht.
         Task {
             try? await Task.sleep(for: .seconds(langsam ? 600 : 180))
@@ -120,7 +145,7 @@ enum Selbsttest {
                 await bild(l, s, "einrichtung")
                 let text = await js("return document.body.innerText") as? String
                 punkt("Erster Start zeigt die Einrichtung im großen Fenster", l.fenster.form == .gross && text?.isEmpty == false)
-                _ = await js("localStorage.setItem('ion.eingerichtet','1');localStorage.setItem('ion.probe','7')")
+                _ = await js("localStorage.setItem('ion.eingerichtet','1');localStorage.setItem('ion.profilfrage','1');localStorage.setItem('ion.probe','7')")
                 await fehler(js)
                 try? await Task.sleep(for: .seconds(1.5))
                 return schluss(l)
@@ -128,8 +153,11 @@ enum Selbsttest {
 
             // Brücke
             let kann = (await js("return [...__ionHuelle.kann]") as? [String]) ?? []
-            let soll = ["werk.antwort", "werk.beginne", "werk.dazu", "werk.halt", "werk.stand", "werk.tu", "werk.zurueck", "system.aussehen", "bildschirm.foto", "recht.stand", "recht.neu", "app.neustart", "datei.auswahl", "datei.doppelte", "datei.drucken", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.setze", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.suchen", "datei.teilen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "hintergrund", "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "konto.halt", "konto.ruf", "konto.stand", "kontakte.suchen", "kurzbefehl.starten", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.anhaenge", "mail.anhang", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.abschrift", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ort.lesen", "papier.lesen", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "ordner.wache", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "rechner.stand", "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck", "start.fertig", "start.setze", "start.spielt", "start.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.helligkeit", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "ton.geraete", "ton.waehle", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"]
+            let soll = ["profil.oeffnen", "werk.antwort", "werk.beginne", "werk.dazu", "werk.halt", "werk.stand", "werk.tu", "werk.zurueck", "system.aussehen", "bildschirm.foto", "recht.stand", "recht.neu", "app.neustart", "datei.auswahl", "datei.doppelte", "datei.drucken", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.setze", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.suchen", "datei.teilen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "hintergrund", "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "konto.halt", "konto.ruf", "konto.stand", "kontakte.suchen", "kurzbefehl.starten", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.anhaenge", "mail.anhang", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.abschrift", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ort.lesen", "papier.lesen", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "ordner.wache", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "rechner.stand", "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck", "start.fertig", "start.setze", "start.spielt", "start.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.helligkeit", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "ton.geraete", "ton.waehle", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"]
             punkt("Alle Aufrufe der Absprachen sind da", soll.allSatisfy(kann.contains), soll.filter { !kann.contains($0) }.joined(separator: " "))
+            // Prüfsatz und Person sind erfunden (profil/kiste.py).
+            let kiste = (try? Wert(json: #"{"leo":"profil","v":1,"runden":600000,"salz":"WCoIuIo2ggFHCGYcGrOHWA==","wege":[{"n":"AAAAAAAAAAAAAAAA","c":"krF6ig+z1RCHi5tQvx+r4nOKaAkFVEwrZerWyWthk3qsO8Nzy2Cz0u3nDPXlSW8d"},{"n":"DpvyAavG3SmtCQ1K","c":"krF6ig+z1RCHi5tQvx+r4nOKaAkFVEwrZerWyWthk3qsO8Nzy2Cz0u3nDPXlSW8d"}],"inhalt":{"n":"O2WJPzX4PQtJnz3+","c":"nGLHbsEFoneighOWfFlQ2GlsF6LhY/nIb3NdNIvC+SuzSORELm3dEkzJYhxpUzZTr9eGymTHtXjB5HTRFKgl9qWmGUSvSDZCaw/MbsOIZhk="}}"#)) ?? .nichts
+            punkt("Das Profil öffnet nur das richtige Kennwort", Profilkiste.oeffne(kiste, "ABCDE fghjk-mnpqr-stuvw")?["felder"]["name"].wort == "Erika Beispiel" && Profilkiste.oeffne(kiste, "abcde-fghjk-mnpqr-stuvx") == nil)
             punkt("Aufruf und Antwort", (await js("const s=await __ionHuelle.tu('system.stand');return typeof s.netz==='string'&&Array.isArray(s.kopfhoerer)")) as? Bool == true)
             // Aufträge vom Handy und das Codewort brauchen die Verschlüsselung des Browserkerns. Den gibt es nur an sicheren Adressen, und ob „ion“ dazu zählt, entscheidet WebKit.
             punkt("Verschlüsseln geht auf der Seite", (await js("if(!self.crypto||!crypto.subtle)return false;const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt']);return !!k") as? Bool) == true)

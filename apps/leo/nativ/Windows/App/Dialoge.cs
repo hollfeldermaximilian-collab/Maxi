@@ -8,7 +8,7 @@ internal static class Dialoge
     {
         var f = new Form
         {
-            Text = "L.E.O.", Icon = Zeichen.App, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false, TopMost = true, StartPosition = FormStartPosition.CenterScreen,
+            Text = "L.E.O.", ShowIcon = false, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false, TopMost = true, StartPosition = FormStartPosition.CenterScreen,
             AutoScaleMode = AutoScaleMode.Dpi, AutoScaleDimensions = new(96, 96), AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Font = new("Segoe UI", 10f), Padding = new(22, 18, 22, 16), BackColor = SystemColors.Window, ForeColor = SystemColors.WindowText
         };
         platz = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill };

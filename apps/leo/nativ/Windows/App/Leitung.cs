@@ -76,6 +76,7 @@ internal sealed class Leitung : ApplicationContext
         Freigaben.Nimm("mikrofon", "microphone", Ohr.Richte);
 
         dienste.Add(new Verstanddienst(h));
+        h.Biete("profil.oeffnen", new Profilkiste().Lies);
         dienste.Add(tag = new Tagdienst(h, Ablage));
         dienste.Add(new Lagedienst(h));
         // Verdeckte Seiten bekommen vom Browserkern kaum noch Zeit für ihre Uhren. Diese hier geht genau.

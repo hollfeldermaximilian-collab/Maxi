@@ -27,6 +27,7 @@ public final class Leo {
         wetter = Wetterdienst(h)
         let boerse = Boerse()
         h.biete("boerse.lesen") { try await boerse.lies($0.feld("pfad")) }
+        Profilkiste.melde(h)
         system = Systemdienst(h)
         let modell = teile.appending(path: "Stimme", directoryHint: .isDirectory)
         stimme = Stimme(h, werk, modell: (try? modell.appending(path: "stimme.json").checkResourceIsReachable()) == true ? modell : nil)
