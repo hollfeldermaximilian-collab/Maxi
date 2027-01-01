@@ -11,16 +11,29 @@ namespace Leo;
 /// </summary>
 internal static class Abtaster
 {
-    internal sealed record Stueck(Steuern.Teil Teil, IUIAutomationElement E, Feld Sicht);
-    internal sealed record Fund(string Titel = "", string Adresse = "", IUIAutomationElement? Netz = null) { public IReadOnlyList<Stueck> Teile { get; init; } = []; }
+    /// <param name="Zu">der wievielte gefundene Dialog, zu dem es gehört</param>
+    internal sealed record Stueck(Steuern.Teil Teil, IUIAutomationElement E, Feld Sicht, int Zu = -1);
+    /// <summary>Was auf keinem Bild stehen darf: ein Feld für Geheimes oder ein Text mit Schlüssel, Karten- oder Kontonummer.</summary>
+    /// <param name="Stellen">nur die Stellen im Text, nicht das ganze Element</param>
+    internal sealed record Versteck(IUIAutomationElement E, Feld Sicht, bool Stellen);
+    internal sealed record Fund(string Titel = "", string Adresse = "", IUIAutomationElement? Netz = null)
+    {
+        public IReadOnlyList<Stueck> Teile { get; init; } = [];
+        public IReadOnlyList<Versteck> Geheim { get; init; } = [];
+        public Dialog? Dialog { get; init; }
+        /// <summary>Falsch, wenn die Zeit nicht für alles reichte.</summary>
+        public bool Ganz { get; init; } = true;
+    }
 
-    private const int rahmen = 30001, art = 30003, name = 30005, fokus = 30008, aktivierbar = 30009, an = 30010, klasse = 30012, hilfe = 30013, kennwort = 30019, verdeckt = 30022, schaltbar = 30041, textlich = 30040, wert = 30045, nurLesen = 30046, zahl = 30047, gewaehlt = 30079, geschaltet = 30086, webrolle = 30101, hatWert = 30043;
+    private const int rahmen = 30001, art = 30003, name = 30005, fokus = 30008, aktivierbar = 30009, an = 30010, klasse = 30012, hilfe = 30013, kennwort = 30019, verdeckt = 30022, schaltbar = 30041, textlich = 30040, wert = 30045, nurLesen = 30046, zahl = 30047, gewaehlt = 30079, geschaltet = 30086, webrolle = 30101, hatWert = 30043, modal = 30077, abfrage = 30174;
     private static readonly Lazy<(IUIAutomation A, IUIAutomationCacheRequest Alles)> werk = new(() =>
     {
         IUIAutomation a = new CUIAutomation8Class();
         if (a is IUIAutomation2 z) { z.ConnectionTimeout = 1000; z.TransactionTimeout = 1500; }
         var r = a.CreateCacheRequest();
         foreach (var p in new[] { rahmen, art, name, fokus, aktivierbar, an, klasse, hilfe, kennwort, verdeckt, schaltbar, textlich, wert, nurLesen, zahl, gewaehlt, geschaltet, webrolle, hatWert }) r.AddProperty(p);
+        // Ältere Windows kennen diese beiden noch nicht.
+        foreach (var p in new[] { modal, abfrage }) try { r.AddProperty(p); } catch (Exception e) when (e is COMException or ArgumentException) { }
         return (a, r);
     });
     private static T? Versuche<T>(Func<T?> f) where T : class { try { return f(); } catch (Exception e) when (e is COMException or InvalidOperationException or TimeoutException or UnauthorizedAccessException or ElementNichtDa) { return null; } }
@@ -30,6 +43,7 @@ internal static class Abtaster
     private static string Text(IUIAutomationElement e, int p) => e.GetCachedPropertyValue(p) as string ?? "";
     private static int Zahl(IUIAutomationElement e, int p, int sonst = 0) => e.GetCachedPropertyValue(p) is int i ? i : sonst;
     private static bool Ja(IUIAutomationElement e, int p) => e.GetCachedPropertyValue(p) is true;
+    private static bool Jung(IUIAutomationElement e, int p) { try { return Ja(e, p); } catch (Exception x) when (x is COMException or InvalidOperationException or ArgumentException) { return false; } }
     private static Feld Lage(tagRECT r) => new(r.left, r.top, Math.Max(0, r.right - r.left), Math.Max(0, r.bottom - r.top));
     private static Feld Schnitt(Feld a, Feld b)
     {
@@ -61,26 +75,88 @@ internal static class Abtaster
     /// <summary>Das erste Lesen weckt bei Browsern erst die Auskunft über die Seite. Danach muss man einen Augenblick warten.</summary>
     public static void Wecke(IntPtr f) => Versuche(() => { var (a, r) = werk.Value; return a.ElementFromHandle(f).FindFirstBuildCache(TreeScope.TreeScope_Descendants, a.CreatePropertyCondition(art, 50030), r); });
 
-    public static Fund Lies(IntPtr f, Feld schirm)
+    /// <summary>Was andere Teile enthält, heißt oft wie sein Inhalt. Dort werden nur die Teile geprüft, sonst würde gleich die ganze Seite schwarz.</summary>
+    private static bool Behaelter(int was) => was is 50032 or 50033 or 50026 or 50008 or 50023 or 50028 or 50036 or 50009 or 50010 or 50021 or 50018 or 50030;
+    /// <returns>null: unbedenklich. Falsch: das ganze Element. Wahr: nur die Stellen im Text.</returns>
+    private static bool? Heikel(IUIAutomationElement e, int was, Feld lage)
+    {
+        if (Ja(e, kennwort) || Teil(e, lage)?.Geheim == true) return false;
+        var w = Text(e, wert);
+        // Große Textflächen: Editor, Word, Eingabeaufforderung. Eine Webseite nennt als Wert ihre Adresse, ihr Text kommt in Teilen.
+        if (was == 50004 || was == 50030 && !w.Contains("://") || lage.H > 200 && !Behaelter(was) && Ja(e, textlich)) return Geheimtext.Drin(w) || Ja(e, textlich) && Sichtbar(e) is { } t && Geheimtext.Drin(t) ? true : null;
+        return !Behaelter(was) && (Geheimtext.Drin(Text(e, name)) || was is 50007 or 50029 && Geheimtext.Drin(w)) ? false : null;
+    }
+    private static string? Sichtbar(IUIAutomationElement e) => Versuche(() =>
+    {
+        if (e.GetCurrentPattern(10014) is not IUIAutomationTextPattern m || m.GetVisibleRanges() is not { } l) return null;
+        return string.Concat(Enumerable.Range(0, Math.Min(400, l.Length)).Select(i => l.GetElement(i).GetText(20_000)));
+    });
+    /// <summary>Die Flächen der geheimen Stellen in einem großen Text. Null, wenn das Programm sie nicht genau nennt: Dann wird alles schwarz.</summary>
+    private static List<Feld>? Textstellen(IUIAutomationElement e) => Versuche(() =>
+    {
+        if (e.GetCurrentPattern(10014) is not IUIAutomationTextPattern m || m.GetVisibleRanges() is not { } l) return null;
+        List<Feld> aus = [];
+        var (alles, zahl) = ("", 0);
+        for (var i = 0; i < Math.Min(400, l.Length); i++)
+        {
+            var b = l.GetElement(i);
+            var t = b.GetText(20_000);
+            alles += t;
+            var stellen = Geheimtext.Stellen(t);
+            zahl += stellen.Count;
+            foreach (var wort in stellen.Select(s => t.Substring(s.Ab, s.Lang)).Distinct())
+            {
+                var (rest, da) = (b.Clone(), false);
+                for (var k = 0; k < 50 && rest.FindText(wort, 0, 0) is { } x; k++)
+                {
+                    da = true;
+                    if (x.GetBoundingRectangles() is double[] r) for (var j = 0; j + 3 < r.Length; j += 4) aus.Add(new(r[j], r[j + 1], r[j + 2], r[j + 3]));
+                    rest.MoveEndpointByRange(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, x, TextPatternRangeEndpoint.TextPatternRangeEndpoint_End);
+                }
+                if (!da) return null;
+            }
+        }
+        // Steht eine Nummer über zwei Zeilen, findet sie sich nur im Ganzen.
+        return Geheimtext.Stellen(alles).Count > zahl ? null : aus;
+    });
+    /// <summary>Wo das Geheime in diesem Augenblick liegt, in Bildschirmpunkten.</summary>
+    public static List<Feld> Flecken(IEnumerable<Versteck> l)
+    {
+        List<Feld> aus = [];
+        foreach (var v in l)
+            try
+            {
+                var r = Schnitt(Lage(v.E.CurrentBoundingRectangle), v.Sicht);
+                if (r.B <= 0 || r.H <= 0) continue;
+                if (v.Stellen && Textstellen(v.E) is { } s) aus.AddRange(s.Select(x => Schnitt(x, r)).Where(x => x is { B: > 0, H: > 0 })); else aus.Add(r);
+            }
+            catch (Exception e) when (e is COMException or InvalidOperationException or TimeoutException or UnauthorizedAccessException) { }
+        return aus;
+    }
+
+    public static Fund Lies(IntPtr f, Feld schirm, int hoechstens = 1800)
     {
         var (a, alles) = werk.Value;
         var uhr = Stopwatch.StartNew();
         List<Stueck> roh = [];
-        List<(IUIAutomationElement E, Feld Sicht, int Zeile)> reihe = [];
+        List<Versteck> geheim = [];
+        List<(string Titel, List<string> Texte, List<string> Knoepfe, bool Sicher)> dialoge = [];
+        List<(IUIAutomationElement E, Feld Sicht, int Zeile, int Zu)> reihe = [];
         // Offene Menüs und Auswahllisten sind eigene Fenster und liegen über allem.
         _ = Win32.GetWindowThreadProcessId(f, out var pid);
         Win32.EnumWindows((w, p) =>
         {
             _ = Win32.GetWindowThreadProcessId(w, out var q);
-            if (q == pid && w != f && Win32.IsWindowVisible(w) && !Win32.Verhuellt(w) && Win32.Klasse(w) is "#32768" or "ComboLBox" or "Xaml_WindowedPopupClass" or "Microsoft.UI.Content.PopupWindowSiteBridge" or "Chrome_WidgetWin_2" && Versuche(() => a.ElementFromHandleBuildCache(w, alles)) is { } m) reihe.Add((m, schirm, -1));
+            if (q == pid && w != f && Win32.IsWindowVisible(w) && !Win32.Verhuellt(w) && Win32.Klasse(w) is "#32768" or "ComboLBox" or "Xaml_WindowedPopupClass" or "Microsoft.UI.Content.PopupWindowSiteBridge" or "Chrome_WidgetWin_2" && Versuche(() => a.ElementFromHandleBuildCache(w, alles)) is { } m) reihe.Add((m, schirm, -1, -1));
             return w == f ? 0 : 1;
         }, 0);
-        if (Versuche(() => a.ElementFromHandleBuildCache(f, alles)) is { } fenster) reihe.Add((fenster, schirm, -1));
+        if (Versuche(() => a.ElementFromHandleBuildCache(f, alles)) is { } fenster) reihe.Add((fenster, schirm, -1, -1));
         IUIAutomationElement? netz = null;
         var adresse = "";
-        for (var i = 0; i < reihe.Count && i < 3500 && uhr.ElapsedMilliseconds < 1800; i++)
+        var n = 0;
+        for (; n < reihe.Count && n < 3500 && uhr.ElapsedMilliseconds < hoechstens; n++)
         {
-            var (e, sicht, zeile) = reihe[i];
+            var (e, sicht, zeile, zu) = reihe[n];
             try
             {
                 var lage = Lage(e.CachedBoundingRectangle);
@@ -93,26 +169,40 @@ internal static class Abtaster
                     // Fenster, Liste, Bereich, Menü, Dokument, Baum, Tabelle: Was darüber hinausragt, sieht niemand.
                     if (was is 50032 or 50008 or 50033 or 50009 or 50030 or 50023 or 50028 or 50036) innen = s;
                 }
+                // Windows kennzeichnet Abfragen selbst, eine Webseite nennt ihre Rolle. Ein Hinweis auf Cookies ist noch keine Meldung, das entscheidet der Kern am Wortlaut.
+                if (zu < 0 && (Text(e, webrolle) is "dialog" or "alertdialog" || was == 50032 && (Text(e, klasse) == "#32770" || Jung(e, modal)) || Jung(e, abfrage)))
+                {
+                    zu = dialoge.Count;
+                    dialoge.Add((Text(e, name), [], [], Text(e, webrolle) is not "dialog"));
+                }
+                if (lage is { B: > 0, H: > 0 } && Heikel(e, was, lage) is { } stellen) geheim.Add(new(e, sicht, stellen));
                 if (was == 50030 && netz is null && Text(e, wert) is var u && u.Contains("://") && !u.Contains('\n')) (netz, adresse) = (e, u);
                 if (!Ja(e, verdeckt) && Teil(e, lage) is { } t)
                 {
                     var s = Schnitt(lage, sicht);
+                    if (zu >= 0 && t.Name.Length > 0) { if (t.Rolle == Steuern.Rolle.Text) dialoge[zu].Texte.Add(t.Name); else if (t.Rolle == Steuern.Rolle.Knopf) dialoge[zu].Knoepfe.Add(t.Name); }
                     if (t.Rolle == Steuern.Rolle.Text && zeile >= 0 && roh[zeile].Teil is { Name.Length: < 70 } z && t.Name.Length > 0 && !z.Name.Contains(t.Name))
                         // Eine Zeile oder ein Knopf ohne eigene Aufschrift heißt wie der Text darin.
-                        roh[zeile] = roh[zeile] with { Teil = z with { Name = Steuern.Kurz(z.Name.Length == 0 ? t.Name : z.Name + ", " + t.Name) } };
+                        roh[zeile] = roh[zeile] with { Teil = z with { Name = Steuern.Kurz(z.Name.Length == 0 ? t.Name : z.Name + ", " + t.Name), Verdeckt = z.Verdeckt || t.Verdeckt } };
                     else if (s is { B: >= 4, H: >= 4 })
                     {
-                        roh.Add(new(t with { Rahmen = s }, e, sicht));
+                        roh.Add(new(t with { Rahmen = s }, e, sicht, zu));
                         if (t.Name.Length == 0 && t.Rolle is Steuern.Rolle.Zeile or Steuern.Rolle.Knopf or Steuern.Rolle.Link or Steuern.Rolle.Menuepunkt or Steuern.Rolle.Reiter) naechste = roh.Count - 1; else if (t.Rolle != Steuern.Rolle.Text) naechste = -1;
                     }
                 }
                 var kinder = e.FindAllBuildCache(TreeScope.TreeScope_Children, a.ControlViewCondition, alles);
-                for (var k = 0; k < Math.Min(600, kinder.Length); k++) reihe.Add((kinder.GetElement(k), innen, naechste));
+                for (var k = 0; k < Math.Min(600, kinder.Length); k++) reihe.Add((kinder.GetElement(k), innen, naechste, zu));
             }
             catch (Exception x) when (x is COMException or InvalidOperationException or TimeoutException or UnauthorizedAccessException) { }
         }
+        // Zuerst zählt, was Windows selbst eine Abfrage nennt.
+        var (dialog, welcher) = (default(Dialog), -1);
+        foreach (var sicher in new[] { true, false })
+            for (var i = 0; i < dialoge.Count && dialog is null; i++)
+                if (dialoge[i] is var d && d.Sicher == sicher && Dialog.Aus(d.Titel, d.Texte, d.Knoepfe, sicher && d.Knoepfe.Count <= 5 && d.Texte.Count <= 12) is { } x) (dialog, welcher) = (x, i);
+        if (dialog is not null) for (var i = 0; i < roh.Count; i++) if (roh[i].Zu == welcher) roh[i] = roh[i] with { Teil = roh[i].Teil with { Dialog = true } };
         // Geordnet wird im Kern. Der Rahmen verrät danach, welches Element zu welcher Nummer gehört.
-        return new(Win32.Titel(f), adresse, netz) { Teile = [.. Steuern.Ordne([.. roh.Select(r => r.Teil)]).Select(t => roh.First(r => r.Teil.Rolle == t.Rolle && r.Teil.Name == t.Name && r.Teil.Rahmen == t.Rahmen) with { Teil = t })] };
+        return new(Win32.Titel(f), adresse, netz) { Geheim = geheim, Dialog = dialog, Ganz = n >= reihe.Count, Teile = [.. Steuern.Ordne([.. roh.Select(r => r.Teil)]).Select(t => roh.First(r => r.Teil.Rolle == t.Rolle && r.Teil.Name == t.Name && r.Teil.Rahmen == t.Rahmen) with { Teil = t })] };
     }
 
     public static string Adresse(IUIAutomationElement? netz) => netz is null ? "" : Versuche(() => netz.GetCurrentPropertyValue(wert) as string) ?? "";

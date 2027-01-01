@@ -68,6 +68,28 @@ public static class Namenssuche
     }
 }
 
+/// <summary>Von wann bis wann, das Ende nicht mehr dabei.</summary>
+public sealed record Zeitspanne(DateTimeOffset Von, DateTimeOffset Bis)
+{
+    /// <summary>Aus der Seite: <c>von</c> und <c>bis</c> als Zeitpunkte. Unsinniges ist ein Fehler, keine Vermutung. Ohne beides null.</summary>
+    public static Zeitspanne? Aus(Wert a)
+    {
+        if (a["von"].Wort is null && a["bis"].Wort is null) return null;
+        var bis = a["bis"].Wort is null ? DateTimeOffset.Now : Zeit.Lies(a["bis"]);
+        return Zeit.Lies(a["von"]) is { } v && bis is { } b && v < b ? new(v, b) : throw LeoFehler.Fehler("Diesen Zeitraum verstehe ich nicht.");
+    }
+    public bool Trifft(DateTimeOffset d) => d >= Von && d < Bis;
+    /// <summary>Bedingung für das Suchverzeichnis von Windows. Es rechnet in Weltzeit.</summary>
+    public string Sql
+    {
+        get
+        {
+            string z(DateTimeOffset d) => "'" + d.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "'";
+            return $"System.DateModified >= {z(Von)} AND System.DateModified < {z(Bis)}";
+        }
+    }
+}
+
 /// <summary>Anfragen an die Dateisuche.</summary>
 public static class Dateifrage
 {
@@ -87,6 +109,10 @@ public static class Dateifrage
         var endung = Path.GetExtension(name).TrimStart('.').ToLowerInvariant();
         return teile.All(t => teile.Length > 1 && t == "pdf" ? endung == "pdf" : n.Contains(Namenssuche.Schlicht(t).Replace(" ", "")) || t == endung);
     }
+
+    private static readonly HashSet<string> nebenbei = ["tmp", "log", "lock", "cache", "db", "sqlite", "sqlite3", "db-wal", "db-shm", "plist", "ini", "dat", "bak", "part", "crdownload", "download", "ds_store", "o", "pyc", "class", "map", "localstorage", "ldb"];
+    /// <summary>Ohne Wörter, nur nach Zeit, käme auch alles zurück, was Programme nebenbei schreiben. Ein Dokument ist, was ein Mensch öffnet.</summary>
+    public static bool IstDokument(string name) => name.Length > 0 && name[0] != '.' && !name.StartsWith("~$", StringComparison.Ordinal) && Path.HasExtension(name) && !FuehrtAus(name) && !nebenbei.Contains(Path.GetExtension(name).TrimStart('.').ToLowerInvariant());
 
     // Diese Dateien führen etwas aus, sobald man sie öffnet. Leo zeigt sie nur im Explorer.
     private static readonly HashSet<string> laufende = ["exe", "com", "scr", "pif", "bat", "cmd", "ps1", "ps1xml", "ps2", "psc1", "psm1", "psd1", "vbs", "vbe", "js", "jse", "ws", "wsf", "wsc", "wsh", "hta", "msi", "msp", "mst", "msix", "msixbundle", "appx", "appxbundle", "appinstaller", "application", "appref-ms",

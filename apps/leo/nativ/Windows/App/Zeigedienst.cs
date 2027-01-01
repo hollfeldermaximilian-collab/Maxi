@@ -54,7 +54,7 @@ internal sealed class Zeigedienst : IDisposable
         var p = await Steuerdienst.NachVorn();
         var s = Bildschirm.Schirm(p.F);
         using var rahmen = new Leuchtrahmen(s, null);
-        return await auge.Sieh(p, s, Wert.O(("programm", p.Name)), a["bild"].Ja ?? true, Auge.Kante(a), static () => { });
+        return await auge.Sieh(p, s, Wert.O(("programm", p.Name)), a["bild"].Ja ?? true, Auge.Kante(a), a["ganz"].Ja == true, static () => { });
     }
 
     private async Task<Wert> Male(Wert a)
@@ -79,7 +79,7 @@ internal sealed class Zeigedienst : IDisposable
         var c = Zeigen.Farbe(a["farbe"].Text) ?? (114, 208, 255);
         var neu = new Gezeigt
         {
-            Id = "z" + ++zahl, Fenster = p.F, Titel = p.Titel, Lage = p.Rahmen, Schirm = b.Schirm, Stueck = stueck, Ziel = ziel, Art = a["art"].Wort,
+            Id = "z" + ++zahl, Fenster = p.F, Titel = p.Titel, Lage = p.Rahmen, Schirm = auge.Schirm, Stueck = stueck, Ziel = ziel, Art = a["art"].Wort,
             Notiz = Steuern.Kurz(a["notiz"].Text ?? "", 110), Farbe = Color.FromArgb(c.Item1, c.Item2, c.Item3), Mass = Blatt.Mass(new((int)ziel.MitteX, (int)ziel.MitteY))
         };
         Zeichne(neu);

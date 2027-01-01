@@ -148,10 +148,34 @@ struct WerkTests {
         #expect(e?.0 == "Die Liste liegt auf dem Schreibtisch." && e?.1 == nil)
         #expect(s.schritte == ["Ich schreibe „einkauf.txt“"])
         let ein = try String(contentsOf: h.wurzel.appendingPathComponent("ein"), encoding: .utf8)
-        #expect(ein.contains("Der Nutzer möchte das nicht") && ein.contains("Kennwörter oder Schlüssel") && ein.contains("Ja, heute") && ein.contains("\"timeout\":1800"))
+        #expect(ein.contains("Der Nutzer möchte das nicht") && ein.contains("Kennwörter oder Schlüssel") && ein.contains("Ja, heute") && ein.contains("\"timeout\":86400"))
         let args = try String(contentsOf: h.wurzel.appendingPathComponent("args"), encoding: .utf8)
         #expect(args.contains("--setting-sources\n\n") && args.contains("Read(~/.*/**)") && !args.contains("WebSearch") && !args.contains("dangerously") && args.contains("--permission-mode\ndefault"))
         #expect(try r.nimmZurueck().getan == ["einkauf.txt"] && h.inhalt("Desktop/einkauf.txt") == nil)
+    }
+    @Test func pauseHaeltUndStoppVerwirft() async throws {
+        let h = try Heim(); defer { h.weg() }
+        let (v, s, _) = try vorgang(h, "SCHREIB eine Liste")
+        v.pause(true)
+        try v.beginne()
+        // Der Schritt ist erlaubt, aber er wartet.
+        try await Task.sleep(nanoseconds: 700_000_000)
+        #expect(h.inhalt("Desktop/einkauf.txt") == nil && s.schritte.isEmpty)
+        v.pause(false)
+        let f = await s.frage()
+        #expect(f?.1 == "npm test" && h.inhalt("Desktop/einkauf.txt") == "Milch" && s.schritte == ["Ich schreibe „einkauf.txt“"])
+        // Ein Ja während der Pause gilt erst danach. Kommt stattdessen der Stopp, ist es hinfällig.
+        v.pause(true)
+        v.antworte(try #require(f).0, ja: true)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(s.schritte == ["Ich schreibe „einkauf.txt“"])
+        v.halt()
+        #expect(await s.ende()?.1 == .abgebrochen)
+        v.pause(false)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(s.schritte == ["Ich schreibe „einkauf.txt“"])
+        let ein = try String(contentsOf: h.wurzel.appendingPathComponent("ein"), encoding: .utf8)
+        #expect(!ein.contains("\"v2\""))
     }
     @Test func ohneNachfrageHoertErAuf() async throws {
         let h = try Heim(); defer { h.weg() }

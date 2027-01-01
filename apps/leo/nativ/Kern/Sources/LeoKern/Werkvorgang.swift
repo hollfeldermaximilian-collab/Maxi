@@ -25,6 +25,8 @@ public final class Werkvorgang: @unchecked Sendable {
     private let werk = DispatchQueue(label: "ion.werkvorgang", qos: .userInitiated), prozess = Process(), ein = Pipe(), aus = Pipe()
     private var auftrag: Auftrag, rest = Data(), text = "", tot = false, gefragt: Set<String> = [], modell: Int
     private var wartet: [String: (Bool, String) -> Void] = [:]
+    /// Schritte, die schon erlaubt sind und während der Pause warten. Beim Anhalten verfallen sie.
+    private var ruht = false, spaeter: [() -> Void] = []
 
     /// - Parameter programm: Pfad zu Claude Code und die Schalter, die diese Fassung kennt
     public init(programm: (pfad: String, schalter: Set<String>), umgebung: [String: String], auftrag: Auftrag, raum: Werkraum, modell: Int = 0, melde: @escaping @Sendable (Ereignis) -> Void) {
@@ -81,7 +83,7 @@ public final class Werkvorgang: @unchecked Sendable {
         do { try prozess.run() } catch { throw LeoFehler.fehler("Claude Code ließ sich nicht starten.") }
         werk.async { [self] in
             // Nachfragen darf dauern: Der Nutzer überlegt.
-            let vor: Wert = ["matcher": .nichts, "hookCallbackIds": ["vor"], "timeout": 1800], nach: Wert = ["matcher": .nichts, "hookCallbackIds": ["nach"]]
+            let vor: Wert = ["matcher": .nichts, "hookCallbackIds": ["vor"], "timeout": 86_400], nach: Wert = ["matcher": .nichts, "hookCallbackIds": ["nach"]]
             sage(["type": "control_request", "request_id": "anfang", "request": ["subtype": "initialize", "sdkMcpServers": ["ion"], "hooks": ["PreToolUse": [vor], "PostToolUse": [nach]]]])
             nutzer(auftrag.text)
         }
@@ -91,6 +93,17 @@ public final class Werkvorgang: @unchecked Sendable {
     public func dazu(_ t: String) { werk.async { [self] in nutzer(t) } }
     public func antworte(_ id: String, ja: Bool, text: String = "") { werk.async { [self] in wartet.removeValue(forKey: id)?(ja, text) } }
     public func halt() { werk.async { [self] in schluss(.abgebrochen) } }
+    /// Pause: Was gerade läuft, läuft zu Ende, danach geschieht nichts mehr, bis es weitergeht.
+    public func pause(_ an: Bool) {
+        werk.async { [self] in
+            ruht = an
+            guard !an else { return }
+            let l = spaeter
+            spaeter = []
+            for f in l where !tot { f() }
+        }
+    }
+    private func sobald(_ f: @escaping () -> Void) { if ruht { spaeter.append(f) } else { f() } }
 
     private func nutzer(_ t: String) { sage(["type": "user", "message": ["role": "user", "content": [["type": "text", "text": .text(t)]]], "parent_tool_use_id": .nichts, "session_id": "default"]) }
     private func sage(_ w: Wert) {
@@ -102,6 +115,7 @@ public final class Werkvorgang: @unchecked Sendable {
         guard !tot else { return }
         tot = true
         wartet = [:]
+        spaeter = []
         // Erst beenden, dann die Leitung schließen: Ginge Claude Code von selbst, liefen seine Kinder allein weiter.
         if prozess.isRunning {
             let p = prozess
@@ -168,7 +182,7 @@ public final class Werkvorgang: @unchecked Sendable {
         case "can_use_tool":
             // Geprüft ist es da schon; ohne diese Prüfung geht nichts.
             let gut = gefragt.contains(r["tool_use_id"].alsText ?? "")
-            erwidere(anfrage, gut ? ["behavior": "allow", "updatedInput": r["input"]] : ["behavior": "deny", "message": "Nicht erlaubt."])
+            sobald { [self] in erwidere(anfrage, gut ? ["behavior": "allow", "updatedInput": r["input"]] : ["behavior": "deny", "message": "Nicht erlaubt."]) }
         case "mcp_message": mcp(anfrage, r["message"])
         default: erwidere(anfrage, [:])
         }
@@ -181,7 +195,8 @@ public final class Werkvorgang: @unchecked Sendable {
 
     private func vor(_ anfrage: Wert, _ name: String, _ e: Wert, _ cwd: Wert, _ id: String) {
         func urteil(_ ja: Bool, _ grund: String = "") { erwidere(anfrage, ["hookSpecificOutput": ["hookEventName": "PreToolUse", "permissionDecision": .text(ja ? "allow" : "deny"), "permissionDecisionReason": .text(grund)]]) }
-        func los() {
+        func los() { sobald(fort) }
+        func fort() {
             if let p = pfad(name, e, cwd) { do { try raum.vorher(p) } catch { return urteil(false, LeoFehler.aus(error).satz) } }
             if let s = Self.satz(name, e) { melde(.schritt(s)) }
             urteil(true)
@@ -233,9 +248,10 @@ public final class Werkvorgang: @unchecked Sendable {
             if ["frage_nutzer", "am_bildschirm", "oeffne"].contains(name) {
                 if name == "oeffne", let w = e["was"].wort, w.hasPrefix("/") || w.hasPrefix("~"), let n = Werkregel.verboten(w, auftrag.lage, schreiben: false) { return text(n, true) }
                 wartet["w-" + ruf] = { ja, t in text(t, !ja) }
-                return melde(.werkzeug(id: "w-" + ruf, name: name, eingabe: e))
+                return sobald { [self] in melde(.werkzeug(id: "w-" + ruf, name: name, eingabe: e)) }
             }
-            func tu() {
+            func tu() { sobald(fort) }
+            func fort() {
                 do { let r = try raum.tu(name, e, auftrag.lage); if !r.satz.isEmpty { melde(.schritt(r.satz)) }; text(r.antwort) } catch { text(LeoFehler.aus(error).satz, true) }
             }
             // In den Papierkorb nur nach einem Ja, wenn es viel ist oder der Nutzer jeden Schritt sehen will.

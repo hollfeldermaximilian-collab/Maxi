@@ -146,12 +146,38 @@ public sealed class WerkProben : IDisposable
         Assert.Equal(("Die Liste liegt auf dem Schreibtisch.", null), (e.Text, e.Fehler));
         Assert.Equal(["Ich schreibe „einkauf.txt“"], l.OfType<Werkvorgang.Ereignis.Schritt>().Select(s => s.Text));
         var ein = File.ReadAllText(Path.Combine(wurzel, "ein"));
-        foreach (var t in new[] { "Der Nutzer möchte das nicht", "Kennwörter oder Schlüssel", "Ja, heute", "\"timeout\":1800" }) Assert.Contains(t, ein);
+        foreach (var t in new[] { "Der Nutzer möchte das nicht", "Kennwörter oder Schlüssel", "Ja, heute", "\"timeout\":86400" }) Assert.Contains(t, ein);
         var args = File.ReadAllText(Path.Combine(wurzel, "args"));
         Assert.Contains("--setting-sources\n\n", args); Assert.Contains("Read(~/.*/**)", args); Assert.DoesNotContain("dangerously", args); Assert.DoesNotContain("Du arbeitest.", args);
         Assert.Empty(Directory.GetFiles(Path.Combine(wurzel, "ablage"), "regeln-*"));
         Assert.Equal(["einkauf.txt"], r.NimmZurueck().Getan);
         Assert.Null(Inhalt("Desktop/einkauf.txt"));
+    }
+    [Fact]
+    public async Task PauseHaeltUndStoppVerwirft()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var (v, l, _) = Vorgang("SCHREIB eine Liste");
+        string[] schritte() { lock (l) return [.. l.OfType<Werkvorgang.Ereignis.Schritt>().Select(s => s.Text)]; }
+        v.Pause(true);
+        v.Beginne();
+        // Der Schritt ist erlaubt, aber er wartet.
+        await Task.Delay(700);
+        Assert.Null(Inhalt("Desktop/einkauf.txt")); Assert.Empty(schritte());
+        v.Pause(false);
+        var f = await Warte<Werkvorgang.Ereignis.Frage>(l);
+        Assert.Equal(("npm test", "Milch"), (f.Was, Inhalt("Desktop/einkauf.txt")));
+        // Ein Ja während der Pause gilt erst danach. Kommt stattdessen der Stopp, ist es hinfällig.
+        v.Pause(true);
+        v.Antworte(f.Id, true);
+        await Task.Delay(300);
+        Assert.Equal(["Ich schreibe „einkauf.txt“"], schritte());
+        v.Halt();
+        Assert.Equal("cancelled", (await Warte<Werkvorgang.Ereignis.Ende>(l)).Fehler?.Code);
+        v.Pause(false);
+        await Task.Delay(300);
+        Assert.Equal(["Ich schreibe „einkauf.txt“"], schritte());
+        Assert.DoesNotContain("\"v2\"", File.ReadAllText(Path.Combine(wurzel, "ein")));
     }
     [Fact]
     public async Task OhneNachfrageHoertErAuf()

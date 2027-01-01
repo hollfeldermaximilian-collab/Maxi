@@ -169,7 +169,7 @@ final class Steuerdienst {
         let p = try await Self.nachVorn(), s = Bildschirm.schirm(p.processIdentifier)
         if anzeige == nil || anzeige?.schirm != s?.frame { anzeige?.weg(angehalten: false); anzeige = s.map { Anzeige($0, satz: eigenes?.arbeitet != true) } }
         if zeiger == nil { zeiger = Zeiger(Tisch.maus) }
-        return try await auge.sieh(p, s, ["sitzung": .text(lauf?.id ?? ""), "programm": .text(p.localizedName ?? "")], bild: mitBild, kante: Auge.kante(a)) { try self.wach() }
+        return try await auge.sieh(p, s, ["sitzung": .text(lauf?.id ?? ""), "programm": .text(p.localizedName ?? "")], bild: mitBild, kante: Auge.kante(a), ganz: a["ganz"].alsJa == true) { try self.wach() }
     }
 
     // MARK: Tun
@@ -212,6 +212,8 @@ final class Steuerdienst {
             let o = try await huelle.tu("programm.oeffnen", ["name": .text(name)])
             if let satz = Steuern.gesperrt(kennung: "", programm: o["name"].alsText ?? "") { throw LeoFehler.nichtErlaubt(satz) }
             for _ in 0..<40 where NSWorkspace.shared.frontmostApplication?.localizedName != o["name"].alsText { try await Task.sleep(for: .milliseconds(50)) }
+            // Hat das Programm mehrere Fenster offen, nennt er das gemeinte beim Titel.
+            if let t = a.feld("fenster") { _ = try await huelle.tu("programm.vorn", ["name": .text(name), "titel": .text(t)]) }
             try await Task.sleep(for: .milliseconds(250))
         case .klick(let art, let z):
             let s = try stelle(z)
@@ -312,7 +314,7 @@ final class Steuerdienst {
         return l
     }
     private func fensterMitte(_ pid: pid_t) -> CGPoint {
-        let e = Bedienung.programm(pid), f = Bedienung.teil(e, kAXFocusedWindowAttribute) ?? Bedienung.teil(e, kAXMainWindowAttribute), b = auge.blick?.schirm ?? CGDisplayBounds(CGMainDisplayID())
+        let e = Bedienung.programm(pid), f = Bedienung.teil(e, kAXFocusedWindowAttribute) ?? Bedienung.teil(e, kAXMainWindowAttribute), b = auge.schirm ?? CGDisplayBounds(CGMainDisplayID())
         let r = f.flatMap(Bedienung.rahmen)?.intersection(b) ?? b
         return r.isEmpty ? CGPoint(x: b.midX, y: b.midY) : CGPoint(x: r.midX, y: r.midY)
     }
@@ -548,8 +550,13 @@ final class Waechter: @unchecked Sendable {
 
 /// Liest ein Fenster über die Bedienungshilfen ab: was dort steht und was man anfassen kann. Mit Zeitgrenze, denn manche Seite hat zehntausend Teile.
 enum Abtaster {
-    struct Stueck { var teil: Steuern.Teil, e: AXUIElement, sicht: CGRect }
-    struct Fund: @unchecked Sendable { var titel = "", adresse = "", teile: [Stueck] = [], netz: AXUIElement? }
+    /// - zu: der wievielte gefundene Dialog, zu dem es gehört
+    struct Stueck { var teil: Steuern.Teil, e: AXUIElement, sicht: CGRect, zu = -1 }
+    /// Was auf keinem Bild stehen darf: ein Feld für Geheimes oder ein Text mit Schlüssel, Karten- oder Kontonummer.
+    /// - stellen: nur die Stellen im Text, nicht das ganze Element
+    struct Versteck: @unchecked Sendable { let e: AXUIElement, sicht: CGRect, stellen: Bool }
+    /// - ganz: falsch, wenn die Zeit nicht für alles reichte
+    struct Fund: @unchecked Sendable { var titel = "", adresse = "", teile: [Stueck] = [], netz: AXUIElement?, geheim: [Versteck] = [], dialog: Dialog?, ganz = true }
 
     private static let felder = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXEnabledAttribute, kAXFocusedAttribute, kAXHelpAttribute, "AXPlaceholderValue", "AXURL", kAXChildrenAttribute]
     private static func alles(_ e: AXUIElement) -> [String: CFTypeRef] {
@@ -615,36 +622,91 @@ enum Abtaster {
         return Steuern.Teil(r, name(o, r, e), wert: wert, rahmen: rahmen(o) ?? .zero, aus: (o[kAXEnabledAttribute] as? Bool) == false, fokus: (o[kAXFocusedAttribute] as? Bool) == true)
     }
 
-    static func lies(_ pid: pid_t, _ schirm: CGRect) -> Fund {
-        let app = programm(pid), bis = Date().addingTimeInterval(1.8)
-        var f = Fund(), roh: [Stueck] = [], schlange: [(e: AXUIElement, sicht: CGRect, zeile: Int?)] = [], i = 0
+    /// Der sichtbare Text eines Felds und wo er im ganzen beginnt.
+    private static func sichtbar(_ e: AXUIElement) -> (text: String, ab: Int)? {
+        var r = CFRange()
+        if let w = lies(e, kAXVisibleCharacterRangeAttribute), CFGetTypeID(w) == AXValueGetTypeID(), AXValueGetValue(w as! AXValue, .cfRange, &r), r.length > 0, let b = AXValueCreate(.cfRange, &r) {
+            var aus: CFTypeRef?
+            if AXUIElementCopyParameterizedAttributeValue(e, kAXStringForRangeParameterizedAttribute as CFString, b, &aus) == .success, let s = aus as? String { return (s, r.location) }
+        }
+        return (lies(e, kAXValueAttribute) as? String).map { ($0, 0) }
+    }
+    /// `nil`: unbedenklich. Falsch: das ganze Element. Wahr: nur die Stellen im Text.
+    private static func heikel(_ e: AXUIElement, _ o: [String: CFTypeRef], _ t: Steuern.Teil?) -> Bool? {
+        if t?.geheim == true { return false }
+        let r = text(o[kAXRoleAttribute])
+        guard ["AXTextArea", "AXTextField", "AXComboBox", "AXStaticText"].contains(r) else { return t?.verdeckt == true ? false : nil }
+        let w = text(o[kAXValueAttribute])
+        if Geheimtext.drin(w) { return true }
+        // Ein Terminal hält viel mehr Text bereit, als zu sehen ist. Dort zählt das Sichtbare.
+        if w.utf16.count > Geheimtext.hoechstens, let s = sichtbar(e), Geheimtext.drin(s.text) { return true }
+        return t?.verdeckt == true ? false : nil
+    }
+    /// Die Flächen der geheimen Stellen in einem Text. `nil`, wenn das Programm sie nicht nennt: Dann wird das ganze Element schwarz.
+    private static func textstellen(_ e: AXUIElement) -> [CGRect]? {
+        guard let s = sichtbar(e) else { return nil }
+        var aus: [CGRect] = []
+        for n in Geheimtext.stellen(s.text) {
+            var b = CFRange(location: s.ab + n.location, length: n.length), w: CFTypeRef?, r = CGRect.zero
+            guard let a = AXValueCreate(.cfRange, &b), AXUIElementCopyParameterizedAttributeValue(e, kAXBoundsForRangeParameterizedAttribute as CFString, a, &w) == .success, let w, CFGetTypeID(w) == AXValueGetTypeID(), AXValueGetValue(w as! AXValue, .cgRect, &r), !r.isEmpty else { return nil }
+            aus.append(r)
+        }
+        return aus
+    }
+    /// Wo das Geheime in diesem Augenblick liegt, gezählt von oben links.
+    static func flecken(_ l: [Versteck]) -> [CGRect] {
+        l.flatMap { v -> [CGRect] in
+            let r = rahmen(Stueck(teil: Steuern.Teil(.text, ""), e: v.e, sicht: v.sicht))
+            guard r.width > 0, r.height > 0 else { return [] }
+            guard v.stellen, let s = textstellen(v.e) else { return [r] }
+            return s.map { $0.intersection(r) }.filter { !$0.isNull && !$0.isEmpty }
+        }
+    }
+
+    /// - Parameters:
+    ///   - hoechstens: Sekunden, nach denen er aufhört
+    ///   - alle: jedes Fenster des Programms, nicht nur das vordere
+    static func lies(_ pid: pid_t, _ schirm: CGRect, hoechstens: Double = 1.8, alle: Bool = false) -> Fund {
+        let app = programm(pid), bis = Date().addingTimeInterval(hoechstens)
+        var f = Fund(), roh: [Stueck] = [], schlange: [(e: AXUIElement, sicht: CGRect, zeile: Int?, zu: Int)] = [], i = 0
+        var dialoge: [(titel: String, texte: [String], knoepfe: [String], sicher: Bool)] = []
         let fenster = element(lies(app, kAXFocusedWindowAttribute)) ?? element(lies(app, kAXMainWindowAttribute)) ?? (lies(app, kAXWindowsAttribute) as? [AXUIElement])?.first
         // Offene Menüs zuerst: Sie liegen über allem.
-        for k in (lies(app, kAXChildrenAttribute) as? [AXUIElement]) ?? [] where text(lies(k, kAXRoleAttribute)) == "AXMenu" { schlange.append((k, schirm, nil)) }
+        for k in (lies(app, kAXChildrenAttribute) as? [AXUIElement]) ?? [] where text(lies(k, kAXRoleAttribute)) == "AXMenu" { schlange.append((k, schirm, nil, -1)) }
         if let fenster {
             f.titel = text(lies(fenster, kAXTitleAttribute))
-            schlange.append((fenster, schirm, nil))
+            schlange.append((fenster, schirm, nil, -1))
+            if alle { for w in (lies(app, kAXWindowsAttribute) as? [AXUIElement]) ?? [] where !CFEqual(w, fenster) && (lies(w, kAXMinimizedAttribute) as? Bool) != true { schlange.append((w, schirm, nil, -1)) } }
         }
-        if let m = element(lies(app, kAXMenuBarAttribute)) { schlange.append((m, schirm, nil)) }
+        if let m = element(lies(app, kAXMenuBarAttribute)) { schlange.append((m, schirm, nil, -1)) }
         while i < schlange.count, i < 3500, i % 24 != 0 || Date() < bis {
-            let (e, sicht, zeile) = schlange[i]
+            let (e, sicht, zeile, vater) = schlange[i]
             i += 1
-            let o = alles(e), r = text(o[kAXRoleAttribute]), flaeche = rahmen(o)
-            var innen = sicht, naechste = zeile
+            let o = alles(e), r = text(o[kAXRoleAttribute]), neben = text(o[kAXSubroleAttribute]), flaeche = rahmen(o)
+            var innen = sicht, naechste = zeile, zu = vater
             if let g = flaeche, g.width > 0, g.height > 0 {
                 let s = g.intersection(sicht)
                 if s.isNull || s.isEmpty { continue }
                 if ["AXWindow", "AXSheet", "AXScrollArea", "AXWebArea", "AXMenu", "AXPopover"].contains(r) { innen = s }
             }
             if r == "AXWebArea", f.netz == nil { f.netz = e; f.adresse = adresse(e) }
-            if var t = teil(e, o), let g = flaeche {
+            // Ein Blatt am Fenster oder ein Hinweisfenster will beantwortet werden. Bei einem Dialog einer Webseite entscheidet der Kern am Wortlaut, ob es eine Meldung ist.
+            if zu < 0, r == "AXSheet" || ["AXDialog", "AXSystemDialog", "AXApplicationDialog", "AXApplicationAlertDialog"].contains(neben) {
+                zu = dialoge.count
+                dialoge.append((text(o[kAXTitleAttribute]), [], [], neben != "AXApplicationDialog"))
+            }
+            let gelesen = teil(e, o)
+            if let g = flaeche, !g.isEmpty, let stellen = heikel(e, o, gelesen) { f.geheim.append(Versteck(e: e, sicht: sicht, stellen: stellen)) }
+            if var t = gelesen, let g = flaeche {
                 let s = g.intersection(sicht)
+                if zu >= 0, !t.name.isEmpty { if t.rolle == .text { dialoge[zu].texte.append(t.name) } else if t.rolle == .knopf { dialoge[zu].knoepfe.append(t.name) } }
                 if t.rolle == .text, let z = zeile, roh[z].teil.name.count < 70, !t.name.isEmpty, !roh[z].teil.name.contains(t.name) {
                     // Eine Zeile oder ein Knopf ohne eigene Aufschrift heißt wie der Text darin.
                     roh[z].teil.name = Steuern.kurz(roh[z].teil.name.isEmpty ? t.name : roh[z].teil.name + ", " + t.name)
+                    if t.verdeckt { roh[z].teil.verdeckt = true }
                 } else if s.width >= 4, s.height >= 4 {
                     t.rahmen = s
-                    roh.append(Stueck(teil: t, e: e, sicht: sicht))
+                    roh.append(Stueck(teil: t, e: e, sicht: sicht, zu: zu))
                     if t.name.isEmpty, [.zeile, .knopf, .link, .menuepunkt, .reiter].contains(t.rolle) { naechste = roh.count - 1 } else if t.rolle != .text { naechste = nil }
                 }
             }
@@ -656,11 +718,20 @@ enum Abtaster {
             case "AXList": kinder = (lies(e, kAXVisibleChildrenAttribute) as? [AXUIElement]) ?? (o[kAXChildrenAttribute] as? [AXUIElement]) ?? []
             default: kinder = (o[kAXChildrenAttribute] as? [AXUIElement]) ?? []
             }
-            for k in kinder.prefix(600) { schlange.append((k, innen, naechste)) }
+            for k in kinder.prefix(600) { schlange.append((k, innen, naechste, zu)) }
+        }
+        f.ganz = i >= schlange.count
+        // Zuerst zählt, was das System selbst einen Dialog nennt. Mit vielen Feldern ist es ein Formular, dann entscheidet der Wortlaut.
+        for sicher in [true, false] where f.dialog == nil {
+            for (n, d) in dialoge.enumerated() where d.sicher == sicher && f.dialog == nil {
+                guard let x = Dialog(titel: d.titel, texte: d.texte, knoepfe: d.knoepfe, sicher: sicher && d.knoepfe.count <= 5 && d.texte.count <= 12) else { continue }
+                f.dialog = x
+                for q in roh.indices where roh[q].zu == n { roh[q].teil.dialog = true }
+            }
         }
         // Geordnet wird im Kern. Der Rahmen verrät danach, welches Element zu welcher Nummer gehört.
         f.teile = Steuern.ordne(roh.map(\.teil)).compactMap { t in
-            roh.first { $0.teil.rolle == t.rolle && $0.teil.name == t.name && $0.teil.rahmen == t.rahmen }.map { Stueck(teil: t, e: $0.e, sicht: $0.sicht) }
+            roh.first { $0.teil.rolle == t.rolle && $0.teil.name == t.name && $0.teil.rahmen == t.rahmen }.map { Stueck(teil: t, e: $0.e, sicht: $0.sicht, zu: $0.zu) }
         }
         return f
     }
@@ -795,12 +866,13 @@ private final class Anzeige {
         glas.layer?.masksToBounds = true
         satz.setFrameOrigin(NSPoint(x: 18, y: ((g.height - satz.frame.height) / 2).rounded()))
         glas.addSubview(satz)
-        glas.isHidden = !mitSatz
         v.addSubview(glas)
         f.contentView = v
         f.alphaValue = 0
         f.setFrame(s.frame, display: true)
         f.orderFrontRegardless()
+        glas.alphaValue = mitSatz ? 1 : 0
+        Ausweiche.dazu(f, glas)
         NSAnimationContext.runAnimationGroup { $0.duration = 0.16; f.animator().alphaValue = 1 }
     }
 
@@ -813,7 +885,7 @@ private final class Anzeige {
     /// Mindestens eine knappe Sekunde, damit man es auch bei einem einzelnen Klick wahrnimmt.
     func weg(angehalten: Bool) {
         let f = self.f
-        if angehalten { f.alphaValue = 1; glas.isHidden = false }
+        if angehalten { f.alphaValue = 1; glas.alphaValue = 1 }
         if angehalten { satz.stringValue = "L.E.O. hat angehalten."; satz.alignment = .center }
         let rest = angehalten ? 1.1 : max(0, 0.9 + seit.timeIntervalSinceNow)
         DispatchQueue.main.asyncAfter(deadline: .now() + rest) {

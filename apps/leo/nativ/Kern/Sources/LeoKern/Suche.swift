@@ -56,6 +56,19 @@ public enum Namenssuche {
     }
 }
 
+/// Von wann bis wann, das Ende nicht mehr dabei.
+public struct Zeitspanne: Equatable, Sendable {
+    public var von: Date, bis: Date
+    /// Aus der Seite: `von` und `bis` als Zeitpunkte. Unsinniges ist ein Fehler, keine Vermutung.
+    public init?(_ a: Wert) throws {
+        guard let v = a["von"].wort ?? a["bis"].wort else { return nil }
+        guard let von = Zeit.lies(v), let bis = a["bis"].wort.map({ Zeit.lies($0) }) ?? Date(), a["von"].wort != nil, von < bis else { throw LeoFehler.fehler("Diesen Zeitraum verstehe ich nicht.") }
+        (self.von, self.bis) = (von, bis)
+    }
+    public init(von: Date, bis: Date) { (self.von, self.bis) = (von, bis) }
+    public func trifft(_ d: Date) -> Bool { d >= von && d < bis }
+}
+
 /// Anfragen an die Dateisuche des Macs.
 public enum Dateifrage {
     private static let leer: Set<String> = ["die", "der", "das", "den", "dem", "ein", "eine", "einen", "mein", "meine", "meinen", "datei", "dateien", "dokument", "dokumente", "ordner", "von", "vom", "mit", "zu", "zum", "zur", "und", "nach", "namens"]
@@ -64,12 +77,25 @@ public enum Dateifrage {
         let rest = w.filter { !leer.contains($0) }
         return Array((rest.isEmpty ? w : rest).prefix(6))
     }
-    /// `inhalt`: auch im Text suchen, nicht nur im Namen.
-    public static func spotlight(_ frage: String, inhalt: Bool = false) -> String? {
+    /// `inhalt`: auch im Text suchen, nicht nur im Namen. `zeit`: nur, was in dieser Spanne geändert oder geöffnet wurde; dann geht es auch ohne Wörter.
+    public static func spotlight(_ frage: String, inhalt: Bool = false, zeit: Zeitspanne? = nil) -> String? {
         var t = teile(frage), nur = ""
-        if t.count > 1, let i = t.firstIndex(of: "pdf") { t.remove(at: i); nur = " && kMDItemContentType == \"com.adobe.pdf\"" }
-        guard !t.isEmpty else { return nil }
-        return t.map { inhalt ? "(kMDItemDisplayName == \"*\($0)*\"cd || kMDItemTextContent == \"\($0)*\"cd)" : "kMDItemDisplayName == \"*\($0)*\"cd" }.joined(separator: " && ") + nur
+        if t.count > 1 || zeit != nil, let i = t.firstIndex(of: "pdf") { t.remove(at: i); nur = "kMDItemContentType == \"com.adobe.pdf\"" }
+        guard !t.isEmpty || zeit != nil else { return nil }
+        var l = t.map { inhalt ? "(kMDItemDisplayName == \"*\($0)*\"cd || kMDItemTextContent == \"\($0)*\"cd)" : "kMDItemDisplayName == \"*\($0)*\"cd" }
+        if let z = zeit {
+            func in_(_ k: String) -> String { "(\(k) >= $time.iso(\(Self.utc(z.von))) && \(k) < $time.iso(\(Self.utc(z.bis))))" }
+            l.append("(\(in_("kMDItemFSContentChangeDate")) || \(in_("kMDItemLastUsedDate")))")
+        }
+        if !nur.isEmpty { l.append(nur) }
+        return l.joined(separator: " && ")
+    }
+    private static func utc(_ d: Date) -> String { Zeit.text(d, zone: TimeZone(identifier: "UTC") ?? .current) }
+    /// Ohne Wörter, nur nach Zeit, käme auch alles zurück, was Programme nebenbei schreiben. Ein Dokument ist, was ein Mensch öffnet.
+    public static func istDokument(_ name: String) -> Bool {
+        guard !name.hasPrefix("."), !name.hasPrefix("~$"), !fuehrtAus(name) else { return false }
+        let e = name.split(separator: ".").last.map { $0.lowercased() } ?? ""
+        return name.contains(".") && !["tmp", "log", "lock", "cache", "db", "sqlite", "sqlite3", "db-wal", "db-shm", "plist", "ini", "dat", "bak", "part", "crdownload", "download", "ds_store", "o", "pyc", "class", "map", "localstorage", "ldb"].contains(e)
     }
     /// Diese Dateien führen etwas aus, sobald man sie öffnet. Leo zeigt sie nur im Finder.
     public static func fuehrtAus(_ name: String) -> Bool {

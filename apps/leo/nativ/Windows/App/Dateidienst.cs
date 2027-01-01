@@ -17,7 +17,12 @@ internal sealed class Dateidienst
 
     public Dateidienst(Huelle h)
     {
-        h.Biete("datei.suchen", async a => Wert.Liste((await Suche(a.Pflicht("frage", "wonach ich suchen soll"))).Select(d => Wert.O(("name", d.Name), ("pfad", d.FullName), ("geaendert", Zeit.Text(d.LastWriteTime))))));
+        h.Biete("datei.suchen", async a =>
+        {
+            var z = Zeitspanne.Aus(a);
+            var frage = z is null ? a.Pflicht("frage", "wonach ich suchen soll") : a["frage"].Wort ?? "";
+            return Wert.Liste((await Suche(frage, z)).Select(d => Wert.O(("name", d.Name), ("pfad", d.FullName), ("geaendert", Zeit.Text(d.LastWriteTime)))));
+        });
         h.Biete("datei.oeffnen", a =>
         {
             var p = a.Pflicht("pfad", "welche Datei");
@@ -93,18 +98,21 @@ internal sealed class Dateidienst
 
     // ---- Suchen
 
-    private static async Task<IEnumerable<FileSystemInfo>> Suche(string frage)
+    /// <param name="zeit">nur, was in dieser Zeit geändert wurde; dann geht es auch ohne Wörter</param>
+    private static async Task<IEnumerable<FileSystemInfo>> Suche(string frage, Zeitspanne? zeit)
     {
         var teile = Dateifrage.Teile(frage);
-        if (teile.Length == 0) return [];
-        var l = await Nebenbei.Tu(() => Verzeichnis(teile, false));
+        if (teile.Length == 0 && zeit is null) return [];
+        var l = await Nebenbei.Tu(() => Verzeichnis(teile, false, zeit));
         // Ohne Suchverzeichnis von Windows sieht er selbst in den eigenen Ordnern nach.
-        if (l.Count == 0) l = await Task.Run(() => Durchsuche(teile));
-        if (l.Count == 0) l = await Nebenbei.Tu(() => Verzeichnis(teile, true));
+        if (l.Count == 0) l = await Task.Run(() => Durchsuche(teile, zeit));
+        if (l.Count == 0 && teile.Length > 0) l = await Nebenbei.Tu(() => Verzeichnis(teile, true, zeit));
+        // Das Verzeichnis hinkt manchmal nach. Es gilt, was auf der Platte steht.
+        if (zeit is { } z) l = [.. l.Where(d => z.Trifft(d.LastWriteTime) && (teile.Length > 0 || d is FileInfo && Dateifrage.IstDokument(d.Name)))];
         return l.DistinctBy(d => d.FullName, StringComparer.OrdinalIgnoreCase).OrderByDescending(d => d.LastWriteTimeUtc).Take(20);
     }
     /// <summary>Fragt das Suchverzeichnis von Windows. In den Wörtern stehen nur Buchstaben, Ziffern und Striche.</summary>
-    private static List<FileSystemInfo> Verzeichnis(string[] teile, bool inhalt)
+    private static List<FileSystemInfo> Verzeichnis(string[] teile, bool inhalt, Zeitspanne? zeit)
     {
         List<FileSystemInfo> l = [];
         try
@@ -114,6 +122,7 @@ internal sealed class Dateidienst
             try
             {
                 var wo = inhalt ? $"CONTAINS(System.Search.Contents, '{string.Join(" AND ", teile.Select(t => $"\"{t}\""))}')" : string.Join(" AND ", teile.Select(t => $"System.FileName LIKE '%{t.Replace("_", "[_]")}%'"));
+                if (zeit is { } z) wo = wo.Length > 0 ? $"{wo} AND {z.Sql}" : z.Sql;
                 dynamic r = v.Execute($"SELECT TOP 200 System.ItemPathDisplay FROM SystemIndex WHERE SCOPE='file:{Orte.Zuhause.Replace('\\', '/').Replace("'", "''")}' AND {wo} ORDER BY System.DateModified DESC");
                 for (; !(bool)r.EOF; r.MoveNext()) if (r.Fields[0].Value is string p && Zeigbar(p)) l.Add(Directory.Exists(p) ? new DirectoryInfo(p) : new FileInfo(p));
             }
@@ -123,7 +132,7 @@ internal sealed class Dateidienst
         return l;
     }
     private static bool Zeigbar(string p) => Ordnungswerk.Da(p) && !p.Contains(@"\AppData\", StringComparison.OrdinalIgnoreCase) && !p.Contains(@"\node_modules\", StringComparison.OrdinalIgnoreCase) && !p.Contains(@"\.", StringComparison.Ordinal);
-    private static List<FileSystemInfo> Durchsuche(string[] teile)
+    private static List<FileSystemInfo> Durchsuche(string[] teile, Zeitspanne? zeit)
     {
         List<FileSystemInfo> l = [];
         var bis = DateTime.UtcNow.AddSeconds(5);
@@ -131,7 +140,7 @@ internal sealed class Dateidienst
         foreach (var o in eigene.Select(Orte.Bekannt).Append(Environment.GetEnvironmentVariable("OneDrive")).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Where(Directory.Exists))
             foreach (var d in new DirectoryInfo(o).EnumerateFileSystemInfos("*", wie))
             {
-                if (Dateifrage.Passt(d.Name, teile) && Zeigbar(d.FullName)) l.Add(d);
+                if ((teile.Length == 0 || Dateifrage.Passt(d.Name, teile)) && (zeit is not { } z || z.Trifft(d.LastWriteTime) && (teile.Length > 0 || d is FileInfo && Dateifrage.IstDokument(d.Name))) && Zeigbar(d.FullName)) l.Add(d);
                 if (l.Count > 300 || DateTime.UtcNow > bis) return l;
             }
         return l;

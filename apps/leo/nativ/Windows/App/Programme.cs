@@ -107,9 +107,17 @@ internal static class Fremdes
         return nun.Ungefaehr(ziel);
     }
 
-    /// <summary>Die Fenster des genannten Programms, ohne Namen das vordere.</summary>
-    public static List<Fremdfenster> Gemeint(string? name)
+    /// <summary>Die Fenster des genannten Programms, ohne Namen das vordere. Mit Titel nur die, die dazu passen; passen mehrere gleich gut, alle.</summary>
+    public static List<Fremdfenster> Gemeint(string? name, string? titel = null)
     {
+        if (titel is not null)
+        {
+            var alle = name is null ? Offene() : Gemeint(name);
+            // Wer genau diesen Titel nennt, meint genau dieses Fenster.
+            if (alle.Find(w => w.Titel == titel || Steuern.Kurz(w.Titel, 120) == titel) is { } genau) return [genau];
+            List<Fremdfenster> da = [.. Fensterwahl.Finde(titel, [.. alle.Select(w => w.Titel)]).Select(i => alle[i])];
+            return da.Count > 0 ? da : throw LeoFehler.NichtDa($"Ein Fenster mit „{titel}“ ist gerade nicht offen.");
+        }
         if (name is null) return Vorn() is { } v ? [v] : throw LeoFehler.NichtDa("Es ist gerade kein anderes Programm offen.");
         if (Browser(name)) name = Win32.Zustaendig("https") ?? name;
         var l = Offene();
@@ -152,8 +160,11 @@ internal sealed class Programmdienst
         });
         h.Biete("programm.vorn", async a =>
         {
-            var w = Fremdes.Gemeint(a.Pflicht("name", "welches Programm"))[0];
-            return await Fremdes.NachVorn(w.F) ? Wert.O(("name", w.Name)) : throw LeoFehler.Fehler($"{w.Name} kam nicht nach vorn.");
+            if (a["titel"].Wort is null) a.Pflicht("name", "welches Programm");
+            var l = Fremdes.Gemeint(a["name"].Wort, a["titel"].Wort);
+            if (a["titel"].Wort is not null && l.Count > 1) return Wert.O(("auswahl", Wert.Liste(l.Take(6).Select(w => Wert.O(("programm", w.Name), ("titel", Steuern.Kurz(w.Titel, 120)))))));
+            var w = l[0];
+            return await Fremdes.NachVorn(w.F) ? Wert.O(("name", w.Name), ("titel", Steuern.Kurz(w.Titel, 120))) : throw LeoFehler.Fehler($"{w.Name} kam nicht nach vorn.");
         });
         h.Biete("programm.schliessen", async a =>
         {

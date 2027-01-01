@@ -41,6 +41,8 @@ internal sealed class Werkdienst : IDisposable
             l.V.Dazu(a.Pflicht("text", "was dazukommt"));
             return Wert.O(("angekommen", true));
         });
+        // Was gerade läuft, läuft zu Ende. Danach wartet alles, bis es weitergeht.
+        h.Biete("werk.pause", a => { lauf?.V.Pause(a["an"].Ja ?? true); return Wert.O(("laeuft", lauf is not null)); });
         h.Biete("werk.halt", _ => { var l = lauf; lauf = null; l?.V.Halt(); return Wert.Leer; });
         h.Biete("werk.tu", async a =>
         {

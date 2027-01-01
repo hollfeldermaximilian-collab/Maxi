@@ -9,9 +9,12 @@ namespace Leo;
 internal sealed class Blatt : Form
 {
     private readonly bool klickbar;
+    private double hell = 1;
+    private bool weicht;
     public Blatt(bool klickbar = false)
     {
         this.klickbar = klickbar;
+        Ausweiche.Dazu(this);
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
@@ -27,14 +30,55 @@ internal sealed class Blatt : Form
     public void Lege(Bitmap b, Point wo, double hell)
     {
         Bounds = new(wo, b.Size);
-        Win32.Zeige(Handle, b, wo, Byte(hell));
+        this.hell = hell;
+        Win32.Zeige(Handle, b, wo, Jetzt);
         if (Visible) return;
         Show();
         Win32.SetWindowPos(Handle, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOSIZE | Win32.SWP_NOMOVE | Win32.SWP_NOACTIVATE);
     }
-    public void Hell(double w) => Win32.Deckkraft(Handle, Byte(w));
+    public void Hell(double w) { hell = w; Win32.Deckkraft(Handle, Jetzt); }
+    private byte Jetzt => weicht ? (byte)0 : Byte(hell);
+    /// <summary>Durchsichtig, solange darunter eine Abfrage von Windows steht. Ganz durchsichtig nimmt es auch keinen Klick an.</summary>
+    public void Weiche(bool an) { if (weicht == an || IsDisposed || !IsHandleCreated) return; weicht = an; Win32.Deckkraft(Handle, Jetzt); }
+    public bool Weicht => weicht;
+    protected override void Dispose(bool disposing) { Ausweiche.Weg(this); base.Dispose(disposing); }
     private static byte Byte(double w) => (byte)Math.Round(255 * Math.Clamp(w, 0, 1));
     public static double Mass(Point p) => Win32.GetDpiForMonitor(Win32.MonitorFromPoint(new() { X = p.X, Y = p.Y }, 2), 0, out var x, out _) == 0 ? x / 96.0 : 1;
+}
+
+/// <summary>
+/// Fragt Windows selbst etwas, ein Kennwort, eine Freigabe, eine Anmeldung, dann liegt von Leo nichts darüber. Nachgesehen wird nur, solange ein <see cref="Blatt"/> zu sehen ist.
+/// </summary>
+internal static class Ausweiche
+{
+    private static readonly List<Blatt> alle = [];
+    private static readonly Dictionary<int, string> kennungen = [];
+    private static System.Windows.Forms.Timer? uhr;
+    public static void Dazu(Blatt b)
+    {
+        alle.Add(b);
+        if (uhr is not null) return;
+        kennungen.Clear();
+        uhr = new() { Interval = 200 };
+        uhr.Tick += (_, _) => Sieh(Abfragen());
+        uhr.Start();
+    }
+    public static void Weg(Blatt b) { if (alle.Remove(b) && alle.Count == 0) { uhr?.Dispose(); uhr = null; } }
+    /// <summary>Nur was die Abfrage berührt, weicht. Der Rahmen am Rand bleibt: Er zeigt, dass Leo hinsieht.</summary>
+    public static void Sieh(List<Rectangle> abfragen) { foreach (var b in alle.ToArray()) b.Weiche(abfragen.Exists(r => r.IntersectsWith(b.Bounds))); }
+    private static List<Rectangle> Abfragen()
+    {
+        List<Rectangle> l = [];
+        Win32.EnumWindows((f, p) =>
+        {
+            if (!Win32.IsWindowVisible(f) || Win32.IsIconic(f) || Win32.Verhuellt(f)) return 1;
+            _ = Win32.GetWindowThreadProcessId(f, out var pid);
+            if (!kennungen.TryGetValue(pid, out var k)) kennungen[pid] = k = Path.GetFileNameWithoutExtension(Win32.Datei(pid)).ToLowerInvariant();
+            if ((k.Length > 0 ? Steuern.Systemfrage(k, "") : Win32.Klasse(f) is "Credential Dialog Xaml Host" or "$$$Secure UAP Dummy Window Class For Interim Dialog") && Win32.Rahmen(f)?.Rechteck is { Width: > 8, Height: > 8 } r) l.Add(r);
+            return 1;
+        }, 0);
+        return l;
+    }
 }
 
 /// <summary>Leos eigener Zeiger: ein Lichtpunkt. Er gleitet zum Ziel und leuchtet dort auf, erst dann wird geklickt. Der Mauszeiger des Nutzers springt nur für den Klick selbst.</summary>
