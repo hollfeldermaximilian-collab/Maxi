@@ -24,7 +24,7 @@
   const namen=[...new Map([...T].sort((a,b)=>!!a.serie-!!b.serie||a.d-b.d).map(t=>[t.titel.toLowerCase(),t.titel])).values()],v=voll(T);
   if(T.length)S.push(`${s.name} ${s.laeuft?'waren es bisher':'waren es'} ${zahl(T.length,'ein Termin','Termine')}${namen.length?`${namen.length>2?', darunter':':'} ${aufzaehl(namen.slice(0,2))}`:''}.${v?` Am vollsten war der ${v[0].toLocaleDateString('de-DE',{weekday:'long'})} mit ${zahl(v[1],'einem','Terminen')}.`:''}`);
   const vorn=S.length?'':`${s.name}: `;
-  if(fertig.length)S.push(`${vorn}Erledigt hast du ${zahl(fertig.length,'eine Aufgabe','Aufgaben')}: ${aufzaehl(fertig.slice(-3).map(a=>a.text))}${fertig.length>3?' waren die letzten':''}.`);
+  if(fertig.length)S.push(`${vorn}Erledigt ${ds('haben Sie','hast du')} ${zahl(fertig.length,'eine Aufgabe','Aufgaben')}: ${aufzaehl(fertig.slice(-3).map(a=>a.text))}${fertig.length>3?' waren die letzten':''}.`);
   if(liegt.length)S.push(`Liegen geblieben ${liegt.length===1?'ist':'sind'} ${aufzaehl(liegt.slice(0,3).map(a=>a.text))}${liegt.length>3?` und ${liegt.length-3===1?'eine weitere':zahl(liegt.length-3,'','weitere')}`:''}.`);
   const raus=[mails.length&&zahl(mails.length,'eine Mail','Mails'),nachr.length&&zahl(nachr.length,'eine Nachricht','Nachrichten'),anrufe.length&&zahl(anrufe.length,'ein Anruf','Anrufe')].filter(Boolean);
   if(raus.length)S.push(`Über mich ${raus.length===1&&/^eine? /.test(raus[0])?'ging':'gingen'} ${aufzaehl(raus)} hinaus.`);if(offen.length)S.push(`Bei ${offen.length===1?'einer Sache':zahl(offen.length,'','Sachen')} fehlt die Bestätigung.`);

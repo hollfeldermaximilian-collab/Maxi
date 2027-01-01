@@ -72,7 +72,7 @@ internal sealed class Verstanddienst : IDisposable
             case "claude-code": await claude.Anmelden(); break;
             case "schluessel":
                 // Ein Schlüssel aus der Seite wird nicht angenommen: Er gehört nur in das verdeckte Feld dieses Fensters.
-                var k = Dialoge.Geheim("API-Schlüssel von Claude", "Den Schlüssel erstellst du auf platform.claude.com. Er liegt danach verschlüsselt nur auf diesem PC und geht an niemanden außer Anthropic.") ?? throw LeoFehler.Abgebrochen;
+                var k = Dialoge.Geheim("API-Schlüssel von Claude", "Den Schlüssel erstellen Sie auf platform.claude.com. Er liegt danach verschlüsselt nur auf diesem PC und geht an niemanden außer Anthropic.") ?? throw LeoFehler.Abgebrochen;
                 await schluessel.Pruefe(k);
                 Schluesselbund.Setze("api", k);
                 break;
@@ -87,13 +87,17 @@ internal sealed class Verstanddienst : IDisposable
     public void Dispose() { konto.Dispose(); claude.Dispose(); }
 }
 
-/// <summary>Wetter vom PC aus: der genannte Ort, sonst der Standort, auf einen Kilometer gerundet.</summary>
+/// <summary>Wetter vom PC aus: der genannte Ort, sonst der Standort, auf einen Kilometer gerundet. Dazu, wo der Nutzer gerade ist: auf Frage und von selbst, sobald er den Ort wechselt.</summary>
 internal sealed class Wetterdienst
 {
     private readonly Wetter wetter = new();
     private readonly Dictionary<string, (DateTime Zeit, Wert Wert)> zwischen = [];
+    private readonly Huelle huelle;
+    private Geolocator? folger;
+    private (double B, double L)? gemeldet;
     public Wetterdienst(Huelle h, Freigaben f)
     {
+        huelle = h;
         f.Nimm("standort", "location");
         h.Biete("wetter.lesen", async a =>
         {
@@ -105,13 +109,49 @@ internal sealed class Wetterdienst
             zwischen[k] = (DateTime.UtcNow, w);
             return w;
         });
+        h.Biete("ort.lesen", async _ =>
+        {
+            if (f.Stand("standort") != "erlaubt") throw LeoFehler.NichtDa("Der Standort ist nicht freigegeben.");
+            var o = await Hier() ?? throw LeoFehler.NichtDa("Der Standort ist gerade nicht zu bekommen.");
+            Folge();
+            return Angabe(o.Breite, o.Laenge);
+        });
+    }
+    /// <summary>Breite und Länge auf zwei Stellen. Einen Ortsnamen nennt Windows nicht, den findet die Seite.</summary>
+    private static Wert Angabe(double b, double l)
+    {
+        (b, l) = (Math.Round(b, 2), Math.Round(l, 2));
+        var zahl = string.Create(CultureInfo.InvariantCulture, $"{b:0.00},{l:0.00}");
+        return Wert.O(("ort", ""), ("breite", b), ("laenge", l), ("text", zahl + ", auf etwa einen Kilometer genau"), ("karte", "https://www.google.com/maps/search/?api=1&query=" + zahl));
+    }
+    /// <summary>Folgt dem Gerät sparsam: Windows meldet sich erst nach einem Kilometer.</summary>
+    private void Folge()
+    {
+        if (folger is not null) return;
+        try
+        {
+            folger = new Geolocator { DesiredAccuracyInMeters = 1000, MovementThreshold = 1000 };
+            folger.PositionChanged += (_, e) =>
+            {
+                var p = e.Position.Coordinate.Point.Position;
+                var neu = (Math.Round(p.Latitude, 2), Math.Round(p.Longitude, 2));
+                huelle.Hauptfaden(() =>
+                {
+                    if (gemeldet == neu) return;
+                    gemeldet = neu;
+                    zwischen.Remove(""); // Das Wetter „hier“ gilt am neuen Ort nicht mehr.
+                    huelle.Melde("ort.neu", Angabe(p.Latitude, p.Longitude));
+                });
+            };
+        }
+        catch (Exception e) when (e is COMException or UnauthorizedAccessException) { folger = null; }
     }
     private static async Task<Wetter.Ort?> Hier()
     {
         try
         {
             if (await Geolocator.RequestAccessAsync() != GeolocationAccessStatus.Allowed) return null;
-            var p = (await new Geolocator { DesiredAccuracyInMeters = 1000 }.GetGeopositionAsync(TimeSpan.FromHours(1), TimeSpan.FromSeconds(8))).Coordinate.Point.Position;
+            var p = (await new Geolocator { DesiredAccuracyInMeters = 1000 }.GetGeopositionAsync(TimeSpan.FromMinutes(10), TimeSpan.FromSeconds(8))).Coordinate.Point.Position;
             return new("", p.Latitude, p.Longitude);
         }
         catch (Exception e) when (e is COMException or UnauthorizedAccessException or TaskCanceledException) { return null; }

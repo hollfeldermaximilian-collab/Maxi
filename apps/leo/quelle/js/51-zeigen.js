@@ -76,7 +76,7 @@ const DEUTEN=(()=>{const h=HOLO,K=KERN,H=HAENDE;
   if(b.art==='weg'){if(e.id==='meldung'){e.hidden=true;return'Weg.'}if(e.classList.contains('karte')){e.remove();return'Weg.'}if(e.classList.contains('sk-thema')){seitenWeg();return'Weg.'}
    const k=zeile?.querySelector('.weg1');if(k){const t=zeilenText(zeile,80);return fragJa(`„${t}“ löschen?`,()=>{k.click();return'Gelöscht.'},()=>'Dann bleibt es.')}
    if(SEITE.offen===id&&id){SEITE.zu();return'Wieder klein.'}return'Dieses Feld gehört fest zur Seite. Größer und kleiner geht.'}
-  if(b.art==='lies'){const q=zeile||e.querySelector('.rolle')||e,t=zeile?zeilenText(zeile):[...q.children].slice(0,3).map(x=>zeilenText(x,90)).filter(Boolean).join('. ');if(id==='ton')return'Das zeigt, wie laut du sprichst und wann ich spreche.';return zeile?`${name?name+': ':''}${t.replace(/[.,\s]+$/,'')}.`:`Das ist ${name?`das Feld „${name}“`:'eine Karte'}. ${t?t.replace(/[.,\s]+$/,'')+'.':'Gerade steht nichts darin.'}`}
+  if(b.art==='lies'){const q=zeile||e.querySelector('.rolle')||e,t=zeile?zeilenText(zeile):[...q.children].slice(0,3).map(x=>zeilenText(x,90)).filter(Boolean).join('. ');if(id==='ton')return`Das zeigt, wie laut ${ds('Sie sprechen','du sprichst')} und wann ich spreche.`;return zeile?`${name?name+': ':''}${t.replace(/[.,\s]+$/,'')}.`:`Das ist ${name?`das Feld „${name}“`:'eine Karte'}. ${t?t.replace(/[.,\s]+$/,'')+'.':'Gerade steht nichts darin.'}`}
   if(b.art==='farbe')return'Die Felder bleiben schwarz. Färben kann ich das Hologramm.';return undefined}
 
  /* ---- Regel ganz vorn ---- */

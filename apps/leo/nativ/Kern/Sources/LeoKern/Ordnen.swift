@@ -310,7 +310,7 @@ public enum Ordnerwahl {
     public static func anlegen(_ name: String, in ort: String, zuhause: String, fm: FileManager = .default) throws -> String {
         guard let n = Ordnen.neuerName("x", name) else { throw LeoFehler.fehler("Dieser Name geht nicht.") }
         let p = (ort as NSString).appendingPathComponent(n)
-        guard erlaubt(p, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Ordner lege ich nur in deinen eigenen Ordnern an.") }
+        guard erlaubt(p, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Ordner lege ich nur in Ihren eigenen Ordnern an.") }
         guard !fm.fileExists(atPath: p) else { throw LeoFehler.fehler("„\(n)“ gibt es dort schon.") }
         try fm.createDirectory(atPath: p, withIntermediateDirectories: false)
         return p

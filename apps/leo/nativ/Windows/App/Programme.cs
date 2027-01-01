@@ -160,7 +160,7 @@ internal sealed class Programmdienst
             var l = Fremdes.Gemeint(a["name"].Wort);
             var name = l[0].Name;
             // Wie ein Klick auf das Kreuz: Ungesichertes fragt das Programm selbst ab. Erzwungen wird nichts.
-            foreach (var w in l) if (!Win32.PostMessage(w.F, Win32.WM_CLOSE, 0, 0)) throw LeoFehler.Fehler(Win32.Erhoeht(w.Pid) ? $"{name} läuft mit Administratorrechten, das schließt du bitte selbst." : $"{name} lässt sich gerade nicht schließen.");
+            foreach (var w in l) if (!Win32.PostMessage(w.F, Win32.WM_CLOSE, 0, 0)) throw LeoFehler.Fehler(Win32.Erhoeht(w.Pid) ? $"{name} läuft mit Administratorrechten, das schließen Sie bitte selbst." : $"{name} lässt sich gerade nicht schließen.");
             bool offen() => l.Exists(w => Win32.IsWindow(w.F) && Win32.IsWindowVisible(w.F));
             for (var i = 0; i < 40 && offen(); i++) await Task.Delay(100);
             return Wert.O(("name", name), ("zu", !offen()));

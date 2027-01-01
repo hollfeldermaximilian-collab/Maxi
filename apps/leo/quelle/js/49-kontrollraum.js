@@ -25,16 +25,16 @@ const KONTROLLE=(()=>{
 
  /* ---- Server ---- */
  let SV={z:0,o:[],fehlt:''};
- async function server(frisch){if(!frisch&&Date.now()-SV.z<6e4)return SV;if(CLAUDEKONTO.da)await CLAUDEKONTO.fertig();if(!dienstGeht(NX))return SV={z:Date.now(),o:[],fehlt:CLAUDEKONTO.da?'Nexthosting ist im Claude-Konto noch nicht verbunden. Sag „Verbinde Nexthosting“.':huelle?'Deine Server sehe ich nur im Browser, dort reicht dein Claude-Konto hin.':'Deine Server sind hier nicht verbunden.'};
+ async function server(frisch){if(!frisch&&Date.now()-SV.z<6e4)return SV;if(CLAUDEKONTO.da)await CLAUDEKONTO.fertig();if(!dienstGeht(NX))return SV={z:Date.now(),o:[],fehlt:CLAUDEKONTO.da?`Nexthosting ist im Claude-Konto noch nicht verbunden. ${ds('Sagen Sie','Sag')} „Verbinde Nexthosting“.`:huelle?`${ds('Ihre','Deine')} Server sehe ich nur im Browser, dort reicht ${ds('Ihr','dein')} Claude-Konto hin.`:`${ds('Ihre','Deine')} Server sind hier nicht verbunden.`};
   try{const l=((await dienst(NX,'list_services'))?.services||[]).filter(s=>/^(?:gameserver|vps)$/.test(s.kind)).slice(0,6);
    const o=await Promise.all(l.map(async s=>{const b={id:'sv'+s.id,name:kuerze(s.name,22)};if(s.status&&s.status!=='active')return{...b,wert:'nicht aktiv',text:'Der Dienst ist nicht aktiv.',not:2};
     try{if(s.kind==='vps'){const r=await dienst(NX,'get_vps_metrics',{id:s.id,range:'24h'}),c=r?.summary?.cpu_percent?.last,m=r?.summary?.memory_used_bytes?.last,g=r?.memory_total_bytes,v=m&&g?m/g:null;return c==null&&v==null?{...b,wert:'',text:'liefert gerade keine Messwerte',still:1}:{...b,wert:c!=null?`${Math.round(c)} %`:'',voll:v??c/100,text:[c!=null?`Prozessor ${Math.round(c)} %`:'',v!=null?`Speicher ${pz(v)}`:''].filter(Boolean).join(', '),not:c>=90||v>=.93?1:0,lauf:1}}
      const r=await dienst(NX,'get_gameserver_live_status',{id:s.id}),an=r?.state==='running',v=r?.memory?.percent,w=r?.warnings?.length||0;return{...b,wert:LAUF[r?.state]||'',voll:an&&v!=null?v/100:undefined,text:`${LAUF[r?.state]||'Stand unbekannt'}${an&&r.game?.answers?`, ${r.game.players} von ${r.game.max_players} online`:''}${v!=null&&an?`, Speicher ${Math.round(v)} %`:''}${w?`, ${zaehl(w,'Warnung','Warnungen')}`:''}`,not:w||an&&v>=93?1:0,...(an?{lauf:1}:{still:1})}}
     catch{return{...b,wert:'',text:'antwortet mir gerade nicht',still:1}}}));SV={z:Date.now(),o,fehlt:''}}
-  catch(e){SV={z:Date.now(),o:[],fehlt:/not_connected/.test(e?.code||'')?'Deine Server sind nicht verbunden.':`Server: ${e?.message||'keine Antwort'}`}}return SV}
+  catch(e){SV={z:Date.now(),o:[],fehlt:/not_connected/.test(e?.code||'')?`${ds('Ihre','Deine')} Server sind nicht verbunden.`:`Server: ${e?.message||'keine Antwort'}`}}return SV}
 
  async function sammle(nur,frisch,genau){const[r,s]=await Promise.all([rechner(genau),nur==='rechner'?{o:[],fehlt:''}:server(frisch)]),G=[];if(r.length)G.push({name:RECHNER||'Rechner',items:r});if(nur!=='rechner'){const a=arbeit();if(a.length)G.push({name:'Arbeit',items:a});if(s.o.length)G.push({name:'Server',items:s.o})}
-  return{G,fehlt:[s.fehlt,!L1()&&!kannHuelle('rechner.stand')?'Werte deines Rechners misst nur die App.':''].filter(Boolean)}}
+  return{G,fehlt:[s.fehlt,!L1()&&!kannHuelle('rechner.stand')?`Werte ${ds('Ihres','deines')} Rechners misst nur die App.`:''].filter(Boolean)}}
 
  /* ---- Hologramm ---- */
  const farbe=x=>x.not?FARBE[x.not]:x.lauf?LAUF1:x.still?STILL:FARBE[0],kenn=D=>JSON.stringify(D.G.map(g=>[g.name,g.items.map(x=>x.id)])),rang=x=>x.not*4+(x.lauf?2:x.still?0:1);

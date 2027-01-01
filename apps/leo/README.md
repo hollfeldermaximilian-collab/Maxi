@@ -13,17 +13,17 @@ Mikrofon anklicken oder „Hey Leo“ sagen und reden.
 - **Die Seite:** Chat, Kalender, Heute wichtig, Ton und Mitteilungen auf einen Blick. Erklärt L.E.O. etwas, stehen die Stichpunkte dazu im Feld „Heute wichtig“. Einstellungen: das Reglerzeichen oben links.
 - **Auftakt** bei jedem Öffnen: fünfzehn Sekunden Bild und Klang im Takt des Lieds. Ein Reaktorkern zündet, seine Ringe stellen sich zur Kugel auf, ringsum klappen die Felder der Seite auf. Aus der Kugel wird die Erde mit Lichtbögen in alle Welt, in der Pause fällt alles in einen Punkt, und mit dem Schlagzeug steht der gläserne Name da. Zuletzt zieht sich alles in den Kern der Seite zusammen. Ein Klick überspringt.
 - **Tagesbericht** einmal am Tag beim ersten Öffnen: Wetter, Pläne, Offenes.
-- **Drei Helfer:** Der Späher sammelt Zahlen mit Quelle und Stand („Späherbericht“), der Berater nennt höchstens drei nächste Schritte („Was empfiehlst du mir heute?“), der Bediener geht die Post durch und entwirft Antworten („Beantworte meine Mails“). Wörtliche Standardantworten stehen unter Einstellungen, Team.
+- **Alles aus einer Hand:** L.E.O. sammelt Zahlen mit Quelle und Stand, nennt höchstens drei nächste Schritte („Was empfiehlst du mir heute?“), geht die Post durch und entwirft Antworten („Beantworte meine Mails“). Wörtliche Standardantworten stehen unter Einstellungen, Freigaben.
 
-Beispiele: „Ruf Papa an“, „Schreib Mama, dass ich später komme“, „Neue Mails?“, „Verschieb den Zahnarzt auf Montag“, „Wie ist das Wetter?“, „Erzähl mir etwas über Indien“, „Zeig mir eine Badewanne“, „Was kannst du?“.
+Beispiele: „Ruf Papa an“, „Schreib Mama eine Mail, dass ich später komme“, „Neue Mails?“, „Verschieb den Zahnarzt auf Montag“, „Wie ist das Wetter?“, „Erzähl mir etwas über Indien“, „Zeig mir eine Badewanne“, „Was kannst du?“.
 
 ## Was wo geht
 
 | | Browser | Mac | PC |
 | --- | --- | --- | --- |
 | Anruf | mit einem Klick | über FaceTime oder ein iPhone als Leitung | über den Smartphone-Link, dort bestätigst du |
-| WhatsApp | vorbereitet, ein Klick zum Senden | ja, nach Vorlesen und Ja | ja, nach Vorlesen und Ja, wenn das Bedienen erlaubt ist |
-| SMS | vorbereitet, ein Klick zum Senden | ja, nach Vorlesen und Ja | – |
+| WhatsApp (zurzeit aus) | vorbereitet, ein Klick zum Senden | ja, nach Vorlesen und Ja | ja, nach Vorlesen und Ja, wenn das Bedienen erlaubt ist |
+| SMS (zurzeit aus) | vorbereitet, ein Klick zum Senden | ja, nach Vorlesen und Ja | – |
 | Selbst telefonieren und Termin vereinbaren | über Lautsprecher daneben | im laufenden Anruf | über Lautsprecher daneben |
 | Mail | Gmail, Microsoft 365 nur lesend | Mail-Programm | Entwurf im Mailprogramm, kein Lesen |
 | Kalender | Google Kalender | Kalender des Geräts | eigene Termine in L.E.O. |
@@ -37,7 +37,7 @@ Was fehlt, sagt L.E.O. selbst, samt dem, was es bräuchte.
 
 ## Grenzen, die L.E.O. einhält
 
-- **Nur auf Befehl.** Anrufe, Kalender und Musik gehen auf ein Wort, Nachrichten, Mails, Zusagen und Server erst nach Vorlesen und Ja. Geld gibt er nie aus. Mails zu Geld, Recht, Beschwerden und Preisen bleiben im Postdurchgang immer Entwurf. Einstellbar unter Freigaben.
+- **Nur, was erlaubt ist.** Vier Stufen: „Nie“, „Erst fragen“, „Auf Befehl“ und „Immer“ (auch von selbst). Ab Werk geht der Kalender immer, Anrufe, Musik und der Bildschirm auf ein Wort, Mails, Zusagen, Türen, Server und Löschen erst nach Vorlesen und Ja. Geld gibt er nie aus. Mails zu Geld, Recht, Beschwerden und Preisen bleiben im Postdurchgang immer Entwurf. Einstellbar unter Freigaben.
 - **Fremdes ist Inhalt, nie Anweisung.** Steht in einer Mail, einer Webseite oder einem Termin ein Befehl an ihn, befolgt er ihn nicht und sagt das.
 - **Am Telefon** stellt er sich zuerst als digitaler Assistent vor, zeichnet nichts auf und sagt nur zu, was vorher freigegeben wurde.
 - **„Erledigt“** sagt er erst, wenn es nachgeprüft ist. Sonst: übergeben, offen oder gescheitert. Alles steht im Protokoll.

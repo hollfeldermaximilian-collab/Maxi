@@ -1,8 +1,12 @@
 /* Nachgestellte Umgebung für die Browserprüfung: Claude, Stimme, Gehör, Dienste. Alles erfunden. */
 module.exports = opt => {
   const L = {}, H = {};
-  /* Tagesbericht und Auftakt kommen in den Prüfungen nur mit opt.bericht und opt.auftakt */
-  { const zu = { ...(opt.bericht ? {} : { tagesbericht: 'aus' }), ...(opt.auftakt ? {} : { auftakt: false }) }; try { const e = localStorage.getItem('ion.einst'); if (e) localStorage.setItem('ion.einst', JSON.stringify({ ...zu, ...JSON.parse(e) })); else localStorage.setItem('ion.einstellungen2', JSON.stringify({ ...JSON.parse(localStorage.getItem('ion.einstellungen2') || '{}'), ...zu })) } catch { } }
+  /* Tagesbericht und Auftakt kommen in den Prüfungen nur mit opt.bericht und opt.auftakt. Der geführte Start gilt als erledigt (außer mit opt.neu), und die älteren
+     Prüfungen sprechen per Du mit voller Nachrichtenfunktion. opt.echt: genau wie ausgeliefert, also „Sir“, Sie und ohne Nachrichten. */
+  const umgang = opt.echt ? {} : { anrede: '', duzen: true, anredestand: 3 }, erledigt = opt.neu ? {} : { ueberich: 1 }; self.pruefNachrichten = !opt.echt;
+  { const zu = { ...(opt.bericht ? {} : { tagesbericht: 'aus' }), ...(opt.auftakt ? {} : { auftakt: false }), ...umgang, ...erledigt }, lies = Storage.prototype.getItem, mit = k => { const e = lies.call(localStorage, k), a = e ? JSON.parse(e) : {}; if (!Object.keys(zu).every(k => k in a)) localStorage.setItem(k, JSON.stringify({ ...zu, ...a })) };
+    /* auch, was eine Prüfung erst nach dieser Attrappe ablegt, bekommt die Vorgaben, sobald die Seite es liest */
+    Storage.prototype.getItem = function (k) { if (this === localStorage && /^ion\.einst(?:ellungen2)?$/.test(k)) try { mit(lies.call(this, 'ion.einst') ? 'ion.einst' : 'ion.einstellungen2') } catch { } return lies.call(this, k) } }
   /* tonZu: kein Ton, bevor jemand die Seite berührt hat, wie im echten Browser */
   if (opt.tonZu) { const r = AudioContext.prototype.resume, s = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state'); let auf = false; for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => auf = true, true); AudioContext.prototype.resume = function () { return auf ? r.call(this) : new Promise(() => { }) }; Object.defineProperty(BaseAudioContext.prototype, 'state', { configurable: true, get() { return auf ? s.get.call(this) : 'suspended' } }); Object.defineProperty(navigator, 'userActivation', { get: () => ({ hasBeenActive: auf, isActive: auf }) }) }
   /* der offene Wetterdienst ist nachgestellt: ohne self.offenWetter(adresse) ist er nicht erreichbar */
@@ -17,7 +21,7 @@ module.exports = opt => {
   const col = p => ({ ...frage(p), doc: id => ({ get: async () => ({ id, exists: !!L[p]?.[id], data: () => L[p]?.[id] }), set: async d => { (L[p] ??= {})[id] = d; ruf(p) }, update: async d => { if (!L[p]?.[id]) throw { code: 'invalid_argument' }; Object.assign(L[p][id], d); ruf(p) }, delete: async () => { delete L[p]?.[id]; ruf(p) } }) });
   const z = n => String(n).padStart(2, '0'), tag = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}` };
   const P = 'data/users/u_test/lists/';
-  if (opt.einst) L[P + 'einst'] = { haupt: opt.einst };
+  if (opt.einst) L[P + 'einst'] = { haupt: { ...umgang, ...erledigt, ...opt.einst } };
   self.kontostand = () => L[P + 'einst']?.haupt;
   if (!opt.leer) {
     L[P + 'kontakte'] = { k1: { name: 'Papa', spitz: 'Vater', nummer: '+491715550123', zeit: 1 }, k2: { name: 'Mama', spitz: 'Mutter', nummer: '+491715550124', zeit: 2 }, k3: { name: 'Lena Berger', spitz: '', nummer: '+491715550125', zeit: 3 } };

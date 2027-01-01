@@ -77,7 +77,7 @@ final class Postdienst {
             switch tun {
             case "sichern": try await Dialoge.sichere(x.name, d, fremd: true)
             case "oeffnen":
-                guard Anhang.oeffenbar(x.name) else { throw LeoFehler.nichtErlaubt("„\(x.name)“ öffne ich nicht direkt aus einer Mail. Sichern kann ich sie dir.") }
+                guard Anhang.oeffenbar(x.name) else { throw LeoFehler.nichtErlaubt("„\(x.name)“ öffne ich nicht direkt aus einer Mail. Sichern kann ich sie Ihnen.") }
                 try Self.oeffne(x.name, d)
             default: throw LeoFehler.fehler("Das kann ich mit einem Anhang nicht tun.")
             }

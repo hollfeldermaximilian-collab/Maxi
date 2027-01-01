@@ -37,7 +37,7 @@ public static class Blickschutz
     }
     /// <summary>Der Satz dazu, wenn der Nutzer dieses Programm gesperrt hat.</summary>
     public static string? Eigener(string kennung, string programm) =>
-        liste.Any(e => Trifft(e, kennung, programm)) ? $"„{(programm.Length > 0 ? programm : kennung)}“ hast du für mich gesperrt." : null;
+        liste.Any(e => Trifft(e, kennung, programm)) ? $"„{(programm.Length > 0 ? programm : kennung)}“ haben Sie für mich gesperrt." : null;
 
     /// <summary>Warum Leo ein Fenster nicht ansieht, sonst null. <paramref name="titel"/>: alle Titel, unter denen Windows das Fenster führt.</summary>
     public static string? Grund(string kennung, string programm, params ReadOnlySpan<string> titel)

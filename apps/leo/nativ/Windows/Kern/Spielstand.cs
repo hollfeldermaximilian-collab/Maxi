@@ -123,7 +123,7 @@ public static partial class Spielstand
             if (new DriveInfo(Path.GetFullPath(halb)).AvailableFreeSpace < u.Groesse + (200 << 20)) throw LeoFehler.Fehler("Dafür ist auf dem Laufwerk zu wenig Platz.");
             var (n, g) = (0, 0L);
             for (var i = 0; i < orte.Count; i++) { var k = Kopiere(orte[i].Pfad, Path.Combine(halb, (i + 1).ToString(CultureInfo.InvariantCulture))); n += k.Zahl; g += k.Groesse; }
-            if (n != u.Zahl || g != u.Groesse) throw LeoFehler.Fehler($"{spiel} schreibt gerade an seinem Spielstand. Versuch es gleich noch einmal.");
+            if (n != u.Zahl || g != u.Groesse) throw LeoFehler.Fehler($"{spiel} schreibt gerade an seinem Spielstand. Versuchen Sie es gleich noch einmal.");
             var w = Wert.O(("spiel", spiel), ("zeit", jetzt.ToString("s", CultureInfo.InvariantCulture)), ("zahl", n), ("groesse", g), ("von", von), ("orte", Wert.Liste(orte.Select(o => Wert.O(("pfad", o.Pfad), ("wo", o.Wo))))));
             File.WriteAllText(Path.Combine(halb, zettel), w.Json());
             Directory.Move(halb, fertig);

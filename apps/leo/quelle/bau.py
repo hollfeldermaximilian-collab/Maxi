@@ -19,7 +19,7 @@ assert '</' not in karten and '<!--' not in karten
 # Werte je Land, fruehere Grenzen, Zeitzonen und Hoehen (karten/welt.js): gelesen erst, wenn js/32-welt.js sie braucht.
 welt = lies('karten/welt.json').strip()
 assert '</' not in welt and '<!--' not in welt
-def seite(zusatz=''):
+def seite(zusatz='', js=js):
     return lies('kopf.html').rstrip() + '\n<script>\n' + wand + '\n</script>\n<script>\nif(!self.__wand){\n' + js + zusatz + '\n}\n</script>' + '\n<script type="application/json" id="kartendaten">' + karten + '</script>\n<script type="application/json" id="weltdaten">' + welt + '</script>\n' + lies('hot.html').strip() + '\n'
 (hier.parent / 'index.html').write_text(seite(), encoding='utf-8')
 if '--pruefe' in sys.argv:
@@ -35,5 +35,8 @@ if '--pruefe' in sys.argv:
     # sieh('NAME') reicht jeden Namen der Seite in die Prüfung, ohne dass hier eine Liste wächst
     innen += '\nObject.assign(self.__ion,{sieh:n=>eval(n),SZENE,koennen,KOENNEN,punkteAuf,werkzeugeFuer});'
     innen += '\nObject.defineProperties(self.__ion,Object.getOwnPropertyDescriptors({projekte,gewohnheiten,geheimnis,fremdBefehl,akteText,akteLesen,prioritaeten,spracheVon,landVon:reiseLand,werTippt,briefAus,betragSteht,datumSteht,pdfLesen,zugBefehl:()=>befehlDazu,dolmetschAus,werkzeuge,get dolmetsch(){return dolmetsch},set dolmetsch(v){dolmetsch=v},get papier(){return papier},set papier(v){papier=v},STEUER,get nr(){return nr}}));'
-    (hier / 'test' / 'seite.html').write_text(seite(innen), encoding='utf-8')
+    # Nachrichten sind vorerst abgeschaltet (js/01-basis.js). Die Pruefseite kann sie einschalten, damit der volle Umfang geprueft bleibt: self.pruefNachrichten
+    aus = 'const NACHRICHTEN_AN=false;'
+    assert js.count(aus) == 1
+    (hier / 'test' / 'seite.html').write_text(seite(innen, js.replace(aus, 'const NACHRICHTEN_AN=!!self.pruefNachrichten;')), encoding='utf-8')
 print(len((hier.parent / 'index.html').read_bytes()), 'Bytes')

@@ -21,7 +21,7 @@ final class BlickTests: XCTestCase {
         XCTAssertTrue(Blickschutz.merke("Word", gesperrt: true))
         XCTAssertFalse(Blickschutz.merke("Leo", gesperrt: true))
         XCTAssertEqual(Blickschutz.eigene, ["whats app", "Word"])
-        XCTAssertEqual(Steuern.gesperrt(kennung: "net.whatsapp.WhatsApp", programm: "WhatsApp"), "„WhatsApp“ hast du für mich gesperrt.")
+        XCTAssertEqual(Steuern.gesperrt(kennung: "net.whatsapp.WhatsApp", programm: "WhatsApp"), "„WhatsApp“ haben Sie für mich gesperrt.")
         XCTAssertTrue(Steuern.unsichtbar(kennung: "com.microsoft.Word", programm: "Microsoft Word"))
         XCTAssertNotNil(Blickschutz.grund(kennung: "com.microsoft.Word", programm: "Microsoft Word", titel: ["Brief"]))
         XCTAssertNil(Steuern.gesperrt(kennung: "org.wordpress.desktop", programm: "WordPress"))

@@ -9,11 +9,11 @@ namespace Leo;
 internal static class Postdienst
 {
     private const string anleitung =
-        "L.E.O. liest deine Mails samt Anhängen, legt Entwürfe ab und sendet, wenn du Ja sagst.\n\n" +
-        "Gmail: Hier gilt nicht dein gewöhnliches Kennwort. Schalte im Google-Konto die Bestätigung in zwei Schritten ein und erstelle unter myaccount.google.com/apppasswords ein App-Passwort.\n\n" +
+        "L.E.O. liest Ihre Mails samt Anhängen, legt Entwürfe ab und sendet, wenn Sie Ja sagen.\n\n" +
+        "Gmail: Hier gilt nicht Ihr gewöhnliches Kennwort. Schalten Sie im Google-Konto die Bestätigung in zwei Schritten ein und erstellen Sie unter myaccount.google.com/apppasswords ein App-Passwort.\n\n" +
         "iCloud: ebenso ein App-Passwort, von account.apple.com.\n\n" +
         "GMX und WEB.DE: zuerst im Browser unter E-Mail, Einstellungen, „POP3/IMAP Abruf“ den Zugriff erlauben.\n\n" +
-        "Das Kennwort liegt verschlüsselt und nur auf diesem PC. Es geht allein an deinen Mailanbieter.";
+        "Das Kennwort liegt verschlüsselt und nur auf diesem PC. Es geht allein an Ihren Mailanbieter.";
 
     public static void Biete(Huelle h)
     {
@@ -49,7 +49,7 @@ internal static class Postdienst
                 case null: return Wert.O(("name", name), ("groesse", daten.Length), ("daten", Convert.ToBase64String(daten)));
                 case "sichern": Dialoge.Sichere(name, daten, true); break;
                 case "oeffnen":
-                    if (!Anhang.Oeffenbar(name)) throw LeoFehler.NichtErlaubt($"„{name}“ öffne ich nicht direkt aus einer Mail. Sichern kann ich sie dir.");
+                    if (!Anhang.Oeffenbar(name)) throw LeoFehler.NichtErlaubt($"„{name}“ öffne ich nicht direkt aus einer Mail. Sichern kann ich sie Ihnen.");
                     Oeffne(name, daten);
                     break;
                 default: throw LeoFehler.Fehler("Das kann ich mit einem Anhang nicht tun.");

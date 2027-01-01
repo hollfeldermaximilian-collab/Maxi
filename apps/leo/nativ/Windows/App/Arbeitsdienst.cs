@@ -27,7 +27,7 @@ internal static class Arbeitsdienst
         h.Biete("besitzer.pruefen", async a =>
         {
             if (!await Da()) throw LeoFehler.NichtDa("Windows Hello ist auf diesem PC nicht eingerichtet.");
-            var r = await UserConsentVerifierInterop.RequestVerificationForWindowAsync(fenster(), a["grund"].Wort ?? "Bist du es wirklich?");
+            var r = await UserConsentVerifierInterop.RequestVerificationForWindowAsync(fenster(), a["grund"].Wort ?? "Sind Sie es wirklich?");
             return Wert.O(("ok", r == UserConsentVerificationResult.Verified), ("art", "Windows Hello"));
         });
     }

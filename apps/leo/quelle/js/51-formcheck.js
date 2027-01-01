@@ -17,19 +17,19 @@ const FORMCHECK=(()=>{
  const UE={
   kniebeuge:{einzahl:'Kniebeuge',mehrzahl:'Kniebeugen',ids:/^squat/,frei:'squat_bw',halb:.5,
    u:M=>M.neig>75||M.liegt?[null]:mitte(M,'bein',s=>(168-s.knie)/68),
-   regeln:[{gewicht:1.2,wenn:r=>r.tief.schenkel>33,text:'Geh etwas tiefer, bis die Oberschenkel fast waagerecht sind.'},
-    {gewicht:1.3,sicht:'vorn',wenn:r=>r.tief.fussweit>.35&&r.tief.knieweit<.72&&r.anfang.knieweit>.8,text:'Die Knie gehen nach innen. Drück sie nach außen, über die Füße.'},
-    {gewicht:1,wenn:r=>r.tief.neig>56,text:'Dein Oberkörper kippt weit nach vorn. Halt die Brust höher.'},{gewicht:.7,wenn:tempo,text:'Du lässt dich fallen. Geh langsamer runter.'}]},
+   regeln:[{gewicht:1.2,wenn:r=>r.tief.schenkel>33,text:`${ds('Gehen Sie','Geh')} etwas tiefer, bis die Oberschenkel fast waagerecht sind.`},
+    {gewicht:1.3,sicht:'vorn',wenn:r=>r.tief.fussweit>.35&&r.tief.knieweit<.72&&r.anfang.knieweit>.8,text:`Die Knie gehen nach innen. ${ds('Drücken Sie','Drück')} sie nach außen, über die Füße.`},
+    {gewicht:1,wenn:r=>r.tief.neig>56,text:`${ds('Ihr','Dein')} Oberkörper kippt weit nach vorn. ${ds('Halten Sie','Halt')} die Brust höher.`},{gewicht:.7,wenn:tempo,text:`${ds('Sie lassen sich','Du lässt dich')} fallen. ${ds('Gehen Sie','Geh')} langsamer runter.`}]},
   liegestuetz:{einzahl:'Liegestütz',mehrzahl:'Liegestütze',ids:/^push_up/,frei:'push_up',halb:.5,
    /* Der Ellbogenwinkel ist im Liegen zu ungenau. Die Höhe der Schulter über der Hand stimmt aus jeder Richtung, gemessen am eigenen gestreckten Arm. */
    u:(M,m)=>{if(!M.liegt)return[null];const s=M.S[0].arm>M.S[1].arm?M.S[0]:M.S[1],h=s.hoch;if(s.arm<.5||h<.15||m.lang&&h<m.lang*.4)return[null];m.lang=!m.lang?h:h>m.lang?m.lang+(h-m.lang)*.5:m.lang*.9995;return[klemm((.96-h/m.lang)/.25,-.3,1.3)]},
-   regeln:[{gewicht:1.3,wenn:r=>r.tief.durch>.075,text:'Die Hüfte hängt durch. Spann Bauch und Po an.'},{gewicht:1,wenn:r=>r.tief.durch<-.13,text:'Die Hüfte steht zu hoch. Mach dich gerade wie ein Brett.'}]},
+   regeln:[{gewicht:1.3,wenn:r=>r.tief.durch>.075,text:'Die Hüfte hängt durch. Spann Bauch und Po an.'},{gewicht:1,wenn:r=>r.tief.durch<-.13,text:`Die Hüfte steht zu hoch. ${ds('Machen Sie sich','Mach dich')} gerade wie ein Brett.`}]},
   curl:{einzahl:'Curl',mehrzahl:'Curls',ids:/^curl/,frei:'curl_db',halb:.6,seiten:1,
    u:M=>M.liegt?[null]:je(M,s=>s.ober>78?null:(145-s.ell)/90),
-   regeln:[{gewicht:1.3,wenn:r=>r.spanne.neig>13,text:'Du holst mit dem Oberkörper Schwung. Bleib ruhig stehen.'},{gewicht:1.2,wenn:r=>r.tief.ober-r.anfang.ober>27,text:'Der Ellbogen wandert nach vorn. Lass ihn am Körper.'}]},
+   regeln:[{gewicht:1.3,wenn:r=>r.spanne.neig>13,text:`${ds('Sie holen','Du holst')} mit dem Oberkörper Schwung. ${ds('Bleiben Sie','Bleib')} ruhig stehen.`},{gewicht:1.2,wenn:r=>r.tief.ober-r.anfang.ober>27,text:`Der Ellbogen wandert nach vorn. ${ds('Lassen Sie','Lass')} ihn am Körper.`}]},
   druecken:{einzahl:'Wiederholung Schulterdrücken',mehrzahl:'Wiederholungen Schulterdrücken',ids:/^ohp/,frei:'ohp_db_standing',halb:.55,seiten:1,
    u:M=>M.liegt?[null]:je(M,s=>s.hand<-.12||s.ober<20?null:klemm((s.ell-88)/72,-.3,1.3)),
-   regeln:[{gewicht:1.3,wenn:r=>r.tief.hinten>14,text:'Du lehnst dich zurück. Spann den Bauch an und bleib aufrecht.'},{gewicht:1.2,sicht:'vorn',wenn:r=>Math.abs(r.tief.schief)>.3,text:r=>`${mittel(r.map(x=>x.tief.schief))>0?'Links':'Rechts'} bleibt etwas zurück. Drück beide Seiten gleich hoch.`}]}};
+   regeln:[{gewicht:1.3,wenn:r=>r.tief.hinten>14,text:`${ds('Sie lehnen sich','Du lehnst dich')} zurück. ${ds('Spannen Sie','Spann')} den Bauch an und ${ds('bleiben Sie','bleib')} aufrecht.`},{gewicht:1.2,sicht:'vorn',wenn:r=>Math.abs(r.tief.schief)>.3,text:r=>`${mittel(r.map(x=>x.tief.schief))>0?'Links':'Rechts'} bleibt etwas zurück. ${ds('Drücken Sie','Drück')} beide Seiten gleich hoch.`}]}};
  const artVon=id=>Object.keys(UE).find(k=>UE[k].ids.test(id||''))||null;
 
  /* ---- Zählen ---- eine Bahn je Seite: vom Anfang weg, weit genug hinein und wieder zurück ist eine Wiederholung */
@@ -58,16 +58,16 @@ const FORMCHECK=(()=>{
  function male(k,c){if(!c)return;const x=c.getContext('2d'),w=c.width,b=c.height;x.clearRect(0,0,w,b);if(!k)return;x.lineWidth=3;x.lineCap='round';x.strokeStyle='rgba(140,212,255,.95)';for(const[a,e]of KNOCHEN)if(k.p[a*4+3]>.5&&k.p[e*4+3]>.5){x.beginPath();x.moveTo(k.p[a*4]*w,k.p[a*4+1]*b);x.lineTo(k.p[e*4]*w,k.p[e*4+1]*b);x.stroke()}}
  const STILLE=12e3,VERGEBENS=6e4;
  function bildDa(k,t,seite,linien){const l=L;if(!l)return;male(k,linien);if(k)l.je=true;const r=l.z.nimm(k,t,seite);l.u=r.u;if(r.da)l.fehlt=0;else l.fehlt||=t;if(r.neu){klang(...TON.fertig);HOLO.aktiv=Date.now()}
-  /* einmal sagen, wenn er nicht genug sieht */if(l.fehlt&&t-l.fehlt>4500&&!l.gesagt&&!l.z.n&&B.z!=='spricht'){l.gesagt=true;antworte(k?'Ich sehe dich noch nicht ganz. Geh etwas zurück.':'Ich sehe dich noch nicht. Stell dich vor die Kamera, ganz im Bild.')}
+  /* einmal sagen, wenn er nicht genug sieht */if(l.fehlt&&t-l.fehlt>4500&&!l.gesagt&&!l.z.n&&B.z!=='spricht'){l.gesagt=true;antworte(k?`Ich sehe ${ds('Sie','dich')} noch nicht ganz. ${ds('Gehen Sie','Geh')} etwas zurück.`:`Ich sehe ${ds('Sie','dich')} noch nicht. ${ds('Stellen Sie sich','Stell dich')} vor die Kamera, ganz im Bild.`)}
   if(l.z.n&&t-l.z.zuletzt>STILLE&&!(r.u>AB))fertig();else if(!l.z.n&&t-l.ab>VERGEBENS){schluss();antworte('Ich habe keine Wiederholung erkannt. Die Kamera ist wieder aus.')}}
  async function starte(art){if(L)return'Ich zähle schon.';const e=W.aktiv(),vomSatz=artVon(e?.i),nimm=art||vomSatz,hand=!!H.kamera?.will.hand,warDa=!!H.kamera;const l=L={z:zaehler(nimm),art:nimm,gewaehlt:!!art,hand,warDa,u:0,ab:performance.now(),fehlt:0,gesagt:false};
   if(hand)delete H.kamera.will.hand;const r=await H.an({koerper:1});if(L!==l)return'';if(r!=='ok'){L=null;if(hand&&H.kamera)H.kamera.will.hand=1;return/Baustein|fehlt/.test(r)?'Das Körpermodell liegt hier noch nicht bereit. Ohne das kann ich nicht zählen.':r.replace(H.STATT,'').trim()}
   H.AN.koerper=bildDa;l.ab=performance.now();l.warBereich=BEREICH.da();if(l.warBereich)BEREICH.zu();holo('uhr',{zaehlt:()=>({text:String(l.z.n),reihe:klemm(l.u||0)*60,geht:true}),bleibt:()=>L===l});l.knopf=FORMEN.knopfAn('Fertig',()=>{const t=fertig(1);if(t)antworte(t)});l.uhr=setInterval(()=>{if(L===l&&!H.kamera?.will.koerper){const t=fertig(1);if(t)antworte(t)}},400);
-  return`Ich zähle ${nimm?UE[nimm].mehrzahl.replace('Wiederholungen ',''):'mit'}. Stell dich ganz ins Bild${nimm==='liegestuetz'?', am besten von der Seite':''}.`}
+  return`Ich zähle ${nimm?UE[nimm].mehrzahl.replace('Wiederholungen ',''):'mit'}. ${ds('Stellen Sie sich','Stell dich')} ganz ins Bild${nimm==='liegestuetz'?', am besten von der Seite':''}.`}
  function schluss(){const l=L;if(!l)return null;L=null;clearInterval(l.uhr);l.knopf?.();H.AN.koerper=null;if(H.kamera){male(null,H.kamera.linien);if(l.hand&&H.kamera)H.kamera.will.hand=1;H.aus('koerper')}if(HOLO.jetzt?.daten.zaehlt)holoWeg();return l}
  const anzahl=(a,n)=>n===1?`Eine ${UE[a].einzahl}`.replace('Eine Curl','Ein Curl').replace('Eine Liegestütz','Ein Liegestütz'):`${n} ${UE[a].mehrzahl}`;
  /* leise: der Rufer spricht selbst */
- function fertig(leise){const l=schluss();if(!l)return'';const r=l.z.ende();let t;if(!r.n)t='Keine Wiederholung erkannt. Die Kamera ist aus.';else{const von=r.sicht==='seite'?'von der Seite':r.sicht==='vorn'?'von vorn':'von schräg vorn';t=`${anzahl(r.art,r.n)}. ${r.auffaellig?`Mir fiel auf: ${r.auffaellig}`:`Mir ist nichts aufgefallen, gesehen habe ich dich ${von}.`} ${frage(r)}`;notiere(`Formcheck: ${anzahl(r.art,r.n)}`,'Kamera','gezählt')}if(leise)return t;antworte(t,true);return t}
+ function fertig(leise){const l=schluss();if(!l)return'';const r=l.z.ende();let t;if(!r.n)t='Keine Wiederholung erkannt. Die Kamera ist aus.';else{const von=r.sicht==='seite'?'von der Seite':r.sicht==='vorn'?'von vorn':'von schräg vorn';t=`${anzahl(r.art,r.n)}. ${r.auffaellig?`Mir fiel auf: ${r.auffaellig}`:`Mir ist nichts aufgefallen, gesehen habe ich ${ds('Sie','dich')} ${von}.`} ${frage(r)}`;notiere(`Formcheck: ${anzahl(r.art,r.n)}`,'Kamera','gezählt')}if(leise)return t;antworte(t,true);return t}
  /* ---- Eintragen, nur mit Ja ---- */
  function frage(r){const U=UE[r.art],lauf=W.lauf,passt=lauf?.ex.map((e,i)=>({e,i})).filter(x=>artVon(x.e.i)===r.art)||[],akt=passt.find(x=>x.i===lauf.akt)||passt.find(x=>x.e.s.length<x.e.z.length)||passt[0],v=akt?W.uebung(akt.e.i,akt.e.n):W.uebung(U.frei),M=W.mass(v),kg=akt&&M.kg?W.vorschlag(akt.e).kg:null,mit=kg?` mit ${sagZahl(kg,2)} Kilo`:'';
   const ein=(gew)=>{if(!W.lauf)W.beginne({titel:W.schoen(v.name),uebungen:[{i:v.id,n:v.name,p:'core',z:Array.from({length:3},()=>({t:'work',lo:8,hi:12,r:v.rest||90,u:'reps'}))}]});let i=W.lauf.ex.findIndex(e=>e.i===v.id);if(i<0){W.hinzu(v,1);i=W.lauf.ex.findIndex(e=>e.i===v.id)}W.waehle(i);const t=STRIVON.notiert({wdh:r.n,...(gew?{kg:gew}:{})});if(BEREICH.da()==='training')BEREICH.frisch();return t};

@@ -77,7 +77,7 @@ const frage2=(text,f)=>frage(text,{f});
 function antworte(t,lauschen){if(t==null||t==='')return;wechsel();const n=nr;neueBitte('',{fertig:true});neuerZug('');tat();if(lauschen&&!frei)einmal=1;const M=strom=mundFuer(n,zug.u);letzteAntwort=t;$('ansage').textContent=t;M.ende(t)}
 
 /* Werkzeuge: Die Wirkung wartet, bis feststeht, dass der Satz zu Ende ist. Was einmal läuft, läuft zu Ende und wird nie zweimal angestoßen. */
-const NURLESEN=/^(?:im_netz_suchen|webseite_lesen|team_beauftragen|weiteres_(?:werkzeug|zeigen))$/;let waisen=0;const abgelegt=[];
+const NURLESEN=/^(?:im_netz_suchen|webseite_lesen|gruendlich_pruefen|weiteres_(?:werkzeug|zeigen))$/;let waisen=0;const abgelegt=[];
 const hand=(w,L)=>NURLESEN.test(w.name)?w:{...w,async execute(i,c){
  while(L.nr===nr&&!L.zu&&(einwurf||!getippt&&Date.now()-letztesWort<900))await new Promise(r=>setTimeout(r,60));if(L.nr!==nr||L.zu)throw Error('Der Nutzer hat unterbrochen, das wurde nicht ausgeführt.');
  let r='';L.offen++;try{const roh=await w.execute(i,c);if(typeof roh==='string')r=roh;return roh}finally{L.offen--;const s=r.match(/„([\s\S]*)“/)?.[1]||r;
@@ -103,7 +103,7 @@ const alsEins=(f,ohne)=>{const v=f.slice(1,-1).slice(-6).map(z=>`${z.role==='use
 /* Claude hat nur gehandelt und nichts gesagt: einmal nachfragen, was dazu zu sagen ist. „Erledigt“ ist keine Antwort auf eine Sache, die jemand sehen oder verstehen will. */
 const nachsatz=async(ganz,L,sig)=>{const r=await sample(`${regeln()}\n\nDer Nutzer sagte: „${ganz}“\nDaraufhin ist geschehen: ${L.getan.join(' ').slice(0,1200)}\nSag ihm jetzt in ein bis zwei kurzen Sätzen das Wichtigste zur Sache selbst. Keine Vollzugsmeldung, keine Rückfrage. Werkzeuge hast du dafür nicht.`,{cache:false,effort:'low',signal:sig}).catch(()=>null),t=sauber(r?.text||'').trim();return LESBAR.test(t)?t:''};
 async function denke(n,text,M,P,vorher,ganz,u){const da=()=>n===nr,L=laufend,bild=P?.bilder,Z=befehlDazu||(P?null:WAGNIS.test(text)?{art:'wagnis',regel:WAGNISREGEL,text}:selbstGefragt(text)?{art:'selbst',regel:SELBSTREGEL,text}:null);befehlDazu=null;if(Z)text=Z.text;
- if(!sample)return liefere(n,ganz,(vorher?vorher+' ':'')+(bereit||!self.claude?.use?'Dafür brauche ich Claude, und das ist in dieser Ansicht nicht erreichbar. Anrufe, Nachrichten, Termine, Listen, Timer und Rechnen gehen auch so.':'Ich starte noch. Gleich noch einmal, bitte.'),M);
+ if(!sample)return liefere(n,ganz,(vorher?vorher+' ':'')+(bereit||!self.claude?.use?'Dafür brauche ich Claude, und das ist in dieser Ansicht nicht erreichbar. Anrufe, Termine, Listen, Timer und Rechnen gehen auch so.':'Ich starte noch. Gleich noch einmal, bitte.'),M);
  const best=!P&&!Z&&(bestenfrage(text)||bestFolge(text));if(best&&!grenzen.webSearch)return liefere(n,ganz,(vorher?vorher+' ':'')+'Das beantworte ich nur mit aktuellen Vergleichen, und nachsehen kann ich gerade nicht. Aus dem Kopf wäre es geraten.',M);
  {const o=HAKEN.ohneNetz(ganz,P);if(o)return liefere(n,ganz,(vorher?vorher+' ':'')+o,M)}
  setz('denkt');const t0=performance.now(),c=ctl=new AbortController();let fest=vorher?vorher.trim()+' ':'',alt='',ab=0,kam=false;if(vorher)L.getan.push(vorher.trim());

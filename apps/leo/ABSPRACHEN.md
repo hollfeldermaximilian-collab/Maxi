@@ -23,8 +23,8 @@ Grundsätze:
 | 12-stimme | sprechen, auch mit der eigenen Stimme (`quelle/stimme`) |
 | 13-gehoer | zuhören, Dazwischenreden |
 | 13-rufwort | „Hey Leo“ im Browser auf dem Gerät erkennen (`quelle/rufwort`) |
-| 14-inhalte | Team, Beispielsätze |
-| 15-blaetter | Fenster: Kontakte, Verbindungen, Freigaben, Protokoll, Einstellungen und weitere |
+| 14-inhalte | Beispielsätze |
+| 15-blaetter | Fenster. Einstellungen hat fünf Bereiche (Über Sie, Stimme und Charakter, Modus, Freigaben, Verbindungen und Erlaubnisse) und „Mehr“. Was eine gute Vorgabe hat, steht dort nicht, sondern geht auf Zuruf |
 | 16-holo, 16-sache, 16-stand | Hologramme: Ablauf, welche Sache gemeint ist, bauen, prüfen, ändern |
 | 16-szene | Baukasten für neue Fähigkeiten: `koennen`, `zeigSzene`, `punkteAuf`, `tafel`, `regler` |
 | 3x-… | je eine Fähigkeit oder ein Feld von Fähigkeiten, hängt sich nur über den Baukasten ein |
@@ -38,6 +38,7 @@ Grundsätze:
 | 17-verbindungen | was verbunden ist und wie man es verbindet; Kontakte, Kalender und Post |
 | 17-zkonto | die Konnektoren des Claude-Kontos in den Apps: `CLAUDEKONTO`, ein `mcp` wie im Artefakt |
 | 18-telefonat | L.E.O. spricht mit jemand anderem |
+| 19-immer | „Immer“ auf Zuruf: „Ja, immer“, „Mach das ab jetzt immer“, „Türen darfst du immer“ |
 | 19-befehle | Sofortbefehle für Verbindungen, Protokoll, Vorlieben, Entscheidungen |
 | 20-auftakt | Hochfahren über den ganzen Bildschirm, bei jedem Öffnen; 20-auftakt-bild malt es: Projektor, Reaktorkern, Kugel mit den Feldern der Seite, Erde mit Lichtbögen (Küsten aus `HOLOBAU.ERDE()`), in der Pause des Lieds ein einziger Punkt, mit dem Schlagzeug der Name aus Glas im Ringtor; immer dieselben Lichtpunkte. Wer `AUFTAKTSCHLAG` ändert, ändert auch `SCHLAG` und `DAUER` in `wand.js`. Jeder Anschlag der Aufnahme (`AUFTAKTSCHLAG`) beginnt einen Abschnitt oder rastet Ringe ein (`AUFTAKTRINGE`), die Lautstärke (`AUFTAKTHUELLE`, bei Ton neu gemessen) treibt das Licht, ab `AUFTAKTZERFALL` ziehen sich Ringe und Punkte in den Kern zusammen und die Felder fliegen auf ihren Platz. Vom Kern braucht es dafür nur `KERN.orte(z,n)`, `KERN.saat(i)`, `KERN.n`, `KERN.RUHE` und `KERN.x/.y/.r`, von der Seite die Orte von `.sk-chat`, `.sk-kalender`, `.sk-heute`, `.sk-ton` und `.sk-meldungen`. Ist der Rechner zu langsam, sinken Auflösung und Punktzahl in Stufen (`auftaktStufe`), zuletzt bleibt der schlichte Name |
 | 20-glas | Glas der Knöpfe und Felder |
@@ -230,7 +231,23 @@ SZENE.anders(szene,{hoch:.8})       // andere Werte derselben Szene, ohne neuen 
 
 ## Freigaben
 
-`freigabe(art,{satz,tun,nein})`: `befehl` führt sofort aus, weil der Nutzer es eben gesagt hat; `fragen` liest vor und wartet auf das Ja; `nie` lehnt ab. Vorgabe: Anruf, Kalender, Musik, Programme, Bildschirm bedienen (`steuern`) `befehl`; Nachricht, Mail, Zusage, Server, Löschen `fragen`; Geld `nie`. Kommt der Anstoß nicht vom Nutzer (Routine, fremde Mail, Webseite), wird aus `befehl` immer `fragen`.
+`freigabe(art,{satz,tun,nein})`: `immer` tut es auch von sich aus und ohne Rückfrage; `befehl` führt sofort aus, weil der Nutzer es eben gesagt hat; `fragen` liest vor und wartet auf das Ja; `nie` lehnt ab. Vorgabe: Kalender `immer`; Anruf, Musik, Programme, Licht, Bildschirm bedienen (`steuern`) `befehl`; Mail, Zusage, Server, Türen, Löschen `fragen`; Geld `nie`, und dort gibt es nichts anderes.
+
+`stufe(art)` sagt, was auf ein Wort von ihm geschieht, und kennt nur `befehl`, `fragen`, `nie` (`immer` zählt als `befehl`). `vonSelbst(art)` sagt, ob es ohne sein Wort geschehen darf. Die gespeicherte Stufe nennt `stufeEcht(art)`. `STUFE_ZU` (Gastmodus, Aufträge von unterwegs) darf nur strenger machen. Ruft Claude ein Werkzeug und war eben Fremdes im Spiel (Mail, Webseite, Kalendertext), genügt auch `immer` nur, wenn der Satz des Nutzers die Handlung selbst nennt (`ausBefehl`). Wer ohne `freigabe()` arbeitet, ruft vorher `freiMerk(art)`, damit „Mach das ab jetzt immer“ das Richtige trifft.
+
+**Nachrichten sind aus** (Nutzer am 01.01.): `NACHRICHTEN_AN` in 01-basis. Damit entfallen WhatsApp, SMS und iMessage in Sätzen, Karten, Freigaben, Verbindungen und Werkzeugen; Sätze dazu bekommen `NACHRICHTNEIN()`. Mails und Anrufe bleiben. Die älteren Prüfungen laufen mit Schalter an (`self.pruefNachrichten`), der ausgelieferte Zustand steht in `test/start.js`.
+
+## Anrede
+
+Immer „Sir“ und Sie. Jeder Satz mit Anrede geht durch `ds(sie,du)`; „Duz mich“ bleibt auf Zuruf. Ältere gespeicherte Werte stellt `anredestand:3` einmal um.
+
+## Der Anfang (62-einrichtung)
+
+`UEBERICH` (Name, Alter, Ort, Land, Lebenssituation, Interessen), `ERLAUBT` (Erlaubnisse mit Häkchen, das von selbst kommt) und `GEFUEHRT` (der Start: Über Sie, Alltag, Denken und Dienste, Mitarbeiten). Dieselben Bausteine stehen in den Einstellungen. Wer L.E.O. schon hat, sieht einmal nur die ersten beiden Schritte, und nur, wenn etwas fehlt. `einrichtungDienste()` liefert die Dienste für den dritten Schritt in der Form von `verbindungsListe()`; der Zweig, der sie in der App anbindet, ersetzt diese Funktion.
+
+## Wo der Nutzer ist (08-ort)
+
+`E.ort` ist der Wohnort, `hierOrt()`/`hierName()` der jetzige Ort: zuerst das Gerät (`ort.lesen`, `ort.neu`), sonst was er gesagt hat (`E.hier`), zuletzt der Wohnort. Was er sagt, gilt, bis das Gerät danach woanders ist. Im Browser gibt es keinen Gerätestandort.
 
 ## Bildschirm bedienen
 
@@ -276,7 +293,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | datei.drucken | `{name, daten}` in Base64 | `{name,stand:"offen"}`: öffnet den Druckdialog des Systems mit Vorschau, druckt nie von selbst. PDF, Bilder, Text; anderes `nicht_erlaubt` |
 | ordner.wache | `{orte:[…]}`, die ganze Liste, höchstens 6 | `{orte:[{ort,name,laufend}]}`, `laufend`: halbe Downloads. Danach Ereignis `ordner.neu` `{ort,name,zahl,dateien:[{name,groesse}]}`, erst wenn eine Datei fertig ist; nur Namen und Größe, keine Unterordner |
 | kalender.lesen | `{von,bis,frisch?}` | `[{id,titel,beginn,ende,ganztaegig,ort,kalender,link?,notiz,serie?}]`; `frisch` holt vorher aus dem Netz nach. Die `notiz` ist auf 500 Zeichen gekürzt, nur bei „L.E.O. Auftrag“ nicht; `link` ist der Besprechungslink aus dem ganzen Text |
-| kalender.stand (PC) | `{}` | `{kalender:[{name,fehlt}]}`; `fehlt`: beim letzten Lesen kam keine Antwort. Dasselbe als Ereignis `kalender.stand`, `kalender.neu` nach Verbinden und Trennen |
+| kalender.stand (PC) | `{}` | `{kalender:[{name,fehlt}]}`; `fehlt`: beim letzten Lesen kam keine Antwort. Dasselbe als Ereignis `kalender.stand`, `kalender.neu` nach Verbinden und Trennen; auf dem Mac kommt `kalender.neu`, sobald sich im Kalender etwas ändert |
 | kalender.verbinden (PC) | `{}` | öffnet das verdeckte Feld der App für die private Adresse, liest den Kalender einmal und antwortet `{name, kalender}`. Eine Adresse aus der Seite wird nicht angenommen |
 | kalender.trennen (PC) | `{name?}` | wie `kalender.stand`; ohne Namen alle |
 | kalender.eintragen | `{titel,beginn,ende,ganztaegig?,ort?,notiz?}` | `{id}` |
@@ -335,7 +352,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | datei.doppelte | `{ordner?, art?}` oder `{pfade}` zum Nachprüfen | `{gesehen, alles, ab, zahl, zu?, gruppen:[{groesse, dateien:[{name,pfad,ordner,groesse,geaendert}]}]}`. Byte für Byte verglichen, erst ab `ab` Bytes. `alles:false`: die 45 Sekunden reichten nicht. `zu` (Mac): Ordner ohne Freigabe. Projektordner, Verborgenes und was nur in der Cloud liegt, lässt er aus |
 | datei.grosse | `{ordner?, art?, monate?}` | `{gesehen, alles, ganz, zu?, dateien:[…]}`, die 60 größten ab 1 MB; `monate`: so lange nicht geändert |
 | papier.lesen | `{id, teil, mehr?, seiten?, zeichen?, bilder?}`, `teil` ist ein Stück der Datei in Base64 | `{seiten, texte, bilder}` oder `{grund:'kennwort'\|'kaputt'}`; fremder Inhalt, nur Auskunft |
-| auftakt.lied | `{tun?:'waehlen'\|'weg'}` | `{da, eigenes}`; abgespielt wird immer `klang/auftakt.mp3` |
+| auftakt.lied | `{tun:'suchen'}` | `{da, eigenes, fest, neu}`; abgespielt wird immer `klang/auftakt.mp3`, zu wählen gibt es nichts |
 | stimme.sprich, .stopp, .leise, .halt, .weiter | `{id,text,tempo,sprecher}` | |
 | ohr.auf, ohr.zu | `{sprache}` | |
 | ohr.abschrift | `{ton, sprache?}`: 16 kHz, eine Spur, 16 Bit in Base64, höchstens 40 s | `{text, sicher?}`; leer heißt: nichts verstanden. Rechnet nur auf dem Gerät, legt nichts ab. PC nur Deutsch (`nicht_da`), Mac braucht die Spracherkennung |
@@ -344,7 +361,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | stimme.liste | | `{stimmen, art, sprachen}`, `sprachen` sind alle, die das Gerät sprechen kann |
 | wetter.lesen | `{ort?}` | `{ort, region?, breite, laenge, stand, jetzt:{grad,gefuehlt,lage,wind}, tage:[{tag,min,max,lage,regen}]}`, auf dem PC dazu `stunden:[{zeit,grad,regen}]` für den nächsten Tag; Breite und Länge auf zwei Stellen; ohne `ort` der Standort des Geräts; `region` nur bei mehreren Orten gleichen Namens |
 | boerse.lesen | `{pfad}`, nur `/v7/finance/spark?`, `/v8/finance/chart/`, `/v1/finance/search?` und `/ws/fundamentals-timeseries/v1/finance/timeseries/` bei query1.finance.yahoo.com, alles andere `nicht_erlaubt` | `{status, text, warte?}`; 429 kommt als Antwort zurück, `warte` in Sekunden. Nur lesen, ohne Kekse, ohne Umleitung. Abstand und Pausen hält `BDATEN` |
-| ort.lesen | | `{ort, breite, laenge, text, karte}`, wo das Gerät ist, auf zwei Stellen; ohne Freigabe `nicht_da` |
+| ort.lesen | | `{ort, breite, laenge, text, karte}`, wo das Gerät ist, auf zwei Stellen; ohne Freigabe `nicht_da`. `karte` führt zu Google Maps. Auf dem PC ist `ort` leer, dann nimmt die Seite die nächste größere Stadt (`stadtNahe`). Dasselbe als Ereignis `ort.neu`, sobald sich das Gerät um etwa einen Kilometer bewegt hat |
 | anmeldung.start | `{an?}` | `{an}`, Start mit dem Rechner, Vorgabe an |
 | rechner.stand | | `{cpu, kerne:[…], takt?, name, ram:{voll,ganz}, gpu?:{prozent,name,voll?,ganz?}, netz?:{rein,raus,wie}, platte?:{liest,schreibt}, laufwerke:[{name,frei,ganz}], akku?:{prozent,laedt,steht?,rest?}, laeuft, prozesse:{zahl,faeden}, programme:[{name,cpu,ram}], grosse:[…]}`. Anteile in Prozent, Größen in Bytes (je Sekunde), `takt` in GHz, `laeuft` in Sekunden. Was das System nicht nennt, fehlt (am Mac der Takt und der Grafikspeicher); Temperaturen gibt es nicht |
 | spiele.liste | `{neu?}` | `{spiele:[{id, name, quelle:'Steam'\|'Epic'\|'GOG'\|'Xbox'\|'Startmenü'\|'Programme'\|'Von dir', zuletzt?, groesse?, laeuft}], fehler:[Quelle]}`; `zuletzt` in Millisekunden, `groesse` in Bytes |
@@ -381,7 +398,7 @@ Ereignisse: `freigabe.neu {art,stand}` (Mac, nach `freigabe.frage`), `kontakte.n
 
 **Claude-Konto in den Apps.** Ein eigener, offener Vorgang von Claude Code (`Konnektoren.swift`, `Konnektoren.cs`) lädt die Konnektoren des angemeldeten Claude-Kontos und führt genau den einen Aufruf aus, den die Seite nennt; das Gespräch läuft weiter ohne fremde Dienste. Welche Werkzeuge es gibt und was davon verändert, steht dreimal gleich: in den beiden Dateien und in `LISTE` in `17-zkonto.js`; `test/konto.js liste` vergleicht. Ein neues Werkzeug gehört in alle drei. Eingaben, die nicht jeder Dienst gleich nennt, stehen in `FORM`. Auf der Seite: `dienst(server, werkzeug, eingabe)` wie im Artefakt, `dienstGeht(server)` statt `mcp?`. Für die Einrichtung: `CLAUDEKONTO.stand()`, `.verbinde(GM)`, `.anmelden()`, `.holen()`, `.lade(true)`, dazu `kontakteErlauben()`, `kontaktSatz()` und `gmailImMac()`. Kontakte des Geräts liefert `alleKontakte()`; `kontakte.items` sind nur die eigenen, und Gerätekontakte wandern nie dorthin. Einen Zustand „nur ausgewählte Kontakte“ kennt macOS nicht.
 
-**Unterschiede auf dem PC** (`art:'windows'`, Quelltext in `nativ/Windows`). „(Mac)“ in der Tabelle heißt: nicht im Browser; alles davon außer `nachricht.lesen` und `telefon.auflegen` gibt es auch auf dem PC. Nicht angeboten, weil Windows es nicht hergibt oder es noch nicht gebaut ist: `kalender.eintragen`, `kalender.aendern`, `kalender.loeschen` (gelesen wird über die private Adresse), `kontakte.suchen`, `nachricht.lesen`, `telefon.auflegen`, `kurzbefehl.starten`, `ort.lesen`, `papier.lesen` (PDF liest die Seite selbst) und `ohr.paket`. `telefon.anrufen` antwortet immer `tippen`, der Smartphone-Link will eine Bestätigung. `nachricht.senden` kennt nur `whatsapp`. Zusätzlich: `kalender.stand`, `kalender.verbinden`, `kalender.trennen`, `mail.stand`, `mail.verbinden`, `mail.trennen` (Outlook-Postfächer gehen nicht, Microsoft verlangt eine eigene Anmeldung), `takt.warte {ms}`, `ton.programme`, `ton.regle`, `fenster.zieh`, `steuern.erlauben`.
+**Unterschiede auf dem PC** (`art:'windows'`, Quelltext in `nativ/Windows`). „(Mac)“ in der Tabelle heißt: nicht im Browser; alles davon außer `nachricht.lesen` und `telefon.auflegen` gibt es auch auf dem PC. Nicht angeboten, weil Windows es nicht hergibt oder es noch nicht gebaut ist: `kalender.eintragen`, `kalender.aendern`, `kalender.loeschen` (gelesen wird über die private Adresse), `kontakte.suchen`, `nachricht.lesen`, `telefon.auflegen`, `kurzbefehl.starten`, `papier.lesen` (PDF liest die Seite selbst) und `ohr.paket`. `telefon.anrufen` antwortet immer `tippen`, der Smartphone-Link will eine Bestätigung. `nachricht.senden` kennt nur `whatsapp`. Zusätzlich: `kalender.stand`, `kalender.verbinden`, `kalender.trennen`, `mail.stand`, `mail.verbinden`, `mail.trennen` (Outlook-Postfächer gehen nicht, Microsoft verlangt eine eigene Anmeldung), `takt.warte {ms}`, `ton.programme`, `ton.regle`, `fenster.zieh`, `steuern.erlauben`.
 
 In der Seite sagt `RECHNER` „PC“ oder „Mac“, und `WIN` ist auf dem PC wahr. Neue Texte, die Menüleiste, Dock, Kurzbefehle, FaceTime oder SMS nennen, brauchen deshalb eine zweite Fassung; `test/pc.js` sucht danach und liest die Liste der Aufrufe aus dem Quelltext der App.
 

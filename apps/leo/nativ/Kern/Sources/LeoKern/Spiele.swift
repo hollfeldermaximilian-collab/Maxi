@@ -122,7 +122,7 @@ public enum Spielfund {
             guard let d = try? Data(contentsOf: u.appendingPathComponent("Contents/Info.plist")), let p = (try? PropertyListSerialization.propertyList(from: d, format: nil)) as? [String: Any], let k = p["CFBundleIdentifier"] as? String else { return nil }
             let selbst = eigene.contains(k), art = p["LSApplicationCategoryType"] as? String ?? ""
             guard selbst || art == "public.app-category.games" || art.hasPrefix("public.app-category.") && art.hasSuffix("-games") else { return nil }
-            return Spiel(id: "app:" + k, name: u.deletingPathExtension().lastPathComponent, quelle: selbst ? "Von dir" : "Programme", start: .programm(u), ordner: u.path)
+            return Spiel(id: "app:" + k, name: u.deletingPathExtension().lastPathComponent, quelle: selbst ? "Von Ihnen" : "Programme", start: .programm(u), ordner: u.path)
         })
     }
 

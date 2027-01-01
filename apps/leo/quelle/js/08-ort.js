@@ -33,9 +33,19 @@ function ortAus(t){const w=String(t||'').replace(/\s+/g,' ').trim().replace(/\bL
  if(w.length<9&&/wetter|temperatur|vorhersage/i.test(t))for(let i=0;i<w.length;i++){if(ORTVOR.test(w[i])||ORTDER.test(w[i]))continue;const o=ortLies(w,i,false);if(o&&(i||/wetter\S*$/i.test(t)||ortBekannt(ortW(w[i]))))return o}
  return null}
 
-/* ---- Wo der Nutzer gerade ist ---- In der App sagt es das Gerät (wetterHier). Sonst gilt, was er selbst gesagt hat, drei Tage lang oder bis zum genannten Tag, danach der Wohnort. */
-const hierGesagt=()=>{const h=E.hier;return h?.ort&&(!E.ort||Date.now()<(h.bis||h.zeit+2592e5))?h:null},hierName=()=>hierGesagt()?.ort||E.ort||'',
- hierOrt=()=>{const g=hierGesagt();return g?{...ortFest(g.ort),art:'gesagt',zeit:g.zeit}:E.ort?{...ortFest(E.ort),art:'wohnort'}:null},
+/* ---- Wo der Nutzer gerade ist ---- In der App sagt es das Gerät, laufend: beim Öffnen, alle zehn Minuten und sobald es sich bewegt (ort.neu). Gemerkt wird das nur auf diesem Gerät.
+   Hat er selbst einen Ort genannt, gilt der, bis das Gerät danach woanders ist, höchstens drei Tage oder bis zum genannten Tag. Zuletzt zählt der Wohnort. */
+let geraetOrt=lies('geraetort',null),ortRecht='';
+const ortGeraet=()=>geraetOrt?.ort&&Date.now()-geraetOrt.zeit<1296e5?geraetOrt:null,hierGeraet=()=>{const d=ortGeraet(),g=hierGesagt();return d&&(!g||d.seit>g.zeit)?d:null};
+/* kennt das Gerät keinen Ortsnamen (PC), steht die nächste größere Stadt dafür, und das wird auch so gesagt */
+let stadtL=null;const stadtNahe=(b,l)=>{try{stadtL??=JSON.parse($('kartendaten').textContent).o.split(';').map(z=>z.split('|')).map(z=>[z[0],+z[1],+z[2]])}catch{stadtL=[]}let n=null,w=35;for(const[o,x,y]of stadtL){if(Math.abs(x-b)>.4)continue;const k=Math.hypot(x-b,(y-l)*Math.cos(b*Math.PI/180))*111.2;if(k<w){w=k;n=o}}return n};
+function ortNimm(d){const b=+d?.breite,l=+d?.laenge;if(!d||!isFinite(b)||!isFinite(l))return null;const ort=d.ort?ortsName(d.ort):stadtNahe(b,l);if(!ort)return null;const alt=geraetOrt,gleich=alt?.ort===ort,neu={ort,breite:b,laenge:l,zeit:Date.now(),seit:gleich?alt.seit:Date.now(),...(d.ort?{}:{nahe:1})};geraetOrt=neu;leg('geraetort',neu);if(!gleich)zeigAlles();return neu}
+async function ortHolen(frisch){if(!kannHuelle('ort.lesen'))return null;const d=ortGeraet();if(!frisch&&d&&Date.now()-d.zeit<6e5)return d;if(kannHuelle('freigabe.stand')){ortRecht=(await huelle.tu('freigabe.stand').catch(()=>({})))?.standort||'';if(ortRecht&&ortRecht!=='erlaubt')return null}return ortNimm(await huelle.tu('ort.lesen').catch(()=>null))}
+/* lässt sich der Ort ohne Frage herausfinden? */
+const ortErmittelbar=()=>kannHuelle('ort.lesen')&&ortRecht!=='abgelehnt'&&ortRecht!=='offen';
+beimStart(()=>{if(!kannHuelle('ort.lesen'))return;huelle.an('ort.neu',d=>ortNimm(d));const hol=()=>{if(document.visibilityState!=='hidden')ortHolen()};setTimeout(hol,1500);setInterval(hol,6e5);document.addEventListener('visibilitychange',hol)});
+const hierGesagt=()=>{const h=E.hier;return h?.ort&&(!E.ort||Date.now()<(h.bis||h.zeit+2592e5))?h:null},hierName=()=>hierGeraet()?.ort||hierGesagt()?.ort||E.ort||'',
+ hierOrt=()=>{const d=hierGeraet(),g=hierGesagt();return d?{...ortFest(d.ort),lage:[d.breite,d.laenge],art:'geraet',zeit:d.zeit}:g?{...ortFest(g.ort),art:'gesagt',zeit:g.zeit}:E.ort?{...ortFest(E.ort),art:'wohnort'}:null},
  hierSetzen=(ort,bis)=>{E.hier=ort?{ort,zeit:Date.now(),...(bis?{bis}:{})}:null;sichere()},
  /* „von gestern“, „vom 3. Mai“; heute bleibt es unerwähnt */
  hierSeit=zeit=>{const n=Math.round((tagNull()-tagNull(new Date(zeit)))/864e5);return n<1?'':n===1?'von gestern':'vom '+new Date(zeit).toLocaleDateString('de-DE',{day:'numeric',month:'long'})},
@@ -48,6 +58,16 @@ const hierNehmen=x=>{const s=x.replace(/^(?:(?:ich bin|ich wohne|ich lebe|gerade
 async function standortAngebot(dann){if(!kannHuelle('freigabe.stand')||lies('standortfrage',0))return'';const s=(await huelle.tu('freigabe.stand').catch(()=>null))?.standort;if(s!=='offen'&&s!=='abgelehnt')return'';leg('standortfrage',1);
  if(s==='abgelehnt')return`Wo ${ds('Sie gerade sind, darf ich nicht sehen. In den Einstellungen Ihres','du gerade bist, darf ich nicht sehen. In den Einstellungen deines')} Geräts lässt sich das ändern.`;
  return fragJa(ds('Soll ich künftig Ihren Standort dafür nehmen?','Soll ich künftig deinen Standort dafür nehmen?'),async()=>{const r=await huelle.tu('freigabe.frage',{art:'standort'}).catch(()=>null);return r?.stand==='erlaubt'?dann():'Der Standort ist nicht freigegeben. Es bleibt bei dem Ort, den ich kenne.'},'Gut, dann bleibt es bei dem Ort, den ich kenne.')}
-async function woBinIch(){if(kannHuelle('ort.lesen')){const o=await huelle.tu('ort.lesen').catch(()=>null);if(o?.ort)return`${ds('Sie sind','Du bist')} in ${ortsName(o.ort)}, auf etwa einen Kilometer genau.`}
- const g=hierGesagt();if(g)return`In ${g.ort}, nach ${ds('Ihren','deinen')} Worten ${hierSeit(g.zeit)||'von heute'}. Selbst sehe ich den Standort hier nicht.`;
+/* Google Maps geht im Browser auf: „Wo bin ich?“, „Zeig mir das auf Google Maps“, „Route nach …“ */
+const MAPS=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q),mapsAuf=(q,satz)=>{const u=MAPS(q);if(kannHuelle('adresse.oeffnen')){huelle.tu('adresse.oeffnen',{url:u}).catch(()=>toast('Google Maps ließ sich nicht öffnen.'));notiere('Google Maps','Geöffnet','übergeben, nicht bestätigt');return`${satz} Google Maps zeigt es ${ds('Ihnen','dir')} im Browser.`}tat({text:'Auf Google Maps ansehen',zeichen:'weg',href:u,nach:()=>notiere('Google Maps','Geöffnet','übergeben, nicht bestätigt')});return satz};
+/* Wovon gerade die Rede ist, als Suchwort für die Karte: das Gezeigte, sonst der zuletzt genannte Ort */
+const mapsThema=()=>{const j=HOLO.jetzt,k=offeneKarte(),d=j?.daten||{};if(j?.form==='ding'&&d.name)return gross(d.name);if(k)return k.daten?.ort||karteLand(k)?.name||k.daten?.name||'';for(const z of zuege.slice(-6).reverse()){if(z.role!=='user'||typeof z.content!=='string')continue;const g=z.content.replace(/[.!?]+$/,'').match(MAPSATZ),s=g&&(g[1]||g[2]||'');if(s&&!MAPSDAS.test(s))return gross(s.replace(MAPSART,''));const o=!g&&ortAus(z.content);if(o)return o.ort||o.name}return''};
+const MAPSDAS=/^(?:(?:mir|uns|bitte|mal)\s+)*(?:das|dies|es|ihn|sie|den|die|da|dort)(?: (?:hier|da|dort|ort|stelle|gebäude|stadt|land))?$/i,MAPSART=/^(?:(?:mir|uns|bitte|mal) )*(?:(?:den|die|das|der|dem|einen?|ein) )?/i,MAPSATZ=/^(?:(?:bitte|kannst du|könntest du|können sie|könnten sie|leo) )*(?:zeige?n?|öffne?n?|such\w*|mach\w*|finde?n?)\s+(?:(.*?)\s+)?(?:(?:auf|in|bei|mit|über) )?google[ -]?maps(?: (?:an|auf|zeigen|öffnen|suchen|anzeigen|bitte))*$|^wo (?:ist|liegt) (.+?) (?:auf|in|bei) google[ -]?maps$/i;
+function mapsWunsch(x){const w=x.replace(/^(?:bitte|mal|mir|uns)\s+/gi,'').trim();
+ if(/^(?:mich|uns|meinen? (?:aktuellen |jetzigen )?standort|wo ich (?:gerade |jetzt )?bin)$/i.test(w))return woBinIch();
+ const r=w.match(/^(?:(?:den|die|eine?n?) )?(?:route|weg|strecke)(?: von hier)? (?:nach|zu[mr]?|in die|ins) (.+)$/i);if(r)return oeffne('route',/^hause$/i.test(r[1])?adresse()||E.ort||r[1]:r[1]);
+ if(!w)return oeffne('karten');const q=MAPSDAS.test(w)?mapsThema():gross(w.replace(MAPSART,''));
+ return q?mapsAuf(q,`${q}.`):fragText(ds('Welchen Ort soll ich Ihnen zeigen?','Welchen Ort soll ich dir zeigen?'),t=>mapsWunsch(t.match(MAPSATZ)?.slice(1).find(Boolean)||t))}
+async function woBinIch(){let d=await ortHolen(true);/* noch nie gefragt worden: jetzt, wo er es wissen will */if(!d&&ortRecht==='offen'&&kannHuelle('freigabe.frage')&&(await huelle.tu('freigabe.frage',{art:'standort'}).catch(()=>null))?.stand==='erlaubt')d=await ortHolen(true);d??=hierGeraet();if(d)return mapsAuf(`${d.breite},${d.laenge}`,d.nahe?`${ds('Sie sind','Du bist')} in der Nähe von ${d.ort}.`:`${ds('Sie sind','Du bist')} in ${d.ort}, auf etwa einen Kilometer genau.`);
+ const g=hierGesagt();if(g)return mapsAuf(g.ort,`In ${g.ort}, nach ${ds('Ihren','deinen')} Worten ${hierSeit(g.zeit)||'von heute'}. Selbst sehe ich den Standort hier nicht.`);
  return ortFragen(()=>`Gemerkt, ${ds('Sie sind','du bist')} in ${hierName()}.`,`${ds('Ihren','Deinen')} Standort sehe ich hier nicht${E.ort?`, nur ${ds('Ihren','deinen')} Wohnort ${E.ort}`:''}. `)}

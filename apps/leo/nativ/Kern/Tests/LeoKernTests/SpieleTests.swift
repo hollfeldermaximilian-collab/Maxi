@@ -68,7 +68,7 @@ struct SpieleTests {
         try lege("P/Kaputt.app/Contents/Info.plist", "nein")
         let l = Spielfund.programme([o.appendingPathComponent("P")], eigene: ["probe.malbuch"])
         #expect(l.map(\.name).sorted() == ["Abenteuer", "Kartenhaus", "Malbuch"])
-        #expect(l.first { $0.name == "Malbuch" }?.quelle == "Von dir")
+        #expect(l.first { $0.name == "Malbuch" }?.quelle == "Von Ihnen")
     }
 
     @Test func ordnung() {

@@ -43,7 +43,7 @@ Das ist je Fassung einmal nötig. Auch nach Mikrofon, Bildschirm und Bedienungsh
 ## Mac einrichten
 
 1. `nativ/fertig/Leo.app` in den Ordner Programme ziehen und öffnen. Von dort startet L.E.O. mit dem Mac; abschalten lässt sich das in der Menüleiste.
-2. L.E.O. fragt nach dem Mikrofon, womit es denken soll und nach einem Lied zum Hochfahren. Jede Frage lässt sich überspringen. Kalender, Kontakte und Mitteilungen kommen erst dran, wenn sie gebraucht werden, oder in den Einstellungen unter „Weitere Erlaubnisse“.
+2. Der Start hat vier Schritte: Über Sie (Name, Alter, Standort, Land), Ihr Alltag, Denken und Dienste (Claude, Kalender, Kontakte), Mitarbeiten (Mikrofon, Bildschirmaufnahme, Bedienungshilfen, Mitteilungen). Die ersten beiden sind Pflicht, der Rest geht auch später unter „Verbindungen und Erlaubnisse“.
 3. Zum Denken nimmt L.E.O. das Claude Code, das auf dem Mac angemeldet ist, oder einen eigenen API-Schlüssel. Der Schlüssel liegt im Schlüsselbund.
 4. Den Bildschirm sieht L.E.O. nur auf Befehl. macOS fragt beim ersten Mal nach der Bildschirmaufnahme.
 5. Fenster anordnen und den Bildschirm bedienen brauchen die Bedienungshilfen, Dateien ordnen den Zugriff auf Schreibtisch, Dokumente oder Downloads. Beides fragt macOS beim ersten Befehl.
@@ -69,7 +69,7 @@ Das ist je Fassung einmal nötig. Auch nach Mikrofon, Bildschirm und Bedienungsh
 
 **Anrufen** geht über FaceTime oder, mit einem iPhone als Leitung, über das Telefonnetz. Dafür muss das iPhone Anrufe auf anderen Geräten erlauben. Den letzten Klick auf „Anrufen“ macht L.E.O. nur mit den Bedienungshilfen, bei Notrufen nie.
 
-**Auftaktlied:** L.E.O. behält die ersten 20 Sekunden der gewählten Datei als eigene Kopie auf dem Gerät. Ohne Lied fährt L.E.O. still hoch.
+**Auftaktlied:** Immer dasselbe Lied. L.E.O. sucht es in der Musik auf dem Mac und behält die ersten 20 Sekunden als eigene Kopie auf dem Gerät. Ist es nicht da, fährt L.E.O. still hoch.
 
 ## Hören
 

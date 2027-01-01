@@ -116,7 +116,7 @@ public sealed class SpieleProben : IDisposable
         ];
         var l = Spielfund.Startmenue(m, [@"D:\Pixelritter\bin\spiel.exe", @"C:\Program Files\Anderes\a.exe", @"C:\Windows\System32\mspaint.exe"], ["Mb"]);
         Assert.Equal(["Malbuch", "Minecraft Launcher", "Pixelritter", "VALORANT"], l.Select(s => s.Name).Order());
-        Assert.Equal("Von dir", l.Single(s => s.Name == "Malbuch").Quelle);
+        Assert.Equal("Von Ihnen", l.Single(s => s.Name == "Malbuch").Quelle);
         Assert.Equal(@"D:\Pixelritter", l.Single(s => s.Name == "Pixelritter").Ordner);
     }
 

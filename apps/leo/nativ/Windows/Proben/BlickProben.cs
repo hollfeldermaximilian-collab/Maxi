@@ -31,7 +31,7 @@ public sealed class BlickProben : IDisposable
         Assert.True(Blickschutz.Merke("Word", true));
         Assert.False(Blickschutz.Merke("Leo", true));
         Assert.Equal(["whats app", "Word"], Blickschutz.Eigene);
-        Assert.Equal("„WhatsApp“ hast du für mich gesperrt.", Steuern.Gesperrt("whatsapp.root", "WhatsApp"));
+        Assert.Equal("„WhatsApp“ haben Sie für mich gesperrt.", Steuern.Gesperrt("whatsapp.root", "WhatsApp"));
         Assert.True(Steuern.Unsichtbar("winword", "Microsoft Word"));
         Assert.NotNull(Blickschutz.Grund("winword", "Microsoft Word", "Brief.docx"));
         Assert.Null(Steuern.Gesperrt("wordpad", "WordPad"));

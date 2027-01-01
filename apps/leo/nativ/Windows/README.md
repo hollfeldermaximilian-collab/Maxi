@@ -12,7 +12,7 @@ Die Testversion ist nicht unterschrieben. Windows warnt deshalb einmal je Fassun
 2. `Leo-auspacken.exe` doppelklicken. Windows meldet „Der Computer wurde durch Windows geschützt“: „Weitere Informationen“, dann „Trotzdem ausführen“. Fehlt der Knopf: Rechtsklick auf die Datei, „Eigenschaften“, „Zulassen“ anhaken, OK.
 3. „Extract“ anklicken und das Kennwort eingeben.
 4. Im neuen Ordner „Leo“ die Datei `Leo.exe` starten und auf „Einrichten“ klicken. Administratorrechte braucht es nicht.
-5. L.E.O. fragt nach dem Mikrofon, womit es denken soll und nach einem Lied zum Hochfahren. Alles lässt sich überspringen.
+5. Der Start hat vier Schritte: Über Sie (Name, Alter, Standort, Land), Ihr Alltag, Denken und Dienste (Claude, Kalender), Mitarbeiten (Mikrofon, Mitteilungen). Die ersten beiden sind Pflicht, der Rest geht auch später unter „Verbindungen und Erlaubnisse“.
 
 L.E.O. liegt danach unter `%LOCALAPPDATA%\Programs\Leo`, seine Daten unter `%LOCALAPPDATA%\Leo`. Entfernen: Einstellungen, „Installierte Apps“, L.E.O. Dabei fragt es, ob auch die Daten weg sollen.
 
@@ -29,7 +29,7 @@ Bei „Smart App Control“ (Windows 11, neu aufgesetzte Rechner) sperrt Windows
 - **Auslastung:** „Wie ausgelastet ist mein PC?“, „Was braucht am meisten Leistung?“, „Wie viel Arbeitsspeicher ist frei?“
 - **Startet der PC,** wird nach der Anmeldung jeder Bildschirm schwarz, und L.E.O. fährt darin hoch. Danach gleitet das Bild weg, und er steht im großen Fenster. Windows startet Programme nach der Anmeldung mit etwas Abstand, so lange ist der Schreibtisch zu sehen. Esc oder ein Klick überspringt; hängt etwas, verschwindet es nach wenigen Sekunden von selbst. „Startbild aus“ schaltet es ab.
 - **Lebendiger Hintergrund:** Hinter den Symbolen läuft auf dem linken Bildschirm L.E.O. selbst, auf jedem weiteren ein eigenes Motiv. Beim Start hat jeder Bildschirm seine eigene Animation, alle im Takt des Lieds. Links und rechts stehen je mindestens vier Anzeigen: Uhr, Wetter, Termine, Aufgaben, Speicher, Grafik, Netz und mehr. Der zweite Bildschirm zeigt die Musik mit Cover, laufender Minute und Knöpfen, dazu Prozessor, Kerne und Programme. Er kommt nach der Anmeldung als Erstes. Es gibt fünf (Hologramm, Seide, Erde, Gebirge, Glas), der Hauptbildschirm behält das Hologramm, ein Lichtstrom läuft über alle durch. Die Knöpfe der Musik sind anklickbar, wo weder Fenster noch Symbol darüberliegt. Umstellen: „Musik auf Bildschirm zwei“, „Zeig den Prozessor auf dem Hauptbildschirm“, „Tausch die Bildschirme“, „Nimm den Mond vom Hintergrund“, „Anzeigen aus“. Wechseln und ausschalten: Einstellungen, „Wechsle den Hintergrund“, „Hintergrund aus“ oder Infobereich. Ihr eigenes Hintergrundbild ändert L.E.O. nicht, es ist gleich wieder zu sehen, auch wenn Sie L.E.O. beenden. Unter einem Vollbild, bei gesperrtem PC und im Stromsparmodus steht er still.
-- **WhatsApp:** öffnet den Chat mit fertigem Text und schickt nach Ihrem Ja ab, wenn das Bedienen erlaubt ist. Sonst drücken Sie dort selbst auf Senden. „Gesendet“ sagt L.E.O. nur, wenn es den Text im Verlauf wiederfindet.
+- **WhatsApp** (zurzeit abgeschaltet, `NACHRICHTEN_AN`): öffnet den Chat mit fertigem Text und schickt nach Ihrem Ja ab, wenn das Bedienen erlaubt ist. Sonst drücken Sie dort selbst auf Senden. „Gesendet“ sagt L.E.O. nur, wenn es den Text im Verlauf wiederfindet.
 
 ## Was auf dem PC nicht geht
 

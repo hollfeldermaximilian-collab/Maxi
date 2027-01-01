@@ -70,7 +70,7 @@ internal sealed class Bildschirm
         // Das fremde Programm malt selbst. Hängt es dabei, wartet er nicht mit.
         if (await Task.WhenAny(malt, Task.Delay(5000)) != malt) throw LeoFehler.Fehler($"{w.Name} reagiert gerade nicht.");
         using var b = await malt;
-        if (b is null || Leer(b)) throw LeoFehler.Fehler($"{w.Name} gibt kein Bild von seinem Fenster her. Sag „Schau auf meinen Bildschirm“, dann sehe ich den ganzen.");
+        if (b is null || Leer(b)) throw LeoFehler.Fehler($"{w.Name} gibt kein Bild von seinem Fenster her. Sagen Sie „Schau auf meinen Bildschirm“, dann sehe ich den ganzen.");
         // In der Zwischenzeit könnte daraus ein privates Fenster geworden sein.
         if (await Grund(Fremdes.Von(w.F)) is { } nun) return Wert.O(("programm", w.Name), ("gesperrt", nun));
         using var klein = Kleiner(b, new(r.X - ganz.L, r.Y - ganz.O, r.Width, r.Height), Kante);
@@ -102,7 +102,7 @@ internal sealed class Bildschirm
     }
     /// <summary>Was auf dem letzten Foto abgedeckt wurde.</summary>
     private IReadOnlyList<string> abgedeckt = [];
-    public void Erbitte() => freigaben.Erbitte("bildschirm", "Darf ich deinen Bildschirm sehen?", "Nur wenn du es sagst, sehe ich einmal hin. Solange leuchtet ein blauer Rahmen. Das Bild geht mit deiner Frage an den Dienst, der für mich denkt, und wird nicht gespeichert. Programme für Passwörter und Banking decke ich darauf ab.");
+    public void Erbitte() => freigaben.Erbitte("bildschirm", "Darf ich Ihren Bildschirm sehen?", "Nur wenn Sie es sagen, sehe ich einmal hin. Solange leuchtet ein blauer Rahmen. Das Bild geht mit Ihrer Frage an den Dienst, der für mich denkt, und wird nicht gespeichert. Programme für Passwörter und Banking decke ich darauf ab.");
 
     private static Wert Vorne() { var v = Fremdes.Vorn(); return Wert.O(("programm", v?.Name ?? ""), ("titel", v?.Titel ?? "")); }
     /// <summary>Der Bildschirm, auf dem gearbeitet wird: der mit dem vorderen Fenster, sonst der mit dem Mauszeiger.</summary>

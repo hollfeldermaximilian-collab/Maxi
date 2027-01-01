@@ -13,8 +13,9 @@ Diese App ist nicht unterschrieben. Windows warnt deshalb beim ersten Mal. So ri
 
 Danach steht „Leo“ im Startmenü, und die ZIP-Datei und die ausgepackten Ordner können weg.
 
-Beim ersten Start stellt L.E.O. ein paar kurze Fragen: Start mit dem PC, Mikrofon, womit es denken soll (Claude Code oder ein eigener
-API-Schlüssel). Jede lässt sich überspringen. Stimme, Gehör und „Hey Leo“ liegen bei und arbeiten auf dem PC.
+Beim ersten Start führt L.E.O. durch vier kurze Schritte: etwas über dich (Name, Alter, Standort, Land), dein Alltag und deine Interessen,
+womit es denken soll (Claude anmelden, Kalender, Kontakte) und was es am PC darf (Mikrofon, Bildschirm, Maus und Tastatur). Zurück geht
+jederzeit, ändern kannst du alles später in den Einstellungen. Stimme, Gehör und „Hey Leo“ liegen bei und arbeiten auf dem PC.
 L.E.O. lädt nichts von selbst nach.
 
 Zum Hochfahren spielt L.E.O. immer „Back in Black“. Die Datei sucht es selbst auf dem PC, im Zweifel in den Ordner „Musik“ legen.

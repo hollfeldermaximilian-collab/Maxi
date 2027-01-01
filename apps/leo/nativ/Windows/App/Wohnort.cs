@@ -22,8 +22,8 @@ internal static class Wohnort
         if (AmPlatz) { Trage(); return false; }
         var neu = File.Exists(Ziel);
         if (!Dialoge.Frage(neu ? "L.E.O. aktualisieren" : "L.E.O. einrichten", neu
-                ? "Ich ersetze die bisherige Fassung durch diese. Deine Einstellungen und alles, was ich mir gemerkt habe, bleiben."
-                : "Darf ich mich in deinem Benutzerordner einrichten? Dann stehe ich im Startmenü und kann mit dem PC starten. Administratorrechte brauche ich dafür nicht, und du kannst mich jederzeit unter „Installierte Apps“ entfernen.",
+                ? "Ich ersetze die bisherige Fassung durch diese. Ihre Einstellungen und alles, was ich mir gemerkt habe, bleiben."
+                : "Darf ich mich in Ihrem Benutzerordner einrichten? Dann stehe ich im Startmenü und kann mit dem PC starten. Administratorrechte brauche ich dafür nicht, und Sie können mich jederzeit unter „Installierte Apps“ entfernen.",
                 neu ? "Aktualisieren" : "Einrichten", "Nur öffnen")) return false;
         try
         {

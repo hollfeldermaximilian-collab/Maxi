@@ -7,8 +7,14 @@ import LeoKern
 public final class Kalenderdienst {
     nonisolated(unsafe) private let lager = EKEventStore()
     private let leser = DispatchQueue(label: "ion.kalender", qos: .userInitiated)
+    private var gemeldet = Date.distantPast
+    private var wartet = false
 
     public init(_ h: Huelle) {
+        // Ändert sich im Kalender etwas, ob am Mac oder auf dem iPhone, sieht die Seite gleich wieder hin.
+        NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: lager, queue: .main) { [weak self, weak h] _ in
+            MainActor.assumeIsolated { if let self, let h { self.melde(h) } }
+        }
         h.biete("kalender.lesen") { [self] a in
             try await darf(fragen: false)
             // Der Kalender im Netz kommt sonst nur im Takt des Systems nach.
@@ -47,6 +53,20 @@ public final class Kalenderdienst {
         }
     }
 
+    /// Das System meldet sich oft mehrmals hintereinander. Gesagt wird es einmal, höchstens alle fünf Sekunden.
+    private func melde(_ h: Huelle) {
+        guard !wartet, Self.stand() == "erlaubt" else { return }
+        wartet = true
+        let bald = max(1, 5 - Date().timeIntervalSince(gemeldet))
+        Task { [weak self, weak h] in
+            try? await Task.sleep(for: .seconds(bald))
+            guard let self, let h else { return }
+            self.wartet = false
+            self.gemeldet = Date()
+            h.melde("kalender.neu")
+        }
+    }
+
     // MARK: Erlaubnis
 
     public static func stand() -> String {
@@ -69,7 +89,7 @@ public final class Kalenderdienst {
     private func darf(fragen: Bool) async throws {
         // Gefragt wird nur, wenn der Nutzer gerade etwas eintragen will, nie beim stillen Nachsehen.
         if fragen { _ = await frage() }
-        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { throw LeoFehler.nichtErlaubt("Ich darf deinen Kalender noch nicht lesen.") }
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { throw LeoFehler.nichtErlaubt("Ich darf Ihren Kalender noch nicht lesen.") }
     }
 
     // MARK: Lesen
@@ -126,7 +146,7 @@ public final class Kalenderdienst {
         if tage != 0, let r = e.recurrenceRules?.first {
             let feste = [r.daysOfTheMonth, r.daysOfTheYear, r.weeksOfTheYear, r.setPositions].contains { $0?.isEmpty == false }
             let wochentage = r.daysOfTheWeek ?? []
-            guard !feste, wochentage.isEmpty || (r.frequency == .weekly && wochentage.count == 1) else { throw LeoFehler.fehler("Diese Serie folgt einer Regel mit mehreren oder festen Tagen. Die Uhrzeit kann ich ändern, den Tag musst du im Kalender selbst umstellen.") }
+            guard !feste, wochentage.isEmpty || (r.frequency == .weekly && wochentage.count == 1) else { throw LeoFehler.fehler("Diese Serie folgt einer Regel mit mehreren oder festen Tagen. Die Uhrzeit kann ich ändern, den Tag müssen Sie im Kalender selbst umstellen.") }
             if let t = wochentage.first, let neu = EKWeekday(rawValue: ((t.dayOfTheWeek.rawValue - 1 + tage) % 7 + 7) % 7 + 1) {
                 e.recurrenceRules = [EKRecurrenceRule(recurrenceWith: .weekly, interval: r.interval, daysOfTheWeek: [EKRecurrenceDayOfWeek(neu)], daysOfTheMonth: nil, monthsOfTheYear: r.monthsOfTheYear, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: r.recurrenceEnd)]
             }

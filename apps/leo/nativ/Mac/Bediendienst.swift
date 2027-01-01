@@ -188,7 +188,7 @@ final class Bediendienst {
         } else {
             let l = try await Self.abseits { Ordnerwahl.finde(gesagt, zuhause: zuhause) }
             guard let o = l.first else { throw LeoFehler.nichtDa("Den Ordner „\(gesagt)“ finde ich nicht.") }
-            guard l.count == 1 else { throw LeoFehler.nichtDa("„\(gesagt)“ gibt es mehrmals, in \(l.prefix(4).map { "„" + (($0 as NSString).deletingLastPathComponent as NSString).lastPathComponent + "“" }.joined(separator: " und in ")). Sag mir bitte den genauen Ort.") }
+            guard l.count == 1 else { throw LeoFehler.nichtDa("„\(gesagt)“ gibt es mehrmals, in \(l.prefix(4).map { "„" + (($0 as NSString).deletingLastPathComponent as NSString).lastPathComponent + "“" }.joined(separator: " und in ")). Sagen Sie mir bitte den genauen Ort.") }
             return URL(filePath: o, directoryHint: .isDirectory)
         }
     }
@@ -196,7 +196,7 @@ final class Bediendienst {
     static func ziel(_ gesagt: String, zuhause: String) async throws -> String {
         let o = try await ort(gesagt, zuhause: zuhause).standardizedFileURL.path(percentEncoded: false)
         let p = o.hasSuffix("/") ? String(o.dropLast()) : o
-        guard Ordnerwahl.erlaubt(p, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Dorthin lege ich nichts, nur in deine eigenen Ordner.") }
+        guard Ordnerwahl.erlaubt(p, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Dorthin lege ich nichts, nur in Ihre eigenen Ordner.") }
         return p
     }
     private func vorschau(_ a: Wert) async throws -> Wert {
@@ -208,7 +208,7 @@ final class Bediendienst {
             for q in pfade {
                 var ordner: ObjCBool = false
                 guard FileManager.default.fileExists(atPath: q, isDirectory: &ordner) else { throw LeoFehler.nichtDa("Diese Datei gibt es nicht mehr.") }
-                guard !ordner.boolValue, Ordnerwahl.erlaubt(q, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("In den Papierkorb lege ich nur einzelne Dateien aus deinen eigenen Ordnern.") }
+                guard !ordner.boolValue, Ordnerwahl.erlaubt(q, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("In den Papierkorb lege ich nur einzelne Dateien aus Ihren eigenen Ordnern.") }
             }
             guard let erste = pfade.first else { throw LeoFehler.fehler("Es fehlt: welche Datei.") }
             p = Plan(ordner: (erste as NSString).deletingLastPathComponent, zuege: pfade.map { Ordnen.Zug(von: $0, nach: "") }, papierkorb: true)
@@ -219,7 +219,7 @@ final class Bediendienst {
             for q in pfade {
                 var ordner: ObjCBool = false
                 guard FileManager.default.fileExists(atPath: q, isDirectory: &ordner) else { throw LeoFehler.nichtDa("„\((q as NSString).lastPathComponent)“ gibt es nicht mehr.") }
-                guard !ordner.boolValue, Ordnerwahl.erlaubt(q, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Das mache ich nur mit einzelnen Dateien aus deinen eigenen Ordnern.") }
+                guard !ordner.boolValue, Ordnerwahl.erlaubt(q, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Das mache ich nur mit einzelnen Dateien aus Ihren eigenen Ordnern.") }
             }
             guard !pfade.isEmpty else { throw LeoFehler.fehler("Es fehlt: welche Datei.") }
             if let stamm = a.feld("stamm") {
@@ -234,7 +234,7 @@ final class Bediendienst {
             let q = URL(filePath: (roh as NSString).expandingTildeInPath).standardizedFileURL.path(percentEncoded: false)
             var istOrdner: ObjCBool = false
             guard FileManager.default.fileExists(atPath: q, isDirectory: &istOrdner) else { throw LeoFehler.nichtDa("Diese Datei gibt es nicht mehr.") }
-            guard !istOrdner.boolValue, Ordnerwahl.erlaubt(q, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Das mache ich nur mit einzelnen Dateien aus deinen eigenen Ordnern.") }
+            guard !istOrdner.boolValue, Ordnerwahl.erlaubt(q, zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Das mache ich nur mit einzelnen Dateien aus Ihren eigenen Ordnern.") }
             let da: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
             if let neu = a.feld("name") {
                 p = try Ordnen.umbenenne(q, in: neu, da: da)
@@ -246,7 +246,7 @@ final class Bediendienst {
         } else {
             let gesagt = try a.pflicht("ordner", "welcher Ordner"), nach = Ordnen.Nach(rawValue: a.feld("nach") ?? "art") ?? .art
             let ort = try await Self.ort(gesagt, zuhause: zuhause)
-            guard Ordnerwahl.erlaubt(ort.path(percentEncoded: false), zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Dort räume ich nicht auf, nur in deinen eigenen Ordnern.") }
+            guard Ordnerwahl.erlaubt(ort.path(percentEncoded: false), zuhause: zuhause) else { throw LeoFehler.nichtErlaubt("Dort räume ich nicht auf, nur in Ihren eigenen Ordnern.") }
             let t = tagebuch
             if let stamm = a.feld("stamm") {
                 let art = a.feld("art").flatMap { Ordnen.gruppen.contains($0) ? $0 : nil }
@@ -284,7 +284,7 @@ extension Bedienung {
         guard !erlaubt else { return }
         Merker.setze("gefragt.bedienung", true)
         frage()
-        throw LeoFehler.nichtErlaubt("Fenster anderer Programme darf ich erst bewegen, wenn du es erlaubst: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort Leo einschalten.")
+        throw LeoFehler.nichtErlaubt("Fenster anderer Programme darf ich erst bewegen, wenn Sie es erlauben: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort Leo einschalten.")
     }
     /// Lage eines Fensters, gezählt von oben links des ersten Bildschirms.
     nonisolated static func rahmen(_ f: AXUIElement) -> CGRect? {
