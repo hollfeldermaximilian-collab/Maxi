@@ -9,7 +9,7 @@ public sealed class KonnektorenProben : IDisposable
     private static string Programm => Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "claude.exe" : "claude");
     public void Dispose() { for (var i = 0; i < 20; i++) try { Directory.Delete(ordner, true); return; } catch (IOException) { Thread.Sleep(100); } }
 
-    private Konnektoren Bau(string art = "", double geduld = 3, string? programm = null)
+    private Konnektoren Bau(string art = "", double geduld = 15, string? programm = null)
     {
         File.WriteAllText(Path.Combine(ordner, "art"), art);
         var u = new Dictionary<string, string> { ["LEO_ATTRAPPE"] = ordner, ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1" };

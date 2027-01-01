@@ -7,7 +7,7 @@ const GESPRAECH=(()=>{const{nur}=WISSNETZ.hilf;let G=null;
  const auf=o=>{G?.weg?.();return G=o},ist=o=>G===o,zu=()=>{const g=G;G=null;if(dialog?.gespraech)dialog=null;return g};
  /* der nächste Satz gehört dem Gespräch; o.streng: ganze Fragen gehören dazu, nur echte Aufträge nicht */
  function hoer(g,worum,ur){fragText('',t=>ist(g)?SCHLUSS.test(t.trim())?g.ende():g.antwort(t.trim()):null);Object.assign(dialog,{gespraech:1,auchNein:true,stopp:()=>ist(g)?g.ende():'',ur:ur||'Machen wir weiter?',worum,passt:t=>SCHLUSS.test(t)||t.split(' ').length>16||!(ANDERES.test(t)||!g.frei&&NEUEBITTE.test(t))})}
- const json=async(text,o={})=>{const r=await sample(text,{cache:false,effort:'low',...o}),z=String(r?.text||'');try{return JSON.parse(z.slice(z.indexOf('{'),z.lastIndexOf('}')+1))}catch{return null}};
+ const json=async(text,o={})=>{const r=await sample(text,{cache:false,effort:'low',...GEHIRN.mit(),...o}),z=String(r?.text||'');try{return JSON.parse(z.slice(z.indexOf('{'),z.lastIndexOf('}')+1))}catch{return null}};
  return{auf,ist,zu,hoer,json,nur,get jetzt(){return G}}})();
 
 const MEINUNGEN=(()=>{const{nur}=WISSNETZ.hilf,WER={optimist:'Optimist',kritiker:'Kritiker',praktiker:'Praktiker'},KEIN='Dafür brauche ich Claude, und das ist gerade nicht erreichbar.';let L=null;

@@ -20,10 +20,10 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
  /* Eine Anfrage bis zum Ende ihres Stroms. h sammelt Text, Suche und Quellen und führt Werkzeuge aus. */
  const einmal=(anfrage,h,signal)=>new Promise((ja,nein)=>{
   if(signal?.aborted)return nein(ABBRUCH());
-  const lauf='l'+Date.now().toString(36)+(++zaehler);let m={inhalt:[],stop:''},dort=false;
+  const lauf='l'+Date.now().toString(36)+(++zaehler);let m={inhalt:[],stop:''},dort=false,wer='';
   const weg=()=>{laeufe.delete(lauf);signal?.removeEventListener('abort',halt)},halt=()=>{weg();tu('verstand.halt',{lauf}).catch(still);nein(ABBRUCH())};
   signal?.addEventListener('abort',halt,{once:true});
-  laeufe.set(lauf,{zeig:h.zeig,ende:f=>{weg();f?nein(f):ja({...m,dort})},
+  laeufe.set(lauf,{zeig:h.zeig,ende:f=>{weg();f?nein(f):ja({...m,dort,wer})},
    ruf:async d=>{dort=true;const r=await h.werkzeug(d.name,d.eingabe).catch(()=>null);if(r)tu('verstand.antwort',{lauf,id:d.id,...r}).catch(still)},
    nimm:e=>{const b=m.inhalt[e.index],d=e.delta;
     if(e.type==='message_start'){m={inhalt:[],stop:'',container:e.message?.container?.id};h.luecke()}
@@ -38,7 +38,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
      if(/^(?:web_search|WebSearch)$/.test(b.name||''))h.suche(b.input?.query)}
     else if(e.type==='message_delta'){m.stop=d?.stop_reason||m.stop;m.container=d?.container?.id||m.container}
     else if(e.type==='ion_quellen')h.fund(e.quellen)}});
-  tu('verstand.senden',{lauf,anfrage}).then(r=>{dort=dort||r?.schleife==='dort'},f=>{weg();nein(f.code==='nicht_da'?fehler('',f.message):f)})});
+  tu('verstand.senden',{lauf,anfrage}).then(r=>{dort=dort||r?.schleife==='dort';wer=r?.gehirn||''},f=>{weg();nein(f.code==='nicht_da'?fehler('',f.message):f)})});
 
  /* Nachgestellte Quellenliste gehört nicht in die Stimme. Was ihr Anfang sein könnte, wartet, damit der gezeigte Text nie schrumpft. */
  const ohneListe=t=>{const k=t.search(/\n+[#*\s]*(?:sources|quellen)[*\s]*:/i);if(k>=0)return t.slice(0,k);const i=t.lastIndexOf('\n');if(i<0)return t;const z=t.slice(i).replace(/^[\s#*]+/,'').toLowerCase();return'sources:'.startsWith(z)||'quellen:'.startsWith(z)?t.slice(0,i).replace(/\s+$/,''):t};
@@ -66,15 +66,18 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
  const zurueck=l=>l.filter(b=>b&&(b.type!=='text'||b.text)).map(({kaputt,...b})=>{if(b.citations===null)delete b.citations;return b});
 
  let stand={art:'',name:'',bereit:false,hinweis:''};
- const holeStand=async()=>stand=await tu('verstand.stand').catch(()=>({art:'',name:'',bereit:false,hinweis:''}));
+ let leerUhr=0;const holeStand=async()=>{stand=await tu('verstand.stand').catch(()=>({art:'',name:'',bereit:false,hinweis:''}));/* ohne Guthaben ruht OpenAI zehn Minuten, danach ein neuer Versuch */clearTimeout(leerUhr);if(/guthaben/i.test(stand.gehirne?.openai?.hinweis||''))leerUhr=setTimeout(holeStand,605e3);return stand};
  huelle.verstand=()=>stand;
 
  async function denker(eingabe,o={}){
   const N=typeof eingabe==='string'?[{role:'user',content:eingabe}]:eingabe.map(n=>({...n})),/* Ein Verlauf beginnt immer mit der Anweisung, auch wenn danach L.E.O. als Erster sprach (Begrüßung, Bericht) */regel=o.system||(N.length>1&&N[0].role==='user'&&typeof N[0].content==='string'?N.shift().content:''),einzeln=!regel;if(N[0]?.role==='assistant')N.unshift({role:'user',content:'(L.E.O. hat sich von selbst gemeldet.)'});
   const W=o.tools||(einzeln?[]:alleWerkzeuge()),[stabil,wechselnd]=o.eigen?[regel,'']:regel?teilen(regel.replaceAll('im_netz_suchen','der Websuche')):['',''];
   if(o.images?.length){const l=N.at(-1);l.content=[...await Promise.all([...o.images].slice(0,4).map(bildTeil)),{type:'text',text:String(l.content)}]}
-  const A={stabil,wechselnd,messages:N,tools:formen(W),websuche:!einzeln&&!o.eigen||!!o.webSearch,einzeln,/* ein langer Auftrag neben dem Gespräch, mit eigenen Werkzeugen */...(o.eigen?{eigen:true}:{}),effort:o.effort||'low'},h=sammler(o,W);let stop='',pausen=0;
-  try{for(let runde=0;;runde++){const r=await einmal(A,h,o.signal);h.zeig();stop=r.stop;if(r.dort)break;if(r.container)A.container=r.container;
+  const A={stabil,wechselnd,messages:N,tools:formen(W),websuche:!einzeln&&!o.eigen||!!o.webSearch,einzeln,/* ein langer Auftrag neben dem Gespräch, mit eigenen Werkzeugen */...(o.eigen?{eigen:true}:{}),...(E.laenge==='lang'?{ausfuehrlich:true}:{}),...(o.effort==='medium'||o.modelTier==='complex'?{stufe:'stark'}:{}),effort:o.effort||'low'},h=sammler(o,W);let stop='',pausen=0;
+  /* Wer antwortet: 11-gehirne */const frage=String(o.gespraech||''),G=GEHIRN.waehle({text:frage,laenge:String(Array.isArray(N.at(-1).content)?N.at(-1).content.at(-1)?.text:N.at(-1).content).length,einzeln,eigen:o.eigen,gespraech:o.gespraech,will:o.gehirn});GEHIRN.richte(A,G,frage);if(A.gehirn==='claude')A.tools=A.tools.filter(w=>w.name!=='fachfrage');
+  try{for(let runde=0;;runde++){let r;try{r=await einmal(A,h,o.signal)}catch(e){const neu=e.code==='cancelled'||h.benutzt||h.ganz||runde?'':GEHIRN.ersatz(A,e);if(!neu)throw Object.assign(e,{gehirn:e.gehirn||A.gehirn||''});
+     /* der andere bekommt die ganze Frage, nicht die für den ersten gekürzte */GEHIRN.uebernahme(A.gehirn,neu,e.message);holeStand();Object.assign(A,{gehirn:neu,ersetzt:true,messages:N,stabil,wechselnd});runde--;continue}
+    if(!runde){if(r.wer&&A.gehirn&&r.wer!==A.gehirn&&!A.ersetzt)GEHIRN.uebernahme(A.gehirn,r.wer,GEHIRN.stand(A.gehirn)?.hinweis);if(o.gespraech||G.warum==='im Gespräch')GEHIRN.merke(r.wer||A.gehirn,G,A.ersetzt||r.wer&&A.gehirn&&r.wer!==A.gehirn)}h.zeig();stop=r.stop;if(r.dort)break;if(r.container)A.container=r.container;
     if(stop==='pause_turn'&&pausen++<5){const l=A.messages.at(-1),c=zurueck(r.inhalt);A.messages=l.role==='assistant'?[...A.messages.slice(0,-1),{role:'assistant',content:[...l.content,...c]}]:[...A.messages,{role:'assistant',content:c}];continue}
     const rufe=r.inhalt.filter(b=>b?.type==='tool_use');if(stop!=='tool_use'||!rufe.length||runde>(o.runden||11))break;
     /* nacheinander, denn zwei Werkzeuge können dieselbe Rückfrage stellen */
@@ -90,7 +93,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
  denker.json=async(e,o)=>JSON.parse((await denker(e,o)).text.replace(/^```(?:json)?\s*|\s*```$/g,''));
 
  /* Vorwärmen: Bis der Satz zu Ende gesprochen ist, steht die Leitung schon. */
- let warm=0;const waermen=()=>{if(!stand.bereit||Date.now()-warm<45e3)return;warm=Date.now();const r=versuch(()=>regeln());if(r)tu('verstand.vorwaermen',{stabil:teilen(r.replaceAll('im_netz_suchen','der Websuche'))[0],tools:formen(alleWerkzeuge())}).catch(still)};
+ let warm=0;const waermen=()=>{/* Führt OpenAI das Gespräch, müsste Claude Code umsonst warmlaufen */if(!stand.bereit||Date.now()-warm<45e3||GEHIRN.waehle({gespraech:' '}).gehirn==='openai')return;warm=Date.now();const r=versuch(()=>regeln());if(r)tu('verstand.vorwaermen',{stabil:teilen(r.replaceAll('im_netz_suchen','der Websuche'))[0],tools:formen(alleWerkzeuge())}).catch(still)};
  huelle.an('ohr.ruf',waermen);huelle.an('ohr.stand',d=>d?.offen&&waermen());huelle.an('system.wach',waermen);
  /* Kommt der Verstand erst später dazu oder geht er weg, gilt das sofort. */
  huelle.an('verstand.neu',async()=>{await holeStand();const g=stand.bereit?await denker.limits():{};versuch(()=>{grenzen=g;sample=stand.bereit?SCHUTZ.um(denker):null;zeigSysteme()});warm=0;waermen()});

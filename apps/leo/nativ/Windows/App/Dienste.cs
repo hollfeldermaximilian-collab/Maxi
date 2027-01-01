@@ -45,6 +45,7 @@ internal sealed class Verstanddienst : IDisposable
     private readonly ClaudeCodeQuelle claude;
     private readonly Konnektoren konto;
     private readonly Schluesselquelle schluessel = new(() => Schluesselbund.Text("api"));
+    private readonly OpenAIQuelle openai = new(new Kostenbuch(Path.Combine(Orte.Eigene, "kosten.json")), () => Schluesselbund.Text("openai"));
     private readonly Verstand verstand;
     private readonly Huelle huelle;
 
@@ -53,12 +54,20 @@ internal sealed class Verstanddienst : IDisposable
         huelle = h;
         claude = new(Path.Combine(Orte.Eigene, "Claude"));
         konto = new(claude);
-        verstand = new([claude, schluessel], h.MeldeSpaeter);
-        h.Biete("verstand.stand", async _ => (await verstand.Stand()).Wert);
+        // Zwei Gehirne: Wen die Seite nicht ausdrücklich nennt, den bestimmt diese Reihenfolge.
+        verstand = new([claude, schluessel, openai], h.MeldeSpaeter);
+        h.Biete("verstand.stand", _ => verstand.StandAlle());
         h.Biete("verstand.senden", a => verstand.Senden(a.Pflicht("lauf", "eine Kennung"), a["anfrage"]));
         h.Biete("verstand.antwort", a => { verstand.Antwort(a.Pflicht("lauf", "eine Kennung"), a["id"].Text ?? "", a["inhalt"].Text ?? "", a["fehler"].Ja == true); return Wert.Leer; });
         h.Biete("verstand.halt", a => { verstand.Halt(a.Pflicht("lauf", "eine Kennung")); return Wert.Leer; });
         h.Biete("verstand.vorwaermen", async a => { await verstand.Vorwaermen(a); return Wert.Leer; });
+        // Was OpenAI gekostet hat, geschätzt nach der Preisliste. Grenze und Modelle ändert nur ein Satz des Nutzers, nie das Modell.
+        h.Biete("verstand.kosten", a =>
+        {
+            if (new[] { "grenze", "gespraech", "stark" }.Any(k => !a[k].IstNichts)) { openai.Buch.Stelle(a); huelle.Melde("verstand.neu"); }
+            if (a["nochmal"].Ja == true) { openai.Nochmal(); huelle.Melde("verstand.neu"); }
+            return openai.Buch.Wert;
+        });
         h.Biete("verstand.einrichten", RichteEin);
         // Was im Claude-Konto verbunden ist: Gmail, Kalender, Spotify … Claude Code bringt es mit, die Seite ruft es wie im Artefakt.
         h.Biete("konto.stand", a => konto.Stand(a["frisch"].Ja == true));
@@ -76,6 +85,12 @@ internal sealed class Verstanddienst : IDisposable
                 await schluessel.Pruefe(k);
                 Schluesselbund.Setze("api", k);
                 break;
+            case "openai":
+                var o = OpenAIQuelle.Sauber(Dialoge.Geheim("API-Schlüssel von OpenAI", $"Den Schlüssel erstellen Sie auf platform.openai.com. Er liegt danach verschlüsselt nur auf diesem PC und geht an niemanden außer OpenAI. Mehr als {openai.Buch.Grenze:0.##} Dollar am Tag gibt L.E.O. dort nicht aus.", "sk-proj-…") ?? throw LeoFehler.Abgebrochen);
+                await openai.Pruefe(o);
+                Schluesselbund.Setze("openai", o);
+                break;
+            case "openai-vergessen": Schluesselbund.Setze("openai", null); openai.Vergiss(); break;
             case "vergessen": Schluesselbund.Setze("api", null); break;
             default: throw LeoFehler.Fehler("Diese Quelle kenne ich nicht.");
         }

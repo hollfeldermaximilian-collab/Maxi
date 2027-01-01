@@ -19,6 +19,7 @@ Grundsätze:
 | 03-zustand | Zustand, Insel, Knopf, Kurzmeldung |
 | 04 bis 10 | Zeit, Lage, Karten, Dienste, Uhren, Dialog, Bordwissen |
 | 11-regeln | Anweisung und Werkzeuge für Claude |
+| 11-gehirne | `GEHIRN`: wer antwortet (OpenAI fürs Gespräch, Claude für Technik), Ersatz bei Ausfall, Spezialist `fachfrage` |
 | 11-verstand | `frage`, `denke`, `halt`, Dolmetscher, Mitschrift |
 | 12-stimme | sprechen, auch mit der eigenen Stimme (`quelle/stimme`) |
 | 13-gehoer | zuhören, Dazwischenreden |
@@ -51,6 +52,7 @@ Grundsätze:
 | 24-alltag | Alltagshilfen: Parkplatz, Erinnern im Takt, Küche, Vorrat, Teilen, Sonne, Zeitumstellung |
 | 25-steuern | Bildschirm bedienen: `STEUER.uebernimm(auftrag)`, Klicken, Tippen, Scrollen auf Wort, Schleife mit höchstens 25 Schritten, Mitreden, Belege. `MODUS` sagt, was er am Bildschirm gerade tut |
 | 24-recht | `RECHT`: fehlt Bedienungshilfen oder Bildschirmaufnahme, sagt er es einmal, öffnet die Seite, merkt, wenn der Schalter an ist, und macht mit dem Auftrag weiter, auch über einen Neustart der App hinweg |
+| 64-gehirne | `ZWEI`: beide fragen, gegenprüfen, Expertenmodus (höchstens zwei Runden), Kosten und Tageslimit, und die Sätze dazu |
 | 62-profil | `AUSWEIS`: das persönliche Profil, mit dem Kennwort vom Herunterladen freigeschaltet (`profil.oeffnen`) |
 | 62-werk | `WERK`: eigener Arbeitsvorgang für Dateien, Ordner und Befehle, mit dem installierten Claude Code oder über die Handgriffe der App (`werk.*`) |
 | 63-mitarbeiten | `MITARBEIT`: deutet ganze Alltagssätze und nimmt den schnellsten sicheren Weg: Adresse, Programm, Taste, Systemaufruf, sonst die Bedienschleife oder den Arbeitsvorgang |
@@ -251,8 +253,19 @@ Immer „Sir“ und Sie. Jeder Satz mit Anrede geht durch `ds(sie,du)`; „Duz m
 Im öffentlichen Repo liegt nur `profil/profil.leo`, verschlüsselt (Aufbau im Kopf von `profil/kiste.py`). Klartext und Schlüssel liegen nie im Repo, auch nicht in Tests, Protokollen oder Commits. Nach jedem Bau, der ausgeliefert wird, kommt das Kennwort für Mac und PC als weiterer Weg dazu (`kiste.py weg`), sonst öffnet es dort nichts.
 
 - Die App fragt beim ersten Öffnen zuerst nach dem Kennwort, auch eine schon eingerichtete genau einmal. Ohne Kennwort geht es weiter wie bisher; nachholen lässt es sich mit „Lade mein Profil“ oder in „Über Sie“. Das Kennwort wird nirgends behalten.
-- `AUSWEIS.nimm(profil)` füllt nur leere Felder, legt Wissen, Regeln und Projekte mit fester Kennung an (`profil-…`) und fasst nichts an, was der Nutzer selbst gesagt oder gelöscht hat. Unsicheres (`u:1`) bleibt als Vermutung vermerkt.
+- `AUSWEIS.nimm(profil)` füllt leere Felder und ersetzt ältere Angaben, nie neuere, legt Wissen, Regeln und Projekte mit fester Kennung an (`profil-…`) und fasst nichts an, was der Nutzer selbst gesagt oder gelöscht hat. Unsicheres (`u:1`) bleibt als Vermutung vermerkt.
 - Im Browser gibt es keine Kennwortseite: Dort liegen die Angaben im eigenen Konto des Artefakts.
+
+## Zwei Gehirne (11-gehirne, 64-gehirne)
+
+Nach außen gibt es einen L.E.O. mit einem Gedächtnis. Nur in den Apps für Mac und PC sind zwei Anbieter angeschlossen; auf claude.ai denkt Claude.
+
+- `GEHIRN.waehle({text, laenge, einzeln, eigen, gespraech, will})` liefert `{gehirn, nur?, warum}`. Reihenfolge: ausdrücklich verlangt, fest eingestellt, Arbeit am Rechner, Nebenarbeit im Hintergrund, Technik, langes Papier, sonst Gespräch (OpenAI).
+- Ein Aufruf von `sample`, der zum Gespräch gehört, trägt `...GEHIRN.rede(text)`; ein fester Teil davon (Dolmetschen, Telefonat, Gast) `...GEHIRN.mit()`. Außerhalb der App liefern beide nichts.
+- Für Technik bekommt Claude nur den passenden Teil des Gesprächs und nichts Persönliches (`GEHIRN.schlank`). `fachfrage` läuft durch `SCHUTZ.ohnePrivates`.
+- Fällt einer aus, bevor ein Wort gesagt oder etwas getan ist, übernimmt der andere genau einmal. Eine Ablehnung in der Sache ist kein Ausfall, und wer fest gewählt ist, wird nicht ersetzt.
+- Keines der beiden erteilt sich Rechte: Freigaben stehen in 42-koennen und 24-recht und gelten für beide gleich.
+- Der Schlüssel liegt nur im Schlüsselspeicher des Geräts, die Seite sieht ihn nie. Das Tageslimit (anfangs 5 Dollar) zählt die App selbst und hält es ein, auch wenn die Seite neu lädt. Ohne Guthaben ruht OpenAI zehn Minuten.
 
 ## Der Anfang (62-einrichtung)
 
@@ -294,10 +307,11 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 
 | Aufruf | args | Antwort |
 |---|---|---|
-| verstand.stand | | `{art:'claude-code'\|'schluessel'\|'', name, bereit, hinweis}` |
-| verstand.einrichten | `{art, schluessel?}` | `{bereit}` |
+| verstand.stand | | `{art:'claude-code'\|'schluessel'\|'', name, bereit, hinweis, gehirne?:{claude,openai}}`; jedes Gehirn `{art, name, bereit, hinweis}` |
+| verstand.einrichten | `{art, schluessel?}` | `{bereit}`; `openai` fragt den Schlüssel in einem Fenster der App ab, `openai-vergessen` löscht ihn |
+| verstand.kosten | `{grenze?, gespraech?, stark?, nochmal?}` | `{heute:{dollar, anfragen, …}, grenze, …}`; Beträge in Dollar je Tag, leerer Modellname = Standard, `nochmal` nach dem Aufladen |
 | verstand.vorwaermen | | Verbindung vorab öffnen, damit die Antwort sofort kommt |
-| verstand.senden | `{lauf, anfrage}` | `{schleife?:'dort'}`; der Text kommt als Ereignis |
+| verstand.senden | `{lauf, anfrage}`; darin `gehirn?`, `nur?` (kein Ersatz), `stufe?` | `{schleife?:'dort'}`; der Text kommt als Ereignis |
 | verstand.halt | `{lauf}` | Antwort abbrechen |
 | verstand.antwort | `{lauf, id, …}` | Ergebnis eines Werkzeugs zurückgeben |
 | profil.oeffnen | `{wort, ablage, zweig}` | `{profil}`: holt `apps/leo/profil/profil.leo` aus der Ablage dieser Fassung und öffnet es auf dem Gerät mit dem Kennwort der Auslieferung. Fehler `kennwort`, `netz`, `nicht_da` |

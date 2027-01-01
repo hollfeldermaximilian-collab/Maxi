@@ -81,11 +81,19 @@ enum Selbsttest {
                 try? await Task.sleep(for: .seconds(2))
                 guard puls.stille > 12 else { continue }
                 gezeigt += 1
+                var ton = false
                 for (name, feld) in [("Seite", "_webProcessIdentifier"), ("Grafik", "_gpuProcessIdentifier")] {
                     guard s.ansicht.responds(to: Selector((feld))), let nr = s.ansicht.value(forKey: feld) as? Int, nr > 0 else { continue }
                     let zeilen = await Task.detached { Self.kette(nr, verwalter: true) }.value
                     print("steht   \(name) seit \(Int(puls.stille)) s, nach \(Int(-beginn.timeIntervalSinceNow)) s Laufzeit")
                     for z in zeilen { print("steht   \(z)") }
+                    ton = ton || zeilen.contains { $0.contains("CoreAudio") }
+                }
+                // Auf den Macs von GitHub antwortet der Tondienst des Systems manchmal minutenlang nicht, und jede Seite mit Ton steht so lange.
+                // Dann zeigt das Protokoll, worauf er wartet, und er beginnt neu: Der Rest soll trotzdem geprüft werden.
+                if ton {
+                    for z in await Task.detached(operation: { Self.tondienst() }).value { print("steht   \(z)") }
+                    punkt("Der Tondienst dieses Macs antwortet", false, "\(Int(puls.stille)) s nicht, darum neu gestartet", streng: false)
                 }
                 fflush(stdout)
                 while puls.stille > 12 { try? await Task.sleep(for: .seconds(1)) }
@@ -93,6 +101,21 @@ enum Selbsttest {
                 fflush(stdout)
             }
         }
+    }
+    nonisolated private static func verwalter(_ a: [String]) -> String {
+        let p = Process(), rohr = Pipe()
+        p.executableURL = URL(filePath: "/usr/bin/sudo")
+        p.arguments = ["-n"] + a
+        p.standardOutput = rohr
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return "" }
+        return String(decoding: rohr.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    }
+    nonisolated private static func tondienst() -> [String] {
+        let zeilen = verwalter(["/usr/bin/sample", "coreaudiod", "1", "-mayDie", "-file", "/dev/stdout"]).split(separator: "\n").map(String.init)
+        let graph = zeilen.drop { !$0.hasPrefix("Call graph") }.prefix { !$0.hasPrefix("Total number") }
+        _ = verwalter(["/usr/bin/killall", "-9", "coreaudiod"])
+        return ["Tondienst:"] + graph.prefix(220).map { z in String(z.trimmingCharacters(in: CharacterSet(charactersIn: " +!:|")).prefix(150)) }
     }
     nonisolated private static func kette(_ nr: Int = Int(ProcessInfo.processInfo.processIdentifier), verwalter: Bool = false) -> [String] {
         let p = Process(), rohr = Pipe()
@@ -153,7 +176,7 @@ enum Selbsttest {
 
             // Brücke
             let kann = (await js("return [...__ionHuelle.kann]") as? [String]) ?? []
-            let soll = ["profil.oeffnen", "werk.antwort", "werk.beginne", "werk.dazu", "werk.halt", "werk.stand", "werk.tu", "werk.zurueck", "system.aussehen", "bildschirm.foto", "recht.stand", "recht.neu", "app.neustart", "datei.auswahl", "datei.doppelte", "datei.drucken", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.setze", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.suchen", "datei.teilen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "hintergrund", "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "konto.halt", "konto.ruf", "konto.stand", "kontakte.suchen", "kurzbefehl.starten", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.anhaenge", "mail.anhang", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.abschrift", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ort.lesen", "papier.lesen", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "ordner.wache", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "rechner.stand", "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck", "start.fertig", "start.setze", "start.spielt", "start.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.helligkeit", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "ton.geraete", "ton.waehle", "verstand.einrichten", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"]
+            let soll = ["profil.oeffnen", "werk.antwort", "werk.beginne", "werk.dazu", "werk.halt", "werk.stand", "werk.tu", "werk.zurueck", "system.aussehen", "bildschirm.foto", "recht.stand", "recht.neu", "app.neustart", "datei.auswahl", "datei.doppelte", "datei.drucken", "datei.grosse", "datei.holen", "datei.kopieren", "datei.packen", "datei.zeigen", "datei.zurueck", "ablage.setze", "adresse.oeffnen", "anmeldung.start", "anordnung.legen", "anordnung.lesen", "arbeit.lesen", "auftakt.lied", "besitzer.pruefen", "besitzer.stand", "bildschirm.sehen", "bildschirm.vorne", "blickschutz.setze", "blickschutz.stand", "boerse.lesen", "datei.binaer", "datei.oeffnen", "datei.suchen", "datei.teilen", "fenster.arbeit", "fenster.ecke", "fenster.form", "fenster.lage", "hintergrund", "hintergrund.sag", "hintergrund.setze", "hintergrund.stand", "kalender.aendern", "kalender.eintragen", "kalender.lesen", "kalender.loeschen", "konto.halt", "konto.ruf", "konto.stand", "kontakte.suchen", "kurzbefehl.starten", "lage.stand", "leistung.autostart", "leistung.autostart.setze", "leistung.einstellung", "leistung.modus", "leistung.programme", "leistung.raeume", "leistung.reste", "leistung.schliessen", "leistung.stand", "leistung.zurueck", "mail.anhaenge", "mail.anhang", "mail.archivieren", "mail.entwurf", "mail.gesendet", "mail.lesen", "mail.senden", "mitteilung.loeschen", "mitteilung.planen", "musik.stand", "musik.tu", "nachricht.senden", "ohr.abschrift", "ohr.auf", "ohr.modus", "ohr.paket", "ohr.zu", "ordnen.tu", "ordnen.vorschau", "ordnen.zurueck", "ordner.anlegen", "ordner.weg", "ort.lesen", "papier.lesen", "programm.fenster", "programm.oeffnen", "programm.offen", "programm.schliessen", "programm.vorn", "ordner.wache", "projekt.halt", "projekt.lies", "projekt.pruefe", "projekt.schreibe", "projekt.stand", "projekt.suche", "projekt.vorschlag", "projekt.waehlen", "projekt.zu", "projekt.zurueck", "rechner.stand", "spiele.bild", "spiele.dazu", "spiele.liste", "spiele.start", "spiele.weg", "spiele.zeigen", "spielstand.finde", "spielstand.liste", "spielstand.sichern", "spielstand.zeigen", "spielstand.zurueck", "start.fertig", "start.setze", "start.spielt", "start.stand", "steuern.ende", "steuern.sehen", "steuern.stand", "steuern.tu", "steuern.vorab", "stimme.halt", "stimme.leise", "stimme.sprich", "stimme.stopp", "stimme.weiter", "system.helligkeit", "system.lautstaerke", "system.stand", "tag.gemeldet", "telefon.anrufen", "ton.geraete", "ton.waehle", "verstand.einrichten", "verstand.kosten", "verstand.stand", "wetter.lesen", "zeigen.male", "zeigen.sehen", "zeigen.weg", "zwischenablage.lesen", "zwischenablage.schreiben"]
             punkt("Alle Aufrufe der Absprachen sind da", soll.allSatisfy(kann.contains), soll.filter { !kann.contains($0) }.joined(separator: " "))
             // Prüfsatz und Person sind erfunden (profil/kiste.py).
             let kiste = (try? Wert(json: #"{"leo":"profil","v":1,"runden":600000,"salz":"WCoIuIo2ggFHCGYcGrOHWA==","wege":[{"n":"AAAAAAAAAAAAAAAA","c":"krF6ig+z1RCHi5tQvx+r4nOKaAkFVEwrZerWyWthk3qsO8Nzy2Cz0u3nDPXlSW8d"},{"n":"DpvyAavG3SmtCQ1K","c":"krF6ig+z1RCHi5tQvx+r4nOKaAkFVEwrZerWyWthk3qsO8Nzy2Cz0u3nDPXlSW8d"}],"inhalt":{"n":"O2WJPzX4PQtJnz3+","c":"nGLHbsEFoneighOWfFlQ2GlsF6LhY/nIb3NdNIvC+SuzSORELm3dEkzJYhxpUzZTr9eGymTHtXjB5HTRFKgl9qWmGUSvSDZCaw/MbsOIZhk="}}"#)) ?? .nichts

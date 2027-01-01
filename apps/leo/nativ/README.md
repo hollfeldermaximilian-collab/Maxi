@@ -44,7 +44,7 @@ Das ist je Fassung einmal nötig. Auch nach Mikrofon, Bildschirm und Bedienungsh
 
 1. `nativ/fertig/Leo.app` in den Ordner Programme ziehen und öffnen. Von dort startet L.E.O. mit dem Mac; abschalten lässt sich das in der Menüleiste.
 2. Der Start hat vier Schritte: Über Sie (Name, Alter, Standort, Land), Ihr Alltag, Denken und Dienste (Claude, Kalender, Kontakte), Mitarbeiten (Mikrofon, Bildschirmaufnahme, Bedienungshilfen, Mitteilungen). Die ersten beiden sind Pflicht, der Rest geht auch später unter „Verbindungen und Erlaubnisse“.
-3. Zum Denken nimmt L.E.O. das Claude Code, das auf dem Mac angemeldet ist, oder einen eigenen API-Schlüssel. Der Schlüssel liegt im Schlüsselbund.
+3. Zum Denken nimmt L.E.O. das Claude Code, das auf dem Mac angemeldet ist, oder einen eigenen API-Schlüssel. Der Schlüssel liegt im Schlüsselbund. Für Gespräche kann dazu OpenAI eingetragen werden (Einstellungen, Verbindungen): Das rechnet OpenAI gesondert ab, die App hält dabei ein Tageslimit ein, anfangs 5 Dollar.
 4. Den Bildschirm sieht L.E.O. nur auf Befehl. macOS fragt beim ersten Mal nach der Bildschirmaufnahme.
 5. Fenster anordnen und den Bildschirm bedienen brauchen die Bedienungshilfen, Dateien ordnen den Zugriff auf Schreibtisch, Dokumente oder Downloads. Beides fragt macOS beim ersten Befehl.
 

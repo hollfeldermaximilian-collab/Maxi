@@ -84,7 +84,7 @@ REGELN: Ein bis zwei kurze gesprochene Sätze, höflich, per Sie. Nie als Mensch
 GESPRÄCH BISHER:
 ${T.zeilen.slice(-14).join('\n')}
 
-Antworte nur mit JSON: {"sagen":"deine nächsten Worte","vorschlag":"JJJJ-MM-TTTHH:MM oder null","ende":true wenn alles geklärt oder verabschiedet ist, sonst false,"ergebnis":"in einem Satz, was bis jetzt feststeht"}`,{cache:false,effort:'low',signal:ctl.signal,...(stufeDa('quick')?{modelTier:'quick'}:{})}),j=String(r.text||'').match(/\{[\s\S]*\}/);if(!j)throw Error('leer');const o=JSON.parse(j[0]);if(o.vorschlag==='null')o.vorschlag=null;return o}
+Antworte nur mit JSON: {"sagen":"deine nächsten Worte","vorschlag":"JJJJ-MM-TTTHH:MM oder null","ende":true wenn alles geklärt oder verabschiedet ist, sonst false,"ergebnis":"in einem Satz, was bis jetzt feststeht"}`,{cache:false,...GEHIRN.mit(),effort:'low',signal:ctl.signal,...(stufeDa('quick')?{modelTier:'quick'}:{})}),j=String(r.text||'').match(/\{[\s\S]*\}/);if(!j)throw Error('leer');const o=JSON.parse(j[0]);if(o.vorschlag==='null')o.vorschlag=null;return o}
 /* 6. Verabschieden, berichten, erst nach dem Ja eintragen */
 function telEnde(stand,abschied){const T=telefonat;if(!T)return;telefonat=null;clearTimeout(T.uhr);setzFrei(false);
  const geld=T.kosten?`${T.kosten}, zugesagt ist dazu nichts.`:'',text=[T.termin?`${T.tisch?'Reservierung':'Termin'} ${telZeit(T.termin)}${geld?'.':''}`:T.ergebnis||'',geld].filter(Boolean).join(' ');notiere(`${T.name}: ${T.zweck.slice(0,80)}${text?`. ${text}`:''}`,'Telefonat',stand==='vereinbart'||stand==='erledigt'?'erledigt':/gescheitert|nicht erreicht/.test(stand)?'gescheitert':stand==='übergeben'?'übergeben, nicht bestätigt':'abgebrochen');

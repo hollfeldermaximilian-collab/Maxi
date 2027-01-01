@@ -1,6 +1,6 @@
 /* Das persönliche Profil: Wer L.E.O. mit seinem Kennwort heruntergeladen hat, gibt es einmal ein, und er weiß, wen er vor sich hat.
    Öffentlich liegt es nur verschlüsselt (profil/profil.leo, Aufbau in profil/kiste.py). Die App holt und öffnet es auf dem Gerät (profil.oeffnen); das Kennwort wird nirgends behalten.
-   Danach sind es gewöhnliche Angaben: in „Über Sie“, im Gedächtnis und bei den Projekten, einzeln zu ändern und zu löschen. Was hier schon steht, geht vor, und Gelöschtes kommt nicht wieder.
+   Danach sind es gewöhnliche Angaben: in „Über Sie“, im Gedächtnis und bei den Projekten, einzeln zu ändern und zu löschen. Das Neuere gilt: Was nach dem Stand des Profils gesagt oder eingetragen wurde, bleibt. Gelöschtes kommt nicht wieder.
    Form: {v:1,stand,felder:{name,alter,ort,land,umstaende,interessen},wissen:[{t,u:1 unsicher,f:'umstaende' nur solange das Feld leer ist}],regeln:[…],projekte:[{name,ziel,frist,schritt}]} */
 E.profil??='';KONTOFELDER.push('profil');
 const AUSWEIS=(()=>{
@@ -11,10 +11,11 @@ const AUSWEIS=(()=>{
  let offen=null;
 
  async function nimm(p){if(p?.v!==1||typeof p.felder!=='object')throw Error('Dieses Profil kann ich nicht lesen.');await Promise.all([einst,gedaechtnis,projekte].map(l=>binnen(l.fertig,4e3).catch(()=>{})));const f=p.felder;
-  for(const k of['name','alter','ort','land','umstaende']){const w=rein(f[k],k==='umstaende'?300:60);if(w&&(!E[k]||k==='name'&&w.toLowerCase().startsWith(E.name.toLowerCase()+' ')))E[k]=w}
+  const vom=Math.min(Date.parse(p.stand+'T12:00')||0,Date.now()),/* was schon dasteht und älter ist als das Profil, weicht ihm. Neueres bleibt */aelter=k=>{const v=ichVon({ort:'wohnort',umstaende:'lebenssituation'}[k]||k);return!!v&&(v.zeit||v.geaendert||Infinity)<vom};
+  for(const k of['name','alter','ort','land','umstaende']){const w=rein(f[k],k==='umstaende'?300:60);if(w&&w!==E[k]&&(!E[k]||k==='name'&&w.toLowerCase().startsWith(E.name.toLowerCase()+' ')||aelter(k)))E[k]=w}
   {const da=teile(E.interessen||''),neu=teile(rein(f.interessen,300)).filter(w=>!da.some(v=>v.toLowerCase()===w.toLowerCase())),l=[...da,...neu];while(l.join(', ').length>300)l.pop();E.interessen=l.join(', ')}
   E.profil=rein(p.stand,10)||'1';sichere();
-  const zeit=Math.min(Date.parse(p.stand+'T12:00')||Date.now(),Date.now()),da=new Set(gedaechtnis.items.map(v=>kern(v.text)));let n=0;
+  const zeit=vom||Date.now(),da=new Set(gedaechtnis.items.map(v=>kern(v.text)));let n=0;
   const lege=(roh,mehr)=>{const text=ichPunkt(rein(roh,300)),id=kenn(text);if(text.length<4||da.has(kern(text))||gedaechtnis.alle.some(v=>v.id===id))return;/* hat der Nutzer dasselbe schon selbst gesagt, gilt sein Wort */const k=mehr.vorliebe?'':ichAus(text)?.ich;if(k&&ichVon(k))return;da.add(kern(text));gedaechtnis.setze({id,text,zeit:zeit+n++,wie:'profil',...mehr})};
   for(const w of(Array.isArray(p.wissen)?p.wissen:[]).slice(0,80))if(!(w?.f&&E[w.f]))lege(w?.t,{sicher:!w?.u,...(w?.f?{solange:w.f}:{})});
   for(const t of(Array.isArray(p.regeln)?p.regeln:[]).slice(0,20)){const r=wunschAus(rein(t,300));lege(t,{sicher:true,vorliebe:true,...(r?{regeln:r}:{})})}

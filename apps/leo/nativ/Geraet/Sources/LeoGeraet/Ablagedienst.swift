@@ -79,14 +79,14 @@ public enum Dialoge {
     }
 
     /// Fragt nach einem Geheimnis. Was getippt wird, bleibt verdeckt und kommt nie in die Seite.
-    static func geheim(_ titel: String, _ text: String) async -> String? {
+    static func geheim(_ titel: String, _ text: String, muster: String = "sk-ant-…") async -> String? {
         let a = NSAlert()
         a.messageText = titel
         a.informativeText = text
         a.addButton(withTitle: "Sichern")
         a.addButton(withTitle: "Abbrechen")
         let f = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
-        f.placeholderString = "sk-ant-…"
+        f.placeholderString = muster
         a.accessoryView = f
         a.window.initialFirstResponder = f
         a.window.level = .floating

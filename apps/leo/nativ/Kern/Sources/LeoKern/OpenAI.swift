@@ -132,6 +132,9 @@ public final class OpenAIQuelle: Verstandsquelle, @unchecked Sendable {
     private var schlicht: Set<String> = []
     private var benutzt = ""
     private var geprueft: (schluessel: String, fehler: Lauffehler?)?
+    /// Ohne Guthaben lehnt OpenAI jede Frage ab. Zehn Minuten lang fragt Leo deshalb gar nicht erst, sonst wartet jeder Satz auf die Absage.
+    private var leerBis = Date.distantPast
+    private static let leerpause = 600.0, leersatz = "Das Guthaben bei OpenAI ist aufgebraucht."
 
     public init(buch: Kostenbuch, transport: Transport = NetzTransport(), adresse: URL = URL(string: "https://api.openai.com")!,
                 warte: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1e9)) },
@@ -155,6 +158,7 @@ public final class OpenAIQuelle: Verstandsquelle, @unchecked Sendable {
         guard let k = schluessel(), !k.isEmpty else { return .init(art: "", name: "", bereit: false) }
         let name = Modellname.lesbar(mit { benutzt }.isEmpty ? modell("gespraech") : mit { benutzt })
         if let g = mit({ geprueft }), g.schluessel == k, let f = g.fehler { return .init(art: art, name: name, bereit: false, hinweis: f.satz) }
+        if mit({ leerBis }) > Date() { return .init(art: art, name: name, bereit: false, hinweis: Self.leersatz) }
         if buch.erschoepft { return .init(art: art, name: name, bereit: false, hinweis: Self.grenzsatz(buch.grenze)) }
         return .init(art: art, name: name, bereit: true)
     }
@@ -184,7 +188,9 @@ public final class OpenAIQuelle: Verstandsquelle, @unchecked Sendable {
         if f.code == "schluessel" { mit { geprueft = (k, f) } }
         throw LeoFehler.nichtErlaubt(f.satz)
     }
-    public func vergiss() { mit { geprueft = nil; gesperrt = []; benutzt = "" } }
+    public func vergiss() { mit { geprueft = nil; gesperrt = []; benutzt = ""; leerBis = .distantPast } }
+    /// Der Nutzer hat aufgeladen: Die nächste Frage geht wieder zu OpenAI.
+    public func nochmal() { mit { leerBis = .distantPast } }
 
     /// Nur die Leitung wird geöffnet; vorab etwas zu rechnen würde Geld kosten.
     public func vorwaermen(_ anfrage: Wert) {
@@ -299,6 +305,7 @@ public final class OpenAIQuelle: Verstandsquelle, @unchecked Sendable {
             guard antwort.status == 200 else {
                 let text = await antwort.zeilen.alles(), f = Self.fehler(antwort.status, text)
                 if f.code == "schluessel" { mit { geprueft = (k, f) } }
+                if f.code == "guthaben" { mit { leerBis = Date().addingTimeInterval(Self.leerpause) } }
                 if f.code == "modell", modelle(art).contains(where: { x in x != m && !mit { gesperrt.contains(x) } }) { mit { _ = gesperrt.insert(m) }; continue }
                 if antwort.status == 400, Self.kenntNicht(text), !mit({ schlicht.contains(m) }) { mit { _ = schlicht.insert(m) }; continue }
                 let pause = antwort.kopf["retry-after"].flatMap(Double.init) ?? 0.8
@@ -314,9 +321,14 @@ public final class OpenAIQuelle: Verstandsquelle, @unchecked Sendable {
                 }
                 try Task.checkCancellation()
             } catch {
-                if u.verbrauch.istNichts { buch.schaetze(u.modell.isEmpty ? m : u.modell, bytesEin: daten.count, zeichenAus: u.zeichen, suchen: u.suchen) }
+                // OpenAI nimmt die Frage oft erst an und weist sie dann im Strom ab. Dann wurde nichts gerechnet und nichts berechnet.
+                let code = (error as? Lauffehler)?.code, name = u.modell.isEmpty ? m : u.modell
+                if code == "guthaben" { mit { leerBis = Date().addingTimeInterval(Self.leerpause) } }
+                if u.verbrauch.istObjekt { buch.buche(name, u.verbrauch, suchen: u.suchen) }
+                else if u.zeichen > 0 || u.suchen > 0 || !Self.abgewiesen.contains(code ?? "") { buch.schaetze(name, bytesEin: daten.count, zeichenAus: u.zeichen, suchen: u.suchen) }
                 throw error
             }
+            mit { leerBis = .distantPast }
             let modell = u.modell.isEmpty ? m : u.modell
             if u.verbrauch.istObjekt { buch.buche(modell, u.verbrauch, suchen: u.suchen) } else { buch.schaetze(modell, bytesEin: daten.count, zeichenAus: u.zeichen, suchen: u.suchen) }
             guard u.fertig else { throw Lauffehler("netz", "Die Verbindung riss mitten in der Antwort ab.") }
@@ -325,6 +337,8 @@ public final class OpenAIQuelle: Verstandsquelle, @unchecked Sendable {
     }
 
     // MARK: Fehler
+
+    private static let abgewiesen: Set<String> = ["guthaben", "schluessel", "modell", "rate_limited", "invalid_request", "prompt_too_large", "image_rejected"]
 
     /// Ein Modell, das Denkstufe, Ausführlichkeit oder Zwischenspeicher nicht kennt, bekommt dieselbe Frage ohne diese Angaben.
     static func kenntNicht(_ text: String) -> Bool {
@@ -335,7 +349,7 @@ public final class OpenAIQuelle: Verstandsquelle, @unchecked Sendable {
     static func fehler(_ status: Int, _ text: String) -> Lauffehler {
         let w = (try? Wert(json: text)) ?? .nichts, f = w["error"].istObjekt ? w["error"] : w, code = f["code"].alsText ?? "", art = f["type"].alsText ?? ""
         switch code {
-        case "insufficient_quota", "billing_hard_limit_reached", "billing_not_active": return .init("guthaben", "Das Guthaben bei OpenAI ist aufgebraucht.")
+        case "insufficient_quota", "credit_balance_exhausted", "billing_hard_limit_reached", "billing_not_active": return .init("guthaben", leersatz)
         case "invalid_api_key", "account_deactivated", "incorrect_api_key_provided": return .init("schluessel", "Der Schlüssel von OpenAI wird nicht angenommen. Bitte tragen Sie ihn neu ein.")
         case "model_not_found": return .init("modell", "Dieses Modell ist für den Schlüssel von OpenAI nicht freigeschaltet.")
         case "context_length_exceeded": return .init("prompt_too_large", "Das ist zu viel Text auf einmal.")
@@ -346,7 +360,7 @@ public final class OpenAIQuelle: Verstandsquelle, @unchecked Sendable {
         default: break
         }
         switch (status, art) {
-        case (_, "insufficient_quota"), (402, _): return .init("guthaben", "Das Guthaben bei OpenAI ist aufgebraucht.")
+        case (_, "insufficient_quota"), (402, _): return .init("guthaben", leersatz)
         case (401, _): return .init("schluessel", "Der Schlüssel von OpenAI wird nicht angenommen. Bitte tragen Sie ihn neu ein.")
         case (403, _): return .init("dienst", "Der Schlüssel von OpenAI darf das nicht.")
         case (404, _): return .init("modell", "Dieses Modell ist für den Schlüssel von OpenAI nicht freigeschaltet.")

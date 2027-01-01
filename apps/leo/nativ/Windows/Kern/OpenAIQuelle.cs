@@ -151,6 +151,9 @@ public sealed class OpenAIQuelle(Kostenbuch buch, Func<string?> schluessel, Http
     private string benutzt = "";
     private (string Schluessel, Lauffehler? Fehler)? geprueft;
     private static readonly TimeSpan leerlauf = TimeSpan.FromSeconds(60);
+    /// <summary>Ohne Guthaben lehnt OpenAI jede Frage ab. Zehn Minuten lang fragt Leo deshalb gar nicht erst, sonst wartet jeder Satz auf die Absage.</summary>
+    private long leerBis;
+    private const long Leerpause = 600_000;
 
     private List<string> Modelle(string art)
     {
@@ -168,9 +171,11 @@ public sealed class OpenAIQuelle(Kostenbuch buch, Func<string?> schluessel, Http
         {
             var name = Modellname.Lesbar(benutzt.Length == 0 ? erstes : benutzt);
             return Task.FromResult(geprueft is { Fehler: { } f } g && g.Schluessel == k ? new Verstandsstand(Art, name, false, f.Satz)
+                : leerBis > Environment.TickCount64 ? new Verstandsstand(Art, name, false, Leersatz)
                 : buch.Erschoepft ? new Verstandsstand(Art, name, false, Grenzsatz(buch.Grenze)) : new Verstandsstand(Art, name, true));
         }
     }
+    private const string Leersatz = "Das Guthaben bei OpenAI ist aufgebraucht.";
     private static string Grenzsatz(double g) => $"Das Tageslimit für OpenAI ist erreicht, {Math.Round(g, 2).ToString(CultureInfo.GetCultureInfo("de-DE"))} Dollar.";
 
     /// <summary>Ein Schlüssel ohne Ränder und Umbrüche, oder ein Satz, was daran nicht stimmt.</summary>
@@ -208,7 +213,9 @@ public sealed class OpenAIQuelle(Kostenbuch buch, Func<string?> schluessel, Http
             throw LeoFehler.NichtErlaubt(f.Satz);
         }
     }
-    public void Vergiss() { lock (sperre) { geprueft = null; gesperrt.Clear(); benutzt = ""; } }
+    public void Vergiss() { lock (sperre) { geprueft = null; gesperrt.Clear(); benutzt = ""; leerBis = 0; } }
+    /// <summary>Der Nutzer hat aufgeladen: Die nächste Frage geht wieder zu OpenAI.</summary>
+    public void Nochmal() { lock (sperre) leerBis = 0; }
 
     /// <summary>Nur die Leitung wird geöffnet; vorab etwas zu rechnen würde Geld kosten.</summary>
     public void Vorwaermen(Wert anfrage) { if (schluessel() is { Length: > 0 } k && !buch.Erschoepft) _ = Pruefe(k).ContinueWith(t => _ = t.Exception, TaskScheduler.Default); }
@@ -328,6 +335,7 @@ public sealed class OpenAIQuelle(Kostenbuch buch, Func<string?> schluessel, Http
                     lock (sperre)
                     {
                         if (f.Code == "schluessel") geprueft = (k, f);
+                        if (f.Code == "guthaben") leerBis = Environment.TickCount64 + Leerpause;
                         if (f.Code == "modell" && Modelle(art).Exists(x => x != m && !gesperrt.Contains(x))) { gesperrt.Add(m); continue; }
                         if (status == 400 && KenntNicht(text) && schlicht.Add(m)) continue;
                     }
@@ -347,7 +355,16 @@ public sealed class OpenAIQuelle(Kostenbuch buch, Func<string?> schluessel, Http
                     }
                     halt.ThrowIfCancellationRequested();
                 }
-                catch { if (u.Verbrauch.IstNichts) Schaetze(); else buch.Buche(u.Modell.Length == 0 ? m : u.Modell, u.Verbrauch, u.Suchen); throw; }
+                catch (Exception e)
+                {
+                    // OpenAI nimmt die Frage oft erst an und weist sie dann im Strom ab. Dann wurde nichts gerechnet und nichts berechnet.
+                    var f = e as Lauffehler;
+                    if (f?.Code == "guthaben") lock (sperre) leerBis = Environment.TickCount64 + Leerpause;
+                    if (u.Verbrauch.IstObjekt) buch.Buche(u.Modell.Length == 0 ? m : u.Modell, u.Verbrauch, u.Suchen);
+                    else if (u.Zeichen > 0 || u.Suchen > 0 || !Abgewiesen(f?.Code)) Schaetze();
+                    throw;
+                }
+                lock (sperre) leerBis = 0;
                 if (u.Verbrauch.IstObjekt) buch.Buche(u.Modell.Length == 0 ? m : u.Modell, u.Verbrauch, u.Suchen); else Schaetze();
                 if (!u.Fertig) throw new Lauffehler("netz", "Die Verbindung riss mitten in der Antwort ab.");
                 return;
@@ -356,6 +373,8 @@ public sealed class OpenAIQuelle(Kostenbuch buch, Func<string?> schluessel, Http
     }
 
     // ---- Fehler
+
+    private static bool Abgewiesen(string? code) => code is "guthaben" or "schluessel" or "modell" or "rate_limited" or "invalid_request" or "prompt_too_large" or "image_rejected";
 
     /// <summary>Ein Modell, das Denkstufe, Ausführlichkeit oder Zwischenspeicher nicht kennt, bekommt dieselbe Frage ohne diese Angaben.</summary>
     private static bool KenntNicht(string text)
@@ -371,7 +390,7 @@ public sealed class OpenAIQuelle(Kostenbuch buch, Func<string?> schluessel, Http
         var f = w["error"].IstObjekt ? w["error"] : w;
         return (f["code"].Text ?? "") switch
         {
-            "insufficient_quota" or "billing_hard_limit_reached" or "billing_not_active" => new("guthaben", "Das Guthaben bei OpenAI ist aufgebraucht."),
+            "insufficient_quota" or "credit_balance_exhausted" or "billing_hard_limit_reached" or "billing_not_active" => new("guthaben", Leersatz),
             "invalid_api_key" or "account_deactivated" or "incorrect_api_key_provided" => new("schluessel", "Der Schlüssel von OpenAI wird nicht angenommen. Bitte tragen Sie ihn neu ein."),
             "model_not_found" => new("modell", "Dieses Modell ist für den Schlüssel von OpenAI nicht freigeschaltet."),
             "context_length_exceeded" => new("prompt_too_large", "Das ist zu viel Text auf einmal."),
@@ -381,7 +400,7 @@ public sealed class OpenAIQuelle(Kostenbuch buch, Func<string?> schluessel, Http
             "unsupported_country_region_territory" => new("dienst", "OpenAI ist von hier aus nicht erreichbar."),
             _ => (status, f["type"].Text ?? "") switch
             {
-                (_, "insufficient_quota") or (402, _) => new("guthaben", "Das Guthaben bei OpenAI ist aufgebraucht."),
+                (_, "insufficient_quota") or (402, _) => new("guthaben", Leersatz),
                 (401, _) => new("schluessel", "Der Schlüssel von OpenAI wird nicht angenommen. Bitte tragen Sie ihn neu ein."),
                 (403, _) => new("dienst", "Der Schlüssel von OpenAI darf das nicht."),
                 (404, _) => new("modell", "Dieses Modell ist für den Schlüssel von OpenAI nicht freigeschaltet."),

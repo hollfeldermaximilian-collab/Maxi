@@ -107,6 +107,17 @@ final class OpenAITests: XCTestCase {
         for f in [leer, falsch, voll, weg] { XCTAssertFalse(f.json().contains("geheim"), "Der Wortlaut des Dienstes bleibt draußen") }
     }
 
+    /// So antwortet OpenAI wirklich, wenn das Konto leer ist: erst angenommen (200), dann im Strom abgewiesen.
+    func testLeeresGuthabenImStromKostetNichts() async throws {
+        let (v, q, s) = bau(FalscherTransport([.init(zeilen: [#"data: {"type":"response.created","response":{"model":"gpt-6.1-terra"}}"#, "", #"data: {"type":"error","error":{"type":"insufficient_quota","code":"credit_balance_exhausted","param":null,"message":"You have no credits remaining."}}"#, ""])]))
+        _ = try await v.senden("1", frage)
+        let e = await s.warte("verstand.ende")
+        XCTAssertEqual(e?["fehler"]["code"], "guthaben")
+        XCTAssertEqual(q.buch.heute.dollar, 0); XCTAssertEqual(q.buch.heute.anfragen, 0)
+        var st = await q.stand(); XCTAssertFalse(st.bereit); XCTAssertTrue(st.hinweis.contains("Guthaben"))
+        q.nochmal(); st = await q.stand(); XCTAssertTrue(st.bereit)
+    }
+
     func testAnderesModellUndEinfacheAnfrage() async throws {
         let t = FalscherTransport([.init(status: 404, zeilen: [#"{"error":{"code":"model_not_found"}}"#]), .init(status: 400, zeilen: [#"{"error":{"code":"unsupported_parameter","param":"reasoning.effort"}}"#]), .init(zeilen: Self.text("Ja", modell: "gpt-6.2-sol"))]), (v, q, s) = bau(t)
         _ = try await v.senden("1", frage)
