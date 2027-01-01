@@ -30,7 +30,7 @@ Grundsätze:
 | 3x-… | je eine Fähigkeit oder ein Feld von Fähigkeiten, hängt sich nur über den Baukasten ein |
 | 35-gedaechtnis | `MERKEN`: hört beiläufig Erzähltes heraus, ersetzt Altes, wählt aus, was in die Anweisung geht, findet frühere Gespräche |
 | 35-tag | `TAGWERK`: Tag, Projekte, Fristen und Gedächtnis als Szenen, Tagesplanung, Suche in allem, Erinnerungen an Anlässe, Fokus hebt Unwichtiges auf |
-| 38-haende | `HAENDE`: Hologramm mit Händen (Kamera, `quelle/haende`), Maus und Fingern drehen, vergrößern, wegwerfen, auseinanderziehen; Blick, Schaufenster. Kamera nur auf ausdrücklichen Wunsch. Punkte weichen nur einem echten Finger und der Hand vor der Kamera aus, nie der Maus: `KERN.finger` trägt dann `maus:1` und gilt nur für „Was ist das?“, Lupe und Zeigen |
+| 38-haende | `HAENDE`: Hologramm mit Händen (Kamera, `quelle/haende`), Maus und Fingern drehen, vergrößern, wegwerfen, auseinanderziehen; gedreht wird nur, was eine Rückseite hat (Weltkugel, Karten, Diagramme), nie eine Form aus einem Bild (`HOLO`-Form mit `flach:1`, `KERN.starr`); Blick, Schaufenster. Kamera nur auf ausdrücklichen Wunsch. Punkte weichen nur einem echten Finger und der Hand vor der Kamera aus, nie der Maus: `KERN.finger` trägt dann `maus:1` und gilt nur für „Was ist das?“, Lupe und Zeigen |
 | 38-zeiger, 38-schirm, 38-spiel | „Was ist das hier?“, Handschrift, Befehlsrad; zweites Fenster, Scheibe, Pyramide, Clip; Spiel zum Sortieren und Verbinden |
 | 39-atelier, 39-werkstatt | Farben am Objekt, Schriftzug, Varianten, Ansichten, Wesen; Skizze im Raum, Bildaufbau am eigenen Foto, Räume mit Möbeln, Drehorte |
 | 22-fund, 22-auge | das echte Bild zu einer Sache suchen und wählen; daraus eine Gestalt rechnen (auge/arbeiter.js) |

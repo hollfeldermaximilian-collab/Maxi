@@ -79,7 +79,7 @@ beimStart(()=>{try{for(const k of['ion','orion','jarvis'])localStorage.removeIte
 
 /* ---- Formen ---- */
 /* eine Sache: ihre Gestalt stammt aus einem echten Bild. Von vorn ist sie vollständig, deshalb schwingt sie nur um die Vorderseite. */
-FORM.ding=d=>d?.gestalt?.orte?{f:d.gestalt,wert:'',zeile:'',koerper:1,greif:1,start:d.blick||0,pendel:.4,neig:.05}:null;
+FORM.ding=d=>d?.gestalt?.orte?{f:d.gestalt,wert:'',zeile:'',koerper:1,greif:1,starr:1,start:d.blick||0,pendel:.11,neig:.05}:null;
 /* solange gesucht wird: alle Punkte wirbeln, jeder auf seiner Bahn */
 FORM.wirbel=d=>({f:(i,s0,s1,s2,s3)=>{const a=s0*T,h=(s1-.5)*1.7,r=.16+.62*Math.abs(h)**.8+(s2-.5)*.22;return[Math.cos(a)*r,h,Math.sin(a)*r,.35+.6*s2,s3>.5?.7:.1,18+.12+.26*(1-Math.min(1,r)),0]},wert:'',zeile:d?.zeile||'',koerper:1,neig:.3,dreht:.5});
 

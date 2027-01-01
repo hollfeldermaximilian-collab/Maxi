@@ -233,7 +233,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   {/* Farbe kommt erst, wenn die Form steht. Formt er um, verblasst sie vorher, nichts springt. */const w=K.farbe;w[3]=klemm(w[3]+(K.farbig?dt:-dt)/.3);if(!K.farbig||K.morph<2.2)w[1]=Math.max(0,w[1]-dt/.35);else if(w[1]<1){w[0]=-.18;w[1]=1;w[2]=Math.random()*4|0}if(w[1]===1&&w[0]<1.4)w[0]=ruhig?1.4:w[0]+dt*(1.35-.45*Math.sin(klemm(w[0])*Math.PI))}
   dt=dreht;K.nachForm?.(dt);
   /* Zeiger gibt Tiefe, ohne ihn schwebt das Bild von selbst ein wenig */
-  const z=K.form?1.35:1;K.px.auf(K.zeiger[0]*.3*z+.16*Math.sin(K.t*.31)*(K.form?1.3:.5),dt);K.py.auf(K.zeiger[1]*.2*z+.05*Math.sin(K.t*.23+1),dt)};
+  /* starr: aus einem Bild geformt, nur ein Hauch davon, sonst schaut man dahinter */const z=!K.form?1:K.starr?.24:1.35;K.px.auf(K.zeiger[0]*.3*z+.16*Math.sin(K.t*.31)*(!K.form?.5:K.starr?.55:1.3),dt);K.py.auf(K.zeiger[1]*.2*z+.05*Math.sin(K.t*.23+1),dt)};
  /* der Blick durch eine Stelle des Bildschirms (in Radien ab der Mitte) in den Raum der Form: Anfang und Richtung */
  K.strahlen=f=>{const l=Math.hypot(f[0],f[1],3.6),zurueck=v=>{q[0]=v[0];q[1]=v[1];q[2]=v[2];dr(1,2,-K.py.w);dr(0,2,-K.px.w);dr(1,2,-K.neig);dr(0,2,-K.dreh);return[q[0],q[1],q[2]]};return[zurueck([0,0,3.6]),zurueck([f[0]/l,f[1]/l,-3.6/l])]};
  const roh=[new Float32Array(BAND*4),new Float32Array(BAND*4),new Float32Array(BAND*4)];

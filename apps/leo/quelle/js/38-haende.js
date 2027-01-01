@@ -1,5 +1,5 @@
 /* Bedienung mit den Händen: vor der Kamera, mit der Maus oder mit den Fingern auf dem Bildschirm. Alle drei Wege rufen dieselben Handlungen.
-   Zeigefinger (auch ein Finger auf dem Glas, nicht die Maus): Punkte weichen aus · greifen und bewegen: drehen · zwei Hände auseinander: größer · schnell wischen: wegwerfen · Faust: zusammenziehen, dann öffnen: Teile auseinander
+   Zeigefinger (auch ein Finger auf dem Glas, nicht die Maus): Punkte weichen aus · greifen und bewegen: drehen (nicht, was aus einem Bild geformt ist) · zwei Hände auseinander: größer · schnell wischen: wegwerfen · Faust: zusammenziehen, dann öffnen: Teile auseinander
    Dazu Blick (der Kopf verschiebt die Perspektive) und Schaufenster (jemand kommt näher, L.E.O. wacht auf).
    Die Kamera geht nur auf ausdrücklichen Wunsch an, ist sichtbar angezeigt und mit einem Klick aus. Gerechnet wird in haende/arbeiter.js auf diesem Gerät: Kein Bild verlässt es, keines wird behalten.
    HAENDE.gesten()  erkennt aus Handstellen die Geste, ohne Kamera prüfbar · HAENDE.groesse(f) .drehe(x,y) .wirf(x,y) .teile(an)  die Handlungen
@@ -19,7 +19,7 @@ const HAENDE=(()=>{
  /* der Satz galt der Form: Sie bleibt stehen, auch wenn sie nicht noch einmal genannt wird */
  const haelt=()=>{if(!h.jetzt)return;h.zug=zug;h.basis=h.davor;h.fest=true;h.sache={nr,form:h.jetzt.form};h.aktiv=Date.now()};
  const stauche=an=>{if(!steht())return false;gestaucht=an;h.aktiv=Date.now();sofort();return true};
- const drehe=(x,y)=>{const j=steht();if(!j?.greif)return false;h.aktiv=Date.now();if(ruhig){h.dx+=x;h.dy=klemm(h.dy+y,-1.3,1.3);sofort()}else{h.zx+=x;h.zy+=y}return true};
+ const drehe=(x,y)=>{const j=steht();if(!j?.greif)return false;h.aktiv=Date.now();if(j.starr)return false;if(ruhig){h.dx+=x;h.dy=klemm(h.dy+y,-1.3,1.3);sofort()}else{h.zx+=x;h.zy+=y}return true};
 
  /* ---- Wegwerfen: Die Punkte fliegen in die Richtung der Bewegung davon, danach kehren sie als Kern zurück. Geholt ist es mit einem Klick wieder. ---- */
  let wurf=0;
@@ -154,9 +154,9 @@ body[data-schau=zu] :is(#bild,#schein,#kegel){opacity:.16!important;transition:o
  {const alt=HAKEN.laeuft;HAKEN.laeuft=()=>alt()||(C?['kamera',C.bereit?'Kamera an':`Kamera an, lädt${stand?' '+stand:''}`,'Aus',()=>{zu();toast('Kamera aus')}]:null)}
 
  /* ---- Sätze ---- */
- const KANN=[['Zeigefinger','Punkte weichen aus'],['Greifen und bewegen','drehen'],['Beide Hände auseinander','größer'],['Schnell wischen','wegwerfen'],['Faust, dann öffnen','zusammenziehen, dann Teile auseinander']],AUCH=[['Ziehen','drehen'],['Zwei Finger oder Rad','größer, kleiner'],['Schnell hinauswischen','wegwerfen'],['Zwei Finger eng zusammen und wieder auf','Teile auseinander'],['Lange drücken, Rechtsklick','Befehlsrad']];
+ const KANN=[['Zeigefinger','Punkte weichen aus'],['Greifen und bewegen','Weltkugel und Karten drehen'],['Beide Hände auseinander','größer'],['Schnell wischen','wegwerfen'],['Faust, dann öffnen','zusammenziehen, dann Teile auseinander']],AUCH=[['Ziehen','Weltkugel und Karten drehen'],['Zwei Finger oder Rad','größer, kleiner'],['Schnell hinauswischen','wegwerfen'],['Zwei Finger eng zusammen und wieder auf','Teile auseinander'],['Lange drücken, Rechtsklick','Befehlsrad']];
  const hilfe=(mit=!!C)=>tafel({titel:mit?'Mit den Händen':'Mit Maus und Fingern',zeichen:'hand',punkte:(mit?KANN:AUCH).map(z=>z.join(': '))});
- const start1=async()=>{const blickAn=lies('blick',1),n=nr,r=await an({hand:1,...(blickAn?{blick:1}:{})});if(r!=='ok')return r;if(nr===n)hilfe(true);return reihum('haende',[`Ich sehe ${ds('Ihre','deine')} Hände. ${ds('Greifen Sie zu und drehen Sie','Greif zu und dreh')}, das Bild bleibt auf diesem Gerät.`,`Hände erkannt, sobald ${ds('Sie','du')} sie ${ds('heben','hebst')}. Gerechnet wird nur auf diesem Gerät.`])};
+ const start1=async()=>{const blickAn=lies('blick',1),n=nr,r=await an({hand:1,...(blickAn?{blick:1}:{})});if(r!=='ok')return r;if(nr===n)hilfe(true);return reihum('haende',[`Ich sehe ${ds('Ihre','deine')} Hände. Zwei auseinander machen es größer, ein Wisch wirft es weg. Das Kamerabild bleibt auf diesem Gerät.`,`Hände erkannt, sobald ${ds('Sie','du')} sie ${ds('heben','hebst')}. Gerechnet wird nur auf diesem Gerät.`])};
  const mitW=t=>{const p=start1(),n=nr;return Promise.race([p,schlafe(900).then(()=>null)]).then(r=>{if(r!=null)return r;p.then(t=>{if(t)holoSag(t,nr===n?n:nr)});return'Einen Moment, ich mache die Augen auf.'})};
  const VOR='(?:(?:bitte|und|jetzt|leo|mal|mach|mache|schalte?|stelle?|aktiviere?|starte?|beginne?|ich (?:will|möchte)|lass (?:mich|uns)|kann ich)(?: (?:dich|es|das|die|den|mal|bitte|jetzt|jetzt mal))* )*',re=(s,f)=>zuerst(new RegExp(`^(?:${VOR}(?:${s}))(?: bitte)?$`,'iu'),f);
  re('(?:die )?(?:steuerung|bedienung) (?:mit|über|durch) (?:den |meinen |meine |die |der )?h(?:ä|a)nden?(?: (?:an|ein|starten|einschalten))?|(?:die )?(?:hand|gesten|hände|luft)-?steuerung(?: (?:an|ein|starten|einschalten))?|(?:dich |es |das )?(?:mit|über) (?:den |meinen |meiner |der |die )?(?:händen|hand|gesten) (?:steuern|bedienen|drehen|bewegen)|steuere? (?:dich |es )?mit (?:den |meinen )?händen|(?:die )?hände (?:an|ein|erkennen)|(?:erkenne?|sieh|verfolge?) meine hände',()=>C?.will.hand?`${ds('Ihre','Deine')} Hände sehe ich schon. ${ds('Greifen Sie','Greif')} einfach zu.`:mitW());

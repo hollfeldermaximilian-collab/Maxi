@@ -86,7 +86,7 @@ const einrichtung=(()=>{if(!huelle)return async()=>{};
    h.luecke();h.text(e.code==='rate_limited'?'Danach war das Kontingent erschöpft.':'Danach riss die Verbindung ab. Erledigt ist nur, was ich schon gemeldet habe.');h.zeig()}
   const text=h.ganz.trim();if(stop==='refusal')throw Object.assign(fehler('refused','Dabei helfe ich nicht.'),{text});if(!text&&!h.benutzt)throw fehler('empty_completion','Es kam keine Antwort.');
   return{text,truncated:/^(?:max_tokens|model_context_window_exceeded)$/.test(stop),sources:h.quellen()}}
- denker.limits=async()=>({tools:{maxCount:64},webSearch:{maxSearches:5},images:{maxCount:4,mediaTypes:['image/jpeg','image/png','image/webp','image/gif',...(mac?['image/heic']:[])]}});
+ denker.limits=async()=>({/* alle Werkzeuge, immer dieselben: So bleiben sie beim Dienst im Zwischenspeicher */tools:{maxCount:120},webSearch:{maxSearches:5},images:{maxCount:4,mediaTypes:['image/jpeg','image/png','image/webp','image/gif',...(mac?['image/heic']:[])]}});
  denker.json=async(e,o)=>JSON.parse((await denker(e,o)).text.replace(/^```(?:json)?\s*|\s*```$/g,''));
 
  /* Vorwärmen: Bis der Satz zu Ende gesprochen ist, steht die Leitung schon. */
