@@ -253,16 +253,16 @@ enum Bedienung {
     static var erlaubt: Bool { AXIsProcessTrusted() }
     static func frage() { _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }
 
-    static func lies(_ e: AXUIElement, _ was: String) -> CFTypeRef? {
+    nonisolated static func lies(_ e: AXUIElement, _ was: String) -> CFTypeRef? {
         var w: CFTypeRef?
         return AXUIElementCopyAttributeValue(e, was as CFString, &w) == .success ? w : nil
     }
-    static func text(_ e: AXUIElement, _ was: String) -> String { lies(e, was) as? String ?? "" }
+    nonisolated static func text(_ e: AXUIElement, _ was: String) -> String { lies(e, was) as? String ?? "" }
     static func teil(_ e: AXUIElement, _ was: String) -> AXUIElement? {
         guard let w = lies(e, was), CFGetTypeID(w) == AXUIElementGetTypeID() else { return nil }
         return (w as! AXUIElement)
     }
-    static func programm(_ pid: pid_t) -> AXUIElement {
+    nonisolated static func programm(_ pid: pid_t) -> AXUIElement {
         let e = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(e, 1.5)
         return e

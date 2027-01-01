@@ -287,7 +287,7 @@ extension Bedienung {
         throw LeoFehler.nichtErlaubt("Fenster anderer Programme darf ich erst bewegen, wenn du es erlaubst: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen, dort Leo einschalten.")
     }
     /// Lage eines Fensters, gezählt von oben links des ersten Bildschirms.
-    static func rahmen(_ f: AXUIElement) -> CGRect? {
+    nonisolated static func rahmen(_ f: AXUIElement) -> CGRect? {
         guard let o = lies(f, kAXPositionAttribute), let g = lies(f, kAXSizeAttribute), CFGetTypeID(o) == AXValueGetTypeID(), CFGetTypeID(g) == AXValueGetTypeID() else { return nil }
         var ort = CGPoint.zero, groesse = CGSize.zero
         guard AXValueGetValue(o as! AXValue, .cgPoint, &ort), AXValueGetValue(g as! AXValue, .cgSize, &groesse) else { return nil }
