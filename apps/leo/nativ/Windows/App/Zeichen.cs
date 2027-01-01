@@ -21,7 +21,7 @@ internal static class Zeichen
             using var stift = new Pen(farbe, 1.7f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
             using var glatt = new Pen(farbe, 1.8f);
             foreach (var (a, e) in new[] { (-60f, 60f), (116f, 174f), (186f, 244f) }) z.DrawArc(glatt, 1.5f, 1.5f, 15f, 15f, a - 90, e - a);
-            if (l == Lage.Hoert) foreach (var (x, h) in new[] { (6.2f, 3f), (9f, 6.4f), (11.8f, 3f) }) z.DrawLine(stift, x, 9 - h / 2, x, 9 + h / 2);
+            if (l == Lage.Hoert) foreach (var (x, lang) in new[] { (6.2f, 3f), (9f, 6.4f), (11.8f, 3f) }) z.DrawLine(stift, x, 9 - lang / 2, x, 9 + lang / 2);
             else if (l == Lage.Bereit) z.DrawLines(glatt, new PointF[] { new(7.5f, 5.4f), new(7.5f, 11.9f), new(11.7f, 11.9f) });
             if (l == Lage.Stumm)
             {
