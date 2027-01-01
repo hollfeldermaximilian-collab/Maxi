@@ -21,6 +21,7 @@ internal sealed class Dateidienst
         h.Biete("datei.oeffnen", a =>
         {
             var p = a.Pflicht("pfad", "welche Datei");
+            if (p.StartsWith("~/", StringComparison.Ordinal) || p.StartsWith("~\\", StringComparison.Ordinal)) p = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), p[2..]);
             // Netzpfade verrieten beim Öffnen die Anmeldung an fremde Rechner.
             if (!Path.IsPathFullyQualified(p) || p.StartsWith(@"\\", StringComparison.Ordinal) || p.StartsWith("//", StringComparison.Ordinal)) throw LeoFehler.NichtErlaubt("Solche Pfade öffne ich nicht.");
             p = Path.GetFullPath(p);

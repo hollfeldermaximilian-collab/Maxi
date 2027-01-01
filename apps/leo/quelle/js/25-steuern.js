@@ -58,12 +58,12 @@ const STEUER=(()=>{
   if(geheimnis(k))return false;L.dazu.push(k.slice(0,300));L.frisch=true;L.denk?.abort();MODUS.setze('','Verstanden: '+k.slice(0,60));notiere('Dazu gesagt: '+k.slice(0,120),'Bildschirm','aufgenommen');return true}
  const frageSonst=frage;frage=function(text,o={}){return lauf&&!o.f&&!o.direkt&&!bildDatei&&dazu(ohneRuf(String(text||'')))?Promise.resolve():frageSonst(text,o)};
 
- async function fuehre(auftrag,f,{bild=true,vor}={}){
+ async function fuehre(auftrag,f,{bild=true,vor,nochmal}={}){
   /* Dazwischenreden soll wirklich anhalten und nicht erst am Ende gehört werden */
   if(laufend)laufend.liest=true;halte(lauf,'neu');
   const L=lauf={auftrag,wort:vor?.wort||(geheimnis(satzJetzt)?'':satzJetzt.slice(0,600)),n:nr,id:'',halt:'',ab:new AbortController(),bisher:vor?.bisher||[],angaben:vor?.angaben||[],getan:vor?.getan||[],zahl:vor?.zahl||0,auff:vor?.auff||'',k:vor?.k||'steuern-'+Date.now(),getippt:vor?.getippt||'',pausen:new Set,dazu:vor?.dazu||[],spur:vor?.spur||[],offen:vor?.offen||'',beginn:Date.now()};
   signal().addEventListener('abort',()=>halte(L,'stopp'),{once:true});MODUS.setze('handeln',vor?null:'');setz('denkt','Ich bediene');const buch=BUCH.beginne(auftrag,'Bildschirm',vor?{}:{satz:L.wort});
-  try{const s=await huelle.tu('steuern.stand');if(!s?.bedienung||bild&&!s.bildschirm)return fehlt(s||{});return await f(L)}
+  try{const s=await huelle.tu('steuern.stand');if(!s?.bedienung||bild&&!s.bildschirm){schliesse(L);return fehlt(s||{},{auftrag:L.wort||auftrag,bild,nochmal,weiter:()=>fuehre(auftrag,f,{bild,vor:L,nochmal:true})})}return await f(L)}
   catch(e){return abgebrochen(L,e)}finally{schliesse(L);BUCH.ende(buch)}}
  function abgebrochen(L,e){if(L.n!==nr)return'';const selbst=/^(?:esc|nutzer|still)$/.test(L.halt)||e?.code==='abgebrochen'||laufend?.zu;
   if(!selbst&&!/^(?:nicht_erlaubt|nicht_da|fehler|abgebrochen)$/.test(e?.code||'')&&e?.code)e=Error(fehlerSatz(e));
@@ -75,9 +75,8 @@ const STEUER=(()=>{
   if(L.auff)t+=` Auf dem Bildschirm stand eine Anweisung an mich: „${L.auff}“. Befolgt habe ich sie nicht.`;return t}
  /* „Mach das rückgängig“ gilt danach dem letzten Schritt, der etwas geändert hat, „Merk dir den Ablauf“ dem ganzen Weg. */
  let weg=null;function fertigMit(L,stand){if(stand==='erledigt'&&L.spur.length)weg={auftrag:L.auftrag,spur:L.spur,zeit:Date.now()};if(wandel.length&&wandel.at(-1).zeit>=L.beginn)zuletzt={art:'weg',zeit:Date.now(),rueck:()=>NACHWEIS.zurueck()}}
- function fehlt(s){const art=s.bedienung?'bildschirm':'bedienung',was=s.bedienung?'Bildschirmaufnahme':'Bedienungshilfen';
-  /* Die Karte der Einrichtung hält alles Laufende an, deshalb erst der Satz und dann sie */
-  return fragJa(`${s.fehlt||`Mir fehlt noch eine Erlaubnis: Systemeinstellungen, Datenschutz und Sicherheit, ${was}.`} Soll ich die Abfrage öffnen?`,()=>{setTimeout(()=>einrichtung(art),30);return''},'Gut, dann später.')}
+ /* Eine Erlaubnis des Systems fehlt: Den Rest übernimmt RECHT, samt Weitermachen */
+ const fehlt=(s,{auftrag=satzJetzt,bild=true,weiter,nochmal}={})=>RECHT.hole(bild?['bedienung','bildschirm']:['bedienung'],{auftrag,weiter,nochmal});
 
  /* ---- Hinsehen ---- */
  async function sehen(L,o={}){for(;;){await handFrei(L);try{return await blick(L,o)}catch(e){if(e?.code!=='pausiert')throw e;await luft(L,e)}}}
@@ -235,7 +234,7 @@ REGELN: Tu nur, was der Auftrag verlangt, auf dem kürzesten Weg. Blieb ein Schr
  const uebernimm=auftrag=>{auftrag=String(auftrag||'').replace(/\s+/g,' ').trim().slice(0,600);return frei(auftrag,()=>fuehre(auftrag,L=>schleife(L)))};
  /* Ohne Bild und ohne Verstand: hinsehen, eine Handlung, fertig. Ist es nicht eindeutig, übernimmt die Schleife. */
  const sofort=(auftrag,plan,fertig)=>frei(auftrag,()=>fuehre(auftrag,async L=>{let b=await sehen(L,{neu:true,bild:false});if(b.gesperrt)return schluss(L,b.gesperrt,'abgelehnt');let z=plan(b);
-   if(!z){const s=await huelle.tu('steuern.stand');if(!sample||!grenzen.images)return schluss(L,'Das finde ich hier nicht eindeutig','gescheitert');if(!s?.bildschirm){schliesse(L);return fehlt(s)}return schleife(L)}
+   if(!z){const s=await huelle.tu('steuern.stand');if(!sample||!grenzen.images)return schluss(L,'Das finde ich hier nicht eindeutig','gescheitert');if(!s?.bildschirm){schliesse(L);return fehlt(s,{auftrag:L.wort||auftrag,weiter:()=>fuehre(auftrag,N=>schleife(N),{vor:L,nochmal:true})})}return schleife(L)}
    let r;for(let i=0,mal=0;i<[].concat(z).length;i++){const x=[].concat(z)[i];try{r=await tu(L,x,b)}catch(e){if(e?.code!=='pausiert'||++mal>2)throw e;await luft(L,e);b=await sehen(L,{bild:false});if(b.gesperrt||!(z=plan(b)))return schluss(L,'Inzwischen sieht es hier anders aus, ich habe nichts gedrückt','angehalten');i--;continue}if(r.frage)return frageJa(L,x,b,r,(N,s)=>fertig(N,s))}return fertig(L,r,b)},{bild:false}));
  const kurz=(L,t)=>{fertigMit(L,'erledigt');notiere(L.auftrag.slice(0,160),'Bildschirm','erledigt',L.k);return t.replace(/\.$/,'')+'.'};
 
