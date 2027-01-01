@@ -84,6 +84,7 @@ internal sealed class Leitung : ApplicationContext
         Druckdienst.Biete(h);
         dienste.Add(new Ordnerdienst(h));
         _ = new Projektdienst(h);
+        dienste.Add(new Werkdienst(h, Hauptfaden));
         Arbeitsdienst.Biete(h, () => Fenster is { } f ? f.Form == Fenster.Gestalt.Gross ? f.Gross.Handle : f.Klein.Handle : 0);
         var musik = new Musikdienst(h);
         var rechner = new Rechnerdienst(h);
@@ -96,6 +97,7 @@ internal sealed class Leitung : ApplicationContext
         Kontaktwege.Biete(h, Freigaben);
         var sicht = new Bildschirm(h, Freigaben, () => Fenster);
         dienste.Add(new Steuerdienst(h, sicht, Freigaben));
+        Handgriffe.Biete(h, sicht, Freigaben);
         dienste.Add(Zeigedienst = new(h, sicht));
         Fremdes.Beginne();
         Anmeldung.Biete(h);

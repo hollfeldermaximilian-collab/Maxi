@@ -128,6 +128,11 @@ final class Bediendienst {
         guard let f = Bedienung.teil(e, kAXFocusedWindowAttribute) ?? Bedienung.teil(e, kAXMainWindowAttribute) ?? (Bedienung.lies(e, kAXWindowsAttribute) as? [AXUIElement])?.first else { throw LeoFehler.nichtDa("\(name) hat gerade kein Fenster offen.") }
 
         switch wohin {
+        case "zu":
+            guard let knopf = Bedienung.teil(f, kAXCloseButtonAttribute), Bedienung.druecke(knopf) else { throw LeoFehler.fehler("\(name) lässt dieses Fenster nicht schließen.") }
+            // Weg ist es, wenn sein Rahmen nicht mehr zu lesen ist. Fragt das Programm noch nach dem Sichern, bleibt es stehen.
+            for _ in 0..<15 where Bedienung.rahmen(f) != nil { try await Task.sleep(for: .milliseconds(100)) }
+            return ["name": .text(name), "platz": "zu", "genau": .ja(Bedienung.rahmen(f) == nil)]
         case "ablegen":
             guard Bedienung.setze(f, kAXMinimizedAttribute, kCFBooleanTrue) else { throw LeoFehler.fehler("\(name) lässt sein Fenster nicht ablegen.") }
             return ["name": .text(name), "platz": "ablegen", "genau": true]

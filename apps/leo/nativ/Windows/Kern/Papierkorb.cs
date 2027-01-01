@@ -33,7 +33,7 @@ public static class Papierkorb
             try { if (new FileInfo(i).Length > 70_000) continue; d = File.ReadAllBytes(i); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
             if (Zettel(d) is not { } z || !z.Pfad.Equals(alterPlatz, StringComparison.OrdinalIgnoreCase) || beste is { } b && b.Zeit >= z.Zeit) continue;
             var ort = Path.Combine(korb, "$R" + Path.GetFileName(i)[2..]);
-            if (File.Exists(ort)) beste = (ort, z.Zeit);
+            if (Ordnungswerk.Da(ort)) beste = (ort, z.Zeit);
         }
         return beste?.Ort;
     }
@@ -41,8 +41,8 @@ public static class Papierkorb
     public static bool Hole(string ort, string alterPlatz)
     {
         var name = Path.GetFileName(ort);
-        if (!name.StartsWith("$R", StringComparison.Ordinal) || !File.Exists(ort) || Ordnungswerk.Da(alterPlatz) || !Directory.Exists(Path.GetDirectoryName(alterPlatz))) return false;
-        File.Move(ort, alterPlatz, false);
+        if (!name.StartsWith("$R", StringComparison.Ordinal) || !Ordnungswerk.Da(ort) || Ordnungswerk.Da(alterPlatz) || !Directory.Exists(Path.GetDirectoryName(alterPlatz))) return false;
+        if (Directory.Exists(ort)) Directory.Move(ort, alterPlatz); else File.Move(ort, alterPlatz, false);
         try { File.Delete(Path.Combine(Path.GetDirectoryName(ort)!, "$I" + name[2..])); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         return true;
     }

@@ -25,8 +25,15 @@ final class Programmdienst {
             guard NSWorkspace.shared.open(u) else { throw LeoFehler.nichtDa("Dafür ist kein passendes Programm da.") }
             return ["name": .text(u.lastPathComponent)]
         }
-        h.biete("adresse.oeffnen") { a in
+        h.biete("adresse.oeffnen") { [self] a in
             let u = try Adressen.oeffenbar(try a.pflicht("url", "die Adresse"))
+            // „Öffne Chrome und geh auf …“: in genau diesem Programm, nicht im eingestellten Browser.
+            if let n = a.feld("programm"), ["http", "https"].contains(u.scheme?.lowercased() ?? "") {
+                let p = try await finde(n), k = NSWorkspace.OpenConfiguration()
+                k.activates = true
+                let r = try await NSWorkspace.shared.open([u], withApplicationAt: p, configuration: k)
+                return ["url": .text(u.absoluteString), "name": .text(r.localizedName ?? n)]
+            }
             guard NSWorkspace.shared.open(u) else { throw LeoFehler.nichtDa("Dafür ist kein passendes Programm da.") }
             return ["url": .text(u.absoluteString)]
         }
