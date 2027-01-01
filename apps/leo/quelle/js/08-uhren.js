@@ -202,6 +202,7 @@ async function tagesText(sofort,kopf){const offen=sofort&&!kannHuelle('wetter.le
  for(const[k,l]of[['Überfällig',F.filter(e=>e.t<0)],['Heute fällig',F.filter(e=>e.t>=0)]])if(l.length)s.push(`${k}: ${aufzaehl(l.slice(0,3).map(e=>e.text+(e.t<0?`, ${e.t===-1?'seit gestern':`seit ${-e.t} Tagen`}`:'')))}${l.length>3?`, dazu ${l.length-3===1?'ein weiterer Punkt':`${l.length-3} weitere`}`:''}.`);
  if(geb.length)s.push(`${aufzaehl(geb.slice(0,3).map(g=>g[0]))} ${geb.length===1?'hat':'haben'} ${geb.every(g=>!g[1])?'heute':geb.every(g=>g[1])?'morgen':'heute und morgen'} Geburtstag.`);
  if(!heute.length&&S.morgen.length)s.push(`Der erste Termin morgen: ${mitZeit(S.morgen[0])}.`);else if(!F.length&&S.bald.length)s.push(`${gross(sagTag(S.bald[0].d))} fällig: ${S.bald[0].text}.`);
+ /* wird es zu lang, fällt zuerst weg, was nicht ansteht */const K='Heute stehen keine Termine an.';if(n&&s.length>4&&s.includes(K))s.splice(s.indexOf(K),1);
  return{text:[...s.slice(0,n?4:5),n].filter(Boolean).join(' '),wetter:w&&wetterMerk?.d||null,offen:offen&&!!hierOrt()}}
 /* dazu das Bild: die Wetterkarte in der Mitte, Kalender und Heute wichtig leuchten auf */
 function tagKarten(){if(!seiteDa())return false;WK.tag=zug;SEITE.zeig();return SEITE.hin('heute','kalender')}
