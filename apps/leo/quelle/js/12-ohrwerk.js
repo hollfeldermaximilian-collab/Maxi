@@ -27,7 +27,7 @@ const ohrwerk=(()=>{
   catch(e){const n=e?.name||'';schluss(o,/NotAllowed|Security/.test(n)?'not-allowed':/NotFound|NotReadable|Overconstrained/.test(n)?'audio-capture':'network')}}
  /* Namen verschreibt jede Erkennung. Diese Wörter bekommen einen kleinen Vorsprung, gemessen so, dass nichts anderes darunter leidet. */
  const FEST='WhatsApp Spotify Instagram TikTok Timer Wecker Wetter Papa Mama Oma Opa Einkaufsliste E-Mail Kalender Zahnarzt Termin Erinnerung Playlist lauter leiser Stopp Halt Warte Nein Nee falsch weiter Danke'.split(' ');
- const woerter=()=>[['Hey Leo',1.6],...FEST.map(t=>[t,1]),...kontakte.items.slice(0,300).flatMap(k=>k.name.split(/\s+/)).filter(t=>t.length>2).map(t=>[t,.8])];
+ const woerter=()=>[['Hey Leo',1.6],...FEST.map(t=>[t,1]),...alleKontakte().slice(0,300).flatMap(k=>k.name.split(/\s+/)).filter(t=>t.length>2).map(t=>[t,.8])];
  class Ohr{start(spur){if(this.an)throw new DOMException('läuft schon','InvalidStateError');if(jetzt)jetzt.abort();this.an=true;this.l=[];this.nr=++nr;jetzt=this;los(this,spur)}
   stop(){if(this.an)z==='bereit'&&g?w.postMessage({art:'fertig'}):schluss(this)}
   abort(){if(!this.an)return;this.an=false;if(jetzt===this)jetzt=null;zu();setTimeout(()=>this.onend?.())}}

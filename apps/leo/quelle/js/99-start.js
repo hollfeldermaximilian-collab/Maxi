@@ -49,7 +49,7 @@ konto.then(zeigAlles);setInterval(tick,1000);tick();
 if(Date.now()-lies('mikfrage',0)<12e4)melde('Das Mikrofon ist frei. Anklicken und sprechen.');
 const melden=()=>{fristenMelden();akkuMelden();vorschlagMelden()};setTimeout(melden,3500);setInterval(melden,3e5);
 claudeDa('sample').then(async v=>{if(v){grenzen=await v.limits().catch(()=>({}))||{};sample=SCHUTZ.um(v);if(grenzen.images?.mediaTypes)$('datei').accept=grenzen.images.mediaTypes.join()}bereit=true;zeigSysteme()});
-claudeDa('mcp').then(v=>{mcp=v;zeigSysteme();if(v)setTimeout(tagesblick,6000)});claudeDa('downloads').then(v=>{ablage=v;zeigSysteme()});
+/* in der App stellt 17-zkonto die Dienste */claudeDa('mcp').then(v=>{if(v||!CLAUDEKONTO.da)mcp=v;zeigSysteme();if(v)setTimeout(tagesblick,6000)});claudeDa('downloads').then(v=>{ablage=v;zeigSysteme()});
 claudeDa('dictation').then(v=>{diktatDa(v);zeigSysteme()});
 claudeDa('permissions').then(async v=>{const s=await v?.state?.('speech');const z=typeof s==='string'?s:s?.state;if(z==='unavailable'||z==='denied'){srSperr=true;zeigSysteme();setTimeout(()=>{if(!ohrDa()&&!/^(?:aus|sucht)$/.test(ohrwerk.stand())){B.k='';zeigListen();toast(z==='denied'?'Das Mikrofon ist für diese Seite abgelehnt. Schreiben geht immer.':OHNEOHR,0,0,9e3)}},1500)}else if(z==='granted'&&E.rufwort&&!MOBIL)wach=true}).catch(()=>{});
 navigator.getBattery?.().then(b=>{akku=b;zeigSysteme();akkuMelden();b.addEventListener('levelchange',()=>{zeigSysteme();akkuMelden()})}).catch(()=>{});
