@@ -19,7 +19,7 @@ const KERN=(()=>{
  const a=new Float32Array(N*4),b=new Float32Array(N*4),c=new Float32Array(N*3),d=new Float32Array(N*3),s=new Float32Array(N*4);
  for(let i=0;i<N*4;i++)s[i]=zuf();
  const K={N,RUHE,n:RUHE,mehr:0,ziel:b,karte:[1,0,0,0],fein:0,bahnen:null,D:1,W:0,H:0,x:0,y:0,r:0,m:1,tempo:.62,form:'',gl:null,seite:0,nebel:0,mess:{js:0,takt:0,bilder:0,stufe:0},/* 1 auf Akku, 2 neben einem Spiel: weniger Bilder und Punkte (55-sparsam) */spar:0,
-  t:0,bahn:0,pegel:0,boot:ruhig?1:0,schub:0,dreh:0,neig:.42,strahl:0,suche:feder(0,30),spielt:feder(0,20),
+  t:0,bahn:0,pegel:0,boot:ruhig?1:0,schub:0,platz:null,sohle:1.1,dreh:0,neig:.42,strahl:0,suche:feder(0,30),spielt:feder(0,20),
   hoert:feder(0,55),denkt:feder(0,34),spricht:feder(0,55),stumm:feder(0,26),holo:feder(0,30),
   px:feder(0,22),py:feder(0,22),zeiger:[0,0],band:[...Array(BAND)].map(()=>null)};
  /* die Ruheform: Hülle, wenige Punkte darunter, ein heller Kern und etwas Staub */
@@ -115,7 +115,7 @@ float w=sofort>.5?1.:1.-exp(-dt*5.),y=sofort>.5?1.:1.-exp(-dt*8.),z0=sofort>.5?r
 if(halt<.5){w=0.;y=0.;z0=p4.w;}else if(St.x>8.5&&merk<.9)z0=p4.w;/* neue Farben warten auf die Lichtfront */if(Fw.y>.5)w=g.y*.5+.5+.045*(r-.5)>Fw.x?0.:1.-exp(-dt*14.);
 oP=vec4(p,z0);oV=vec4(v,merk);oC=vec4(mix(c4.rgb,f4.rgb,w),mix(c4.a,s,y));oN=vec4(mix(n4.xyz,n,w),mix(n4.w,g4.w,w));}`,
  PV=`#version 300 es
-precision highp float;precision highp sampler2D;uniform sampler2D P,C,N,zP,zC,zN,saat;uniform int S,plaetze;uniform vec4 Q,V,F,G,X,M,Z,Y,R1,R2,R3,R4,St;uniform vec2 Sp;uniform float gross,scan,W,fein;out vec4 w;out float weich;
+precision highp float;precision highp sampler2D;uniform sampler2D P,C,N,zP,zC,zN,saat;uniform int S,plaetze;uniform vec4 Q,V,F,G,X,M,Z,Y,R1,R2,R3,R4,St;uniform vec3 Sp;uniform float gross,scan,W,fein;out vec4 w;out float weich;
 ${LEBT}
 ${KARTE}
 float zahl(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -134,8 +134,8 @@ if(A>10.5&&A<18.){float j=h;vec3 r=karte(p,A,vec2(s,fract(s*91.7)),j);p=mix(p,r,
 float front=0.;if(Y.w>.001){vec3 o=p4.xyz;float k=(Y.z<.5?o.y*.5+.5:Y.z<1.5?length(o)*.72:Y.z<2.5?fract(atan(o.z+.001,o.x)/6.28319+o.y*.55+.5)*.55+(.5-o.y*.5)*.45:.5+(o.x+o.y)*.36)+.045*(s-.5)+.03*sin(o.x*7.+o.y*5.),d=Y.x-k;if(Y.z>7.5){k=o.y*.5+.5+.045*(s-.5);d=Y.x-k;if(d<0.)mt=0.;}else tn=mix(tn,mix(1.,tn,smoothstep(0.,.13,d)*Y.y),Y.w);front=exp(-d*d*300.)*Y.y;p+=(length(n)>.5?normalize(n):normalize(p+1e-4))*front*.045;}
 if(St.x>7.5&&St.x<8.5)h*=mix(.05,1.,smoothstep(-3.5,-.1,p.z))*(1.+.7*St.y*step(1.,length(p.xy)));/* Portal: in der Tiefe noch schwach */
 p=lage(p);n=lage(n);
-/* Bühne: ein zweiter, dünner Durchgang. Sp: Höhe des Bodens, Stärke. Die Form spiegelt sich flach im Boden, ein paar Punkte steigen als Staub im Lichtkegel auf, ein paar bilden die zwei gegenläufigen Ringe des Projektors. */
-float matt=1.;if(Sp.y>0.){float b=fract(s*57.3),v=fract(s*913.7);if(gl_VertexID<162){float e=step(95.5,float(gl_VertexID)),q=(float(gl_VertexID)-96.*e)/mix(96.,66.,e)*6.28319+Q.x*mix(.05,-.075,e),r=mix(1.02,.78,e);p=vec3(cos(q)*r,Sp.x+sin(q)*r*.15,0.);n=vec3(0.);h=1.;tn=0.;s=.45;matt=Sp.y*M.w/max(M.x,.02)*mix(2.6,3.4,e)*(.6-.4*sin(q));c4.rgb=vec3(.62,.84,1.);}else if(b<.011){float u=fract(v+Q.x*(.035+.05*fract(s*211.)));p=vec3((fract(s*3571.)-.5)*(.34+1.05*u)+.03*sin(Q.x*.7+s*90.),Sp.x+u*1.15,(fract(s*7919.)-.5)*.5);n=vec3(0.);matt=3.2*Sp.y*M.w/max(M.x,.02)*(1.-u)*smoothstep(0.,.1,u);h=1.;tn=0.;c4.rgb=vec3(.62,.84,1.);}else{float u=Sp.x-p.y;p.y=Sp.x+u*.18-.012;matt=u>0.?0.:Sp.y*2.1*exp(u*2.3);}}
+/* Bühne: ein zweiter, dünner Durchgang. Sp: Höhe des Bodens, Stärke, Weite der Ringe. Die Form spiegelt sich flach im Boden, ein paar Punkte steigen als Staub im Lichtkegel auf, ein paar bilden die zwei gegenläufigen Ringe des Projektors. */
+float matt=1.;if(Sp.y>0.){float b=fract(s*57.3),v=fract(s*913.7);if(gl_VertexID<162){float e=step(95.5,float(gl_VertexID)),q=(float(gl_VertexID)-96.*e)/mix(96.,66.,e)*6.28319+Q.x*mix(.05,-.075,e),r=mix(1.02,.78,e)*Sp.z;p=vec3(cos(q)*r,Sp.x+sin(q)*r*.15,0.);n=vec3(0.);h=1.;tn=0.;s=.45;matt=Sp.y*M.w/max(M.x,.02)*mix(2.6,3.4,e)*(.6-.4*sin(q));c4.rgb=vec3(.62,.84,1.);}else if(b<.011){float u=fract(v+Q.x*(.035+.05*fract(s*211.)));p=vec3((fract(s*3571.)-.5)*(.34+1.05*u)+.03*sin(Q.x*.7+s*90.),Sp.x+u*1.15,(fract(s*7919.)-.5)*.5);n=vec3(0.);matt=3.2*Sp.y*M.w/max(M.x,.02)*(1.-u)*smoothstep(0.,.1,u);h=1.;tn=0.;c4.rgb=vec3(.62,.84,1.);}else{float u=Sp.x-p.y;p.y=Sp.x+u*.18-.012;matt=u>0.?0.:Sp.y*2.1*exp(u*2.3);}}
 /* Lupe: eine Linse über der betrachteten Stelle */
 float linse=0.;if(R1.w>.001){vec3 c=lage(dreht(R3.xyz,G.xy));vec2 e=p.xy-c.xy;float u=length(e)/R3.w;if(u<1.){float k=1.9*R1.w;p.xy=c.xy+e*(1.+k)/(1.+k*u);p.z+=.12*(1.-u*u)*R1.w;linse=R1.w;}else h*=mix(1.,.38,R1.w);}
 float f=3.6/(3.6-p.z);gl_Position=vec4((V.xy+p.xy*vec2(1.,-1.)*V.z*f)/F.xy*vec2(2.,-2.)+vec2(-1.,1.),St.z>.001?clamp(-p.z*.3+St.w*mix(1.4,.03,St.z),-.98,.98):0.,1.);
@@ -253,7 +253,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   const g=gl,D=K.D,Wp=K.W*D,Hp=K.H*D,S=K.seite,dt=Math.min(1/30,K.dt||0),neu=K.dt>0||K.jetzt;K.dt=0;
   g.bindVertexArray(K.leer);
   if(neu){/* rechnen */const A=Z[wer],B=Z[wer^=1],u=rechne.u,ruht=!K.form&&!K.nebel;chaos.auf(K.nebel||K.form==='wirbel'?1:0,dt);pegelS.auf(klemm(K.pegel*(K.spricht.w+K.hoert.w)*.25,0,.25),dt);if(!(K.stil&&K.morph<.5))licht.auf(K.licht??.4,dt);
-   const f=K.finger,m=!K.form||K.karte[0]>1.01;stups.auf(f&&!m&&!ruhig?1:0,dt);const o=[0,0,3.6],r=[0,0,-1];if(f)[K.strahlO,K.strahlR]=K.strahlen(f);
+   /* nur ein echter Finger oder die Hand vor der Kamera schiebt die Punkte beiseite, die Maus nie: Sie würde ein Loch in die Form reißen */const f=K.finger?.maus?null:K.finger,m=!K.form||K.karte[0]>1.01;stups.auf(f&&!m&&!ruhig?1:0,dt);const o=[0,0,3.6],r=[0,0,-1];if(f)[K.strahlO,K.strahlR]=K.strahlen(f);
    rechnen(A,B);
    g.uniform1f(u.ruhe,ruht?1:0);g.uniform1i(u.bringe,K.welt?2:0);K.welt=false;leben(u,at);g.uniform1f(u.t,K.t);g.uniform1f(u.dt,dt);g.uniform1f(u.m,K.morph);g.uniform1f(u.pegel,pegelS.w);g.uniform1f(u.chaos,klemm(chaos.w));g.uniform1f(u.stoss,klemm(stups.w));g.uniform1f(u.sofort,K.jetzt||0);g.uniform4f(u.St,K.stil,0,0,0);g.uniform4f(u.Fw,K.farbe[0],K.farbe[2]>7&&K.farbe[0]<1.38?1:0,0,0);g.uniform3f(u.ro,...(K.strahlO||o));g.uniform3f(u.rd,...(K.strahlR||r));g.drawArrays(g.TRIANGLES,0,3);g.bindFramebuffer(g.FRAMEBUFFER,null);if(K.jetzt){licht.w=K.licht??.4;K.jetzt=0}}
   g.viewport(0,0,Wp,Hp);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.BLEND);
@@ -265,7 +265,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
   if(weich.tief>.001&&!ganz){g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);g.depthMask(true);g.clear(g.DEPTH_BUFFER_BIT);g.colorMask(false,false,false,false);g.uniform4f(u.St,K.stil,klemm(2.2-K.morph),weich.tief,1);g.drawArrays(g.POINTS,0,alle);g.colorMask(true,true,true,true);g.depthMask(false);g.uniform4f(u.St,K.stil,klemm(2.2-K.morph),weich.tief,0)}
   g.drawArrays(g.POINTS,0,K.zahl=ganz?RUHE:alle);g.disable(g.DEPTH_TEST);
   /* der Boden unter der Form, nur wo Platz und Kraft dafür da sind */
-  const boden=K.form&&!ganz&&jede<2&&K.karte[0]<1.01&&K.mess.stufe<2&&B.form!=='klein'?klemm(K.morph*.7-.6)*klemm(K.holo.w):0;if(boden>.02){g.uniform2f(u.Sp,-1.1,.2*boden);g.uniform1f(u.gross,R*D*.0086*384/S*1.5);g.drawArrays(g.POINTS,0,S*S>>2)}g.uniform2f(u.Sp,0,0);g.bindVertexArray(null);K.gemalt=[K.dreh,K.neig,[...K.karte]]};
+  const boden=K.form&&!ganz&&jede<2&&K.karte[0]<1.01&&K.mess.stufe<2&&B.form!=='klein'?klemm(K.morph*.7-.6)*klemm(K.holo.w):0;if(boden>.02){g.uniform3f(u.Sp,-K.sohle,.2*boden,K.platz?.ring??1);g.uniform1f(u.gross,R*D*.0086*384/S*1.5);g.drawArrays(g.POINTS,0,S*S>>2)}g.uniform3f(u.Sp,0,0,1);g.bindVertexArray(null);K.gemalt=[K.dreh,K.neig,[...K.karte]]};
 
  /* wo ein Punkt der Form gerade auf dem Bildschirm steht: für Namen, die mitwandern */
  const wP=new Float32Array(4),wA=new Float32Array(3);K.wo=(p,art=12)=>{wP.set(K.umOrt&&K.um?K.umOrt(p):p);wP[3]=1;wA[1]=art;bewege(wP,wA,0);dr(0,2,K.px.w);dr(1,2,K.py.w);const f=3.6/(3.6-q[2]);return[K.x+q[0]*f*K.r,K.y-q[1]*f*K.r,q[2],q[3]]};
@@ -276,12 +276,12 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
  K.lies=()=>{if(!gl||K.weg)return null;const S=K.seite,n=S*S,B=new Float32Array(n*4),o={orte:new Float32Array(n*3),farben:new Float32Array(n*3),normalen:new Float32Array(n*3),hell:new Float32Array(n)};gl.bindFramebuffer(gl.FRAMEBUFFER,Z[wer].f);for(const[k,z,h]of[[0,o.orte],[2,o.farben],[3,o.normalen,1]]){gl.readBuffer(gl.COLOR_ATTACHMENT0+k);gl.readPixels(0,0,S,S,gl.RGBA,gl.FLOAT,B);for(let i=0;i<n;i++){for(let j=0;j<3;j++)z[i*3+j]=B[i*4+j];if(h)o.hell[i]=B[i*4+3]}}gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return o};
 
  /* Ort und Größe folgen gefedert der Bühne, die Leinwand wandert als Ganzes mit */
- const fx=feder(0,48),fy=feder(0,48),fr=feder(0,48),schein=$('schein'),kegel=$('kegel');
- K.ort=dt=>{const b=$('buehne'),k=B.form==='klein',X=b.offsetLeft+b.offsetWidth/2+(k?0:K.schub),Y=b.offsetTop+b.offsetHeight*(K.form&&!k?.445:.5),R=k?Math.min(b.offsetWidth,b.offsetHeight)*.3:Math.min(b.offsetWidth*.36,b.offsetHeight*(K.form?.325:.345),innerWidth<1000?210:innerWidth<1800?250:340);
-  if(!fr.w||ruhig){fx.w=X;fy.w=Y;fr.w=R}else{fx.auf(X,dt);fy.auf(Y,dt);fr.auf(R,dt)}K.x=fx.w;K.y=fy.w;K.r=Math.max(0,fr.w);K.gleitet=Math.abs(X-fx.w)+Math.abs(Y-fy.w)+Math.abs(R-fr.w)>.6;
-  flaeche().style.transform=`translate(${K.x-K.W/2}px,${K.y-K.H/2}px)`;const p=K.pegel*(K.spricht.w+.6*K.hoert.w),a=K.luft||0;schein.style.transform=`translate(${K.x}px,${K.y}px) scale(${K.r/100*(1+p*.22+a*.3)})`;if(K.form)kegel.style.transform=`translate(${K.x}px,${K.y}px) scale(${K.r/100})`;schein.style.opacity=klemm((.62+p*.5+K.denkt.w*.12+K.holo.w*.05)*(1-K.stumm.w*.72)*klemm(K.boot*1.4))};
+ const fx=feder(0,48),fy=feder(0,48),fr=feder(0,48),fs=feder(1.1,48),schein=$('schein'),kegel=$('kegel');
+ K.ort=dt=>{const b=$('buehne'),k=B.form==='klein',/* die ganze Fläche gehört der Form (js/29-felder.js): {y,r,sohle,ring} */P=K.form&&!k?K.platz:null,X=b.offsetLeft+b.offsetWidth/2+(k?0:K.schub),Y=P?P.y:b.offsetTop+b.offsetHeight*(K.form&&!k?.445:.5),R=P?P.r:k?Math.min(b.offsetWidth,b.offsetHeight)*.3:Math.min(b.offsetWidth*.36,b.offsetHeight*(K.form?.325:.345),innerWidth<1000?210:innerWidth<1800?250:340);
+  if(!fr.w||ruhig){fx.w=X;fy.w=Y;fr.w=R;fs.w=P?P.sohle:1.1}else{fx.auf(X,dt);fy.auf(Y,dt);fr.auf(R,dt);fs.auf(P?P.sohle:1.1,dt)}K.sohle=fs.w;K.x=fx.w;K.y=fy.w;K.r=Math.max(0,fr.w);K.gleitet=Math.abs(X-fx.w)+Math.abs(Y-fy.w)+Math.abs(R-fr.w)>.6;
+  flaeche().style.transform=`translate(${K.x-K.W/2}px,${K.y-K.H/2}px)`;const p=K.pegel*(K.spricht.w+.6*K.hoert.w),a=K.luft||0;schein.style.transform=`translate(${K.x}px,${K.y}px) scale(${K.r/100*(1+p*.22+a*.3)})`;if(K.form)kegel.style.transform=`translate(${K.x}px,${K.y-(1.1-K.sohle)*K.r}px) scale(${K.r/100})`;schein.style.opacity=klemm((.62+p*.5+K.denkt.w*.12+K.holo.w*.05)*(1-K.stumm.w*.72)*klemm(K.boot*1.4))};
  const STUFEN=[2,1.6,1.3,1];
- K.masse=()=>{const W=$('app').offsetWidth,H=$('app').offsetHeight,k=B.form==='klein',R=k?Math.min(W,H)*.32:Math.min(W*.42,H*.24,W<1800?250:340);K.D=Math.min(devicePixelRatio||1,STUFEN[Math.max(K.mess.stufe,K.spar)]);K.W=k?Math.min(W,H)*1.1:Math.ceil(Math.min(W+60,Math.max(R*4.7,420)));K.H=k?Math.min(W,H)*1.1:Math.ceil(Math.min(H+60,Math.max(R*3.9,460)));
+ K.masse=()=>{const W=$('app').offsetWidth,H=$('app').offsetHeight,k=B.form==='klein',R=k?Math.min(W,H)*.32:K.platz?.r||Math.min(W*.42,H*.24,W<1800?250:340);K.D=Math.min(devicePixelRatio||1,STUFEN[Math.max(K.mess.stufe,K.spar)]);K.W=k?Math.min(W,H)*1.1:Math.ceil(Math.min(W+60,Math.max(R*4.7,420)));K.H=k?Math.min(W,H)*1.1:Math.ceil(Math.min(H+60,Math.max(R*3.9,460)));
   const f=flaeche();f.width=Math.round(K.W*K.D);f.height=Math.round(K.H*K.D);f.style.width=K.W+'px';f.style.height=K.H+'px';K.n=x2?2300:N};
  /* Dauert ein Bild zu lange, sinkt erst die Auflösung. Reicht das nicht, bekommt der nächste Start weniger Punkte. */
  const neu=()=>{K.masse();K.male()};K.spare=n=>{if(n!==K.spar){K.spar=n;neu()}};let lang=0,zahl=0,summe=0,davor=0,pause=0;K.miss=(js,takt)=>{const m=K.mess;m.js+=(js-m.js)*.08;m.takt+=(takt-m.takt)*.08;m.bilder++;if(m.bilder<20)return;zahl++;summe+=takt;if(js>12||takt>24)lang++;if(zahl<45)return;
@@ -290,8 +290,8 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
  K.zuf=zuf;return K})();
 const welle=()=>KERN.welle(),mass=()=>KERN.masse();
 addEventListener('resize',()=>{mass();zeichne()});
-/* Zeiger für die Tiefe, nur mit Maus: Finger verdecken das Bild ohnehin. Nahe am Schwarm weichen die Punkte ihm aus und fließen zurück. */
-addEventListener('pointermove',e=>{const k=KERN;if(e.pointerType==='mouse'&&k.r){k.zeiger=[klemm((e.clientX-k.x)/(innerWidth*.5),-1,1),klemm((e.clientY-k.y)/(innerHeight*.5),-1,1)];const x=(e.clientX-k.x)/k.r,y=-(e.clientY-k.y)/k.r;k.finger=Math.hypot(x,y)<1.25?[x,y]:null}},{passive:true});document.documentElement.addEventListener('pointerleave',()=>{KERN.zeiger=[0,0];KERN.finger=null});
+/* Zeiger für die Tiefe, nur mit Maus: Finger verdecken das Bild ohnehin. Die Stelle unter der Maus (maus:1) gilt für „Was ist das?“, Lupe und Zeigen; die Punkte bleiben dabei, wo sie sind. */
+addEventListener('pointermove',e=>{const k=KERN;if(e.pointerType==='mouse'&&k.r){k.zeiger=[klemm((e.clientX-k.x)/(innerWidth*.5),-1,1),klemm((e.clientY-k.y)/(innerHeight*.5),-1,1)];const x=(e.clientX-k.x)/k.r,y=-(e.clientY-k.y)/k.r;k.finger=Math.hypot(x,y)<1.25?Object.assign([x,y],{maus:1}):null}},{passive:true});document.documentElement.addEventListener('pointerleave',()=>{KERN.zeiger=[0,0];KERN.finger=null});
 /* höchstens 60 Bilder, in Ruhe die Hälfte, auf Akku oder neben einem Spiel noch weniger */
 let vor=0;const lauf=ms=>{requestAnimationFrame(lauf);if(document.hidden)return;const t=ms/1e3,k=KERN,still=B.z==='ruhe'&&k.boot===1&&k.m===1&&!atem&&!k.gleitet&&!k.form&&k.hoert.w<.02&&k.spricht.w<.02&&k.denkt.w<.02;if(t-vor<(still?[.029,.047,.08][k.spar]:k.spar?.029:.0145))return;
  const takt=(t-vor)*1e3,dt=Math.min(k.spar?.1:.05,Math.max(.001,t-vor)),t0=performance.now();vor=t;k.ort(dt);k.takt(dt);k.male();if(!still&&!k.spar&&takt<200)k.miss(performance.now()-t0,takt)};

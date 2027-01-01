@@ -12,7 +12,7 @@ const DEUTEN=(()=>{const h=HOLO,K=KERN,H=HAENDE;
  const ZEIGWORT=/^(?:das|dies|dieses|diese|diesen|dieser|hier|da|dort|hierhin|dahin|dorthin)$/;
 
  /* ---- Worauf wird gezeigt? ---- */
- const feldBei=(x,y)=>{if(x<0||y<0||x>innerWidth||y>innerHeight)return null;const e=document.elementFromPoint(x,y);if(!e||'weit'in B&&e.closest('.sk:not(.sk-thema)'))return null;const f=e.closest('.sk,#log .karte,#meldung');return f?{e:f,id:SEITE.IDS&&Object.values(SEITE.IDS).concat('ton').find(i=>f.classList.contains('sk-'+i))||'',zeile:e.closest('.sk-z,.cer,.cich')}:null};
+ const feldBei=(x,y)=>{if(x<0||y<0||x>innerWidth||y>innerHeight)return null;const e=document.elementFromPoint(x,y);if(!e||FELDSICHT.aus&&e.closest('.sk')&&getComputedStyle(e.closest('.sk')).visibility==='hidden')return null;const f=e.closest('.sk,#log .karte,#meldung');return f?{e:f,id:SEITE.IDS&&Object.values(SEITE.IDS).concat('ton').find(i=>f.classList.contains('sk-'+i))||'',zeile:e.closest('.sk-z,.cer,.cich')}:null};
  /* {x,y,wie,rege: wirklich gerade gezeigt, form:{i,p}|null, feld|null} oder null */
  function ausStelle(s,t){if(!s)return null;const alter=t-s.zeit,feld=feldBei(s.x,s.y),nah=!feld&&!!H.steht()&&Math.hypot(s.x-K.x,s.y-K.y)<K.r*1.45;return{x:s.x,y:s.y,wie:s.wie,zeit:Date.now(),rege:s.art==='zeigt'||s.wie==='touch'||s.wie==='pen'||s.wie==='mouse'&&alter<4500,form:nah?REGIE.treffe(s.x,s.y):null,nah,feld,daten:h.jetzt?.daten}}
  const ziel=(t=Date.now())=>ausStelle(H.stelleUm(t),t);
