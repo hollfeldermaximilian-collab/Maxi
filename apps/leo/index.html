@@ -4710,7 +4710,6 @@ async function kontaktAuskunft(zahl){if(KONTAKTKANN&&kontaktStand!=='gut')await 
  if(!n)return offen?`Noch niemand.${grund}`:'Noch niemand. '+ds('Sagen Sie','Sag')+' zum Beispiel: Speichere Papa unter 0171 und so weiter.';
  return(zahl?`${n}${g&&g<n?`, davon ${g} aus diesem Gerät`:''}.`:`${n>10?l.slice(0,10).map(k=>k.name).join(', ')+` und ${n-10} weitere`:aufzaehl(l.map(k=>k.name))}.`)+grund}
 /* nur eine eindeutige Adresse; bei mehreren Gleichnamigen fragt POSTFACH.mit nach (55-post) */
-const mailVon=n=>POSTFACH.adresse(n);
 
 /* ---- Anrufen und Senden aus der App ---- */
 async function rufApp(k,weg='telefon',o={}){weg||='telefon';const n=norm(k.nummer),facetime=/^facetime/.test(weg),nurTon=weg==='facetimeaudio',v=vorgang('Anruf bei '+k.name,'Anruf');
