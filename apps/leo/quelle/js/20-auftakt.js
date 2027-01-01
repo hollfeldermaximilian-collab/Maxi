@@ -60,7 +60,7 @@ function auftaktSpiel(karten){if(B.form==='klein'||AUF.lauf){karten?.();return P
   /* Klick oder Escape: sofort zu Seite und Begrüßung */
   a.weiter=()=>{auf();frei('gut');ende(420,.35);wandAuftakt()};
   const wache=setInterval(()=>{if(!a.frei&&(nr!==n||B.z==='hoert')){a.auf=a.frei=true;ja('weg');ende(260,.2)}},80),um=(s,g)=>uhren.push(setTimeout(g,s*1e3));
-  if(ruhig){/* ein einziges stilles Bild */AUF.maler?.mal(AUFTAKTSCHLAG[12]+.8);um(1.1,auf);um(1.2,()=>frei('gut'));um(1.5,()=>ende(420,.2));return}
+  if(ruhig){/* ein einziges stilles Bild */AUF.maler?.mal(AUFTAKTSCHLAG[9]+.25);um(1.1,auf);um(1.2,()=>frei('gut'));um(1.5,()=>ende(420,.2));return}
   /* erst steht das erste Bild wirklich da, dann beginnt die Zeit */
   await binnen(new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),600);if(zu)return;
   /* Bild und Ton beginnen zusammen. Braucht der Ton länger, setzt er später an der passenden Stelle ein. */
