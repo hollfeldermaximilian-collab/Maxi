@@ -30,7 +30,7 @@ Grundsätze:
 | 3x-… | je eine Fähigkeit oder ein Feld von Fähigkeiten, hängt sich nur über den Baukasten ein |
 | 35-gedaechtnis | `MERKEN`: hört beiläufig Erzähltes heraus, ersetzt Altes, wählt aus, was in die Anweisung geht, findet frühere Gespräche |
 | 35-tag | `TAGWERK`: Tag, Projekte, Fristen und Gedächtnis als Szenen, Tagesplanung, Suche in allem, Erinnerungen an Anlässe, Fokus hebt Unwichtiges auf |
-| 38-haende | `HAENDE`: Hologramm mit Händen (Kamera, `quelle/haende`), Maus und Fingern drehen, vergrößern, wegwerfen, auseinanderziehen; Blick, Schaufenster. Kamera nur auf ausdrücklichen Wunsch |
+| 38-haende | `HAENDE`: Hologramm mit Händen (Kamera, `quelle/haende`), Maus und Fingern drehen, vergrößern, wegwerfen, auseinanderziehen; Blick, Schaufenster. Kamera nur auf ausdrücklichen Wunsch. Punkte weichen nur einem echten Finger und der Hand vor der Kamera aus, nie der Maus: `KERN.finger` trägt dann `maus:1` und gilt nur für „Was ist das?“, Lupe und Zeigen |
 | 38-zeiger, 38-schirm, 38-spiel | „Was ist das hier?“, Handschrift, Befehlsrad; zweites Fenster, Scheibe, Pyramide, Clip; Spiel zum Sortieren und Verbinden |
 | 39-atelier, 39-werkstatt | Farben am Objekt, Schriftzug, Varianten, Ansichten, Wesen; Skizze im Raum, Bildaufbau am eigenen Foto, Räume mit Möbeln, Drehorte |
 | 22-fund, 22-auge | das echte Bild zu einer Sache suchen und wählen; daraus eine Gestalt rechnen (auge/arbeiter.js) |
@@ -48,6 +48,7 @@ Grundsätze:
 | 24-alltag | Alltagshilfen: Parkplatz, Erinnern im Takt, Küche, Vorrat, Teilen, Sonne, Zeitumstellung |
 | 25-steuern | Bildschirm bedienen: `STEUER.uebernimm(auftrag)`, Klicken, Tippen, Scrollen auf Wort, Schleife mit höchstens 25 Schritten, Mitreden, Belege. `MODUS` sagt, was er am Bildschirm gerade tut |
 | 27-seite | die eine Seite: Chat, Kalender, Heute wichtig, Ton, Mitteilungen, Uhr |
+| 29-felder | `FELDSICHT`: Die fünf Felder bleiben immer stehen, auch wenn er erklärt. Weg gehen sie nur auf Zuruf („Felder weg“, „Vollbild“, „Nur das Hologramm“, auch im selben Satz wie der Wunsch), dann füllt das Hologramm den Platz; zurück mit „Felder wieder da“ oder wenn kein Hologramm mehr steht, nie durch Maus, Tasten oder Tipp. `weg({gleich})`, `da()`, `aus`, `satz(text)`, `zerlege(text)`. Auf Dauer: `E.felderweg` (Einstellung „Nur das Hologramm“). Größe und Ort kommen aus `KERN.platz` `{y,r,sohle,ring}` (null: die Bühne bestimmt), `KERN.sohle` ist die Höhe des Bodens: **Wer unter die Form malt, rechnet mit `K.sohle*K.r`**, nicht mit 1,1. Ohne Hologramm meint „Nur das Hologramm“ weiter die Projektion (38-schirm) |
 | 30-regie | das stehende Hologramm verändern: Röntgen, Schnitt, Zerlegen, Teile färben, Material, Stile, Lupe, Licht, Einfrieren, Schritt zurück, Regal, Museum, Mini. `REGIE.befehl/hand/lage` |
 | 31 bis 39 | je eine Fähigkeit nach dem Baukasten unten |
 | 40-uhr | Uhrzeit, Timer und Stoppuhr als Ziffern aus Lichtpunkten: `ZEITBILD.zeige(art)`, `ZEITBILD.klingelt(timer)` |

@@ -1,5 +1,5 @@
 /* Bedienung mit den Händen: vor der Kamera, mit der Maus oder mit den Fingern auf dem Bildschirm. Alle drei Wege rufen dieselben Handlungen.
-   Zeigefinger: Punkte weichen aus · greifen und bewegen: drehen · zwei Hände auseinander: größer · schnell wischen: wegwerfen · Faust: zusammenziehen, dann öffnen: Teile auseinander
+   Zeigefinger (auch ein Finger auf dem Glas, nicht die Maus): Punkte weichen aus · greifen und bewegen: drehen · zwei Hände auseinander: größer · schnell wischen: wegwerfen · Faust: zusammenziehen, dann öffnen: Teile auseinander
    Dazu Blick (der Kopf verschiebt die Perspektive) und Schaufenster (jemand kommt näher, L.E.O. wacht auf).
    Die Kamera geht nur auf ausdrücklichen Wunsch an, ist sichtbar angezeigt und mit einem Klick aus. Gerechnet wird in haende/arbeiter.js auf diesem Gerät: Kein Bild verlässt es, keines wird behalten.
    HAENDE.gesten()  erkennt aus Handstellen die Geste, ohne Kamera prüfbar · HAENDE.groesse(f) .drehe(x,y) .wirf(x,y) .teile(an)  die Handlungen
