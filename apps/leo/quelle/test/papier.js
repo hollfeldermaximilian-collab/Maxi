@@ -37,7 +37,7 @@ const hierApp = opt => {
     'papier.lesen': a => { if (self.pdf?.id !== a.id) self.pdf = { id: a.id, roh: '', stuecke: 0 }; self.pdf.roh += atob(a.teil); self.pdf.stuecke++; return a.mehr ? {} : self.papierDa || { grund: 'kaputt' } }
   };
   self.L = L; self.__ionHuelle = { art: 'mac', kann: Object.keys(T), tu: async (n, a) => { rufe.push([n, JSON.parse(JSON.stringify(a ?? {}))]); await 0; if (!T[n]) throw Error(`nicht_da|${n} fehlt`); return JSON.parse(JSON.stringify(await T[n](a) ?? {})) } };
-  for (const k of ['webkitSpeechRecognition', 'SpeechRecognition']) try { Object.defineProperty(self, k, { value: undefined, configurable: true }) } catch { } localStorage.setItem('ion.eingerichtet', '1'); localStorage.setItem('ion.einst', JSON.stringify({ tagesbericht: 'aus' }))
+  for (const k of ['webkitSpeechRecognition', 'SpeechRecognition']) try { Object.defineProperty(self, k, { value: undefined, configurable: true }) } catch { } localStorage.setItem('ion.eingerichtet', '1'); localStorage.setItem('ion.einst', JSON.stringify({ tagesbericht: 'aus', ueberich: 1 }))
 };
 async function neueApp(opt = {}) {
   await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: 1100, height: 760 } }); p = await c.newPage();

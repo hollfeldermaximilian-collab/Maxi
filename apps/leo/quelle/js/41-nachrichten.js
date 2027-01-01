@@ -51,9 +51,9 @@ const NACHRICHTEN=(()=>{
  const alleTexte=o=>typeof o==='string'?/^https?:\S+$/.test(o)?[]:[o]:Array.isArray(o)?o.flatMap(alleTexte):o&&typeof o==='object'?Object.values(o).flatMap(alleTexte):[],
   seite=async(u,frage)=>{const r=await dienst(PS,'web_fetch',{urls:[u],objective:frage},1);return(r.alle?.length?r.alle:[r.p??r.t]).flatMap(alleTexte).join('\n')};
  const zu=new Map;/* Feeds, die der Server fremden Seiten nicht herausgibt, werden eine Stunde lang nicht mehr versucht */
- async function direkt(u){if((zu.get(u)||0)>Date.now())return'';try{const r=await fetch(u,{signal:AbortSignal.timeout(3e3),credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});if(!r.ok)throw Error(r.status);return await r.text()}catch{zu.set(u,Date.now()+36e5);return''}}
- function wege(Q,thema,sig){const L=[],feeds=Q.feeds;
-  if(huelle){if(thema&&Q.suche)L.push(['feed',async()=>{const t=await direkt(Q.suche(thema));return t?lesen(t,Q,sig):null},3400]);for(const u of feeds)L.push(['feed',async()=>{const t=await direkt(u);return t?passt(await lesen(t,Q,sig),thema):null},3400])}
+ async function direkt(u,still){if((zu.get(u)||0)>Date.now())return'';try{const r=await fetch(u,{signal:AbortSignal.timeout(3e3),credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});if(!r.ok)throw Error(r.status);return await r.text()}catch{/* ein stiller Versuch, etwa gleich nach dem Aufwachen ohne Netz, sperrt nichts: Wer danach fragt, bekommt seine Nachrichten */if(!still)zu.set(u,Date.now()+36e5);return''}}
+ function wege(Q,thema,sig,still){const L=[],feeds=Q.feeds;
+  if(huelle){if(thema&&Q.suche)L.push(['feed',async()=>{const t=await direkt(Q.suche(thema),still);return t?lesen(t,Q,sig):null},3400]);for(const u of feeds)L.push(['feed',async()=>{const t=await direkt(u,still);return t?passt(await lesen(t,Q,sig),thema):null},3400])}
   if(verbunden(PS)){const F=()=>feeds[0]&&L.push(['feed',async()=>passt(await lesen(await seite(feeds[0],'Die Überschriften aller Meldungen mit Anreißer, Uhrzeit und Adresse, wörtlich'),Q,sig),thema),8e3]),S=()=>L.push(['suche',async()=>ausFunden(await dienst(PS,'web_search',{objective:`Aktuelle Meldungen ${bei(Q)} (${Q.host})${thema?' zu '+thema:''}, ${jetzt().toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'})}`,search_queries:[`site:${Q.host} ${thema||'Nachrichten'} ${jetzt().toLocaleDateString('de-DE',{month:'long',year:'numeric'})}`,`site:${Q.host} ${thema?thema+' aktuell':'aktuelle Meldungen heute'}`]},1),Q),8e3]);if(thema){S();F()}else{F();L.push(['seite',async()=>lesen(await seite(`https://www.${Q.host}/`,'Die Überschriften der wichtigsten Meldungen von heute mit Uhrzeit und Adresse, wörtlich'),Q,sig),12e3]);S()}}
   return L}
  /* der Reihe nach; dauert einer länger als drei Sekunden, läuft der nächste schon mit. Der erste mit genug Meldungen gilt. */
@@ -68,12 +68,12 @@ const NACHRICHTEN=(()=>{
  const frisch=(Q,thema,sparsam)=>{const v=merk.get(key(Q,thema));return v&&Date.now()-v.geholt<(sparsam&&v.weg==='claude'?36e5:HALT)?v:null},kann=()=>!!huelle||verbunden(PS)||!!(sample&&grenzen.webSearch);
  function behalte(k,Q,M,weg){const v={k,id:Q.id,Q,M,weg,geholt:Date.now()};merk.set(k,v);if(merk.size>24)merk.delete(merk.keys().next().value);if(k.endsWith('|'))leg('presse',{...v,Q:null});return v}
  /* {Q,M,weg,geholt} oder {leer:true,lebt}. genau: Der Nutzer hat diese Quelle genannt, sie kommt auf jedem Weg zuerst dran. ohne: nur die Seiten selbst, keine Suche über Claude. */
- async function finde(Q,thema='',{genau,sig,sparsam,ohne}={}){const k=key(Q,thema),v=frisch(Q,thema,sparsam);if(v)return v;if(laeuft.has(k)&&!sig)return laeuft.get(k);
+ async function finde(Q,thema='',{genau,sig,sparsam,ohne}={}){const k=key(Q,thema),lk=ohne?k+'~':k,v=frisch(Q,thema,sparsam);if(v)return v;if(laeuft.has(lk)&&!sig)return laeuft.get(lk);
   const lauf=(async()=>{const lebt={da:false},genug=thema?1:2,R=[Q,...RUHIG.map(i=>QUELLEN[i])].filter((q,i,a)=>a.indexOf(q)===i).slice(0,3);
-   for(const[i,q]of R.entries()){const th=q.ganz?.test(thema)?'':thema,f=i?frisch(q,th):null;if(f)return f;if((aus.get(key(q,th))||0)<Date.now()){const r=await wettlauf(wege(q,th,sig),genug,lebt);if(r)return behalte(key(q,i?th:thema),q,r.M,r.weg);if(!sig?.aborted)aus.set(key(q,th),Date.now()+12e4)}if(sig?.aborted)return{leer:true,lebt:true};
+   for(const[i,q]of R.entries()){const th=q.ganz?.test(thema)?'':thema,f=i?frisch(q,th):null;if(f)return f;if((aus.get(key(q,th))||0)<Date.now()){const r=await wettlauf(wege(q,th,sig,ohne),genug,lebt);if(r)return behalte(key(q,i?th:thema),q,r.M,r.weg);if(!sig?.aborted&&!ohne)aus.set(key(q,th),Date.now()+12e4)}if(sig?.aborted)return{leer:true,lebt:true};
     if(!i&&genau){const c=await ueberClaude(q,thema,sig,true).catch(()=>null);if(c?.M.length)return behalte(k,c.Q,c.M,'claude')}}
    const c=ohne?null:await ueberClaude(Q,thema,sig,false).catch(()=>null);if(c?.M.length)return behalte(k,c.Q,c.M,'claude');return{leer:true,lebt:lebt.da}})();
-  laeuft.set(k,lauf);try{return await lauf}finally{if(laeuft.get(k)===lauf)laeuft.delete(k)}}
+  laeuft.set(lk,lauf);try{return await lauf}finally{if(laeuft.get(lk)===lauf)laeuft.delete(lk)}}
 
  /* ---- Zeit und Wortlaut ---- */
  const uhrT=d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}),tagT=d=>d.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'}),
