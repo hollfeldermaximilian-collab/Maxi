@@ -243,11 +243,19 @@ enum Selbsttest {
     /// Geht das große Fenster auf, fährt er hoch. Für die übrigen Prüfungen bleibt der Auftakt danach aus, ohne Begrüßung.
     private static func auftakt(_ l: Leitung, _ s: Seite, _ js: (String) async -> Any?) async {
         let warten = "const w=ms=>new Promise(r=>setTimeout(r,ms));"
+        // Hält dabei etwas die Seite an, steht hinterher da, was es war und wie lange.
+        _ = await js("""
+        const L=self.__halt=[],t0=performance.now(),s=v=>((v-t0)/1e3).toFixed(1)+' s',wie=f=>(f.name||String(f)).replace(/\\s+/g,' ').slice(0,90),mit=(art,f)=>typeof f!=='function'?f:function(...a){const v=performance.now();try{return f.apply(this,a)}finally{const d=performance.now()-v;if(d>400&&L.length<30)L.push(`${art} ${wie(f)}: ${Math.round(d)} ms ab ${s(v)}`)}};
+        for(const n of ['requestAnimationFrame','setTimeout','setInterval']){const alt=self[n].bind(self);self[n]=(f,...a)=>alt(mit(n,f),...a)}
+        let vor=performance.now();setInterval(()=>{const n=performance.now();if(n-vor>1500&&L.length<30)L.push(`Lücke ${Math.round(n-vor)} ms ab ${s(vor)}`);vor=n},200)
+        """)
         let da = await js(warten + "for(let i=0;i<60&&!document.getElementById('auftakt');i++)await w(50);return !!document.getElementById('auftakt')") as? Bool == true
         try? await Task.sleep(for: .seconds(7))
         await bild(l, s, "auftakt")
         let weg = await js(warten + "const b=document.body.dataset;b.z='hoert';await w(300);b.z='ruhe';document.getElementById('e-auftakt').click();for(let i=0;i<40&&document.getElementById('auftakt');i++)await w(50);return !document.getElementById('auftakt')") as? Bool == true
         punkt("Beim Öffnen fährt er hoch und räumt danach auf", da && weg, "\(da), \(weg)")
+        let halt = await js("return __halt.join(' | ')") as? String ?? "?"
+        punkt("Nichts hält die Seite dabei an", halt.isEmpty, halt, streng: false)
         // Ohne Grafikchip kann eine Zeichenfläche auf der Karte die Seite minutenlang anhalten. Deshalb malt das kleine Startbild auf dem Prozessor; hier steht, was beides kostet.
         let zeit = await js("const m=(o,n)=>{const c=document.createElement('canvas');c.width=1180;c.height=780;const g=c.getContext('2d',o),a=performance.now();g.globalCompositeOperation='lighter';for(let i=0;i<n;i++){g.fillStyle=`rgba(150,205,255,${.4+i%7*.05})`;g.fillRect(i%40*29,i%26*30,3,3)}g.getImageData(0,0,1,1);return Math.round(performance.now()-a)};return m({willReadFrequently:true},1100)+' ms für 1100 Punkte, über die Karte '+m({},30)+' ms für 30'") as? String
         punkt("Das kleine Startbild malt ohne Umweg", Int(zeit?.prefix { $0.isNumber } ?? "").map { $0 < 400 } == true, zeit, streng: false)
