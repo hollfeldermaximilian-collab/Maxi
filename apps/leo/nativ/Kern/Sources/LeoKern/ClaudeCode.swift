@@ -125,6 +125,18 @@ public final class ClaudeCodeQuelle: Verstandsquelle, @unchecked Sendable {
         return .init(art: art, name: name, bereit: anmeldung!.ok, hinweis: anmeldung!.hinweis)
     }
 
+    /// Für `Konnektoren`: dasselbe Programm und dieselbe Anmeldung, aber ein eigener Vorgang.
+    func zugang() async throws -> (pfad: String, schalter: Set<String>, umgebung: [String: String], ordner: URL) {
+        try await withCheckedThrowingContinuation { fort in
+            werk.async { [self] in
+                let s = standJetzt()
+                guard let p = programm else { fort.resume(throwing: LeoFehler.nichtDa(s.hinweis)); return }
+                guard s.bereit else { fort.resume(throwing: LeoFehler("nicht_angemeldet", s.hinweis)); return }
+                fort.resume(returning: (p.pfad, p.schalter, umgebung, arbeitsordner()))
+            }
+        }
+    }
+
     /// Startet die Anmeldung. Claude Code öffnet dazu selbst den Browser, der Nutzer meldet sich dort an.
     public func anmelden(frist: TimeInterval = 300) async throws {
         let ok: Bool = try await withCheckedThrowingContinuation { fort in

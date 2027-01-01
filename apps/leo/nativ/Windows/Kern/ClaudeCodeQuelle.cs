@@ -100,7 +100,7 @@ public sealed partial class ClaudeCodeQuelle : IVerstandsquelle, IDisposable
     }
     [GeneratedRegex("(?<![\\w-])--[a-z][a-z-]*[a-z]")] private static partial Regex Schalter();
 
-    private ProcessStartInfo Start(string pfad, IEnumerable<string> args)
+    internal ProcessStartInfo Start(string pfad, IEnumerable<string> args)
     {
         Directory.CreateDirectory(ordner);
         var s = new ProcessStartInfo(pfad) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = ordner, StandardOutputEncoding = new UTF8Encoding(false), StandardInputEncoding = new UTF8Encoding(false) };
@@ -126,7 +126,7 @@ public sealed partial class ClaudeCodeQuelle : IVerstandsquelle, IDisposable
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return null; }
     }
-    private static void Beende(Process p) { try { if (!p.HasExited) p.Kill(true); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { } }
+    internal static void Beende(Process p) { try { if (!p.HasExited) p.Kill(true); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { } }
 
     public Task<Verstandsstand> Stand() => Tu(StandJetzt);
     private Verstandsstand StandJetzt()
@@ -139,6 +139,14 @@ public sealed partial class ClaudeCodeQuelle : IVerstandsquelle, IDisposable
                 : (true, "", DateTime.UtcNow);          // Ältere Fassungen kennen die Auskunft nicht: Der erste Satz zeigt es.
         return new(Art, benutzt.Length == 0 ? "Claude Code" : Modellname.Lesbar(benutzt) + " über Claude Code", anmeldung.Value.Ok, anmeldung.Value.Hinweis);
     }
+
+    /// <summary>Für <see cref="Konnektoren"/>: dasselbe Programm und dieselbe Anmeldung, aber ein eigener Vorgang.</summary>
+    internal Task<(string Pfad, HashSet<string> Schalter)> Zugang() => Tu(() =>
+    {
+        var s = StandJetzt();
+        if (programm is not { } p) throw LeoFehler.NichtDa(s.Hinweis);
+        return s.Bereit ? p : throw new LeoFehler("nicht_angemeldet", s.Hinweis);
+    });
 
     /// <summary>Startet die Anmeldung. Claude Code öffnet dazu selbst den Browser, der Nutzer meldet sich dort an.</summary>
     public async Task Anmelden(int sekunden = 300)
