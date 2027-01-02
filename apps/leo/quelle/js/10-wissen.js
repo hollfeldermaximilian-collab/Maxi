@@ -120,13 +120,14 @@ function teilBitten(t){const an=/^(?:schreib|schick|sag|frag|richte)/i.test(t),t
   l=t.split(new RegExp(`(?:,|\\s)\\s*(?:und dann|und danach|und außerdem|dann|danach|und)\\s+(?=${neu})|,\\s*(?=zeige?\\s)`,'i')).filter(Boolean);
  /* „Mach das Licht aus, spiel etwas Ruhiges und weck mich um sieben“: Auch am Komma beginnt dann die nächste */
  return an||l.length<2&&!tut?l:l.flatMap(x=>x.split(new RegExp(`,\\s*(?=${VERB2}|${BITTE_EIN})`,'i'))).filter(Boolean)}
-function bord0(roh){roh=nameRein(roh);fz=/\?\s*$/.test(roh)&&!/^\s*(?:(?:hey |hallo |ok |okay )?leo[,:]?\s+)?(?:bitte\s+)?(?:kannst|könntest|würdest|willst|magst|können|könnten|würden)\b/i.test(roh);if(dialog&&!NAMENSVETTER.test(roh))roh=roh.replace(/^\s*(?:hey |hallo |ok |okay )?(?:leo|lio|le[- ]o|léo|leoh|leeo)\b[,:.!\s]+(?!(?:ist|hat|kann|soll|will|wird|war|meint|sagt|schreibt)\b)(?=\S)/i,'');let r=dialogAntwort(roh);if(r!==undefined)return r;const rk=ohneAnrede(roh);if(RUECK.test(rk)&&(r=korrektur(rk))!==undefined)return r;const t=klar(roh);if(!t)return'';let m;
+function bord0(roh){roh=nameRein(roh);fz=/\?\s*$/.test(roh)&&!/^\s*(?:(?:hey |hallo |ok |okay )?leo[,:]?\s+)?(?:bitte\s+)?(?:kannst|könntest|würdest|willst|magst|können|könnten|würden)\b/i.test(roh);if(dialog&&!NAMENSVETTER.test(roh))roh=roh.replace(/^\s*(?:hey |hallo |ok |okay )?(?:leo|lio|le[- ]o|léo|leoh|leeo)\b[,:.!\s]+(?!(?:ist|hat|kann|soll|will|wird|war|meint|sagt|schreibt)\b)(?=\S)/i,'');let r=(dialog||offeneFrage)&&hilferuf(roh);if(r){dialog=offeneFrage=null;return r}r=dialogAntwort(roh);if(r!==undefined)return r;const rk=ohneAnrede(roh);if(RUECK.test(rk)&&(r=korrektur(rk))!==undefined)return r;const t=klar(roh);if(!t)return'';let m;
  if(RUECK.test(rk)&&!zuletzt)/* „wieder her“ meint auch ältere Stände (58-frueher) */return/wieder her/i.test(rk)&&FRUEHER.her()||'Da ist gerade nichts zum Zurücknehmen.';r=andererRuf(t)??stattRuf(rk);if(r!==undefined)return r;
  r=korrektur(t);if(r===undefined&&/^doch\s/i.test(rk))r=korrektur(rk);if(r!==undefined)return r;
  if(thema?.rechnen&&Date.now()-thema.zeit<18e4&&(m=t.match(/^(?:und\s+)?((?:mal|plus|minus|durch|geteilt durch|hoch|weniger|davon)\s+.+)$/i))&&(r=thema.f(m[1]))!=null)return r;
  if(thema?.direkt&&Date.now()-thema.zeit<12e4&&(r=thema.f(t,1))!=null)return r;
  if(m=t.match(/^(?:und|und was ist mit|und wie ist es|und wie sieht es)\s+(.+?)(?: aus)?$/i)){if(thema&&Date.now()-thema.zeit<18e4&&(!thema.nur||thema.nur.test(m[1]))){const r=thema.f(m[1]);if(r!=null)return r}return bord1(m[1],roh)}
- if(!/\bim ausland\b|^(?:erinner|schreib|schick|merk|notier|aufgabe|setz|such|wie erkenn|was ist|was sind|warum|wer\b|erklär|öffne|speicher)/i.test(t)&&(r=notlage(t)))return r;
+ /* „Ich möchte … ein Ende setzen“ heißt nach dem Glätten „setz …“: Den Hilferuf prüft er am Wortlaut */
+ for(const x of[t,KRISE.test(roh)?roh:t])if(!/\bim ausland\b|^(?:erinner|schreib|schick|merk|notier|aufgabe|setz|such|wie erkenn|was ist|was sind|warum|wer\b|erklär|öffne|speicher)/i.test(x)&&(r=notlage(x)))return r;
  for(const[re,f]of GANZES)if((m=t.match(re))&&(r=f(m,t,roh))!==undefined)return r;
  /* mehrere Bitten in einem Satz */
  const zwei=teilBitten(t);
