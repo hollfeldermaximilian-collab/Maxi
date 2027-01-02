@@ -615,15 +615,28 @@ enum Selbsttest {
             try? await Task.sleep(for: .seconds(1.7))
             if zweimal {
                 f.rufe()
+                // Auch nach diesem Ruf meldet sich erst die Seite selbst. Sonst gilt am Ende, was sie sagt, und nicht, was hier gestellt wird.
+                try? await Task.sleep(for: .seconds(1.7))
                 _ = await js("await __ionHuelle.tu('fenster.lage',{z:'hoert'})")
                 punkt("Noch einmal gerufen, während er da ist: Er bleibt", f.klein.isVisible && f.klein.alphaValue > 0.98 && f.zuBesuch)
                 await bild(l, s, "verdeckt")
             }
             _ = await js("await __ionHuelle.tu('fenster.lage',{z:'ruhe'})")
-            punkt("\(wo): Er geht wieder, und die Seite ist zurück im großen Fenster", await warte(14) { !f.klein.isVisible && !f.zuBesuch && s.ansicht.window === f.gross } && f.form == .gross && danach())
+            let weg = await warte(14) { !f.klein.isVisible && !f.zuBesuch && s.ansicht.window === f.gross }
+            punkt("\(wo): Er geht wieder, und die Seite ist zurück im großen Fenster", weg && f.form == .gross && danach(), weg ? nil : "nach 14 s noch da: \(f.besuchStand)")
+        }
+        /// Gerufen, und dann sagt niemand etwas. Hier stellt der Test nichts, nur die Seite meldet sich.
+        func stiller() async {
+            f.rufe()
+            _ = await warte(4) { f.klein.isVisible && f.klein.alphaValue > 0.98 && s.ansicht.window === f.klein }
+            try? await Task.sleep(for: .seconds(2))
+            let sagt = f.besuchStand, ab = Date(), weg = await warte(14) { !f.klein.isVisible && !f.zuBesuch && s.ansicht.window === f.gross }
+            punkt("Gerufen, und niemand sagt etwas: Er geht von selbst", weg, (weg ? String(format: "nach %.1f s", 2 - ab.timeIntervalSinceNow) : "nach 16 s noch da: \(f.besuchStand)") + ", die Seite meldet: \(sagt)", streng: false)
+            if !weg { _ = await js("await __ionHuelle.tu('fenster.lage',{z:'ruhe'})"); _ = await warte(14) { !f.zuBesuch } }
         }
         await besuch("Ganz verdeckt", zweimal: true) { f.gross.isVisible }
         await besuch("Ganz verdeckt, zum zweiten Mal") { f.gross.isVisible }
+        await stiller()
         for d in decken { d.orderOut(nil) }
 
         NSApp.hide(nil)

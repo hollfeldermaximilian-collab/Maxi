@@ -81,6 +81,9 @@ public struct Auftritt: Sendable {
 
     public init(_ jetzt: Date) { (gerufen, gemeldet) = (jetzt, jetzt) }
 
+    /// In Worten, was ihn hält. Für den Selbsttest.
+    public var stand: String { ([z] + [(dabei, "im Gespräch"), (wartet, "ein Knopf liegt bereit"), (nah, "Mauszeiger auf ihm")].filter(\.0).map(\.1)).joined(separator: ", ") }
+
     public mutating func ruf(_ jetzt: Date) { (gerufen, gemeldet, ruhig, z, dabei) = (jetzt, jetzt, nil, "hoert", true) }
     /// - Parameters:
     ///   - dabei: Das Gespräch läuft frei weiter oder Leo wartet auf eine Antwort.

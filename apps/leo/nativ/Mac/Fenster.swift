@@ -61,6 +61,8 @@ final class Fenster: NSObject, NSWindowDelegate {
     private var vorholen = 0
     private var geholt = Date.distantPast
     var zuBesuch: Bool { besuch != nil }
+    /// Was den Besuch noch hält, für den Selbsttest.
+    var besuchStand: String { besuch.map { $0.auftritt.stand + (spricht() ? ", die Stimme klingt" : "") + ($0.geht ? ", geht gerade" : "") } ?? "kein Besuch" }
     /// Er bedient gerade und liegt dafür als flache Leiste oben.
     var arbeitet: Bool { besuch?.arbeit == true }
     private var einrasten: Task<Void, Never>?
