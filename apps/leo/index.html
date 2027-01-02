@@ -21080,7 +21080,14 @@ const HALBSATZ=(()=>{
  const ENDE=/[\s.,!;:…–-]+$/,wort=(t,n)=>t.split(/\s+/).slice(-n).join(' ');
  /* Hier steht kein Auftrag offen: Es ist ganz ein Satz („Was ist das für“ und „bei“ als Nachklapp bleiben), eine Frage an ihn, ein eingefügter Text oder ein Wort für sich */
  const GANZ=/\?$|^(?:was|wo|wer) (?:ist|war|sind|kommt) (?:das|die|der|es)(?: \p{L}+)? (?:für|von|bei|über)$|(?<!\p{L})(?:dafür|davon|dabei|darum|sowie|genauso|trotzdem) \p{L}+$/iu;
- function fehlt(roh){const t=String(roh||'').replace(ENDE,'').trim();/* „Zeig mir die Nachricht an“, „Nimm die Unterlagen zum Termin mit“: Das Verb holt sich sein zweites Stück am Ende */if(t.length>160||/^(?:bitte |mal |und )*(?:zeig|schau|sieh|hör|guck|nimm|bring|komm|mach|fang|pass)\p{L}*(?!\p{L}).* (?:an|mit)$/iu.test(t)||/\n/.test(t)||t.split(/\s+/).length<2||GANZ.test(String(roh).trim()))return'';
+ /* „Zeig mir die Nachricht an“, „Schreib das Gespräch mit“, „Wann geht die Sonne unter“: Das Verb holt sich sein zweites Stück am Ende, der Satz ist ganz.
+    Steht „ein“ oder „einen“ vor dem Treffen („Mach einen Termin mit“), fehlt der Mensch trotzdem. */
+ const PAAR={an:'zeig|schau|sieh|hör|guck|nimm|nehm|bring|komm|mach|f[aä]ng|pass|biet|zieh|stell|ruf|sprich|schließ|meld|leg|steh|sieht|klick|tipp|häng',mit:'schreib|nimm|nehm|bring|komm|hör|zähl|schneid|lies|les|film|sing|spiel|denk|f[aä]hr|geh|mach|guck|schau|sprich|rechne|zeichne|protokollier|läuft|red|wirk|teil',
+  unter:'geh|ging|bring|komm|tauch|ordne',über:'zieh|streif|stülp|bleib|läuft|lauf|hab|ist',nach:'schau|guck|sieh|denk|frag|schlag|lies|les|hol|geh|prüf|rechne|mess|miss|füll|lass|lässt|ahm|mach|bau|spiel|bestell|gib|geb|forsch',zu:'mach|hör|schließ|schau|guck|geh|sag|stimm|deck|nimm|nehm|trau|lass|lässt|ordne|klapp|fall|dreh|schick|greif|sieh',
+  bei:'bring|füg|leg|trag|trägt|steuer|tret|tritt|steh|wohn',um:'dreh|zieh|fall|fäll|bau|stell|schau|sieh|kehr|geh|leg|bieg|form|wandel|schreib|rechne|blick|buch|frag|hör'};
+ const PAARE=Object.fromEntries(Object.entries(PAAR).map(([w,v])=>[w,new RegExp(E+'(?:'+v+')\\p{L}*(?!\\p{L}).* '+w+'$','iu')])),OFFEN=new RegExp(E+'ein(?:en|e)? (?:\\p{L}+ )?'+TREFFEN+' mit$','iu');
+ function paar(t){const w=wort(t,1).toLowerCase();return PAARE[w]?.test(t)&&!(w==='mit'&&OFFEN.test(t)&&!new RegExp(E+'(?:nimm|nehm|bring|hör)','iu').test(t))}
+ function fehlt(roh){const t=String(roh||'').replace(ENDE,'').trim();if(t.length>160||paar(t)||/\n/.test(t)||t.split(/\s+/).length<2||GANZ.test(String(roh).trim()))return'';
   for(const[ende,davor,frage]of ART){if(!new RegExp(E+ende.source,'iu').test(t)||davor&&!davor.test(t))continue;return typeof frage==='function'?frage(t)||'':frage}return''}
  /* „um“ + „gegen acht“, „an“ + „daran, dass …“: Bringt die Antwort ihr eigenes Wort mit, gilt das. Wer den Satz ganz neu sagt, meint den neuen. */
  const VERH='an|auf|aus|bei|beim|bis|für|gegen|im|in|ins|am|mit|nach|ohne|über|um|unter|vom|von|wegen|zu|zum|zur|pro',EIGEN=new RegExp('^(?:'+VERH+'|dar\\p{L}+|dafür|damit|dazu|davon|dagegen)(?!\\p{L})','iu'),anfang=t=>t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu,'').split(/\s+/).slice(0,2).join(' ');
