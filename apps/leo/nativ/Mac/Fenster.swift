@@ -59,6 +59,7 @@ final class Fenster: NSObject, NSWindowDelegate {
     /// Zählt die Umzüge aus dem großen Fenster. Ist einer überholt, findet er nicht mehr statt.
     private var umzug = 0, ziehtUm = false
     private var vorholen = 0
+    private var geholt = Date.distantPast
     var zuBesuch: Bool { besuch != nil }
     /// Er bedient gerade und liegt dafür als flache Leiste oben.
     var arbeitet: Bool { besuch?.arbeit == true }
@@ -339,8 +340,19 @@ final class Fenster: NSObject, NSWindowDelegate {
                 if NSApp.isHidden { NSApp.unhide(nil) }
                 self.gross.makeKeyAndOrderFront(nil)
                 NSApp.activate()
+                if blick == 18 { self.holeUeberSystem() }
             }
         }
+    }
+    /// Wer „Öffne das große Fenster“ sagt, klickt dabei nichts an, und dann lässt macOS ein Programm nicht von selbst nach vorn. Der Weg, den auch das Dock nimmt, geht trotzdem.
+    /// Höchstens alle zehn Sekunden, denn das System meldet sich darauf mit demselben Wunsch zurück.
+    private func holeUeberSystem() {
+        guard Bundle.main.bundleURL.pathExtension == "app", -geholt.timeIntervalSinceNow > 10 else { return }
+        geholt = Date()
+        let w = NSWorkspace.OpenConfiguration()
+        w.activates = true
+        w.addsToRecentItems = false
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: w)
     }
     /// Die kleine Form auf ausdrücklichen Wunsch: Sie bleibt liegen.
     func zeigeKleinUndBleib() { merkeBleibt(true); zeige(.klein) }

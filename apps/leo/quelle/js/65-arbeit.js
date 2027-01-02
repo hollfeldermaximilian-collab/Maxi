@@ -25,7 +25,7 @@ const WERKLISTE=(()=>{
   case'reise':return[e.nurFlug?'Flug':e.naechte===2?'Wochenende':'Reise',e.start&&'ab '+e.start,e.ziel&&(e.nurFlug||e.naechte!==2?'nach ':'in ')+e.ziel,e.budget&&'bis '+euro(e.budget),datumWort(p),e.personen>1&&`für ${zahlwort(e.personen)} Personen`].filter(Boolean).join(' ');
   case'logo':return[[].concat(e.stil||[]).map(s=>s.replace(/e$/,'')+'es').join(', '),'Logo',(p.projekt||e.name)&&'für '+(p.projekt||e.name)].filter(Boolean).join(' ');
   case'training':return['Trainingsplan',e.tage&&`für ${zahlwort(e.tage,'einen')} ${e.tage===1?'Tag':'Tage'}`].filter(Boolean).join(' ');
-  case'praesentation':return['Präsentation',(e.thema||p.projekt)&&'zu '+(e.thema||p.projekt),e.folien&&`mit ${zahlwort(e.folien)} Folien`].filter(Boolean).join(' ');
+  case'praesentation':return['Präsentation',(e.thema||p.projekt)&&'über '+(e.thema||p.projekt),e.folien&&`mit ${zahlwort(e.folien)} Folien`].filter(Boolean).join(' ');
   default:return p.ziel||p.satz}};
 
  /* ---- Schreiben: jede Änderung nennt ihr Feld, der alte Wert bleibt nachlesbar ---- */

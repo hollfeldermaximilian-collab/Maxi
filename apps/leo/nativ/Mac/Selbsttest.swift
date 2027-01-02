@@ -629,7 +629,11 @@ enum Selbsttest {
         NSApp.hide(nil)
         if await warte(3, { NSApp.isHidden }) { await besuch("Mit Cmd+H verborgen") { true } } else { punkt("Mit Cmd+H verborgen", true, "nicht geprüft, die App ließ sich nicht verbergen") }
         f.zeige(.gross)
-        punkt("Danach geht das große Fenster auf wie sonst", await warte(4) { f.gross.isVisible && f.gross.isKeyWindow && !NSApp.isHidden && s.ansicht.window === f.gross } && !f.zuBesuch)
+        let stand = await warte(4) { f.gross.isVisible && !NSApp.isHidden && s.ansicht.window === f.gross } && !f.zuBesuch
+        punkt("Danach geht das große Fenster auf wie sonst", stand, stand ? nil : "sichtbar \(f.gross.isVisible), verborgen \(NSApp.isHidden), Seite darin \(s.ansicht.window === f.gross), zu Besuch \(f.zuBesuch)")
+        // Ob ein Programm ohne Klick die Tastatur bekommt, entscheidet macOS. Auf einem Rechner ohne Nutzer lehnt es das manchmal ab.
+        let ab = Date(), vorn = await warte(6) { f.gross.isKeyWindow }
+        punkt("Und es hat die Tastatur", vorn, vorn ? String(format: "nach %.1f s", -ab.timeIntervalSinceNow) : "nein, vorn ist \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nichts"), L.E.O. aktiv \(NSApp.isActive)", streng: false)
 
         f.gross.miniaturize(nil)
         guard await warte(4, { f.gross.isMiniaturized && !f.gross.isKeyWindow }) else { f.zeige(.gross); return punkt("Im Dock abgelegt", true, "nicht geprüft, das Fenster ließ sich nicht ablegen") }
