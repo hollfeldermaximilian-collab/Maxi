@@ -245,7 +245,7 @@ enum Selbsttest {
             await bild(l, s, "gross")
             await klicks(l, js, zahlen)
             await steuerung(l)
-            if fotos { await leihgabe(l, s, js, warte) }
+            if fotos { await leihgabe(l, s, js, warte); await verdeckt(l, s, js, warte) }
             await startbild(l, s, js, warte)
             await schreibtisch(l, js, warte)
 
@@ -575,6 +575,68 @@ enum Selbsttest {
         _ = await warte(3) { f.gross.isKeyWindow }
     }
 
+    /// Vom großen Fenster ist gar nichts zu sehen: ganz verdeckt, mit Cmd+H verborgen, im Dock. Er kommt trotzdem, jedes Mal, geht wieder, und das große Fenster lässt sich danach öffnen wie sonst.
+    /// Vorher misst der Test, ob eine Aufnahme der verdeckten Seite überhaupt zurückkommt; darauf hat er früher gewartet. Nur auf GitHub, denn der Bildschirm ist solange zu.
+    private static func verdeckt(_ l: Leitung, _ s: Seite, _ js: (String) async -> Any?, _ warte: (Double, () -> Bool) async -> Bool) async {
+        let f = l.fenster!, k = NSWorkspace.OpenConfiguration()
+        k.activates = true
+        _ = try? await NSWorkspace.shared.openApplication(at: URL(filePath: "/System/Library/CoreServices/Finder.app"), configuration: k)
+        guard await warte(5, { !f.gross.isKeyWindow }) else { return punkt("Ruf bei ganz verdecktem Fenster", true, "nicht geprüft, der Finder kam nicht nach vorn") }
+        let decken = NSScreen.screens.map { b in
+            let d = NSWindow(contentRect: b.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            d.isReleasedWhenClosed = false
+            d.isOpaque = true
+            d.backgroundColor = NSColor(srgbRed: 0.35, green: 0.4, blue: 0.45, alpha: 1)
+            d.setFrame(b.frame, display: true)
+            d.orderFrontRegardless()
+            return d
+        }
+        let zu = await warte(5) { !f.gross.occlusionState.contains(.visible) }
+        punkt("Ein anderes Fenster deckt den ganzen Bildschirm", zu && f.form == .gross && f.gross.isVisible, "großes Fenster \(f.gross.isVisible ? "offen" : "zu"), laut macOS \(zu ? "nicht zu sehen" : "noch zu sehen")", streng: false)
+        for gleich in [false, true] {
+            let fund = Aufnahme(), ab = Date(), w = WKSnapshotConfiguration()
+            w.afterScreenUpdates = !gleich
+            s.ansicht.takeSnapshot(with: w) { b, _ in fund.bild = b; fund.da = true }
+            let kam = await warte(4) { fund.da }
+            punkt(gleich ? "Aufnahme der verdeckten Seite, ohne auf ein neues Bild zu warten" : "Aufnahme der verdeckten Seite, wie die App sie früher machte", kam, kam ? String(format: "kommt nach %.2f s%@", -ab.timeIntervalSinceNow, fund.bild == nil ? ", aber leer" : "") : "hängt, auch nach 4 s keine Antwort", streng: false)
+        }
+        /// Rufen, kommen, gehen.
+        func besuch(_ wo: String, zweimal: Bool = false, danach: () -> Bool) async {
+            let ab = Date()
+            f.rufe()
+            let da = await warte(4) { f.klein.isVisible && f.klein.alphaValue > 0.98 && s.ansicht.window === f.klein }
+            let dauer = -ab.timeIntervalSinceNow
+            let oben = await warte(1) { f.klein.occlusionState.contains(.visible) }
+            punkt("\(wo): Er kommt in die Ecke", da && f.zuBesuch && f.klein.level > .floating && !NSApp.isActive, String(format: "nach %.1f s, laut macOS ", dauer) + (oben ? "zu sehen" : "nicht zu sehen"))
+            try? await Task.sleep(for: .seconds(1.7))
+            if zweimal {
+                f.rufe()
+                _ = await js("await __ionHuelle.tu('fenster.lage',{z:'hoert'})")
+                punkt("Noch einmal gerufen, während er da ist: Er bleibt", f.klein.isVisible && f.klein.alphaValue > 0.98 && f.zuBesuch)
+                await bild(l, s, "verdeckt")
+            }
+            _ = await js("await __ionHuelle.tu('fenster.lage',{z:'ruhe'})")
+            punkt("\(wo): Er geht wieder, und die Seite ist zurück im großen Fenster", await warte(14) { !f.klein.isVisible && !f.zuBesuch && s.ansicht.window === f.gross } && f.form == .gross && danach())
+        }
+        await besuch("Ganz verdeckt", zweimal: true) { f.gross.isVisible }
+        await besuch("Ganz verdeckt, zum zweiten Mal") { f.gross.isVisible }
+        for d in decken { d.orderOut(nil) }
+
+        NSApp.hide(nil)
+        if await warte(3, { NSApp.isHidden }) { await besuch("Mit Cmd+H verborgen") { true } } else { punkt("Mit Cmd+H verborgen", true, "nicht geprüft, die App ließ sich nicht verbergen") }
+        f.zeige(.gross)
+        punkt("Danach geht das große Fenster auf wie sonst", await warte(4) { f.gross.isVisible && f.gross.isKeyWindow && !NSApp.isHidden && s.ansicht.window === f.gross } && !f.zuBesuch)
+
+        f.gross.miniaturize(nil)
+        guard await warte(4, { f.gross.isMiniaturized && !f.gross.isKeyWindow }) else { f.zeige(.gross); return punkt("Im Dock abgelegt", true, "nicht geprüft, das Fenster ließ sich nicht ablegen") }
+        f.rufe()
+        punkt("Im Dock abgelegt: Er kommt in die Ecke", await warte(4) { f.klein.isVisible && f.klein.alphaValue > 0.98 && s.ansicht.window === f.klein } && f.zuBesuch)
+        // Mitten im Besuch holt jemand das große Fenster.
+        f.zeige(.gross)
+        punkt("Mitten im Besuch das große Fenster geholt: Die Seite zieht sofort dorthin", await warte(4) { f.gross.isVisible && !f.gross.isMiniaturized && !f.klein.isVisible && s.ansicht.window === f.gross } && f.form == .gross && !f.zuBesuch)
+        _ = await warte(3) { f.gross.isKeyWindow }
+    }
+
     /// Startet der Mac: Steht das Schwarz sofort über allem, läuft die Seite darin, und geht es wieder, auch wenn sie sich nie meldet?
     private static func startbild(_ l: Leitung, _ s: Seite, _ js: (String) async -> Any?, _ warte: (Double, () -> Bool) async -> Bool) async {
         let f = l.fenster!, b = l.start
@@ -601,13 +663,54 @@ enum Selbsttest {
 
     /// Der lebendige Hintergrund: Liegt er unter den Symbolen, malt er wirklich, stimmen die Werte, kommt ein Klick auf einen Knopf an, und ist danach alles weg?
     private static func schreibtisch(_ l: Leitung, _ js: (String) async -> Any?, _ warte: (Double, () -> Bool) async -> Bool) async {
-        let h = l.hintergrund!, zahl = NSScreen.screens.count
+        let h = l.hintergrund!, zahl = NSScreen.screens.count, wunsch = Merker.text(Hintergrund.merker), frueher = Merker.text("hintergrund")
         l.fenster.verstecke()
+        // Was eine frühere Fassung gespeichert hat, zählt nicht: An ist er erst, wenn es jemand ausdrücklich sagt.
+        Merker.setze(Hintergrund.merker, nil)
+        Merker.setze("hintergrund", "an")
+        h.beginne()
+        let ohne = await js("const s=await __ionHuelle.tu('hintergrund.stand');return [s.an,s.zeigt].join(' ')") as? String
+        punkt("Ungefragt ist der Hintergrund aus, auch wenn er früher an war", !Hintergrund.an && ohne == "false 0" && h.tafeln.isEmpty && !NSApp.windows.contains { ($0 is Wandfenster || $0 is Wandknopf) && $0.isVisible }, ohne)
+        Merker.setze("hintergrund", frueher)
+        // Die Menüleiste richtet sich nach dem Bild des Schreibtischs. Auf dem Wegwerfrechner liegt dort für den Test ein eigenes helles, sonst zählt, was da ist.
+        typealias Bild = (schirm: NSScreen, datei: URL?, wie: [NSWorkspace.DesktopImageOptionKey: Any])
+        func bilder() -> [Bild] { NSScreen.screens.map { ($0, NSWorkspace.shared.desktopImageURL(for: $0), NSWorkspace.shared.desktopImageOptions(for: $0) ?? [:]) } }
+        func dateien() -> [String] { bilder().map { $0.datei?.standardizedFileURL.path(percentEncoded: false) ?? "keins" } }
+        func masse() -> String { bilder().map { "\($0.wie[.imageScaling] ?? "–")/\($0.wie[.allowClipping] ?? "–")" }.joined(separator: " ") }
+        let eigene = bilder()
+        if fotos, let hell = helligkeitsprobe() {
+            for b in eigene { try? NSWorkspace.shared.setDesktopImageURL(hell, for: b.schirm, options: [.imageScaling: NSNumber(value: NSImageScaling.scaleProportionallyUpOrDown.rawValue), .allowClipping: NSNumber(value: true)]) }
+            _ = await warte(5) { dateien().allSatisfy { $0.hasSuffix("schreibtisch-probe.png") } }
+        }
+        let vorher = dateien(), wie = masse(), darf = NSScreen.screens.allSatisfy { Tischbild.lage($0) != nil }
+        /// Danach ist alles wie vor dem Test.
+        func zurueck() {
+            Merker.setze(Hintergrund.merker, wunsch)
+            if fotos { for b in eigene { if let u = b.datei { try? NSWorkspace.shared.setDesktopImageURL(u, for: b.schirm, options: b.wie) } } }
+            l.fenster.zeige(.gross)
+        }
         let los = Date()
         let st = await js("const s=await __ionHuelle.tu('hintergrund.setze',{an:true}).catch(e=>({grund:e.message}));return [s.an,s.zeigt,(s.schirme||[]).length,s.grund||''].join(' ')") as? String
         let alle = await warte(20) { h.tafeln.count == zahl && h.tafeln.allSatisfy { $0.zuSehen && $0.fenster.alphaValue > 0.98 } }
         punkt("Hintergrund steht auf jedem Bildschirm", alle, "\(st ?? ""), nach " + String(format: "%.1f s", -los.timeIntervalSinceNow))
-        guard alle, let erste = h.tafeln.first else { _ = await js("await __ionHuelle.tu('hintergrund.setze',{an:false})"); return l.fenster.zeige(.gross) }
+        guard alle, let erste = h.tafeln.first else { _ = await js("await __ionHuelle.tu('hintergrund.setze',{an:false})"); return zurueck() }
+        if darf {
+            let dunkel = await warte(8) { NSScreen.screens.allSatisfy(Tischbild.liegt) }
+            punkt("Darunter liegt jetzt ein dunkles Bild, damit die Menüleiste dunkel wird", dunkel, streng: false)
+            if dunkel {
+                // So beginnt ein neuer Start nach einem Absturz: Er kennt nur, was auf der Platte steht.
+                Tischbild().stelleZurueck()
+                punkt("Nach einem Absturz legt der nächste Start das eigene Bild zurück", await warte(6) { dateien() == vorher })
+                let wieder = Tischbild()
+                wieder.verdunkle()
+                punkt("und dunkel wird es auch beim zweiten Mal", await warte(6) { NSScreen.screens.allSatisfy(Tischbild.liegt) }, streng: false)
+            }
+        } else { punkt("Dunkle Menüleiste", true, "nicht geprüft, das Bild dieses Schreibtischs lässt sich nicht sicher zurücklegen und bleibt deshalb liegen") }
+        let dazwischen = ((CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]) ?? []).compactMap { w -> String? in
+            guard let e = w[kCGWindowLayer as String] as? Int, e > Wandfenster.ebene.rawValue, e < 0, w[kCGWindowOwnerPID as String] as? Int32 != ProcessInfo.processInfo.processIdentifier, let r = (w[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0 as CFDictionary) }) else { return nil }
+            return "\(Int(r.width)) × \(Int(r.height)), Deckkraft \(w[kCGWindowAlpha as String] as? Double ?? 1)"
+        }
+        punkt("Was zwischen Hintergrund und Fenstern liegt", true, dazwischen.isEmpty ? "nichts" : dazwischen.prefix(8).joined(separator: "; "))
         let unten = Int(CGWindowLevelForKey(.desktopWindow)), symbole = Int(CGWindowLevelForKey(.desktopIconWindow))
         punkt("unter den Symbolen, so groß wie der Bildschirm, für Maus und Tastatur nicht da", h.tafeln.allSatisfy { t in
             let f = t.fenster
@@ -649,8 +752,16 @@ enum Selbsttest {
 
         let aus = await js("const s=await __ionHuelle.tu('hintergrund.setze',{an:false});return [s.an,s.zeigt].join(' ')") as? String
         punkt("Ausgeschaltet bleibt nichts zurück, das eigene Bild ist wieder da", aus == "false 0" && h.tafeln.isEmpty && !NSApp.windows.contains { ($0 is Wandfenster || $0 is Wandknopf) && $0.isVisible }, aus)
-        l.fenster.zeige(.gross)
+        punkt("und auf dem Schreibtisch liegt genau das Bild von vorher", await warte(6) { dateien() == vorher }, vorher.map { ($0 as NSString).lastPathComponent }.joined(separator: " "))
+        punkt("so zugeschnitten wie vorher", masse() == wie, "\(wie), danach \(masse())", streng: false)
+        zurueck()
         _ = await warte(3) { l.fenster.gross.isVisible }
+    }
+    /// Ein helles Bild für den Schreibtisch des Wegwerfrechners.
+    private static func helligkeitsprobe() -> URL? {
+        let g = NSImage(size: NSSize(width: 800, height: 500), flipped: false) { r in NSColor(srgbRed: 0.86, green: 0.9, blue: 0.94, alpha: 1).set(); r.fill(); return true }, u = ordner.appending(path: "schreibtisch-probe.png")
+        guard let t = g.tiffRepresentation, let d = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]), (try? d.write(to: u)) != nil else { return nil }
+        return u
     }
     /// Wie viel von einer Seite heller als fast schwarz ist. −1, wenn sie gerade nicht zeichnet.
     private static func helles(_ s: Seite) async -> Double {

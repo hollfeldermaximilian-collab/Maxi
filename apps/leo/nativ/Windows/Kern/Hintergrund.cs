@@ -51,6 +51,25 @@ public static class Wand
     private static bool Deckt(Feld f, Feld z) => f.X <= z.X + 2 && f.Y <= z.Y + 2 && f.Rechts >= z.Rechts - 2 && f.Unten >= z.Unten - 2;
 }
 
+/// <summary>Ruhe beim Ausweichen. Antwortet der Explorer einmal nicht oder ordnet er gerade um, nennt er keine oder nur einige Symbole. Die Anzeigen rücken darum erst, wenn zwei Blicke nacheinander dasselbe zeigen; nur der allererste gilt sofort.</summary>
+public sealed class Ausweichlage
+{
+    private List<Feld>? gilt, vermutet;
+    /// <summary>Es hat sich etwas geändert, aber erst einmal gesehen. Dann lohnt ein zweiter Blick bald.</summary>
+    public bool Unsicher => vermutet is not null;
+    /// <returns>die neue Lage, <c>null</c>, wenn alles bleibt, wo es ist</returns>
+    public IReadOnlyList<Feld>? Sieh(IEnumerable<Feld> alle)
+    {
+        List<Feld> neu = [.. alle.OrderBy(f => f.X).ThenBy(f => f.Y)];
+        if (gilt is not null && Gleich(gilt, neu)) { vermutet = null; return null; }
+        if (gilt is not null && (vermutet is null || !Gleich(vermutet, neu))) { vermutet = neu; return null; }
+        (gilt, vermutet) = (neu, null);
+        return neu;
+    }
+    /// <summary>Ein paar Bildpunkte zählen nicht.</summary>
+    private static bool Gleich(List<Feld> a, List<Feld> b) => a.Count == b.Count && a.All(x => b.Any(y => Math.Abs(x.X - y.X) <= 6 && Math.Abs(x.Y - y.Y) <= 6 && Math.Abs(x.Rechts - y.Rechts) <= 6 && Math.Abs(x.Unten - y.Unten) <= 6));
+}
+
 /// <summary>Wann ein Hintergrundfenster ruht. Verdecken gilt erst nach einer knappen Sekunde, damit ein Wechsel zwischen zwei Fenstern nichts anhält; frei gilt sofort.</summary>
 public sealed class Wandruhe
 {

@@ -144,6 +144,9 @@ internal sealed class Fenster : IDisposable
     private int fahrt;
     /// <summary>Hält im großen Fenster das letzte Bild, solange die Seite zu Besuch ist.</summary>
     private PictureBox? standbild;
+    /// <summary>Zählt die Umzüge aus dem großen Fenster. Ist einer überholt, findet er nicht mehr statt.</summary>
+    private int umzug;
+    private bool ziehtUm;
 
     public Fenster(Huelle h, Seite s, Gestalt f, Startbild? b = null)
     {
@@ -152,7 +155,11 @@ internal sealed class Fenster : IDisposable
         Klein.BeiHingelegt = Hingelegt;
         Gross.BeiSchliessen = () => { Zeige(Gestalt.Klein); if (!Bleibt) Besuche(Zurueck.Weg, Schirm.Links()); };
         // Er ist gerade zu Besuch, und jemand holt das große Fenster nach vorn: Dann gehört die Seite sofort dorthin.
-        Gross.Activated += (_, _) => { if (besuch?.Zurueck == Zurueck.Gross && Form == Gestalt.Klein) Zeige(Gestalt.Gross); };
+        Gross.Activated += (_, _) =>
+        {
+            if (besuch?.Zurueck != Zurueck.Gross) return;
+            if (Form == Gestalt.Klein) Zeige(Gestalt.Gross); else { EndeBesuch(); BeiWechsel(); }
+        };
         Gross.SizeChanged += (_, _) => { if (Form == Gestalt.Gross) s.Sichtbar = Gross.WindowState != FormWindowState.Minimized; };
         uhr.Tick += (_, _) =>
         {
@@ -239,7 +246,7 @@ internal sealed class Fenster : IDisposable
             // Er war schon am Gehen, oder ein Bildschirm ist dazugekommen.
             bool anderswo = b.Schirm.Name != s.Name, ging = b.Geht;
             (b.Schirm, b.Geht) = (s, false);
-            if (ging || anderswo) Erscheine(!anderswo);
+            if (Form == Gestalt.Gross) _ = Leihe(); else if (ging || anderswo || !Klein.Visible) Erscheine(!anderswo && Klein.Visible);
             return;
         }
         if (Form == Gestalt.Gross && WirdGesehen) return;
@@ -259,7 +266,7 @@ internal sealed class Fenster : IDisposable
         b.Auftritt.Ruf(DateTime.UtcNow);
         if (b is { Arbeit: true, Geht: false } && b.Schirm.Name == s.Name) return;
         (b.Arbeit, b.Geht, b.Schirm) = (true, false, s);
-        Erscheine(false);
+        if (Form == Gestalt.Gross) _ = Leihe(); else Erscheine(false);
         BeiWechsel();
     }
     private void Besuche(Zurueck z, Schirm s, bool arbeit = false)
@@ -286,7 +293,9 @@ internal sealed class Fenster : IDisposable
     /// <summary>Verabschiedet sich dorthin, wo er vorher war.</summary>
     private void Geh()
     {
-        if (besuch is not { } b || Form != Gestalt.Klein) return;
+        if (besuch is not { } b) return;
+        // Die Seite ist nie aus dem großen Fenster herausgekommen. Dann ist auch nichts zurückzubringen.
+        if (Form != Gestalt.Klein) { EndeBesuch(); BeiWechsel(); return; }
         b.Geht = true;
         Fahre(null, schirm.Echt(Daneben), false, 300, () =>
         {
@@ -301,13 +310,22 @@ internal sealed class Fenster : IDisposable
             BeiWechsel();
         });
     }
-    private void EndeBesuch() { besuch = null; uhr.Stop(); }
+    private void EndeBesuch() { besuch = null; uhr.Stop(); umzug++; ziehtUm = false; }
 
-    /// <summary>Das große Fenster ist offen, aber nicht vorn. Es bleibt, wo es ist, und zeigt solange ein Standbild.</summary>
+    /// <summary>Das große Fenster ist offen, aber nicht vorn: dahinter, verdeckt, auf einem anderen Desktop oder in der Taskleiste. Es bleibt, wo und wie es ist, und zeigt solange ein Standbild.</summary>
     private async Task Leihe()
     {
-        var b = Gross.WindowState == FormWindowState.Minimized ? null : await seite.Bild(900);
+        if (ziehtUm) return;
+        ziehtUm = true;
+        var dieser = ++umzug;
+        Bitmap? b = null;
+        // Ein Standbild braucht nur, was man auch sieht. Ist das Fenster verdeckt, zeichnet der Browserkern nicht, und das Bild kommt nie: Darauf wartet hier niemand länger als einen Wimpernschlag.
+        if (Gross.Visible && Gross.WindowState != FormWindowState.Minimized && !Win32.Verhuellt(Gross.Handle))
+            try { b = await seite.Bild(350); } catch (Exception e) { Protokoll.Fehler("Standbild", e); }
+        if (dieser != umzug) { b?.Dispose(); return; }
+        ziehtUm = false;
         if (besuch is null || Form != Gestalt.Gross) { b?.Dispose(); return; }
+        NimmStandbild();
         if (b is not null) { standbild = new() { Image = b, SizeMode = PictureBoxSizeMode.StretchImage, Dock = DockStyle.Fill }; Gross.Controls.Add(standbild); }
         Form = Gestalt.Klein;
         seite.Rufe("document.documentElement.className='fort'");
@@ -344,7 +362,7 @@ internal sealed class Fenster : IDisposable
         if (auf && !Gross.Visible) Gross.NachLinks();
         if (neu) huelle.Melde("fenster.form", Wert.O(("form", f == Gestalt.Klein ? "klein" : "gross")));
         Stelle(f);
-        if (f == Gestalt.Gross) { NimmStandbild(); NachVorn(); if (auf) huelle.Melde("fenster.auf"); } else if (!neu) { seite.Sichtbar = true; Lege(); Blende(true); }
+        if (f == Gestalt.Gross) { NimmStandbild(); NachVorn(); if (auf) huelle.Melde("fenster.auf"); } else if (!neu) { NimmStandbild(); Gross.Hide(); seite.Sichtbar = true; Lege(); Blende(true); }
         BeiWechsel();
     }
     /// <summary>Die kleine Form auf ausdrücklichen Wunsch: Sie bleibt liegen.</summary>
@@ -377,7 +395,8 @@ internal sealed class Fenster : IDisposable
             if (f == Gestalt.Klein && besuch is null && !Versteckt) Lege();
             return;
         }
-        if (f == Gestalt.Klein) MerkeBleibt(true); else EndeBesuch();
+        EndeBesuch();
+        if (f == Gestalt.Klein) MerkeBleibt(true);
         Stelle(f);
         NimmStandbild();
     }

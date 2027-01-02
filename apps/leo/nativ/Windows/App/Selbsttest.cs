@@ -329,9 +329,10 @@ internal static class Selbsttest
         await Task.Delay(1600);
         var start = await dort("return __wand.W.s");
         if (schirm) { using var b = Schirmfoto(); Lege("schirm-hintergrund-start", b); }
-        await Task.Delay(15500);
+        // Der Auftakt dauert hier 18,4 Sekunden. Danach noch etwas Luft, falls der Rechner langsam zeichnet.
+        await Task.Delay(18000);
         await js("const e=document.getElementById('e-auftakt');if(e.checked)e.click()");
-        Punkt("Jeder Bildschirm hat seine Startanimation, danach steht alles", start.All(w => w.Zahl is > .5 and < 15.3) && (await dort("return __wand.W.s")).All(w => w.Zahl == 99), string.Join(" · ", start.Select(w => w.Json())));
+        Punkt("Jeder Bildschirm hat seine Startanimation, danach steht alles", start.All(w => w.Zahl is > .5 and < 18.4) && (await dort("return __wand.W.s")).All(w => w.Zahl == 99), string.Join(" · ", start.Select(w => w.Json())));
         Punkt("Der Prozessor steht mit seinem Wert da", felder.Any(w => (w["cpu"].Text ?? "").Any(char.IsAsciiDigit)), string.Join(" · ", felder.Select(w => w["cpu"].Text)));
         // Ein erfundenes Lied. Der Klick geht den ganzen Weg bis zum Musikdienst, dort endet er: Im Selbsttest ist er gesperrt.
         await js("await __ionHuelle.tu('hintergrund.sag',{art:'musik',titel:'Probelied',von:'Probeband',album:'',laeuft:true,wo:'Probe',kann:['pause','vorheriges','naechstes','stelle'],dauer:200,tempo:1,stelle:65,um:Date.now()})");
@@ -396,6 +397,10 @@ internal static class Selbsttest
         if (schirm) Lege("schirm-hintergrund-aus", nachher);
         var gleich = Anteil(nachher, (x, y) => Nah(nachher.GetPixel(x, y), vorher.GetPixel(x, y)));
         Punkt("Ausgeschaltet ist das eigene Bild wieder da", st["an"].Ja == false && st["zeigt"].Zahl == 0 && gleich > .85, $"{gleich:P0} wie vorher");
+        // Das gespeicherte „aus“ gilt auch für den nächsten Start.
+        h.Beginne();
+        await Task.Delay(400);
+        Punkt("und er bleibt aus, auch beim nächsten Start", !Hintergrund.An && !h.Zeigt && (await js("return (await __ionHuelle.tu('hintergrund.stand')).zeigt")).Zahl == 0);
         Orte.Merker.Setze("hintergrund", default);
     }
     private static Bitmap Schirmfoto()
@@ -548,6 +553,46 @@ internal static class Selbsttest
         await Bild(s, "leihgabe");
         await js("await __ionHuelle.tu('fenster.lage',{z:'ruhe'})");
         Punkt("und kehrt ins Fenster zurück, ohne es nach vorn zu holen", await Warte(15, () => !f.Klein.Visible && f.Form == Fenster.Gestalt.Gross) && f.Gross.Visible && Win32.GetForegroundWindow() == davor.Handle);
+        await Verdeckt(f, s, js);
+    }
+
+    /// <summary>Vom großen Fenster ist gar nichts zu sehen: ganz verdeckt, dann in der Taskleiste. Er kommt trotzdem, jedes Mal, geht wieder, und das große Fenster lässt sich danach öffnen wie sonst. Nur auf dem Wegwerfrechner, denn der Bildschirm ist solange zu.</summary>
+    private static async Task Verdeckt(Fenster f, Seite s, Func<string, Task<Wert>> js)
+    {
+        if (!github) return;
+        using var decke = new Form { Text = "Prüfdecke", FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, Bounds = SystemInformation.VirtualScreen, BackColor = Color.SlateGray };
+        decke.Show();
+        await Fremdes.NachVorn(decke.Handle);
+        await Task.Delay(1500);
+        var u = Stopwatch.StartNew();
+        using (var b = await s.Bild(4000)) Punkt("Aufnahme der ganz verdeckten Seite", b is not null, b is null ? $"bleibt aus, nach {u.Elapsed.TotalSeconds:0.0} s aufgegeben" : $"kommt nach {u.Elapsed.TotalSeconds:0.00} s", streng: false);
+        async Task besuch(string wo, bool zweimal)
+        {
+            var z = Stopwatch.StartNew();
+            f.Rufe();
+            Punkt($"{wo}: Er kommt in die Ecke", await Warte(4, () => f.Klein.Visible && f.ZuBesuch && f.Form == Fenster.Gestalt.Klein) && ((long)Win32.GetWindowLongPtr(f.Klein.Handle, -20) & 0x8) != 0, $"nach {z.Elapsed.TotalSeconds:0.0} s");
+            await Task.Delay(1700);
+            if (zweimal)
+            {
+                f.Rufe();
+                await js("await __ionHuelle.tu('fenster.lage',{z:'hoert'})");
+                await Task.Delay(300);
+                Punkt("Noch einmal gerufen, während er da ist: Er bleibt", f.Klein.Visible && f.ZuBesuch);
+                if (schirm) { using var b = Schirmfoto(); Lege("schirm-verdeckt", b); }
+            }
+            await js("await __ionHuelle.tu('fenster.lage',{z:'ruhe'})");
+            Punkt($"{wo}: Er geht wieder, und die Seite ist zurück im großen Fenster", await Warte(15, () => !f.Klein.Visible && !f.ZuBesuch && f.Form == Fenster.Gestalt.Gross));
+        }
+        await besuch("Ganz verdeckt", true);
+        await besuch("Ganz verdeckt, zum zweiten Mal", false);
+        f.Gross.WindowState = FormWindowState.Minimized;
+        await Warte(2, () => !s.Sichtbar);
+        await besuch("In der Taskleiste", false);
+        Punkt("und bleibt dort abgelegt", f.Gross.WindowState == FormWindowState.Minimized);
+        decke.Close();
+        f.Zeige(Fenster.Gestalt.Gross);
+        Punkt("Danach geht das große Fenster auf wie sonst", await Warte(4, () => f.Gross.Visible && f.Gross.WindowState != FormWindowState.Minimized && !f.Klein.Visible && s.Sichtbar) && !f.ZuBesuch);
+        await Task.Delay(500);
     }
 
     /// <summary>Bildschirm bedienen, ungefährlich: nur im eigenen Prüffenster und in der eigenen Seite. Fremde Fenster fasst er nicht an.</summary>
