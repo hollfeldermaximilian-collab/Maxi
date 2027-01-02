@@ -97,7 +97,7 @@ body[data-simu] .ta-karte dd{overflow-wrap:normal;word-break:normal;min-width:ma
  /* Schieber und Knöpfe für die offenen Buchstaben */
  const reglerFuer=F=>s=>{const p=s.wahl;if(!p)return null;const[von,bis,schritt]=spanne(p,F.werte0[p]);return{name:p,von,bis,schritt,wert:s.werte[p],text:v=>wertT(p,v),spielt:7,an:v=>neu({werte:{...s.werte,...jetzt()?.stand.werte,[p]:Math.round(v*100)/100}})}},
   wahlKnoepfe=(F,s)=>F.param.length>1?F.param.slice(0,5).map(p=>({text:wertT(p,s.werte[p]),tu:()=>{neu({wahl:p});reglerNeu()}})):[];
- function formel(text,o={}){const F=FORMEL.lies(text,{werte:o.werte});if(F.param.length>5)throw Error('Das sind mir zu viele offene Buchstaben auf einmal. Gib einigen davon Werte.');const werte=F.werte0=Object.fromEntries(F.param.map(p=>[p,F.werte[p]??vorgabe(p,F)])),st={werte,wahl:F.param[0]||'',...o.stand};
+ function formel(text,o={}){const F=FORMEL.lies(text,{werte:o.werte});if(F.param.length>5)throw Error(`Das sind mir zu viele offene Buchstaben auf einmal. ${ds('Geben Sie','Gib')} einigen davon Werte.`);const werte=F.werte0=Object.fromEntries(F.param.map(p=>[p,F.werte[p]??vorgabe(p,F)])),st={werte,wahl:F.param[0]||'',...o.stand};
   return({funktion:graph,polar:ebeneKurve,umriss:ebeneKurve,flaeche:raumFlaeche,gestalt:raumFlaeche,netz:raumFlaeche,bahn:raumFlaeche})[F.art](F,st,o)}
 
  function graph(F,st,o){const trig=/(?:sin|cos|tan)\(/.test(F.text)&&!/sinh|cosh|tanh|asin|acos|atan/.test(F.text),fs=s=>F.teile.map((t,k)=>rechne(F,s,k)),v=F.v[0],nx=FORMEL.schreib({n:v}),ny=F.teile[0].l&&!F.teile[0].arg?F.teile[0].l:F.teile[0].l?`${F.teile[0].l}(${nx})`:'y';let bild=null,Ax=null,ab=null;try{ab=FORMEL.ableitung(F.teile[0].b,v)}catch{}

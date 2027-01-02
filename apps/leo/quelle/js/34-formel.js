@@ -99,7 +99,7 @@ const FORMEL=(()=>{
   const gleich=z=>z.l&&!z.arg&&(/^[xyz]$/.test(z.l)&&(namen(z.b).has(z.l)||z.l==='x'||z.l==='y'&&namen(z.b).has('z')))?{b:O('-',N(z.l),z.b),gl:[N(z.l),z.b]}:z,G=T.map(gleich);
   if(G.some(z=>z.gl)){const z=G.find(z=>z.gl),n=namen(z.b);if(!['x','y','z'].some(v=>n.has(v)))throw FEHLT('Darin kommt weder x noch y noch z vor');return n.has('z')||o.raum?fertig('gestalt',['x','y','z'],[z]):fertig('umriss',['x','y'],G.filter(z=>z.gl&&!namen(z.b).has('z')))}
   if(e.arg?.length>1||e.l==='z'||hat('x')&&hat('y')||hat('y')&&!hat('x')&&!e.l)return fertig('flaeche',e.arg?.length>1?e.arg:['x','y'],[e]);
-  let v=e.arg?.[0]||(hat('x')?'x':null);if(!v){const n=[...alle].filter(n=>!(n in FEST));if(n.length===1)v=n[0];else if(hat('t'))v='t';else if(!n.length)v=e.l?'x':null}if(!v)throw FEHLT('Ich weiß nicht, welche Größe sich ändern soll. Nimm x dafür');return fertig('funktion',[v])}
+  let v=e.arg?.[0]||(hat('x')?'x':null);if(!v){const n=[...alle].filter(n=>!(n in FEST));if(n.length===1)v=n[0];else if(hat('t'))v='t';else if(!n.length)v=e.l?'x':null}if(!v)throw FEHLT(`Ich weiß nicht, welche Größe sich ändern soll. ${ds('Nehmen Sie','Nimm')} x dafür`);return fertig('funktion',[v])}
  /* ---- Kurvendiskussion, mit Zahlen gerechnet ---- */
  const glattZ=v=>{const r=Math.round(v*1e6)/1e6;return Math.abs(r)<1e-6?0:r};
  function punkte(f,von,bis,n=1600){const o={null:[],hoch:[],tief:[]},h=(bis-von)/n,X=i=>von+h*(i+.003),Y=new Float64Array(n+1);for(let i=0;i<=n;i++)Y[i]=f(X(i));const neu=(L,x)=>L.every(v=>Math.abs((v[0]??v)-x)>h*2.5);let m=0;for(const y of Y)if(isFinite(y))m=Math.max(m,Math.min(1e3,Math.abs(y)));

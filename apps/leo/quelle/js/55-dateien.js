@@ -35,7 +35,7 @@ const AUSWAHL=(()=>{
 
  /* ---- Lesen ---- */
  const lesbar=n=>istPapier({name:n})||TEXTE.test(n)||!!BILDER[endung(n)];
- async function lese1(d,satz,neu){if(d.ordner)return`${nm(d)} ist ein Ordner. Markier eine einzelne Datei daraus.`;if(!lesbar(d.name))return`${nm(d)} kann ich nicht lesen. Es gehen PDF, Word, Excel, CSV, Text und Bilder.`;if(!d.eigen)return`${nm(d)} liegt nicht in ${ds('Ihren','deinen')} eigenen Ordnern, etwa Dokumente, Downloads oder Schreibtisch. Dort lese ich nichts.`;if(d.groesse>LESEMAX)return`${nm(d)} ist mit ${gr(d.groesse)} zu groß, bis 40 MB lese ich.`;
+ async function lese1(d,satz,neu){if(d.ordner)return`${nm(d)} ist ein Ordner. ${ds('Markieren Sie','Markier')} eine einzelne Datei daraus.`;if(!lesbar(d.name))return`${nm(d)} kann ich nicht lesen. Es gehen PDF, Word, Excel, CSV, Text und Bilder.`;if(!d.eigen)return`${nm(d)} liegt nicht in ${ds('Ihren','deinen')} eigenen Ordnern, etwa Dokumente, Downloads oder Schreibtisch. Dort lese ich nichts.`;if(d.groesse>LESEMAX)return`${nm(d)} ist mit ${gr(d.groesse)} zu groß, bis 40 MB lese ich.`;
   const tab=TABELLE.ist({name:d.name}),bild=BILDER[endung(d.name)];if(!sample&&!tab)return'Zum Lesen brauche ich Claude, und das ist gerade nicht erreichbar.';if(bild&&!grenzen.images)return'Bilder kann ich hier nicht ansehen.';
   const n=nr;setz('denkt',`Ich lese ${DAUER.kurz(d.name,30)}`);const f=await datei(d);if(n!==nr)return'';gelesen=d.pfad;return nimm(f,satz,neu)}
  /* f: eine Datei, die schon da ist, vom Rechner oder aus einer Mail */

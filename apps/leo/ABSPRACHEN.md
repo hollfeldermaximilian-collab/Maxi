@@ -59,7 +59,7 @@ Grundsätze:
 | 63-mitarbeiten | `MITARBEIT`: deutet ganze Alltagssätze und nimmt den schnellsten sicheren Weg: Adresse, Programm, Taste, Systemaufruf, sonst die Bedienschleife oder den Arbeitsvorgang |
 | 64-auswahl | `FENSTERWAHL`: ein bestimmtes Fenster nach seinem Titel. `DATEIZEIT`: Dateien nach der Zeit, in der daran gearbeitet wurde |
 | 27-seite | die eine Seite: Chat, Kalender, Heute wichtig, Ton, Mitteilungen, Uhr |
-| 29-felder | `FELDSICHT`: Die fünf Felder bleiben immer stehen, auch wenn er erklärt. Weg gehen sie nur auf Zuruf („Felder weg“, „Vollbild“, „Nur das Hologramm“, auch im selben Satz wie der Wunsch), dann füllt das Hologramm den Platz; zurück mit „Felder wieder da“ oder wenn kein Hologramm mehr steht, nie durch Maus, Tasten oder Tipp. `weg({gleich})`, `da()`, `aus`, `satz(text)`, `zerlege(text)`. Auf Dauer: `E.felderweg` (Einstellung „Nur das Hologramm“). Größe und Ort kommen aus `KERN.platz` `{y,r,sohle,ring}` (null: die Bühne bestimmt), `KERN.sohle` ist die Höhe des Bodens: **Wer unter die Form malt, rechnet mit `K.sohle*K.r`**, nicht mit 1,1. Ohne Hologramm meint „Nur das Hologramm“ weiter die Projektion (38-schirm) |
+| 29-felder | `FELDSICHT`: Die sechs Felder (Uhr mit Wetter, Kalender, Mitteilungen; Heute wichtig, Chat, Rechner) bleiben immer stehen, auch wenn er erklärt. Weg gehen sie nur auf Zuruf („Felder weg“, „Vollbild“, „Nur das Hologramm“, auch im selben Satz wie der Wunsch), dann füllt das Hologramm den Platz; zurück mit „Felder wieder da“ oder wenn kein Hologramm mehr steht, nie durch Maus, Tasten oder Tipp. `weg({gleich})`, `da()`, `aus`, `satz(text)`, `zerlege(text)`. Auf Dauer: `E.felderweg` (Einstellung „Nur das Hologramm“). Größe und Ort kommen aus `KERN.platz` `{y,r,sohle,ring}` (null: die Bühne bestimmt), `KERN.sohle` ist die Höhe des Bodens: **Wer unter die Form malt, rechnet mit `K.sohle*K.r`**, nicht mit 1,1. Ohne Hologramm meint „Nur das Hologramm“ weiter die Projektion (38-schirm) |
 | 30-regie | das stehende Hologramm verändern: Röntgen, Schnitt, Zerlegen, Teile färben, Material, Stile, Lupe, Licht, Einfrieren, Schritt zurück, Regal, Museum, Mini. `REGIE.befehl/hand/lage` |
 | 31 bis 39 | je eine Fähigkeit nach dem Baukasten unten |
 | 40-uhr | Uhrzeit, Timer und Stoppuhr als Ziffern aus Lichtpunkten: `ZEITBILD.zeige(art)`, `ZEITBILD.klingelt(timer)` |
@@ -254,7 +254,7 @@ SZENE.anders(szene,{hoch:.8})       // andere Werte derselben Szene, ohne neuen 
 ```
 
 - Maße: Die Form liegt etwa in −1…1, y zeigt nach oben, z zum Betrachter. `N` ist im echten Betrieb rund 147 000: `bau` und `lebt` müssen je Aufruf unter 15 ms bleiben.
-- Ein Schwarm, eine Mitte: Es steht immer nur eine Sache da. Rechts oben liegt höchstens ein Feld mit Werten und Stichpunkten, nie ein Foto (Nutzer am 01.01.). Was geht, räumt sich selbst weg.
+- Ein Schwarm, eine Mitte: Es steht immer nur eine Sache da. Rechts oben liegt bei Gegenständen höchstens ein Feld mit Werten und Stichpunkten, nie ein Foto (Nutzer am 01.01.). Bei Geschichte, Karten, Orten und Ländern stehen dort bis zu drei echte Bilder mit Unterschrift und Quelle (33-bildleiste). Was geht, räumt sich selbst weg.
 - Sofort-Befehle, die ohne Claude gehen, kommen mit `regel`/`zuerst` dazu. Jede Regel gibt `undefined` zurück, wenn sie nicht gemeint ist, und fängt keine Alltagssätze ab.
 - Farben mit Bedeutung haben eine Legende. Punkte #65B7FF, Kontur #DBF4FF, Fokus Weiß, früher Bernstein #EFB75B, Politik Türkis #39D6C1, Wasser #4E9DFF.
 - Zahlen und Tatsachen kommen aus einer Quelle mit Stand, oder es heißt „nicht verfügbar“. Lehrmodelle und Schätzungen heißen auch so, auf der Tafel und im Satz.
@@ -485,7 +485,7 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | leistung.autostart, .autostart.setze | –, `{id, an}` | `[{id,name,an,darf,grund?}]`, `{name, an}`. Umgeschaltet wird nur, was dem Nutzer allein gehört |
 | leistung.einstellung | `{seite:'autostart'\|'energie'\|'speicher'\|'spielmodus'}` | öffnet die Seite des Systems; `spielmodus` nur auf dem PC |
 | hintergrund.stand | | `{an, zeigt, grund?, schirme:[{nr, name, breite, hoehe, haupt}]}`. `zeigt` ist die Zahl der Bildschirme, auf denen er wirklich hängt, `grund` sagt, warum es keiner ist |
-| hintergrund.setze | `{an}` | wie `hintergrund.stand`; bleibt gespeichert, Vorgabe an. Fehler mit Satz, wenn er nicht erscheint |
+| hintergrund.setze | `{an}` | wie `hintergrund.stand`; bleibt gespeichert, Vorgabe am PC an, am Mac aus. Fehler mit Satz, wenn er nicht erscheint |
 | hintergrund.sag | beliebiges Objekt | `{}`, geht an alle Hintergrundfenster |
 | start.stand, start.setze | –, `{an}` | `{laeuft, an}`. `laeuft`: Der Rechner ist eben angegangen, und über allen Bildschirmen steht noch das schwarze Startbild. `an` ist der Wunsch des Nutzers, Vorgabe an |
 | start.spielt, start.fertig | | `{}`. Das Intro beginnt: Auf den übrigen Bildschirmen geht das Schwarz auf. Es ist vorbei oder kommt nicht: Das Startbild gleitet weg |

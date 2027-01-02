@@ -71,7 +71,7 @@ const SPIELPROFIL=(()=>{
   return l.length>1?fragWahl('Welcher davon?',l.slice(0,6).map(k=>[gross(wann(k.zeit)),k]),k=>frage(s,k)):frage(s,l[0])}
  const frage=(s,k)=>fragJa(`Den Spielstand von ${nett(s.name)} zurückholen, gesichert ${wann(k.zeit)}? Er ersetzt den jetzigen. Den sichere ich vorher.`,()=>tausche(s,k.stand,k.zeit),'Gut, es bleibt beim jetzigen Stand.');
  async function tausche(s,stand,zeit){try{const r=await huelle.tu('spielstand.zurueck',{id:s.id,stand});notiere(`Spielstand zurückgeholt: ${nett(s.name)}`,'Spiele','erledigt');if(r.vorher)zuletzt={art:'spielstand',zeit:Date.now(),rueck:()=>tausche(s,r.vorher)};
-   return`${zeit?`${nett(s.name)} steht wieder auf dem Stand ${`von ${wann(zeit)}`.replace(/^von am /,'vom ')}`:`${nett(s.name)} hat wieder den Stand von davor`}.${r.wolke?' Fragt Steam beim Start nach einem Konflikt, nimm die Dateien von diesem Rechner.':''}`}catch(e){notiere(`Spielstand zurückgeholt: ${nett(s.name)}`,'Spiele','gescheitert');return grund(e)}}
+   return`${zeit?`${nett(s.name)} steht wieder auf dem Stand ${`von ${wann(zeit)}`.replace(/^von am /,'vom ')}`:`${nett(s.name)} hat wieder den Stand von davor`}.${r.wolke?` Fragt Steam beim Start nach einem Konflikt, ${ds('nehmen Sie','nimm')} die Dateien von diesem Rechner.`:''}`}catch(e){notiere(`Spielstand zurückgeholt: ${nett(s.name)}`,'Spiele','gescheitert');return grund(e)}}
 
  /* ---- Was das Spiel auslöst ---- */
  function laeuft(d){if(!d?.id)return;if(d.an){beginne(d.id,d.name);stelle(d.id)}else{ende(d.id);zurueck(d.id);/* Beim Beenden schreibt manches Spiel noch */if(hat(d.id)?.sichern&&daS())setTimeout(()=>selbst(d.id,d.name),SPIELPROFIL.nach)}}

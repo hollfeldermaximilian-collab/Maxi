@@ -34,5 +34,13 @@ module.exports = [
   /* „über“ und andere Wörter mit Umlaut am Anfang: \b greift dort in JavaScript nicht */
   ['ruf mama über whatsapp an', 'WhatsApp-Anrufe.*Chat mit Mama'], ['kannst du papa über whatsapp anrufen', 'Chat mit Papa'], ['ruf papa über facetime an', 'FaceTime.*Chat mit Papa'], ['facetime mit mama', 'FaceTime.*Kamerasymbol'], ['stell einen timer über zehn minuten', '10 Minuten'], ['ich brauche öl', 'Öl steht auf der Einkaufsliste'],
   ['setz milch und brot auf die liste', 'Milch und Brot stehen auf der Einkaufsliste'], ['setz öl und essig auf die liste', 'Öl und Essig stehen auf der Einkaufsliste'], ['setz hausarbeit auf die liste', 'notiert'],
-  ['du kannst mich chef nennen', 'Gern, Chef'], ['sag chef zu mir', 'Gern, Chef'], ['nenn mich bitte sir', 'Gern, Sir'], ['sag mama ich komme später', 'An Mama']
+  ['du kannst mich chef nennen', 'Gern, Chef'], ['sag chef zu mir', 'Gern, Chef'], ['nenn mich bitte sir', 'Gern, Sir'], ['sag mama ich komme später', 'An Mama'],
+  /* beim Schreiben des Handbuchs gefunden (02.01.) */
+  ['#neu ⏎ klartext', 'Ohne Umschweife'], ['#neu ⏎ klartext ⏎ klartext beenden', 'Wieder wie gewohnt'], ['#neu ⏎ gegenmeinung beenden', 'Wieder wie gewohnt'],
+  ['#neu ⏎ neues abo streaming', 'Was kostet Streaming'], ['#neu ⏎ neues abo streaming ⏎ 9,99 euro im monat', 'Notiert: Streaming, 9,99'], ['#neu ⏎ neues abo netflix für 13,99 euro im monat', '^Notiert: Netflix, 13,99'], ['#neu ⏎ neues abo netflix', '^Netflix steht schon da'],
+  ['#neu ⏎ ich bin in spanien ⏎ nein ⏎ ich bin wieder in deutschland', 'Willkommen zurück', "!localStorage.getItem('ion.reise')||localStorage.getItem('ion.reise')==='null'"],
+  ['#neu ⏎ ich bin in spanien ⏎ nein ⏎ ich bin wieder zu hause', '', "!localStorage.getItem('ion.reise')||localStorage.getItem('ion.reise')==='null'"],
+  ['#neu ⏎ schreib lena berger eine mail, dass ich morgen später komme', 'ich komme morgen später|morgen komme ich später|ich morgen später komme'],
+  /* beide Anreden */
+  ['#neu ⏎ geist-modus an', 'Zum Laufen sag:'], ['#neu ⏎ geist-modus an', 'Zum Laufen sagen Sie:', "(O.E.duzen=true)", "self.__ion.E.duzen=false"],
 ];

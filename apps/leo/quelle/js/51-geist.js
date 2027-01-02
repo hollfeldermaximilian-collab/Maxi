@@ -33,7 +33,7 @@ const GEIST=(()=>{const W=STRIVON_WERK;let L=null,an=lies('geist',0);
    if(/^(?:lauf |fahrt |rennen |geist )?(?:abbrechen|abbruch)$|^brich (?:den lauf|die fahrt|das rennen) ab$/.test(s)||AUS.test(s)){schluss();return'Abgebrochen, nichts eingetragen.'}
    if(/^(?:(?:ich bin|bin|so|geschafft) ?)*(?:fertig|ziel|im ziel|am ziel|da|angekommen|stopp?|ende|geschafft)$/.test(s))return ziel()}
   if(AUS.test(s)){if(!an)return'Der Geist-Modus ist schon aus.';schalte(0);return'Geist-Modus aus.'}
-  if(AN.test(s)){schalte(1);return W.lauf?`Geist-Modus an. Nach jedem Satz sage ich ${ds('Ihnen','dir')}, wie er zum letzten Mal steht.`:'Geist-Modus an. Beim Training vergleiche ich jeden Satz mit dem letzten Mal. Zum Laufen sag: Lauf gegen meinen Geist.'}
+  if(AN.test(s)){schalte(1);return W.lauf?`Geist-Modus an. Nach jedem Satz sage ich ${ds('Ihnen','dir')}, wie er zum letzten Mal steht.`:`Geist-Modus an. Beim Training vergleiche ich jeden Satz mit dem letzten Mal. Zum Laufen ${ds('sagen Sie','sag')}: Lauf gegen meinen Geist.`}
   if((m=s.match(START))&&/geist|gespenst|letzte/.test(s))return starte(/rad|fahr/.test(s)?'rad':'lauf',m[2]?parseFloat(m[2].replace(',','.')):0)}
  {const vor=(m,t)=>befehl(t);REGELN.unshift([/^.{2,90}$/s,vor]);vornAn++}
  LEITSTAND.wege.push(()=>L?[{kopf:'Geist-Modus',text:`${sagZahl(L.g.km,2)} Kilometer gegen den ${kurzTag(L.g.datum)}`,stand:uhr(seit()),wie:'den Lauf',halt:()=>{schluss();return true}}]:[]);

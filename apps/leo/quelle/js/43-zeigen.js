@@ -15,7 +15,7 @@ const ZEIGEN=(()=>{
  async function sieh(G,o){MODUS.setze('beobachten','');setz('denkt','Ich sehe hin');const r=await huelle.tu('zeigen.sehen',{kante:KANTE,...o});if(!wach(G))throw Object.assign(Error('Angehalten.'),{code:'abgebrochen'});return S.fasse(r)}
  const ende=(G,t)=>{if(wach(G))aus();return t};
  async function naechstes(G,name=''){const n=nr,hier=()=>wach(G)&&n===nr;
-  try{if(++G.zahl>SCHRITTE)return ende(G,'Das waren viele Schritte. Ich höre hier auf, sag mir, wo es hakt.');
+  try{if(++G.zahl>SCHRITTE)return ende(G,`Das waren viele Schritte. Ich höre hier auf, ${ds('sagen Sie','sag')} mir, wo es hakt.`);
    let b=await sieh(G,name?{bild:false}:{});if(!hier())return'';if(b.gesperrt)return ende(G,b.gesperrt);
    /* Heißt genau eines so, braucht es keinen Verstand */
    const e=name&&S.suche(b,name);if(e)return await male(G,b,{nr:e.nr},{notiz:e.name.slice(0,40),satz:`Hier ist „${e.name.slice(0,60)}“.`,letzter:true},hier);

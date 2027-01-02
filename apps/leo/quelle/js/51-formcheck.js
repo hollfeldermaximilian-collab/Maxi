@@ -23,7 +23,7 @@ const FORMCHECK=(()=>{
   liegestuetz:{einzahl:'Liegestütz',mehrzahl:'Liegestütze',ids:/^push_up/,frei:'push_up',halb:.5,
    /* Der Ellbogenwinkel ist im Liegen zu ungenau. Die Höhe der Schulter über der Hand stimmt aus jeder Richtung, gemessen am eigenen gestreckten Arm. */
    u:(M,m)=>{if(!M.liegt)return[null];const s=M.S[0].arm>M.S[1].arm?M.S[0]:M.S[1],h=s.hoch;if(s.arm<.5||h<.15||m.lang&&h<m.lang*.4)return[null];m.lang=!m.lang?h:h>m.lang?m.lang+(h-m.lang)*.5:m.lang*.9995;return[klemm((.96-h/m.lang)/.25,-.3,1.3)]},
-   regeln:[{gewicht:1.3,wenn:r=>r.tief.durch>.075,text:'Die Hüfte hängt durch. Spann Bauch und Po an.'},{gewicht:1,wenn:r=>r.tief.durch<-.13,text:`Die Hüfte steht zu hoch. ${ds('Machen Sie sich','Mach dich')} gerade wie ein Brett.`}]},
+   regeln:[{gewicht:1.3,wenn:r=>r.tief.durch>.075,text:`Die Hüfte hängt durch. ${ds('Spannen Sie','Spann')} Bauch und Po an.`},{gewicht:1,wenn:r=>r.tief.durch<-.13,text:`Die Hüfte steht zu hoch. ${ds('Machen Sie sich','Mach dich')} gerade wie ein Brett.`}]},
   curl:{einzahl:'Curl',mehrzahl:'Curls',ids:/^curl/,frei:'curl_db',halb:.6,seiten:1,
    u:M=>M.liegt?[null]:je(M,s=>s.ober>78?null:(145-s.ell)/90),
    regeln:[{gewicht:1.3,wenn:r=>r.spanne.neig>13,text:`${ds('Sie holen','Du holst')} mit dem Oberkörper Schwung. ${ds('Bleiben Sie','Bleib')} ruhig stehen.`},{gewicht:1.2,wenn:r=>r.tief.ober-r.anfang.ober>27,text:`Der Ellbogen wandert nach vorn. ${ds('Lassen Sie','Lass')} ihn am Körper.`}]},

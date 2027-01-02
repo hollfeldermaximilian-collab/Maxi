@@ -77,7 +77,7 @@ function binIn(t){const mitte=/\s+(bis (?:zum |zur |einschließlich )?\S+|für (
  return{ort:o.land||o.name,bis}}
 /* gilt sofort und vor allen anderen Regeln, antwortet aber nur, wenn sonst niemand zuständig ist (etwa der Übersetzer im Ausland) */
 REGELN.unshift([/^(?:(?:so|also|übrigens|hey)[, ]+)*(?:ich bin|bin|wir sind|ich halte mich)\s/i,(m,t)=>{if(fz)return;
- if(/^(?:\S+[, ]+)?(?:ich bin|bin|wir sind)\s+(?:(?:jetzt|nun|endlich|wieder|gut)\s+)*(?:zu ?hause|daheim|zurück)(?!\p{L})/iu.test(t)||/\bnicht mehr (?:in|auf|im)\b/i.test(t)){if(E.hier)hierSetzen(null);return}
+ if(/^(?:\S+[, ]+)?(?:ich bin|bin|wir sind)\s+(?:(?:jetzt|nun|endlich|wieder|gut)\s+)*(?:zu ?hause|daheim|zurück)(?!\p{L})/iu.test(t)||/\bnicht mehr (?:in|auf|im)\b/i.test(t)){if(reise())leg('reise',null);if(E.hier)hierSetzen(null);return}
  const o=binIn(t);if(!o)return;if(E.ort&&o.ort.toLowerCase()===E.ort.toLowerCase())hierSetzen(null);else hierSetzen(o.ort,o.bis)}]);
 regel(/^(?:(?:so|also|übrigens|hey)[, ]+)*(?:ich bin|bin|wir sind|ich halte mich)\s/i,(m,t)=>{if(fz)return;const o=binIn(t);if(!o)return/\bnicht mehr (?:in|auf|im)\b/i.test(t)?`Gut.${E.ort?` Dann gilt wieder ${E.ort}.`:ds(' Wo sind Sie jetzt?',' Wo bist du jetzt?')}`:undefined;
  return`${E.hier?`Gut, ${ds('Sie sind','du bist')} in ${o.ort}${E.hier.bis?` bis ${sagTag(plusTage(new Date(E.hier.bis),-1))}`:''}. Das Wetter gilt so lange dort.`:`Gut, ${ds('Sie sind','du bist')} zu Hause in ${o.ort}.`}`});

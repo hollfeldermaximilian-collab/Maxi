@@ -75,4 +75,4 @@ zuerst(/^(?:ich bin|wir sind|bin|sind)(?: jetzt| gerade| heute| nun| endlich| se
  const w=x.split(/[\s,]+/);for(const n of[3,2,1]){const L=w.length>n&&reiseLand(w.slice(0,n).join(' '));if(!L)continue;const r=ohneAnrede(roh||t),i=r.toLowerCase().search(/(?<![\wäöüß])(?:sage?|frage?|erkläre?|bestelle?|antworte)\s/);return i>0?reiseAn(L,r.slice(i)):undefined}});
 /* „Ich möchte zahlen“ bleibt Deutsch, „Wie spricht man das aus?“ gilt der letzten Übersetzung */
 zuerst(LAUTFRAGE,()=>letzteUeb&&letzteUeb.c!=='de'?lautschriftVon():undefined);
-zuerst(/^(?:ich bin wieder (?:zu ?hause|daheim|in deutschland)|die reise ist (?:vorbei|zu ende)|urlaub (?:vorbei|zu ende))$/i,()=>{const r=reise();if(!r)return;leg('reise',null);return'Willkommen zurück. Ich dolmetsche weiter auf Zuruf.'});
+zuerst(/^(?:(?:ich bin|wir sind) (?:jetzt |endlich )?wieder (?:zu ?hause|daheim|in deutschland)|die reise ist (?:vorbei|zu ende)|urlaub (?:vorbei|zu ende))$/i,()=>{const r=reise();if(!r)return;leg('reise',null);return'Willkommen zurück. Ich dolmetsche weiter auf Zuruf.'});

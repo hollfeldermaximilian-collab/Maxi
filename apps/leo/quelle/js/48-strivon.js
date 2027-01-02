@@ -79,7 +79,7 @@ const STRIVON=(()=>{
   ['schmerz','Schmerzen beim Training?',/(?:schmerz|tut.{0,18}weh|schwindel|atemnot|keine luft|brust (?:sticht|drückt)|verletz)/i,`${ds('Hören Sie','Hör')} sofort auf. Bei Brustschmerz, Atemnot, Schwindel oder plötzlichem starkem Schmerz hol ärztliche Hilfe, im Notfall 112. Was dahintersteckt, kann ich nicht beurteilen.`]],wissen=k=>FRAGEN.find(f=>f[0]===k)?.[3];
 
  /* ---- Übernahme aus der STRIVON-App ---- */
- const WEGZU='In STRIVON unter Profil, „Daten und Datenschutz“, „Export und Import“ auf „Alles als JSON“ tippen. Die Datei wählst du dann hier aus.';
+ const WEGZU='In STRIVON unter Profil, „Daten und Datenschutz“, „Export und Import“ auf „Alles als JSON“ tippen. Danach die Datei hier auswählen.';
  function waehle(){const i=el('input',{type:'file',accept:'.json,application/json',hidden:true,on:{change:()=>{const d=i.files[0];i.remove();if(d)uebernimm(d)}}});document.body.append(i);geh('coach');tat({text:'Datei wählen',zeichen:'akte',klick:()=>i.click()});return`${WEGZU} Tipp auf „Datei wählen“.`}
  async function uebernimm(d){if(d.size>4e7){const t='Die Datei ist zu groß, das ist keine STRIVON-Ausfuhr.';toast(t);return t}toast('Ich lese die Datei');let r;try{r=await W.einlesen(await d.text())}catch(e){console.error(e);r={fehler:'Die Datei ließ sich nicht lesen.'}}if(r.fehler){toast(r.fehler);ansage(r.fehler);return r.fehler}
   const Z=r.Z,L=[[Z.einheiten,'Krafteinheit','Krafteinheiten'],[Z.wege,'Ausdauereinheit','Ausdauereinheiten'],[Z.essen,'Essenseintrag','Essenseinträge'],[Z.werte,'Körperwert','Körperwerte'],[Z.vorlagen,'Vorlage','Vorlagen']].filter(x=>x[0]).map(x=>zaehl(...x));let t=L.length?`Übernommen: ${aufzaehl(L)}.`:r.plan?.length?'Übernommen.':'In der Datei stand nichts, was ich übernehmen kann.';

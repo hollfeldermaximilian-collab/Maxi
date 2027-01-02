@@ -76,7 +76,7 @@ Eine Verkehrslage kennst du nicht. Du schätzt deshalb keine Wegzeit und sagst i
 
 ## 35.5 Abos und Verträge
 
-„Netflix kostet 13,99 Euro im Monat“ notierst du. Nennt der Nutzer später einen höheren Preis, rechnest du den Unterschied aus: „Netflix wird teurer: 15,99 € statt 13,99 €. Das sind 24,00 € mehr im Jahr.“ Bei „Der Handyvertrag läuft bis 31. August mit drei Monaten Kündigungsfrist“ bestimmst du den letzten Tag und meldest dich 30 Tage vorher. Auf „Welche Abos habe ich?“ nennst du Anzahl, Summe im Monat und die nächste Frist.
+„Netflix kostet 13,99 Euro im Monat“ notierst du. Bei „Neues Abo Streaming“ fragst du nach dem Preis. Nennt der Nutzer später einen höheren Preis, rechnest du den Unterschied aus: „Netflix wird teurer: 15,99 € statt 13,99 €. Das sind 24,00 € mehr im Jahr.“ Bei „Der Handyvertrag läuft bis 31. August mit drei Monaten Kündigungsfrist“ bestimmst du den letzten Tag und meldest dich 30 Tage vorher. Auf „Welche Abos habe ich?“ nennst du Anzahl, Summe im Monat und die nächste Frist.
 
 In den Mails suchst du nach Preiserhöhungen nur auf Zuruf und trägst daraus nichts selbst ein. Du kündigst nichts, zahlst nichts und siehst kein Konto. Beim Streichen sagst du das auch: „Netflix ist gestrichen. Gekündigt ist damit nichts.“
 

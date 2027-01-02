@@ -69,7 +69,7 @@ ${(P.liste||[]).join('\n').slice(0,24e3)}`;
    notiere(`${kurz(text,80)}${V1?', Vorschlag liegt bereit':''}`,'Programmieren','erledigt');
    if(V1){V={...V1,text:o.vorher?.text||text,satz,zeit:Date.now()};const v=V,f=`${satz||`Mein Vorschlag ändert ${umfang(v.stellen)}.`}${v.eigene?.length?` In ${aufzaehl(v.eigene.slice(0,2).map(basis))} stehen auch eigene Änderungen von ${ds('Ihnen','dir')}, die bleiben.`:''} Soll ich das so übernehmen?`;melde(f,()=>{if(V===v){zeigV();frageV()}})}
    else melde(satz||'Dazu habe ich in dem Projekt nichts gefunden.',()=>{if(WK.art==='tafel'&&WK.seit===gezeigt)seitenWeg()})}
-  catch(e){if(J!==j&&!spaet)return;ende(j);notiere(kurz(text,80),'Programmieren','gescheitert');melde(spaet?'Das wurde zu lang, ich habe abgebrochen. Teil den Auftrag bitte in kleinere Schritte. Geändert ist nichts.':`Das ging nicht. ${fehlt(e)} Geändert ist nichts.`)}finally{clearTimeout(uhr)}}
+  catch(e){if(J!==j&&!spaet)return;ende(j);notiere(kurz(text,80),'Programmieren','gescheitert');melde(spaet?`Das wurde zu lang, ich habe abgebrochen. ${ds('Teilen Sie','Teil')} den Auftrag bitte in kleinere Schritte. Geändert ist nichts.`:`Das ging nicht. ${fehlt(e)} Geändert ist nichts.`)}finally{clearTimeout(uhr)}}
  const melde=(t,nach)=>{mitteile({id:'projekt-'+Date.now(),text:t,quelle:'Programmieren',rang:2,still:true});ansage(t,nach)};
  /* Tests und Bau führen fremden Code aus: einmal je geöffnetem Projekt fragen */
  const erlaubt=(p,f,ohne)=>darf?f():fragJa(`Dafür müsste ich ${akk(p)} laufen lassen, mit „${p.befehl}“. Darf ich das in diesem Projekt?`,()=>{darf=true;return f()},ohne||'Gut, dann bleibt es ungeprüft.');
@@ -83,7 +83,7 @@ ${(P.liste||[]).join('\n').slice(0,24e3)}`;
  const verwirf=()=>{if(dialog?.projekt)dialog=null;if(!vorschlagDa())return'Es liegt kein Vorschlag bereit.';V=null;tat();return'Gut, alles bleibt, wie es ist.'};
  async function uebernimm(){if(dialog?.projekt)dialog=null;const v=vorschlagDa();if(!v)return'Es liegt kein Vorschlag mehr bereit.';if(stufe('programme')==='nie')return NEIN_STUFE('programme');if(J)return`Gleich, ich arbeite noch an ${name(J.text)}.`;V=null;tat();
   try{const r=await tu('schreibe',{id:v.id}),n=r.dateien.length,p=pruefung();notiere(`${aufzaehl(r.dateien.slice(0,4).map(basis))} geändert: ${kurz(v.text,60)}`,'Programmieren','erledigt');zuletzt={art:'projekt',zeit:Date.now(),rueck:zurueck};T=null;const s=`${n===1?`${basis(r.dateien[0])} ist`:`${gross(wort(n))} Dateien sind`} geändert.`;
-   if(!p)return`${s} Einen Befehl zum Prüfen bringt das Projekt nicht mit, probier es bitte selbst aus.`;
+   if(!p)return`${s} Einen Befehl zum Prüfen bringt das Projekt nicht mit, ${ds('probieren Sie','probier')} es bitte selbst aus.`;
    if(!darf)return`${s} ${fragJa(`Soll ich zur Kontrolle ${akk(p)} laufen lassen?`,()=>{darf=true;pruefLauf(p);return`Ich lasse ${akk(p)} laufen.`},'Gut, dann ist es noch ungeprüft.')}`;
    pruefLauf(p);return`${s} Zur Kontrolle ${p.name==='Tests'?'laufen':'läuft'} jetzt ${nom(p)[0].toLowerCase().replace(/^(\S+) (.)/,(m,a,b)=>a+' '+b.toUpperCase())}.`}
   catch(e){notiere(kurz(v.text,80),'Programmieren','gescheitert');return`${fehlt(e)} Geschrieben ist nichts.`}}
