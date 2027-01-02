@@ -8,7 +8,7 @@ const GAST=(()=>{const{kurz}=DAUER,Z=[];let alteZuege=null,uhrA=0,durch=false;
  const G=()=>!!B.gast,seit=()=>lies('gast',null)?.zeit||Date.now(),dabei=f=>{durch=true;try{return f()}finally{durch=false}};
 
  /* ---- Zeigen: nur das Gespräch und der Ton ---- */
- document.head.append(el('style',{text:'body[data-gast] :is(#insel,#hkarten,#hrang,#foto,#tat,#bereich,#folien),body[data-gast] .spalte>:not(.sk-chat,.sk-ton),body[data-gast] .sk-chat header :is(button){display:none!important}body[data-gast] .sk-chat h2::after{content:"Gastmodus";margin-left:10px;font-size:14px;font-weight:500;letter-spacing:0;color:var(--akz)}'}));
+ document.head.append(el('style',{text:'body[data-gast] :is(#insel,#hkarten,#hrang,#foto,#tat,#bereich,#folien),body[data-gast] .spalte>:not(.sk-chat,.sk-uhr),body[data-gast] .sk-chat header :is(button){display:none!important}body[data-gast] .sk-chat h2::after{content:"Gastmodus";margin-left:10px;font-size:14px;font-weight:500;letter-spacing:0;color:var(--akz)}'}));
  {const z=chat.zeilen,m=chat.merke,a=chat.alles,h=chat.mehr;chat.zeilen=()=>G()?Z.slice():z();chat.merke=x=>G()?void(Z.push(x),zeigAlles()):m(x);chat.alles=async()=>G()?Z.slice():a();chat.mehr=()=>G()?Promise.resolve(false):h()}
  {const m=protokoll.merke;protokoll.merke=z=>G()&&z.a==='Hologramm'?undefined:m(z)}
  STUFE_ZU.push((art,s)=>G()?'nie':s);

@@ -1,6 +1,6 @@
-/* Chat, Kalender, das Feld oben rechts, Ton und Mitteilungen bleiben stehen, auch wenn L.E.O. etwas erklärt. Weg gehen sie nur auf Zuruf:
+/* Die Felder links und rechts (Uhr und Wetter, Kalender, Mitteilungen, das Feld oben rechts, Chat, Rechner oder die nächsten Tage) bleiben stehen, auch wenn L.E.O. etwas erklärt. Weg gehen sie nur auf Zuruf:
    „Blende die Felder aus“, „Felder weg“, „Nur das Hologramm“, „Mach das Hologramm bildschirmfüllend“, auch im selben Satz wie der Wunsch („Erzähl mir was über …, ohne die Felder“).
-   Dann gehen alle fünf, und das Hologramm oder das Moodboard wächst in den freien Platz: zwischen oberem Rand und Knöpfen, nie über die Uhr. Maus, Tasten und Tipp holen nichts zurück.
+   Dann gehen alle, nur die Uhr bleibt allein oben rechts stehen, und das Hologramm oder das Moodboard wächst in den freien Platz: zwischen oberem Rand und Knöpfen, nie über die Uhr. Maus, Tasten und Tipp holen nichts zurück.
    Zurück kommen sie mit „Felder wieder da“ oder sobald kein Hologramm mehr steht. Wer sie ohne Hologramm wegschickt, muss sie auch selbst zurückrufen.
    „Blende die Felder beim Erklären immer aus“ gilt auf Dauer (E.felderweg), „Lass die Felder beim Erklären stehen“ nimmt es zurück.
    FELDSICHT.weg(mit) · FELDSICHT.da() · FELDSICHT.aus · FELDSICHT.satz(text) → {weg,immer,voll} oder null · FELDSICHT.zerlege(text) → {rest,b} oder null */
@@ -39,8 +39,8 @@ body[data-weit]:is([data-tippt],[data-stumm]) .sk.sk-chat{opacity:1;visibility:v
  function messen(){const P=platz(),A=K.platz;if(P&&A&&Math.abs(P.r-A.r)<A.r*.035&&Math.abs(P.y-A.y)<A.r*.03&&Math.abs(P.sohle-A.sohle)<.04)return;if(!P&&!A)return;K.platz=P;const m=(P?.r||0).toFixed();if(m!==masse){masse=m;K.masse();K.gl||!ruhig?K.male():zeichne()}}
 
  /* ---- Weg und wieder da ---- */
- function weg(o={}){allein=!o.gleich&&!steht();gesehen=steht();seit=Date.now();behalten=null;tippt=0;delete B.tippt;if(SEITE.offen)SEITE.gross(SEITE.offen);if(document.activeElement?.closest?.('.sk'))document.activeElement.blur();for(const e of document.querySelectorAll('.s-band,.spalte'))e.scrollTop=0;aus=true;B.weit='';messen();if(ruhig)zeichne();return true}
- function da(){if(!aus)return false;aus=allein=false;tippt=0;delete B.weit;delete B.tippt;SEITE.zeig();messen();if(ruhig)zeichne();return true}
+ function weg(o={}){allein=!o.gleich&&!steht();gesehen=steht();seit=Date.now();behalten=null;tippt=0;delete B.tippt;if(SEITE.offen)SEITE.gross(SEITE.offen);if(document.activeElement?.closest?.('.sk'))document.activeElement.blur();for(const e of document.querySelectorAll('.s-band,.spalte'))e.scrollTop=0;aus=true;B.weit='';SEITE.ort();messen();if(ruhig)zeichne();return true}
+ function da(){if(!aus)return false;aus=allein=false;tippt=0;delete B.weit;delete B.tippt;SEITE.ort();SEITE.zeig();messen();if(ruhig)zeichne();return true}
  const ruft=()=>({zug,neu:!steht()});
  function takt(){const jetzt1=Date.now(),s=steht();
   if(stumm())B.stumm='';else delete B.stumm;
@@ -54,7 +54,7 @@ body[data-weit]:is([data-tippt],[data-stumm]) .sk.sk-chat{opacity:1;visibility:v
  /* der Knopf „Schreiben“ geht immer */{const alt=SEITE.schreib;SEITE.schreib=()=>{if(aus){B.tippt='';tippt=Date.now();void document.body.offsetWidth}alt();if(aus)messen()};SEITE.feld.addEventListener('input',()=>{if(tippt)tippt=Date.now()})}
 
  /* ---- Was gemeint ist. Jedes Wort muss passen, sonst geht der Satz an andere. ---- */
- const NAMEN='(?:chat|kalender|aufgaben|ton(?:feld)?|mitteilungen|heute wichtig|(?:das )?feld oben rechts)',
+ const NAMEN='(?:chat|kalender|aufgaben|wetter|uhr|rechner|pc|mac|(?:die )?nächsten tage|mitteilungen|heute wichtig|(?:das )?feld oben rechts)',
   WEG=/^(?:aus|weg|raus|ohne|ausgeblendet|ausblende[nt]|ausblendest|wegblenden|wegmach(?:en|st)|ausmach(?:en|st)|ausschalten|abschalten|wegnehm(?:en|e)|wegnimmst|wegräum(?:en|st)|verschwinde[nt]?|versteck(?:e|en|st|t)?|verbirg|verbergen|entfern(?:e|en|st|t)?|beiseite|stören)$/,
   DA=/^(?:wieder|ein|an|da|her|hin|drin|zurück|sichtbar|einblende[nt]|einblendest|anzeig(?:en|st|t)|zeig(?:e|en|st|t)?|zurückhol(?:en|st|e)|zurückbringen|herhol(?:en|st)|hol(?:e|en|st)?|sehen|seh|stehen|stehenlassen|stehenbleiben|dalassen|anlassen|bleiben|behalt(?:e|en)?|brauch(?:e|en|st)?|anmachen|anschalten|einschalten)$/,
   NEIN=/^(?:nicht|kein|keine|nie|niemals)$/,IMMER=/^(?:immer|künftig|zukünftig|dauerhaft|grundsätzlich|standardmäßig|generell|jedesmal|nie|niemals|erkl)$/,
@@ -100,7 +100,7 @@ body[data-weit]:is([data-tippt],[data-stumm]) .sk.sk-chat{opacity:1;visibility:v
  const WOHIN=/^(?:wo|warum|wieso|weshalb) sind (?:denn |eigentlich |jetzt )*(?:die |meine |alle )*(?:felder|kästen|kacheln)(?: (?:hin|weg|verschwunden|geblieben|jetzt|denn))*\??$/i;
  /* eine neue Bitte nimmt sonst Karte und Weltkugel weg */{const alt=holoBleibt;holoBleibt=(t,a)=>!!h.jetzt&&(!!deute(t)||aus&&WOHIN.test(ohneAnrede(String(t||''))))||alt(t,a)}
  GANZES.unshift([/^/,(m,t,roh)=>{if(dialog&&dialog.art!=='entwurf'||t.length>150)return;const s=ohneAnrede(roh||t);if(aus&&WOHIN.test(s)){bleib();da();behalten=ruft();return ds('Sie waren ausgeblendet','Du hattest sie ausgeblendet')+'. Da sind sie wieder.'}const b=deute(s);if(b)return tun(b);/* steht keines, gibt es nichts groß zu machen */return !steht()&&/^(?:(?:mach|zeig|stell)e? )?(?:bitte |mal )?(?:das |dein )?hologramm (?:bitte |mal |jetzt )?(?:bildschirmfüllend|im vollbild|ins vollbild|(?:ganz |richtig )?groß)(?: machen| zeigen)?$/i.test(s)?'Gerade steht keines da. '+ds('Sagen Sie','Sag')+' mir, was ich zeigen soll, dann füllt es den Bildschirm.':undefined}]);
- koennen({name:'felder',da:()=>seiteDa(),sagt:'Blendet die Felder der Seite (Chat, Kalender, Thema oben rechts, Ton, Mitteilungen) aus oder ein. Ohne sie füllt das Hologramm den Bildschirm. Nur auf Wunsch. dauerhaft: gilt ab jetzt bei jeder Erklärung.',felder:{sichtbar:{type:'boolean'},dauerhaft:{type:'boolean'}},pflicht:['sichtbar'],passt:/(?<!\p{L})(?:felder|kästen|kacheln|vollbild|bildschirmfüllend)|(?:ganze[nrs]?|voller?) bildschirm|nur (?:noch )?das hologramm|hologramm.{0,20} groß(?!\p{L})/iu,tu:i=>tun({weg:!i.sichtbar,immer:!!i.dauerhaft})});
+ koennen({name:'felder',da:()=>seiteDa(),sagt:'Blendet die Felder der Seite (Uhr und Wetter, Kalender, Mitteilungen, Thema oben rechts, Chat, Rechner) aus oder ein. Ohne sie füllt das Hologramm den Bildschirm. Nur auf Wunsch. dauerhaft: gilt ab jetzt bei jeder Erklärung.',felder:{sichtbar:{type:'boolean'},dauerhaft:{type:'boolean'}},pflicht:['sichtbar'],passt:/(?<!\p{L})(?:felder|kästen|kacheln|vollbild|bildschirmfüllend)|(?:ganze[nrs]?|voller?) bildschirm|nur (?:noch )?das hologramm|hologramm.{0,20} groß(?!\p{L})/iu,tu:i=>tun({weg:!i.sichtbar,immer:!!i.dauerhaft})});
  SAGEN.splice(-1,0,['Felder und Hologramm',['Blende die Felder aus','Mach das Hologramm bildschirmfüllend','Felder wieder da','Erzähl mir was über den Mond, ohne die Felder','Blende die Felder beim Erklären immer aus','Lass die Felder beim Erklären stehen']]);
  return{weg,da,satz:deute,zerlege,messen,spann,get aus(){return aus},get allein(){return allein}}})();
 Object.assign(HOLO.hilf,{FELDSICHT});

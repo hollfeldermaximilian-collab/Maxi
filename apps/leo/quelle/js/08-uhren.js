@@ -71,7 +71,7 @@ const messwert=(v,von,bis,st=0)=>{const n=typeof v==='number'?v:typeof v==='stri
  ohneLeere=o=>{const k=Object.fromEntries(Object.entries(o).filter(([,v])=>v!=null&&v!==''));return Object.keys(k).length?k:null};
 /* Zeitpunkt der Werte in Millisekunden, sonst 0 */
 const wetterZeit=v=>{const t=typeof v==='number'?v:typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(v)?+new Date(v):0;return t&&t<Date.now()+36e5?t:0};
-function wetterPruef(r,ort){if(!r||typeof r!=='object'||Array.isArray(r))return null;const soll=[0,1,2].map(i=>iso(plusTage(tagNull(),i))),grad=v=>messwert(v,-60,60),stand=wetterZeit(r.stand),
+function wetterPruef(r,ort){if(!r||typeof r!=='object'||Array.isArray(r))return null;const soll=[0,1,2,3,4,5,6].map(i=>iso(plusTage(tagNull(),i))),grad=v=>messwert(v,-60,60),stand=wetterZeit(r.stand),
   himmel=v=>{const f=typeof v==='string'&&v.length<=60?wetterForm(v):'';return f?{lage:f,wort:v.trim().toLowerCase()===f?LAGENWORT[f]:ortsName(v)||LAGENWORT[f]}:{}},
   /* ein Messwert von vor sechs Stunden ist nicht „jetzt“ */j=r.jetzt&&typeof r.jetzt==='object'&&!(stand&&Date.now()-stand>216e5)?ohneLeere({grad:grad(r.jetzt.grad),gefuehlt:grad(r.jetzt.gefuehlt),wind:messwert(r.jetzt.wind,0,400),...himmel(r.jetzt.lage)}):null,
   tage=(Array.isArray(r.tage)?r.tage:[]).map(t=>{if(!t||!soll.includes(t.tag))return null;let min=grad(t.min),max=grad(t.max);if(min!=null&&max!=null&&min>max)min=max=null;const regen=messwert(t.regen,0,100),menge=messwert(t.menge??t.niederschlag,0,500,1),u=String(t.ab??'').match(/^([01]?\d|2[0-3])(?::([0-5]\d))?(?:\s*Uhr)?$/i),

@@ -12,7 +12,7 @@ const DEUTEN=(()=>{const h=HOLO,K=KERN,H=HAENDE;
  const ZEIGWORT=/^(?:das|dies|dieses|diese|diesen|dieser|hier|da|dort|hierhin|dahin|dorthin)$/;
 
  /* ---- Worauf wird gezeigt? ---- */
- const feldBei=(x,y)=>{if(x<0||y<0||x>innerWidth||y>innerHeight)return null;const e=document.elementFromPoint(x,y);if(!e||FELDSICHT.aus&&e.closest('.sk')&&getComputedStyle(e.closest('.sk')).visibility==='hidden')return null;const f=e.closest('.sk,#log .karte,#meldung');return f?{e:f,id:SEITE.IDS&&Object.values(SEITE.IDS).concat('ton').find(i=>f.classList.contains('sk-'+i))||'',zeile:e.closest('.sk-z,.cer,.cich')}:null};
+ const feldBei=(x,y)=>{if(x<0||y<0||x>innerWidth||y>innerHeight)return null;const e=document.elementFromPoint(x,y);if(!e||FELDSICHT.aus&&e.closest('.sk')&&getComputedStyle(e.closest('.sk')).visibility==='hidden')return null;const f=e.closest('.sk,#log .karte,#meldung');return f?{e:f,id:Object.keys(SEITE.karten).find(i=>f.classList.contains('sk-'+i))||'',zeile:e.closest('.sk-z,.cer,.cich')}:null};
  /* {x,y,wie,rege: wirklich gerade gezeigt, form:{i,p}|null, feld|null} oder null */
  function ausStelle(s,t){if(!s)return null;const alter=t-s.zeit,feld=feldBei(s.x,s.y),nah=!feld&&!!H.steht()&&Math.hypot(s.x-K.x,s.y-K.y)<K.r*1.45;return{x:s.x,y:s.y,wie:s.wie,zeit:Date.now(),rege:s.art==='zeigt'||s.wie==='touch'||s.wie==='pen'||s.wie==='mouse'&&alter<4500,form:nah?REGIE.treffe(s.x,s.y):null,nah,feld,daten:h.jetzt?.daten}}
  const ziel=(t=Date.now())=>ausStelle(H.stelleUm(t),t);
@@ -70,13 +70,13 @@ const DEUTEN=(()=>{const h=HOLO,K=KERN,H=HAENDE;
  /* ---- Auf einem Feld der Seite ---- */
  const zeilenText=(e,n=220)=>{const k=e.cloneNode(true);k.querySelectorAll('button,.icon,svg,input,form').forEach(x=>x.remove());return[...k.childNodes].map(x=>x.textContent.replace(/\s+/g,' ').trim()).filter(Boolean).join(', ').slice(0,n)};
  function amFeld(b,z){const f=z.feld,{e,id,zeile}=f,name=id?SEITE.karten[id].name:'';punktAn(z,2600);
-  if(b.art==='gross'){if(!id||id==='ton')return id?'Das Feld zeigt nur den Ton, größer wird es nicht.':undefined;if(SEITE.offen!==id)SEITE.gross(id);return`${name}, größer.`}
+  if(b.art==='gross'){if(!id)return undefined;if(SEITE.offen!==id)SEITE.gross(id);return`${name}, größer.`}
   if(b.art==='klein'){if(SEITE.offen){SEITE.zu();return'Wieder klein.'}return undefined}
   if(b.art==='fertig'){const k=zeile?.querySelector('.sk-h:not(.an)');if(!k)return zeile?'Das lässt sich nicht abhaken.':undefined;const t=zeilenText(zeile,80);k.click();return`Abgehakt: ${t}.`}
   if(b.art==='weg'){if(e.id==='meldung'){e.hidden=true;return'Weg.'}if(e.classList.contains('karte')){e.remove();return'Weg.'}if(e.classList.contains('sk-thema')){seitenWeg();return'Weg.'}
    const k=zeile?.querySelector('.weg1');if(k){const t=zeilenText(zeile,80);return fragJa(`„${t}“ löschen?`,()=>{k.click();return'Gelöscht.'},()=>'Dann bleibt es.')}
    if(SEITE.offen===id&&id){SEITE.zu();return'Wieder klein.'}return'Dieses Feld gehört fest zur Seite. Größer und kleiner geht.'}
-  if(b.art==='lies'){const q=zeile||e.querySelector('.rolle')||e,t=zeile?zeilenText(zeile):[...q.children].slice(0,3).map(x=>zeilenText(x,90)).filter(Boolean).join('. ');if(id==='ton')return`Das zeigt, wie laut ${ds('Sie sprechen','du sprichst')} und wann ich spreche.`;return zeile?`${name?name+': ':''}${t.replace(/[.,\s]+$/,'')}.`:`Das ist ${name?`das Feld „${name}“`:'eine Karte'}. ${t?t.replace(/[.,\s]+$/,'')+'.':'Gerade steht nichts darin.'}`}
+  if(b.art==='lies'){const q=zeile||e.querySelector('.rolle')||e,t=zeile?zeilenText(zeile):[...q.children].slice(0,3).map(x=>zeilenText(x,90)).filter(Boolean).join('. ');return zeile?`${name?name+': ':''}${t.replace(/[.,\s]+$/,'')}.`:`Das ist ${name?`das Feld „${name}“`:'eine Karte'}. ${t?t.replace(/[.,\s]+$/,'')+'.':'Gerade steht nichts darin.'}`}
   if(b.art==='farbe')return'Die Felder bleiben schwarz. Färben kann ich das Hologramm.';return undefined}
 
  /* ---- Regel ganz vorn ---- */

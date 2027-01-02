@@ -1,6 +1,7 @@
 /* Kern: der EINE Schwarm. Er entsteht beim Start genau einmal und wird nie gelöscht oder ersetzt. Eine Form ist nur eine Liste von Zielpunkten
    (02-gestalt); jeder Punkt hat Ort, Tempo und Ziel, gerechnet auf dem Grafikchip. Ein neues Ziel macht deshalb nie einen Sprung, auch nicht mitten im Flug.
-   In Ruhe sitzt der ganze Schwarm auf den 5400 Plätzen des Kerns, je Platz leuchtet genau ein Punkt: So sieht L.E.O. aus, und so bleibt er. Erst wenn eine Form entsteht, strömen alle Punkte aus.
+   In Ruhe sitzt der ganze Schwarm auf den 14000 Plätzen des Kerns, je Platz leuchtet genau ein Punkt: dieselbe feine Kugel wie im lebendigen Hintergrund (wand.js, punkt). Erst wenn eine Form entsteht, strömen alle Punkte aus.
+   Die ersten N Plätze kennt auch der Rechner selbst: für die 2D-Leinwand und den Auftakt, dessen Punkte genau dort landen. Mehr als 14563 Plätze gehen nicht, sonst läuft die Rechnung im Schattierer über.
    Ohne WebGL 2 zeichnet eine 2D-Leinwand dieselben Ziele mit weniger Punkten.
    Von außen: KERN.setze(name,gestalt|f,{stil}), KERN.nach(gestalt), KERN.nebel (Schleier, solange etwas entsteht), stoss, atem, welle(), mass(), zeichne().
    Wirkungen gelten für JEDE Form, die gerade steht (30-regie bedient sie): KERN.wirk (Röntgen, Schnitt, Lichtstrahl, Lupe, Farbmodus, ausgewähltes Teil),
@@ -13,18 +14,19 @@ const klemm=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 /* Feder ohne Überschwingen: jeder Übergang darf jederzeit unterbrochen werden */
 const feder=(w=0,k=60)=>({w,v:0,k,auf(z,dt){this.v+=((z-this.w)*this.k-this.v*2*Math.sqrt(this.k))*dt;this.w+=this.v*dt;return this.w}});
 const KERN=(()=>{
- const RUHE=5400,N=RUHE,BAND=14,TEILE=88,cv=$('bild'),glatt=u=>u*u*(3-2*u);
+ const RUHE=14000,N=5400,BAND=14,TEILE=88,cv=$('bild'),glatt=u=>u*u*(3-2*u);
  let z0=7;const zuf=()=>(z0=z0*16807%2147483647)/2147483647;
  /* Stichprobe des Schwarms im Speicher: für die 2D-Leinwand, für den Auftakt und um nachzusehen, ob eine Form gelungen ist. a, c Anfang; b, d Ziel: Ort und Helligkeit, Farbe, Art der Bewegung */
- const a=new Float32Array(N*4),b=new Float32Array(N*4),c=new Float32Array(N*3),d=new Float32Array(N*3),s=new Float32Array(N*4);
- for(let i=0;i<N*4;i++)s[i]=zuf();
- const K={N,RUHE,n:RUHE,mehr:0,ziel:b,karte:[1,0,0,0],fein:0,bahnen:null,D:1,W:0,H:0,x:0,y:0,r:0,m:1,tempo:.62,form:'',gl:null,seite:0,nebel:0,mess:{js:0,takt:0,bilder:0,stufe:0},/* 1 auf Akku, 2 neben einem Spiel: weniger Bilder und Punkte (55-sparsam) */spar:0,
+ const a=new Float32Array(N*4),b=new Float32Array(N*4),c=new Float32Array(N*3),d=new Float32Array(N*3),s=new Float32Array(RUHE*4);
+ for(let i=0;i<RUHE*4;i++)s[i]=zuf();
+ const K={N,RUHE,n:N,mehr:0,ziel:b,karte:[1,0,0,0],fein:0,bahnen:null,D:1,W:0,H:0,x:0,y:0,r:0,m:1,tempo:.62,form:'',gl:null,seite:0,nebel:0,mess:{js:0,takt:0,bilder:0,stufe:0},/* 1 auf Akku, 2 neben einem Spiel: weniger Bilder und Punkte (55-sparsam) */spar:0,
   t:0,bahn:0,pegel:0,boot:ruhig?1:0,schub:0,platz:null,sohle:1.1,dreh:0,neig:.42,strahl:0,suche:feder(0,30),spielt:feder(0,20),
   hoert:feder(0,55),denkt:feder(0,34),spricht:feder(0,55),stumm:feder(0,26),holo:feder(0,30),
   px:feder(0,22),py:feder(0,22),zeiger:[0,0],band:[...Array(BAND)].map(()=>null)};
- /* die Ruheform: Hülle, wenige Punkte darunter, ein heller Kern und etwas Staub */
- const huelleP=i=>{const u=(i*.7548776662)%1,v=(i*.5698402910)%1,z=1-2*u,q=Math.sqrt(1-z*z),w=v*T,k=s[i*4+1],r=k<.62?1+(s[i*4+3]-.5)*.03:k<.76?.8+.18*s[i*4+3]:k<.91?.05+.36*s[i*4+3]**1.6:1.03+.13*s[i*4+3]**2;
-  return[q*Math.cos(w)*r,z*r,q*Math.sin(w)*r,i>=RUHE?0:k<.62?.5+.5*s[i*4+2]:k<.76?.34:k<.91?.95-.8*s[i*4+3]:.3-.22*s[i*4+3],k>.76&&k<.91?1:s[i*4+2]>.93?1:0,0,1]};
+ /* die Ruheform: eine feine Hülle mit weichem Rand, gut ein Fünftel der Punkte schwebt darin. Kein heller Fleck in der Mitte, kein Staub darum. */
+ const huelleP=i=>{const u=(i*.7548776662)%1,v=(i*.5698402910)%1,y=1-2*u,q=Math.sqrt(1-y*y),w=v*T,k=s[i*4+1],innen=k<.22,x=q*Math.cos(w),z=q*Math.sin(w),e=s[i*4]*7.31%1,
+  r=innen?.2+k*2.6:1+.03*Math.sin(x*3.1)*Math.sin(y*3.7)*Math.sin(z*2.9)+.01*Math.sin(x*7.3+y*4)*Math.sin(z*6.1)-.16*e**3;
+  return[x*r,y*r,z*r,i>=RUHE?0:(.45+.55*(s[i*4+2]*5.17%1))*(innen?.5:1),s[i*4+2]>.95?1:0,0,1]};
  /* Plätze der Ruheform räumlich sortiert: Punkt i sitzt auf Platz platz[i*RUHE/n]. So strömen Nachbarn als Nachbarn aus. */
  const HEIM=Array.from({length:RUHE},(_,i)=>huelleP(i)),platz=GESTALT.folge(new Float32Array(HEIM.flatMap(p=>p.slice(0,3))));
  const farbZahl=(r,g,b)=>r>.8&&b<.6?2:r>.5?1:0,FARBE=[[.18,.62,1],[.72,.94,1],[1,.70,.36]];
@@ -120,7 +122,8 @@ ${LEBT}
 ${KARTE}
 float zahl(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec3 lage(vec3 p){p.xz=dr(p.xz,F.z);p.yz=dr(p.yz,F.w);return p;}
-vec3 ton(float k,float z){vec3 c=mix(vec3(.16,.44,1.),vec3(.34,.77,1.),z);c=mix(c,vec3(.82,.95,1.),clamp(k,0.,1.));return mix(c,vec3(.24,.44,.74),Z.w*.8);}
+/* die Farben der Ruheform, dieselben wie im Hintergrund: tiefes Blau, Eisblau, fast Weiß */
+vec3 blau(float h){vec3 c=h<.6?mix(vec3(.1,.33,.95),vec3(.36,.72,1.),h/.6):mix(vec3(.36,.72,1.),vec3(.9,.97,1.),clamp((h-.6)/.4,0.,1.));return mix(c,vec3(.24,.44,.74),Z.w*.8);}
 void main(){int id=plaetze>0?(gl_VertexID*S*S+plaetze-1)/plaetze:plaetze<0?-plaetze*gl_VertexID:Sp.y>0.?gl_VertexID*4:gl_VertexID;ivec2 i=ivec2(id%S,id/S);vec4 p4=texelFetch(P,i,0),c4=texelFetch(C,i,0),n4=texelFetch(N,i,0),e4=texelFetch(saat,i,0);float ruht=p4.w,erster=step(1.5,e4.x),k0=step(1.5,e4.y);
 if(ruht>.995&&erster<.5){gl_Position=vec4(2.,2.,0.,1.);gl_PointSize=1.;w=vec4(0.);weich=0.;return;}
 e4.xy=mod(e4.xy,2.);float tc=texelFetch(zC,i,0).a,mt=floor(tc*.5),tn=tc-2.*mt,tl=floor(mt/8.);mt-=8.*tl;float A=texelFetch(zN,i,0).a,h=n4.w,a=c4.a,s=zahl((vec2(i)+.5)/float(S));
@@ -157,10 +160,10 @@ c=mix(c,vec3(.10,.22,.42)*(.4+g),M.y*.85);
 bool relief=A<.5&&l>.5&&n4.z>.02*l;if(relief)c*=clamp(abs(o)*l/max(n4.z,.25*l),.2,1.);
 w=vec4(c*mix(.06,1.,vorn)*M.x*matt,1.);gl_PointSize=max(1.,gross*(relief?.93+.14*s:.7+.6*s)*f);weich=0.;
 /* Vorlauf für hintereinander Stehendes: Was vorn und dicht ist, verdeckt, was dahinter liegt */if(St.w>.5){if(vorn<.5||h<.3||dunst>.15||ruht>.003){gl_Position=vec4(2.,2.,0.,1.);return;}gl_PointSize*=2.6;}
-if(ruht>.003){/* so leuchtet der Kern: ein Punkt je Platz, die übrigen sind still */float q=1.,H=texelFetch(zP,i,0).w,E=1.-ruht;if(A>18.5)lebt(texelFetch(zP,i,0).xyz,e4,q);else H=h;H*=q*mix(.2,1.,smoothstep(-1.05,.95,p.z))*(1.16+Z.x*.25+Z.z*Q.z*.7+Z.y*.35)*(1.-Z.w*.42)*M.w*1.22*erster;
-float D=max(1.6,V.w*(2.8+4.4*e4.w*e4.w)*f*clamp(V.z/V.w/185.,.46,1.5)*(1.3+.3*Z.z*Q.z)*(1.-.34*fein));w=erster>.5?vec4(mix(w.rgb,ton(max(k0,min(1.,k0+Z.z*Q.z*.35)),e4.z),ruht),mix(1.,H,ruht)):vec4(w.rgb*E,1.);gl_PointSize=mix(gl_PointSize,D,ruht*erster);weich=ruht*erster;}}`,
+if(ruht>.003){/* so leuchtet der Kern: ein Punkt je Platz, die übrigen sind still */float q=1.,H=texelFetch(zP,i,0).w,E=1.-ruht;if(A>18.5)lebt(texelFetch(zP,i,0).xyz,e4,q);else H=h;H*=q*mix(.16,1.,smoothstep(-1.,1.,p.z))*(1.1+Z.x*.25+Z.z*Q.z*.7+Z.y*.35)*(1.-Z.w*.42)*M.w*1.22*erster;
+float D=max(1.5,V.z*.0098*(.75+.75*e4.w)*f*(1.+.3*Z.z*Q.z)*(1.-.2*fein));w=erster>.5?vec4(mix(w.rgb,blau(.34+.36*e4.z+.2*k0+Z.z*Q.z*.25+(length(texelFetch(zP,i,0).xyz)<.8?.2:0.)),ruht),mix(1.,H,ruht)):vec4(w.rgb*E,1.);gl_PointSize=mix(gl_PointSize,D,ruht*erster);weich=ruht*erster;}}`,
  PF=`#version 300 es
-precision mediump float;in vec4 w;in float weich;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float q=dot(p,p),a=mix(1.-smoothstep(.05,.5,sqrt(q)*.5),q>1.?0.:exp(-q*4.6),weich);if(a*w.a<=.004)discard;vec3 c=min(w.rgb*min(a*w.a,1.),1.);o=vec4(c,max(c.r,max(c.g,c.b)));}`;
+precision mediump float;in vec4 w;in float weich;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float q=dot(p,p),a=mix(1.-smoothstep(.05,.5,sqrt(q)*.5),q>1.?0.:1.-q,weich);if(a*w.a<=.004)discard;vec3 c=min(w.rgb*min(a*w.a,1.),1.);o=vec4(c,max(c.r,max(c.g,c.b)));}`;
  /* Bänder: Lichtbögen, ablaufende Zeit, Fäden zu den Karten */
  const KOPF=`precision highp float;uniform vec4 Z,Q,M,V,F,G,X;uniform mediump vec4 O;vec2 dr(vec2 p,float w){float c=cos(w),e=sin(w);return vec2(c*p.x-e*p.y,e*p.x+c*p.y);}
 vec3 lage(vec3 p){p.xz=dr(p.xz,F.z);p.yz=dr(p.yz,F.w);return p;}
@@ -271,7 +274,7 @@ float t=b.x,h=r.w<.5?t*t*smoothstep(1.,.97,t):r.w<1.5?1.:(.35+.65*exp(-pow(fract
  const wP=new Float32Array(4),wA=new Float32Array(3);K.wo=(p,art=12)=>{wP.set(K.umOrt&&K.um?K.umOrt(p):p);wP[3]=1;wA[1]=art;bewege(wP,wA,0);dr(0,2,K.px.w);dr(1,2,K.py.w);const f=3.6/(3.6-q[2]);return[K.x+q[0]*f*K.r,K.y-q[1]*f*K.r,q[2],q[3]]};
 
  /* wo die Punkte der Ruheform gerade stehen, in Bildschirmpunkten: x, y, Farbe und Helligkeit (vor und nach dem Komma), Größe. Der Auftakt lässt den Namen dorthin zerfallen. */
- K.orte=(z,n)=>{const g=klemm(K.r/185,.46,1.5);for(let i=0;i<n;i++){const j=i*4;bewege(b,d,i,1);dr(0,2,K.px.w);dr(1,2,K.py.w);const f=3.6/(3.6-q[2]),k=Math.max(0,d[i*3+2]);z[j]=K.x+q[0]*f*K.r;z[j+1]=K.y-q[1]*f*K.r;z[j+2]=Math.floor(d[i*3])+Math.min(.98,Math.max(0,q[3]*(.2+.8*glatt(klemm((q[2]+1.05)/2)))*(1+k*.16)*1.22*.98));z[j+3]=(2.8+4.4*s[j+3]*s[j+3])*f*g*(1+k*.3)}};K.saat=i=>s[i*4+2];
+ K.orte=(z,n)=>{const g=K.r*.0112;for(let i=0;i<n;i++){const j=i*4;bewege(b,d,i,1);dr(0,2,K.px.w);dr(1,2,K.py.w);const f=3.6/(3.6-q[2]),k=Math.max(0,d[i*3+2]);z[j]=K.x+q[0]*f*K.r;z[j+1]=K.y-q[1]*f*K.r;z[j+2]=Math.floor(d[i*3])+Math.min(.98,Math.max(0,q[3]*(.2+.8*glatt(klemm((q[2]+1.05)/2)))*(1+k*.16)*1.22*.98));z[j+3]=Math.max(1.5/K.D,(.75+.75*s[j+3])*f*g*(1+k*.3))}};K.saat=i=>s[i*4+2];
  /* den ganzen Schwarm so auslesen, wie er gerade in der Luft steht: Orte, Farben, Normalen, Helligkeit (für den Schnappschuss) */
  K.lies=()=>{if(!gl||K.weg)return null;const S=K.seite,n=S*S,B=new Float32Array(n*4),o={orte:new Float32Array(n*3),farben:new Float32Array(n*3),normalen:new Float32Array(n*3),hell:new Float32Array(n)};gl.bindFramebuffer(gl.FRAMEBUFFER,Z[wer].f);for(const[k,z,h]of[[0,o.orte],[2,o.farben],[3,o.normalen,1]]){gl.readBuffer(gl.COLOR_ATTACHMENT0+k);gl.readPixels(0,0,S,S,gl.RGBA,gl.FLOAT,B);for(let i=0;i<n;i++){for(let j=0;j<3;j++)z[i*3+j]=B[i*4+j];if(h)o.hell[i]=B[i*4+3]}}gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return o};
 
