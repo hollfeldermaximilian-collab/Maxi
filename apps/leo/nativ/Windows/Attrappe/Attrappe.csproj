@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Stellt Claude Code nach: gleiche Leitung, gleiche Zeilen, erfundene Antworten. Nur für Prüfungen, kommt nie in die App. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>claude</AssemblyName>
+  </PropertyGroup>
+</Project>

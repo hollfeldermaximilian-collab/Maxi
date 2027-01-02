@@ -1,0 +1,11 @@
+# Erzeugtes der Bauskripte
+bau/
+fertig/
+.build/
+.swiftpm/
+xcuserdata/
+# Große Dateien von anderen, geprüft von skripte/bausteine.sh
+beilage/
+Rahmen/
+# Aufnahmen, die nicht ins Repo dürfen
+klang/

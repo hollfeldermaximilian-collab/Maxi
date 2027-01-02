@@ -1,0 +1,52 @@
+L.E.O. für den PC, private Testversion (Windows 10 ab Fassung 2004 oder Windows 11, 64 Bit)
+
+Diese App ist nicht unterschrieben. Windows warnt deshalb beim ersten Mal. So richtest du sie ein:
+
+1. Diesen Ordner entpacken: Rechtsklick auf die ZIP-Datei, „Alle extrahieren“.
+2. „Leo-auspacken.exe“ doppelklicken. Windows meldet: „Der Computer wurde durch Windows geschützt“.
+   Auf „Weitere Informationen“ klicken, dann auf „Trotzdem ausführen“.
+   Fehlt dieser Knopf: Rechtsklick auf die Datei, „Eigenschaften“, unten „Zulassen“ anhaken, OK, noch einmal doppelklicken.
+3. Ein kleines Fenster fragt auf Englisch nach dem Ordner („Extract to“) und nach dem Kennwort („Enter password“).
+   Den vorgeschlagenen Ordner lassen, „Extract“ anklicken, Kennwort eingeben, OK.
+4. In diesem Ordner liegt jetzt der Ordner „Leo“. Öffnen und darin „Leo.exe“ starten.
+5. L.E.O. fragt, ob es sich einrichten darf. Auf „Einrichten“ klicken. Administratorrechte braucht es nicht.
+
+Danach steht „Leo“ im Startmenü, und die ZIP-Datei und die ausgepackten Ordner können weg.
+
+Beim ersten Start führt L.E.O. durch vier kurze Schritte: etwas über dich (Name, Alter, Standort, Land), dein Alltag und deine Interessen,
+womit es denken soll (Claude anmelden, Kalender, Kontakte) und was es am PC darf (Mikrofon, Bildschirm, Maus und Tastatur). Zurück geht
+jederzeit, ändern kannst du alles später in den Einstellungen. Stimme, Gehör und „Hey Leo“ liegen bei und arbeiten auf dem PC.
+L.E.O. lädt nichts von selbst nach.
+
+Zum Hochfahren spielt L.E.O. immer „Back in Black“. Die Datei sucht es selbst auf dem PC, im Zweifel in den Ordner „Musik“ legen.
+Gekaufte Lieder mit Kopierschutz gehen nicht.
+
+Verbindungen: L.E.O. benutzt die Dienste, die in deinem Claude-Konto verbunden sind (Gmail, Google Kalender, Spotify und andere). Dafür muss
+Claude Code auf dem PC sein und mit diesem Konto angemeldet. Ob das so ist, steht in den Einstellungen unter „Verbindungen und
+Erlaubnisse“, dort liegt auch der Knopf zum Anmelden. „Verbinde Gmail“ geht auch. Ohne Claude Code gehen Kalender und Postfach trotzdem, siehe unten.
+
+Mitarbeiten: L.E.O. sieht deinen Bildschirm und bedient Maus, Tastatur, Browser und Programme, wenn du es sagst: „Öffne Chrome und geh auf
+YouTube“, „Hilf mir damit“, „Mach aus den Bildern auf dem Schreibtisch ein PDF“. „Stopp“ hält es sofort an, „Mach das rückgängig“ holt
+geänderte Dateien zurück. Kennwörter liest es nie, gelöscht wird nur in den Papierkorb. Für ganze Aufträge mit Dateien braucht es Claude Code.
+
+Bilder: „Zeig mir Bilder vom Matterhorn“ hängt echte Fotos in die Mitte, ein Klick öffnet die Seite, von der das Bild stammt. „Zeig mir noch
+mehr“ holt weitere, „Bilder weg“ räumt sie ab.
+
+Dich stumm schalten: auf „Stumm“ klicken oder aus jedem Programm heraus Strg + Alt + Umschalt + Leertaste. L.E.O. hört dann nichts mehr, bis
+du es aufhebst. „Stumm“ steht auch im Infobereich neben der Uhr. L.E.O. selbst redet weiter, „Stopp“ unterbricht ihn.
+
+Kalender: „Verbinde meinen Kalender“ sagen und in das Fenster die private Adresse (iCal-Format) aus den Einstellungen von Google Kalender
+oder den ICS-Link aus Outlook einfügen. L.E.O. liest dann deine Termine mit, ändern kann es darin nichts. „Trenne den Kalender“ löscht die Adresse.
+
+Mails: „Verbinde mein Postfach“ sagen und Adresse und Kennwort in das Fenster eintragen. Gmail und iCloud verlangen dafür ein App-Passwort, bei
+GMX und WEB.DE muss IMAP eingeschaltet sein. Wo das geht, steht im Fenster. Gesendet wird erst nach deinem Ja. Outlook-Postfächer gehen nicht.
+
+„Mach den Bildschirm heller“ geht am Laptop und bei Bildschirmen, die sich vom PC stellen lassen. Oft muss dafür im Menü des Bildschirms
+„DDC/CI“ eingeschaltet sein. Zum Drucken öffnet L.E.O. nur das Druckfenster, gedruckt wird erst nach deinem Klick.
+
+Auf jedem Bildschirm läuft hinter den Symbolen ein eigenes bewegtes Motiv. „Wechsle den Hintergrund“ tauscht die Motive, „Hintergrund aus“
+schaltet sie ab, dann ist dein eigenes Bild wieder da. Beides steht auch in den Einstellungen.
+
+Hört L.E.O. nichts: Windows-Einstellungen, „Datenschutz und Sicherheit“, „Mikrofon“, dort „Desktop-Apps den Zugriff erlauben“ einschalten.
+Entfernen: Windows-Einstellungen, „Apps“, „Installierte Apps“, „Leo“, „Deinstallieren“.
+Eine neue Testversion richtest du genauso ein. Deine Einstellungen bleiben.

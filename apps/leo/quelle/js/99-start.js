@@ -1,0 +1,61 @@
+/* Bedienung */
+for(const[i,n]of Object.entries({zu:'weg2',rueck:'heim',kgross:'weit'}))$(i).append(icon(n));
+for(const[i,n]of Object.entries({foto:'bildv',tippen:'tastaturv'}))$(i).firstElementChild.append(icon(n));
+const auf=(i,f,e='click')=>$(i).addEventListener(e,f);
+for(const i of['stumm','kstumm'])auf(i,()=>stummKnopf(1));auf('kgross',()=>formSetzen('gross',1));
+auf('insel',()=>inselTun?.());
+auf('kern',e=>{if(HOLO.gezogen)return;if(e.detail)welle();taste(true)});
+auf('tippen',()=>tippe(true));auf('foto',()=>$('datei').click());auf('datei',e=>{const f=buendel(e.target.files);e.target.value='';if(!f)return;if(!grenzen.images&&bereit)return toast('Bilder ansehen geht gerade nicht, dafür brauche ich Claude.');bildDatei=f;tat();if(ohrDa()&&!('k'in B)){getippt=false;setzFrei(true);frage('')}else{tippe(true);toast('Bild beigefügt. '+ds('Ihre','Deine')+' Frage dazu?')}},'change');
+auf('zu',fensterZu);auf('decke',fensterZu);auf('rueck',()=>blatt($('rueck').dataset.hin||'Einstellungen'));
+for(const b of document.querySelectorAll('.hand'))b.addEventListener('click',()=>{const f=b.nextElementSibling;f.hidden=!f.hidden;b.setAttribute('aria-expanded',String(!f.hidden));if(!f.hidden)f.querySelector('input,select')?.focus()});
+auf('notaus',()=>{if(E.pause){weitermachen();toast('Es geht weiter.')}else{notaus();toast('Alles angehalten')}});
+const form=(i,f)=>auf(i,e=>{e.preventDefault();try{if(f()!==false){e.target.reset();klang(...TON.fertig);document.activeElement?.blur?.()}}catch(q){toast(q.message)}},'submit'),nötig=(i,ok=v=>v.trim())=>{const e=$(i);if(ok(e.value))return true;e.focus();toast('Diese Angabe fehlt noch.');return false};
+form('fform',()=>{if(!nötig('fname')||!nötig('fdatum'))return false;const b=zahl($('fbetrag').value),z=$('fzeit').value,a=$('fart').value;fristen.setze({art:a,name:$('fname').value.trim(),datum:$('fdatum').value+(z&&a==='Termin'?'T'+z:''),...(b?{betrag:b}:{})})});
+form('kform',()=>{if(!nötig('kname')||!nötig('knummer',v=>norm(v).length>2))return false;kontakte.setze({name:$('kname').value.trim(),spitz:$('kspitz').value.trim(),nummer:norm($('knummer').value)})});
+form('mform',()=>{if(!nötig('mtext'))return false;const id=$('mform').dataset.id,g=gedaechtnis.items.find(v=>v.id===id);gedaechtnis.setze({...(g||{}),text:$('mtext').value.trim(),sicher:true});delete $('mform').dataset.id});
+form('rform',()=>{if(!nötig('rtext'))return false;const a=$('rart').value;routinen.setze({text:$('rtext').value.trim(),zeit:$('rzeit').value||'07:00',tage:$('rtage').value,...(a?{art:a}:{})})});
+$('fart').append(...Object.keys(ARTEN).map(a=>el('option',{text:a})));$('rtage').append(...Object.entries(RTAGE).map(([v,t])=>el('option',{value:v,text:t})));
+auf('export',exportiere);auf('sicherladen',()=>sicherungLaden().then(toast,e=>e.code==='abgebrochen'?0:toast(e.message)));auf('chatweg',chatLeeren);auf('allesweg',()=>{const tu=async()=>{const nein=await BESITZ.schutz('loeschen');if(nein)return toast(nein);allesWeg();neuesGespraech();toast('Gelöscht')};stufe('loeschen')==='nie'?toast(NEIN_STUFE('loeschen')):toast('Alles unwiderruflich löschen?','Löschen',tu)});
+/* Zwei Regler hat der Charakter, alles andere zur Stimme geht auf Zuruf */
+const FELDER=['laenge','humorzahl'];for(const k of FELDER){const e=$('e-'+k);e.value=E[k];e.addEventListener('change',()=>{E[k]=e.type==='range'?+e.value:e.value;sichere()})}
+/* Was über die Tastatur diktiert ist, geht nach kurzer Pause von selbst ab: am Stück eingesetzte Wörter ohne echten Tastendruck. Getipptes wartet auf „Senden“. */
+{const f=SEITE.feld;let u=0,echt=0,tasten=0,d=false;const neu=()=>{clearTimeout(u);d=false;tasten=0};
+f.addEventListener('keydown',e=>{tasten++;if(e.key!=='Unidentified'&&e.keyCode!==229)echt=Date.now()});f.addEventListener('paste',()=>{echt=Date.now()});f.form.addEventListener('submit',()=>{neu();if(MOBIL&&!('k'in B))f.blur()});
+f.addEventListener('input',e=>{clearTimeout(u);if(!f.value)return neu();const t=(e.data||'').trim(),tippt=Date.now()-echt<400;if(e.inputType==='insertDictationResult'||!tippt&&/^insert(?:Text|ReplacementText|CompositionText)$/.test(e.inputType||'')&&(/\S\s+\S/.test(t)||!tasten&&t.length>1))d=true;else if(tippt)d=false;if(d&&f.value.trim().length>2)u=setTimeout(()=>f.form.requestSubmit(),1800)})}
+$('e-rufwort').checked=E.rufwort;$('ruffeld').hidden=OHRAPP||!erkennung()||MOBIL||diktatLauf();auf('e-rufwort',()=>{if($('e-rufwort').checked){$('e-rufwort').checked=false;blatt();frage2('Rufwort einschalten',rufwortAn)}else rufwortAus()},'change');
+/* eigenes Gehör statt der Erkennung des Browsers, auf Zuruf: „Versteh mich nur auf diesem Gerät“ */
+function gehoerHier(an){if(!an){E.gehoer='';sichere();zeigSysteme();ohrPflege();return'Gut, es hört wieder die Erkennung des Browsers.'}
+ if(OHRAPP)return'Das tue ich in der App ohnehin.';if(!SR||srSperr||!ohrwerk.da())return ohrwerk.bereit()?'Das tue ich schon.':'Mein eigenes Gehör ist in dieser Ansicht nicht dabei.';if(E.gehoer==='hier')return'Das tue ich schon.';
+ const los=()=>{E.gehoer='hier';sichere();zeigSysteme();ohrPflege();if(!ohrwerk.bereit())ohrwerk.laden(()=>{}).then(ja=>{if(!ja){E.gehoer='';sichere();toast('Mein Gehör ließ sich nicht laden. Es bleibt bei der Erkennung des Browsers.')}else toast('Ab jetzt höre ich nur noch auf diesem Gerät.');ohrPflege()});return'Ich lade mein Gehör, danach hört kein Anbieter mehr mit.'};
+ return ohrwerk.bereit()?los():fragJa(`Dafür lade ich einmal ${ohrwerk.groesse()} Megabyte. Soll ich?`,los,'Gut, dann bleibt es bei der Erkennung des Browsers.')}
+zuerst(/^(?:(?:versteh|hör)e? mich (?:bitte |ab jetzt |künftig )*nur (?:noch )?(?:auf diesem gerät|hier|lokal)|(?:nutz|nimm|lade?)e? (?:bitte )?(?:dein|das) eigenes? gehör)(?: bitte)?$/i,()=>gehoerHier(true));
+zuerst(/^(?:nutz|nimm)e? (?:bitte |wieder )*(?:die|das) (?:erkennung|gehör) des browsers$/i,()=>gehoerHier(false));
+/* Einstellungen, die per Stimme geändert wurden, auch in den Feldern zeigen */
+const felderNach=()=>{for(const k of FELDER){const e=$('e-'+k);if(document.activeElement===e)continue;e.value=E[k]}$('e-rufwort').checked=E.rufwort;$('ruffeld').hidden=OHRAPP||!erkennung()||MOBIL||diktatLauf()};
+einstNeu=()=>{stimmZeig();felderNach();zeigAlles()};
+new MutationObserver(()=>{if(offenT())felderNach()}).observe(document.body,{attributes:true,attributeFilter:['data-b','data-w']});
+
+/* Das Fenster lässt sich am Kopf verschieben, ist das Programm schmal, zieht man es nach unten weg. */
+{const g=$('griff'),b=$('blatt');let y=null,x=0,fx=0,fy=0;g.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;y=e.clientY;x=e.clientX;fx=FORT.x;fy=FORT.y;g.setPointerCapture(e.pointerId);if(!breit())b.style.transition='none'});g.addEventListener('pointermove',e=>{if(y==null)return;if(breit()){FORT.x=fx+e.clientX-x;FORT.y=fy+e.clientY-y;fensterRand()}else b.style.transform=`translateY(${Math.max(0,e.clientY-y)}px)`});const los=e=>{if(y==null)return;b.style.transition=b.style.transform='';if(!breit()&&e.clientY-y>110)fensterZu();y=null};g.addEventListener('pointerup',los);g.addEventListener('pointercancel',los)}
+addEventListener('keydown',e=>{if(e.key==='Escape'){if('b'in B||$('app').inert||offenT()&&$('blatt').contains(document.activeElement)){e.preventDefault();fensterZu()}else if(B.z!=='ruhe'){setzFrei(false);halt()}else if(document.activeElement===SEITE.feld)tippe(false);else if(offenT())fensterZu();else if(HOLO.jetzt)holoWeg()}
+ else if(e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&e.code==='KeyM'){e.preventDefault();if(!e.repeat)stummKnopf()}
+ else if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&!/INPUT|TEXTAREA|SELECT|BUTTON|^A$/.test(e.target.tagName)&&!('b'in B)){if(e.code==='Space'){e.preventDefault();if(!e.repeat)frei?taste(true):taste()}else if(e.key.length===1)tippe(true)}});
+/* rückt die Bühne, gleiten die Worte hinterher statt zu springen */
+if(!ruhig&&self.ResizeObserver){const m=document.querySelector('main');let o=0,b=0;new ResizeObserver(()=>{const n=m.offsetTop,d=o-n;if(o&&b===innerWidth&&Math.abs(d)>3&&Math.abs(d)<600)m.animate([{translate:`0 ${d}px`},{translate:'0 0'}],{duration:520,easing:'cubic-bezier(.32,.72,0,1)'});o=n;b=innerWidth}).observe(m)}
+addEventListener('online',zeigSysteme);addEventListener('offline',zeigSysteme);self.speechSynthesis?.addEventListener?.('voiceschanged',stimmZeig);
+
+/* Start */
+Object.values(LISTEN).forEach(l=>l.start());stimmZeig();knopf();zeigListen();setz('ruhe');mass();zeichne();insel();if(!ruhig)requestAnimationFrame(lauf);
+konto.then(zeigAlles);setInterval(tick,1000);tick();
+/* nach der Freigabe lädt die Seite neu: dann sagen, wie es weitergeht */
+if(Date.now()-lies('mikfrage',0)<12e4)melde('Das Mikrofon ist frei. Anklicken und sprechen.');
+const melden=()=>{fristenMelden();akkuMelden();vorschlagMelden()};setTimeout(melden,3500);setInterval(melden,3e5);
+claudeDa('sample').then(async v=>{if(v){grenzen=await v.limits().catch(()=>({}))||{};sample=SCHUTZ.um(v);if(grenzen.images?.mediaTypes)$('datei').accept=grenzen.images.mediaTypes.join()}bereit=true;zeigSysteme()});
+/* in der App stellt 17-zkonto die Dienste */claudeDa('mcp').then(v=>{if(v||!CLAUDEKONTO.da)mcp=v;zeigSysteme();if(v)setTimeout(tagesblick,6000)});claudeDa('downloads').then(v=>{ablage=v;zeigSysteme()});
+claudeDa('dictation').then(v=>{diktatDa(v);zeigSysteme()});
+claudeDa('permissions').then(async v=>{const s=await v?.state?.('speech');const z=typeof s==='string'?s:s?.state;if(z==='unavailable'||z==='denied'){srSperr=true;zeigSysteme();setTimeout(()=>{if(!ohrDa()&&!/^(?:aus|sucht)$/.test(ohrwerk.stand())){B.k='';zeigListen();toast(z==='denied'?'Das Mikrofon ist für diese Seite abgelehnt. Schreiben geht immer.':OHNEOHR,0,0,9e3)}},1500)}else if(z==='granted'&&E.rufwort&&!MOBIL)wach=true}).catch(()=>{});
+navigator.getBattery?.().then(b=>{akku=b;zeigSysteme();akkuMelden();b.addEventListener('levelchange',()=>{zeigSysteme();akkuMelden()})}).catch(()=>{});
+/* was die Module selbst beim Start brauchen */
+for(const f of START)try{f()}catch(e){console.error(e)}
+/* Muster übersetzt der Browser erst beim ersten Gebrauch. Im Leerlauf vorab, in kleinen Happen, damit schon die erste Frage sofort beantwortet wird. */
+{const L=[...GANZES,...REGELN].map(x=>x[0]),leer=self.requestIdleCallback||setTimeout,happen=()=>{for(let i=0;i<40&&L.length;i++){const r=L.pop();if(!r.global&&!r.sticky)r.test('warum ist der himmel blau')}if(L.length)leer(happen)};setTimeout(()=>leer(happen),1200)}

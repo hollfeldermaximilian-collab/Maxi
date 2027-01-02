@@ -1,0 +1,42 @@
+L.E.O., private Testversion
+
+Diese App ist nicht von Apple beglaubigt. macOS sperrt sie deshalb beim ersten Mal. So öffnest du sie:
+
+1. „Leo“ in den Ordner „Programme“ ziehen.
+2. Es dort doppelklicken. macOS meldet, Apple habe nicht prüfen können, ob die App frei von Schadsoftware ist. Das steht bei jeder App, die
+   nicht bei Apple beglaubigt ist, und heißt nicht, dass etwas gefunden wurde. Auf „Fertig“ klicken, nicht auf „In den Papierkorb legen“.
+3. Systemeinstellungen öffnen, „Datenschutz & Sicherheit“, ganz nach unten zu „Sicherheit“.
+   Dort steht „Leo“. Auf „Dennoch öffnen“ klicken. Der Knopf ist etwa eine Stunde lang da.
+4. Noch einmal bestätigen, mit Touch ID oder dem Kennwort des Macs.
+
+Danach startet L.E.O. wie jede andere App. Das alles ist nur einmal je Fassung nötig.
+
+Beim ersten Start führt L.E.O. durch vier kurze Schritte: etwas über dich (Name, Alter, Standort, Land), dein Alltag und deine Interessen,
+womit es denken soll (Claude anmelden, Kalender, Kontakte) und was es am Mac darf (Mikrofon, Bildschirm, Bedienungshilfen). Zurück geht
+jederzeit, ändern kannst du alles später in den Einstellungen. Die Stimme und „Hey Leo“ liegen bei, zum Verstehen nimmt es die
+Spracherkennung des Macs. L.E.O. lädt nichts von selbst nach.
+
+Zum Hochfahren spielt L.E.O. immer „Back in Black“. Die Datei sucht es selbst auf dem Mac, im Zweifel in den Ordner „Musik“ legen.
+Liegt sie in „Downloads“, fragt macOS einmal nach der Erlaubnis. Gekaufte Lieder mit Kopierschutz gehen nicht.
+
+Verbindungen: L.E.O. benutzt die Dienste, die in deinem Claude-Konto verbunden sind (Gmail, Google Kalender, Spotify und andere). Dafür muss
+Claude Code auf dem Mac sein und mit diesem Konto angemeldet. Ob das so ist, steht in den Einstellungen unter „Verbindungen und
+Erlaubnisse“, dort liegt auch der Knopf zum Anmelden. „Verbinde Gmail“ geht auch. Was du neu verbindest, merkt L.E.O. von selbst.
+
+Mitarbeiten: L.E.O. sieht deinen Bildschirm und bedient Maus, Tastatur, Browser und Programme, wenn du es sagst: „Öffne Safari und geh auf
+YouTube“, „Hilf mir damit“, „Mach aus den Bildern auf dem Schreibtisch ein PDF“. Dafür in den Systemeinstellungen unter „Datenschutz &
+Sicherheit“ bei „Bedienungshilfen“ und „Bildschirmaufnahme“ „Leo“ einschalten. „Stopp“ hält es sofort an, „Mach das rückgängig“ holt
+geänderte Dateien zurück. Kennwörter liest es nie, gelöscht wird nur in den Papierkorb. Für ganze Aufträge mit Dateien braucht es Claude Code.
+
+Hintergrund: L.E.O. läuft hinter den Symbolen auf jedem Bildschirm mit, dein eigenes Hintergrundbild bleibt unberührt. „Hintergrund aus“
+schaltet es ab. Meldest du dich am Mac an, kommt zuerst der Start von L.E.O.; Esc oder ein Klick überspringt ihn. Das Apple-Zeichen und die
+Kennworteingabe davor gehören dem Mac und bleiben.
+
+Bilder: „Zeig mir Bilder vom Matterhorn“ hängt echte Fotos in die Mitte, ein Klick öffnet die Seite, von der das Bild stammt. „Zeig mir noch
+mehr“ holt weitere, „Bilder weg“ räumt sie ab.
+
+Dich stumm schalten: auf „Stumm“ klicken oder aus jedem Programm heraus Wahl + Umschalt + Leertaste. L.E.O. hört dann nichts mehr, bis du es
+aufhebst. „Stumm“ steht auch in der Menüleiste. L.E.O. selbst redet weiter, „Stopp“ unterbricht ihn.
+
+Mit jeder neuen Testversion fragt macOS erneut nach Mikrofon, Bildschirm und Bedienungshilfen. Steht „Leo“ dort schon in der Liste und es
+geht trotzdem nicht: den alten Eintrag mit „–“ entfernen und „Leo“ neu erlauben.
