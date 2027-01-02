@@ -45,13 +45,23 @@ const wort=(w,s)=>[new RegExp(`(?<!\\p{L})(?:${w})(?!\\p{L})`,'gu'),s];
    zwischen dem deutschen i und dem englischen Sir und am weitesten weg von „sehr“ (erster Formant 378 statt 538 Hertz bei „Sörr“). Wie geschrieben gelesen wird „sehr“ daraus. */
 const NAMEN=[wort('Sir','Sürr'),wort('OK|Ok|ok','Okay'),wort('[Mm]ac ?OS','Mack OS'),wort('Router','Ruhter'),[/(?<!\p{L})((?:Süd|Nord|Ost|West|Zentral|Mittel|Vorder)(?:ost|west)?)(asien|amerika|afrika|europa)(?!\p{L})/gu,(_,x,y)=>x+' '+y[0].toUpperCase()+y.slice(1)],[/(?<!\p{L})(?:Neu-)?Delhi(?!\p{L})/gu,w=>w[0]==='N'?'Neu Dehli':'Dehli'],wort('Wen','Wehn'),wort('KI','K.I.'),wort('ID','Ei-Di'),wort('RAM','Ramm'),wort('TÜV','Tüff'),wort('GmbH','GMBH'),[/(?<!\p{L})(?:Kfz|Lkw|Pkw)(?!\p{Ll})/gu,a=>a.toUpperCase()],
  [/(?<!\p{L})([A-Z]{2,5})(s?)(?!\p{L})/gu,(a,w,s)=>/[AEIOU]/.test(w)&&!BUCHSTABIERT.test(w)?a:[...w].map(c=>BUCHSTABE[c]).join('-')+s]];
+/* Geläufige Wörter aus Küche, Technik, Reise, Wetter und Alltag, an denen die Stimme hängen blieb: je Wort bis zu fünf Schreibweisen gesprochen und mit zwei Hörern
+   verglichen. Eine Mehrzahl auf s oder n läuft mit. Für „Spaghetti Bolognese“ wurden zwanzig Schreibweisen verglichen, auch nach Lautung und Betonung. */
+const ANDERS={Gnocchi:'Njokki',Tagliatelle:'Talja-Telle',Ciabatta:'Tschabatta',"[Pp]enne all['’]arrabbiata":'Penne all Arrabiata',Zucchini:'Zukkini',Cappuccino:'Capputschino','Latte [Mm]acchiato':'Latte Makkiato',Baguette:'Bagette','Crème fraîche':'Kräm Fräsch','Crème brûlée':'Crem Brüleh',Quinoa:'Kinoa',
+ 'Worcester(?:shire)?(?:sauce|soße)':'Wustersoße',Prosciutto:'Proschutto',Focaccia:'Fokatscha',Mascarpone:'Mascarpohne',Brownie:'Brauni',Smoothie:'Smusie',Mayonnaise:'Majonäse',Gyros:'Güros',Paella:'Pa-Elja',Nachos:'Nattschos',Quesadilla:'Kesadija',Ratatouille:'Ratatuije',
+ Quiche:'Kisch',Filet:'Filee',Chardonnay:'Schardonnee',Merlot:'Merloh','Jogh?urt':'Jogurtt',Cornflakes:'Kornflejks',Toast:'Tohst',Workout:'Wörk-Aut',Coach:'Koutsch',Charts:'Tscharts','Iron Man':'Eiron Männ',PayPal:'Pej-Päl',Homeoffice:'Home Office',
+ Bugatti:'Buggatti',Peugeot:'Pö-Schoh',Renault:'Renoh','Citro[ëe]n':'Zitroän',Toyota:'Toiota',Jaguar:'Jaguahr',Mallorca:'Majorka','Rio de Janeiro':'Rio de Janehro',Shanghai:'Schanghai',Seoul:'Seh-Uhl',Marrakesch:'Marra-Kesch',Bordeaux:'Bordoh',Beyoncé:'Bijonßeh',
+ Nieselregen:'Niesel-Regen',Glatteis:'Glatt Eis',Schneeregen:'Schnee-Regen','Windböen':'Wind Böhen',Restaurant:'Restorang',Chance:'Schangse',Jalousie:'Schalusie',Accessoire:'Axessoahr',Rendezvous:'Rondewu',Tour:'Tuhr',Massage:'Massaasche',Chirurg:'Chirurk',Charakter:'Karakter'};
 /* Eigennamen, an denen die Stimme scheiterte. Je Name wurden bis zu neun Schreibweisen gesprochen und wieder abgehört; das hier wurde am zuverlässigsten verstanden. */
 const EIGENNAMEN=[wort('Mercedes','Mercédes'),wort('Taycan','Teikan'),wort('Chiron','Schiron'),wort('Revuelto','Rewuelto'),[/(?<!\p{L})Model ([SXY])(?!\p{L})/gu,(_,b)=>'Modell '+{S:'Ess',X:'Iks',Y:'Ypsilon'}[b]],wort('Koenigsegg','Köhnigs-Egg'),wort('McLaren','Meck-Lahren'),wort('Harley[ -]Davidson','Harli Dävidsen'),wort('Harley','Harli'),wort('Rolls[ -]Royce','Rohls Reuss'),
- [/(?<!\p{L})[Cc]roissant(s?)(?!\p{L})/gu,(_,s)=>'Kruassoh'+s],wort('ChatGPT|Chat GPT','Tschätt-Dschi-Pi-Tih'),wort('GPT','Dschi-Pi-Tih'),wort('MacBook','Mäckbuck'),wort('(?<=Mäckbuck )Air','Ähr'),wort('[KC]olosseum','Koloseum'),[/(?<!\p{L})[Tt]riceratops(?!\p{L})/gu,'Tri-Zeratops'],wort('Bolognese','Bolonjese')];
+ wort('ChatGPT|Chat GPT','Tschätt-Dschi-Pi-Tih'),wort('GPT','Dschi-Pi-Tih'),wort('MacBook','Mäckbuck'),wort('(?<=Mäckbuck )Air','Ähr'),wort('[KC]olosseum','Koloseum'),[/(?<!\p{L})[Tt]riceratops(?!\p{L})/gu,'Tri-Zeratops'],
+ wort('Spaghetti','Spagetti'),wort('Bolognese','Bolonjehse'),
+ ...Object.entries(ANDERS).map(([w,s])=>[new RegExp(`(?<!\\p{L})(?:${w})(n?s?)(?!\\p{L})`,'gu'),(_,e)=>s+e])];
 /* Namen, die in ihrer eigenen Sprache besser klingen. Leos eigene Stimme liest ‹it:…› italienisch; die anderen bekommen die Umschrift. */
-const FREMDNAMEN=[['it','Leonardo da Vinci',()=>'Leonardo da Wintschi'],['es','Real Madrid',()=>'Reh-Al Madritt']].map(([k,m,f])=>[wort(m)[0],k,f]);
+const FREMDNAMEN=[['it','Leonardo da Vinci',()=>'Leonardo da Wintschi'],['es','Real Madrid',()=>'Reh-Al Madritt'],['it','Parmigiano',()=>'Parmidschano'],['fr','Bouillon',()=>'Bulljong'],['fr','Louis Vuitton',()=>'Luih Wüitonn'],
+ ['es','Buenos Aires',()=>'Buenos Ayres'],['fr','Versailles',()=>'Wer-Sai'],['fr','[Cc]roissants?',w=>'Kruassong'+(/s$/.test(w)?'s':'')]].map(([k,m,f])=>[wort(m)[0],k,f]);
 /* Englische Wörter, deutsch umschrieben: nur für Stimmen, die nicht mitten im Satz die Sprache wechseln können. Leos eigene kann es, siehe zweisprachig(). */
-const UMSCHRIFT=[wort('Xcode','Iks-Kohd'),wort('Chrome','Krohm'),wort('Gmail','G-Mail'),wort('Wi-?Fi','Wai-Fai'),wort('Headset','Hedset')];
+const UMSCHRIFT=[wort('Xcode','Iks-Kohd'),wort('Chrome','Krohm'),wort('Gmail','G-Mail'),wort('Wi-?Fi','Wai-Fai'),wort('Headset','Hedset'),wort('Home ?[Oo]ffice','Hohm-Offis')];
 const ZIFFERN=/(?<![\w,.])(?:\+\d{1,3}|0)(?:[\s/()-]*\d){6,}(?!\w)/g,zifferweise=s=>s.split('').map(c=>EINER[c]).join(' ');
 /* „Heinrich VIII.“ ist der Achte, „Teil III“ die Drei */
 const ROEM={I:1,V:5,X:10},roemisch=s=>[...s].reduce((a,c,i,l)=>a+(ROEM[c]<ROEM[l[i+1]]?-1:1)*ROEM[c],0),HERRSCHER=/^(?:Heinrich|Friedrich|Wilhelm|Ludwig|Karl|Otto|Philipp|Georg|Charles|Elisabeth|Katharina|Paul|Benedikt|Leo|Pius|Franz|Alexander|Peter|Ramses|Napoleon)$/;
@@ -181,20 +191,23 @@ function kehleSagt(r,l){const w=tonwerk();if(!r.st){r.st=[];r.g=ac.createGain();
  if(r===rede)kehlePlan(r)}
 function kehleTon(d){const s=kehle.ruf.get(d.id),n=d.ton.length/d.hz;if(!s)return;kehle.ruf.delete(d.id);
  /* Schwankt die Rechenzeit, plant die nächste Zeit mehr Vorsprung ein */const q=(performance.now()-kehle.seit)/1e3/kostet(s);kehle.rand=Math.max(kehle.sorge,Math.min(2.2,Math.max(q,kehle.rand*.9)));kehle.seit=performance.now();kehle.fest=d.fest;kehle.je=d.je;const r=s.z.r;if(r!==rede||r.weg!=='eigen')return;s.b=ac.createBuffer(1,d.ton.length,d.hz);s.b.copyToChannel(d.ton,0);s.dauer=n;s.pausen=d.pausen;kehlePlan(r)}
-/* Stille zwischen zwei Stücken, passend zum Satzzeichen. Jedes Stück bringt vorn 30 und hinten 70 Millisekunden eigene Stille mit.
-   Steht an der Naht kein Zeichen, greifen die Ränder ineinander: Sonst wäre dort eine Zehntelsekunde Loch, wo niemand Luft holt. */
-const kehlePause=s=>{const e=s.roh.trim().replace(/["“”)]+$/,'').at(-1);return/\n\s*$/.test(s.roh)?.7*pausenmass():e==='?'?.5*pausenmass():/[.!…]/.test(e)?.44*pausenmass():e===':'?.3*pausenmass():/[,;–—]/.test(e)?.16*pausenmass():-.055};
-const kehleLos=(s,wann,r)=>{s.an=wann;s.q=ac.createBufferSource();s.q.buffer=s.b;s.q.connect(r.g);s.q.start(wann,s.ab||0)};
+/* Stille zwischen zwei Stücken: dasselbe Maß wie im Stück (ruhe() in stimme/arbeiter.js). Nach einem langen Satz holt man länger Luft als nach „Guten Tag“.
+   Jedes Stück bringt vorn 30 und hinten 70 Millisekunden eigene Stille mit, die zählen mit. Steht an der Naht kein Zeichen, greifen die Ränder ineinander:
+   Sonst wäre dort eine Zehntelsekunde Loch, wo niemand Luft holt. */
+const kehlePause=s=>{const t=s.roh.trim().replace(/["“”)]+$/,''),e=t.at(-1),satz=(t.slice(0,-1).split(/[.!?…]\s/).at(-1).match(/[\p{L}\p{N}]/gu)||[]).length,
+ v=/\n\s*$/.test(s.roh)?.64:/[.!?…]/.test(e)?.34+.2*Math.sqrt(Math.min(1,satz/90))+(/[?…]/.test(e)?.05:0):e===':'?.3:/[;–—]/.test(e)?.22:e===','?.18:0;return v?v*pausenmass()-.1:-.055};
+/* Der Beginn liegt genau auf einem Abtastwert, sonst rechnet der Browser den Ton um */
+const kehleLos=(s,wann,r)=>{s.an=wann=Math.round(wann*ac.sampleRate)/ac.sampleRate;s.q=ac.createBufferSource();s.q.buffer=s.b;s.q.connect(r.g);s.q.start(wann,s.ab||0)};
 /* Damit nichts hakt: Rechnet das Gerät knapp, werden zuerst alle Pausen zwischen den Sätzen gleichmäßig länger, höchstens um ATEM Sekunden, so spricht
    auch ein bedächtiger Mensch. Reicht das nicht, beginnt die Rede später, höchstens um WARTEN. fluss() rechnet beides aus, ab dem Stück i, das in „ab“ Sekunden an der Reihe wäre. */
-const ATEM=.32,WARTEN=5,satzAuf=v=>!v||kehlePause(v)>.225*pausenmass();
+const ATEM=.16,WARTEN=5,satzAuf=v=>!v||kehlePause(v)>.155;
 function fluss(r,i,ab){let fertig=(kehle.seit-performance.now())/1e3,t=ab,n=i&&ab&&satzAuf(r.st[i-1])?1:0,erst=true,atem=0;const L=[];
  for(const s of r.st.slice(i)){if(s.weg)break;if(!s.b){const k=kostet(s)*kehle.rand;fertig=erst?Math.max(k*.15,fertig+k):fertig+k;erst=false;L.push([fertig-t,n])}t+=(s.b?s.dauer:s.soll)+kehlePause(s);if(satzAuf(s))n++}
  const w=e=>Math.max(0,...L.map(([f,n])=>f-n*e));while(atem<ATEM&&w(atem)>.04)atem+=.08;return{warte:w(atem),atem,ton:t-ab}}
 /* Ein angefangener Satz klingt erst, wenn sein Ende feststeht: Der Text könnte mitten darin ins Stocken kommen. */
 const satzDa=(r,i)=>r.zu||r.st[i].z.von<0||r.st.slice(i).some(satzAuf);
 function kehlePlan(r){if(angehalten?.r===r||r!==rede)return;clearTimeout(r.spaeter);let v=null,i=-1;for(const s of r.st){i++;if(s.an==null&&!s.fertig){if(!s.b)break;const jetzt=ac.currentTime+.02,laeuft=v?.an!=null,ende=laeuft?v.an+v.dauer-(v.ab||0)+kehlePause(v):0,satz=satzAuf(v),steht=!laeuft||satz&&ende<jetzt,f=satz?fluss(r,i,steht?0:ende-jetzt):null;let wann=ende+(!steht&&satz?f.atem:0);
-   if(steht||!satzDa(r,i)){r.wartet??=jetzt;const schon=jetzt-r.wartet,lahm=last2(),knapp=!r.zu&&s.z.von>=0&&lahm>.25&&f?.ton<(lahm>.5?3.2:1.6)&&schon<(lahm>.5?1.2:.4),w=!satzDa(r,i)||knapp?.12:f?.warte||0;if(w>.04&&schon<WARTEN){r.spaeter=setTimeout(()=>kehlePlan(r),Math.min(120,w*1e3));break}}
+   if(steht||!satzDa(r,i)){r.wartet??=jetzt;const schon=jetzt-r.wartet,lahm=last2(),knapp=!r.zu&&s.z.von>=0&&lahm>.25&&f?.ton<(lahm>.5?3.2:2)&&schon<(lahm>.5?1.2:.4),w=!satzDa(r,i)||knapp?.12:f?.warte||0;if(w>.04&&schon<WARTEN){r.spaeter=setTimeout(()=>kehlePlan(r),Math.min(120,w*1e3));break}}
    r.wartet=null;/* zu spät, obwohl rechtzeitig bestellt: Dann war es die Rechnung und nicht der Text, der auf sich warten ließ */if(v&&jetzt-ende>(satz?.7:.08)&&s.am<ende-kostet(s)-.1)r.stockt=(r.stockt||0)+1;kehleLos(s,Math.max(jetzt,wann),r)}v=s}taktUhr||=setInterval(takt,40)}
 /* Hat es gestockt, plant sie ab der nächsten Antwort mehr Vorsprung ein und bleibt dieselbe. Nur wo sie viermal nacheinander nicht nachkommt, gibt dieses Gerät auf und merkt es sich. */
 function kehleGuete(r){if(r.weg!=='eigen')return;kehle.sorge=Math.max(1.15,Math.min(2.2,kehle.sorge+(r.stockt?.35:-.05)));kehle.wackel=last2()>LAHM*1.25?kehle.wackel+1:0;if(kehle.wackel>3){leg('kehlmass',{v:kennung(),f:Math.round(last2()*100)/100,z:Date.now()});kehle.wackel=0;kehleAus('langsam')}}

@@ -10,11 +10,11 @@ public enum Fluss {
     }
 
     /// So viel länger darf eine Pause zwischen zwei Sätzen werden, und so lange darf der Beginn höchstens auf sich warten lassen.
-    public static let atem = 0.32, warten = 5.0
+    public static let atem = 0.16, warten = 5.0
     /// Endet hier ein Satz? Nur dort lässt sich eine Pause unauffällig dehnen.
-    public static func satz(_ pause: Double) -> Bool { pause > 0.225 }
-    /// Pausen werden mit dem Tempo nur wenig kürzer. Wo keine steht (negativ), bleibt es dabei.
-    public static func pause(_ p: Double, tempo: Double) -> Double { p > 0 ? p * Satzzeichen.mass(tempo) : p }
+    public static func satz(_ pause: Double) -> Bool { pause > 0.155 }
+    /// Was zwischen zwei Stücken noch fehlt: Ihre eigenen stillen Ränder zählen mit. Pausen werden mit dem Tempo nur wenig kürzer. Wo keine steht (negativ), bleibt es dabei.
+    public static func pause(_ p: Double, tempo: Double) -> Double { p > 0 ? max(0, p * Satzzeichen.mass(tempo) - Satzzeichen.rand) : p }
     /// So lange dauert dieser Text ungefähr. Zum Rechnen kommt fast eine halbe Sekunde Rand, der später abgeschnitten wird.
     public static func dauer(_ text: String, tempo: Double = 1) -> Double { (0.12 + 0.067 * Double(text.utf16.count)) / max(0.1, tempo) }
     public static let rand = 0.45

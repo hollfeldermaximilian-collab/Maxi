@@ -18,7 +18,7 @@ public class ModellProben(ITestOutputHelper aus)
         if (ordner is null) return;
         System.Runtime.InteropServices.NativeLibrary.SetDllImportResolver(typeof(Rufkern).Assembly, (n, _, _) => n != "ruf" ? 0 : System.Runtime.InteropServices.NativeLibrary.Load(OperatingSystem.IsWindows() ? Path.GetFullPath(Path.Combine(ordner, "..", "ruf.dll")) : Path.Combine(ordner, "libruf.so")));
     }
-    private static float[] Sag(string t) => new Wandler(Band.Rate, Aufnahme.Rate).Nimm([.. new float[8000], .. Saetze.Teile(t).SelectMany(x => Klang.Naht(sprecher.Value.Rede(x.Text, 0, 1, 1, "de"), x.Pause, Band.Rate).Ton), .. new float[Band.Rate * 2]]);
+    private static float[] Sag(string t) => new Wandler(Band.Rate, Aufnahme.Rate).Nimm([.. new float[8000], .. Saetze.Teile(t).SelectMany(x => Klang.Naht(sprecher.Value.Rede(x.Text, 0, 1, 1, "de"), Fluss.Pause(x.Pause, 1), Band.Rate).Ton), .. new float[Band.Rate * 2]]);
     /// <summary>Etwas Rauschen darunter, wie es jedes Mikrofon hat.</summary>
     private static float[] Rausche(float[] t) { var z = new Random(7); return [.. t.Select(v => v * 0.6f + (float)(z.NextDouble() - 0.5) * 0.002f)]; }
 

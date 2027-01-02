@@ -94,7 +94,7 @@ public final class Stimme {
     public func probe(_ text: String) async -> (ton: [Float], rate: Double, dauer: Double)? {
         guard let s = await laden?.value else { return nil }
         let von = Date()
-        let ton: [Float] = await withCheckedContinuation { f in rechner.async { f.resume(returning: Saetze.teile(text).flatMap { Klang.naht(s.rede($0.text, stimme: 0, tempo: 1, hoehe: 1, sprache: "de"), pause: $0.pause, rate: Band.rate).ton }) } }
+        let ton: [Float] = await withCheckedContinuation { f in rechner.async { f.resume(returning: Saetze.teile(text).flatMap { Klang.naht(s.rede($0.text, stimme: 0, tempo: 1, hoehe: 1, sprache: "de"), pause: Fluss.pause($0.pause, tempo: 1), rate: Band.rate).ton }) } }
         return (ton, Band.rate, -von.timeIntervalSinceNow)
     }
 

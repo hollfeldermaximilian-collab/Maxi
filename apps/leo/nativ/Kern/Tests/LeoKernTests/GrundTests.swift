@@ -122,11 +122,12 @@ final class SaetzeTests: XCTestCase {
 
 final class FlussTests: XCTestCase {
     func testPausenPassenZumSatzzeichen() {
-        XCTAssertEqual(Saetze.teile("Guten Abend. Wie geht es? „Gut!“ Ein Absatz\nund Schluss").map(\.pause), [0.44, 0.5, 0.44, 0.7, 0.1])
+        XCTAssertEqual(Saetze.teile("Guten Abend. Wie geht es? „Gut!“ Ein Absatz\nund Schluss").map { ($0.pause * 1000).rounded() / 1000 }, [0.407, 0.453, 0.377, 0.64, 0.2])
         let lang = Saetze.teile("Wir fahren am Morgen los, damit wir den Zug noch erreichen, der um halb neun am Gleis vier abfährt.", hoechstens: 60)
         XCTAssertEqual(lang.map(\.text), ["Wir fahren am Morgen los, damit wir den Zug noch erreichen,", "der um halb neun am Gleis vier abfährt."])
-        XCTAssertEqual(lang[0].pause, 0.16)
-        XCTAssertFalse(Fluss.satz(Fluss.pause(0.16, tempo: 0.6))); XCTAssertTrue(Fluss.satz(Fluss.pause(0.3, tempo: 1.8)))
+        XCTAssertEqual(lang[0].pause, 0.18)
+        XCTAssertFalse(Fluss.satz(Fluss.pause(0.18, tempo: 0.6))); XCTAssertTrue(Fluss.satz(Fluss.pause(0.3, tempo: 1.4)))
+        XCTAssertEqual(Fluss.pause(0.5, tempo: 1.12), 0.4, accuracy: 1e-9, "die stillen Ränder der Stücke zählen mit")
         XCTAssertEqual(Saetze.teile("Das Wetter ist heute wirklich schön, Sörr, aber am Abend ziehen Wolken auf und es regnet.", hoechstens: 45).first?.text, "Das Wetter ist heute wirklich schön, Sörr,", "die Anrede steht nie allein")
         // Ohne Komma trennt ein Bindewort, und die Ränder greifen ineinander.
         let ohne = Saetze.teile("Der Techniker prüft heute die Heizung im Keller und danach schaut er sich noch die Lüftung an.", hoechstens: 70)
@@ -158,19 +159,26 @@ final class FlussTests: XCTestCase {
     }
     func testSatzzeichenSindZuHoeren() {
         func pausen(_ t: String) -> [Double] { Satzzeichen.lies(t).luft.map { ($0.pause * 100).rounded() / 100 } }
-        XCTAssertEqual(pausen("Ja. Geht das? Gut: Morgen kommt er, und dann reden wir."), [0.46, 0.52, 0.32, 0.22])
-        XCTAssertEqual(Satzzeichen.lies("Morgen kommt er, und dann reden wir.").text, "Morgen kommt er; und dann reden wir.")
-        XCTAssertEqual(Satzzeichen.lies("Auf der Liste stehen Brot, Milch, Eier und Käse.").text.replacingOccurrences(of: ";", with: ","), "Auf der Liste stehen Brot, Milch, Eier und Käse.")
+        XCTAssertEqual(pausen("Ja. Geht das? Gut: Morgen kommt er, und dann reden wir."), [0.37, 0.45, 0.3, 0.18])
+        XCTAssertEqual(pausen("Guten Tag, Sürr."), [0.04], "vor der Anrede fast keine"); XCTAssertEqual(Satzzeichen.lies("Guten Tag, Sürr.").text, "Guten Tag, Sürr.")
+        XCTAssertEqual(pausen("Auf der Liste stehen Brot, Milch, Eier und Käse."), [0.12, 0.12])
+        XCTAssertGreaterThan(Satzzeichen.ruhe(".", satz: 80), Satzzeichen.ruhe(".", satz: 12) + 0.08, "nach einem langen Satz länger")
+        XCTAssertEqual(Satzzeichen.lies("Morgen kommt er, und dann reden wir.").text, "Morgen kommt er;, und dann reden wir.")
+        XCTAssertEqual(Satzzeichen.lies("Kurz gesagt: Es lohnt sich.").text, "Kurz gesagt:. Es lohnt sich.")
+        XCTAssertEqual(Satzzeichen.lies("Auf der Liste stehen Brot, Milch, Eier und Käse.").text.replacingOccurrences(of: ";,", with: ","), "Auf der Liste stehen Brot, Milch, Eier und Käse.")
         for t in ["Das sind 3,5 Prozent.", "Nur ein Satz.", "Das ist z. B. heute so.", "Guten Tag Dr. Berger."] { XCTAssertEqual(pausen(t), [], t) }
-        XCTAssertGreaterThan(Satzzeichen.lies("Morgen kommt er, und dann reden wir. Gut.", tempo: 1.6).luft[0].pause, 0.17, "auch schnell gesprochen hörbar")
+        XCTAssertGreaterThan(Satzzeichen.lies("Morgen kommt er, und dann reden wir. Gut.", tempo: 1.6).luft[0].pause, 0.14, "auch schnell gesprochen hörbar")
         let m = Satzzeichen.zuordnen([(0.5, 0.57), (1.5, 1.9), (2.6, 2.67)], [.init(15, 0.33)], laenge: 3.4, buchstaben: 32)
         XCTAssertEqual(m, [1: 0], "die Pause gehört zum Zeichen und nicht zum Knacken eines Mitlauts")
         let rate = 44_100, laut = [Float](repeating: 0.5, count: rate), ton = laut + [Float](repeating: 0, count: rate * 15 / 100) + laut
-        XCTAssertEqual(Satzzeichen.pausen(ton, rate: 44_100), [201 * 220..<230 * 220])
-        let lang = Satzzeichen.dehne(ton, rate: 44_100, luft: [.init(10, 0.6)], buchstaben: 20)
-        XCTAssertEqual(Double(lang.count), Double(rate) * 2.6, accuracy: 660)
-        XCTAssertEqual(lang.filter { $0 == 0.5 }.count, 2 * rate, "der Ton bleibt unverändert")
-        XCTAssertEqual(Satzzeichen.dehne(ton, rate: 44_100, luft: [], buchstaben: 20), ton)
+        func atme(_ x: [Float], _ pause: Double?) -> Double { Double(Satzzeichen.atme(x, rate: 44_100, luft: pause.map { [.init(10, $0)] } ?? [], buchstaben: 20).count) / 44_100 }
+        XCTAssertEqual(atme(ton, 0.6), 2.515, accuracy: 0.006, "zu kurz: wird länger")
+        XCTAssertEqual(atme(ton, 0.1), 2.12, accuracy: 0.006, "zu lang: wird kürzer")
+        XCTAssertEqual(atme(ton, nil), 2.075, accuracy: 0.006, "ohne Zeichen höchstens ein Verschlusslaut")
+        XCTAssertEqual(Satzzeichen.atme(ton, rate: 44_100, luft: [.init(10, 0.6)], buchstaben: 20).filter { $0 == 0.5 }.count, 2 * rate, "der Ton bleibt unverändert")
+        // Ein Satzende ganz ohne Stille bekommt seine Pause an der leisesten Stelle, ein Komma nicht, und mitten im lauten Ton geschieht nichts.
+        let fast = laut + [Float](repeating: 0.01, count: 1323) + laut
+        XCTAssertEqual(atme(fast, 0.5), 2.525, accuracy: 0.006); XCTAssertEqual(atme(fast, 0.18), 2.03, accuracy: 0.001); XCTAssertEqual(atme(laut + laut, 0.5), 2)
     }
     /// Spielt eine Rede nach: ein Rechner, der `je` Sekunden je Sekunde Ton braucht, und ein Band. Liefert den Beginn und jede Stille zwischen zwei Stücken.
     private func spiele(_ dauern: [Double], je: Double, pause: Double = 0.44) -> (beginn: Double, still: [Double]) {

@@ -7,17 +7,14 @@ namespace Leo;
 public static class Saetze
 {
     /// <param name="Von">Beginn im ganzen Text, in UTF-16-Zeichen wie in der Seite.</param>
-    /// <param name="Pause">Pause danach in Sekunden, passend zum Satzzeichen. Negativ, wo keines steht: Dort greifen die stillen Ränder ineinander.</param>
+    /// <param name="Pause">So lange soll es danach still sein, in Sekunden (<see cref="Satzzeichen.Ruhe"/>). Negativ, wo kein Zeichen steht: Dort greifen die stillen Ränder ineinander. <see cref="Fluss.Pause"/> rechnet die Ränder ab.</param>
     public sealed record Stueck(string Text, int Von, int Bis, double Pause);
 
     private static readonly HashSet<string> kurz = ["z", "b", "u", "a", "d", "h", "o", "s", "ä", "dr", "prof", "nr", "st", "bzw", "ca", "etc", "evtl", "ggf", "inkl", "usw", "vgl", "zzgl", "mr", "mrs", "str", "tel", "min", "max", "mio", "mrd", "abs", "art", "jh", "geb", "ing"];
     private static readonly HashSet<string> bindewort = ["und", "aber", "oder", "denn", "sondern", "dass", "weil", "wenn", "damit", "sobald", "bis", "während", "obwohl", "sodass", "doch", "danach", "dann", "falls", "nachdem", "bevor"];
     private static readonly string[] monate = ["januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"];
-    private const double absatz = 0.7;
-    private static double Pause(string t) => t.LastOrDefault(c => !"“”\"»)』」）".Contains(c)) switch
-    {
-        '?' or '？' => 0.5, '.' or '!' or '…' or '。' or '！' => 0.44, ':' or '：' => 0.3, ',' or ';' or '–' or '—' or '，' or '、' or '；' => 0.16, _ => -0.055
-    };
+    private const double absatz = 0.64;
+    private static double Pause(string t) => t.LastOrDefault(c => !"“”\"»)』」）".Contains(c)) is var k && ".!?…。！？:：,;–—，、；".Contains(k) ? Satzzeichen.Ruhe(k, Satzzeichen.Buchstaben(t)) : -0.055;
     private static bool Leer(char c) => c is ' ' or '\n' or '\r' or '\t' or '\u00A0';
 
     /// <param name="zuerst">Obergrenze für das erste Stück. Kurz gehalten klingt es, bevor der Rest gerechnet ist.</param>
@@ -84,7 +81,7 @@ public static class Saetze
         }
         nimm(z.Length);
         // Hier ist der Text zu Ende, auch wenn kein Satzzeichen steht.
-        if (aus.Count > 0 && aus[^1].Pause < 0.1) aus[^1] = aus[^1] with { Pause = 0.1 };
+        if (aus.Count > 0 && aus[^1].Pause < 0.2) aus[^1] = aus[^1] with { Pause = 0.2 };
         return aus;
     }
 
@@ -106,11 +103,11 @@ public static class Fluss
     /// <param name="Fertig">Schon gerechnet?</param>
     public readonly record struct Stueck(double Dauer, double Pause, bool Fertig);
     /// <summary>So viel länger darf eine Pause zwischen zwei Sätzen werden, und so lange darf der Beginn höchstens auf sich warten lassen.</summary>
-    public const double Atem = 0.32, Warten = 5, Rand = 0.45;
+    public const double Atem = 0.16, Warten = 5, Rand = 0.45;
     /// <summary>Endet hier ein Satz? Nur dort lässt sich eine Pause unauffällig dehnen.</summary>
-    public static bool Satz(double pause) => pause > 0.225;
-    /// <summary>Pausen werden mit dem Tempo nur wenig kürzer. Wo keine steht (negativ), bleibt es dabei.</summary>
-    public static double Pause(double pause, double tempo) => pause > 0 ? pause * Satzzeichen.Mass(tempo) : pause;
+    public static bool Satz(double pause) => pause > 0.155;
+    /// <summary>Was zwischen zwei Stücken noch fehlt: Ihre eigenen stillen Ränder zählen mit. Pausen werden mit dem Tempo nur wenig kürzer. Wo keine steht (negativ), bleibt es dabei.</summary>
+    public static double Pause(double pause, double tempo) => pause > 0 ? Math.Max(0, pause * Satzzeichen.Mass(tempo) - Satzzeichen.Rand) : pause;
     /// <summary>So lange dauert dieser Text ungefähr. Zum Rechnen kommt fast eine halbe Sekunde <see cref="Rand"/>, der später abgeschnitten wird.</summary>
     public static double Dauer(string t, double tempo = 1) => (0.12 + 0.067 * t.Length) / Math.Max(0.1, tempo);
 

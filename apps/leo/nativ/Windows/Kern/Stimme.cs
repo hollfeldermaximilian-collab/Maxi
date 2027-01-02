@@ -110,7 +110,7 @@ public sealed class Stimme : IDisposable
     {
         if (await laden is not { } s) return null;
         var von = DateTime.UtcNow;
-        var ton = await rechner.Tu(() => Saetze.Teile(text).SelectMany(x => Klang.Naht(s.Rede(x.Text, 0, 1, 1, "de"), x.Pause, Band.Rate).Ton).ToArray());
+        var ton = await rechner.Tu(() => Saetze.Teile(text).SelectMany(x => Klang.Naht(s.Rede(x.Text, 0, 1, 1, "de"), Fluss.Pause(x.Pause, 1), Band.Rate).Ton).ToArray());
         return (ton, (DateTime.UtcNow - von).TotalSeconds);
     }
 

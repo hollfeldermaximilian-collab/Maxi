@@ -159,7 +159,7 @@ async function rechne(j) {
   if (!Number.isFinite(roh[n >> 1])) throw Error('Rechenfehler');
   const rechen = performance.now() - start; if (!j.probe) last = last * .6 + .4 * Math.min(5, Math.max(.3, rechen * last / kosten(p, s)));
   const fertig = schliff(roh, hoehe, j.hz, v0.waerme);
-  return { ...dehne(fertig.ton, j.hz, fertig.pausen, ruhen, buchstaben(j.text)), hz: fertig.hz, rechen: Math.round(rechen), schritte: p.schritte, ...(j.probe && { zeiten: z1, dauer: s }) };
+  return { ...(ruhen.length || j.lang === 'de' ? atme(fertig, j.hz, ruhen, Math.max(1, buchstaben(j.text))) : { ton: fertig, pausen: [] }), hz: j.hz, rechen: Math.round(rechen), schritte: p.schritte, ...(j.probe && { zeiten: z1, dauer: s }) };
 }
 
 /* ---------- Schliff: Stille ab, Lautstärke angleichen, auf die Abtastrate des Geräts bringen ---------- */
@@ -186,51 +186,70 @@ function schliff(roh, hoehe, hz, waerme) {
     for (let i = 0; i < aus.length; i++) { const o = a + i * schritt, u = Math.floor(o); let y = 0; for (let k = Math.max(0, u - weit + 1), bis = Math.min(roh.length - 1, u + weit); k <= bis; k++) { const w = Math.abs(o - k) * eng * FEIN, v = w | 0; if (v < NULLEN * FEIN) y += roh[k] * (sinc[v] + (sinc[v + 1] - sinc[v]) * (w - v)) } aus[i] = y * eng }
   }
   const blende = Math.min(aus.length >> 1, hz * .006 | 0); for (let i = 0; i < aus.length; i++)aus[i] *= g; for (let i = 0; i < blende; i++) { aus[i] *= i / blende; aus[aus.length - 1 - i] *= i / blende }
-  /* Atempausen im Satz: daran richtet sich der Untertitel aus */
-  const pausen = [], zeit = i => (i * f - a) / HZ / hoehe; for (let i = Math.ceil(a / f) + 20, v = -1, ende = Math.floor(b / f) - 20; i < ende; i++) { if (e[i] < still) { if (v < 0) v = i } else if (v >= 0) { if (i - v >= 14) pausen.push([zeit(v), zeit(i)]); v = -1 } }
-  return { ton: aus, hz, pausen };
+  return aus;
 }
 
-/* Satzzeichen sollen zu hören sein. Das Modell liest über ein Komma meist hinweg, über ein Semikolon nicht: gemessen eine Pause an jedem zweiten Komma gegen
-   eine an jedem. Also bekommt es Semikolons zu lesen und je Zeichen etwas mehr Zeit; dehne() bringt die Pause danach auf ihr Maß.
-   Ein einzelnes Wort zwischen zwei Zeichen, eine Anrede oder ein Glied einer Aufzählung, behält sein Komma und eine kurze Pause.
+/* Satzzeichen sollen zu hören sein. Das Modell liest über ein Komma meist hinweg, über „;,“ nicht: gemessen eine Pause an jedem fünften Komma gegen
+   eine an vier von fünf, und die Satzmelodie reißt nicht ab. Dem Doppelpunkt hilft ebenso ein Punkt dahinter. Also bekommt es diese Zeichen zu lesen und etwas mehr Zeit; atme() bringt jede Pause danach auf ihr Maß.
+   ruhe() ist dieses Maß, in Sekunden und für alle Stellen gleich, im Stück wie an der Naht (kehlePause in 12-stimme.js): Nach einem langen Satz holt
+   man länger Luft als nach „Guten Tag“, vor einer Anrede gar nicht.
    Heraus: der Text für das Modell und zu jedem Zeichen [Buchstaben davor, Sekunden Pause] */
-const RUHIG = 1.12, NEBEN = /^(?:dass|ob|weil|wenn|wie|was|wo|wer|als|denn|der|die|das|dem|den|deren|dessen|welche[rnms]?|damit|sodass|obwohl|bevor|nachdem|während)(?![\p{L}])/iu;
+const RUHIG = 1.12;
 const buchstaben = t => (t.replace(/‹(?:\p{Ll}{2}:)?/gu, '').match(/[\p{L}\p{N}]/gu) || []).length;
+const ruhe = (k, satz) => /[.!?…]/.test(k) ? .34 + .2 * Math.sqrt(Math.min(1, satz / 90)) + (/[?…]/.test(k) ? .05 : 0) : k === ':' ? .3 : .22;
 function satzzeichen(t, tempo = RUHIG) {
-  const mass = Math.max(.8, Math.min(1.3, Math.sqrt(RUHIG / tempo))), luft = [], buch = i => buchstaben(t.slice(0, i));
+  const mass = Math.max(.8, Math.min(1.3, Math.sqrt(RUHIG / tempo))), luft = []; let anfang = 0;
   const text = t.replace(/([.!?…]+|[,;:])([›"“”)\]]*)\s+(?=\S)|\s[–—-]\s+(?=\S)/gu, (a, z, zu, i) => {
-    const nach = t.slice(i + a.length), k = z ? z.at(-1) : '–'; if (/[.…]/.test(k) && /^[‹„"“(]?\p{Ll}/u.test(nach) || k === '.' && /(?<!\p{L})(?:\p{L}|Dr|St|Nr|Prof)$/u.test(t.slice(0, i))) return a;
-    const wort = /^[‹„"“(]?[^\s,;.:!?]+›?[,;.:!?]/u.test(nach) || k === ',' && !/\s/.test(t.slice(0, i).split(/[.!?…:;]\s/).at(-1).split(', ').at(-1).trim()) && /,/.test(t.slice(0, i).split(/[.!?…:;]\s/).at(-1));
-    const s = /[.!]/.test(k) ? .46 : k === '…' ? .5 : k === '?' ? .52 : k === ':' ? .32 : k === ',' ? wort ? .12 : NEBEN.test(nach.replace(/^[‹„"“(]/, '')) ? .17 : .22 : .26;
-    luft.push([buch(i), s * mass]); return k === ',' && !wort ? ';' + (zu || '') + ' ' : a;
+    const vor = t.slice(0, i), nach = t.slice(i + a.length).replace(/^[‹„"“(]/, ''), k = z ? z.at(-1) : '–'; if (/[.…]/.test(k) && /^\p{Ll}/u.test(nach) || k === '.' && /(?<!\p{L})(?:\p{L}|Dr|St|Nr|Prof)$/u.test(vor)) return a;
+    const satz = vor.split(/[.!?…:;]\s/).at(-1), reihe = satz.includes(','), allein = /^[^\s,;.:!?]+›?([,;.:!?])/u.exec(nach)?.[1], ruf = k === ',' && (/^(?:Sürr|Sir)(?!\p{L})/u.test(nach) || !reihe && /[.:!?]/.test(allein || ''));
+    const wort = allein || reihe && !/\s/.test(satz.split(', ').at(-1).trim());
+    const s = k !== ',' ? ruhe(k, buchstaben(t.slice(anfang, i))) : ruf ? .04 : wort ? .12 : .18; if (/[.!?…]/.test(k)) anfang = i + a.length;
+    luft.push([buchstaben(vor), s * mass]); return k === ',' && !ruf ? ';,' + (zu || '') + ' ' : k === ':' ? ':.' + (zu || '') + ' ' : a;
   });
   return { text, luft };
 }
+/* Bringt jede Pause auf ihr Maß. Am Zeichen wird eine zu kurze länger und eine zu lange kürzer, ein Siebtel Spiel nach beiden Seiten bleibt ihr. Stille ohne
+   Zeichen ist ein Verschlusslaut und wird höchstens LOSE lang. Endet ein Satz ganz ohne Stille, kommt die Pause an die leiseste Stelle in der Nähe, aber nur,
+   wenn dort fast nichts klingt. Einem Komma ohne Stille bleibt seine Ruhe versagt: gemessen träfe sie dort jedes zweite Mal mitten in ein Wort.
+   Gemessen wird in Rahmen von fünf Millisekunden, am Rand nie; Stille zählt ab dreißig. */
+const LOSE = .07, SPIEL = .15, LEISE = .03, RAND = .1;
+function atme(ton, hz, luft, alle) {
+  const f = Math.max(1, Math.floor(hz / 200)), m = Math.floor(ton.length / f), s = f / hz, e = new Float32Array(m), still = [], plan = []; let lang = 0;
+  for (let i = 0; i < m; i++) { let q = 0; for (let k = i * f; k < (i + 1) * f; k++) q += ton[k] * ton[k]; e[i] = Math.sqrt(q / f) }
+  for (let i = 20, v = -1; i < m - 20; i++) if (e[i] < .0042) { if (v < 0) v = i } else if (v >= 0) { if (i - v >= 6) still.push([v * s, i * s]); v = -1 }
+  const ganz = ton.length / hz, zu = zuordnen(still, luft, ganz, alle), da = new Set(zu.values());
+  still.forEach(([a, b], i) => { const d = b - a, soll = luft[zu.get(i)]?.[1] ?? 0; if (d >= LOSE) lang += d; plan.push([a, b, soll > LOSE ? Math.max(soll * (1 - SPIEL), Math.min(soll * (1 + SPIEL), d)) : Math.min(LOSE, d)]) });
+  luft.forEach(([davor, soll], k) => {
+    if (da.has(k) || soll < .2) return; let ort = .08 + davor / alle * Math.max(.1, ganz - lang - RAND), g = -1, w = 1e9; for (const [a, b] of still) if (a < ort && b - a >= LOSE) ort += b - a;
+    for (let i = Math.max(21, Math.round((ort - .22) / s)), z = Math.min(m - 21, Math.round((ort + .22) / s)); i <= z; i++) { const l = (e[i - 1] + e[i] + e[i + 1]) / 3, v = l / LEISE + Math.abs(i * s - ort) * 4; if (l < LEISE && v < w && !still.some(([a, b]) => i * s > a - .06 && i * s < b + .06)) { w = v; g = i } }
+    if (g >= 0) plan.push([g * s, (g + 1) * s, soll]);
+  });
+  return setze(ton, hz, plan.sort((a, b) => a[0] - b[0]));
+}
 /* Welche Stille gehört zu welchem Zeichen? Verglichen wird, wie viel bis dahin gesprochen ist, mit dem Anteil der Buchstaben davor; die Reihenfolge bleibt.
-   Findet sich zu einem Zeichen keine Stille, bleibt die Stelle, wie sie ist: Eine Pause mitten im Wort klänge schlimmer als keine. */
-function zuordnen(pausen, luft, laenge, buchstaben) {
-  let still = 0; const ort = pausen.map(([a, b]) => { const o = a - still; still += b - a; return o }), rede = Math.max(.1, laenge - still), P = pausen.length, L = luft.length;
+   Je kürzer eine Stille, desto genauer muss sie liegen. */
+function zuordnen(still, luft, ganz, alle) {
+  let weg = 0; const ort = still.map(([a, b]) => { const o = a - weg - .05; if (b - a >= LOSE) weg += b - a; return o }), rede = Math.max(.1, ganz - weg - RAND), P = still.length, L = luft.length;
   const W = Array.from({ length: P + 1 }, () => new Float64Array(L + 1).fill(1e9)), H = Array.from({ length: P + 1 }, () => new Uint8Array(L + 1)); W[0][0] = 0;
   for (let i = 0; i <= P; i++) for (let k = 0; k <= L; k++) {
-    if (i && W[i - 1][k] + .1 + (pausen[i - 1][1] - pausen[i - 1][0]) < W[i][k]) { W[i][k] = W[i - 1][k] + .1 + pausen[i - 1][1] - pausen[i - 1][0]; H[i][k] = 1 }
-    if (k && W[i][k - 1] + .55 < W[i][k]) { W[i][k] = W[i][k - 1] + .55; H[i][k] = 2 }
-    if (i && k) { const w = W[i - 1][k - 1] + Math.abs(ort[i - 1] - luft[k - 1][0] / buchstaben * rede); if (w < W[i][k]) { W[i][k] = w; H[i][k] = 3 } }
+    const d = i ? still[i - 1][1] - still[i - 1][0] : 0, nimm = (w, h) => { if (w < W[i][k]) { W[i][k] = w; H[i][k] = h } };
+    if (i) nimm(W[i - 1][k] + (d < LOSE ? .5 * d : .1 + d), 1);
+    if (k) nimm(W[i][k - 1] + .35, 2);
+    if (i && k) nimm(W[i - 1][k - 1] + Math.abs(ort[i - 1] - luft[k - 1][0] / alle * rede) + Math.max(0, .24 - 2 * d), 3);
   }
   const m = new Map(); for (let i = P, k = L; i || k;) { const h = H[i][k]; if (h === 3) m.set(--i, --k); else if (h === 1) i--; else k-- } return m;
 }
-function dehne(ton, hz, pausen, luft, buchstaben) {
-  if (!luft.length || !pausen.length) return { ton, pausen };
-  const mehr = new Map(); for (const [i, k] of zuordnen(pausen, luft, ton.length / hz, buchstaben)) { const fehlt = Math.round((luft[k][1] - (pausen[i][1] - pausen[i][0])) * hz); if (fehlt > 0) mehr.set(i, fehlt) }
-  let n = 0; for (const v of mehr.values()) n += v; if (!n) return { ton, pausen };
-  const aus = new Float32Array(ton.length + n), neu = [], weich = Math.round(hz * .008); let von = 0, dazu = 0;
-  pausen.forEach(([a, b], i) => {
-    const v = mehr.get(i); if (!v) { neu.push([a + dazu / hz, b + dazu / hz]); return }
-    const m = Math.min(ton.length, Math.round((a + b) / 2 * hz)); aus.set(ton.subarray(von, m), von + dazu);
-    for (let k = 0; k < weich; k++) { if (m - 1 - k >= von) aus[m - 1 - k + dazu] *= k / weich }
-    neu.push([a + dazu / hz, b + (dazu + v) / hz]); dazu += v; von = m;
-  });
-  aus.set(ton.subarray(von), von + dazu); return { ton: aus, pausen: neu };
+/* plan: [Anfang, Ende, neue Länge] in Sekunden. Von jeder Stille bleiben die Ränder, in der Mitte kommt Ruhe dazu oder fällt weg; acht Millisekunden Blende, so knackt nichts */
+function setze(ton, hz, plan) {
+  const teile = [], pausen = [], weich = Math.round(hz * .008); let von = 0, n = 0, ein = false;
+  const nimm = (bis, aus) => { const x = ton.slice(von, bis), w = Math.min(weich, x.length); for (let i = 0; i < w; i++) { if (ein) x[i] *= i / w; if (aus) x[x.length - 1 - i] *= i / w } teile.push(x); n += x.length };
+  for (const [a, b, z] of plan) {
+    const A = Math.round(a * hz), B = Math.round(b * hz), Z = Math.round(z * hz), halb = Math.min(Z, B - A) >> 1, leer = Z - 2 * halb, anders = Math.abs(Z - B + A) >= weich >> 1, ab = n + A - von;
+    if (z >= LOSE) pausen.push([ab / hz, (ab + (anders ? Z : B - A)) / hz]); if (!anders) continue;
+    nimm(A + halb, true); teile.push(new Float32Array(leer)); n += leer; von = B - halb; ein = true;
+  }
+  if (!von) return { ton, pausen };
+  nimm(ton.length, false); const aus = new Float32Array(n); let o = 0; for (const x of teile) { aus.set(x, o); o += x.length } return { ton: aus, pausen };
 }
 
 /* ---------- Reihenfolge ---------- */

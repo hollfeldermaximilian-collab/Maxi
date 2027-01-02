@@ -113,12 +113,14 @@ public class HoerProben
     [Fact]
     public void PausenPassenZumSatzzeichen()
     {
-        Assert.Equal([0.44, 0.5, 0.44, 0.7, 0.1], Saetze.Teile("Guten Abend. Wie geht es? „Gut!“ Ein Absatz\nund Schluss").Select(x => x.Pause));
+        Assert.Equal([0.407, 0.453, 0.377, 0.64, 0.2], Saetze.Teile("Guten Abend. Wie geht es? „Gut!“ Ein Absatz\nund Schluss").Select(x => Math.Round(x.Pause, 3)));
         var lang = Saetze.Teile("Wir fahren am Morgen los, damit wir den Zug noch erreichen, der um halb neun am Gleis vier abfährt.", 60);
         Assert.Equal(["Wir fahren am Morgen los, damit wir den Zug noch erreichen,", "der um halb neun am Gleis vier abfährt."], Texte(lang));
-        Assert.Equal(0.16, lang[0].Pause);
-        Assert.False(Fluss.Satz(Fluss.Pause(0.16, 0.6)));
-        Assert.True(Fluss.Satz(Fluss.Pause(0.3, 1.8)));
+        Assert.Equal(0.18, lang[0].Pause);
+        Assert.False(Fluss.Satz(Fluss.Pause(0.18, 0.6)));
+        Assert.True(Fluss.Satz(Fluss.Pause(0.3, 1.4)));
+        // Die stillen Ränder der Stücke zählen mit.
+        Assert.Equal(0.4, Fluss.Pause(0.5, 1.12), 1e-9);
         // Die Anrede steht nie allein.
         Assert.Equal("Das Wetter ist heute wirklich schön, Sörr,", Saetze.Teile("Das Wetter ist heute wirklich schön, Sörr, aber am Abend ziehen Wolken auf und es regnet.", 45)[0].Text);
         // Ohne Komma trennt ein Bindewort, und die Ränder greifen ineinander.
@@ -135,22 +137,33 @@ public class HoerProben
     public void SatzzeichenSindZuHoeren()
     {
         double[] pausen(string t) => [.. Satzzeichen.Lies(t).Luft.Select(x => Math.Round(x.Pause, 2))];
-        Assert.Equal([0.46, 0.52, 0.32, 0.22], pausen("Ja. Geht das? Gut: Morgen kommt er, und dann reden wir."));
-        Assert.Equal("Morgen kommt er; und dann reden wir.", Satzzeichen.Lies("Morgen kommt er, und dann reden wir.").Text);
-        Assert.Equal("Auf der Liste stehen Brot, Milch, Eier und Käse.", Satzzeichen.Lies("Auf der Liste stehen Brot, Milch, Eier und Käse.").Text.Replace(';', ','));
+        Assert.Equal([0.37, 0.45, 0.3, 0.18], pausen("Ja. Geht das? Gut: Morgen kommt er, und dann reden wir."));
+        // Vor der Anrede fast keine, in der Aufzählung eine kurze, nach einem langen Satz eine längere.
+        Assert.Equal([0.04], pausen("Guten Tag, Sürr."));
+        Assert.Equal("Guten Tag, Sürr.", Satzzeichen.Lies("Guten Tag, Sürr.").Text);
+        Assert.Equal([0.12, 0.12], pausen("Auf der Liste stehen Brot, Milch, Eier und Käse."));
+        Assert.True(Satzzeichen.Ruhe('.', 80) > Satzzeichen.Ruhe('.', 12) + 0.08);
+        Assert.Equal("Kurz gesagt:. Es lohnt sich.", Satzzeichen.Lies("Kurz gesagt: Es lohnt sich.").Text);
+        Assert.Equal("Morgen kommt er;, und dann reden wir.", Satzzeichen.Lies("Morgen kommt er, und dann reden wir.").Text);
+        Assert.Equal("Auf der Liste stehen Brot, Milch, Eier und Käse.", Satzzeichen.Lies("Auf der Liste stehen Brot, Milch, Eier und Käse.").Text.Replace(";,", ","));
         Assert.All(["Das sind 3,5 Prozent.", "Nur ein Satz.", "Das ist z. B. heute so.", "Guten Tag Dr. Berger."], t => Assert.Empty(pausen(t)));
         // Auch schnell gesprochen bleiben die Pausen hörbar.
-        Assert.True(Satzzeichen.Lies("Morgen kommt er, und dann reden wir. Gut.", 1.6).Luft[0].Pause > 0.17);
+        Assert.True(Satzzeichen.Lies("Morgen kommt er, und dann reden wir. Gut.", 1.6).Luft[0].Pause > 0.14);
         // Die Pause gehört zum Zeichen und nicht zum Knacken eines Mitlauts.
         Assert.Equal(new Dictionary<int, int> { [1] = 0 }, Satzzeichen.Zuordnen([(0.5, 0.57), (1.5, 1.9), (2.6, 2.67)], [new(15, 0.33)], 3.4, 32));
-        // Eine Sekunde Ton, 0,15 Sekunden Stille, eine Sekunde Ton: Die Stille wächst auf ihr Maß, der Ton bleibt.
+        // Eine Sekunde Ton, 0,15 Sekunden Stille, eine Sekunde Ton: Die Stille kommt auf ihr Maß, der Ton bleibt.
         const int rate = 44_100;
-        float[] ton = [.. Enumerable.Repeat(0.5f, rate), .. new float[rate * 15 / 100], .. Enumerable.Repeat(0.5f, rate)];
-        Assert.Equal([(201 * 220, 230 * 220)], Satzzeichen.Pausen(ton, rate));
-        var lang = Satzzeichen.Dehne(ton, rate, [new(10, 0.6)], 20);
-        Assert.InRange(lang.Length, rate * 2.6 - 660, rate * 2.6 + 660);
-        Assert.Equal(2 * rate, lang.Count(x => x == 0.5f));
-        Assert.Same(ton, Satzzeichen.Dehne(ton, rate, [], 20));
+        float[] laut = [.. Enumerable.Repeat(0.5f, rate)], ton = [.. laut, .. new float[rate * 15 / 100], .. laut];
+        double atme(float[] x, double? pause) => Satzzeichen.Atme(x, rate, pause is { } p ? [new(10, p)] : [], 20).Length / (double)rate;
+        Assert.Equal(2.515, atme(ton, 0.6), 0.006);
+        Assert.Equal(2.12, atme(ton, 0.1), 0.006);
+        Assert.Equal(2.075, atme(ton, null), 0.006);
+        Assert.Equal(2 * rate, Satzzeichen.Atme(ton, rate, [new(10, 0.6)], 20).Count(x => x == 0.5f));
+        // Ein Satzende ganz ohne Stille bekommt seine Pause an der leisesten Stelle, ein Komma nicht, und mitten im lauten Ton geschieht nichts.
+        float[] fast = [.. laut, .. Enumerable.Repeat(0.01f, 1323), .. laut];
+        Assert.Equal(2.525, atme(fast, 0.5), 0.006);
+        Assert.Equal(2.03, atme(fast, 0.18), 0.001);
+        Assert.Equal(2, atme([.. laut, .. laut], 0.5));
     }
     [Fact]
     public void NahtUndTempo()

@@ -76,7 +76,7 @@ final class Sprecher: @unchecked Sendable {
                 }
             }
             let fertig = Klang.schliff(x, rate: Double(rate), hoehe: ton, waerme: art.waerme)
-            return Satzzeichen.dehne(fertig, rate: Double(rate), luft: luft, buchstaben: Satzzeichen.buchstaben(gelesen))
+            return deutsch ? Satzzeichen.atme(fertig, rate: Double(rate), luft: luft, buchstaben: Satzzeichen.buchstaben(gelesen)) : fertig
         }
     }
 }

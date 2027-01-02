@@ -61,7 +61,8 @@ public sealed class Sprecher : ISprecher, IDisposable
             g.Speed /= (float)f;
             if (roh() is { Length: > 0 } neu) x = neu;
         }
-        return Satzzeichen.Dehne(Klang.Schliff(x, rate, ton, art.Waerme), rate, luft, Satzzeichen.Buchstaben(gelesen));
+        var fertig = Klang.Schliff(x, rate, ton, art.Waerme);
+        return sprache == "de" ? Satzzeichen.Atme(fertig, rate, luft, Satzzeichen.Buchstaben(gelesen)) : fertig;
     }
     public void Dispose() => werk.Dispose();
 }

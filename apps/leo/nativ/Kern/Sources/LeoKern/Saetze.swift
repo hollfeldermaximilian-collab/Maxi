@@ -6,21 +6,16 @@ public enum Saetze {
         public let text: String
         /// Beginn und Ende im ganzen Text, in UTF-16-Zeichen.
         public let von: Int, bis: Int
-        /// Pause danach in Sekunden, passend zum Satzzeichen. Negativ, wo keines steht: Dort greifen die stillen Ränder ineinander.
+        /// So lange soll es danach still sein, in Sekunden (`Satzzeichen.ruhe`). Negativ, wo kein Zeichen steht: Dort greifen die stillen Ränder ineinander. `Fluss.pause` rechnet die Ränder ab.
         public let pause: Double
     }
 
     private static let kurz: Set<String> = ["z", "b", "u", "a", "d", "h", "o", "s", "ä", "dr", "prof", "nr", "st", "bzw", "ca", "etc", "evtl", "ggf", "inkl", "usw", "vgl", "zzgl", "mr", "mrs", "str", "tel", "min", "max", "mio", "mrd", "abs", "art", "jh", "geb", "ing"]
 
-    private static let absatz = 0.7, bindewort: Set<String> = ["und", "aber", "oder", "denn", "sondern", "dass", "weil", "wenn", "damit", "sobald", "bis", "während", "obwohl", "sodass", "doch", "danach", "dann", "falls", "nachdem", "bevor"]
+    private static let absatz = 0.64, bindewort: Set<String> = ["und", "aber", "oder", "denn", "sondern", "dass", "weil", "wenn", "damit", "sobald", "bis", "während", "obwohl", "sodass", "doch", "danach", "dann", "falls", "nachdem", "bevor"]
     private static func pause(_ t: String) -> Double {
-        switch t.last(where: { !"“”\"»)』」）".contains($0) }) {
-        case "?", "？": 0.5
-        case ".", "!", "…", "。", "！": 0.44
-        case ":", "：": 0.3
-        case ",", ";", "–", "—", "，", "、", "；": 0.16
-        default: -0.055
-        }
+        guard let k = t.last(where: { !"“”\"»)』」）".contains($0) }), ".!?…。！？:：,;–—，、；".contains(k) else { return -0.055 }
+        return Satzzeichen.ruhe(k, satz: Satzzeichen.buchstaben(t))
     }
 
     /// - Parameter zuerst: Obergrenze für das erste Stück. Kurz gehalten klingt es, bevor der Rest gerechnet ist.
@@ -87,7 +82,7 @@ public enum Saetze {
         }
         nimm(bis: z.count)
         // Hier ist der Text zu Ende, auch wenn kein Satzzeichen steht.
-        if let l = aus.last, l.pause < 0.1 { aus[aus.count - 1] = Stueck(text: l.text, von: l.von, bis: l.bis, pause: 0.1) }
+        if let l = aus.last, l.pause < 0.2 { aus[aus.count - 1] = Stueck(text: l.text, von: l.von, bis: l.bis, pause: 0.2) }
         return aus
     }
 
