@@ -366,8 +366,6 @@ public sealed class Prueflauf
             }
         }
         using var l = new Process { StartInfo = s };
-        l.OutputDataReceived += (_, e) => Nimm(e.Data);
-        l.ErrorDataReceived += (_, e) => { if (!nurAus) Nimm(e.Data); };
         lock (schloss)
         {
             if (angehalten) throw LeoFehler.Abgebrochen;
@@ -375,12 +373,18 @@ public sealed class Prueflauf
             p = l;
         }
         l.StandardInput.Close();
-        l.BeginOutputReadLine();
-        l.BeginErrorReadLine();
+        // Jede Ausgabe hat ihren eigenen Leser. Über den gemeinsamen Vorrat kam sie auf einem ausgelasteten PC zu spät, und dann sah es aus, als hätte das Programm nichts gesagt.
+        Thread Leser(StreamReader r, bool behalten)
+        {
+            var f = new Thread(() => { try { while (r.ReadLine() is { } z) if (behalten) Nimm(z); } catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { } }) { IsBackground = true, Name = "Ausgabe lesen" };
+            f.Start();
+            return f;
+        }
+        Thread[] leser = [Leser(l.StandardOutput, true), Leser(l.StandardError, !nurAus)];
         var rechtzeitig = l.WaitForExit((int)bis.TotalMilliseconds);
         if (!rechtzeitig) Toete(l);
         // Nach dem Ende kommen noch letzte Zeilen. Hält ein Überlebender die Ausgabe offen, wartet niemand auf ihn.
-        if (rechtzeitig) Task.Run(l.WaitForExit).Wait(3000);
+        if (rechtzeitig) { var ende = Environment.TickCount64 + 3000; foreach (var f in leser) f.Join((int)Math.Max(0, ende - Environment.TickCount64)); }
         lock (schloss) p = null;
         if (!rechtzeitig) throw LeoFehler.Fehler($"Das dauerte länger als {(int)bis.TotalMinutes} Minuten, ich habe es angehalten.");
         if (angehalten) throw LeoFehler.Abgebrochen;
