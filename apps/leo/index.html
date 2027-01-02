@@ -21203,6 +21203,50 @@ const LIEFERN=(()=>{
  LIEFERT.halt=halt;
  {const alt=HAKEN.laeuft;HAKEN.laeuft=()=>{const[id]=LAUF.keys(),p=id&&hole(id);return p?['akte',kurz(beschreibe(p),26),LAUF.size>1?`und ${LAUF.size-1} weitere`:'entsteht',()=>frage2('Welche Aufgaben sind noch offen?',()=>WERKLISTE.uebersicht())]:alt()}}
  return{zeig,halt,pruefeReise,reinSvg,pruefeLogo,stoff,laeuft:()=>[...LAUF.keys()]}})();
+/* Dasselbe Gedächtnis auf Mac und PC, über einen Cloud-Ordner, den beide schon haben (iCloud Drive, OneDrive …). Kostet nichts, und kein Server von irgendwem ist dabei.
+   Die Arbeit machen die Apps (wolke.* in ABSPRACHEN.md): Jedes Gerät legt dort nur seine eigene, verschlüsselte Datei ab und liest die des anderen. Diese Seite erfährt weder den Pfad noch das Kennwort.
+   Was nur ein Gerät angeht (Freigaben, Standort, Überwachungen, laufende Aufträge), bleibt dort, sonst täten es beide doppelt. */
+const GEMEINSAM=(()=>{
+ const da=()=>kannHuelle('wolke.stand'),tu=(n,a={})=>huelle.tu('wolke.'+n,a),hier=()=>huelle?.art==='windows'?'PC':'Mac',dort=()=>hier()==='PC'?'Mac':'PC';let S={an:false},gemeldet='';
+ const nurApp=()=>`Das geht in der App auf dem Mac und dem PC. ${ds('Hier im Browser liegt Ihr Gedächtnis','Hier im Browser liegt dein Gedächtnis')} in ${ds('Ihrem','deinem')} Claude-Konto.`;
+ const wann=z=>z?`${amTag(new Date(z))} um ${uhrS(new Date(z))}`:'noch nie',fehlt=e=>e?.code==='abgebrochen'?'Gut, dann bleibt alles, wie es ist.':e?.code==='simulation'?e.satz:e?.message||'Das ging gerade nicht.';
+ const nimm=s=>{S=s&&typeof s==='object'?s:{an:false};zeile();return S};
+ /* Ein Satz zum Stand: nur was die App wirklich gemeldet hat */
+ const lage=()=>{const A=S.andere||[];if(S.fehler)return`Gerade gleicht sich nichts ab: ${S.fehler}`;if(S.fremd&&!A.length)return'Im Ordner liegt ein Gedächtnis, das zu diesem Kennwort nicht passt.';
+  if(S.wartet&&!A.length)return`Die Datei vom anderen Gerät ist noch nicht geladen. Sobald ${S.ort||'der Cloud-Dienst'} sie bringt, lese ich sie.`;
+  return A.length?`Mein Gedächtnis ist auf beiden Geräten gleich, zuletzt abgeglichen ${wann(S.zuletzt)}.`:`Dieser ${hier()} legt sein Gedächtnis in ${S.ort||'den Ordner'}. Vom anderen Gerät ist noch nichts da.`};
+ const zeig=()=>tafel({titel:'Gemeinsames Gedächtnis',zeichen:'akte',text:S.fehler||'',zeilen:[['Ordner',S.ort||''],...(S.andere||[]).map(a=>[a.name,`Stand ${wann(a.stand)}`]),[`Dieser ${hier()}`,`abgeglichen ${wann(S.zuletzt)}`],...(S.fremd?[['Nicht lesbar',S.fremd===1?'eine Datei, anderes Kennwort':`${S.fremd} Dateien, anderes Kennwort`]]:[])],
+  knoepfe:[{text:'Jetzt abgleichen',tu:()=>frage2('Gleich dein Gedächtnis ab',()=>jetztAb())},{text:'Kennwort zeigen',tu:()=>frage2('Zeig mir das Kennwort vom gemeinsamen Gedächtnis',()=>kennwort())}]});
+ async function stand(){if(!da())return nurApp();nimm(await tu('stand').catch(()=>S));if(!S.an)return S.fehler?`Das gemeinsame Gedächtnis ist gerade aus: ${S.fehler}`:fragJa(`Mac und PC haben noch kein gemeinsames Gedächtnis. Soll ich ${ds('Ihren','deinen')} Cloud-Ordner dafür nehmen?`,richteEin,'Gut, dann bleibt jedes Gerät für sich.');zeig();return lage()}
+ function richteEin(){if(!da())return nurApp();if(S.an){zeig();return`Das ist schon eingerichtet. ${lage()}`}
+  return{text:`${ds('Wählen Sie','Wähl')} den Ordner, den Mac und PC gemeinsam haben, etwa iCloud Drive oder OneDrive.`,nach:async()=>{try{nimm(await tu('waehlen'));notiere('Gemeinsames Gedächtnis eingerichtet','Gedächtnis','erledigt');zeig();
+   return S.andere?.length?`Fertig. Das Gedächtnis vom ${S.andere[0].name} ist jetzt auch hier, und umgekehrt.`:`Dieser ${hier()} ist so weit. Jetzt auf dem ${dort()} dasselbe sagen, denselben Ordner wählen und das Kennwort eingeben, das gerade im Fenster stand.`}catch(e){return fehlt(e)}}}}
+ async function jetztAb(){if(!da())return nurApp();try{nimm(await tu('jetzt'));if(S.an)zeig();return S.an?lage():stand()}catch(e){return e?.code==='nicht_da'?stand():fehlt(e)}}
+ async function kennwort(){if(!da())return nurApp();try{nimm(await tu('kennwort'));return`Es stand eben in einem eigenen Fenster. Im Chat nenne ich es nicht.`}catch(e){return e?.code==='nicht_da'?stand():fehlt(e)}}
+ async function aus(){if(!da())return nurApp();nimm(await tu('stand').catch(()=>S));if(!S.an)return'Das gemeinsame Gedächtnis ist schon aus.';
+  const weg=async loeschen=>{try{nimm(await tu('aus',{loeschen}));notiere('Gemeinsames Gedächtnis ausgeschaltet','Gedächtnis','erledigt');return`Ausgeschaltet. Was ich weiß, bleibt auf diesem ${hier()}.${loeschen?' Seine Datei im Cloud-Ordner liegt im Papierkorb.':' Seine verschlüsselte Datei liegt noch im Cloud-Ordner.'}`}catch(e){return fehlt(e)}};
+  return fragWahl(`Dann lernt jedes Gerät wieder für sich. Soll die Datei von diesem ${hier()} im Cloud-Ordner bleiben oder in den Papierkorb?`,[['Ausschalten, Datei behalten',false],['Ausschalten, Datei in den Papierkorb',true],['Doch nicht',null]],v=>v===null?'Gut, es bleibt an.':weg(v))}
+
+ /* Eine Zeile in den Einstellungen bei den Daten, mehr nicht */
+ const KN=el('button',{id:'gemeinsam',on:{click:()=>frage2(S.an?'Ist dein Gedächtnis auf beiden Geräten gleich?':'Richte das gemeinsame Gedächtnis ein',()=>S.an?stand():richteEin())}},el('span',{}));
+ function zeile(){KN.firstChild.replaceChildren('Gemeinsames Gedächtnis',el('small',{text:S.an?S.fehler||`An, in ${S.ort}. Zuletzt ${wann(S.zuletzt)}.`:'Mac und PC wissen dasselbe, verschlüsselt über einen Cloud-Ordner.'}))}
+
+ const G='(?:(?:das |dein |mein |unser |ein |eine )?(?:gemeinsame[sn]? |geteilte[sn]? )?(?:gedächtnis|erinnerungen|wissen))',GG='(?:(?:das |dein |mein |unser |ein )?(?:gemeinsame[sn]?|geteilte[sn]?) gedächtnis)',GER='(?:(?:dem |den |meinem |meinen |das |beiden |beide |allen |alle |anderen |andere )*(?:pc|mac|macbook|rechner|computer|laptop|gerät|geräte|geräten))',CLOUD='(?:(?:die |den |meine |meinen |einen |ein )*(?:i?cloud(?:[- ]?(?:drive|ordner))?|onedrive|google drive|dropbox|nextcloud))',H='(?:(?:bitte|mal|jetzt|doch|auch|wieder|sofort|gleich|noch) )*';
+ const R=(s,f)=>zuerst(new RegExp('^(?:(?:bitte|dann|und|okay|ok)[, ]+)*(?:'+s+')(?: bitte)?$','iu'),ehrlich(f));
+ R(`(?:verbinde|teile?|synchronisiere?|kopple|gleiche?) ${H}${G} ${H}(?:mit|auf|zwischen|über|in) (?:${GER}|${CLOUD})(?: (?:und|mit|über) (?:${GER}|${CLOUD}))?(?: ab)?|(?:richte?|stell|leg|mach|schalte?|aktiviere?) ${H}${GG} ${H}(?:ein|an)|(?:aktiviere?|starte?) ${H}${GG}|(?:leg|speicher|speichere|pack|sichere?) ${H}${G} ${H}in ${CLOUD}|(?:ich (?:will|möchte|hätte gern)|kannst du) ${H}(?:dass )?${G} ${H}auf ${GER}(?: und ${GER})? (?:gleich|dasselbe|haben|ist|hast|nutzen)(?: (?:ist|haben|wissen))?`,richteEin);
+ R(`(?:ist|sind|hast du) ${H}${G} ${H}(?:auf|zwischen) ${GER}(?: und ${GER})? (?:gleich|dasselbe|aktuell|abgeglichen|synchron)|(?:was macht|wie steht es um|wie steht's um|läuft|zeig(?:e)?(?: mir)?|status(?: vom)?|ist) ${H}(?:das |dem )?${GG}(?: (?:an|aktiv|aus))?|wann hast du ${H}${G} ${H}(?:zuletzt )?(?:abgeglichen|synchronisiert)|${GG}`,stand);
+ R(`(?:gleiche?|synchronisiere?) ${H}${G} ${H}(?:ab)?|(?:hol|lade?) ${H}${G} ${H}(?:vom|von) ${GER}`,jetztAb);
+ R(`(?:zeig(?:e)?(?: mir)?|wie (?:lautet|ist|heißt)|was ist|sag(?: mir)?) ${H}(?:das )?(?:kennwort|passwort) ${H}(?:vom|von|für|zum|des) (?:dem |das )?(?:gemeinsame[nsm]{0,2}|geteilte[nsm]{0,2}) gedächtnis(?:ses)?`,kennwort);
+ R(`(?:schalte?|mach|stell) ${H}${GG} ${H}(?:aus|ab)|(?:beende|trenne|deaktiviere|stoppe?) ${H}${GG}|(?:teile?|synchronisiere?) ${H}${G} nicht (?:mehr|länger)(?: mit ${GER})?`,aus);
+ koennen({name:'gemeinsames_gedaechtnis',da,passt:/gemeinsam|synchron|abgleich|gleich\p{L}* .*ab|icloud|onedrive|dropbox|beiden geräten|(?:auf|mit) (?:dem|meinem) (?:mac|pc|macbook)/iu,sagt:'Dasselbe Gedächtnis auf Mac und PC, verschlüsselt über einen Cloud-Ordner des Nutzers. Das Kennwort kennst du nicht; es erscheint nur in einem Fenster des Systems.',
+  felder:{aktion:{type:'string',enum:['stand','einrichten','abgleichen','ausschalten']}},pflicht:['aktion'],
+  tu:async i=>{if(i.aktion==='einrichten')return richteEin();if(i.aktion==='ausschalten')return aus();if(i.aktion==='abgleichen')return jetztAb();nimm(await tu('stand'));return S.an?lage():'Nicht eingerichtet. Jedes Gerät merkt sich nur sein eigenes.'}});
+ beimStart(()=>{if(!da())return;$('sicherladen').after(KN);zeile();tu('stand').then(nimm).catch(()=>{});SAGEN.splice(-1,0,['Mac und PC',['Verbinde dein Gedächtnis mit dem PC','Ist dein Gedächtnis auf beiden Geräten gleich?','Zeig mir das Kennwort vom gemeinsamen Gedächtnis','Schalte das gemeinsame Gedächtnis aus']]);
+  huelle.an('wolke.neu',s=>{const vorher=S,A=s?.andere?.length||0,erstes=S.an&&!vorher.andere?.length&&A;nimm(s);
+   /* Von selbst sagt er nur zweierlei, je einmal: Das andere Gerät ist da, oder der Abgleich klemmt seit Tagen */
+   if(erstes)mitteile({id:`wolke-da-${iso(jetzt())}`,text:`Das Gedächtnis vom ${S.andere[0].name} ist jetzt auch hier.`,quelle:'L.E.O.',rang:3,still:true});
+   if(S.fehler&&S.zuletzt&&Date.now()-S.zuletzt>2*864e5&&gemeldet!==S.fehler){gemeldet=S.fehler;mitteile({id:`wolke-fehler-${iso(jetzt())}`,text:`Mein Gedächtnis gleicht sich seit dem ${new Date(S.zuletzt).toLocaleDateString('de-DE',{day:'numeric',month:'long'})} nicht mehr ab. ${S.fehler}`,quelle:'L.E.O.',rang:2,still:true})}})});
+ return{stand,richteEin,jetztAb,aus,get S(){return S}}})();
 /* Bedienung */
 for(const[i,n]of Object.entries({zu:'weg2',rueck:'heim',kgross:'weit'}))$(i).append(icon(n));
 for(const[i,n]of Object.entries({foto:'bildv',tippen:'tastaturv'}))$(i).firstElementChild.append(icon(n));

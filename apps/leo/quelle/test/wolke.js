@@ -1,0 +1,42 @@
+/* Gemeinsames Gedächtnis auf Mac und PC (66-wolke), an der Attrappe der App. Der Abgleich selbst wird im Kern geprüft (WolkeTests.swift, WolkeProben.cs).
+   node wolke.js [satz|einrichten|betrieb|aus|web]   vorher: python3 ../bau.py --pruefe */
+process.env.TZ = 'Europe/Berlin';
+const { chromium } = require('playwright'), path = require('path'), attrappe = require('./attrappe.js'); let b, c, p, gut = 0, schlecht = 0;
+const teil = process.argv[2], pause = ms => new Promise(r => setTimeout(r, ms)), an = (f, a) => p.evaluate(f, a), ok = (n, w, mehr) => { w ? gut++ : schlecht++; if (!w || process.argv.includes('-v')) console.log((w ? 'ok ' : 'XX ') + n + (w || mehr === undefined ? '' : '\n      ' + JSON.stringify(mehr).slice(0, 600))) };
+async function neu(opt = {}, vorher) {
+  await c?.close(); c = await b.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: 1280, height: 800 } }); p = await c.newPage(); p.on('pageerror', e => ok('Seitenfehler', false, e.stack.slice(0, 300)));
+  await c.route(/^https?:/, x => x.request().url() === 'https://leo.test/' ? x.fulfill({ path: path.join(__dirname, 'seite.html'), contentType: 'text/html; charset=utf-8' }) : x.abort()); await p.addInitScript(attrappe, { leer: true, huelle: 'mac', ...opt }); if (vorher) await p.addInitScript(vorher); await p.goto('https://leo.test/'); await pause(900)
+}
+const sag = async t => { const n = await an(() => anfragen.length); await an(t => { self.antwort = 'Modellantwort.'; return Promise.race([__ion.frage(t), new Promise(r => setTimeout(r, 4000))]) }, t); await pause(150); return an(n => ({ a: document.querySelector('.er')?.textContent || '', m: anfragen.length - n, d: __ion.sieh('dialog')?.art || '' }), n) };
+const rufe = n => an(n => (self.huelleRufe || []).filter(v => v[0] === n).length, n), zeile = () => an(() => document.querySelector('#gemeinsam small')?.textContent || ''), melde = () => an(() => __ion.sieh('mitteilungen').items.map(m => m.text).filter(t => /Gedächtnis/.test(t)));
+const T = {
+  async satz() {
+    await neu(); const F = { waehlen: ['Verbinde dein Gedächtnis mit dem PC', 'Synchronisiere dein Gedächtnis mit meinem MacBook', 'Gleich dein Gedächtnis mit dem PC ab', 'Richte bitte das gemeinsame Gedächtnis ein', 'Leg dein Gedächtnis in die iCloud', 'Ich will dein Gedächtnis auf Mac und PC gleich haben', 'Teil dein Gedächtnis zwischen Mac und PC'] };
+    for (const s of F.waehlen) { await an(() => { self.wolke = null; self.wolkeWahl = {}; __ion.sieh('GEMEINSAM').S.an = false; __ion.sieh('(()=>{dialog=null})()') }); const v = await rufe('wolke.waehlen'), r = await sag(s); ok(s, await rufe('wolke.waehlen') === v + 1 && !r.m, r) }
+    for (const s of ['Ist dein Gedächtnis auf beiden Geräten gleich?', 'Was macht das gemeinsame Gedächtnis?', 'Wann hast du dein Gedächtnis zuletzt abgeglichen?', 'Gleich dein Gedächtnis ab']) { const r = await sag(s); ok(s, !r.m && /Mac legt sein Gedächtnis|noch nichts da|gleich/.test(r.a), r) }
+    for (const s of ['Trainiere mein Gedächtnis', 'Was ist ein Gedächtnis?', 'Gleich die beiden Tabellen ab', 'Was ist iCloud?']) { const v = await an(() => (self.huelleRufe || []).filter(x => /^wolke\.(?!stand)/.test(x[0])).length); await sag(s); ok('meint etwas anderes: ' + s, await an(() => (self.huelleRufe || []).filter(x => /^wolke\.(?!stand)/.test(x[0])).length) === v) }
+  },
+  async einrichten() {
+    await neu(); ok('steht in den Einstellungen', /verschlüsselt/.test(await zeile()), await zeile()); let r = await sag('Ist dein Gedächtnis auf beiden Geräten gleich?'); ok('fragt, ob er es einrichten soll', r.d === 'ja' && /Cloud-Ordner/.test(r.a), r);
+    await an(() => { self.wolkeWahl = false }); r = await sag('Ja'); ok('abgebrochen: nichts geschieht', /bleibt alles/.test(r.a) && await an(() => !self.wolke), r);
+    await an(() => { self.wolkeWahl = 'kennwort|Dieses Kennwort öffnet das Gedächtnis dort nicht.' }); r = await sag('Verbinde dein Gedächtnis mit dem PC'); ok('falsches Kennwort wird gesagt', /öffnet das Gedächtnis dort nicht/.test(r.a) && !/Fertig/.test(r.a), r);
+    await an(() => { self.wolkeWahl = {} }); r = await sag('Verbinde dein Gedächtnis mit dem PC'); ok('erstes Gerät: sagt, was am PC zu tun ist', /auf dem PC/.test(r.a) && /Kennwort/.test(r.a) && !/beiden Geräten gleich/.test(r.a), r); ok('Kennwort nur im Fenster des Systems', await an(() => self.wolkeFenster) === 1 && !/[a-z0-9]{4}-[a-z0-9]{4}-/.test(await an(() => document.body.innerText)));
+    ok('Zeile zeigt den Ort', /iCloud Drive/.test(await zeile()), await zeile());
+    await neu({ huelle: 'windows' }); await an(() => { self.wolkeWahl = { ort: 'OneDrive', andere: [{ name: 'Mac', stand: Date.now() - 6e4 }] } }); r = await sag('Verbinde dein Gedächtnis mit dem Mac'); ok('zweites Gerät: gleich da', /Gedächtnis vom Mac ist jetzt auch hier/.test(r.a), r);
+  },
+  async betrieb() {
+    await neu({}, () => { self.wolke = { andere: [] } }); let r = await sag('Was macht das gemeinsame Gedächtnis?'); ok('noch allein: sagt es', /noch nichts da/.test(r.a), r);
+    await an(() => { self.wolke = { andere: [{ name: 'PC', stand: Date.now() - 12e4 }] }; self.__ionEreignis('wolke.neu', { an: true, ort: 'iCloud Drive', andere: self.wolke.andere, zuletzt: Date.now(), wartet: 0, fremd: 0, fehler: '' }) }); await pause(300); ok('das andere Gerät ist da: eine Mitteilung', (await melde()).filter(t => /vom PC/.test(t)).length === 1, await melde());
+    await an(() => self.__ionEreignis('wolke.neu', { an: true, ort: 'iCloud Drive', andere: self.wolke.andere, zuletzt: Date.now(), wartet: 0, fremd: 0, fehler: '' })); await pause(200); ok('danach keine weitere', (await melde()).length === 1, await melde()); r = await sag('Ist dein Gedächtnis auf beiden Geräten gleich?'); ok('gleich, mit Uhrzeit', /beiden Geräten gleich.*\d/.test(r.a), r);
+    const fehl = z => an(z => self.__ionEreignis('wolke.neu', { an: true, ort: 'iCloud Drive', andere: [], zuletzt: Date.now() - z, wartet: 0, fremd: 0, fehler: 'Der Cloud-Ordner ist gerade nicht erreichbar.' }), z); await fehl(36e5); await pause(200); ok('kurze Störung: keine Meldung', (await melde()).length === 1); ok('aber in den Einstellungen', /nicht erreichbar/.test(await zeile()), await zeile()); await fehl(3 * 864e5); await fehl(3 * 864e5); await pause(200); ok('seit Tagen: genau eine Meldung', (await melde()).length === 2, await melde());
+    await an(() => { self.daten.erinnerungen = [{ id: 'x1', text: 'Blumen gießen', faellig: Date.now() + 864e5, geaendert: Date.now() }]; self.__ionEreignis('ablage.neu', { liste: 'erinnerungen' }) }).catch(() => { });
+    const vor = await an(() => self.wolkeFenster || 0); r = await sag('Zeig mir das Kennwort vom gemeinsamen Gedächtnis'); ok('Kennwort im eigenen Fenster, nicht im Chat', await an(() => self.wolkeFenster) === vor + 1 && /eigenen Fenster/.test(r.a) && !r.m, r);
+  },
+  async aus() {
+    await neu({}, () => { self.wolke = { andere: [] } }); let r = await sag('Schalte das gemeinsame Gedächtnis aus'); ok('fragt nach der Datei', r.d === 'wahl' && await an(() => !self.wolkeAus), r); r = await sag('Doch nicht'); ok('doch nicht: bleibt an', await an(() => !!self.wolke && !self.wolkeAus), r);
+    await sag('Schalte das gemeinsame Gedächtnis aus'); r = await sag('In den Papierkorb'); ok('aus, Datei im Papierkorb', await an(() => self.wolkeAus?.loeschen === true) && /bleibt auf diesem Mac/.test(r.a), r);
+    await neu({}, () => { self.wolke = { andere: [] } }); await sag('Simulation starten'); await an(() => { self.wolkeAus = null }); await sag('Gleich dein Gedächtnis ab'); await sag('Schalte das gemeinsame Gedächtnis aus'); await sag('Datei behalten'); ok('in der Simulation geschieht nichts', await an(() => !!self.wolke && !self.wolkeAus) && !await rufe('wolke.jetzt') && !await rufe('wolke.aus'));
+  },
+  async web() { await neu({ huelle: undefined }); const r = await sag('Verbinde dein Gedächtnis mit dem PC'); ok('im Browser ehrlich', /in der App/.test(r.a) && !r.m, r); ok('und keine Zeile', !(await an(() => !!document.getElementById('gemeinsam')))) }
+};
+(async () => { b = await chromium.launch(); const t0 = Date.now(); for (const t of teil && T[teil] ? [teil] : Object.keys(T)) try { await T[t]() } catch (e) { ok(t + ' läuft durch', false, e.message) } await b.close(); console.log(`wolke ${teil || ''}: ${gut} richtig, ${schlecht} falsch, ${Math.round((Date.now() - t0) / 1000)} s`); process.exit(schlecht ? 1 : 0) })();

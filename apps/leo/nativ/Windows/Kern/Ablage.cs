@@ -101,7 +101,13 @@ public sealed partial class Ablage : IDisposable
                     if (!v.IstObjekt || v["id"].Wort is not { } id || !KennungOk(id)) continue;
                     var t = Math.Min(Math.Max(v["geaendert"].Zahl ?? v["zeit"].Zahl ?? jetzt(), 1), jetzt());
                     if (!listen.TryGetValue(l, out var ziel)) listen[l] = ziel = [];
-                    if (ziel.TryGetValue(id, out var a) && a["geaendert"].Zahl >= t) continue;
+                    if (v["weg"].Ja == true) continue;
+                    if (ziel.TryGetValue(id, out var a))
+                    {
+                        // Wer eine Sicherung einspielt, will das Gelöschte wiederhaben. Es zählt dann als neu, sonst nähme es das andere Gerät gleich wieder weg.
+                        if (a["weg"].Ja == true) t = Math.Max(jetzt(), (a["geaendert"].Zahl ?? 0) + 1);
+                        else if (a["geaendert"].Zahl >= t) continue;
+                    }
                     ziel[id] = v.Mit("id", default).Mit("geaendert", t);
                     betroffen.Add(l);
                     Merke(l);
@@ -110,6 +116,74 @@ public sealed partial class Ablage : IDisposable
             }
         foreach (var l in betroffen) BeiAenderung(l, true);
         return (n, betroffen.Count);
+    }
+
+    /// <summary>Was nur für dieses Gerät gilt und darum nicht mitgeht: Kopplung und Protokoll, was gerade läuft, und was von selbst losgeht. Sonst täten es zwei Geräte doppelt.</summary>
+    public static readonly IReadOnlySet<string> NurHier = new HashSet<string> { "kopplung", "fernauftraege", "ueberholt", "protokoll", "mitteilungen", "auftraege", "laeufe", "vorgaenge", "warteauf", "arbeitsstand", "routinen", "beobachtungen", "boersenalarme", "spaeher", "rat", "teststaende", "frueher", "postwachen", "arbeit" };
+    /// <summary>In den Einstellungen: Freigaben erteilt man jedem Gerät selbst, und Standort und Aussehen gehören zum Gerät.</summary>
+    public static readonly IReadOnlyList<string> JeGeraet = ["freigaben", "stufe", "hier", "felderweg", "auftakt"];
+    private static bool IstLeer(Wert w) => w == default || w.Text == "" || (w.IstObjekt && !w.Felder.Any()) || w == new List<Wert>();
+
+    /// <summary>
+    /// Die Einstellungen sind EIN Eintrag mit vielen Feldern. Beim ersten Mal gilt, was im Ordner schon steht, und das eigene füllt nur die Lücken: Ein frisch eingerichtetes Gerät soll nichts überschreiben.
+    /// </summary>
+    private static Wert Einst(Wert fremd, Wert eigen, bool erstesMal, double nun)
+    {
+        var e = JeGeraet.Aggregate(fremd, (w, k) => w.Mit(k, eigen[k]));
+        if (!erstesMal) return e;
+        foreach (var (k, v) in eigen.Felder) if (IstLeer(e[k])) e = e.Mit(k, v);
+        return e.Mit("stand", nun).Mit("geaendert", nun);
+    }
+
+    /// <summary>Alles, was mitgeht, samt den Marken für Gelöschtes.</summary>
+    public Wert Gesamt()
+    {
+        lock (sperre) return new Dictionary<string, Wert>(listen.Where(l => !NurHier.Contains(l.Key)).Select(l => KeyValuePair.Create(l.Key, (Wert)new Dictionary<string, Wert>(l.Value))));
+    }
+
+    /// <summary>
+    /// Nimmt auf, was auf dem anderen Gerät neuer ist. Haben beide seit <paramref name="seit"/> denselben Eintrag geändert, gilt die jüngere Fassung,
+    /// und die eigene ältere kommt in die Liste <c>ueberholt</c>, damit nichts verloren geht.
+    /// </summary>
+    public (int Neu, int Doppelt) Mische(Wert fremd, double seit = 0)
+    {
+        var (n, doppelt) = (0, 0);
+        HashSet<string> betroffen = [];
+        lock (sperre)
+        {
+            var nun = jetzt();
+            foreach (var (l, w) in fremd.Felder.Where(f => Erlaubt(f.Key) && !NurHier.Contains(f.Key)))
+                foreach (var (id, v) in w.Felder)
+                {
+                    if (!v.IstObjekt || !KennungOk(id)) continue;
+                    // Eine vorgehende Uhr darf nicht auf Dauer gewinnen.
+                    var t = Math.Min(Math.Max(v["geaendert"].Zahl ?? 1, 1), nun);
+                    if (!listen.TryGetValue(l, out var ziel)) listen[l] = ziel = [];
+                    var da = ziel.TryGetValue(id, out var alt);
+                    var a = da ? alt["geaendert"].Zahl ?? 0 : 0;
+                    var (e, marke, erstesMal) = (v.Mit("id", default).Mit("geaendert", t), v["weg"].Ja == true, l == "einst" && seit == 0 && da);
+                    if (t <= a && !erstesMal) continue;
+                    if (l == "einst" && da && !marke && alt["weg"].Ja != true) e = Einst(e, alt, erstesMal, nun);
+                    if (marke && (!da || t < nun - Haltbar)) continue;
+                    if (da && alt.Mit("geaendert", t) == e) continue;
+                    if (da && alt["weg"].Ja != true && a > seit && (seit > 0 || erstesMal))
+                    {
+                        if (!listen.TryGetValue("ueberholt", out var u)) listen["ueberholt"] = u = [];
+                        var k = $"{l}~{id}";
+                        u[KennungOk(k) ? k : k[..60]] = Wert.O(("liste", l), ("von", id), ("alt", alt), ("zeit", nun), ("geaendert", nun));
+                        betroffen.Add("ueberholt");
+                        doppelt++;
+                    }
+                    ziel[id] = e;
+                    betroffen.Add(l);
+                    n++;
+                }
+            if (listen.TryGetValue("ueberholt", out var alle) && alle.Count > 60)
+                foreach (var k in alle.OrderByDescending(p => p.Value["zeit"].Zahl ?? 0).Skip(60).Select(p => p.Key).ToList()) alle.Remove(k);
+            foreach (var l in betroffen) Merke(l);
+        }
+        foreach (var l in betroffen) BeiAenderung(l, true);
+        return (n, doppelt);
     }
 
     private void Merke(string liste)

@@ -8,7 +8,7 @@ public final class Leo {
     public let huelle: Huelle, freigaben: Freigaben, ablage: Ablagedienst
     public let kalender: Kalenderdienst, kontakte: Kontaktdienst, mitteiler: Mitteiler, wetter: Wetterdienst, system: Systemdienst
     public let stimme: Stimme, ohr: Ohr, verstand: Verstanddienst, tag: Tagdienst, lage: Lagedienst, klang: Klangdienst
-    let werk = Tonwerk()
+    let werk = Tonwerk(), wolke: Wolkendienst
     public private(set) var seite: Seite?
     private var plant: Task<Void, Never>?
     /// Hält das System davon ab, Leo ohne sichtbares Fenster einzuschläfern. Der Mac selbst darf schlafen.
@@ -35,6 +35,7 @@ public final class Leo {
         Abschrift.melde(h)
         verstand = Verstanddienst(h, ordner: ordner)
         tag = Tagdienst(h, ablage.ablage, kalender)
+        wolke = Wolkendienst(h, ablage)
         lage = Lagedienst(h)
         klang = Klangdienst(h)
 
@@ -68,9 +69,11 @@ public final class Leo {
     public func starte() {
         ohr.richte()
         planeBald()
+        wolke.starte()
     }
     /// Vor dem Beenden: Nichts Geschriebenes geht verloren, kein Hilfsprogramm bleibt übrig.
     public func beende() {
+        wolke.schliesse()
         ablage.ablage.sichere()
         verstand.schliesse()
     }

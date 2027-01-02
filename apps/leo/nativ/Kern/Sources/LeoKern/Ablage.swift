@@ -1,9 +1,11 @@
 import Foundation
 
 /// Die Listen von Leo als Dateien auf diesem Gerät, eine je Liste. Jeder Eintrag trägt `geaendert` (Millisekunden).
+/// Gelöschtes bleibt 90 Tage als Marke stehen, damit ein zweites Gerät es nicht zurückbringt. Derselbe Aufbau wie auf dem PC.
 public final class Ablage: @unchecked Sendable {
     public typealias Eintrag = [String: Wert]
 
+    public static let haltbar = 90 * 86_400_000.0
     private let ordner: URL?
     private let jetzt: @Sendable () -> Double
     private let sperre = NSRecursiveLock()
@@ -24,8 +26,8 @@ public final class Ablage: @unchecked Sendable {
             let name = f.deletingPathExtension().lastPathComponent
             guard Ablage.erlaubt(name) else { continue }
             if let d = try? Data(contentsOf: f), let w = try? Wert(json: d) {
-                // Frühere Fassungen ließen von Gelöschtem eine Marke stehen.
-                listen[name] = w.felder.compactMapValues { $0.istObjekt && $0["weg"].alsJa != true ? $0.felder : nil }
+                let grenze = jetzt() - Ablage.haltbar
+                listen[name] = w.felder.compactMapValues { $0.istObjekt && !($0["weg"].alsJa == true && ($0["geaendert"].alsZahl ?? 0) < grenze) ? $0.felder : nil }
             } else {
                 // Beschädigte Datei nicht überschreiben, sondern beiseitelegen.
                 try? FileManager.default.moveItem(at: f, to: ordner.appendingPathComponent("\(name).beschaedigt-\(Int(jetzt()))"))
@@ -40,9 +42,11 @@ public final class Ablage: @unchecked Sendable {
 
     public var namen: [String] { mit { listen.keys.sorted() } }
 
-    /// Alle Einträge einer Liste mit `id`.
+    private static func weg(_ e: Eintrag?) -> Bool { e?["weg"]?.alsJa == true }
+
+    /// Alle lebenden Einträge einer Liste mit `id`.
     public func lies(_ liste: String) -> [Wert] {
-        mit { (listen[liste] ?? [:]).sorted { $0.key < $1.key }.map { k, v in var e = v; e["id"] = .text(k); return .objekt(e) } }
+        mit { (listen[liste] ?? [:]).filter { !Ablage.weg($0.value) }.sorted { $0.key < $1.key }.map { k, v in var e = v; e["id"] = .text(k); return .objekt(e) } }
     }
 
     public func setze(_ liste: String, _ id: String, _ daten: Eintrag) throws {
@@ -61,7 +65,8 @@ public final class Ablage: @unchecked Sendable {
 
     public func loesche(_ liste: String, _ id: String) {
         let war: Bool = mit {
-            guard listen[liste]?.removeValue(forKey: id) != nil else { return false }
+            guard let alt = listen[liste]?[id], !Ablage.weg(alt) else { return false }
+            listen[liste]?[id] = ["weg": true, "geaendert": .zahl(max(jetzt(), (alt["geaendert"]?.alsZahl ?? 0) + 1))]
             merke(liste)
             return true
         }
@@ -82,8 +87,10 @@ public final class Ablage: @unchecked Sendable {
                     var e = v.felder
                     e["id"] = nil
                     let t = v["geaendert"].alsZahl ?? v["zeit"].alsZahl ?? jetzt()
-                    e["geaendert"] = .zahl(min(max(t, 1), jetzt()))
-                    if let a = listen[l]?[id]?["geaendert"]?.alsZahl, a >= min(max(t, 1), jetzt()) { continue }
+                    let alt = listen[l]?[id]
+                    // Wer eine Sicherung einspielt, will das Gelöschte wiederhaben. Es zählt dann als neu, sonst nähme es das andere Gerät gleich wieder weg.
+                    e["geaendert"] = .zahl(Ablage.weg(alt) ? max(jetzt(), (alt?["geaendert"]?.alsZahl ?? 0) + 1) : min(max(t, 1), jetzt()))
+                    if !Ablage.weg(alt), let a = alt?["geaendert"]?.alsZahl, a >= min(max(t, 1), jetzt()) { continue }
                     listen[l, default: [:]][id] = e
                     betroffen.insert(l)
                     n += 1
@@ -93,6 +100,66 @@ public final class Ablage: @unchecked Sendable {
         }
         for l in betroffen { beiAenderung?(l, true) }
         return (n, betroffen.count)
+    }
+
+    // MARK: Abgleich mit dem eigenen zweiten Gerät
+
+    /// Was nur für dieses Gerät gilt und darum nicht mitgeht: Kopplung und Protokoll, was gerade läuft, und was von selbst losgeht. Sonst täten es zwei Geräte doppelt.
+    public static let nurHier: Set<String> = ["kopplung", "fernauftraege", "ueberholt", "protokoll", "mitteilungen", "auftraege", "laeufe", "vorgaenge", "warteauf", "arbeitsstand", "routinen", "beobachtungen", "boersenalarme", "spaeher", "rat", "teststaende", "frueher", "postwachen", "arbeit"]
+    /// In den Einstellungen: Freigaben erteilt man jedem Gerät selbst, und Standort und Aussehen gehören zum Gerät.
+    public static let jeGeraet = ["freigaben", "stufe", "hier", "felderweg", "auftakt"]
+    private static func leer(_ w: Wert?) -> Bool { guard let w else { return true }; return w == .nichts || w.alsText == "" || (w.istObjekt && w.felder.isEmpty) || w == .liste([]) }
+
+    /// Die Einstellungen sind EIN Eintrag mit vielen Feldern. Beim ersten Mal gilt, was im Ordner schon steht, und das eigene füllt nur die Lücken: Ein frisch eingerichtetes Gerät soll nichts überschreiben.
+    private func einst(_ fremd: Eintrag, _ eigen: Eintrag, erstesMal: Bool, _ nun: Double) -> Eintrag {
+        var e = fremd
+        for k in Ablage.jeGeraet { e[k] = eigen[k] }
+        guard erstesMal else { return e }
+        for (k, v) in eigen where Ablage.leer(e[k]) { e[k] = v }
+        e["stand"] = .zahl(nun)
+        e["geaendert"] = .zahl(nun)
+        return e
+    }
+
+    /// Alles, was mitgeht, samt den Marken für Gelöschtes.
+    public func gesamt() -> Wert {
+        mit { .objekt(listen.filter { !Ablage.nurHier.contains($0.key) }.mapValues { .objekt($0.mapValues { .objekt($0) }) }) }
+    }
+
+    /// Nimmt auf, was auf dem anderen Gerät neuer ist. Haben beide seit `seit` denselben Eintrag geändert, gilt die jüngere Fassung, und die eigene ältere kommt in die Liste `ueberholt`, damit nichts verloren geht.
+    public func mische(_ fremd: Wert, seit: Double = 0) -> (neu: Int, doppelt: Int) {
+        var n = 0, doppelt = 0, betroffen: Set<String> = []
+        mit {
+            let nun = jetzt(), grenze = nun - Ablage.haltbar
+            for (l, w) in fremd.felder where Ablage.erlaubt(l) && !Ablage.nurHier.contains(l) {
+                for (id, v) in w.felder where v.istObjekt && !id.isEmpty && id.utf8.count <= 200 {
+                    // Eine vorgehende Uhr darf nicht auf Dauer gewinnen.
+                    let t = min(max(v["geaendert"].alsZahl ?? 1, 1), nun), alt = listen[l]?[id], a = alt?["geaendert"]?.alsZahl ?? 0
+                    let erstesMal = l == "einst" && seit == 0 && alt != nil
+                    guard t > a || erstesMal else { continue }
+                    var e = v.felder
+                    e["id"] = nil
+                    e["geaendert"] = .zahl(t)
+                    if l == "einst", let alt, !Ablage.weg(alt), !Ablage.weg(e) { e = einst(e, alt, erstesMal: erstesMal, nun) }
+                    if Ablage.weg(e), alt == nil || t < grenze { continue }
+                    if var gleich = alt { gleich["geaendert"] = .zahl(t); if gleich == e { continue } }
+                    if let alt, !Ablage.weg(alt), a > seit, seit > 0 || erstesMal {
+                        listen["ueberholt", default: [:]]["\(l)~\(id)".prefixUtf8(200)] = ["liste": .text(l), "von": .text(id), "alt": .objekt(alt), "zeit": .zahl(nun), "geaendert": .zahl(nun)]
+                        betroffen.insert("ueberholt")
+                        doppelt += 1
+                    }
+                    listen[l, default: [:]][id] = e
+                    betroffen.insert(l)
+                    n += 1
+                }
+            }
+            if let u = listen["ueberholt"], u.count > 60 {
+                for k in u.sorted(by: { ($0.value["zeit"]?.alsZahl ?? 0) > ($1.value["zeit"]?.alsZahl ?? 0) }).dropFirst(60).map(\.key) { listen["ueberholt"]?[k] = nil }
+            }
+            betroffen.forEach(merke)
+        }
+        for l in betroffen { beiAenderung?(l, true) }
+        return (n, doppelt)
     }
 
     // MARK: Schreiben
@@ -114,4 +181,8 @@ public final class Ablage: @unchecked Sendable {
             do { try d.write(to: ordner.appendingPathComponent("\(l).json"), options: .atomic) } catch { mit { _ = schmutzig.insert(l) } }
         }
     }
+}
+
+private extension String {
+    func prefixUtf8(_ n: Int) -> String { utf8.count <= n ? self : String(decoding: utf8.prefix(n), as: UTF8.self) }
 }
