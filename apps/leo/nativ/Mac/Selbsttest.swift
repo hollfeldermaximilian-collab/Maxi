@@ -152,7 +152,9 @@ enum Selbsttest {
             var ereignisse: [(String, Wert)] = []
             l.ion.huelle.hoere { ereignisse.append(($0, $1)) }
             func warte(_ sekunden: Double, _ bis: () -> Bool) async -> Bool {
-                for _ in 0..<Int(sekunden * 20) { if bis() { return true }; try? await Task.sleep(for: .milliseconds(50)) }
+                // Gezählt wird in Blicken, damit ein Ruckler keine Geduld kostet. Dauert aber schon die Frage Sekunden, ist irgendwann trotzdem Schluss.
+                let ab = Date()
+                for _ in 0..<Int(sekunden * 20) where -ab.timeIntervalSinceNow < sekunden * 3 { if bis() { return true }; try? await Task.sleep(for: .milliseconds(50)) }
                 return bis()
             }
             func js(_ t: String) async -> Any? { do { return try await s.fuehreAus(t) } catch { return "Fehler: \((error as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? error.localizedDescription)" } }
@@ -630,8 +632,9 @@ enum Selbsttest {
             f.rufe()
             _ = await warte(4) { f.klein.isVisible && f.klein.alphaValue > 0.98 && s.ansicht.window === f.klein }
             try? await Task.sleep(for: .seconds(2))
-            let sagt = f.besuchStand, ab = Date(), weg = await warte(14) { !f.klein.isVisible && !f.zuBesuch && s.ansicht.window === f.gross }
-            punkt("Gerufen, und niemand sagt etwas: Er geht von selbst", weg, (weg ? String(format: "nach %.1f s", 2 - ab.timeIntervalSinceNow) : "nach 16 s noch da: \(f.besuchStand)") + ", die Seite meldet: \(sagt)", streng: false)
+            // Liegt ein Knopf bereit, bleibt er 25 Sekunden statt 5. So ist es gedacht.
+            let sagt = f.besuchStand, ab = Date(), weg = await warte(sagt.contains("Knopf") ? 34 : 14) { !f.klein.isVisible && !f.zuBesuch && s.ansicht.window === f.gross }
+            punkt("Gerufen, und niemand sagt etwas: Er geht von selbst", weg, (weg ? String(format: "nach %.1f s", 2 - ab.timeIntervalSinceNow) : "noch da: \(f.besuchStand)") + ", die Seite meldet: \(sagt)")
             if !weg { _ = await js("await __ionHuelle.tu('fenster.lage',{z:'ruhe'})"); _ = await warte(14) { !f.zuBesuch } }
         }
         await besuch("Ganz verdeckt", zweimal: true) { f.gross.isVisible }
@@ -649,7 +652,11 @@ enum Selbsttest {
         punkt("Und es hat die Tastatur", vorn, vorn ? String(format: "nach %.1f s", -ab.timeIntervalSinceNow) : "nein, vorn ist \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nichts"), L.E.O. aktiv \(NSApp.isActive)", streng: false)
 
         f.gross.miniaturize(nil)
-        guard await warte(4, { f.gross.isMiniaturized && !f.gross.isKeyWindow }) else { f.zeige(.gross); return punkt("Im Dock abgelegt", true, "nicht geprüft, das Fenster ließ sich nicht ablegen") }
+        guard await warte(4, { f.gross.isMiniaturized && !f.gross.isKeyWindow }) else {
+            f.zeige(.gross)
+            _ = await warte(3) { f.gross.isKeyWindow && !f.gross.isMiniaturized }
+            return punkt("Im Dock abgelegt", true, "nicht geprüft, das Fenster ließ sich nicht ablegen")
+        }
         f.rufe()
         punkt("Im Dock abgelegt: Er kommt in die Ecke", await warte(4) { f.klein.isVisible && f.klein.alphaValue > 0.98 && s.ansicht.window === f.klein } && f.zuBesuch)
         // Mitten im Besuch holt jemand das große Fenster.
@@ -668,7 +675,7 @@ enum Selbsttest {
         b.lebenszeichen()
         // Die Seite zieht gerade erst um. Sichtbar muss sie dort werden, sonst malt sie nichts; einen Augenblick darf es dauern.
         let stand = await js("const t=__ionHuelle.tu,s=await t('start.stand'),a=performance.now();await t('start.spielt');while(document.hidden&&performance.now()-a<4000)await new Promise(r=>setTimeout(r,50));return [s.laeuft,s.an,document.hidden].join(' ')+' '+Math.round(performance.now()-a)+' ms'") as? String
-        punkt("Darin läuft die Seite", s.ansicht.window != nil && s.ansicht.window === alle.first && stand?.hasPrefix("true true false") == true, stand)
+        punkt("Darin läuft die Seite", s.ansicht.window != nil && s.ansicht.window === alle.first && stand?.hasPrefix("true true false") == true, (stand ?? "") + (b.laeuft ? "" : ", beendet von \(b.beendet)"))
         let ab = Date()
         _ = await js("await __ionHuelle.tu('start.fertig')")
         let weg = await warte(6) { !alle.contains { $0.isVisible } }
@@ -698,7 +705,8 @@ enum Selbsttest {
         func bilder() -> [Bild] { NSScreen.screens.map { ($0, NSWorkspace.shared.desktopImageURL(for: $0), NSWorkspace.shared.desktopImageOptions(for: $0) ?? [:]) } }
         func dateien() -> [String] { bilder().map { $0.datei?.standardizedFileURL.path(percentEncoded: false) ?? "keins" } }
         func masse() -> String { bilder().map { "\($0.wie[.imageScaling] ?? "–")/\($0.wie[.allowClipping] ?? "–")" }.joined(separator: " ") }
-        let eigene = bilder()
+        let frage = Date(), eigene = bilder()
+        punkt("Nach dem Bild des Schreibtischs gefragt", true, String(format: "Antwort nach %.1f s", -frage.timeIntervalSinceNow))
         if fotos, let hell = helligkeitsprobe() {
             for b in eigene { try? NSWorkspace.shared.setDesktopImageURL(hell, for: b.schirm, options: [.imageScaling: NSNumber(value: NSImageScaling.scaleProportionallyUpOrDown.rawValue), .allowClipping: NSNumber(value: true)]) }
             _ = await warte(5) { dateien().allSatisfy { $0.hasSuffix("schreibtisch-probe.png") } }

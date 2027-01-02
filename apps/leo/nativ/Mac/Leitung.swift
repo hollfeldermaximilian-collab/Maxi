@@ -93,7 +93,11 @@ final class Leitung: NSObject, NSApplicationDelegate {
         ion.huelle.melde("taste.sprich")
     }
 
-    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { fenster?.zeige(.gross); return false }
+    /// Startet der Mac, öffnen ihn manchmal zwei zugleich: der Autostart und „Fenster wieder öffnen“. Das zweite Mal darf das Startbild nicht abbrechen, es führt ohnehin ins große Fenster.
+    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if fenster?.startet == false { fenster.zeige(.gross) }
+        return false
+    }
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }
     func applicationSupportsSecureRestorableState(_ a: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ n: Notification) { hintergrund?.beende(); ion?.beende() }

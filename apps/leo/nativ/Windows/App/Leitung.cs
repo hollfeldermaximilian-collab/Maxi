@@ -172,8 +172,8 @@ internal sealed class Leitung : ApplicationContext
 
     /// <summary>Tastenkürzel und Infobereich: Leo zeigen und hinhören.</summary>
     public void Sprich() { Fenster?.Rufe(); Huelle.Melde("taste.sprich"); }
-    /// <summary>Ein zweiter Start oder ein Klick auf eine Mitteilung.</summary>
-    public void Zeige() => Fenster?.Zeige(Leo.Fenster.Gestalt.Gross);
+    /// <summary>Ein zweiter Start oder ein Klick auf eine Mitteilung. Fährt der PC gerade hoch, öffnen ihn manchmal zwei zugleich: Das darf das Startbild nicht abbrechen, es führt ohnehin ins große Fenster.</summary>
+    public void Zeige() { if (Fenster is { Startet: false } f) f.Zeige(Leo.Fenster.Gestalt.Gross); }
 
     /// <summary>Aus dem Infobereich.</summary>
     public async void SchalteHintergrund() { try { await Hintergrund.Stelle(!Hintergrund.An); } catch (LeoFehler e) { Dialoge.Hinweis("Hintergrund", e.Satz); } }

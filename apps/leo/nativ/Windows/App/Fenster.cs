@@ -118,6 +118,7 @@ internal sealed class Fenster : IDisposable
     private readonly Seite seite;
     /// <summary>Solange der PC startet, läuft die Seite dort. Danach gehört sie diesen Fenstern.</summary>
     private Startbild? start;
+    public bool Startet => start is not null;
     private readonly System.Windows.Forms.Timer uhr = new() { Interval = 500 }, gleiten = new() { Interval = 15 };
     private readonly EventHandler schirme;
     public Kleinfenster Klein { get; } = new();

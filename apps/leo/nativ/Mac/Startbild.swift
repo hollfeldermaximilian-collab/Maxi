@@ -12,6 +12,8 @@ final class Startbild {
     /// Vorgabe: ja. Es kommt nur, wenn Leo mit dem Mac startet, nie beim Öffnen von Hand.
     static var an: Bool { Merker.text(merker) != "aus" }
     private(set) var laeuft = false
+    /// Welche Stelle es zuletzt beendet hat. Für den Selbsttest.
+    private(set) var beendet = ""
     /// Gibt die Seite an das große Fenster weiter oder versteckt sie.
     var uebergib: (Fenster.Form) -> Void = { _ in }
     weak var hintergrund: Hintergrund?
@@ -131,12 +133,13 @@ final class Startbild {
 
     /// Gleitet weg. Solange die Seite umzieht, steht ihr letztes Bild an ihrer Stelle.
     /// - Parameter sofort: ohne auf das letzte Bild zu warten, weil die Seite gleich woanders gebraucht wird
-    func schluss(_ f: Fenster.Form, sofort: Bool = false) {
+    func schluss(_ f: Fenster.Form, sofort: Bool = false, _ wer: String = #fileID, _ zeile: Int = #line) {
         guard laeuft else {
             if abgang != nil { abgang?.form = f; if sofort { gleite(nil) } }
             return
         }
         laeuft = false
+        beendet = "\(wer):\(zeile)"
         takt?.invalidate()
         takt = nil
         if let t = tasten { NSEvent.removeMonitor(t) }

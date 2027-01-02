@@ -11,7 +11,7 @@ final class Tischbild {
     private static let merker = "tischbild"
     static let dunkel = Dateien.eigene.appending(path: "Schreibtisch-dunkel.png", directoryHint: .notDirectory)
     private var tausch = Merker.text(Tischbild.merker).flatMap { try? JSONDecoder().decode(Bildtausch.self, from: Data($0.utf8)) } ?? Bildtausch()
-    private var laeuft = false, horcht: NSObjectProtocol?, blick: Task<Void, Never>?
+    private var laeuft = false, zaeh = false, horcht: NSObjectProtocol?, blick: Task<Void, Never>?
 
     /// Der Hintergrund steht, jetzt darf es darunter dunkel werden.
     func verdunkle() {
@@ -29,9 +29,12 @@ final class Tischbild {
     }
 
     private func lege(neu: Bool) {
-        guard Self.male() else { return }
+        guard !zaeh, Self.male() else { return }
         for s in NSScreen.screens {
-            guard let da = Self.lage(s), tausch.tausche(Self.kennung(s), da: da, dunkel: Self.pfad(Self.dunkel), neu: neu, heim: NSHomeDirectory()) else { continue }
+            let ab = Date(), lage = Self.lage(s)
+            // Auf manchem Mac antwortet macOS darauf erst nach Sekunden, und so lange steht alles still. Dann bleibt die Menüleiste hell, und gefragt wird in diesem Lauf nicht mehr.
+            guard -ab.timeIntervalSinceNow < 1 else { zaeh = true; return }
+            guard let da = lage, tausch.tausche(Self.kennung(s), da: da, dunkel: Self.pfad(Self.dunkel), neu: neu, heim: NSHomeDirectory()) else { continue }
             guard merke() else { return }
             do { try NSWorkspace.shared.setDesktopImageURL(Self.dunkel, for: s, options: [.imageScaling: NSNumber(value: NSImageScaling.scaleProportionallyUpOrDown.rawValue), .allowClipping: NSNumber(value: true)]) } catch { continue }
         }
@@ -72,12 +75,14 @@ final class Tischbild {
 
     /// Liegt auf diesem Bildschirm gerade das dunkle Bild? Auch wenn macOS es unter anderem Namen zu sich kopiert hat: Niemals darf es als Bild des Nutzers gelten.
     static func liegt(_ s: NSScreen) -> Bool {
-        guard let p = NSWorkspace.shared.desktopImageURL(for: s).map(pfad) else { return false }
-        return p == pfad(dunkel) || Bildtausch.geeignet(p, heim: NSHomeDirectory()) && FileManager.default.contentsEqual(atPath: p, andPath: pfad(dunkel))
+        NSWorkspace.shared.desktopImageURL(for: s).map { istDunkel(pfad($0)) } ?? false
+    }
+    private static func istDunkel(_ p: String) -> Bool {
+        p == pfad(dunkel) || Bildtausch.geeignet(p, heim: NSHomeDirectory()) && FileManager.default.contentsEqual(atPath: p, andPath: pfad(dunkel))
     }
     /// Was der Nutzer auf diesem Bildschirm liegen hat, `nil`, wenn es sich nicht lesen oder später nicht genau so zurücklegen lässt.
     static func lage(_ s: NSScreen) -> Bildtausch.Lage? {
-        guard !liegt(s), let u = NSWorkspace.shared.desktopImageURL(for: s), u.isFileURL, Bildtausch.geeignet(pfad(u), heim: NSHomeDirectory()), FileManager.default.isReadableFile(atPath: pfad(u)) else { return nil }
+        guard let u = NSWorkspace.shared.desktopImageURL(for: s), u.isFileURL, !istDunkel(pfad(u)), Bildtausch.geeignet(pfad(u), heim: NSHomeDirectory()), FileManager.default.isReadableFile(atPath: pfad(u)) else { return nil }
         let o = NSWorkspace.shared.desktopImageOptions(for: s) ?? [:], f = (o[.fillColor] as? NSColor)?.usingColorSpace(.sRGB)
         return Bildtausch.Lage(bild: pfad(u), mass: (o[.imageScaling] as? NSNumber)?.intValue, beschnitten: (o[.allowClipping] as? NSNumber)?.boolValue, farbe: f.map { [Double($0.redComponent), Double($0.greenComponent), Double($0.blueComponent), Double($0.alphaComponent)] })
     }
