@@ -45,7 +45,8 @@ public final class Wolkendienst {
     private func stand() -> Wert {
         guard let w = wolke else { return ["an": .ja(false), "fehler": .text(fehler)] }
         let andere: [Wert] = (lauf?.andere ?? []).map { ["name": .text($0.name), "stand": .zahl($0.stand)] }
-        return ["an": .ja(true), "ort": .text(Wolkendienst.ort(w.ordner)), "andere": .liste(andere), "zuletzt": .zahl(zuletzt), "wartet": .zahl(Double(lauf?.wartet ?? 0)), "fremd": .zahl(Double(lauf?.fremd ?? 0)), "fehler": .text(fehler)]
+        let wartet = Double(lauf?.wartet ?? 0), fremd = Double(lauf?.fremd ?? 0), ort = Wolkendienst.ort(w.ordner)
+        return ["an": .ja(true), "ort": .text(ort), "andere": .liste(andere), "zuletzt": .zahl(zuletzt), "wartet": .zahl(wartet), "fremd": .zahl(fremd), "fehler": .text(fehler)]
     }
     /// „iCloud Drive“ statt eines Pfades: Der verriete der Seite den Namen des Nutzers.
     public nonisolated static func ort(_ u: URL) -> String {
@@ -77,7 +78,7 @@ public final class Wolkendienst {
         guard let k = await Task.detached(operation: { [wort] in Wolkenschloss.schluessel(wort) }).value else { throw LeoFehler("kennwort", "Das Kennwort ist zu kurz.") }
         // Geprüft wird, bevor etwas gilt. Liegen die Dateien noch nicht auf dem Gerät, zeigt es der erste Abgleich.
         if !neu {
-            let lesbar = await Task.detached { da.filter(Wolkendienst.liegtHier).compactMap { u in (try? Data(contentsOf: u)).map { Wolkenschloss.auf(k, $0, u.lastPathComponent) != nil } } }.value
+            let lesbar = await Task.detached { da.filter { Wolkendienst.liegtHier($0) }.compactMap { u in (try? Data(contentsOf: u)).map { Wolkenschloss.auf(k, $0, u.lastPathComponent) != nil } } }.value
             if !lesbar.isEmpty, !lesbar.contains(true) { throw LeoFehler("kennwort", "Dieses Kennwort öffnet das Gedächtnis dort nicht.") }
         }
         try Schluesselbund.setze("wolke", Data(wort.utf8))
@@ -110,7 +111,7 @@ public final class Wolkendienst {
             if FileManager.default.fileExists(atPath: u.path) { try FileManager.default.trashItem(at: u, resultingItemURL: nil) }
         }
         try Schluesselbund.setze("wolke", nil)
-        for k in ["wolke.ordner", "wolke.abdruck", "wolke.zeit"] { Merker.setze(k, nil) }
+        for k in ["wolke.ordner", "wolke.fuer", "wolke.abdruck", "wolke.zeit", "wolke.zuletzt"] { Merker.setze(k, nil) }
         (wolke, lauf, fehler, zuletzt) = (nil, nil, "", 0)
     }
     private func kennung() -> String {
@@ -122,10 +123,11 @@ public final class Wolkendienst {
 
     // MARK: Takt
 
-    private func richte(_ ordner: URL, _ k: SymmetricKey) {
+    private func richte(_ ordner: URL, _ k: Data) {
         let alt = Merker.text("wolke.fuer") == ordner.path, zettel = Wolke.Merkzettel(abdruck: alt ? Merker.text("wolke.abdruck") ?? "" : "", zeit: alt ? Merker.zahl("wolke.zeit") ?? 0 : 0)
         Merker.setze("wolke.fuer", ordner.path)
-        wolke = Wolke(ordner: ordner, kennung: kennung(), geraet: "Mac", ablage: ablage, zettel: zettel, zu: { Wolkenschloss.zu(k, $0, $1) }, auf: { Wolkenschloss.auf(k, $0, $1) }, geladen: Wolkendienst.liegtHier)
+        zuletzt = alt ? Merker.zahl("wolke.zuletzt") ?? 0 : 0
+        wolke = Wolke(ordner: ordner, kennung: kennung(), geraet: "Mac", ablage: ablage, zettel: zettel, zu: { Wolkenschloss.zu(k, $0, $1) }, auf: { Wolkenschloss.auf(k, $0, $1) }, geladen: { Wolkendienst.liegtHier($0) })
         uhr?.cancel()
         uhr = Task { [weak self] in
             while !Task.isCancelled {
@@ -157,6 +159,7 @@ public final class Wolkendienst {
         case .success(let l):
             (lauf, fehler, zuletzt) = (l, "", Zeit.ms())
             if l.geschrieben { geschrieben = Date() }
+            Merker.setze("wolke.zuletzt", zuletzt)
             Merker.setze("wolke.abdruck", w.zettel.abdruck)
             Merker.setze("wolke.zeit", w.zettel.zeit)
             if l.neu > 0 || l.doppelt > 0 || vorher["andere"].elemente.count != l.andere.count || vorher["fehler"].alsText != "" || Int(vorher["fremd"].alsZahl ?? 0) != l.fremd { h.melde("wolke.neu", stand()) }
@@ -176,22 +179,22 @@ public final class Wolkendienst {
 
 /// AES-256-GCM, gebunden an den Dateinamen; der Schlüssel kommt mit PBKDF2 aus dem Kennwort. Auf dem PC dasselbe in `Wolke.cs`.
 public enum Wolkenschloss {
-    public static let salz = "L.E.O. Gedaechtnis 1", runden: UInt32 = 600_000
+    public nonisolated static let salz = "L.E.O. Gedaechtnis 1", runden: UInt32 = 600_000
 
-    public static func schluessel(_ wort: String) -> SymmetricKey? {
+    public nonisolated static func schluessel(_ wort: String) -> Data? {
         let w = Wolke.sauber(wort).map { CChar(bitPattern: $0) }, s = [UInt8](salz.utf8)
         guard w.count >= 16 else { return nil }
         var aus = [UInt8](repeating: 0, count: 32)
-        return CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2), w, w.count, s, s.count, CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), runden, &aus, aus.count) == kCCSuccess ? SymmetricKey(data: aus) : nil
+        return CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2), w, w.count, s, s.count, CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), runden, &aus, aus.count) == kCCSuccess ? Data(aus) : nil
     }
-    private static func bindung(_ name: String) -> Data { Data("leo-wolke-1|\(name)".utf8) }
-    public static func zu(_ k: SymmetricKey, _ daten: Data, _ name: String) -> Data? { zu(k, daten, name, AES.GCM.Nonce()) }
-    public static func zu(_ k: SymmetricKey, _ daten: Data, _ name: String, _ n: AES.GCM.Nonce) -> Data? {
-        guard let s = try? AES.GCM.seal(daten, using: k, nonce: n, authenticating: bindung(name)) else { return nil }
+    private nonisolated static func bindung(_ name: String) -> Data { Data("leo-wolke-1|\(name)".utf8) }
+    public nonisolated static func zu(_ k: Data, _ daten: Data, _ name: String) -> Data? {
+        let n = AES.GCM.Nonce()
+        guard let s = try? AES.GCM.seal(daten, using: SymmetricKey(data: k), nonce: n, authenticating: bindung(name)) else { return nil }
         return Wert.objekt(["v": 1, "n": .text(Data(n).base64EncodedString()), "c": .text((s.ciphertext + s.tag).base64EncodedString())]).daten(geordnet: true)
     }
-    public static func auf(_ k: SymmetricKey, _ datei: Data, _ name: String) -> Data? {
+    public nonisolated static func auf(_ k: Data, _ datei: Data, _ name: String) -> Data? {
         guard let w = try? Wert(json: datei), w["v"].alsZahl == 1, let n = w["n"].alsText.flatMap({ Data(base64Encoded: $0) }), n.count == 12, let c = w["c"].alsText.flatMap({ Data(base64Encoded: $0) }), c.count >= 16, let s = try? AES.GCM.SealedBox(combined: n + c) else { return nil }
-        return try? AES.GCM.open(s, using: k, authenticating: bindung(name))
+        return try? AES.GCM.open(s, using: SymmetricKey(data: k), authenticating: bindung(name))
     }
 }

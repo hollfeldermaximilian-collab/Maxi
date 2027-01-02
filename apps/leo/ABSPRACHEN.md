@@ -181,6 +181,13 @@ Vorgabe in den Apps ist `bereit`, auf der Webseite erst nach einmaligem Einschal
 - `letzteUnterbrechung`: was zuletzt nicht mehr gesagt wurde.
 - Läuft `telefonat`, geht Gehörtes an `telefonat.gehoert(text,unterbrechung)` statt an `frage`. `unterbrechung` ist `{gehoert, rest}`, wenn die Gegenseite L.E.O. ins Wort fiel.
 
+## Gemeinsames Gedächtnis (66-wolke, Wolkendienst, Kern `Wolke` und `Ablage.mische`)
+
+- Jedes Gerät schreibt nur seine eigene Datei `gedaechtnis-<kennung>.leo` im Ordner „L.E.O. Gedächtnis“ und liest die der anderen. Inhalt: AES-256-GCM, Schlüssel aus dem Kennwort (PBKDF2, 600 000 Runden), der Dateiname ist mitgeschützt. Mac und PC haben denselben Prüfsatz.
+- Je Eintrag gilt die jüngere Fassung. Haben beide denselben Eintrag geändert, liegt die ältere in `ueberholt`.
+- Listen, die nur ein Gerät angehen, stehen in `Ablage.nurHier` (Mac) und `Ablage.NurHier` (PC), beide gleich halten. Alles, was von selbst losgeht oder gerade läuft, gehört dorthin, sonst tun es zwei Geräte doppelt.
+- Abgleich: beim Start, jede Minute und 20 s nach der letzten eigenen Änderung, höchstens einmal je Minute. Ereignis `wolke.neu` mit dem Stand.
+
 ## Simulation und Wirklichkeit (00-simulation)
 
 - Solange `TROCKEN.gilt()` wahr ist, geschieht nichts. Gesperrt wird an den Stellen, durch die jede Wirkung nach draußen muss: `liste()`, `leg()`, `huelle.tu`, `dienst()`, `freigabe()`, `loeschJa()`, `legeDatei()`. Eine Regel im Auftrag an das Modell ist nur die Zugabe.
@@ -363,6 +370,10 @@ Die App legt vor der Seite `self.__ionHuelle = {art, kann:[…], tu(name,args)}`
 | ablage.alles, ablage.lies | `{liste?}` | Listen des Geräts |
 | ablage.setze, ablage.loesche | `{liste, id, daten?}` | Eintrag schreiben, Eintrag löschen |
 | ablage.uebernimm | `{daten}` | gesicherte Daten der Webseite übernehmen |
+| wolke.stand, .jetzt | | `{an, ort, andere:[{name,stand}], zuletzt, wartet, fremd, fehler}`; `ort` ist ein Name („iCloud Drive“), nie ein Pfad |
+| wolke.waehlen | | Ordnerauswahl und Kennwort in Fenstern des Systems, danach wie `wolke.stand`; `kennwort` als Fehler, wenn es nicht passt |
+| wolke.kennwort | | zeigt das Kennwort in einem Fenster des Systems, liefert es nie |
+| wolke.aus | `{loeschen}` | hört auf; `loeschen` legt die eigene Datei im Cloud-Ordner in den Papierkorb |
 | datei.sichern | `{name, text}` | Datei über den Sichern-Dialog ablegen |
 | datei.drucken | `{name, daten}` in Base64 | `{name,stand:"offen"}`: öffnet den Druckdialog des Systems mit Vorschau, druckt nie von selbst. PDF, Bilder, Text; anderes `nicht_erlaubt` |
 | ordner.wache | `{orte:[…]}`, die ganze Liste, höchstens 6 | `{orte:[{ort,name,laufend}]}`, `laufend`: halbe Downloads. Danach Ereignis `ordner.neu` `{ort,name,zahl,dateien:[{name,groesse}]}`, erst wenn eine Datei fertig ist; nur Namen und Größe, keine Unterordner |

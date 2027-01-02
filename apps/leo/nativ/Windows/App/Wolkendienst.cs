@@ -89,7 +89,7 @@ internal sealed class Wolkendienst : IDisposable
         if (loeschen && wolke is { } w && Path.Combine(w.Ordner, w.Eigene) is var pfad && File.Exists(pfad))
             Dateidienst.InDenPapierkorb(pfad);
         Schluesselbund.Setze("wolke", null);
-        foreach (var k in (string[])["wolke.ordner", "wolke.abdruck", "wolke.zeit"]) Orte.Merker.Setze(k, Wert.Nichts);
+        foreach (var k in (string[])["wolke.ordner", "wolke.fuer", "wolke.abdruck", "wolke.zeit", "wolke.zuletzt"]) Orte.Merker.Setze(k, Wert.Nichts);
         (wolke, lauf, fehler, zuletzt) = (null, null, "", 0);
     }
     private static string Kennung()
@@ -103,7 +103,9 @@ internal sealed class Wolkendienst : IDisposable
     private void Richte(string ordner, Wolkenschloss schloss)
     {
         var m = Orte.Merker;
-        var zettel = m.Text("wolke.fuer") == ordner ? new Wolke.Merkzettel(m.Text("wolke.abdruck") ?? "", m.Zahl("wolke.zeit") ?? 0) : null;
+        var alt = m.Text("wolke.fuer") == ordner;
+        zuletzt = alt ? m.Zahl("wolke.zuletzt") ?? 0 : 0;
+        var zettel = alt ? new Wolke.Merkzettel(m.Text("wolke.abdruck") ?? "", m.Zahl("wolke.zeit") ?? 0) : null;
         m.Setze("wolke.fuer", ordner);
         wolke = new(ordner, Kennung(), "PC", ablage, schloss, zettel);
         takt.Start();
@@ -127,6 +129,7 @@ internal sealed class Wolkendienst : IDisposable
         {
             (lauf, zuletzt) = (l, Zeit.Ms());
             if (l.Geschrieben) geschrieben = DateTime.UtcNow;
+            Orte.Merker.Setze("wolke.zuletzt", zuletzt);
             Orte.Merker.Setze("wolke.abdruck", w.Zettel.Abdruck);
             Orte.Merker.Setze("wolke.zeit", w.Zettel.Zeit);
             melden |= l.Neu > 0 || l.Doppelt > 0 || vorher?.Geraete.Count != l.Geraete.Count || vorher?.Fremd != l.Fremd;
