@@ -119,6 +119,7 @@ internal sealed class Hintergrund : IDisposable
         private CoreWebView2Environment? umgebung;
         private Wandmaus? maus;
         private DateTime symbolZeit;
+        private Ausweichlage liegt = new();
         private Traeger? traeger;
         private List<Bildflaeche> schirme = [];
         private bool dabei, nochmal, neu, zu, gesperrt, dunkel;
@@ -258,11 +259,10 @@ internal sealed class Hintergrund : IDisposable
             var b = tafeln.Where(t => t.Regel.Sichtbar).Aggregate(Bedarf.Nichts, (b, t) => b.Und(t.Will));
             maus?.Stelle(b.Maus);
             chef.Bedarfe(b);
-            // Die Anzeigen weichen den Symbolen aus. Die wandern selten, darum genügt ein Blick ab und zu.
-            if (b == Bedarf.Nichts || DateTime.UtcNow - symbolZeit < TimeSpan.FromSeconds(12)) return;
+            // Die Anzeigen weichen den Symbolen aus. Die wandern selten, darum genügt ein Blick ab und zu. Hat sich etwas geändert, folgt gleich ein zweiter: Erst wenn er dasselbe zeigt, rücken die Anzeigen.
+            if (b == Bedarf.Nichts || DateTime.UtcNow - symbolZeit < TimeSpan.FromSeconds(liegt.Unsicher ? 1.5 : 12)) return;
             symbolZeit = DateTime.UtcNow;
-            var symbole = Wandmaus.Symbole();
-            foreach (var t in tafeln) t.Weiche(symbole);
+            if (liegt.Sieh(Wandmaus.Symbole()) is { } symbole) foreach (var t in tafeln) t.Weiche(symbole);
         }
         /// <summary>Alle Fenster, die etwas verdecken können. Überlagerungen, durch die man klickt, und Werkzeugfenster zählen nicht.</summary>
         private static List<Feld> Davor()
@@ -276,7 +276,7 @@ internal sealed class Hintergrund : IDisposable
             return l;
         }
 
-        private void Leere() { haengt = 0; foreach (var t in tafeln) t.Schliesse(); tafeln.Clear(); maus?.Stelle(false); chef.Bedarfe(Bedarf.Nichts); symbolZeit = default; }
+        private void Leere() { haengt = 0; foreach (var t in tafeln) t.Schliesse(); tafeln.Clear(); maus?.Stelle(false); chef.Bedarfe(Bedarf.Nichts); symbolZeit = default; liegt = new(); }
         /// <summary>Schließt alles und lässt den Schreibtisch sein eigenes Bild neu zeichnen.</summary>
         private void Raeume()
         {

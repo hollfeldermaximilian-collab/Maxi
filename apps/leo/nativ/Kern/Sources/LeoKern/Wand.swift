@@ -79,6 +79,26 @@ public enum Wand {
     }
 }
 
+/// Ruhe beim Ausweichen. Widgets blenden auf und ab, und beim Wechsel des Space nennt das System für einen Augenblick nur die Hälfte. Die Anzeigen rücken darum erst, wenn zwei Blicke nacheinander dasselbe zeigen; nur der allererste gilt sofort.
+public struct Ausweichlage: Sendable {
+    private var gilt: [CGRect]?, vermutet: [CGRect]?
+    public init() {}
+    /// Es hat sich etwas geändert, aber erst einmal gesehen. Dann lohnt ein zweiter Blick bald.
+    public var unsicher: Bool { vermutet != nil }
+    /// - Returns: die neue Lage, `nil`, wenn alles bleibt, wo es ist
+    public mutating func sieh(_ alle: [CGRect]) -> [CGRect]? {
+        let neu = alle.sorted { ($0.minX, $0.minY, $0.width, $0.height) < ($1.minX, $1.minY, $1.width, $1.height) }
+        if let g = gilt, Self.gleich(g, neu) { vermutet = nil; return nil }
+        guard gilt == nil || vermutet.map({ Self.gleich($0, neu) }) == true else { vermutet = neu; return nil }
+        (gilt, vermutet) = (neu, nil)
+        return neu
+    }
+    /// Ein paar Punkte zählen nicht: Unter der Maus wird ein Widget ein wenig größer.
+    private static func gleich(_ a: [CGRect], _ b: [CGRect]) -> Bool {
+        a.count == b.count && a.allSatisfy { x in b.contains { abs($0.minX - x.minX) <= 6 && abs($0.minY - x.minY) <= 6 && abs($0.maxX - x.maxX) <= 6 && abs($0.maxY - x.maxY) <= 6 } }
+    }
+}
+
 /// Wann ein Hintergrundfenster ruht. Verdecken gilt erst nach einer knappen Sekunde, damit ein Wechsel zwischen zwei Fenstern nichts anhält; frei gilt sofort.
 public struct Wandruhe: Sendable {
     public static let bedenkzeit = 0.8

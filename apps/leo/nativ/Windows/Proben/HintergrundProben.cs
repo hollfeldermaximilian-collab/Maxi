@@ -48,6 +48,30 @@ public sealed class HintergrundProben
     }
 
     [Fact]
+    public void AnzeigenRueckenErstNachZweiGleichenBlicken()
+    {
+        Feld papierkorb = new(10, 10, 100, 125), ordner = new(10, 140, 100, 125);
+        var l = new Ausweichlage();
+        Assert.Equal([papierkorb, ordner], l.Sieh([ordner, papierkorb])!);
+        Assert.Null(l.Sieh([papierkorb, ordner]));
+        // Der Explorer antwortet einmal nicht: Nichts rückt.
+        Assert.Null(l.Sieh([]));
+        Assert.True(l.Unsicher);
+        Assert.Null(l.Sieh([papierkorb, ordner]));
+        Assert.False(l.Unsicher);
+        // Zweimal verschiedenes zählt auch nicht, zweimal dasselbe schon.
+        Assert.Null(l.Sieh([]));
+        Assert.Null(l.Sieh([ordner]));
+        Assert.Equal([ordner], l.Sieh([ordner])!);
+        Assert.Null(l.Sieh([ordner with { X = 13 }]));
+        Assert.False(l.Unsicher);
+        // Ein leerer Schreibtisch ist auch eine Lage.
+        var leer = new Ausweichlage();
+        Assert.Empty(leer.Sieh([])!);
+        Assert.Null(leer.Sieh([]));
+    }
+
+    [Fact]
     public void NurEinKlickAufFreiemSchreibtischZaehlt()
     {
         var k = new Wandklick();

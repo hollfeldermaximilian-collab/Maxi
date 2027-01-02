@@ -46,6 +46,60 @@ final class WandTests: XCTestCase {
         XCTAssertEqual(Wand.liegt([w, s.ganz, CGRect(x: 0, y: 0, width: 5, height: 5), CGRect(x: 3000, y: 0, width: 170, height: 170)], auf: s), [w])
     }
 
+    func testAnzeigenRueckenErstNachZweiGleichenBlicken() {
+        let uhr = CGRect(x: 20, y: 40, width: 170, height: 170), wetter = CGRect(x: 20, y: 230, width: 360, height: 170)
+        var l = Ausweichlage()
+        XCTAssertEqual(l.sieh([wetter, uhr])?.count, 2)
+        XCTAssertNil(l.sieh([uhr, wetter]))
+        // Einmal fehlt eines, weil es gerade blendet: Nichts rückt.
+        XCTAssertNil(l.sieh([uhr]))
+        XCTAssertTrue(l.unsicher)
+        XCTAssertNil(l.sieh([uhr, wetter]))
+        XCTAssertFalse(l.unsicher)
+        // Zweimal verschiedenes zählt auch nicht, zweimal dasselbe schon.
+        XCTAssertNil(l.sieh([]))
+        XCTAssertNil(l.sieh([uhr]))
+        XCTAssertEqual(l.sieh([uhr]), [uhr])
+        XCTAssertFalse(l.unsicher)
+        // Unter der Maus wird es ein wenig größer, verschoben wird es nicht.
+        XCTAssertNil(l.sieh([uhr.insetBy(dx: -4, dy: -4)]))
+        XCTAssertFalse(l.unsicher)
+        XCTAssertNil(l.sieh([uhr.offsetBy(dx: 60, dy: 0)]))
+        XCTAssertEqual(l.sieh([uhr.offsetBy(dx: 60, dy: 0)])?.first?.minX, 80)
+        // Ein leerer Schreibtisch ist auch eine Lage.
+        var leer = Ausweichlage()
+        XCTAssertEqual(leer.sieh([]), [])
+        XCTAssertNil(leer.sieh([]))
+    }
+
+    func testDasBildDesNutzersGehtNieVerloren() throws {
+        let heim = "/Users/probe", dunkel = heim + "/Library/Application Support/Leo/dunkel.png"
+        let see = Bildtausch.Lage(bild: heim + "/Pictures/See.heic", mass: 3, beschnitten: true, farbe: [0, 0.1, 0.2, 1]), wald = Bildtausch.Lage(bild: "/Library/Desktop Pictures/Wald.jpg")
+        var t = Bildtausch()
+        XCTAssertFalse(t.gebraucht)
+        XCTAssertTrue(t.tausche("A", da: see, dunkel: dunkel, neu: true, heim: heim))
+        // Das eigene dunkle Bild wird nie gemerkt, auch nicht nach einem Absturz und neuem Start.
+        t = try JSONDecoder().decode(Bildtausch.self, from: JSONEncoder().encode(t))
+        XCTAssertFalse(t.tausche("A", da: .init(bild: dunkel), dunkel: dunkel, neu: true, heim: heim))
+        XCTAssertEqual(t.zurueck("A", da: dunkel, dunkel: dunkel), see)
+        // Ein anderer Space: dasselbe Bild darf, ein anderes bleibt liegen.
+        XCTAssertTrue(t.tausche("A", da: see, dunkel: dunkel, neu: false, heim: heim))
+        XCTAssertFalse(t.tausche("A", da: wald, dunkel: dunkel, neu: false, heim: heim))
+        XCTAssertEqual(t.zurueck("A", da: dunkel, dunkel: dunkel), see)
+        // Hat der Nutzer selbst etwas anderes gewählt, bleibt das, und beim nächsten Mal gilt es.
+        XCTAssertNil(t.zurueck("A", da: wald.bild, dunkel: dunkel))
+        XCTAssertTrue(t.tausche("A", da: wald, dunkel: dunkel, neu: true, heim: heim))
+        XCTAssertEqual(t.zurueck("A", da: dunkel, dunkel: dunkel), wald)
+        XCTAssertNil(t.zurueck("B", da: dunkel, dunkel: dunkel))
+        XCTAssertTrue(t.gebraucht)
+    }
+
+    func testWasSichNichtZuruecklegenLaesstBleibtLiegen() {
+        let heim = "/Users/probe"
+        for p in ["/System/Library/CoreServices/DefaultDesktop.heic", heim + "/Downloads/a.png", heim + "/Desktop/a.jpg", "/Volumes/Stick/a.png", heim + "/Pictures", heim + "/Movies/a.mov", ""] { XCTAssertFalse(Bildtausch.geeignet(p, heim: heim), p) }
+        for p in [heim + "/Pictures/a.PNG", "/System/Library/Desktop Pictures/Sonoma.heic", heim + "/Downloadsliste/a.jpg"] { XCTAssertTrue(Bildtausch.geeignet(p, heim: heim), p) }
+    }
+
     func testRuhe() {
         var r = Wandruhe()
         let t = Date(timeIntervalSince1970: 1_800_000_000)

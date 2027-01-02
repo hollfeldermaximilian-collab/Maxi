@@ -117,7 +117,7 @@ final class Menueleiste: NSObject, NSMenuDelegate {
         m.addItem(ecken)
         m.addItem(.separator())
         if !ion.ohr.erlaubt { punkt("Mikrofon erlauben …", #selector(mikrofon)) }
-        punkt("Lebendiger Hintergrund", #selector(hintergrundSchalten), an: Hintergrund.an)
+        punkt("L.E.O. als Hintergrund", #selector(hintergrundSchalten), an: Hintergrund.an)
         punkt("Mit dem Mac starten", #selector(starten), an: Anmeldung.an)
         punkt("Tastenkürzel …", #selector(kuerzelAendern))
         m.addItem(.separator())

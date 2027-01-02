@@ -2,11 +2,12 @@ import AppKit
 import LeoGeraet
 import LeoKern
 
-/// Der lebendige Hintergrund: auf jedem Bildschirm ein Fenster mit der Seite und eigenem Motiv, über dem Bild des Nutzers und unter den Symbolen und Widgets. Das Bild selbst bleibt, wie es ist; endet Leo, ist es wieder zu sehen.
+/// Der lebendige Hintergrund: auf jedem Bildschirm ein Fenster mit der Seite und eigenem Motiv, über dem Bild des Nutzers und unter den Symbolen und Widgets. Er läuft nur auf ausdrücklichen Wunsch. Ohne ihn gibt es hier kein Fenster, keine Uhr und keine Messung, und der Schreibtisch bleibt, wie er ist; geht er aus oder endet Leo, ist alles wie vorher.
 /// Klicks gehen an den Finder wie immer. Nur über den Knöpfen der Musik liegt je ein kleines Fenster, das sie annimmt.
 @MainActor
 final class Hintergrund {
-    private static let merker = "hintergrund"
+    /// Bis zum 02.01.2027 war er von selbst an und hieß in den Einstellungen nur „hintergrund“. Was dort noch steht, zählt nicht: An ist er erst, wenn es jemand in dieser Fassung gesagt hat.
+    static let merker = "hintergrund.gewollt"
     /// Was ein Knopf auf dem Hintergrund auslösen darf, mehr nicht.
     private static let erlaubt: Set<String> = ["pause", "weiter", "naechstes", "vorheriges", "stelle"]
     private let huelle: Huelle, zusatz: String
@@ -15,7 +16,11 @@ final class Hintergrund {
     private var letzte = Verpasst(), bedarf = Bedarf(), beiBedarf: (Bedarf) -> Void = { _ in }
     private var uhr: Timer?, bald: Task<Void, Never>?, suche: Task<Void, Never>?
     private var gesperrt = false, dunkel = false, fremd = false, strom: (zeit: Date, akku: Bool)?
-    private var symbolZeit = Date.distantPast
+    private var symbolZeit = Date.distantPast, liegt = Ausweichlage()
+    /// Macht darunter dunkel, damit die Menüleiste dazu passt. Erst wenn er steht, sonst wird es kurz ohne ihn schwarz.
+    private let tisch = Tischbild()
+    private var tischOffen = false
+    private var gesehen: [Wandplatz] = []
     private var beobachter: [(NotificationCenter, NSObjectProtocol)] = []
     /// So hoch liegen die Fenster neben dem Startbild, solange es läuft.
     private var gehoben: NSWindow.Level?
@@ -29,8 +34,8 @@ final class Hintergrund {
         h.biete("hintergrund.sag") { [self] a in sag(a); return [:] }
     }
 
-    /// Vom Nutzer gewünscht. Vorgabe: ja.
-    static var an: Bool { Merker.text(merker) != "aus" }
+    /// Vom Nutzer ausdrücklich gewünscht. Vorgabe: nein.
+    static var an: Bool { Merker.text(merker) == "an" }
     private var grund: String? { tafeln.isEmpty || tafeln.contains(where: \.zuSehen) ? nil : tafeln.allSatisfy(\.scheitert) ? "Die Seite für den Hintergrund lädt nicht." : nil }
     func stand() -> Wert {
         let p = plan.isEmpty ? Wand.ordne(Self.schirme()) : plan
@@ -50,7 +55,10 @@ final class Hintergrund {
 
     /// Beim Start der App, ohne auf etwas zu warten.
     func beginne() {
-        guard Self.an, uhr == nil else { return }
+        // Ist er aus, bleibt nur eines zu tun: zurücklegen, was nach einem Absturz noch vertauscht ist.
+        guard Self.an else { return tisch.stelleZurueck() }
+        guard uhr == nil else { return }
+        tischOffen = true
         hoere()
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.sieh() } }
         t.tolerance = 0.25
@@ -71,6 +79,8 @@ final class Hintergrund {
     }
     /// Hält an und räumt auf. Der Wunsch des Nutzers bleibt gespeichert.
     func beende() {
+        // Zuerst das eigene Bild, dann gehen die Fenster davor weg.
+        tisch.stelleZurueck()
         uhr?.invalidate()
         uhr = nil
         bald?.cancel()
@@ -84,7 +94,7 @@ final class Hintergrund {
     private func leere() {
         for t in tafeln { t.schliesse() }
         tafeln = []
-        symbolZeit = .distantPast
+        (symbolZeit, liegt) = (.distantPast, Ausweichlage())
         melde(Bedarf())
     }
     private func melde(_ b: Bedarf) {
@@ -102,7 +112,7 @@ final class Hintergrund {
         }
         let raum = NSWorkspace.shared.notificationCenter, alle = DistributedNotificationCenter.default()
         // Beim An- und Abstecken meldet sich macOS mehrmals. Gebaut wird, wenn Ruhe ist.
-        auf(.default, NSApplication.didChangeScreenParametersNotification) { $0.richteBald() }
+        auf(.default, NSApplication.didChangeScreenParametersNotification) { $0.tischOffen = true; $0.richteBald() }
         auf(raum, NSWorkspace.screensDidSleepNotification) { $0.dunkel = true; $0.ruhe() }
         auf(raum, NSWorkspace.screensDidWakeNotification) { $0.dunkel = false; $0.richteBald(); $0.ruhe() }
         auf(raum, NSWorkspace.willSleepNotification) { $0.dunkel = true; $0.ruhe() }
@@ -133,8 +143,13 @@ final class Hintergrund {
     }
     /// Jede Sekunde: Stimmt noch alles, und wer ist zu sehen? macOS meldet nicht jeden Umbau und gar nicht, wenn ein Fenster ein anderes verdeckt.
     private func sieh() {
-        if !dunkel, Wand.ordne(Self.schirme()) != plan { richte() } else { ruhe() }
+        let neu = Wand.ordne(Self.schirme())
+        // Im Vollbild fehlt die Menüleiste, beim Wechsel des Space für einen Augenblick auch das Dock. Die Anzeigen rücken deshalb erst, wenn zwei Blicke dasselbe sagen und jemand hinsieht.
+        let nurRand = neu.map(\.schirm.ganz) == plan.map(\.schirm.ganz), sieht = tafeln.contains { $0.regel.sichtbar }
+        if dunkel || neu == plan || neu != gesehen || nurRand && !sieht { ruhe() } else { richte() }
+        gesehen = neu
         for t in tafeln { t.sieh() }
+        if tischOffen, sieht, !dunkel, !tafeln.isEmpty, tafeln.allSatisfy({ $0.zuSehen && $0.fenster.alphaValue > 0.98 }) { tischOffen = false; tisch.verdunkle() }
     }
     private func richte() {
         guard uhr != nil else { return }
@@ -173,21 +188,22 @@ final class Hintergrund {
         }
         let b = tafeln.filter(\.regel.sichtbar).reduce(Bedarf()) { $0.und($1.will) }
         melde(b)
-        // Symbole und Widgets wandern selten, darum genügt ein Blick ab und zu.
-        guard b != Bedarf(), suche == nil, jetzt.timeIntervalSince(symbolZeit) > 12 else { return }
+        // Symbole und Widgets wandern selten, darum genügt ein Blick ab und zu. Hat sich etwas geändert, folgt gleich ein zweiter: Erst wenn er dasselbe zeigt, rücken die Anzeigen.
+        guard b != Bedarf(), suche == nil, jetzt.timeIntervalSince(symbolZeit) > (liegt.unsicher ? 1.5 : 12) else { return }
         symbolZeit = jetzt
         suche = Task { [weak self] in
             let s = await Self.symbole()
             guard let self, !Task.isCancelled else { return }
             self.suche = nil
-            for t in self.tafeln { t.weiche(s) }
+            if let neu = self.liegt.sieh(s) { for t in self.tafeln { t.weiche(neu) } }
         }
     }
     /// Die Rahmen aller sichtbaren Fenster auf bestimmten Ebenen, von oben links gezählt. Titel und Inhalt liest das nicht, darum braucht es keine Freigabe.
-    private static func fenster(_ ebene: (Int) -> Bool, fremde: Bool = false) -> [CGRect] {
+    /// - Parameter deckkraft: Was durchsichtiger ist, zählt nicht. Ein Fenster verdeckt nur, wenn es deckt; ein Widget ist auch abgeblendet im Weg.
+    private static func fenster(_ ebene: (Int) -> Bool, fremde: Bool = false, deckkraft: Double = 0.9) -> [CGRect] {
         let l = CGWindowListCopyWindowInfo(fremde ? [.optionOnScreenOnly] : [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return l.compactMap { f -> CGRect? in
-            guard let e = f[kCGWindowLayer as String] as? Int, ebene(e), (f[kCGWindowAlpha as String] as? Double ?? 1) > 0.9, !fremde || f[kCGWindowOwnerPID as String] as? Int32 != ProcessInfo.processInfo.processIdentifier,
+            guard let e = f[kCGWindowLayer as String] as? Int, ebene(e), (f[kCGWindowAlpha as String] as? Double ?? 1) > deckkraft, !fremde || f[kCGWindowOwnerPID as String] as? Int32 != ProcessInfo.processInfo.processIdentifier,
                   let r = f[kCGWindowBounds as String] as? NSDictionary else { return nil }
             return CGRect(dictionaryRepresentation: r as CFDictionary)
         }
@@ -195,7 +211,7 @@ final class Hintergrund {
     /// Wo Widgets und Symbole liegen, damit die Anzeigen ausweichen. Die Symbole kennt nur der Finder; er verrät sie, wenn Leo die Bedienungshilfen schon nutzen darf. Dafür eigens fragen wird er nicht.
     private static func symbole() async -> [CGRect] {
         let unten = Wandfenster.ebene.rawValue, flaechen = schirme()
-        let widgets = fenster({ $0 > unten && $0 < 0 }, fremde: true).filter { r in flaechen.contains { !Wand.liegt([r], auf: $0).isEmpty } }
+        let widgets = fenster({ $0 > unten && $0 < 0 }, fremde: true, deckkraft: 0.02).filter { r in flaechen.contains { !Wand.liegt([r], auf: $0).isEmpty } }
         guard Bedienung.erlaubt, let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.processIdentifier else { return widgets }
         let symbole = try? await Abseits.tu { () -> [CGRect] in
             let kinder = (Bedienung.lies(Bedienung.programm(finder), kAXChildrenAttribute) as? [AXUIElement]) ?? []

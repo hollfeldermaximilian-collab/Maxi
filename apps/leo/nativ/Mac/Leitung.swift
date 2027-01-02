@@ -40,7 +40,7 @@ final class Leitung: NSObject, NSApplicationDelegate {
         hintergrund = Hintergrund(h, zusatz: Self.pruefzusatz)
         start.hintergrund = hintergrund
         #if !PRUEFUNG
-        // Beim allerersten Start kommt erst das Fenster.
+        // Nur wenn er gewünscht ist. Beim allerersten Start ist er das nie.
         if schon { hintergrund.beginne() }
         #endif
         fenster = Fenster(h)

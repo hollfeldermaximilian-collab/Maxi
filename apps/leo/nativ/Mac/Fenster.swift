@@ -2,6 +2,7 @@ import AppKit
 import LeoGeraet
 import LeoKern
 import QuartzCore
+import WebKit
 
 /// Ein Leo, zwei Formen, dieselbe Seite: `klein` schwebt über allem auf jedem Schreibtisch, `gross` ist ein gewöhnliches Fenster.
 /// Auf „Hey Leo“ kommt die kleine Form als Besuch: in ihre Ecke, auf den Bildschirm mit dem Mauszeiger, über jedes Programm und jedes Vollbild.
@@ -55,6 +56,8 @@ final class Fenster: NSObject, NSWindowDelegate {
     private var uhr: Timer?
     /// Hält im großen Fenster das letzte Bild, solange die Seite zu Besuch ist.
     private var standbild: NSImageView?
+    /// Zählt die Umzüge aus dem großen Fenster. Ist einer überholt, findet er nicht mehr statt.
+    private var umzug = 0, ziehtUm = false
     var zuBesuch: Bool { besuch != nil }
     /// Er bedient gerade und liegt dafür als flache Leiste oben.
     var arbeitet: Bool { besuch?.arbeit == true }
@@ -149,7 +152,7 @@ final class Fenster: NSObject, NSWindowDelegate {
             let anderswo = Self.nummer(b.schirm) != Self.nummer(s)
             besuch?.schirm = s
             besuch?.geht = false
-            if b.geht || anderswo { erscheine(weiter: !anderswo) }
+            if form == .gross { leihe() } else if b.geht || anderswo || !klein.isVisible { erscheine(weiter: klein.isVisible && !anderswo) } else { siehNach() }
             return
         }
         if form == .gross, wirdGesehen { return }
@@ -170,7 +173,7 @@ final class Fenster: NSObject, NSWindowDelegate {
         (b.arbeit, b.geht, b.schirm) = (true, false, s)
         besuch = b
         guard !bleibt else { return }
-        erscheine()
+        if form == .gross { leihe() } else { erscheine() }
         beiWechsel()
     }
     private func besuche(_ z: Zurueck, _ s: NSScreen, arbeit: Bool = false) {
@@ -197,10 +200,28 @@ final class Fenster: NSObject, NSWindowDelegate {
         klein.level = .statusBar
         sageLage()
         fahre(von: weiter ? nil : daneben(flaeche), nach: flaeche, sichtbar: true, 0.42)
+        siehNach()
+    }
+    /// Steht er danach wirklich da? Hat das System ihn mit der App verborgen oder nicht nach vorn gelassen, bittet er noch einmal.
+    private func siehNach() {
+        let diese = fahrt
+        Task { @MainActor [weak self] in
+            for versuch in 0..<3 {
+                try? await Task.sleep(for: .milliseconds(700))
+                guard let self, let b = self.besuch, !b.geht, self.form == .klein, self.fahrt == diese else { return }
+                if self.klein.isVisible, self.klein.alphaValue > 0.5, self.klein.occlusionState.contains(.visible) { return }
+                // Der letzte Weg: Die App wird wieder sichtbar, aber nicht aktiv. Das Programm davor behält die Tastatur.
+                if versuch > 0, NSApp.isHidden { NSApp.unhideWithoutActivation() }
+                self.klein.alphaValue = 1
+                self.klein.orderFrontRegardless()
+            }
+        }
     }
     /// Verabschiedet sich dorthin, wo er vorher war.
     private func geh() {
-        guard let b = besuch, form == .klein else { return }
+        guard let b = besuch else { return }
+        // Die Seite ist nie aus dem großen Fenster herausgekommen. Dann ist auch nichts zurückzubringen.
+        guard form == .klein else { endeBesuch(); return beiWechsel() }
         besuch?.geht = true
         fahre(von: nil, nach: daneben(klein.frame), sichtbar: false, 0.3) { [weak self] in
             guard let self, self.besuch?.geht == true, self.form == .klein else { return }
@@ -221,17 +242,28 @@ final class Fenster: NSObject, NSWindowDelegate {
     private func endeBesuch() {
         let war = arbeitet
         besuch = nil
+        umzug += 1
+        ziehtUm = false
         uhr?.invalidate()
         uhr = nil
         if war { sageLage() }
     }
 
-    /// Das große Fenster ist offen, aber nicht vorn. Es bleibt, wo es ist, und zeigt solange ein Standbild.
+    /// Das große Fenster ist offen, aber nicht vorn: dahinter, verdeckt, auf einem anderen Space, mit Cmd+H verborgen oder im Dock. Es bleibt, wo und wie es ist, und zeigt solange ein Standbild.
     private func leihe() {
-        guard let a = seite?.ansicht else { return }
+        guard !ziehtUm, let a = seite?.ansicht else { return }
+        umzug += 1
+        ziehtUm = true
+        let dieser = umzug
+        // Ein Standbild braucht nur, was man auch sieht.
+        let zuSehen = gross.isVisible && !gross.isMiniaturized && !NSApp.isHidden && gross.occlusionState.contains(.visible)
         Task { @MainActor in
-            let b = gross.isMiniaturized ? nil : try? await a.takeSnapshot(configuration: nil)
+            let b = zuSehen ? await Standbild.von(a) : nil
+            guard dieser == umzug else { return }
+            ziehtUm = false
             guard besuch != nil, form == .gross else { return }
+            standbild?.removeFromSuperview()
+            standbild = nil
             if let b {
                 let v = NSImageView(frame: gross.flaeche.bounds)
                 v.image = b
@@ -279,13 +311,14 @@ final class Fenster: NSObject, NSWindowDelegate {
             standbild?.removeFromSuperview()
             standbild = nil
             if auf { gross.nachLinks() }
+            if NSApp.isHidden { NSApp.unhide(nil) }
             gross.deminiaturize(nil)
             gross.makeKeyAndOrderFront(nil)
             NSApp.activate()
             if auf { huelle.melde("fenster.auf") }
         } else {
             klein.orderFrontRegardless()
-            if !neu { blende() }
+            if !neu { raeumeGross(); blende() }
         }
         beiWechsel()
     }
@@ -297,11 +330,17 @@ final class Fenster: NSObject, NSWindowDelegate {
         if form == .gross { zeige(.klein) }
         endeBesuch()
         klein.level = .floating
-        standbild?.removeFromSuperview()
-        standbild = nil
+        raeumeGross()
         versteckt = true
         klein.orderOut(nil)
         beiWechsel()
+    }
+    /// Die Seite wohnt ab jetzt klein. Stand das große Fenster während eines Besuchs noch offen, geht es mit, statt leer stehen zu bleiben.
+    private func raeumeGross() {
+        standbild?.removeFromSuperview()
+        standbild = nil
+        guard form == .klein, !danachKlein else { return }
+        if gross.styleMask.contains(.fullScreen) { danachKlein = true; gross.toggleFullScreen(nil) } else { gross.orderOut(nil) }
     }
     func stelleBleibt(_ b: Bool) {
         guard b != bleibt else { return }
@@ -313,7 +352,7 @@ final class Fenster: NSObject, NSWindowDelegate {
     private func merkeBleibt(_ b: Bool) { bleibt = b; Merker.setze("klein.bleibt", b) }
 
     /// Sieht der Nutzer die Seite gerade wirklich?
-    var wirdGesehen: Bool { start != nil || form == .gross && gross.isKeyWindow && gross.occlusionState.contains(.visible) }
+    var wirdGesehen: Bool { start != nil || form == .gross && gross.isKeyWindow && !NSApp.isHidden && gross.occlusionState.contains(.visible) }
 
     /// Die Seite bittet um eine Form: ein Knopf darin, „mach dich groß“, oder etwas, das nur im großen Fenster Platz hat.
     private func bitte(_ f: Form, blase b: Bool) {
@@ -324,7 +363,8 @@ final class Fenster: NSObject, NSWindowDelegate {
             if f == .klein, besuch == nil, !versteckt { lege() }
             return
         }
-        if f == .klein { merkeBleibt(true) } else { endeBesuch(); klein.level = .floating }
+        endeBesuch()
+        if f == .klein { merkeBleibt(true) } else { klein.level = .floating }
         stelle(f)
         standbild?.removeFromSuperview()
         standbild = nil
@@ -478,7 +518,8 @@ final class Fenster: NSObject, NSWindowDelegate {
         guard n.object as? NSWindow === gross else { return }
         gross.rueckeKnoepfe()
         // Er ist gerade zu Besuch, und jemand holt das große Fenster nach vorn: Dann gehört die Seite sofort dorthin.
-        if besuch?.zurueck == .gross, form == .klein { zeige(.gross) }
+        guard besuch?.zurueck == .gross else { return }
+        if form == .klein { zeige(.gross) } else { endeBesuch(); beiWechsel() }
     }
     func windowDidResignKey(_ n: Notification) { if n.object as? NSWindow === gross { gross.rueckeKnoepfe() } }
     func windowDidChangeOcclusionState(_ n: Notification) { if n.object as? NSWindow === gross { gross.rueckeKnoepfe() } }
@@ -489,6 +530,29 @@ final class Fenster: NSObject, NSWindowDelegate {
         guard form == .klein else { return }
         wechsle()
         if !bleibt { if let s = klein.screen ?? NSScreen.linker { besuche(.weg, s) } }
+    }
+}
+
+/// Das letzte Bild einer Seite, falls es gleich zu haben ist. Ist ihr Fenster verdeckt, zeichnet der Browserkern nicht, und die Antwort kann ganz ausbleiben: Länger als einen Wimpernschlag wartet darauf niemand.
+@MainActor
+final class Standbild {
+    private var fort: CheckedContinuation<NSImage?, Never>?
+    private func fertig(_ b: NSImage?) {
+        fort?.resume(returning: b)
+        fort = nil
+    }
+    static func von(_ a: WKWebView, hoechstens: Double = 0.25) async -> NSImage? {
+        let s = Standbild(), k = WKSnapshotConfiguration()
+        // Das schon gezeichnete Bild genügt. Auf ein neues zu warten hieße, auf den nächsten Takt des Bildschirms zu warten.
+        k.afterScreenUpdates = false
+        return await withCheckedContinuation { c in
+            s.fort = c
+            a.takeSnapshot(with: k) { b, _ in s.fertig(b) }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(hoechstens))
+                s.fertig(nil)
+            }
+        }
     }
 }
 
@@ -504,6 +568,8 @@ final class Kleinfenster: NSPanel {
         backgroundColor = .clear
         hasShadow = false
         hidesOnDeactivate = false
+        // Cmd+H verbirgt das große Fenster. Gerufen kommt er trotzdem.
+        canHide = false
         becomesKeyOnlyIfNeeded = true
         isReleasedWhenClosed = false
         isExcludedFromWindowsMenu = true
