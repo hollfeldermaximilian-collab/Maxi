@@ -78,6 +78,8 @@ internal sealed class Leitung : ApplicationContext
         dienste.Add(new Verstanddienst(h));
         h.Biete("profil.oeffnen", new Profilkiste().Lies);
         dienste.Add(tag = new Tagdienst(h, Ablage));
+        var wolke = new Wolkendienst(h, Ablage);
+        dienste.Add(wolke);
         dienste.Add(new Lagedienst(h));
         // Verdeckte Seiten bekommen vom Browserkern kaum noch Zeit für ihre Uhren. Diese hier geht genau.
         h.Biete("takt.warte", async a => { await Task.Delay((int)Math.Clamp(a["ms"].Zahl ?? 0, 0, 60_000)); return Wert.Leer; });
@@ -112,12 +114,16 @@ internal sealed class Leitung : ApplicationContext
             if (liste is "erinnerungen" or "fristen") PlaneBald();
             if (liste == "kontakte") LerneNamen();
             if (fremd) h.Melde("ablage.neu", Wert.O(("liste", liste)));
+            wolke.Geaendert(liste, fremd);
         });
 #if PRUEFUNG
         Selbsttest.Sperre(h);
 #endif
         SystemEvents.SessionEnding += Abmelden;
         Beginne(leise);
+#if !PRUEFUNG
+        wolke.Starte();
+#endif
     }
     /// <summary>Von jedem Faden aus: führt etwas auf dem Hauptfaden aus.</summary>
     public void Hauptfaden(Action f) { if (!amEnde && leitfenster.IsHandleCreated) try { leitfenster.BeginInvoke(f); } catch (InvalidOperationException) { } }

@@ -105,7 +105,7 @@ public final class Ablage: @unchecked Sendable {
     // MARK: Abgleich mit dem eigenen zweiten Gerät
 
     /// Was nur für dieses Gerät gilt und darum nicht mitgeht: Kopplung und Protokoll, was gerade läuft, und was von selbst losgeht. Sonst täten es zwei Geräte doppelt.
-    public static let nurHier: Set<String> = ["kopplung", "fernauftraege", "ueberholt", "protokoll", "mitteilungen", "auftraege", "laeufe", "vorgaenge", "warteauf", "arbeitsstand", "routinen", "beobachtungen", "boersenalarme", "spaeher", "rat", "teststaende", "frueher"]
+    public static let nurHier: Set<String> = ["kopplung", "fernauftraege", "ueberholt", "protokoll", "mitteilungen", "auftraege", "laeufe", "vorgaenge", "warteauf", "arbeitsstand", "routinen", "beobachtungen", "boersenalarme", "spaeher", "rat", "teststaende", "frueher", "postwachen", "arbeit"]
     /// In den Einstellungen: Freigaben erteilt man jedem Gerät selbst, und Standort und Aussehen gehören zum Gerät.
     public static let jeGeraet = ["freigaben", "stufe", "hier", "felderweg", "auftakt"]
     private static func leer(_ w: Wert?) -> Bool { guard let w else { return true }; return w == .nichts || w.alsText == "" || (w.istObjekt && w.felder.isEmpty) || w == .liste([]) }

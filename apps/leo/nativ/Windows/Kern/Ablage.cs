@@ -119,7 +119,7 @@ public sealed partial class Ablage : IDisposable
     }
 
     /// <summary>Was nur für dieses Gerät gilt und darum nicht mitgeht: Kopplung und Protokoll, was gerade läuft, und was von selbst losgeht. Sonst täten es zwei Geräte doppelt.</summary>
-    public static readonly IReadOnlySet<string> NurHier = new HashSet<string> { "kopplung", "fernauftraege", "ueberholt", "protokoll", "mitteilungen", "auftraege", "laeufe", "vorgaenge", "warteauf", "arbeitsstand", "routinen", "beobachtungen", "boersenalarme", "spaeher", "rat", "teststaende", "frueher" };
+    public static readonly IReadOnlySet<string> NurHier = new HashSet<string> { "kopplung", "fernauftraege", "ueberholt", "protokoll", "mitteilungen", "auftraege", "laeufe", "vorgaenge", "warteauf", "arbeitsstand", "routinen", "beobachtungen", "boersenalarme", "spaeher", "rat", "teststaende", "frueher", "postwachen", "arbeit" };
     /// <summary>In den Einstellungen: Freigaben erteilt man jedem Gerät selbst, und Standort und Aussehen gehören zum Gerät.</summary>
     public static readonly IReadOnlyList<string> JeGeraet = ["freigaben", "stufe", "hier", "felderweg", "auftakt"];
     private static bool IstLeer(Wert w) => w == default || w.Text == "" || (w.IstObjekt && !w.Felder.Any()) || w == new List<Wert>();
