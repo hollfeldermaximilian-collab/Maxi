@@ -85,6 +85,7 @@ app_vorschau|zeigen||300|netz|gezeigt
 dateien|zeigen||180|programme dateien loeschen|gesagt
 pc_ton|oft||60|rechner|gesagt
 mailverlauf|zeigen||120|mail|gesagt
+post_ueberwachen|einmal||120|mail listen loeschen|gesagt
 pc_profil|zeigen||180|programme rechner loeschen|gesagt
 pc_spielstand|zeigen||180|programme dateien rechner|gesagt
 tabelle_rechnen|zeigen||180|dateien|gesagt

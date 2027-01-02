@@ -16,7 +16,7 @@ const icon=n=>{const N='http://www.w3.org/2000/svg',e=(t,p,...k)=>{const x=docum
 const ruhig=matchMedia('(prefers-reduced-motion:reduce)').matches,UA=navigator.userAgent;
 /* Handy und Tablet: Dort bekommt das Mikrofon immer nur einer, und Hören und Sprechen gehen nicht zugleich */
 const MOBIL=/Mobi|Android|iPhone|iPad/i.test(UA)||(navigator.maxTouchPoints>1&&/Macintosh/.test(UA)),ANDROID=/Android/i.test(UA),IOS=MOBIL&&!ANDROID;
-const lies=(k,v)=>{try{return JSON.parse(localStorage.getItem('ion.'+k)??localStorage.getItem('orion.'+k)??localStorage.getItem('jarvis.'+k))??v}catch{return v}},leg=(k,v)=>{try{localStorage.setItem('ion.'+k,JSON.stringify(v))}catch{}};
+const lies=(k,v)=>{if(TROCKEN.merker.has(k))return structuredClone(TROCKEN.merker.get(k));try{return JSON.parse(localStorage.getItem('ion.'+k)??localStorage.getItem('orion.'+k)??localStorage.getItem('jarvis.'+k))??v}catch{return v}},leg=(k,v)=>{if(TROCKEN.gilt()&&!TROCKEN.ECHT.test(k))return void TROCKEN.merker.set(k,v);try{localStorage.setItem('ion.'+k,JSON.stringify(v))}catch{}};
 try{for(const k of['ion','orion','jarvis'])localStorage.removeItem(k+'.sraus')}catch{}
 /* „Alles löschen“ heißt alles: Am Gerät bleibt nur, was es über sich selbst gemessen hat, und wohin der Spielmodus zurückmuss. */
 const TECHNIK=/^(?:kehlmass|kehlprobe|augstufe|klicktempo|takt|punkte|ohnegl|geraet|eingerichtet|stimmfrage|spielmodus|einst|einststand)$/;
@@ -53,12 +53,13 @@ const konto=(async()=>{const[db,u]=await Promise.all([claudeDa('db'),claudeDa('u
 const LISTEN={},SCHREIBT=[],schrieb=(...a)=>{for(const f of SCHREIBT)try{f(...a)}catch(e){console.warn('Nach dem Schreiben: '+e.message)}},MARKE=90*864e5,stand=v=>v?.geaendert||v?.zeit||0,ausDoc=d=>({...d.data(),id:d.id});
 function liste(name,neu=zeigAlles,nur=c=>c){
  const l={name,items:[],alle:[],da:false},wart=new Map(),kopie=name==='gedaechtnis';let hier=lies('l.'+name,[]),snap=kopie?[...new Map([...lies('c.'+name,[]),...hier].map(v=>[v.id,v])).values()]:hier,col=null,kette=Promise.resolve(),ab=null,melde;l.fertig=new Promise(r=>melde=r);
- const zeig=()=>{const m=new Map(snap.map(v=>[v.id,v]));wart.forEach((v,k)=>m.set(k,v));l.alle=[...m.values()];l.items=l.alle.filter(v=>!v.weg).sort((a,b)=>(a.zeit||0)-(b.zeit||0));if(kopie)leg('c.'+name,l.alle);neu(l.items)};
+ const zeig=()=>{const m=new Map(snap.map(v=>[v.id,v]));wart.forEach((v,k)=>m.set(k,v));if(kopie)leg('c.'+name,[...m.values()]);TROCKEN.blatt.get(name)?.forEach((v,k)=>m.set(k,v));l.alle=[...m.values()];l.items=l.alle.filter(v=>!v.weg).sort((a,b)=>(a.zeit||0)-(b.zeit||0));neu(l.items)};
  const offen=()=>leg('l.'+name,[...new Map([...hier,...wart.values()].map(v=>[v.id,v])).values()]);
- const lokal=()=>{hier=snap=l.alle.filter(v=>!v.weg||Date.now()-v.geaendert<MARKE);wart.clear();offen()};
+ const lokal=()=>{hier=snap=[...new Map([...snap,...wart.values()].map(v=>[v.id,v])).values()].filter(v=>!v.weg||Date.now()-v.geaendert<MARKE);wart.clear();offen()};
  const schreib=v=>{wart.set(v.id,v);offen();zeig();kette=kette.then(()=>konto).then(async()=>{if(!col)return lokal();if(wart.get(v.id)!==v)return;const{id,...k}=v;await col.doc(id).set(JSON.parse(JSON.stringify(k)));if(wart.get(id)===v){snap=[...snap.filter(s=>s.id!==id),v];wart.delete(id);offen()}}).catch(()=>{})};
- l.setze=v=>{const{weg,...k}=v;v={zeit:Date.now(),...k,id:v.id||neueId(),geaendert:Date.now()};const vorher=l.alle.find(x=>x.id===v.id);schreib(v);schrieb(name,v,vorher);return v};
- l.loesche=(id,mehr)=>{const vorher=l.alle.find(x=>x.id===id),v={id,...mehr,weg:true,geaendert:Date.now()};schreib(v);schrieb(name,v,vorher)};
+ const nurSo=()=>TROCKEN.gilt()&&!TROCKEN.BLEIBT.test(name);
+ l.setze=v=>{const{weg,...k}=v;v={zeit:Date.now(),...k,id:v.id||neueId(),geaendert:Date.now()};const vorher=l.alle.find(x=>x.id===v.id);if(nurSo()){TROCKEN.lege(name,v,vorher);zeig();return v}schreib(v);schrieb(name,v,vorher);return v};
+ l.loesche=(id,mehr)=>{const vorher=l.alle.find(x=>x.id===id),v={id,...mehr,weg:true,geaendert:Date.now()};if(nurSo()){TROCKEN.lege(name,v,vorher);return zeig()}schreib(v);schrieb(name,v,vorher)};
  l.weg=v=>{l.loesche(v.id);toast('Gelöscht','Rückgängig',()=>l.setze(v))};
  /* nachladen, was nicht im Abo steht */
  l.hole=async f=>{const k=await konto;return k&&k(name).get?(await f(k(name)).get()).docs.map(ausDoc):null};
@@ -93,7 +94,7 @@ mitteilungen.fertig.then(()=>mitteilungen.items.filter(m=>Date.now()-m.zeit>60*8
 /* Ein einziger Chat. zuege ist nur das Kurzzeitgedächtnis des laufenden Gesprächs. */
 let zuege=[];
 const chat=tagebuch('chat',()=>zeigAlles()),protokoll=tagebuch('protokoll',()=>zeigAlles());
-const merkZug=(ich,er)=>{zuege.push({role:'user',content:ich},{role:'assistant',content:er||'(leer)'});zuege=zuege.slice(-60);chat.merke({t:Date.now(),i:ich,e:er||''})};
+const merkZug=(ich,er)=>{/* auch im Verlauf bleibt erkennbar, was nur gespielt war: Sonst taucht es später als echter Auftrag wieder auf */if(TROCKEN.an)er=(TROCKEN.vor||'(Simulation) ')+(er||'');zuege.push({role:'user',content:ich},{role:'assistant',content:er||'(leer)'});zuege=zuege.slice(-60);chat.merke({t:Date.now(),i:ich,e:er||'',...(TROCKEN.an?{sim:1}:{})})};
 const chatZeilen=(vor,anzahl=40)=>{const a=chat.zeilen().filter(z=>!vor||z.t<vor);if(a.length<anzahl)chat.mehr();return a.slice(-anzahl).map(z=>({zeit:z.t,ich:z.i,er:z.e}))};
 async function chatSuche(q,{von,bis,anzahl=12}={}){const w=worte(q||''),in_=z=>(!von||z.t>=+von)&&(!bis||z.t<+bis);if(!von||von<tagAus(iso(plusTage(tagNull(),-21))))await chat.alles();
  const a=chat.zeilen().filter(in_).map(z=>{const x=(z.i+' '+z.e).toLowerCase();return[z,w.length?w.filter(v=>x.includes(v)).length/w.length:1]}).filter(v=>v[1]>.5);const b=Math.max(0,...a.map(v=>v[1]));return a.filter(v=>v[1]===b).slice(-anzahl).map(([z])=>({zeit:z.t,ich:z.i,er:z.e}))}
@@ -118,7 +119,7 @@ const ohneGeheimnis=(()=>{const P='•••',SCHLUESSEL=/(?<![\p{L}\d])(?:(?:sk
   luhn=z=>{let s=0;[...z].reverse().forEach((c,i)=>{let n=+c;if(i%2){n*=2;if(n>9)n-=9}s+=n});return s%10===0};
  return t=>typeof t!=='string'||t.length<8?t:t.replace(SCHLUESSEL,P).replace(TRAEGER,'$1'+P).replace(WORT,'$1'+P).replace(IBAN,m=>/\d{6}/.test(m.replace(/[ -]/g,''))?P:m).replace(KARTE,m=>luhn(m.replace(/\D/g,''))?P:m)})();
 /* Protokoll: Zeit, was, Art, Ergebnis. Ein Schlüssel k hält mehrere Stände derselben Sache auf einer Zeile. VERMERKT: f(art,ergebnis) hört mit, denn hier steht, was wirklich geschah. */
-const VERMERKT=new Set,notiere=(x,a='',s='',k,m)=>{for(const f of[...VERMERKT])f(a,s);protokoll.merke({t:Date.now(),x:ohneGeheimnis(x),...(a?{a}:{}),...(s?{s:ohneGeheimnis(s)}:{}),...(k?{k}:{}),...(m?{m:typeof m==='string'?ohneGeheimnis(m):m}:{})})};
+const VERMERKT=new Set,notiere=(x,a='',s='',k,m)=>{if(TROCKEN.gilt())return;for(const f of[...VERMERKT])f(a,s);protokoll.merke({t:Date.now(),x:ohneGeheimnis(x),...(a?{a}:{}),...(s?{s:ohneGeheimnis(s)}:{}),...(k?{k}:{}),...(m?{m:typeof m==='string'?ohneGeheimnis(m):m}:{})})};
 /* Lebenszeichen: Wirft das Gerät die Seite mitten im Betrieb hinaus (am Handy meist, weil der Speicher nicht reicht), erfährt sie es sonst nie. Beim nächsten Öffnen steht im Protokoll, was gerade lief.
    LEBT.marke('Hologramme','lädt') · '' löscht die Marke · LEBT.riss: {nach,was} oder null */
 const LEBT=(()=>{const A={riss:null,marke(){}};if(huelle)return A;let ich='';try{ich=sessionStorage.getItem('ion.fenster')||neueId();sessionStorage.setItem('ion.fenster',ich)}catch{}
@@ -154,13 +155,13 @@ function mitJa(art,tun){const j={art,bis:Date.now()+3e5},zu=()=>{JALAUF.delete(j
  let r;try{r=tun()}catch(e){zu();throw e}return r?.then?r.then(zwei,e=>{zu();throw e}):zwei(r)}
 let letzteFrei={art:'',nr:0};const freiMerk=art=>{letzteFrei={art,nr}},freiJa=(art,tun)=>()=>{freiMerk(art);return mitJa(art,tun)};
 /* buch: {inhalt,satz,…}: dieselbe Sache nur einmal, siehe TATBUCH in 01-buch.js */
-function freigabe(art,{satz,tun:roh,nein,zusatz,buch}){const s=stufe(art),tun=buch?()=>TATBUCH.einmal(art,buch.inhalt,roh,buch):roh;freiMerk(art);if(s==='nie'){notiere(String(satz).split(/(?<=[.!?“])\s/)[0].slice(0,120),FREIGABEN[art][0],'abgelehnt');return NEIN_STUFE(art)}if(!WERKZEUGBUCH.darf(art)){notiere(`${FREIGABEN[art][0]}: nicht Sache dieses Werkzeugs`,'Schutz','abgewehrt');return WERKZEUGBUCH.NICHTMEINS()}const los=()=>s==='befehl'&&ausBefehl(art)?mitJa(art,tun):fragJa(satz,freiJa(art,tun),nein||'Gut, dann nicht.',zusatz);return buch?TATBUCH.vorher(art,buch.inhalt,los,buch):los()}
+function freigabe(art,{satz,tun:roh,nein,zusatz,buch}){if(TROCKEN.gilt()){freiMerk(art);return TROCKEN.statt(satz)}const s=stufe(art),tun=buch?()=>TATBUCH.einmal(art,buch.inhalt,roh,buch):roh;freiMerk(art);if(s==='nie'){notiere(String(satz).split(/(?<=[.!?“])\s/)[0].slice(0,120),FREIGABEN[art][0],'abgelehnt');return NEIN_STUFE(art)}if(!WERKZEUGBUCH.darf(art)){notiere(`${FREIGABEN[art][0]}: nicht Sache dieses Werkzeugs`,'Schutz','abgewehrt');return WERKZEUGBUCH.NICHTMEINS()}const los=()=>s==='befehl'&&ausBefehl(art)?mitJa(art,tun):fragJa(satz,freiJa(art,tun),nein||'Gut, dann nicht.',zusatz);return buch?TATBUCH.vorher(art,buch.inhalt,los,buch):los()}
 
 /* Endgültig löschen: gefragt wird nach der Stufe der Freigabe */
-const loeschJa=(satz,tun,nein)=>{const s=stufe('loeschen');freiMerk('loeschen');return s==='nie'?NEIN_STUFE('loeschen'):s==='befehl'&&ausBefehl('loeschen')?mitJa('loeschen',tun):fragJa(satz,freiJa('loeschen',tun),nein)};
+const loeschJa=(satz,tun,nein)=>{if(TROCKEN.gilt())return TROCKEN.statt(satz);const s=stufe('loeschen');freiMerk('loeschen');return s==='nie'?NEIN_STUFE('loeschen'):s==='befehl'&&ausBefehl('loeschen')?mitJa('loeschen',tun):fragJa(satz,freiJa('loeschen',tun),nein)};
 
 /* Modus */
 const MODI={normal:['Normal','Alles wie gewohnt',''],arbeit:['Arbeit','Projekte, Fristen, Besprechungen zuerst','Geschäftliches zuerst, knapp und sachlich.'],fokus:['Fokus','Nur Dringendes, sehr kurze Antworten','Der Nutzer will konzentriert bleiben: höchstens zwei Sätze, nichts Nebensächliches.'],lernen:['Lernen','Erklärt, fragt ab, wiederholt','Fördere Verständnis: erst Hinweis, dann Lösung, auf Wunsch abfragen.'],training:['Training','Sport, Erholung, Ernährung','Schwerpunkt Training, Schlaf, Ernährung. Keine Diagnosen.'],reise:['Reise','Verbindungen, Unterlagen, Wetter','Schwerpunkt Reise: Zeiten, Puffer, Unterlagen, Alternativen.'],besprechung:['Besprechung','Notizen, Beschlüsse, Aufgaben','Halte Beschlüsse und Aufgaben fest, sonst knapp.'],privat:['Privat','Berufliches tritt zurück','Berufliches nur, wenn dringend.'],urlaub:['Urlaub','Nur Kritisches','Nur wirklich Kritisches ansprechen, sonst Erholung schützen.'],schlaf:['Schlaf','Still, bis auf die Wecker','Sehr leise und kurz, nichts Anregendes.'],notfall:['Notfall','Kritisches zuerst, kein Humor','Notfall: klare nummerierte Schritte in Sätzen, zuerst 112 anbieten, kein Humor.'],einsatz:['Einsatz','Höchstens drei Sätze','Höchstens drei Sätze.'],klartext:['Klartext','Ohne Butlerton','Ohne Butlerton, direkt.'],gegenmeinung:['Gegenmeinung','Die stärksten Einwände','Nenne die stärksten Argumente gegen die Idee des Nutzers.'],simulation:['Simulation','Rollenspiel, alle Werte erfunden','Rollenspiel mit Anzug und Sensoren. Nur hier darfst du Werte erfinden.'],rolle_aus:['Rolle aus','Sachlicher Assistent','Sprich als gewöhnlicher sachlicher Assistent.']};
-function setzModus(m){m=MODI[m]?m:'normal';if(E.modus===m)return;E.modus=m;notiere('Modus: '+MODI[m][0]);sichere()}
+function setzModus(m){m=MODI[m]?m:'normal';if(m==='simulation')return TROCKEN.beginn(false);if(TROCKEN.an&&E.modus==='simulation')TROCKEN.ende();if(E.modus===m)return;E.modus=m;notiere('Modus: '+MODI[m][0]);sichere()}
 function weitermachen(){E.pause=false;notiere('Fortgesetzt');sichere()}
 function notaus(){setzFrei(false);halt();wachAus();alarmAus();E.pause=true;notiere('Alles angehalten');sichere();return'Alles angehalten. Routinen ruhen, laufende Anfragen sind abgebrochen. Was schon raus ist, kann ich nicht zurückholen.'}

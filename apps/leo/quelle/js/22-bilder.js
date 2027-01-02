@@ -95,7 +95,7 @@ const BILDER=(()=>{
   if(a?.form==='land'&&a.daten.ort)return{art:'ort',name:namen(a.daten.ort),lage:a.daten.lage};if(a?.form==='ding'||a?.bauen)return{art:'ding',name:a.daten?.name||gross(wieGesagt(roh,a.bauen))};
   const m=String(roh).trim().match(NACHNAME);if(!m)return null;const w=m[1].replace(SCHWANZ,'').trim();return w.length>2&&w.length<60&&w.split(/\s+/).length<6&&!PRIVAT.test(schlicht(w))&&!eigen(w)&&/\p{Lu}/u.test(w)?{art:'name',name:w,wer:/(?<!\p{L})wer /iu.test(roh)}:null}
  /* Hologramm für einen Ort, wo noch keines steht: vom Globus heran an Land und Ort */
- const mitteFrei=()=>holoDarf()&&!HOLO.bau&&(!HOLO.jetzt||HOLO.jetzt.form==='suche'&&!HOLO.karten.length),
+ const mitteFrei=()=>holoDarf()&&!HOLO.bau&&(!HOLO.jetzt||/^(?:suche|denkt)$/.test(HOLO.jetzt.form)&&!HOLO.karten.length),
   landMitte=(ort,lage)=>{if(!lage||!landBei(lage)||!mitteFrei())return false;if(!holo('land',{ort,lage},1))return false;HOLO.sache={nr,form:'land'};return true};
  const landStationen=(T,n)=>{const l=T.land;if(l.hauptstadt&&l.hauptlage)station({titel:l.hauptstadt,ort:l.hauptlage,wort:[l.hauptstadt]},n)};
  /* ein Name ohne eigenes Hologramm: Hat er einen Ort, steht dessen Karte in der Mitte, bei Menschen die ihres Geburtsorts, wenn er belegt ist */

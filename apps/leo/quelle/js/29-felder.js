@@ -69,8 +69,8 @@ body[data-weit]:is([data-tippt],[data-stumm]) .sk.sk-chat{opacity:1;visibility:v
   if(steht())s=s.replace(/(?<!\p{L})(?:alles (?:andere|übrige|drumherum|rundherum|drum ?rum|außer (?:das |dem )?hologramm)|(?:den|der) (?:ganzen? )?rest)(?!\p{L})/gu,'felder');
   const W=s.split(' ');
   if(W.includes('felder')){if(!W.every(w=>FUELL.test(w)||WEG.test(w)||DA.test(w)||NEIN.test(w)||IMMER.test(w)))return null;const a=W.some(w=>WEG.test(w)),b=W.some(w=>DA.test(w)),n=W.some(w=>NEIN.test(w));if(!a&&!b)return null;const fort=n?!a:a,diesmal=W.includes('diesmal');return{weg:fort,immer:!diesmal&&(W.some(w=>IMMER.test(w))||n&&a&&W.includes('mehr'))}}
-  /* ohne das Wort „Felder“: nur, solange ein Hologramm steht und kein Fenster davor */
-  if(!steht()||offenT())return null;
+  /* ohne das Wort „Felder“: nur, solange ein Hologramm steht. Steht ein Fenster davor, meint „es“ das Fenster, „das Hologramm“ aber weiter das Hologramm */
+  if(!steht()||offenT()&&!/(?<!\p{L})hologramm(?!\p{L})/u.test(s))return null;
   s=s.replace(/(?<!\p{L})(?:bitte|mal|jetzt|doch|dann|einfach|kurz|schnell|eben|mir|uns|so|richtig|ganz|noch|lieber|gerne?)(?!\p{L})/gu,' ').replace(/(?<!\p{L})(?:bildschirmfüllend|vollbild ?modus|vollbildmodus|(?:den |dem )?(?:ganzen|gesamten|vollen|kompletten) bildschirm|volle größe|maximal(?:e größe)?|groß wie (?:möglich|es geht|geht))(?!\p{L})/gu,'vollbild').replace(/(?<!\p{L})(?:das|dein) (?=hologramm)/gu,'').replace(/\s+/g,' ').trim();
   const M='(?:mach|zeig|stell|leg|bring|schalt|setz|lass|ich will|ich möchte)e?',E1='(?:hologramm|es|ihn|sie|das)',X='(?: (?:sehen|haben|machen|zeigen|schalten|füllen|werden|ausfüllen|an|ein))?';
   if(new RegExp(`^(?:${M} )?(?:${E1} (?:soll )?)?(?:(?:im|in|auf|als|ins|aufs|über|den|dem|zum) )*vollbild${X}$`).test(s)||new RegExp(`^(?:${M} )?hologramm (?:groß|riesig|riesengroß)${X}$`).test(s))return{weg:true,voll:true};
@@ -92,6 +92,7 @@ body[data-weit]:is([data-tippt],[data-stumm]) .sk.sk-chat{opacity:1;visibility:v
  const dauer=an=>{E.felderweg=!!an;sichere()};
  function tun(b){bleib();
   if(b.immer){dauer(b.weg);if(b.weg){behalten=null;if(klar1()&&!aus)weg()}else if(aus)da();return b.weg?'Gut. Beim Erklären blende ich die Felder ab jetzt aus.':'Gut. Die Felder bleiben beim Erklären stehen.'}
+  if(b.voll&&offenT())fensterZu();
   if(b.weg){if(aus){if(SEITE.offen||tippt)weg();return b.voll?'Größer passt es nicht auf den Bildschirm.':'Sie sind schon weg.'}const s=steht();weg();if(b.voll)return'Jetzt hat es den ganzen Bildschirm.';if(s)return'Die Felder sind weg.';const t='Die Felder sind weg.'+(gelehrt?'':ds(' Mit „Felder wieder da“ holen Sie sie zurück.',' Mit „Felder wieder da“ holst du sie zurück.'));gelehrt=true;return t}
   if(!aus){behalten=ruft();return'Die Felder sind alle da.'}da();behalten=ruft();return'Da sind sie wieder.'}
  /* Teil eines größeren Wunsches: still erledigen */

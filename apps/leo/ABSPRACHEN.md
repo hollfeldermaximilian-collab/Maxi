@@ -173,12 +173,37 @@ Vorgabe in den Apps ist `bereit`, auf der Webseite erst nach einmaligem Einschal
 - `stimmPegel()`: 0 bis 1, der wirkliche Pegel, wenn es einen gibt.
 - Grundtempo ist `GANG` (1,12); `redetempo()` verrechnet die Einstellung des Nutzers, `pausenmass()` kürzt Pausen nur mit der Wurzel. Die Pausen je Zeichen stehen an drei Stellen und müssen gleich bleiben: `kehlePause` (zwischen Sätzen) und `satzzeichen` in `stimme/arbeiter.js` (im Satz), in den Apps `Saetze`/`Satzzeichen` (Swift und C#).
 - `EIGENNAMEN` und `FREMDNAMEN` (12-stimme) sind gemessene Schreibweisen: gesprochen und wieder abgehört. `‹…›` liest die eigene Stimme englisch, `‹it:…›`, `‹es:…›`, `‹fr:…›` in der genannten Sprache.
+- `ANDERS` (12-stimme): Wörter, die anders gesprochen als geschrieben werden und in keine der beiden Listen gehören.
 
 ## Gehör und Gespräch (13, 11-verstand) bieten
 
 - `hoere(auto)`, `taste()`, `halt()`, `frage(text,o)`, `ohrPegel()` (0 bis 1 oder `null`).
 - `letzteUnterbrechung`: was zuletzt nicht mehr gesagt wurde.
 - Läuft `telefonat`, geht Gehörtes an `telefonat.gehoert(text,unterbrechung)` statt an `frage`. `unterbrechung` ist `{gehoert, rest}`, wenn die Gegenseite L.E.O. ins Wort fiel.
+
+## Simulation und Wirklichkeit (00-simulation)
+
+- Solange `TROCKEN.gilt()` wahr ist, geschieht nichts. Gesperrt wird an den Stellen, durch die jede Wirkung nach draußen muss: `liste()`, `leg()`, `huelle.tu`, `dienst()`, `freigabe()`, `loeschJa()`, `legeDatei()`. Eine Regel im Auftrag an das Modell ist nur die Zugabe.
+- Neue Geräteaufrufe sind gesperrt, bis sie in `DARF` stehen. Dort gehört nur hinein, was liest oder zeigt.
+- Was im echten Leben fällig wird, während simuliert wird, läuft über `TROCKEN.echt()`.
+
+## Arbeitsliste und Ergebnisse (65-arbeit, 65-liefern)
+
+- `WERKLISTE` führt Aufträge mit Projekt, Ziel, Eingaben, festen Vorgaben, Stand, Abhängigkeit, Ergebnis und Beleg, außerhalb des Gesprächs. „Abgeschlossen“ setzt ein Ergebnis mit Beleg voraus.
+- Eine Änderung nennt ihr Feld: „London durch Rom ersetzen“ ändert nur den Flug. Was er vorgegeben hat, wird nie stillschweigend ersetzt.
+- `LIEFERN` stellt die Werke her (Trainingsplan, Logo als SVG, Reise, Präsentation). Flüge werden gesucht, nie gebucht.
+
+## Form der Antwort (65-form, 65-fassung, 65-halbsatz)
+
+- `ANTWORTFORM`: keine Vorreden, höchstens eine Anrede, verlangte Zahl von Sätzen oder Punkten, alle Teilfragen, Thema und Projekt.
+- `WIELANG`: „Kürzer“, „Ausführlicher“, „Kürzer, zwei Sätze“ zur letzten Antwort, auch mitten im Sprechen. Sätze werden nur hier gezählt (`enden`, `zaehle`).
+- `HALBSATZ`: Ein Satz, dem am Ende etwas fehlt („Schreib eine Mail an“), löst nichts aus. Gefragt wird nach dem fehlenden Stück.
+- Statusmeldungen sagen, was gerade geschieht, nie „Einen Moment“.
+
+## Überwachen (57-postwache)
+
+- Gelesen werden nur Mails des genannten Absenders. Gemeldet wird einmal, mit wörtlicher Fundstelle; eine bloße Eingangsbestätigung zählt nicht.
+- Der Stand liegt in der Liste `postwachen`, unabhängig vom Fenster. Nach Neustart, Schlaf oder Netzausfall wird nachgeholt. Bei beendeter App oder ausgeschaltetem Rechner läuft nichts, und genau das sagt L.E.O. auch.
 
 ## Hologramme (16) bieten
 
@@ -198,6 +223,10 @@ Vorgabe in den Apps ist `bereit`, auf der Webseite erst nach einmaligem Einschal
 Gibt `daten.bleibt()` wahr zurück, bleibt die Form stehen, auch wenn eine neue Frage kommt (klingelnder Timer).
 
 Bühne: Unter jeder Form liegen zwei gegenläufige Ringe aus Lichtpunkten, eine schwache Spiegelung und ein paar steigende Punkte. Das ist ein zweiter, dünner Durchgang desselben Schwarms (`Sp` in 02-kern). Er entfällt auf Karten, in der kleinen Form und auf langsamen Rechnern.
+
+Denken (65-denkkugel): Dauert eine Antwort länger, wird der Schwarm in der Mitte zur langsam drehenden Weltkugel aus einzelnen Punkten (`denkErde()` in 16-holo). Sie hängt am wirklichen Zustand: Sie erscheint nur, solange etwas läuft, und weicht sofort der Antwort oder der nächsten Form.
+
+Bilderwunsch (33-bildleiste): „Zeig mir X und drei echte Bilder“ zeigt dieselbe Sache in der Mitte und rechts als Bilder mit Unterschrift und Quelle. Fällt die Bildersuche aus, steht dort, was fehlt; das Hologramm kommt trotzdem.
 
 Nur wirkliche Werte. Fehlt einer, fehlt er auch im Bild. Sauber oder gar nicht: Was nicht sauber wird, zeigt das echte Foto in der Mitte (`MOODBOARD.reihe`).
 

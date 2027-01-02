@@ -62,7 +62,6 @@ const GEHIRN=(()=>{
  const modellName=n=>stand(n)?.name||NAME[n],aktiv=()=>!huelle?['claude']:wunsch!=='auto'?[wunsch]:['openai','claude'].filter(bereit);
  /* „GPT-6.1 Terra von OpenAI für das Gespräch und Claude für die Technik“ */
  const satz=()=>{const a=aktiv();return a.length>1?`${modellName('openai')} von OpenAI fürs Gespräch und Claude von Anthropic für Technik`:a[0]==='openai'?`${modellName('openai')} von OpenAI`:!huelle||!stand('claude')?verstandName:`${modellName('claude')} von Anthropic`.replace(/^Claude über Claude Code von/,'Claude von')};
- const firmen=()=>aktiv().map(n=>n==='openai'?'OpenAI':'Claude von Anthropic');
 
  /* Die eine Zeile in „Verbindungen“ und im geführten Start */
  function zeile(){if(!kennt())return null;const text=el('small',{}),hk=el('span',{class:'hk',role:'img','aria-label':'Verbunden'},icon('haken')),b=el('button',{type:'button',class:'taste'}),z=el('div',{class:'recht','data-openai':''},icon('kern'),el('span',{},'OpenAI',text),hk,b);let holt=false,geld='',seit=0;
@@ -80,4 +79,4 @@ const GEHIRN=(()=>{
  const grenzeFragen=()=>{fensterZu();antworte(fragText('Wie hoch soll das Tageslimit sein, in Dollar?',grenze),true)};
  const verbinde=async()=>{await huelle.tu('verstand.einrichten',{art:'openai'});await huelle.verstandNeu();for(const z of document.querySelectorAll('[data-openai],[data-claude]'))z.male?.()};
  const setze=w=>{wunsch=w;leg('gehirn',w);thema=null};
- return{waehle,richte,grenze,ersatz,uebernahme,merke,technisch,schlank,rede,mit,reihe,fach,zeile,verbinde,setze,satz,firmen,dollar,beide,bereit,kennt,stand,NAME,ANDERE,naechste:g=>{einmal={gehirn:g,zeit:Date.now()}},get wunsch(){return wunsch},get zuletzt(){return zuletzt}}})();
+ return{waehle,richte,grenze,ersatz,uebernahme,merke,technisch,schlank,rede,mit,reihe,fach,zeile,verbinde,setze,satz,dollar,beide,bereit,kennt,stand,NAME,ANDERE,naechste:g=>{einmal={gehirn:g,zeit:Date.now()}},get wunsch(){return wunsch},get zuletzt(){return zuletzt}}})();

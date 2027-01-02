@@ -306,7 +306,7 @@ function stoppen(){unterbrich();const f=frei;if(dialog?.art==='alarm')alarmAus()
 function weiterReden(e){const s=stau;einwurfWeg();hoert=false;live=vorspann='';setz(e.hielt?'spricht':wasLaeuft()||s||telefonat&&e.z==='denkt'?'denkt':'ruhe');const war=e.hielt&&mundWeiter();stauLos(s);if(!war&&!redet()&&!wasLaeuft()&&!(telefonat&&e.z==='denkt')){setz('ruhe');nachRede(nr)}}
 /* In der Runde: Wer erkennbar jemand anderen anspricht, meint nicht Leo */
 const ANDUER='(?:[a-zäöüß]+st (?:du|mir|mich|uns|mal|das|bitte|es|noch|schon|auch|heute|morgen)|(?:komm|geh|hol|gib|schau|guck|wart|hör|lass|mach|sag|hilf|nimm|bring|zeig|setz|räum|ess|iss)(?:e|t|en sie)?(?= )|(?:können|könnten|haben|sind|wissen|würden|müssen|dürfen) sie |(?:kann|darf|soll|muss|habe?) ich |(?:was|wie|wo|wann|warum|wieso|wer|welche\\w*) .*(?:du|sie|ihr|wir|ich)(?= |$)|(?:ich|wir|du|ihr) |danke|bitte|entschuldigung|tut mir leid)',ANREDEN='(?:(?:herr|frau) [a-zäöüß-]+|mama|mami|mutti|papa|papi|oma|opa|schatz|liebling|leute|jungs|mädels|kinder|alter|digga|bro)';
-function anAndere(t){const n=[...rufnamen()];return new RegExp(`^(?:(?:ja|nein|ok|okay|hey|hallo|du|ach|na|und|warte|moment|sorry)[,\\s]+)*(?:${[ANREDEN,...n].join('|')})[,\\s]+${ANDUER}`,'i').test(t)}
+function anAndere(t){/* „Jarvis, was meinst du?“: auch wer nur in dieser Runde dabei ist */const n=[...rufnamen(),...(UMGANG.gruppe?.namen||[]).map(x=>x.toLowerCase().split(/\s+/)[0].replace(/[^\p{L}\p{N}-]/gu,'')).filter(x=>x.length>1&&!/^(?:leo|ich|du)$/.test(x))];return new RegExp(`^(?:(?:ja|nein|ok|okay|hey|hallo|du|ach|na|und|warte|moment|sorry)[,\\s]+)*(?:${[ANREDEN,...n].join('|')})[,\\s]+${ANDUER}`,'i').test(t)}
 
 /* ---- Takt: Ohr pflegen, eigenes Echo mitschreiben, nach der Antwort den Zustand ordnen ---- */
 let ruheSeit=0;

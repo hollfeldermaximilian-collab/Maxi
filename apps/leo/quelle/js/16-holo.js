@@ -45,7 +45,9 @@ const FORM=(()=>{
  const fuss=(b,y,z=.3)=>linien(kette([[-b,y,z],[b,y,z]]),{hell:.5,farbe:0});
  Object.assign(HOLOBAU,{R2,kreis,kette,tief,linien,flaeche,kugel,misch,schrift,ecke,kasten,ERDE,aufKugel,globus});
  return{
-  suche:d=>({greif:1,f:globus(ortsLage(d.ort)),wert:'',zeile:d.frage&&B.s!=='gespraech'?`„${gross(String(d.frage)).replace(/[.?!]+$/,'')}“`:'',suche:1,ziel:ortsLage(d.ort),dreht:.42}),
+  /* die Weltkugel beim Nachdenken: Küsten und Länder aus einzelnen Punkten, dreht ruhig */
+  denkt:()=>({f:KERN.gl?denkErde():globus(),wert:'',zeile:'',start:-.12,neig:.3,dreht:.34}),
+  suche:d=>({greif:1,f:KERN.gl&&!ortsLage(d.ort)?denkErde():globus(ortsLage(d.ort)),wert:'',zeile:d.frage&&B.s!=='gespraech'?`„${gross(String(d.frage)).replace(/[.?!]+$/,'')}“`:'',suche:1,ziel:ortsLage(d.ort),dreht:.42}),
   globus:d=>({greif:1,f:globus(ortsLage(d.ort)),wert:d.wert||'',zeile:d.ort?namen(d.ort):'',ziel:d.hin||ortsLage(d.ort),dreht:d.hin||ortsLage(d.ort)?0:.14}),
   kalender:d=>{const t=new Date(d.datum);if(isNaN(t))return null;const v=ecke(0,-.02,1.62,1.72,.2,.1),h=tief(v,-.12),tag=String(t.getDate());return{f:misch([.2,linien(kette(v,1),{hell:1})],[.07,linien(kette(h,1),{hell:.4,farbe:0})],[.05,linien(kette([[-.81,.42,.1],[.81,.42,.1]]),{hell:.9})],[.04,linien([[-.42,.76,.1,-.42,.98,.1],[.42,.76,.1,.42,.98,.1]],{hell:1.2,farbe:1,dick:.018})],[.1,flaeche([[-.8,.42,.1],[.8,.42,.1],[.8,.8,.1],[-.8,.8,.1]],{hell:.36})],[.12,schrift(MON[t.getMonth()],{b:.7,h:.2,y:.61,z:.02,farbe:1})],[.42,schrift(tag,{b:1.12,h:.8,y:-.2,z:.13})]),wert:'',zeile:[t.toLocaleDateString('de-DE',{weekday:'long'}),d.titel].filter(Boolean).join(': ')+(/T/.test(d.zeit||'')||d.uhr?`, ${uhrS(t)}`:''),still:.6}},
   musik:d=>{const n=34;return{f:misch([.9,(u,u2,r1,r2,r3)=>{const i=Math.floor(u*n),x=(i/(n-1)-.5)*2.15,h=.95*Math.cos(x*1.18)**1.3,y=(u2-.5)*2*h;return[x+(r1-.5)*.026,y,(r2-.5)*.16,.55+.6*Math.abs(y/h)**2,Math.abs(y/h)>.72?1:.1,4]}],[.1,linien(kette([[-1.15,0,0],[1.15,0,0]]),{hell:.4,farbe:0})]),wert:d.titel||'',zeile:[d.von,d.laeuft===false?'angehalten':''].filter(Boolean).join(', '),spielt:d.laeuft!==false?1:0}},
@@ -60,16 +62,21 @@ const FORM=(()=>{
 const HOLO={jetzt:null,gerufen:false,seit:0,aktiv:0,zug:null,wort:'',eigen:0,karten:[],w:0,v:.12,fass:null,quelle:'',sache:null,dx:0,dy:0,vx:0,zx:0,zy:0,grund:0,woran:'',neig:.42,pz:0,fahrt:0,weit:0,nah:0,frei:0,marken:[]};
 /* bleibt nach der Antwort länger stehen als die kleinen Bilder */
 const SACHLICH=/^(?:ding|szene|land|wetterkarte|wirbel)$/;
-const holoDarf=()=>B.form!=='klein'&&!document.hidden&&E.modus!=='notfall';
+/* Darf jetzt eine Form stehen? Auch im kleinen Fenster (dann klein und ohne Worte) und bei verdecktem Fenster, wenn L.E.O. der Hintergrund ist (HOLO.wand): Dort sieht man sie ja. */
+const holoDarf=()=>E.modus!=='notfall'&&(!document.hidden||!!HOLO.wand||Date.now()<(HOLO.holt||0)),
+ /* für alles, was man lesen oder anfassen muss: Im kleinen Fenster geht dafür das große auf. Nur aufrufen, wenn der Nutzer genau das sehen will. */
+ holoPlatz=()=>{if(E.modus==='notfall')return false;if(B.form==='klein'||document.hidden&&kannHuelle('fenster.form')){HOLO.holt=Date.now()+6e3;formSetzen('gross',true)}return holoDarf()},
+ SEHWORT=/(?<!\p{L})(?:zeig\p{L}*|(?:an)?sehen|anschauen|schau\p{L}*|karte\p{L}*|öffne\p{L}*|auf|hologramm\p{L}*|vergleich\p{L}*|stell\p{L}*|zeichne\p{L}*|bau\p{L}*|form\p{L}*|globus|weltkugel|diagramm\p{L}*|kurve)(?!\p{L})/iu;
+document.head.append(el('style',{text:'body[data-form=klein] #app>:is(.marke,#regler){display:none!important}'}));
 function schildern(o){const w=$('hwert'),z=$('hzeile'),r=$('hrang');w.textContent=o?.wert||'';z.textContent=o?.zeile||'';$('hschild').classList.toggle('mitte',!!o?.mitte);$('hschild').classList.toggle('lang',(o?.wert||'').length>12);r.replaceChildren();if(o?.rang){r.style.setProperty('--n',o.rang.length);r.append(...o.rang.map(p=>el('span',{},el('b',{text:(+p.wert).toLocaleString('de-DE',{maximumFractionDigits:2})}),el('small',{text:p.name}))));w.textContent=o.titel||'';$('hschild').classList.add('lang');z.textContent=[o.einheit,o.stand&&'Stand '+o.stand].filter(Boolean).join(', ')}}
 /* zeigt eine Form. „selbst“ heißt: aus der Antwort abgeleitet, nicht ausdrücklich gerufen */
 function holo(form,daten={},selbst){if(!holoDarf()||!FORM[form])return false;if(karteStatt(form,daten||{}))return true;
  /* steht die Sache schon da, um die es geht, bleibt sie auch beim Nachsehen stehen */
  if(form==='suche'&&HOLO.sache?.nr===nr&&HOLO.jetzt&&SACHLICH.test(HOLO.jetzt.form)){HOLO.aktiv=Date.now();return true}
- let o;try{o=FORM[form](daten||{})}catch(e){console.warn('Hologramm '+form+': '+e.message);return false}if(!o)return false;
+ let o;try{o=FORM[form](daten||{})}catch(e){console.warn('Hologramm '+form+': '+e.message);return false}if(!o)return false;/* Karten, Namen und Szenen kann man klein nicht lesen: Hat er danach gefragt, geht das große Fenster auf */if((B.form==='klein'||document.hidden&&!HOLO.wand)&&(form==='szene'||o.karte||o.rang||o.marken?.length)&&SEHWORT.test(zug?.ich||''))holoPlatz();
  const h=HOLO,K=KERN,alt=h.jetzt,/* liegt die neue Karte nah an der alten, fährt der Blick hinüber, statt neu vom Globus zu kommen */sanft=!!o.karte&&!!alt?.karte&&h.nah>.6&&kartenAbstand(alt,o)<24,dort=gleicheKarte(alt,o);h.gerufen=!selbst;if(!selbst){h.eigen=nr;h.zug=zug;h.davor=zuletzt?.zeit}h.jetzt={form,daten:daten||{},...o};h.seit=h.aktiv=Date.now();K.uhrBogen=null;K.starr=!!o.starr;if(o.suche){K.strahl=0}K.setze(form,o.f);if(o.ziel){K.zielDreh=o.ziel[1]*T/360;K.zielNeig=o.karte?o.ziel[0]*T/360:klemm(o.ziel[0]*T/360,-.9,.9)}else{K.zielDreh=null;K.zielNeig=o.neig??(o.koerper?.2:.42)}
  /* Haltung: Körper beginnen in ihrer besten Ansicht, Karten fahren vom Globus heran (nicht noch einmal, wenn dieselbe Karte nur neue Werte bekommt) */
- h.vx=h.zx=h.zy=h.pz=0;if(!dort){h.dx=h.dy=0;if(!sanft){h.fahrt=h.nah=0;h.zo=null}}h.weit=0;if(!sanft){h.neig=K.neig;h.grund=K.dreh}else if((o.um||alt.um)&&!dort)LAND.werk.anfahrt(h,alt,o);if(o.koerper){h.grund=o.start??-.35;h.neig=o.neig??.2}if(!o.bahn)K.bahnen=null;if(!o.karte||!dort&&h.nah===0)K.karte=[1,0,0,0];
+ h.vx=h.zx=h.zy=h.pz=0;if(!dort){h.dx=h.dy=0;if(!sanft){h.fahrt=h.nah=0;h.zo=null}}h.weit=0;if(!sanft){h.neig=K.neig;h.grund=o.start??K.dreh}else if((o.um||alt.um)&&!dort)LAND.werk.anfahrt(h,alt,o);if(o.koerper){h.grund=o.start??-.35;h.neig=o.neig??.2}if(!o.bahn)K.bahnen=null;if(!o.karte||!dort&&h.nah===0)K.karte=[1,0,0,0];
  if(ruhig){if(o.ziel)h.grund=K.zielDreh;h.neig=K.zielNeig;h.nah=1;h.zo=null}haltung(o);marken(o.marken);KARTENBILD.setze(o.bild||null,dort);
  B.h=form;schildern(o);if(ruhig)zeichne();return true}
 function holoWeg(){const h=HOLO;kartenWeg();h.bau?.abort();h.bau=null;if(h.sache)h.sache={nr:h.sache.nr,form:''};if(!h.jetzt)return;h.jetzt=null;KERN.bahnen=null;KERN.setze('',null);KERN.karte=[1,0,0,0];delete B.h;schildern();marken();KARTENBILD.setze(null)}
@@ -88,7 +95,7 @@ function stelleMarken(){const h=HOLO,K=KERN,D=[],karte=!!h.jetzt?.karte;for(cons
 /* je Bild: Weltkugel, Suchstrahl, Musik, Restzeit, Karten */
 KERN.nachForm=dt=>{const o=HOLO.jetzt,K=KERN;K.suche.auf(o?.suche&&!HOLO.karten.length?1:0,dt);K.spielt.auf(o?.spielt||0,dt);K.strahl-=dt*2.3;
  const h=HOLO;K.fein+=((o?.koerper||o?.karte?1:0)-K.fein)*Math.min(1,dt*4);
- if(o&&(o.koerper||o.karte||/suche|globus/.test(o.form))){const fest=h.fass!=null&&!h.karten.length;
+ if(o&&(o.koerper||o.karte||/suche|globus|denkt/.test(o.form))){const fest=h.fass!=null&&!h.karten.length;
   /* ziehen, mit Schwung loslassen, nach einer Weile zurück in die Grundhaltung */
   if(fest&&o.starr)h.vx=h.frei=0;else if(fest){h.dx+=h.zx;h.dy=klemm(h.dy+h.zy,-1.3,1.3);h.vx=h.vx*.6+h.zx/Math.max(dt,.004)*.4;h.frei=0}else{h.frei+=dt;h.dx+=h.vx*dt;h.vx*=Math.exp(-dt*1.7);const z=Math.min(1,dt*klemm(h.frei-1.2,0,1)*1.6);h.dy-=h.dy*z;if(o.karte||o.pendel||K.zielDreh!=null){h.dx=((h.dx%T)+T*1.5)%T-T/2;h.dx-=h.dx*z}}h.zx=h.zy=0;
   if(o.koerper){if(!fest&&!K.eis&&!h.still)o.pendel?h.pz+=dt*.5:h.grund+=dt*(o.dreht??.34)}
@@ -149,7 +156,7 @@ function holoTakt(){const h=HOLO,z=B.z,n=Date.now();if(!holoDarf()){if(h.jetzt)h
  const m=buehneM,ta=h.jetzt?.greif?m&&m.scrollHeight>m.clientHeight+6?'pan-y':'none':'';if(h.ta!==ta)$('buehne').style.touchAction=h.ta=ta;
  /* was vor dieser Frage geschah, gehört nicht zu ihr */
  if(zug!==h.zug){h.zug=zug;h.basis=h.davor;h.wort='';h.fest=false;if(h.jetzt&&h.eigen!==nr&&h.sache?.nr!==nr&&!h.jetzt.daten?.bleibt?.()&&!(h.jetzt.daten===h.letzte?.daten&&meintNoch(zug?.ich||''))&&!bleibtDabei(zug?.ich||'')&&!MOODBOARD.jetzt)holoWeg();sacheZeigen()}h.davor=zuletzt?.zeit;
- if(zug&&!h.fest&&h.eigen!==nr&&z!=='denkt'&&!dolmetsch&&!mitschrift&&B.s==='gespraech'){const t=zug.u?.text||'';if(t&&t!==h.wort){h.wort=t;if(karteFuer(zug)){h.fest=true;h.bau?.abort();h.bau=null;if(h.jetzt&&!SACHLICH.test(h.jetzt.form))holoWeg();return}let a=holoZug(zug);if(a&&/^(?:zahl|liste|kalender)$/.test(a[0])&&h.sache?.nr===nr&&h.sache.form)a=null;/* hängen Bilder, drängt sich keine Uhr und keine Zahl davor */if(a&&a[0]!=='wetterkarte'&&MOODBOARD.jetzt)a=null;if(a){h.fest=true;h.bau?.abort();h.bau=null;holo(a[0],a[1],1)}else if(a===null)h.fest=true;if(h.fest&&!a&&!sacheZeigen())sacheNach()}}
+ if(zug&&!h.fest&&h.eigen!==nr&&z!=='denkt'&&!dolmetsch&&!mitschrift&&B.s==='gespraech'){const t=zug.u?.text||'';if(t&&t!==h.wort){h.wort=t;if(karteFuer(zug)&&!BILDLEISTE.jetzt?.wunsch){h.fest=true;h.bau?.abort();h.bau=null;if(h.jetzt&&!SACHLICH.test(h.jetzt.form))holoWeg();return}let a=holoZug(zug);if(a&&/^(?:zahl|liste|kalender)$/.test(a[0])&&h.sache?.nr===nr&&h.sache.form)a=null;/* hängen Bilder, drängt sich keine Uhr und keine Zahl davor */if(a&&a[0]!=='wetterkarte'&&MOODBOARD.jetzt)a=null;if(a){h.fest=true;h.bau?.abort();h.bau=null;holo(a[0],a[1],1)}else if(a===null)h.fest=true;if(h.fest&&!a&&!sacheZeigen())sacheNach()}}
  if(funde.length&&z!=='denkt'&&zug?.ich&&!h.karten.length&&h.quellNr!==nr&&zug.u?.text){h.quellNr=nr;holoQuellen(funde)}
  if(!h.jetzt)return;/* solange noch gerechnet wird, ist niemand untätig: Ohne Grafikchip dauert ein Foto länger als die Ruhezeit */if(/denkt|spricht/.test(z)||h.fass!=null||h.bau&&h.jetzt.form==='wirbel'||h.jetzt.daten?.bleibt?.())h.aktiv=n;
   /* Eine Sache oder Karte bleibt stehen, auch während der Nutzer weiterspricht: „Größer“, „In Gold“ und „Von hinten“ meinen genau sie */
@@ -157,7 +164,20 @@ function holoTakt(){const h=HOLO,z=B.z,n=Date.now();if(!holoDarf()){if(h.jetzt)h
   if(z==='hoert'&&live.trim()&&!steht&&h.jetzt.form!=='wirbel'||B.s==='zentrale'&&n-h.aktiv>(steht?Math.min(lang,45e3):h.gerufen?6e3:1500))return holoWeg();
  if(h.jetzt.form==='wirbel'){if(!h.bau||n-h.seit>6e4)holoWeg();return}
  if(h.jetzt.form==='suche'&&!h.karten.length&&z!=='denkt'&&n-h.seit>900)return holoWeg();
+ /* ist er fertig, geht die Weltkugel in den Kern über, und steht eine Sache bereit, hat holo() sie längst in diese verwandelt. Kaum erschienen, bleibt sie noch kurz: Es soll nichts flackern. */
+ if(h.jetzt.form==='denkt'&&z!=='denkt'&&n-h.seit>DENKBLEIBT)return holoWeg();
  if(!h.karten.length&&n-h.aktiv>(h.jetzt.rest!=null?9e3:h.jetzt.rang?14e3:steht?lang:4200))holoWeg()}
+/* Die Weltkugel hängt am echten Zustand: Sie kommt erst, wenn er wirklich länger rechnet, und nur, wenn nichts anderes in der Mitte steht. Steht dort etwas, zeigt die kleine Kugel (65-denkkugel), dass er arbeitet. */
+/* Jeder Platz der Kugel trägt genau einen Punkt: gleichmäßig verteilt auf Land und Meer, dicht an dicht auf den Küsten. Was der Schwarm an Punkten übrig hat, ruht dunkel dahinter und steht für das nächste Hologramm bereit. */
+let denkErde0=null;const denkErde=()=>{const N=KERN.seite**2;if(denkErde0?.N===N)return denkErde0;const e=HOLOBAU.ERDE(),{aufKugel}=HOLOBAU,P=[],gold=180*(3-Math.sqrt(5)),F=Math.min(22e3,N*.9),nK=Math.min(5200,N*.3|0),z=KERN.zuf;
+ /* Küsten: gleiche Abstände entlang der Linie */
+ for(let i=0,a=0;i<nK;i++){const w=(i+.5)/nK*e.g;while(a<e.G.length-1&&e.G[a]<w)a++;const k=e.kante[a],v=a?e.G[a-1]:0,u=klemm((w-v)/(e.G[a]-v));P.push([...aufKugel(k[0]+(k[2]-k[0])*u,k[1]+(k[3]-k[1])*u,1.006),.55,.82,1,.5+.3*z()])}
+ for(let i=0;i<F;i++){const b=Math.asin(1-2*(i+.5)/F)*360/T;let l=i*gold%360;if(l>180)l-=360;const land=e.land(l,b);if(!land&&i*.7548776662%1>.34)continue;const f=land?[.3,.6,1,.36+.34*z()]:[.2,.38,.78,.16+.1*z()];P.push([...aufKugel(l,b,1),...f])}
+ const n=Math.min(N,P.length),s=P.length/n,o={N,einzeln:1,orte:new Float32Array(n*3),farben:new Float32Array(n*3),hell:new Float32Array(n),art:new Float32Array(n).fill(1),ton:0};o.normalen=o.orte;
+ for(let i=0;i<n;i++){const p=P[i*s|0];for(let k=0;k<3;k++){o.orte[i*3+k]=p[k];o.farben[i*3+k]=p[k+3]}o.hell[i]=p[6]}return denkErde0=o};
+const DENKAB=1300,DENKBLEIBT=1700;
+const denktLange=()=>{const h=HOLO;if(B.z!=='denkt'){h.denktAb=0;return false}if(!h.denktAb||h.denktNr!==nr){h.denktAb=Date.now();h.denktNr=nr}return Date.now()-h.denktAb>=DENKAB};
+function denkWelt(){if(!denktLange()||HOLO.jetzt||HOLO.bau||MOODBOARD.jetzt||!holoDarf())return;if(holo('denkt',{},1)){const h=HOLO;if(h.zug!==zug)h.basis=h.davor;h.zug=zug;h.wort='';h.fest=false}}
 /* Beim Denken erscheint, worum es geht (16-sache). Nur wo es keine Sache gibt, bleibt es beim Nachsehen bei der Weltkugel mit Suchstrahl. */
 const holoDenkt=text=>{const sucht=HOLO.sucht=/^(?:Ich sehe|Ich suche|Ich schlage)/.test(text||'');if(sacheZeigen()||MOODBOARD.jetzt)return;if(sucht&&HOLO.jetzt?.form!=='suche'){const o=/draußen/.test(text)||WETTER.test(zug?.ich||'')?wetterOrtVon(zug?.ich):'';if(holo('suche',{frage:zug?.ich,ort:o},1)){if(HOLO.zug!==zug)HOLO.basis=HOLO.davor;HOLO.zug=zug;HOLO.wort='';HOLO.fest=false}}};
-beimStart(()=>setInterval(holoTakt,200));
+beimStart(()=>setInterval(()=>{holoTakt();denkWelt()},200));

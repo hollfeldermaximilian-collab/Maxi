@@ -17,7 +17,9 @@ module.exports = opt => {
     const holen = () => { let l = Object.entries(L[p] || {}).filter(([, d]) => w.every(([f, v, x]) => d[f] !== undefined && VGL[v](d[f], x))); if (o) l.sort((a, b) => (a[1][o[0]] < b[1][o[0]] ? -1 : 1) * (o[1] === 'desc' ? -1 : 1)); return { docs: l.slice(0, n ?? 1e4).map(([id, d]) => ({ id, exists: true, data: () => JSON.parse(JSON.stringify(d)) })), metadata: { fromCache: false } } };
     return { where: (...x) => frage(p, [...w, x], o, n), orderBy: (f, r = 'asc') => frage(p, w, [f, r], n), limit: x => frage(p, w, o, x), get: async () => holen(), onSnapshot(f) { const h = () => f(holen()); (H[p] ??= []).push(h); setTimeout(h, 20); return () => { H[p] = H[p].filter(x => x !== h) } } };
   };
-  const ruf = p => (H[p] || []).slice().forEach(f => f());
+  /* opt.merkt: was im Konto liegt, übersteht das Neuladen, wie beim echten. Ohne fängt jede Seite leer an */
+  if (opt.merkt) Object.assign(L, JSON.parse(localStorage.getItem('__konto') || '{}'));
+  const ruf = p => { if (opt.merkt) localStorage.setItem('__konto', JSON.stringify(L)); (H[p] || []).slice().forEach(f => f()) };
   const col = p => ({ ...frage(p), doc: id => ({ get: async () => ({ id, exists: !!L[p]?.[id], data: () => L[p]?.[id] }), set: async d => { (L[p] ??= {})[id] = d; ruf(p) }, update: async d => { if (!L[p]?.[id]) throw { code: 'invalid_argument' }; Object.assign(L[p][id], d); ruf(p) }, delete: async () => { delete L[p]?.[id]; ruf(p) } }) });
   const z = n => String(n).padStart(2, '0'), tag = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}` };
   const P = 'data/users/u_test/lists/';
@@ -43,6 +45,10 @@ module.exports = opt => {
     if (/^(?:Der Ausschnitt|Das Bild) auf Schwarz soll/.test(i)) { (self.blicke ??= []).push({ t: i.slice(0, 160), bild: o.images?.[0]?.size || 0 }); const n = self.blicke.length; if (self.blickDauer) await new Promise(r => setTimeout(r, self.blickDauer)); return { text: self.blickAntwort ? self.blickAntwort(n) : '9: nichts' } }
     /* welche Aufnahmen in die Bildleiste kommen: bildwahl(frage) nennt die Zeilen, sonst nimmt er die ersten drei */
     if (/^Zu «.*» liegen \d+ Aufnahmen vor/.test(i)) { (self.bildfragen ??= []).push(i); if (self.wahlDauer) await new Promise(r => setTimeout(r, self.wahlDauer)); if (o.signal?.aborted) throw { code: 'cancelled' }; return { text: self.bildwahl?.(i) ?? [1, 2, 3].map(nr => JSON.stringify({ nr, text: `Aufnahme ${nr} aus der Auswahl` })).join('\n') } }
+    /* fällt die Bildersuche aus, beschreibt er die Sache in Worten */
+    /* Überwachung im Postfach: sagt, was in der Mail steht. self.urteil ersetzt die Antwort, self.urteilKaputt lässt die Prüfung ausfallen */
+    if (/^Der Nutzer wartet auf eine bestimmte Mail/.test(i)) { (self.urteile ??= []).push(i); if (self.urteilKaputt) throw { code: 'upstream_error', message: 'gestört' }; if (self.urteil) return { text: self.urteil }; const t = i.slice(i.indexOf('<mail ')).replace(/^<mail [^>]*>\s*|\s*<\/mail>$/g, ''), z = re => (t.split(/(?<=[.!?])\s+/).find(x => re.test(x)) || ''), P = [['ziel', /hiermit bestätigen wir|genehmigt/i], ['ablehnung', /nicht wirksam|abgelehnt/i], ['rueckfrage', /benötigen wir noch/i], ['eingang', /eingegangen|bearbeiten/i]].find(([, re]) => re.test(t)); return { text: JSON.stringify({ art: P?.[0] || 'anderes', zitat: P ? z(P[1]) : '' }) } }
+    if (/^Beschreibe «.*?» in drei kurzen Stichpunkten/.test(i)) return { text: self.beschreibung ?? 'Hohes Gitter aus Eisen\nBraun gestrichen\nRund 330 Meter hoch' }
     /* das Wahrzeichen eines Landes nennt sonst Claude */
     if (/^Das bekannteste Wahrzeichen von/.test(i)) return { text: self.wahrzeichen?.(i) ?? ({ Indien: 'Taj Mahal', Deutschland: 'Brandenburger Tor', Frankreich: 'Eiffelturm' }[i.match(/«(.*?)»/)?.[1]] || 'nichts') }
     anfragen.push({ i, o: Object.keys(o), bilder: o.images?.length || 0, stufe: o.modelTier, werkzeuge: o.tools?.map(t => t.name), weitere: (o.tools || []).filter(t => /^weiteres_/.test(t.name)).flatMap(t => t.inputSchema.properties.werkzeug.enum), zuGross: (o.tools || []).filter(t => new TextEncoder().encode(JSON.stringify(t.inputSchema)).length > 4096 || t.description.length > 1024).map(t => t.name), suche: !!o.webSearch, zeit: performance.now() });
@@ -55,8 +61,8 @@ module.exports = opt => {
       if (z.reduce((a, v) => a + laenge(v.content), 0) > 262144) return 'zu lang'; if (o.effort && !/^(?:low|medium|high)$/.test(o.effort)) return 'effort'; if (o.modelTier && !/^(?:quick|default|complex|inherit)$/.test(o.modelTier)) return 'modelTier'; if (o.tools && (o.webSearch || o.cache)) return 'Werkzeuge mit Suche oder Zwischenspeicher';
       if (o.tools?.length > (opt.werkzeuge || (opt.huelle ? 64 : 16))) return 'zu viele Werkzeuge: ' + o.tools.length; const n = new Set; for (const t of o.tools || []) { if (!/^[\w-]{1,128}$/.test(t.name) || n.has(t.name)) return 'Werkzeugname ' + t.name; n.add(t.name); if (!t.description || laenge(t.description) > 1024) return 'Beschreibung ' + t.name; if (t.inputSchema && (t.inputSchema.type !== 'object' || laenge(JSON.stringify(t.inputSchema)) > 4096)) return 'Schema ' + t.name }
     })(); if (bruch) { (self.regelbruch ??= []).push(bruch); throw { code: 'invalid_request', message: bruch } }
-    /* echtAntwort reicht Fragen ohne Werkzeuge an das echte Claude weiter, nur von Hand */
-    if (self.echtAntwort && !o.tools && !o.images) { const t = await self.echtAntwort(typeof i === 'string' ? i : i.map(v => v.role + ': ' + v.content).join('\n\n'), !!o.webSearch); if (o.signal?.aborted) throw { code: 'cancelled' }; o.onText?.({ text: t, delta: t }); return { text: t, sources: [] } }
+    /* echtAntwort: eigene Antwort je Anfrage (Text oder {text,sources}); von Hand auch das echte Claude */
+    if (self.echtAntwort && !o.tools && !o.images) { const t = await self.echtAntwort(typeof i === 'string' ? i : i.map(v => v.role + ': ' + v.content).join('\n\n'), !!o.webSearch); if (o.signal?.aborted) throw { code: 'cancelled' }; const T = typeof t === 'string' ? { text: t, sources: [] } : t; o.onText?.({ text: T.text, delta: T.text }); return T }
     const f = typeof i === 'string' ? i : i.at(-1).content, w = n => o.tools?.find(t => t.name === n);
     let t = self.antwort || 'Davon rate ich ab, Sir. Falls Sie darauf bestehen: das schwierigste Thema zuerst, solange Sie noch ansprechbar sind.';
     /* netzFehler: so oft scheitert die Suche, netzHaengt: so oft kommt nie etwas */
@@ -323,5 +329,6 @@ module.exports = opt => {
       try { const r = await mcp.callTool(s, w, e); return r.content ? r : { content: [{ type: 'text', text: JSON.stringify(r.payload) }], structuredContent: r.payload } } catch (q) { throw new Error(`${q.code || 'server_unavailable'}|${q.message || 'gestört'}`) } };
     A['konto.halt'] = a => { kontoHalt.push(a.lauf) };
   }
+  /* nur auf Wunsch (mehr), sonst plante jede Prüfung mit */if (opt.mehr?.includes('mitteilung.planen')) { A['mitteilung.planen'] = () => ({}); A['mitteilung.loeschen'] = () => ({}) }
   self.__ionHuelle = { art: opt.huelle, kann: opt.kann || [...Object.keys(A).filter(n => !(opt.huelle === 'mac' ? /^(?:kalender|mail)\.(?:stand|verbinden|trennen)$/ : /^ton\.frei$|^mail\.anhaenge$|^(?:kalender|kontakte|telefon|nachricht|mail|musik|kurzbefehl)\./).test(n)), ...(opt.mehr || [])], tu: async (n, a = {}) => { huelleRufe.push([n, a]); if (huelleFehler[n]) throw new Error(huelleFehler[n]); if (huelleStand[n]) return { stand: huelleStand[n] }; const r = await A[n](a); return r === undefined ? {} : JSON.parse(JSON.stringify(r)) } };
 };

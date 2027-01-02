@@ -146,7 +146,7 @@ else if(art==5){for(int k=0;k<3;k++){float x=.20+.30*float(k),m=abs(length(o-vec
 else{for(int k=0;k<3;k++){float y=.18+.19*float(k),z=hash(float(k)*5.+O.z);i+=BALKEN(.08,y,.20+.12*z,.014)*.75;i+=BALKEN(.08,y+.062,.46+.32*z,.017)*.36;}}
 /* ein Lichtstreif läuft beim Aufklappen einmal hinunter */
 bool da0=O.y>1.;float zug=exp(-pow((o.y/hoch-(da0?G.z*1.1:O.y*1.3+max(0.,(1.-abs(2.*G.z-1.)))))*9.,2.))*sin(3.14159*G.z);if(da0)da*=smoothstep(0.,.10,G.z*1.15-o.y/hoch);
- float inn=da0?1.:1.-O.y,gl=.105+.05*(1.-o.y/hoch);vec3 k=vec3(.62,.80,1.)*gl*mix(1.,.85,min(O.y,1.))+(vec3(.44,.80,1.)*i*1.15+vec3(.93,.98,1.)*max(i-.7,0.)*.8)*inn*inn+vec3(.44,.80,1.)*zug*.6;k+=vec3(.30,.62,1.)*exp(d*22.)*.10*inn;
+ float inn=da0?1.:1.-O.y,gl=.052+.022*(1.-o.y/hoch);/* wie die Felder der Seite: Nachtblau, fast schwarz */vec3 k=vec3(.34,.60,1.)*gl*mix(1.,.85,min(O.y,1.))+(vec3(.44,.80,1.)*i*1.15+vec3(.93,.98,1.)*max(i-.7,0.)*.8)*inn*inn+vec3(.44,.80,1.)*zug*.6;k+=vec3(.30,.62,1.)*exp(d*22.)*.10*inn;
 f=vec4(k*G.w,.42*G.w)*da;}`,
  /* weicher Schimmer: verkleinern und wieder aufziehen */
  KLEINF=`#version 300 es

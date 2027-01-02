@@ -80,7 +80,7 @@ const CLAUDEKONTO=(()=>{
   beimStart(()=>{lade().then(()=>{if(st.bereit)setTimeout(tagesblick,6e3)});huelle.an('verstand.neu',()=>lade(true));
    const zurueck=()=>{if(wacheBis&&!document.hidden)lade(true)};document.addEventListener('visibilitychange',zurueck);addEventListener('focus',zurueck);
    const alt=stoppen;stoppen=function(){halt();return alt.apply(this,arguments)}})}
- return{da:DA,LISTE,FORM,halt,lade,/* welche Freigabe eine Änderung braucht, leer beim Lesen */freigabeFuer:(s,w)=>art(s,w)==='aendern'&&!FREI[w]?LISTE[s][2]||'guthaben':'',verbinde,anmelden,holen,oeffneKonnektoren,fehlt,knopf,warum,hat,
+ return{da:DA,LISTE,FORM,halt,lade,/* welche Freigabe eine Änderung braucht, leer beim Lesen *//* nur nachsehen, nichts ändern */liest:(s,w)=>art(s,w)==='lesen',freigabeFuer:(s,w)=>art(s,w)==='aendern'&&!FREI[w]?LISTE[s][2]||'guthaben':'',verbinde,anmelden,holen,oeffneKonnektoren,fehlt,knopf,warum,hat,
   /* für die Einrichtung: {da,bereit,code,hinweis,dienste:[{id,name,stand}]}, stand wie in „Verbindungen“ */
   stand:()=>({da:DA,gelesen,bereit:st.bereit,code:st.code,hinweis:st.hinweis,dienste:Object.keys(LISTE).map(id=>({id,name:name(id),stand:hat(id)?'bereit':st.bereit?verbZ[id]||'fehlt':'fehlt'}))}),
   /* wartet, bis zum ersten Mal nachgesehen ist, höchstens so lange */

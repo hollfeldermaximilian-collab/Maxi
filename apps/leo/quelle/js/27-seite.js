@@ -5,6 +5,8 @@
               SEITE.tag(datum)  wählt einen Tag  SEITE.zeig()  malt neu, was sich geändert hat
    Erklärt Leo etwas, gehört das Feld „Heute wichtig“ so lange dem Thema: seitenZeig() füllt es, seitenWeg() gibt es zurück. */
 
+/* Woran L.E.O. von sich aus dranbleibt: Überwachungen (57-postwache) und offene Aufträge (65-arbeit). Jeder Weg liefert [{text, stand, halt?}], nur was wirklich offen ist. Steht in „Heute wichtig“, solange es etwas gibt. */
+const DRANBLEIBEN=[];
 /* Lautstärke, 0 bis 1, nach Dezibel: Flüstern bleibt klein, Zimmerlautstärke liegt in der Mitte, Rufen reicht bis oben.
    Am Rechner misst ein eigener Abgriff ohne automatische Verstärkung, denn die gleicht laut und leise gerade an. Er läuft nur, solange das Mikrofon ohnehin offen ist. */
 const LAUT=(()=>{let s=null,c=null,a=null,d=null,holt=false,nein=false;const db=v=>v>1e-6?20*Math.log10(v):-120,skala=x=>klemm((x+58)/50);
@@ -37,7 +39,8 @@ document.head.append(el('style',{id:'seitenstil',text:`
 /* Zeilen: Kalender, Heute, Mitteilungen */
 .sk h3{margin:9px 0 2px;font-size:12.5px;font-weight:500;color:var(--matt)}.sk .rolle>h3:first-child{margin-top:0}
 .sk-z{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:32px;padding:6px 0;color:var(--ink);font:inherit;text-align:left}.sk-z+.sk-z{border-top:1px solid var(--sk-zeile)}.sk-z>span{flex:1;min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.sk-z>b{flex:none;min-width:44px;font-weight:600;color:var(--akz);font-variant-numeric:tabular-nums}.sk-z>em{flex:none;font-style:normal;color:var(--matt);font-variant-numeric:tabular-nums;white-space:nowrap}.sk-z.spaet>em{color:var(--warn);font-weight:600}.sk-z.ab>span{color:var(--matt);text-decoration:line-through}.sk-z>svg.i{flex:none;width:19px;height:19px;margin:0;color:var(--akz)}
-.sk-h{position:relative;flex:none;width:19px;height:19px;border:1.6px solid var(--akz);border-radius:7px;transition:background .25s}.sk-h::after{content:"";position:absolute;inset:-11px -9px}.sk-h.an,.sk-h:active{background:var(--akz)}.sk-z .weg1{position:relative;flex:none;width:24px;height:24px;margin:-2px -4px 0 0;color:var(--matt);display:none;place-items:center}.sk-z .weg1::after{content:"";position:absolute;inset:-4px}.sk-z .weg1 svg.i{width:15px;height:15px}.sk.sk-voll .sk-z .weg1{display:grid}
+.sk-h{position:relative;flex:none;width:19px;height:19px;border:1.6px solid var(--akz);border-radius:7px;transition:background .25s}.sk-h::after{content:"";position:absolute;inset:-11px -9px}.sk-h.an,.sk-h:active{background:var(--akz)}.sk-z.dran small{display:block;margin-top:2px;color:var(--matt);font-size:12.5px;line-height:1.35}
+.sk-z .weg1{position:relative;flex:none;width:24px;height:24px;margin:-2px -4px 0 0;color:var(--matt);display:none;place-items:center}.sk-z .weg1::after{content:"";position:absolute;inset:-4px}.sk-z .weg1 svg.i{width:15px;height:15px}.sk.sk-voll .sk-z .weg1{display:grid}
 /* Uhr und Wetter */
 .sk-uhr{justify-content:space-between;gap:6px}.sk-uhr .uhr-kopf{display:flex;align-items:flex-start;justify-content:space-between;flex:none}
 .sk-wetter{display:flex;align-items:center;gap:12px;flex:none;width:100%;padding:0;color:var(--ink);font:inherit;text-align:left}.sk-wetter>svg.i{width:32px;height:32px;color:var(--akz);stroke-width:1.4}.sk-wetter>b{font-size:29px;font-weight:500;letter-spacing:-.035em;line-height:1;font-variant-numeric:tabular-nums}.sk-wetter p{flex:1;min-width:0;margin:0;line-height:1.25}.sk-wetter p>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.sk-wetter :is(small,i){font-style:normal;color:var(--matt)}.sk-wetter small{font-size:12.5px}.sk-wetter>.mehr{flex:none;display:grid;color:var(--matt)}.sk-wetter>.mehr svg.i{width:17px;height:17px}
@@ -61,6 +64,7 @@ body[data-lsaus] :is(.sk,#seite>.s-zahn,#seite>.s-uhr){opacity:0}body[data-lsan]
 @media(min-width:1000px),(min-width:560px) and (max-height:560px){
  #app{--sb:clamp(272px,22.6vw,420px);--so:24px;--sr:24px}body:is([data-huelle=mac],[data-fenster=darwin]) #app{--so:50px}
  .s-band{display:contents}
+ /* Die Felder reichen bis unter die Kopfleiste. Sie fängt nur Klicks, die ihren eigenen Knöpfen gelten. */#kopf,#kopf>*{pointer-events:none}#kopf :is(button,a,input){pointer-events:auto}
  #seite>.s-zahn{left:24px;top:22px}body:is([data-huelle=mac],[data-fenster=darwin]) #seite>.s-zahn{left:94px}#seite>.s-uhr{right:24px;top:18px}
  #app:has(#ton.eigen) #kopf>#ton{margin-right:calc(var(--sb) + 8px)}
  .spalte{position:absolute;z-index:2;top:var(--so);bottom:var(--sr);width:var(--sb);display:flex;flex-direction:column;gap:14px;transition:opacity .4s,transform .6s var(--k)}.spalte.l{left:var(--sr)}.spalte.r{right:var(--sr)}
@@ -73,7 +77,7 @@ body[data-lsaus] :is(.sk,#seite>.s-zahn,#seite>.s-uhr){opacity:0}body[data-lsan]
  /* gehört die Fläche der Antwort oder einem Fenster, treten die Karten zurück */
  body[data-q] .spalte{opacity:0;pointer-events:none}body[data-w] .spalte.r{opacity:0;pointer-events:none}}
 @media(min-width:1000px) and (max-width:1359px){body[data-w] .spalte.l{opacity:0;pointer-events:none}}
-@media(min-width:1000px) and (max-height:760px){.sk{padding:11px 17px 12px;border-radius:23px}#app{--so:16px;--sr:16px}.spalte{gap:11px}.sk>header{margin-bottom:4px}.sk-kalender,.sk-chat,.sk-heute.sk-thema{flex-basis:11px}.sk-uhr{gap:2px}.sk-wetter>b{font-size:25px}.sk-wetter>svg.i{width:27px;height:27px}.sk-monat button{height:clamp(21px,calc(3.5*var(--vh)),27px)}.sk-monat button::before{width:23px;height:23px}}
+@media(min-width:1000px) and (max-height:760px){.sk{padding:11px 17px 12px;border-radius:23px}#app{--so:16px;--sr:16px}.spalte{gap:11px}.sk>header{margin-bottom:4px}.sk-kalender,.sk-chat,.sk-heute.sk-thema{flex-basis:11px}.sk-uhr{gap:2px}.sk-wetter>b{font-size:25px}.sk-wetter>svg.i{width:27px;height:27px}.sk-monat button{height:clamp(24px,calc(3.5*var(--vh)),27px)}.sk-monat button::before{width:23px;height:23px}}
 @media(max-width:559px),(max-width:999px) and (min-height:561px){
  .sk-uhr.ohne{display:none}
  /* hochkant dieselben Felder mit demselben Inhalt: oben das Hologramm, darunter die Felder zum Schieben, unten fest die Knöpfe */
@@ -98,6 +102,7 @@ body[data-lsaus] :is(.sk,#seite>.s-zahn,#seite>.s-uhr){opacity:0}body[data-lsan]
 @media(min-width:640px) and (max-width:999px) and (min-height:561px){.s-band{flex-direction:row;align-items:flex-start;gap:14px;padding-inline:20px}.spalte{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}body[data-wk] .sk-heute{order:0}}
 /* flach und breit, das Handy quer: die Aufteilung des Rechners, die Spalten lassen sich schieben */
 @media(min-width:560px) and (max-width:999px) and (max-height:560px){
+ .spalte:has(.sk-voll:not(.sk-uhr)) .sk-uhr{display:none}
  body[data-ls] #app{--sb:clamp(160px,28.5vw,290px);--so:62px;--sr:12px;--bs:max(12px,env(safe-area-inset-bottom,0px))}
  .spalte{bottom:0;padding-bottom:var(--bs);gap:9px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 var(--auf,0px),#000 calc(100% - 26px),transparent);mask:linear-gradient(transparent,#000 var(--auf,0px),#000 calc(100% - 26px),transparent)}.spalte::-webkit-scrollbar{display:none}.spalte:has(.sk-voll){-webkit-mask:none;mask:none}
  .sk>header{gap:3px}.sk h2{font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis}.sk>header>small{font-size:12px;flex:none}.sk>header button{width:24px}.sk>header button::after{inset:-8px 0}.sk>header:has(button+button){gap:1px}.sk>header:has(button+button) button{width:21px}.spalte.l{left:calc(var(--sr) + env(safe-area-inset-left,0px))}.spalte.r{right:calc(var(--sr) + env(safe-area-inset-right,0px))}
@@ -197,6 +202,7 @@ const SEITE=(()=>{
   for(const e of h){n++;L.push(z(e,e.t<0?'überfällig':e.zeit?uhr(e.d):e.liste===aufgaben||e.art==='Rechnung'?'heute':''))}for(const a of frischAb)L.push(aufZ(a));if(!L.length)L.push(el('p',{class:'leer',text:'Heute steht nichts Dringendes an.'}));
   if(bald.length){L.push(el('h3',{text:'Demnächst'}));for(const e of bald.slice(0,offen==='heute'?20:4))L.push(z(e,(e.t===1?'morgen':gross1(e.d.toLocaleDateString('de-DE',{weekday:'short'}).replace('.','')))+(e.zeit?' '+uhr(e.d):'')))}
   if(rest.length){L.push(el('h3',{text:'Offen'}));for(const a of rest.slice(0,offen==='heute'?60:8))L.push(aufZ(a,a.projekt||''))}
+  const dran=DRANBLEIBEN.flatMap(f=>{try{return f()}catch(e){console.warn('Dranbleiben: '+e.message);return[]}});if(dran.length){L.push(el('h3',{text:'L.E.O. bleibt dran'}));for(const d of dran.slice(0,offen==='heute'?20:3))L.push(el('div',{class:'sk-z dran'},el('span',{},gross1(d.text),d.stand?el('small',{text:d.stand}):null),d.halt?taste('Beenden: '+d.text,'weg2',()=>{d.halt();heuteZ()},'weg1'):null));if(dran.length>3&&offen!=='heute')L.push(el('p',{class:'leer',text:`und ${dran.length-3} weitere`}))}
   rechtsZ('heute',n?`${n} offen`:'');mal('heute',hR,L)}
 
  /* ---- Mitteilungen und neue Post ---- */

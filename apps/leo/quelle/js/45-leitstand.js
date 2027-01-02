@@ -72,6 +72,8 @@ const LEITSTAND=(()=>{
   ()=>FORSCHER.schlange().map(a=>({kopf:'Recherche',text:a.frage,stand:'wartet auf die laufende',wie:`die Recherche ${name(a.frage)}`,warte:true,halt:()=>FORSCHER.streiche(a),weiter:()=>FORSCHER.weiter(FORSCHER.akten.items.find(x=>x.id===a.id))})),
   ()=>WACHE.laeuft?[{kopf:'Beobachtung',text:WACHE.laeuft.text,stand:'sieht gerade nach',wie:`das Nachsehen zu ${name(WACHE.laeuft.text)}`,halt:()=>WACHE.halt()}]:[],
   ()=>PLANER.beob().map(w=>({kopf:'Beobachtung',text:w.text,stand:PLANER.wannB(w),still:'beobachtung'})),
+  ()=>POSTWACHE.offen().map(w=>({kopf:'Postfach',text:POSTWACHE.text(w),stand:POSTWACHE.geseh(w),still:'postwache'})),
+  ()=>POSTFACH.warten.items.filter(w=>!w.fertig).map(w=>({kopf:'Antwort',text:`von ${w.wer}`,stand:'Frist '+DAUER.tagKurz(w.bis),still:'antwort'})),
   ()=>PLANER.rout().map(r=>({kopf:'Routine',text:r.text,stand:PLANER.wannR(r),still:'routine'})),
   ()=>PREISE.wuensche.items.filter(w=>w.ziel&&!w.aus).map(w=>({kopf:'Preis',text:w.name||w.text||w.id,stand:'wird beobachtet',still:'preis'})),
   ()=>BOERSE.alarme.items.filter(a=>!a.aus).map(a=>({kopf:'Kursalarm',text:a.n||a.s,stand:'wird beobachtet',still:'kurs'})),
@@ -79,7 +81,7 @@ const LEITSTAND=(()=>{
  function lage(){const l=wege.flatMap(f=>{try{return f()||[]}catch(e){console.error(e);return[]}});return{an:l.filter(v=>!v.warte&&!v.still),warte:l.filter(v=>v.warte),still:l.filter(v=>v.still)}}
  /* „zwei Aufträge im Hintergrund“ statt zweimal derselbe Satz */
  const MEHR={Auftrag:'Aufträge im Hintergrund',Recherche:'Recherchen'},reihe=l=>{const g={},o=[];for(const v of l)(g[v.kopf]??=[]).push(v);for(const[k,a]of Object.entries(g))o.push(a.length>1&&MEHR[k]?`${wort(a.length)} ${MEHR[k]}`:a.map(v=>v.wie));return o.flat()};
- const STILL={beobachtung:['eine Beobachtung','Beobachtungen'],routine:['eine Routine','Routinen'],preis:['ein Preiswecker','Preiswecker'],kurs:['ein Kursalarm','Kursalarme'],vorgemerkt:['eine vorgemerkte Nachricht','vorgemerkte Nachrichten oder Anrufe']},
+ const STILL={postwache:['eine Überwachung im Postfach','Überwachungen im Postfach'],antwort:['eine erwartete Antwort','erwartete Antworten'],beobachtung:['eine Beobachtung','Beobachtungen'],routine:['eine Routine','Routinen'],preis:['ein Preiswecker','Preiswecker'],kurs:['ein Kursalarm','Kursalarme'],vorgemerkt:['eine vorgemerkte Nachricht','vorgemerkte Nachrichten oder Anrufe']},
   stillSatz=l=>{const n={};for(const v of l)n[v.still]=(n[v.still]||0)+1;return aufzaehl(Object.entries(n).map(([k,z])=>z===1?STILL[k][0]:`${wort(z)} ${STILL[k][1]}`))};
  function satz(S){const t=[],A=reihe(S.an),W=reihe(S.warte);if(E.pause)t.push(`Alles ruht, bis ${ds('Sie','du')} „weiter“ ${ds('sagen','sagst')}.`);
   t.push(A.length?`${S.an.length>1?'Gerade laufen':'Gerade läuft'}: ${aufzaehl(A.slice(0,4))}${A.length>4?` und ${wort(A.length-4)} weitere`:''}.`:'Gerade arbeite ich an nichts.');if(W.length)t.push(`${S.warte.length>1?'Es warten':'Es wartet'} ${aufzaehl(W.slice(0,4))}.`);if(S.still.length&&!E.pause)t.push(`Von selbst ${S.still.length>1?'kommen':'kommt'} ${stillSatz(S.still)}.`);return t.join(' ')}

@@ -58,6 +58,7 @@ final class Fenster: NSObject, NSWindowDelegate {
     private var standbild: NSImageView?
     /// Zählt die Umzüge aus dem großen Fenster. Ist einer überholt, findet er nicht mehr statt.
     private var umzug = 0, ziehtUm = false
+    private var vorholen = 0
     var zuBesuch: Bool { besuch != nil }
     /// Er bedient gerade und liegt dafür als flache Leiste oben.
     var arbeitet: Bool { besuch?.arbeit == true }
@@ -315,6 +316,7 @@ final class Fenster: NSObject, NSWindowDelegate {
             gross.deminiaturize(nil)
             gross.makeKeyAndOrderFront(nil)
             NSApp.activate()
+            siehNachGross()
             if auf { huelle.melde("fenster.auf") }
         } else {
             klein.orderFrontRegardless()
@@ -322,9 +324,28 @@ final class Fenster: NSObject, NSWindowDelegate {
         }
         beiWechsel()
     }
+    /// Kam das große Fenster wirklich nach vorn? Gleich nach dem Verbergen oder nach einem Besuch in der Ecke lehnt macOS die Bitte manchmal ab, dann bittet er noch einmal.
+    /// War es einmal vorn, ist Schluss: Wer danach woandershin klickt, wird nicht zurückgeholt.
+    private func siehNachGross() {
+        vorholen += 1
+        let diese = vorholen
+        Task { @MainActor [weak self] in
+            for blick in 1...36 {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard let self, self.vorholen == diese, self.form == .gross, self.besuch == nil, self.start == nil else { return }
+                // Auch ein eigener Dialog davor heißt: L.E.O. ist vorn.
+                if self.gross.isVisible, !NSApp.isHidden, self.gross.isKeyWindow || (NSApp.isActive && NSApp.keyWindow != nil) { return }
+                guard blick % 6 == 0 else { continue }
+                if NSApp.isHidden { NSApp.unhide(nil) }
+                self.gross.makeKeyAndOrderFront(nil)
+                NSApp.activate()
+            }
+        }
+    }
     /// Die kleine Form auf ausdrücklichen Wunsch: Sie bleibt liegen.
     func zeigeKleinUndBleib() { merkeBleibt(true); zeige(.klein) }
     func verstecke() {
+        vorholen += 1
         if let b = start { merkeBleibt(false); return b.schluss(.klein) }
         merkeBleibt(false)
         if form == .gross { zeige(.klein) }

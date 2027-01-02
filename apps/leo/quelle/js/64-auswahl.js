@@ -77,7 +77,7 @@ const DATEIZEIT=(()=>{
  const DING=/(?<!\p{L})(?:datei(?:en)?|dokumente?n?|pdfs?|(?:excel[- ]?)?tabellen?|excel|word|präsentation(?:en)?|powerpoint|keynote)(?!\p{L})/iu,DING2=/(?<!\p{L})(?:bild(?:er)?|fotos?|screenshots?|videos?|folien|sachen?|dinge?r?|alles|texte?)(?!\p{L})/iu,
   TU=/^(?:(?:bitte|kannst du|könntest du|mal)\s+)*(öffne|öffnen|zeige?|hole?|finde|suche?|gib|bringe?|mach)\s+(?:(?:mir|bitte|mal|noch ?mal|wieder|jetzt)\s+)*(?=\S)(.+?)(?:\s+(?:bitte|heraus|raus|her))*$/iu,
   FRAG=/^(?:an |in |mit )?(?:welche[nrms]?|was)\s+(.*?)\s*(?:habe|hab|hatte) ich\s+(.+)$/iu,WO=/^(?:wo (?:ist|liegt|finde ich|sind|liegen)|wie (?:heißt|hieß|heißen))\s+(.+)$/iu;
- function satz2(s){let m;const z=lies(s);if(!z)return undefined;const ding=DING.test(s),auch=ding||DING2.test(s)&&z.tat||/(?<!\p{L})(?:woran|an (?:der|dem)|was) ich(?!\p{L})/iu.test(s)&&z.tat;
+ function satz2(s){let m;/* „Öffne … und trag die Zahlen von gestern ein“ ist ein Auftrag und kein Dateiname */if(teilBitten(s).length>1)return undefined;const z=lies(s);if(!z)return undefined;const ding=DING.test(s),auch=ding||DING2.test(s)&&z.tat||/(?<!\p{L})(?:woran|an (?:der|dem)|was) ich(?!\p{L})/iu.test(s)&&z.tat;
   if(m=s.match(TU)){if(!auch||/^mach/i.test(m[1])&&!/\sauf$/i.test(m[2]))return undefined;return dateiSuchen(m[2].replace(/\s+auf$/i,''),{oeffne:!/^(?:such|find)/i.test(m[1])})}
   if(m=s.match(WO))return auch?dateiSuchen(m[1]):undefined;
   if(m=s.match(FRAG)){/* „Was habe ich gestern gemacht?“ meint den Tag und nicht die Dateien */if(!huelle||!ding&&(z.neuestes||!/(?<!\p{L})(?:bearbeitet|geändert|geöffnet|gespeichert|(?:he)?runtergeladen)(?!\p{L})/iu.test(s)))return undefined;return dateiSuchen(`${m[1]} ${m[2]}`)}return undefined}

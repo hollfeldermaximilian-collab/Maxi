@@ -122,14 +122,15 @@ ${M.map((m,i)=>`<mail nr="${i+1}" von="${m.eigen?'Nutzer':such(m.name)}" am="${m
  const nachText=w=>alsMail(w.betreff?`ich wollte kurz nachfragen, ob es zu „${kurz(w.betreff,80)}“ schon etwas Neues gibt.`:'ich wollte kurz an meine letzte Nachricht erinnern. Über eine kurze Rückmeldung würde ich mich freuen.',w.wer);
  /* immer mit Rückfrage, auch wenn Mails sonst auf Zuruf hinausgehen. Beantwortet wird nur eine Mail von dort, nie die eigene. */
  const entwurfFuer=w=>mailKarte({an:w.wer,adresse:w.adresse,betreff:w.betreff?'Re: '+w.betreff:'Kurze Nachfrage',text:nachText(w),...(w.faden&&w.antwortAuf?{faden:w.faden,nachricht:w.antwortAuf}:{}),danach:t=>t});
- function melde_(w,satz,mehr){mitteile({id:'antwort-'+w.id+(mehr?'-'+mehr:''),text:satz,quelle:'Post',rang:1,still:true})}
+ /* feste Kennung: dieselbe Meldung geht nie zweimal hinaus. Erst melden, dann abhaken: Reißt es dazwischen ab, holt der nächste Lauf sie nach */
+ function melde_(w,satz,mehr){mitteile({id:'antwort-'+w.id+(mehr?'-'+mehr:''),text:satz,quelle:'Post',rang:1,still:true,aussen:'Zu einer erwarteten Antwort gibt es Neues.'})}
  async function pruefe(w){const jz=Date.now();let b;try{b=await blick(w,Math.min(90,Math.ceil((jz-w.seit)/TAG)+2))}catch(e){const n=(w.pech||0)+1;stell(w,{geprueft:jz,pech:n});if(jz>=w.bis&&n>2&&!w.pechGesagt){stell(w,{pechGesagt:true});melde_(w,`Ob ${w.wer} geantwortet hat, konnte ich nicht nachsehen: ${punkt(e.message)}`,'pech')}return'pech'}
   const l=b.ein.filter(m=>+m.zeit>w.seit),e=l.find(m=>!istAuto(m)),a=l.find(istAuto);
-  if(e){stell(w,{fertig:'da',geprueft:jz});melde_(w,`${w.wer} hat ${tagHer(e.zeit)} geantwortet, Betreff „${kurz(e.betreff,80)}“.`,'da');notiere(`Antwort von ${w.wer}`,'Post','ist da',w.id);return'da'}
+  if(e){melde_(w,`${w.wer} hat ${tagHer(e.zeit)} geantwortet, Betreff „${kurz(e.betreff,80)}“.`,'da');stell(w,{fertig:'da',geprueft:jz});notiere(`Antwort von ${w.wer}`,'Post','ist da',w.id);return'da'}
   /* hat der Nutzer inzwischen selbst nachgehakt, gilt die Frist trotzdem; das steht dann dabei */
   if(jz<w.bis){stell(w,{geprueft:jz,pech:0});return'offen'}
   const selbstN=b.aus.filter(m=>+m.zeit>w.seit+6e4).length,s=`${w.wer} hat bis ${frist(w)} nicht${beiM(w)} geantwortet.${a?' Es kam nur eine automatische Antwort.':''}${selbstN?` Nachgehakt ${ds('haben Sie','hast du')} schon.`:''}${w.was?` ${ds('Sie wollten','Du wolltest')} dann ${w.was}.`:''}`;
-  stell(w,{fertig:'aus',geprueft:jz});melde_(w,`${s} Ein Entwurf zum Nachfragen liegt bereit: „Zeig mir den Entwurf an ${w.wer}“.`,'aus');notiere(`Keine Antwort von ${w.wer}`,'Post','gemeldet',w.id);
+  melde_(w,`${s} Ein Entwurf zum Nachfragen liegt bereit: „Zeig mir den Entwurf an ${w.wer}“.`,'aus');stell(w,{fertig:'aus',geprueft:jz});notiere(`Keine Antwort von ${w.wer}`,'Post','gemeldet',w.id);
   /* ein Ja zeigt nur den Entwurf; gesendet wird erst nach einem zweiten, dort */
   ansage(`${s} Einen Entwurf zum Nachfragen habe ich fertig. Soll ich ihn zeigen?`,()=>{offeneFrage={zeit:Date.now(),passt:t=>JA.test(t)||/entwurf/i.test(t)&&t.split(' ').length<7,dann:()=>entwurfFuer(w)}},E.modus!=='schlaf');return'aus'}
  let lauft=false;

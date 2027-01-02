@@ -28,6 +28,7 @@ const kurzZeit=ms=>{const s=Math.max(0,Math.ceil(ms/1e3)),h=Math.floor(s/3600);r
 let inselTun=null;
 function insel(){ohrZeile();const i=$('insel'),n=Date.now(),t=laufende()[0];let a=null;
  if(alarme.size)a=['glocke',[...alarme.values()][0].text,'Stopp',alarmAus,1];
+ else if(TROCKEN.an)a=['modus','Simulation, nichts wird gespeichert','Beenden',()=>{TROCKEN.ende();toast('Die Simulation ist beendet. Nichts davon wurde gespeichert.')}];
  else if(E.pause)a=['pause','Angehalten','Weiter',()=>{weitermachen();toast('Es geht weiter.')}];
  else if(dolmetsch)a=['sprache',`Deutsch, ${SPRACHEN[dolmetsch.b][0]}`,'Ende',()=>dolmetschAus()];
  else if(mitschrift)a=['notiz',mitschrift.vortrag?'Ich höre zu':mitschrift.diktat?'Ich tippe mit':'Mitschrift läuft','Fertig',()=>mitschriftAus()];

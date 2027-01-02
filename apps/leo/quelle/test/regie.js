@@ -58,7 +58,7 @@ const T = {
   },
   async farbe() {
     await neu(); await wagen(); await an(() => sag('Größer')); await an(() => sag('In Gold')); ok('Größe bleibt bei neuer Farbe', await an(() => __ion.HOLO.jetzt.daten.mass > 1.2 && R.stand.u.mal > 1.2)); ok('Welle läuft von unten', await an(() => __ion.KERN.farbe[1] > 0)); await an(() => sag('Nur blau')); await an(() => sag('In Silber')); ok('neue Farbe hebt Blau auf', await an(() => !__ion.KERN.wirk.tonS));
-    await an(() => { self.blickKasten = [30, 30, 70, 48] }); const a = await an(() => sag('Mach die Kotflügel rot')); ok('unbekanntes Teil: ehrlich', /erkennen|sehe|färben|Rot|Einen Moment/.test(a), a)
+    await an(() => { self.blickKasten = [30, 30, 70, 48] }); const a = await an(() => sag('Mach die Kotflügel rot')); ok('unbekanntes Teil: ehrlich', /erkennen|sehe|färben|Rot|forme ich/.test(a), a)
     /* Umfärben trifft nur die Hauptfarbe: Leib rot, Dach blau, Räder dunkel */
     const stand = () => an(() => { const d = __ion.HOLO.jetzt.daten, f = d.gestalt.farben, o = d.ganz.farben, n = f.length / 3, z = { leib: [0, 0, 0], dach: 0, rad: 0, mat: 0 }; for (let i = 0; i < n; i++) { const w = i % 10, k = i * 3, gleich = Math.abs(f[k] - o[k]) + Math.abs(f[k + 1] - o[k + 1]) + Math.abs(f[k + 2] - o[k + 2]) < .02; if (w < 6) for (let j = 0; j < 3; j++) z.leib[j] += f[k + j] / n / .6; else if (gleich) z[w < 8 ? 'dach' : 'rad'] += 1 / n / .2; if (d.gestalt.mat?.[i]) z.mat += 1 / n } for (const k of ['dach', 'rad', 'mat']) z[k] = +z[k].toFixed(2); z.leib = z.leib.map(v => +v.toFixed(2)); return z });
     const gelb = z => z.leib[0] > .5 && z.leib[1] > .45 && z.leib[2] < .35, rot = z => z.leib[0] > .5 && z.leib[1] < .3, rest = z => z.dach > .97 && z.rad > .97, blau = z => z.leib[2] > .5 && z.leib[0] < .4;

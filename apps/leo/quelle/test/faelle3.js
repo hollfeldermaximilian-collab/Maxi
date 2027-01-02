@@ -37,7 +37,7 @@ frag mich vokabeln ab
 stell mir fünf fragen zur französischen revolution
 mach mir einen trainingsplan für drei tage
 mach mir einen lernplan für mathe
-plane mir ein wochenende in wien
+was kann man an einem wochenende in wien machen
 was macht einen guten timer aus
 ich will abnehmen wie fange ich an
 ich habe streit mit meinem bruder was soll ich tun
